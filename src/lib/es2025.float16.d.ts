@@ -5,16 +5,16 @@
  * A typed array of 16-bit float values. The contents are initialized to 0. If the requested number
  * of bytes could not be allocated an exception is raised.
  */
-interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Float16Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -70,7 +70,7 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Float16Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Float16Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -190,7 +190,7 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Float16Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Float16Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -259,7 +259,7 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Float16Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Float16Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -283,12 +283,12 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Float16Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Float16Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Float16Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Float16Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -298,7 +298,7 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Float16Array<ArrayBuffer>;
+    toReversed(): Float16Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -310,7 +310,7 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Float16Array(4) [-22.5, 1, 2, 11.5]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Float16Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Float16Array<Bytes>;
 
     /**
      * Returns a string representation of an array.
@@ -327,7 +327,7 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Float16Array<ArrayBuffer>;
+    with(index: number, value: number): Float16Array<Bytes>;
 
     [index: number]: number;
 
@@ -352,12 +352,12 @@ interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
 }
 
 interface Float16ArrayConstructor {
-    readonly prototype: Float16Array<ArrayBufferLike>;
-    new (length?: number): Float16Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | Iterable<number>): Float16Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Float16Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Float16Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Float16Array<ArrayBuffer>;
+    readonly prototype: Float16Array<BytesLike>;
+    new (length?: number): Float16Array<Bytes>;
+    new (array: ArrayLike<number> | Iterable<number>): Float16Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Float16Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Float16Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Float16Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -368,13 +368,13 @@ interface Float16ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Float16Array<ArrayBuffer>;
+    of(...items: number[]): Float16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Float16Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Float16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -382,13 +382,13 @@ interface Float16ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Float16Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Float16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -396,7 +396,7 @@ interface Float16ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float16Array<Bytes>;
 }
 declare var Float16Array: Float16ArrayConstructor;
 
@@ -408,7 +408,7 @@ interface Math {
     f16round(x: number): number;
 }
 
-interface DataView<TArrayBuffer extends ArrayBufferLike> {
+interface DataView<TBytes extends BytesLike> {
     /**
      * Gets the Float16 value at the specified byte offset from the start of the view. There is
      * no alignment constraint; multi-byte values may be fetched from any offset.

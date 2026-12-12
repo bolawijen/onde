@@ -250,47 +250,47 @@ interface String {
     split(splitter: { [Symbol.split](string: string, limit?: number): string[]; }, limit?: number): string[];
 }
 
-interface ArrayBuffer {
-    readonly [Symbol.toStringTag]: "ArrayBuffer";
+interface Bytes {
+    readonly [Symbol.toStringTag]: "Bytes";
 }
 
-interface DataView<TArrayBuffer extends ArrayBufferLike> {
+interface DataView<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: string;
 }
 
-interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int8Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Int8Array";
 }
 
-interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Uint8Array";
 }
 
-interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8ClampedArray<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Uint8ClampedArray";
 }
 
-interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int16Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Int16Array";
 }
 
-interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint16Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Uint16Array";
 }
 
-interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int32Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Int32Array";
 }
 
-interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint32Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Uint32Array";
 }
 
-interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float32Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Float32Array";
 }
 
-interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float64Array<TBytes extends BytesLike> {
     readonly [Symbol.toStringTag]: "Float64Array";
 }
 
@@ -303,6 +303,6 @@ interface MapConstructor {
 interface SetConstructor {
     readonly [Symbol.species]: SetConstructor;
 }
-interface ArrayBufferConstructor {
-    readonly [Symbol.species]: ArrayBufferConstructor;
+interface BytesConstructor {
+    readonly [Symbol.species]: BytesConstructor;
 }

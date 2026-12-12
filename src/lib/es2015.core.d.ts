@@ -542,38 +542,38 @@ interface StringConstructor {
     raw(template: { raw: readonly string[] | ArrayLike<string>; }, ...substitutions: any[]): string;
 }
 
-interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int8Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8ClampedArray<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int16Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint16Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int32Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint32Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float32Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }
 
-interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float64Array<TBytes extends BytesLike> {
     toLocaleString(locales: string | string[], options?: Intl.NumberFormatOptions): string;
 }

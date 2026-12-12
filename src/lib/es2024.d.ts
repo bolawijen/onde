@@ -1,5 +1,5 @@
 /// <reference lib="es2023" />
-/// <reference lib="es2024.arraybuffer" />
+/// <reference lib="es2024.Bytes" />
 /// <reference lib="es2024.collection" />
 /// <reference lib="es2024.object" />
 /// <reference lib="es2024.promise" />

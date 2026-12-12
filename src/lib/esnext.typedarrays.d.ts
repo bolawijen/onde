@@ -1,4 +1,4 @@
-interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8Array<TBytes extends BytesLike> {
     /**
      * Converts the `Uint8Array` to a base64-encoded string.
      * @param options If provided, sets the alphabet and padding behavior used.
@@ -62,7 +62,7 @@ interface Uint8ArrayConstructor {
             alphabet?: "base64" | "base64url" | undefined;
             lastChunkHandling?: "loose" | "strict" | "stop-before-partial" | undefined;
         },
-    ): Uint8Array<ArrayBuffer>;
+    ): Uint8Array<Bytes>;
 
     /**
      * Creates a new `Uint8Array` from a base16-encoded string.
@@ -70,5 +70,5 @@ interface Uint8ArrayConstructor {
      */
     fromHex(
         string: string,
-    ): Uint8Array<ArrayBuffer>;
+    ): Uint8Array<Bytes>;
 }

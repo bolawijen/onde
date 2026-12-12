@@ -1418,7 +1418,7 @@ export const getScriptTargetFeatures: () => ScriptTargetFeatures = /* @__PURE__ 
         AsyncIterator: new Map(Object.entries({
             es2015: emptyArray,
         })),
-        ArrayBuffer: new Map(Object.entries({
+        Bytes: new Map(Object.entries({
             es2024: [
                 "maxByteLength",
                 "resizable",
@@ -1450,7 +1450,7 @@ export const getScriptTargetFeatures: () => ScriptTargetFeatures = /* @__PURE__ 
                 "pause",
             ],
         })),
-        SharedArrayBuffer: new Map(Object.entries({
+        SharedBytes: new Map(Object.entries({
             es2017: [
                 "byteLength",
                 "slice",

@@ -22,29 +22,29 @@ interface Atomics {
     waitAsync(typedArray: BigInt64Array, index: number, value: bigint, timeout?: number): { async: false; value: "not-equal" | "timed-out"; } | { async: true; value: Promise<"ok" | "timed-out">; };
 }
 
-interface SharedArrayBuffer {
+interface SharedBytes {
     /**
-     * Returns true if this SharedArrayBuffer can be grown.
+     * Returns true if this SharedBytes can be grown.
      *
-     * [MDN](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer/growable)
+     * [MDN](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/SharedBytes/growable)
      */
     get growable(): boolean;
 
     /**
-     * If this SharedArrayBuffer is growable, returns the maximum byte length given during construction; returns the byte length if not.
+     * If this SharedBytes is growable, returns the maximum byte length given during construction; returns the byte length if not.
      *
-     * [MDN](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer/maxByteLength)
+     * [MDN](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/SharedBytes/maxByteLength)
      */
     get maxByteLength(): number;
 
     /**
-     * Grows the SharedArrayBuffer to the specified size (in bytes).
+     * Grows the SharedBytes to the specified size (in bytes).
      *
-     * [MDN](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer/grow)
+     * [MDN](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/SharedBytes/grow)
      */
     grow(newByteLength?: number): void;
 }
 
-interface SharedArrayBufferConstructor {
-    new (byteLength: number, options?: { maxByteLength?: number; }): SharedArrayBuffer;
+interface SharedBytesConstructor {
+    new (byteLength: number, options?: { maxByteLength?: number; }): SharedBytes;
 }

@@ -1,0 +1,149 @@
+// A growable byte buffer.
+//
+// The byte payload for machine code (`instructs`) uses this growable wrapper.
+// The emitted data ctx.instructs uses a resizable Bytes. The wrapper doubles on
+// demand and keeps its own `length`, so call sites still `push` and read
+// `length` as before; only the few in-place rewrites (relocation patching) go
+
+export type ResizableBytes = DataView;
+
+export type OptimizedBytes = Record<number, number> & {
+  push(...args: (number | number[] | Uint8Array)[]): void;
+  setUint8(offset: number, value: number): void;
+  setUint32(offset: number, value: number): void;
+  setUint64(offset: number, value: bigint): void;
+  getUint8(offset: number): number;
+  getUint32(offset: number): number;
+  getUint64(offset: number): bigint;
+  length: number;
+}
+
+export class Bytes {
+  buffer: Uint8Array;
+  length = 0
+
+  constructor(initialSize: number) {
+    this.buffer = new Uint8Array(initialSize);
+  }
+
+  private grow(required: number): void {
+    if (required > this.buffer.length) {
+      const growth = this.length < 1024 ? this.length : 1024;
+      const newCapacity = Math.max(required, this.buffer.length + growth);
+      const newBuffer = new Uint8Array(newCapacity);
+      newBuffer.set(this.buffer);
+      this.buffer = newBuffer;
+    }
+  }
+
+  push(...args: (number | number[] | Uint8Array)[]): void {
+    for (const arg of args) {
+      if (typeof arg === "number") {
+        this.grow(this.length + 1);
+        this.buffer[this.length++] = arg;
+      } else {
+        const required = this.length + arg.length;
+        this.grow(required);
+        this.buffer.set(arg, this.length);
+        this.length = required;
+      }
+    }
+  }
+
+  setUint8(value: number): void {
+    if (!Number.isInteger(value) || value < 0 || value > 0xff) {
+      throw new RangeError(`invalid uint8: ${value}`);
+    }
+
+    const required = this.length + 1;
+    if (required > this.buffer.length) {
+      const growth = this.length < 1024 ? this.length : 1024;
+      const newCapacity = Math.max(required, this.buffer.length + growth);
+      const newBuffer = new Uint8Array(newCapacity);
+      newBuffer.set(this.buffer);
+      this.buffer = newBuffer;
+    }
+
+    this.buffer[this.length++] = value;
+  }
+
+  setUint32(value: number): void {
+    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+      throw new RangeError(`invalid uint32: ${value}`);
+    }
+
+    const required = this.length + 4;
+    if (required > this.buffer.length) {
+      const growth = this.length < 1024 ? this.length : 1024;
+      const newCapacity = Math.max(required, this.buffer.length + growth);
+      const newBuffer = new Uint8Array(newCapacity);
+      newBuffer.set(this.buffer);
+      this.buffer = newBuffer;
+    }
+
+    // Little-endian
+    this.buffer[this.length] = value & 0xff;
+    this.buffer[this.length + 1] = (value >> 8) & 0xff;
+    this.buffer[this.length + 2] = (value >> 16) & 0xff;
+    this.buffer[this.length + 3] = (value >> 24) & 0xff;
+    this.length = required;
+  }
+
+  setUint64(value: bigint): void {
+    if (value < 0n || value > 0xffffffffffffffffn) {
+      throw new RangeError(`invalid uint64: ${value}`);
+    }
+
+    const required = this.length + 8;
+    if (required > this.buffer.length) {
+      const growth = this.length < 1024 ? this.length : 1024;
+      const newCapacity = Math.max(required, this.buffer.length + growth);
+      const newBuffer = new Uint8Array(newCapacity);
+      newBuffer.set(this.buffer);
+      this.buffer = newBuffer;
+    }
+
+    // Little-endian
+    this.buffer[this.length] = Number(value & 0xffn);
+    this.buffer[this.length + 1] = Number((value >> 8n) & 0xffn);
+    this.buffer[this.length + 2] = Number((value >> 16n) & 0xffn);
+    this.buffer[this.length + 3] = Number((value >> 24n) & 0xffn);
+    this.buffer[this.length + 4] = Number((value >> 32n) & 0xffn);
+    this.buffer[this.length + 5] = Number((value >> 40n) & 0xffn);
+    this.buffer[this.length + 6] = Number((value >> 48n) & 0xffn);
+    this.buffer[this.length + 7] = Number((value >> 56n) & 0xffn);
+    this.length = required;
+  }
+
+  getUint8(offset: number): number {
+    return this.buffer[offset];
+  }
+
+  getUint32(offset: number): number {
+    return (
+      this.buffer[offset] |
+      (this.buffer[offset + 1] << 8) |
+      (this.buffer[offset + 2] << 16) |
+      (this.buffer[offset + 3] << 24)
+    ) >>> 0; // >>> 0 untuk memastikan unsigned
+  }
+
+  getUint64(offset: number): bigint {
+    return (
+      BigInt(this.buffer[offset]) |
+      (BigInt(this.buffer[offset + 1]) << 8n) |
+      (BigInt(this.buffer[offset + 2]) << 16n) |
+      (BigInt(this.buffer[offset + 3]) << 24n) |
+      (BigInt(this.buffer[offset + 4]) << 32n) |
+      (BigInt(this.buffer[offset + 5]) << 40n) |
+      (BigInt(this.buffer[offset + 6]) << 48n) |
+      (BigInt(this.buffer[offset + 7]) << 56n)
+    );
+  }
+
+  writeUtf8(text: string): number {
+    const encoded = new TextEncoder().encode(text);
+    this.push(encoded);
+    return encoded.length;
+  }
+}

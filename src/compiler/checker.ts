@@ -27728,7 +27728,7 @@ export function createTypeChecker(host: TypeCheckerHost): TypeChecker {
             case "WeakSet":
             case "Iterator":
             case "AsyncIterator":
-            case "SharedArrayBuffer":
+            case "SharedBytes":
             case "Atomics":
             case "AsyncIterable":
             case "AsyncIterableIterator":

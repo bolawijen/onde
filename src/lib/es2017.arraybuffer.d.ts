@@ -1,3 +1,3 @@
-interface ArrayBufferConstructor {
-    new (): ArrayBuffer;
+interface BytesConstructor {
+    new (): Bytes;
 }

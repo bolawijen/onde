@@ -1677,42 +1677,42 @@ type WeakKey = WeakKeyTypes[keyof WeakKeyTypes];
 
 /**
  * Represents a raw buffer of binary data, which is used to store data for the
- * different typed arrays. ArrayBuffers cannot be read from or written to directly,
+ * different typed arrays. Bytess cannot be read from or written to directly,
  * but can be passed to a typed array or DataView Object to interpret the raw
  * buffer as needed.
  */
-interface ArrayBuffer {
+interface Bytes {
     /**
-     * Read-only. The length of the ArrayBuffer (in bytes).
+     * Read-only. The length of the Bytes (in bytes).
      */
     readonly byteLength: number;
 
     /**
-     * Returns a section of an ArrayBuffer.
+     * Returns a section of an Bytes.
      */
-    slice(begin?: number, end?: number): ArrayBuffer;
+    slice(begin?: number, end?: number): Bytes;
 }
 
 /**
- * Allowed ArrayBuffer types for the buffer of an ArrayBufferView and related Typed Arrays.
+ * Allowed Bytes types for the buffer of an BytesView and related Typed Arrays.
  */
-interface ArrayBufferTypes {
-    ArrayBuffer: ArrayBuffer;
+interface BytesTypes {
+    Bytes: Bytes;
 }
-type ArrayBufferLike = ArrayBufferTypes[keyof ArrayBufferTypes];
+type BytesLike = BytesTypes[keyof BytesTypes];
 
-interface ArrayBufferConstructor {
-    readonly prototype: ArrayBuffer;
-    new (byteLength: number): ArrayBuffer;
-    isView(arg: any): arg is ArrayBufferView;
+interface BytesConstructor {
+    readonly prototype: Bytes;
+    new (byteLength: number): Bytes;
+    isView(arg: any): arg is BytesView;
 }
-declare var ArrayBuffer: ArrayBufferConstructor;
+declare var Bytes: BytesConstructor;
 
-interface ArrayBufferView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface BytesView<TBytes extends BytesLike = BytesLike> {
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -1725,8 +1725,8 @@ interface ArrayBufferView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike
     readonly byteOffset: number;
 }
 
-interface DataView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
-    readonly buffer: TArrayBuffer;
+interface DataView<TBytes extends BytesLike = BytesLike> {
+    readonly buffer: TBytes;
     readonly byteLength: number;
     readonly byteOffset: number;
     /**
@@ -1853,8 +1853,8 @@ interface DataView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     setUint32(byteOffset: number, value: number, littleEndian?: boolean): void;
 }
 interface DataViewConstructor {
-    readonly prototype: DataView<ArrayBufferLike>;
-    new <TArrayBuffer extends ArrayBufferLike & { BYTES_PER_ELEMENT?: never; }>(buffer: TArrayBuffer, byteOffset?: number, byteLength?: number): DataView<TArrayBuffer>;
+    readonly prototype: DataView<BytesLike>;
+    new <TBytes extends BytesLike & { BYTES_PER_ELEMENT?: never; }>(buffer: TBytes, byteOffset?: number, byteLength?: number): DataView<TBytes>;
 }
 declare var DataView: DataViewConstructor;
 
@@ -1862,16 +1862,16 @@ declare var DataView: DataViewConstructor;
  * A typed array of 8-bit integer values. The contents are initialized to 0. If the requested
  * number of bytes could not be allocated an exception is raised.
  */
-interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Int8Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -1921,7 +1921,7 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Int8Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Int8Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -1990,7 +1990,7 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Int8Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Int8Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -2059,7 +2059,7 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Int8Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Int8Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -2083,12 +2083,12 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Int8Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Int8Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Int8Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Int8Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -2106,12 +2106,12 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Int8ArrayConstructor {
-    readonly prototype: Int8Array<ArrayBufferLike>;
-    new (length: number): Int8Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Int8Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Int8Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Int8Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Int8Array<ArrayBuffer>;
+    readonly prototype: Int8Array<BytesLike>;
+    new (length: number): Int8Array<Bytes>;
+    new (array: ArrayLike<number>): Int8Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Int8Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Int8Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Int8Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -2122,13 +2122,13 @@ interface Int8ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Int8Array<ArrayBuffer>;
+    of(...items: number[]): Int8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Int8Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Int8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -2136,7 +2136,7 @@ interface Int8ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int8Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int8Array<Bytes>;
 }
 declare var Int8Array: Int8ArrayConstructor;
 
@@ -2144,16 +2144,16 @@ declare var Int8Array: Int8ArrayConstructor;
  * A typed array of 8-bit unsigned integer values. The contents are initialized to 0. If the
  * requested number of bytes could not be allocated an exception is raised.
  */
-interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Uint8Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -2203,7 +2203,7 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint8Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint8Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -2272,7 +2272,7 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint8Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -2341,7 +2341,7 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Uint8Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Uint8Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -2365,12 +2365,12 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Uint8Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Uint8Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Uint8Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Uint8Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -2388,12 +2388,12 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Uint8ArrayConstructor {
-    readonly prototype: Uint8Array<ArrayBufferLike>;
-    new (length: number): Uint8Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Uint8Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint8Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint8Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Uint8Array<ArrayBuffer>;
+    readonly prototype: Uint8Array<BytesLike>;
+    new (length: number): Uint8Array<Bytes>;
+    new (array: ArrayLike<number>): Uint8Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Uint8Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Uint8Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Uint8Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -2404,13 +2404,13 @@ interface Uint8ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Uint8Array<ArrayBuffer>;
+    of(...items: number[]): Uint8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Uint8Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Uint8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -2418,7 +2418,7 @@ interface Uint8ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint8Array<Bytes>;
 }
 declare var Uint8Array: Uint8ArrayConstructor;
 
@@ -2426,16 +2426,16 @@ declare var Uint8Array: Uint8ArrayConstructor;
  * A typed array of 8-bit unsigned integer (clamped) values. The contents are initialized to 0.
  * If the requested number of bytes could not be allocated an exception is raised.
  */
-interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Uint8ClampedArray<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -2485,7 +2485,7 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLi
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint8ClampedArray<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -2554,7 +2554,7 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLi
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint8ClampedArray<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -2623,7 +2623,7 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLi
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Uint8ClampedArray<ArrayBuffer>;
+    slice(start?: number, end?: number): Uint8ClampedArray<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -2647,12 +2647,12 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLi
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Uint8ClampedArray view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Uint8ClampedArray view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Uint8ClampedArray<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Uint8ClampedArray<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -2670,12 +2670,12 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLi
     [index: number]: number;
 }
 interface Uint8ClampedArrayConstructor {
-    readonly prototype: Uint8ClampedArray<ArrayBufferLike>;
-    new (length: number): Uint8ClampedArray<ArrayBuffer>;
-    new (array: ArrayLike<number>): Uint8ClampedArray<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint8ClampedArray<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint8ClampedArray<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Uint8ClampedArray<ArrayBuffer>;
+    readonly prototype: Uint8ClampedArray<BytesLike>;
+    new (length: number): Uint8ClampedArray<Bytes>;
+    new (array: ArrayLike<number>): Uint8ClampedArray<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Uint8ClampedArray<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Uint8ClampedArray<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Uint8ClampedArray<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -2686,13 +2686,13 @@ interface Uint8ClampedArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Uint8ClampedArray<ArrayBuffer>;
+    of(...items: number[]): Uint8ClampedArray<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Uint8ClampedArray<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Uint8ClampedArray<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -2700,7 +2700,7 @@ interface Uint8ClampedArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint8ClampedArray<Bytes>;
 }
 declare var Uint8ClampedArray: Uint8ClampedArrayConstructor;
 
@@ -2708,16 +2708,16 @@ declare var Uint8ClampedArray: Uint8ClampedArrayConstructor;
  * A typed array of 16-bit signed integer values. The contents are initialized to 0. If the
  * requested number of bytes could not be allocated an exception is raised.
  */
-interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Int16Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -2767,7 +2767,7 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Int16Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Int16Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -2835,7 +2835,7 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Int16Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Int16Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -2904,7 +2904,7 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Int16Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Int16Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -2928,12 +2928,12 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Int16Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Int16Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Int16Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Int16Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -2951,12 +2951,12 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Int16ArrayConstructor {
-    readonly prototype: Int16Array<ArrayBufferLike>;
-    new (length: number): Int16Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Int16Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Int16Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Int16Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Int16Array<ArrayBuffer>;
+    readonly prototype: Int16Array<BytesLike>;
+    new (length: number): Int16Array<Bytes>;
+    new (array: ArrayLike<number>): Int16Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Int16Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Int16Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Int16Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -2967,13 +2967,13 @@ interface Int16ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Int16Array<ArrayBuffer>;
+    of(...items: number[]): Int16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Int16Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Int16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -2981,7 +2981,7 @@ interface Int16ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int16Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int16Array<Bytes>;
 }
 declare var Int16Array: Int16ArrayConstructor;
 
@@ -2989,16 +2989,16 @@ declare var Int16Array: Int16ArrayConstructor;
  * A typed array of 16-bit unsigned integer values. The contents are initialized to 0. If the
  * requested number of bytes could not be allocated an exception is raised.
  */
-interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Uint16Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -3048,7 +3048,7 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint16Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint16Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -3117,7 +3117,7 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint16Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -3186,7 +3186,7 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Uint16Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Uint16Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -3210,12 +3210,12 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Uint16Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Uint16Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Uint16Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Uint16Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -3233,12 +3233,12 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Uint16ArrayConstructor {
-    readonly prototype: Uint16Array<ArrayBufferLike>;
-    new (length: number): Uint16Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Uint16Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint16Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint16Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Uint16Array<ArrayBuffer>;
+    readonly prototype: Uint16Array<BytesLike>;
+    new (length: number): Uint16Array<Bytes>;
+    new (array: ArrayLike<number>): Uint16Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Uint16Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Uint16Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Uint16Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -3249,13 +3249,13 @@ interface Uint16ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Uint16Array<ArrayBuffer>;
+    of(...items: number[]): Uint16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Uint16Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Uint16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -3263,23 +3263,23 @@ interface Uint16ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint16Array<Bytes>;
 }
 declare var Uint16Array: Uint16ArrayConstructor;
 /**
  * A typed array of 32-bit signed integer values. The contents are initialized to 0. If the
  * requested number of bytes could not be allocated an exception is raised.
  */
-interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Int32Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -3329,7 +3329,7 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Int32Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Int32Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -3398,7 +3398,7 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Int32Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Int32Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -3467,7 +3467,7 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Int32Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Int32Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -3491,12 +3491,12 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Int32Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Int32Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Int32Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Int32Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -3514,12 +3514,12 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Int32ArrayConstructor {
-    readonly prototype: Int32Array<ArrayBufferLike>;
-    new (length: number): Int32Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Int32Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Int32Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Int32Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Int32Array<ArrayBuffer>;
+    readonly prototype: Int32Array<BytesLike>;
+    new (length: number): Int32Array<Bytes>;
+    new (array: ArrayLike<number>): Int32Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Int32Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Int32Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Int32Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -3530,13 +3530,13 @@ interface Int32ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Int32Array<ArrayBuffer>;
+    of(...items: number[]): Int32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Int32Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Int32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -3544,7 +3544,7 @@ interface Int32ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int32Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Int32Array<Bytes>;
 }
 declare var Int32Array: Int32ArrayConstructor;
 
@@ -3552,16 +3552,16 @@ declare var Int32Array: Int32ArrayConstructor;
  * A typed array of 32-bit unsigned integer values. The contents are initialized to 0. If the
  * requested number of bytes could not be allocated an exception is raised.
  */
-interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Uint32Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -3611,7 +3611,7 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint32Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Uint32Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -3679,7 +3679,7 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Uint32Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -3748,7 +3748,7 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Uint32Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Uint32Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -3772,12 +3772,12 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Uint32Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Uint32Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Uint32Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Uint32Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -3795,12 +3795,12 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Uint32ArrayConstructor {
-    readonly prototype: Uint32Array<ArrayBufferLike>;
-    new (length: number): Uint32Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Uint32Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint32Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint32Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Uint32Array<ArrayBuffer>;
+    readonly prototype: Uint32Array<BytesLike>;
+    new (length: number): Uint32Array<Bytes>;
+    new (array: ArrayLike<number>): Uint32Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Uint32Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Uint32Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Uint32Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -3811,13 +3811,13 @@ interface Uint32ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Uint32Array<ArrayBuffer>;
+    of(...items: number[]): Uint32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Uint32Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Uint32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -3825,7 +3825,7 @@ interface Uint32ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Uint32Array<Bytes>;
 }
 declare var Uint32Array: Uint32ArrayConstructor;
 
@@ -3833,16 +3833,16 @@ declare var Uint32Array: Uint32ArrayConstructor;
  * A typed array of 32-bit float values. The contents are initialized to 0. If the requested number
  * of bytes could not be allocated an exception is raised.
  */
-interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Float32Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -3892,7 +3892,7 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Float32Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Float32Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -3961,7 +3961,7 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Float32Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Float32Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -4030,7 +4030,7 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Float32Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Float32Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -4054,12 +4054,12 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Float32Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Float32Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Float32Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Float32Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -4077,12 +4077,12 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Float32ArrayConstructor {
-    readonly prototype: Float32Array<ArrayBufferLike>;
-    new (length: number): Float32Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Float32Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Float32Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Float32Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Float32Array<ArrayBuffer>;
+    readonly prototype: Float32Array<BytesLike>;
+    new (length: number): Float32Array<Bytes>;
+    new (array: ArrayLike<number>): Float32Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Float32Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Float32Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Float32Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -4093,13 +4093,13 @@ interface Float32ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Float32Array<ArrayBuffer>;
+    of(...items: number[]): Float32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Float32Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Float32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -4107,7 +4107,7 @@ interface Float32ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float32Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float32Array<Bytes>;
 }
 declare var Float32Array: Float32ArrayConstructor;
 
@@ -4115,16 +4115,16 @@ declare var Float32Array: Float32ArrayConstructor;
  * A typed array of 64-bit float values. The contents are initialized to 0. If the requested
  * number of bytes could not be allocated an exception is raised.
  */
-interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
+interface Float64Array<TBytes extends BytesLike = BytesLike> {
     /**
      * The size in bytes of each element in the array.
      */
     readonly BYTES_PER_ELEMENT: number;
 
     /**
-     * The ArrayBuffer instance referenced by the array.
+     * The Bytes instance referenced by the array.
      */
-    readonly buffer: TArrayBuffer;
+    readonly buffer: TBytes;
 
     /**
      * The length in bytes of the array.
@@ -4174,7 +4174,7 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the predicate function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Float64Array<ArrayBuffer>;
+    filter(predicate: (value: number, index: number, array: this) => any, thisArg?: any): Float64Array<Bytes>;
 
     /**
      * Returns the value of the first element in the array where predicate is true, and undefined
@@ -4243,7 +4243,7 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param thisArg An object to which the this keyword can refer in the callbackfn function.
      * If thisArg is omitted, undefined is used as the this value.
      */
-    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Float64Array<ArrayBuffer>;
+    map(callbackfn: (value: number, index: number, array: this) => number, thisArg?: any): Float64Array<Bytes>;
 
     /**
      * Calls the specified callback function for all the elements in an array. The return value of
@@ -4312,7 +4312,7 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
      * @param start The beginning of the specified portion of the array.
      * @param end The end of the specified portion of the array. This is exclusive of the element at the index 'end'.
      */
-    slice(start?: number, end?: number): Float64Array<ArrayBuffer>;
+    slice(start?: number, end?: number): Float64Array<Bytes>;
 
     /**
      * Determines whether the specified callback function returns true for any element of an array.
@@ -4336,12 +4336,12 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     sort(compareFn?: (a: number, b: number) => number): this;
 
     /**
-     * Gets a new Float64Array view of the ArrayBuffer store for this array, referencing the elements
+     * Gets a new Float64Array view of the Bytes store for this array, referencing the elements
      * at begin, inclusive, up to end, exclusive.
      * @param begin The index of the beginning of the array.
      * @param end The index of the end of the array.
      */
-    subarray(begin?: number, end?: number): Float64Array<TArrayBuffer>;
+    subarray(begin?: number, end?: number): Float64Array<TBytes>;
 
     /**
      * Converts a number to a string by using the current locale.
@@ -4359,12 +4359,12 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
     [index: number]: number;
 }
 interface Float64ArrayConstructor {
-    readonly prototype: Float64Array<ArrayBufferLike>;
-    new (length: number): Float64Array<ArrayBuffer>;
-    new (array: ArrayLike<number>): Float64Array<ArrayBuffer>;
-    new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Float64Array<TArrayBuffer>;
-    new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Float64Array<ArrayBuffer>;
-    new (array: ArrayLike<number> | ArrayBuffer): Float64Array<ArrayBuffer>;
+    readonly prototype: Float64Array<BytesLike>;
+    new (length: number): Float64Array<Bytes>;
+    new (array: ArrayLike<number>): Float64Array<Bytes>;
+    new <TBytes extends BytesLike = Bytes>(buffer: TBytes, byteOffset?: number, length?: number): Float64Array<TBytes>;
+    new (buffer: Bytes, byteOffset?: number, length?: number): Float64Array<Bytes>;
+    new (array: ArrayLike<number> | Bytes): Float64Array<Bytes>;
 
     /**
      * The size in bytes of each element in the array.
@@ -4375,13 +4375,13 @@ interface Float64ArrayConstructor {
      * Returns a new array from a set of elements.
      * @param items A set of elements to include in the new array object.
      */
-    of(...items: number[]): Float64Array<ArrayBuffer>;
+    of(...items: number[]): Float64Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param arrayLike An array-like object to convert to an array.
      */
-    from(arrayLike: ArrayLike<number>): Float64Array<ArrayBuffer>;
+    from(arrayLike: ArrayLike<number>): Float64Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -4389,7 +4389,7 @@ interface Float64ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float64Array<ArrayBuffer>;
+    from<T>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => number, thisArg?: any): Float64Array<Bytes>;
 }
 declare var Float64Array: Float64ArrayConstructor;
 

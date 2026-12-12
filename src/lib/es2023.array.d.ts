@@ -145,7 +145,7 @@ interface ReadonlyArray<T> {
     with(index: number, value: T): T[];
 }
 
-interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int8Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -185,7 +185,7 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Int8Array<ArrayBuffer>;
+    toReversed(): Int8Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -197,7 +197,7 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Int8Array(4) [1, 2, 11, 22]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Int8Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Int8Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -206,10 +206,10 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Int8Array<ArrayBuffer>;
+    with(index: number, value: number): Int8Array<Bytes>;
 }
 
-interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -249,7 +249,7 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Uint8Array<ArrayBuffer>;
+    toReversed(): Uint8Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -261,7 +261,7 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Uint8Array(4) [1, 2, 11, 22]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Uint8Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Uint8Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -270,10 +270,10 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Uint8Array<ArrayBuffer>;
+    with(index: number, value: number): Uint8Array<Bytes>;
 }
 
-interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8ClampedArray<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -321,7 +321,7 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Uint8ClampedArray<ArrayBuffer>;
+    toReversed(): Uint8ClampedArray<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -333,7 +333,7 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Uint8ClampedArray(4) [1, 2, 11, 22]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Uint8ClampedArray<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Uint8ClampedArray<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -342,10 +342,10 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Uint8ClampedArray<ArrayBuffer>;
+    with(index: number, value: number): Uint8ClampedArray<Bytes>;
 }
 
-interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int16Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -385,7 +385,7 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Int16Array<ArrayBuffer>;
+    toReversed(): Int16Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -397,7 +397,7 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Int16Array(4) [-22, 1, 2, 11]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Int16Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Int16Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -406,10 +406,10 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Int16Array<ArrayBuffer>;
+    with(index: number, value: number): Int16Array<Bytes>;
 }
 
-interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint16Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -457,7 +457,7 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Uint16Array<ArrayBuffer>;
+    toReversed(): Uint16Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -469,7 +469,7 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Uint16Array(4) [1, 2, 11, 22]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Uint16Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Uint16Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -478,10 +478,10 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Uint16Array<ArrayBuffer>;
+    with(index: number, value: number): Uint16Array<Bytes>;
 }
 
-interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int32Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -521,7 +521,7 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Int32Array<ArrayBuffer>;
+    toReversed(): Int32Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -533,7 +533,7 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Int32Array(4) [-22, 1, 2, 11]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Int32Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Int32Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -542,10 +542,10 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Int32Array<ArrayBuffer>;
+    with(index: number, value: number): Int32Array<Bytes>;
 }
 
-interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint32Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -593,7 +593,7 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Uint32Array<ArrayBuffer>;
+    toReversed(): Uint32Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -605,7 +605,7 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Uint32Array(4) [1, 2, 11, 22]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Uint32Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Uint32Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -614,10 +614,10 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Uint32Array<ArrayBuffer>;
+    with(index: number, value: number): Uint32Array<Bytes>;
 }
 
-interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float32Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -665,7 +665,7 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Float32Array<ArrayBuffer>;
+    toReversed(): Float32Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -677,7 +677,7 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Float32Array(4) [-22.5, 1, 2, 11.5]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Float32Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Float32Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -686,10 +686,10 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Float32Array<ArrayBuffer>;
+    with(index: number, value: number): Float32Array<Bytes>;
 }
 
-interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float64Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -737,7 +737,7 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): Float64Array<ArrayBuffer>;
+    toReversed(): Float64Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -749,7 +749,7 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => a - b) // Float64Array(4) [-22.5, 1, 2, 11.5]
      * ```
      */
-    toSorted(compareFn?: (a: number, b: number) => number): Float64Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: number, b: number) => number): Float64Array<Bytes>;
 
     /**
      * Copies the array and inserts the given number at the provided index.
@@ -758,10 +758,10 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: number): Float64Array<ArrayBuffer>;
+    with(index: number, value: number): Float64Array<Bytes>;
 }
 
-interface BigInt64Array<TArrayBuffer extends ArrayBufferLike> {
+interface BigInt64Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -809,7 +809,7 @@ interface BigInt64Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): BigInt64Array<ArrayBuffer>;
+    toReversed(): BigInt64Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -821,7 +821,7 @@ interface BigInt64Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => Number(a - b)) // BigInt64Array(4) [-22n, 1n, 2n, 11n]
      * ```
      */
-    toSorted(compareFn?: (a: bigint, b: bigint) => number): BigInt64Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: bigint, b: bigint) => number): BigInt64Array<Bytes>;
 
     /**
      * Copies the array and inserts the given bigint at the provided index.
@@ -830,10 +830,10 @@ interface BigInt64Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: bigint): BigInt64Array<ArrayBuffer>;
+    with(index: number, value: bigint): BigInt64Array<Bytes>;
 }
 
-interface BigUint64Array<TArrayBuffer extends ArrayBufferLike> {
+interface BigUint64Array<TBytes extends BytesLike> {
     /**
      * Returns the value of the last element in the array where predicate is true, and undefined
      * otherwise.
@@ -881,7 +881,7 @@ interface BigUint64Array<TArrayBuffer extends ArrayBufferLike> {
     /**
      * Copies the array and returns the copy with the elements in reverse order.
      */
-    toReversed(): BigUint64Array<ArrayBuffer>;
+    toReversed(): BigUint64Array<Bytes>;
 
     /**
      * Copies and sorts the array.
@@ -893,7 +893,7 @@ interface BigUint64Array<TArrayBuffer extends ArrayBufferLike> {
      * myNums.toSorted((a, b) => Number(a - b)) // BigUint64Array(4) [1n, 2n, 11n, 22n]
      * ```
      */
-    toSorted(compareFn?: (a: bigint, b: bigint) => number): BigUint64Array<ArrayBuffer>;
+    toSorted(compareFn?: (a: bigint, b: bigint) => number): BigUint64Array<Bytes>;
 
     /**
      * Copies the array and inserts the given bigint at the provided index.
@@ -902,5 +902,5 @@ interface BigUint64Array<TArrayBuffer extends ArrayBufferLike> {
      * @param value The value to insert into the copied array.
      * @returns A copy of the original array with the inserted value.
      */
-    with(index: number, value: bigint): BigUint64Array<ArrayBuffer>;
+    with(index: number, value: bigint): BigUint64Array<Bytes>;
 }

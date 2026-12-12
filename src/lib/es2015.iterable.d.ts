@@ -254,7 +254,7 @@ interface String {
     [Symbol.iterator](): StringIterator<string>;
 }
 
-interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int8Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -274,13 +274,13 @@ interface Int8Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Int8ArrayConstructor {
-    new (elements: Iterable<number>): Int8Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Int8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Int8Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Int8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -288,10 +288,10 @@ interface Int8ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int8Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int8Array<Bytes>;
 }
 
-interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -311,13 +311,13 @@ interface Uint8Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Uint8ArrayConstructor {
-    new (elements: Iterable<number>): Uint8Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Uint8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Uint8Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Uint8Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -325,10 +325,10 @@ interface Uint8ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8Array<Bytes>;
 }
 
-interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
+interface Uint8ClampedArray<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -348,13 +348,13 @@ interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Uint8ClampedArrayConstructor {
-    new (elements: Iterable<number>): Uint8ClampedArray<ArrayBuffer>;
+    new (elements: Iterable<number>): Uint8ClampedArray<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Uint8ClampedArray<ArrayBuffer>;
+    from(elements: Iterable<number>): Uint8ClampedArray<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -362,10 +362,10 @@ interface Uint8ClampedArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint8ClampedArray<Bytes>;
 }
 
-interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int16Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
     /**
      * Returns an array of key, value pairs for every entry in the array
@@ -384,13 +384,13 @@ interface Int16Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Int16ArrayConstructor {
-    new (elements: Iterable<number>): Int16Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Int16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Int16Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Int16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -398,10 +398,10 @@ interface Int16ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int16Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int16Array<Bytes>;
 }
 
-interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint16Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -421,13 +421,13 @@ interface Uint16Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Uint16ArrayConstructor {
-    new (elements: Iterable<number>): Uint16Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Uint16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Uint16Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Uint16Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -435,10 +435,10 @@ interface Uint16ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint16Array<Bytes>;
 }
 
-interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Int32Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -458,13 +458,13 @@ interface Int32Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Int32ArrayConstructor {
-    new (elements: Iterable<number>): Int32Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Int32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Int32Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Int32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -472,10 +472,10 @@ interface Int32ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int32Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Int32Array<Bytes>;
 }
 
-interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Uint32Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -495,13 +495,13 @@ interface Uint32Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Uint32ArrayConstructor {
-    new (elements: Iterable<number>): Uint32Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Uint32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Uint32Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Uint32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -509,10 +509,10 @@ interface Uint32ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Uint32Array<Bytes>;
 }
 
-interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float32Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -532,13 +532,13 @@ interface Float32Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Float32ArrayConstructor {
-    new (elements: Iterable<number>): Float32Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Float32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Float32Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Float32Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -546,10 +546,10 @@ interface Float32ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float32Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float32Array<Bytes>;
 }
 
-interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
+interface Float64Array<TBytes extends BytesLike> {
     [Symbol.iterator](): ArrayIterator<number>;
 
     /**
@@ -569,13 +569,13 @@ interface Float64Array<TArrayBuffer extends ArrayBufferLike> {
 }
 
 interface Float64ArrayConstructor {
-    new (elements: Iterable<number>): Float64Array<ArrayBuffer>;
+    new (elements: Iterable<number>): Float64Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
      * @param elements An iterable object to convert to an array.
      */
-    from(elements: Iterable<number>): Float64Array<ArrayBuffer>;
+    from(elements: Iterable<number>): Float64Array<Bytes>;
 
     /**
      * Creates an array from an array-like or iterable object.
@@ -583,5 +583,5 @@ interface Float64ArrayConstructor {
      * @param mapfn A mapping function to call on every element of the array.
      * @param thisArg Value of 'this' used to invoke the mapfn.
      */
-    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float64Array<ArrayBuffer>;
+    from<T>(elements: Iterable<T>, mapfn?: (v: T, k: number) => number, thisArg?: any): Float64Array<Bytes>;
 }
