@@ -1,14 +1,14 @@
-import { CompilerContext } from "../internals/context";
+import { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { emitExit, emitExitReg } from "../syscall";
-import { ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../internals/args";
+import { Exit, ExitReg } from "../codegen/syscall";
+import { ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
 
 export function exit(argList: number, ctx: CompilerContext): void {
   const count = readArgCount(argList, ctx);
   if (count === undefined || count > 1)
     throw new TypeError("process.exit accepts at most one numeric literal");
   if (count === 0) {
-    emitExit(ctx);
+    Exit(ctx);
     return;
   }
   const kind = readArgKind(argList, 0, ctx);
@@ -16,13 +16,13 @@ export function exit(argList: number, ctx: CompilerContext): void {
     const reg = readArgValue(argList, 0, ctx);
     if (reg === undefined || reg < 12 || reg > 15)
       throw new TypeError("process.exit code register must be a variable in r12-r15");
-    emitExitReg(reg, ctx);
+    ExitReg(reg, ctx);
     return;
   }
   const code = readArgNumber(argList, 0, ctx);
   if (code === undefined)
     throw new TypeError("process.exit code must be a numeric literal or variable");
-  emitExit(ctx, code);
+  Exit(ctx, code);
 }
 
 export function cwd(_argList: number, _ctx: CompilerContext): void {
@@ -106,6 +106,6 @@ plugin({
 // }
 // ```
 
-// **Cache = `r13`.** First call = mmap + store. Kalau `cwd()` dipanggil 2x, mmap di-emit 2x (2x 40 bytes). Kalau mau skip mmap di call ke-2, perlu `test r13, r13` + `jz` — tapi itu branch. Untuk MVP (1-2x call), tidak perlu.
+// **Cache = `r13`.** First call = mmap + store. Kalau `cwd()` dipanggil 2x, mmap di- 2x (2x 40 bytes). Kalau mau skip mmap di call ke-2, perlu `test r13, r13` + `jz` — tapi itu branch. Untuk MVP (1-2x call), tidak perlu.
 
 // `r13` = callee-saved. Tidak di-clobber oleh syscall. Persist sampai `exit`.

@@ -1,9 +1,11 @@
-import { CompilerContext } from "../internals/context";
+import { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../syscall";
-import { ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../internals/args";
-import { appendBytes, appendCString, utf8ByteLength } from "../internals/name";
-import { emitPatchImm32, PATCH_ABS32_SIGNED } from "../internals/patch";
+import { SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../codegen/syscall";
+import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
+import { utf8ByteLength } from "../name";
+import { PatchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
+import { MovReg } from "../codegen/control-flow";
+import { readNameId } from "../name";
 
 const MODE_755 = 0o755;
 const O_RDONLY = 0x0;
@@ -69,8 +71,11 @@ function resolveFd(argList: number, argIndex: number, ctx: CompilerContext): voi
 export function openSync(args: number, ctx: CompilerContext): number | undefined {
   // path, flags='r', mode=0o666
   const path = readArgString(args, 0, ctx);
-  if (path === undefined) throw new TypeError("openSync path must be a compile-time string");
-  if (path.includes("\0")) throw new TypeError("openSync path cannot contain a null byte");
+  const pathKind = readArgKind(args, 0, ctx);
+  const pathReg = pathKind === ARG_CSTRING_REGISTER ? readArgValue(args, 0, ctx) : undefined;
+  if (path === undefined && (pathReg === undefined || pathReg < 12 || pathReg > 15))
+    throw new TypeError("openSync path must be a compile-time string or argv string variable");
+  if (path !== undefined && path.includes("\0")) throw new TypeError("openSync path cannot contain a null byte");
   const count = readArgCount(args, ctx);
   if (count === undefined) throw new TypeError("openSync received an invalid argument list");
   if (count < 1 || count > 3) throw new TypeError("openSync accepts path, flags, and optional mode");
@@ -82,7 +87,8 @@ export function openSync(args: number, ctx: CompilerContext): number | undefined
   const mode = count <= 2 ? 0o666 : modeKind === ARG_NUMBER ? readArgNumber(args, 2, ctx) : undefined;
   if (mode === undefined) throw new TypeError("openSync mode must be a numeric literal");
   if (!validMode(mode)) throw new RangeError(`openSync mode must be between 0 and 0777: ${mode}`);
-  const index = appendCString(path, ctx.internPool);
+  let index = -1;
+  if (path !== undefined) { index = ctx.internPool.length; ctx.internPool.writeUtf8(path); ctx.internPool.push(0); }
 
   // mov rax, 2 (SYS_open)
   // mov rdi, path_addr
@@ -92,9 +98,12 @@ export function openSync(args: number, ctx: CompilerContext): number | undefined
   // syscall result remains in rax for the compiler to bind to the variable.
   ctx.instructs.push(
     0xb8, SYS_OPEN, 0, 0, 0,
-    0xbf,                        // mov rdi, path_addr (PATCH)
   );
-  emitPatchImm32(ctx, index);
+  if (pathReg !== undefined) MovReg(7, pathReg, ctx);
+  else {
+    ctx.instructs.push(0xbf); // mov rdi, path_addr (PATCH)
+    PatchImm32(ctx, index);
+  }
   ctx.instructs.push(
     0xbe, flags & 0xff, (flags >> 8) & 0xff, 0, 0,
     0xba, mode & 0xff, (mode >> 8) & 0xff, 0, 0,
@@ -122,8 +131,11 @@ export function closeSync(args: number, ctx: CompilerContext): void {
 
 export function chmodSync(args: number, ctx: CompilerContext): void {
   const path = readArgString(args, 0, ctx);
-  if (path === undefined) throw new TypeError("chmodSync path must be a compile-time string");
-  if (path.includes("\0")) throw new TypeError("chmodSync path cannot contain a null byte");
+  const pathKind = readArgKind(args, 0, ctx);
+  const pathReg = pathKind === ARG_CSTRING_REGISTER ? readArgValue(args, 0, ctx) : undefined;
+  if (path === undefined && (pathReg === undefined || pathReg < 12 || pathReg > 15))
+    throw new TypeError("chmodSync path must be a compile-time or runtime string");
+  if (path !== undefined && path.includes("\0")) throw new TypeError("chmodSync path cannot contain a null byte");
   const count = readArgCount(args, ctx);
   if (count === undefined) throw new TypeError("chmodSync received an invalid argument list");
   if (count < 1 || count > 2) throw new TypeError("chmodSync accepts path and optional mode");
@@ -131,17 +143,19 @@ export function chmodSync(args: number, ctx: CompilerContext): void {
   const mode = count <= 1 ? MODE_755 : modeKind === ARG_NUMBER ? readArgNumber(args, 1, ctx) : undefined;
   if (mode === undefined) throw new TypeError("chmodSync mode must be a numeric literal");
   if (!validMode(mode)) throw new RangeError(`chmodSync mode must be between 0 and 0777: ${mode}`);
-  const i = appendCString(path, ctx.internPool);
+  let i = -1;
+  if (path !== undefined) { i = ctx.internPool.length; ctx.internPool.writeUtf8(path); ctx.internPool.push(0); }
 
   // mov rax, 90 (SYS_chmod)
   // mov rdi, path_addr
   // mov rsi, mode
   // syscall
-  ctx.instructs.push(
-    0xb8, SYS_CHMOD, 0, 0, 0,
-    0xbf,                         // mov rdi, path_addr (PATCH)
-  );
-  emitPatchImm32(ctx, i);
+  ctx.instructs.push(0xb8, SYS_CHMOD, 0, 0, 0);
+  if (pathReg !== undefined) MovReg(7, pathReg, ctx);
+  else {
+    ctx.instructs.push(0xbf); // mov rdi, path_addr (PATCH)
+    PatchImm32(ctx, i);
+  }
   ctx.instructs.push(
     0xbe, mode & 0xff, (mode >> 8) & 0xff, 0, 0,
     0x0f, 0x05,
@@ -149,14 +163,28 @@ export function chmodSync(args: number, ctx: CompilerContext): void {
 }
 
 export function writeSync(args: number, ctx: CompilerContext): void {
-  if (readArgCount(args, ctx) !== 2) throw new TypeError("writeSync currently accepts exactly fd and string data");
+  if (readArgCount(args, ctx) !== 2) throw new TypeError("writeSync currently accepts exactly fd and string or byte data");
+  if (readArgKind(args, 1, ctx) === ARG_BYTE_BUFFER) {
+    if (!validFd(args, 0, ctx)) throw new TypeError("writeSync fd must be a numeric literal or supported fd variable");
+    const bufferId = readArgValue(args, 1, ctx)!;
+    const length = ctx.bufferLengths[bufferId];
+    const bufferReg = readNameId(bufferId, ctx);
+    if (ctx.bufferSizes[bufferId] !== 1 || !Number.isSafeInteger(length) || length < 0 || length > 0x7ffff000 || bufferReg === undefined)
+      throw new TypeError("writeSync byte data must be a supported byte buffer with known length");
+    if (length === 0) return;
+    ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0);
+    resolveFd(args, 0, ctx);
+    MovReg(6, bufferReg, ctx); // mov rsi, byte buffer pointer
+    ctx.instructs.push(0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff, 0x0f, 0x05);
+    return;
+  }
   const data = readArgString(args, 1, ctx);
-  if (data === undefined) throw new TypeError("writeSync data must be a compile-time string");
+  if (data === undefined) throw new TypeError("writeSync data must be a compile-time string or supported byte buffer");
   if (!validFd(args, 0, ctx)) throw new TypeError("writeSync fd must be a numeric literal or supported fd variable");
   const len = utf8ByteLength(data);
   if (len > 0x7ffff000) throw new RangeError("writeSync data exceeds the Linux syscall length limit");
   if (len === 0) return;
-  const i = appendBytes(data, ctx.internPool);
+  const i = ctx.internPool.length; ctx.internPool.writeUtf8(data);
 
   ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0);
   resolveFd(args, 0, ctx);
@@ -164,7 +192,7 @@ export function writeSync(args: number, ctx: CompilerContext): void {
   ctx.instructs.push(
     0xbe,                         // mov esi, data_addr (PATCH)
   );
-  emitPatchImm32(ctx, i);
+  PatchImm32(ctx, i);
   ctx.instructs.push(
     0xba, len & 0xff, (len >>> 8) & 0xff, (len >>> 16) & 0xff, (len >>> 24) & 0xff,
     0x0f, 0x05,                  // syscall
@@ -198,13 +226,13 @@ export function writevSync(args: number, ctx: CompilerContext): void {
   for (let i = 0; i < N; i++) {
     const disp = i * 16;
     const chunk = readArgString(listId, i, ctx)!;
-    const chunkIndex = appendBytes(chunk, ctx.internPool);
+    const chunkIndex = ctx.internPool.length; ctx.internPool.writeUtf8(chunk);
     const len = ctx.internPool.length - chunkIndex;
 
     // mov qword ptr [rsp + disp32], imm32 (patched to chunk address)
     ctx.instructs.push(0x48, 0xc7, 0x84, 0x24);
     pushU32(disp, ctx);
-    if (len > 0) emitPatchImm32(ctx, chunkIndex, PATCH_ABS32_SIGNED);
+    if (len > 0) PatchImm32(ctx, chunkIndex, PATCH_ABS32_SIGNED);
     else ctx.instructs.push(0, 0, 0, 0);
 
     // mov qword ptr [rsp + disp32 + 8], len
