@@ -1,8 +1,10 @@
-import * as ts from "typescript";
-import { CompilerContext } from "./internals/context";
-import { readIntern, writeIntern } from "./internals/name";
-import { writeNameId } from "./name";
-import { emitJmp, emitMovReg, emitPopReg, emitPushReg, emitRet, patchJump } from "./control-flow";
+import type * as ts from "typescript";
+import { SyntaxKind } from "../parser/syntax";
+import { CompilerContext } from "./context";
+import { readIntern, writeIntern } from "../name";
+import { writeNameId } from "../name";
+import { Jmp, MovReg, PopReg, PushReg, Ret, patchJump } from "./control-flow";
+import { warnUnsupported } from "../diagnostic";
 
 // ─── functions ───────────────────────────────────────────────────────────
 // User-defined functions are emitted as their own code blobs after the main
@@ -23,7 +25,7 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
     const i = ctx.localNames.indexOf(id);
     if (i !== -1) return 12 + i;
   }
-  const i = ctx.vars.indexOf(id);
+  const i = ctx.identifiers.indexOf(id);
   return i !== -1 ? 12 + i : undefined;
 }
 
@@ -39,7 +41,7 @@ export function recordCall(operand: number, fi: number, ctx: CompilerContext): v
   ctx.callFuncs.push(fi);
 }
 
-// True while a function body is being emitted (i.e. `return` has a target).
+// True while a function body is being ted (i.e. `return` has a target).
 export function inFunction(ctx: CompilerContext): boolean {
   return ctx.returnJumps !== null;
 }
@@ -62,14 +64,23 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
 
   for (let si = 0; si < sf.statements.length; si++) {
     const stmt = sf.statements[si];
-    if (stmt.kind !== ts.SyntaxKind.FunctionDeclaration) continue;
+    if (stmt.kind !== SyntaxKind.FunctionDeclaration) continue;
     const fn = stmt as ts.FunctionDeclaration;
-    if (!fn.name || !fn.body) continue;
+    if (!fn.name || !fn.body) {
+      warnUnsupported(fn, "function declaration without a name or body is not supported", ctx);
+      continue;
+    }
 
     const params: number[] = [];
-    let supported = true;
+    let supported = fn.parameters.length <= VAR_REGS.length;
+    if (!supported)
+      warnUnsupported(fn, `functions support at most ${VAR_REGS.length} parameters`, ctx);
     for (const param of fn.parameters) {
-      if (param.name.kind !== ts.SyntaxKind.Identifier) { supported = false; break; }
+      if (param.name.kind !== SyntaxKind.Identifier || param.initializer || param.dotDotDotToken) {
+        supported = false;
+        warnUnsupported(param, "destructured, default, and rest parameters are not supported", ctx);
+        break;
+      }
       params.push(writeIntern((param.name as ts.Identifier).text, ctx));
     }
     if (!supported) continue;
@@ -83,50 +94,52 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
 
 // Lay out the function blobs after the main body and patch the calls. The body
 // walker is injected so this module stays free of a walker dependency.
-export function emitFunctionBlobs(
-  sf: ts.SourceFile, walkStatement: (stmt: ts.Statement, ctx: CompilerContext) => void, ctx: CompilerContext,
+export function FunctionBlobs(
+  index: number,
+  sf: ts.SourceFile, walkStatement: (index: number, stmt: ts.Statement, ctx: CompilerContext) => void, ctx: CompilerContext,
 ): void {
   if (ctx.funcNames.length === 0) return;
 
   // Main body ends here: skip over the function blobs, then lay them out.
-  const over = emitJmp(ctx);
-  for (let i = 0; i < ctx.funcNames.length; i++) emitFunction(sf, i, walkStatement, ctx);
+  const over = Jmp(ctx);
+  for (let i = 0; i < ctx.funcNames.length; i++) Function(index, sf, i, walkStatement, ctx);
   patchJump(over, ctx.instructs.length, ctx);
 
   for (let i = 0; i < ctx.callOperands.length; i++)
     patchJump(ctx.callOperands[i], ctx.funcOffsets[ctx.callFuncs[i]], ctx);
 }
 
-// Emit one function as a code blob:
+//  one function as a code blob:
 //   push r12..r15            ; frame: keep the caller's variable slots
 //   mov <slot>, <arg reg>    ; bind parameters
 //   <body>
 //   pop r15..r12             ; epilogue (all `return`s jump here)
 //   ret
-function emitFunction(
-  sf: ts.SourceFile, fi: number, walkStatement: (stmt: ts.Statement, ctx: CompilerContext) => void, ctx: CompilerContext,
+function Function(
+  index: number,
+  sf: ts.SourceFile, fi: number, walkStatement: (index:number, stmt: ts.Statement, ctx: CompilerContext) => void, ctx: CompilerContext,
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
 
-  for (const reg of VAR_REGS) emitPushReg(reg, ctx);
+  for (const reg of VAR_REGS) PushReg(reg, ctx);
 
   ctx.localNames = [];
   const params = ctx.funcParams[fi];
   for (let i = 0; i < params.length; i++) {
     const reg = writeNameId(params[i], ctx);
-    if (reg !== undefined) emitMovReg(reg, ARG_REGS[i], ctx);
+    if (reg !== undefined) MovReg(reg, ARG_REGS[i], ctx);
   }
 
   const returns: number[] = [];
   ctx.returnJumps = returns;
   const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
-  walkStatement(fn.body!, ctx);
+  walkStatement(index, fn.body!, ctx);
   ctx.returnJumps = null;
   ctx.localNames = null;
 
   const epilogue = ctx.instructs.length;
-  for (let i = VAR_REGS.length - 1; i >= 0; i--) emitPopReg(VAR_REGS[i], ctx);
-  emitRet(ctx);
+  for (let i = VAR_REGS.length - 1; i >= 0; i--) PopReg(VAR_REGS[i], ctx);
+  Ret(ctx);
 
   for (const operand of returns) patchJump(operand, epilogue, ctx);
 }

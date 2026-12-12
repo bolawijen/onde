@@ -1,0 +1,380 @@
+import type * as ts from "typescript";
+import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
+import { CompilerContext } from "./context";
+import { readIntern, writeIntern } from "../name";
+import { isModule } from "../plugin";
+import { Cmp, JccFalse, Jmp, patchJump } from "./control-flow";
+import { collectFunctions, FunctionBlobs, inFunction, recordReturn } from "./functions";
+import { resetTables } from "./tables";
+import {
+  R_RAX, declareVariables, Assignment, Expr, Step,
+  evalCall, resolveCondition,
+} from "./eval";
+import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
+import { Switch } from "./switch";
+import { notLowered, warnUnsupported } from "../diagnostic";
+import { AstTable } from "../parser/ast";
+import { visitExpressionStatement } from "./expression";
+
+type UpstreamNode = ts.Node & { kinds?: number[] };
+
+function nativeImport(index: number, table: AstTable): { spec: string; names: string[] } {
+  let spec = "";
+  const names: string[] = [];
+  for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
+    let text = "";
+    for (let i = table.starts[child]; i < table.starts[child] + table.lengths[child]; i++)
+      text += String.fromCharCode(table.source.getUint8(i));
+    if (table.kinds[child] === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
+    else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
+      const alias = text.indexOf(" as ");
+      names.push((alias < 0 ? text : text.slice(alias + 4)).trim());
+    }
+  }
+  return { spec, names };
+}
+
+
+
+function visitStatement(index, stmt: ts.Statement, ctx: CompilerContext): void {
+  if (stmt.kind === SyntaxKind.Block)
+    for (const s of (stmt as ts.Block).statements) visit(index, s, ctx);
+  else
+    visit(index, stmt, ctx);
+}
+
+function children(index: number, nodes: readonly (ts.Node | number)[] | ts.Block | AstTable, source: ts.SourceFile | AstTable, ctx: CompilerContext): void {
+  if (!Array.isArray(nodes)) {
+    if ((nodes as AstTable).source) {
+      const table = nodes as AstTable;
+      for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
+        if (table.kinds[child] !== SyntaxKind.FunctionDeclaration) visit(child, table, ctx);
+      return;
+    }
+    nodes = (nodes as ts.Block).statements;
+  }
+  for (let stmt of nodes) {
+    let kind
+    if (typeof stmt === "number") {
+      kind = source.kinds[stmt];
+      index = stmt
+      stmt = source
+    } else {
+      const indexedStmt = stmt as UpstreamNode;
+      indexedStmt.kinds ??= [indexedStmt.kind];
+      indexedStmt.kinds[index] ??= indexedStmt.kind;
+      kind = indexedStmt.kinds[index]
+    }
+
+    if (kind !== SyntaxKind.FunctionDeclaration) visit(index, stmt, ctx);
+  }
+}
+
+function beginLoop(ctx: CompilerContext): void {
+  beginBreakScope(ctx);
+  ctx.loopContinueStarts.push(ctx.loopContinueJumps.length);
+}
+
+function beginBreakScope(ctx: CompilerContext): void {
+  ctx.loopBreakStarts.push(ctx.loopBreakJumps.length);
+}
+
+function endBreakScope(target: number, ctx: CompilerContext): void {
+  const start = ctx.loopBreakStarts.pop()!;
+  for (let i = start; i < ctx.loopBreakJumps.length; i++)
+    patchJump(ctx.loopBreakJumps[i], target, ctx);
+  ctx.loopBreakJumps.length = start;
+}
+
+function patchContinues(start: number, target: number, ctx: CompilerContext): void {
+  for (let i = start; i < ctx.loopContinueJumps.length; i++)
+    patchJump(ctx.loopContinueJumps[i], target, ctx);
+  ctx.loopContinueJumps.length = start;
+}
+
+function endLoop(target: number, ctx: CompilerContext): void {
+  endBreakScope(target, ctx);
+  const continueStart = ctx.loopContinueStarts.pop()!;
+  ctx.loopContinueJumps.length = continueStart;
+}
+
+function parent(node, index) {
+  if ((node as AstTable).source)
+    return (node as AstTable).kinds[(node as AstTable).parents[index]]
+  return (node as ts.Node).parent.kind
+}
+
+export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
+  const table = (node as AstTable).kinds ? (node as AstTable) : undefined;
+  const kind = table ? table.kinds[index] : (node as ts.Node).kind;
+
+  switch (kind) {
+    case SyntaxKind.SourceFile: {
+      const sf = node as ts.SourceFile & AstTable;
+      if (sf.fileName === "onde.ts") ctx.deferPluginErrors = true;
+      collectFunctions(sf, ctx);
+      children(index, sf.statements, sf, ctx);
+      FunctionBlobs(index, sf, visitStatement, ctx);
+      return;
+    }
+
+    // Top-level functions are emitted as blobs from the SourceFile case.
+    case SyntaxKind.FunctionDeclaration:
+      if (parent(node, index) !== SyntaxKind.SourceFile)
+        warnUnsupported(node, "nested function declarations are not supported", ctx);
+      return;
+
+    case SyntaxKind.Block:
+      children(index, node as ts.Block | AstTable, node as ts.SourceFile | AstTable, ctx);
+      return;
+
+    case SyntaxKind.ReturnStatement: {
+      const rs = node as ts.ReturnStatement;
+      if (!inFunction(ctx)) {
+        warnUnsupported(node, "return outside a function is not supported", ctx);
+        return;
+      }
+      if (rs.expression && !Expr(R_RAX, rs.expression, ctx)) return;
+      recordReturn(Jmp(ctx), ctx);
+      return;
+    }
+
+    case SyntaxKind.ImportDeclaration: {
+      const imp = node as ts.ImportDeclaration;
+      const table = node as AstTable;
+      const isNative = table.source !== undefined;
+      const native = isNative ? nativeImport(index, table) : undefined;
+      // Type-only imports disappear before runtime and must not require a
+      // plugin module or become dependencies of the emitted program.
+      if (imp.importClause?.isTypeOnly) return;
+      const spec = native?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
+
+      const specModule = isModule(spec, ctx)
+      if (!specModule) {
+        if (isNative) ctx.warnings.push(`native selfhost cannot lower import from \"${spec}\"`);
+        else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
+        return;
+      }
+
+      const bindings = (imp.importClause?.namedBindings as ts.NamedImports)?.elements;
+      if (!bindings && imp.importClause && !imp.importClause.name)
+        warnUnsupported(node, "only named plugin imports are supported", ctx);
+      if (native) {
+        for (const name of native.names) ctx.imports.push(readIntern(name, ctx));
+      } else if (bindings) {
+        for (const elem of bindings) {
+          const namedImport = elem.name.text
+          ctx.imports.push(readIntern(namedImport, ctx))
+        }
+      }
+      return;
+    }
+
+    // const x = 42 or const x = fn(...) or const y = x or const s = "a" + "b"
+    case SyntaxKind.VariableStatement: {
+      const table = node as AstTable;
+      if (table.source) declareVariables(table, ctx, index);
+      else declareVariables((node as ts.VariableStatement).declarationList, ctx);
+      return;
+    }
+
+    case SyntaxKind.ForStatement: {
+      const table = node as AstTable;
+      const native = !!table.source;
+      const fs = native ? undefined : node as ts.ForStatement;
+      let init = -1, conditionIndex = -1, increment = -1, body = -1;
+      if (native) {
+        let child = table.firstChildren[index];
+        if (child !== -1 && (table.kinds[child] === SyntaxKind.VariableStatement || table.kinds[child] === SyntaxKind.ExpressionStatement)) {
+          init = child;
+          child = table.nextSiblings[child];
+        }
+        conditionIndex = child;
+        increment = child === -1 ? -1 : table.nextSiblings[child];
+        body = increment === -1 ? -1 : table.nextSiblings[increment];
+      }
+
+      // ─── init
+      if (native) {
+        if (init !== -1) {
+          if (table.kinds[init] === SyntaxKind.VariableStatement) visit(init, table, ctx);
+          else Step(table, ctx, table.firstChildren[init]);
+        }
+      } else if (fs!.initializer) {
+        if (fs!.initializer.kind === SyntaxKind.VariableDeclarationList)
+          declareVariables(fs!.initializer as ts.VariableDeclarationList, ctx);
+        else
+          Step(fs!.initializer as ts.Expression, ctx);
+      }
+
+      // ─── condition check
+      const head = ctx.instructs.length;
+      let exit = -1;
+      const condition = native ? conditionIndex !== -1 : !!fs!.condition;
+      if (condition) {
+        const cond = native ? resolveCondition(table, ctx, conditionIndex) : resolveCondition(fs!.condition!, ctx);
+        if (!cond) {
+          if (native) ctx.warnings.push(`native for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          else warnUnsupported(fs!.condition!, "for-loop condition is not supported; loop omitted", ctx);
+          return;
+        }
+        Cmp(cond.left, cond.right, ctx);
+        exit = JccFalse(cond.jcc, ctx);
+      }
+
+      // ─── body + increment
+      beginLoop(ctx);
+      if (native) { if (body !== -1) visit(body, table, ctx); }
+      else visitStatement(index, fs!.statement, ctx);
+      const hasIncrement = native ? increment !== -1 : !!fs!.incrementor;
+      const continueTarget = hasIncrement ? ctx.instructs.length : head;
+      patchContinues(ctx.loopContinueStarts[ctx.loopContinueStarts.length - 1], continueTarget, ctx);
+      if (native) { if (increment !== -1) Step(table, ctx, increment); }
+      else if (fs!.incrementor) Step(fs!.incrementor, ctx);
+
+      // ─── back-edge
+      const back = Jmp(ctx);
+      patchJump(back, head, ctx);
+      if (exit !== -1) patchJump(exit, ctx.instructs.length, ctx);
+      endLoop(ctx.instructs.length, ctx);
+      return;
+    }
+
+    // for (x of [..]) / for (x of "abc") — unrolled at compile time
+    case SyntaxKind.ForOfStatement: {
+      const fo = node as ts.ForOfStatement;
+      const name = loopVarName(fo.initializer);
+      const values = name !== undefined ? resolveValues(fo.expression, ctx) : undefined;
+      if (name === undefined || !values) {
+        warnUnsupported(node, "for-of initializer or iterable is not supported", ctx);
+        return;
+      }
+      beginLoop(ctx);
+      for (const v of values) {
+        bindIteration(name, v, ctx);
+        const continueStart = ctx.loopContinueJumps.length;
+        visitStatement(index, fo.statement, ctx);
+        patchContinues(continueStart, ctx.instructs.length, ctx);
+      }
+      endLoop(ctx.instructs.length, ctx);
+      return;
+    }
+
+    // for (x in {..}) / for (x in [..]) — keys unrolled at compile time
+    case SyntaxKind.ForInStatement: {
+      const fi = node as ts.ForInStatement;
+      const name = loopVarName(fi.initializer);
+      const keys = name !== undefined ? resolveKeys(fi.expression) : undefined;
+      if (name === undefined || !keys) {
+        warnUnsupported(node, "for-in initializer or iterable is not supported", ctx);
+        return;
+      }
+      beginLoop(ctx);
+      for (const k of keys) {
+        bindIteration(name, { str: k }, ctx);
+        const continueStart = ctx.loopContinueJumps.length;
+        visitStatement(index, fi.statement, ctx);
+        patchContinues(continueStart, ctx.instructs.length, ctx);
+      }
+      endLoop(ctx.instructs.length, ctx);
+      return;
+    }
+
+    case SyntaxKind.BreakStatement:
+      if (ctx.loopBreakStarts.length)
+        ctx.loopBreakJumps.push(Jmp(ctx));
+      else warnUnsupported(node, "break outside a loop or switch is ignored", ctx);
+      return;
+
+    case SyntaxKind.ContinueStatement:
+      if (ctx.loopContinueStarts.length)
+        ctx.loopContinueJumps.push(Jmp(ctx));
+      else warnUnsupported(node, "continue outside a loop is ignored", ctx);
+      return;
+
+    case SyntaxKind.IfStatement: {
+      const is = node as ts.IfStatement;
+      const table = node as AstTable;
+      if (table.source) {
+        const conditionIndex = table.firstChildren[index];
+        const cond = resolveCondition(table, ctx, conditionIndex);
+        if (!cond) {
+          // ctx.warnings.push(`native IfStatement condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          ctx.warnings.push(notLowered(table, index, {
+            what: `IfStatement condition at byte ${table.starts[conditionIndex]}`,
+            kindNames: syntaxKindNames,
+          }).message)
+          return;
+        }
+        Cmp(cond.left, cond.right, ctx);
+        const skip = JccFalse(cond.jcc, ctx);
+        const body = table.nextSiblings[conditionIndex];
+        if (body !== -1) visit(body, table, ctx);
+        patchJump(skip, ctx.instructs.length, ctx);
+        return;
+      }
+
+      const cond = resolveCondition(is.expression, ctx);
+      if (!cond) {
+        warnUnsupported(is.expression, "IfStatement condition is not supported; branch omitted", ctx);
+        return;
+      }
+
+      // cmp <left>, <right>; j<not> end/else
+      Cmp(cond.left, cond.right, ctx);
+      const skip = JccFalse(cond.jcc, ctx);
+
+      visitStatement(index, is.thenStatement, ctx);
+
+      if (is.elseStatement) {
+        const done = Jmp(ctx);
+        patchJump(skip, ctx.instructs.length, ctx);
+        visitStatement(index, is.elseStatement, ctx);
+        patchJump(done, ctx.instructs.length, ctx);
+      } else {
+        patchJump(skip, ctx.instructs.length, ctx);
+      }
+      return;
+    }
+
+    case SyntaxKind.SwitchStatement:
+      Switch(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
+      return;
+
+    case SyntaxKind.ExpressionStatement: {
+      const table = node as AstTable;
+      if (table.source) {
+        const expression = table.firstChildren[index];
+        if (!visitExpressionStatement(expression, table, ctx)) {
+          if (table.kinds[expression] === SyntaxKind.CallExpression)
+            ctx.warnings.push(`native call at byte ${table.starts[expression]} is not lowered`);
+          else
+            ctx.warnings.push(`native expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
+        }
+        return;
+      }
+      const es = node as ts.ExpressionStatement;
+      if (es.expression.kind === SyntaxKind.CallExpression) {
+        evalCall(es.expression as ts.CallExpression, ctx);
+      } else if (es.expression.kind === SyntaxKind.BinaryExpression) {
+        if (!Assignment(es.expression as ts.BinaryExpression, ctx))
+          warnUnsupported(es.expression, "assignment form is not supported", ctx);
+      } else warnUnsupported(es.expression, "expression statement is not supported", ctx);
+      return;
+    }
+
+    case SyntaxKind.EmptyStatement:
+    case SyntaxKind.InterfaceDeclaration:
+    case SyntaxKind.TypeAliasDeclaration:
+    case SyntaxKind.TypeLiteral:
+    case SyntaxKind.ImportDeclaration:
+      return;
+
+    default:
+      if ((node as AstTable).source)
+        ctx.warnings.push(`native ${syntaxKindName((node as AstTable).kinds[index])} at byte ${(node as AstTable).starts[index]} is not lowered`);
+      else
+        warnUnsupported(node, "statement or declaration is not implemented and was ignored", ctx);
+      return;
+  }
+}

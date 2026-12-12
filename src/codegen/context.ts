@@ -1,8 +1,9 @@
-import { Bytes } from "./bytes";
-
 // A module contributed by an onde extension (a Bun-style plugin). `specifier`
 // is the name the module is imported under and the namespace it is called
 // through (`<specifier>.<member>(...)`); `members` maps each exported name to
+
+import { Bytes } from "../bytes";
+
 // its codegen function.
 export type OndeModule = {
   specifier: string,
@@ -11,10 +12,9 @@ export type OndeModule = {
 };
 
 export type CompilerContext = {
+  instructLength: number,
   instructs: Bytes,
 
-  // Compile-time symbol/string bytes; this table is never emitted into ELF.
-  symbolPool: Bytes,
   internPool: Bytes,
   internStarts: number[],
   internLengths: number[],
@@ -31,12 +31,20 @@ export type CompilerContext = {
   argVals: Bytes;
   argNumbers: number[];
   stringVals: Bytes;
+  runtimeStringVars: number[];
+  floatVars: number[];
   bufferSizes: number[];
   bufferSigned: number[];
   bufferLengths: number[];
   objectPropStarts: number[];
   objectPropCounts: number[];
   objectPropNames: number[];
+  objectPropValues: (number | undefined)[];
+  objectLayouts: number[];
+  objectPropRootNames: string[];
+  objectPropRootLayouts: number[];
+  objectPropValueTypes: number[];
+  objectPropObjectIds: number[];
   blobLengths: number[];
   blobOffsets: number[];
   blobTypes: number[];
@@ -74,39 +82,49 @@ export type CompilerContext = {
   // Packed global compile-time flags: a bitset over the FLAG_* bit masks below.
   // Test a flag with `flags & FLAG_X`, set it with `flags |= FLAG_X`.
   flags: number,
+  warnings: string[],
+  pluginErrors: string[],
+  deferPluginErrors: boolean,
 
   // Modules registered by the enabled extensions. Module resolution
   // (`import ... from "<spec>"` and `<spec>.<member>(...)`) consults this list.
   modules: OndeModule[],
 }
 
-export default function create(): CompilerContext {
+export function createContext(): CompilerContext {
   return {
-    instructs: new Bytes(),
-
-    symbolPool: new Bytes(),
-    internPool: new Bytes(),
+    instructLength: 0,
+    instructs: new Bytes(32),
+    // symbolPool: new Bytes(0, { maxByteLength: 256 }),
+    internPool: new Bytes(32),
     internStarts: [],
     internLengths: [],
     dataOffsets: [],
     builtins: [],
     namedImports: [],
-
     importOffsets: [],
 
     // func calls
     callArgStarts: [],
     callArgCounts: [],
-    argKinds: new Bytes(),
-    argVals: new Bytes(),
+    argKinds: new Bytes(32),
+    argVals: new Bytes(32),
     argNumbers: [],
-    stringVals: new Bytes(),
+    stringVals: new Bytes(32),
+    runtimeStringVars: [],
+    floatVars: [],
     bufferSizes: [],
     bufferSigned: [],
     bufferLengths: [],
     objectPropStarts: [],
     objectPropCounts: [],
     objectPropNames: [],
+    objectPropValues: [],
+    objectLayouts: [],
+    objectPropRootNames: [],
+    objectPropRootLayouts: [],
+    objectPropValueTypes: [],
+    objectPropObjectIds: [],
     blobLengths: [],
     blobOffsets: [],
     blobTypes: [],
@@ -117,9 +135,8 @@ export default function create(): CompilerContext {
     patchKinds: [],
 
     identifiers: [],
-    identifierPaths: [],
-    imports: [],
     vars: [],
+    imports: [],
 
     funcNames: [],
     funcParams: [],
@@ -136,7 +153,12 @@ export default function create(): CompilerContext {
     returnJumps: null,
 
     flags: 0,
+    warnings: [],
+    pluginErrors: [],
+    deferPluginErrors: false,
 
     modules: [],
   }
 }
+
+export default createContext;

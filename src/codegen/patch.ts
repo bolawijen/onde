@@ -11,21 +11,21 @@ function addPatch(ctx: CompilerContext, offset: number, index: number, kind = PA
 
 // Emit an imm32 placeholder and record its exact offset at the same time.
 // Call after writing an instruction's opcode/prefix, before its trailing bytes.
-export function emitPatchImm32(ctx: CompilerContext, index: number, kind = PATCH_ABS32): number {
+export function PatchImm32(ctx: CompilerContext, index: number, kind = PATCH_ABS32): number {
   const offset = ctx.instructs.length;
   ctx.instructs.push(0, 0, 0, 0);
   addPatch(ctx, offset, index, kind);
   return offset;
 }
 
-// Emit `mov r32, imm32` (`mov r64, imm32` via zero-extension for r8-r15)
+//  `mov r32, imm32` (`mov r64, imm32` via zero-extension for r8-r15)
 // with a deferred absolute data address.
-export function emitMovPatch(reg: number, index: number, ctx: CompilerContext, kind = PATCH_ABS32): number {
+export function MovPatch(reg: number, index: number, ctx: CompilerContext, kind = PATCH_ABS32): number {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15)
     throw new RangeError(`invalid register: ${reg}`);
   if (reg < 8) ctx.instructs.push(0xb8 + reg);
   else ctx.instructs.push(0x41, 0xb8 + (reg & 7));
-  return emitPatchImm32(ctx, index, kind);
+  return PatchImm32(ctx, index, kind);
 }
 
 // Validate every absolute imm32 data relocation before the output file is
@@ -43,7 +43,7 @@ export function validatePatches(ctx: CompilerContext, dataVaddr: number): void {
     const index = ctx.patchIndexes[i];
     const kind = ctx.patchKinds[i];
     if (!Number.isSafeInteger(offset) || offset < 0 || offset + 4 > codeLength)
-      throw new RangeError(`patch ${i} offset is outside emitted instructions: ${offset}`);
+      throw new RangeError(`patch ${i} offset is outside ted instructions: ${offset}`);
     if (!Number.isSafeInteger(index) || index < 0 || index >= dataLength)
       throw new RangeError(`patch ${i} index is outside internPool: ${index}`);
     const address = dataVaddr + index;

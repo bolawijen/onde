@@ -1,5 +1,5 @@
-import { CompilerContext } from "./internals/context";
-import { emitMovReg } from "./control-flow";
+import { CompilerContext } from "./context";
+import { MovReg } from "./control-flow";
 
 export const SYS_READ          = 0x00;
 export const SYS_WRITE         = 0x01;
@@ -11,6 +11,7 @@ export const SYS_WRITEV        = 0x14;
 export const SYS_EXIT          = 0x3C;
 export const SYS_CHMOD         = 0x5A;
 export const SYS_CLOCK_GETTIME = 0xE4;
+export const SYS_EXECVE        = 0x3B;
 
 // mmap protection flags
 export const PROT_NONE  = 0x0;
@@ -40,7 +41,7 @@ const MAP_ANON_PRIVATE = MAP_PRIVATE | MAP_ANONYMOUS;
 export const MAX_MMAP_SIZE = 0x7ffff000;
 
 // exit(code): mov eax, SYS_exit ; mov edi, code ; syscall
-export function emitExit(ctx: CompilerContext, code = 0): void {
+export function Exit(ctx: CompilerContext, code = 0): void {
   if (!Number.isSafeInteger(code))
     throw new RangeError(`process exit code must be a safe integer: ${code}`);
   ctx.instructs.push(
@@ -51,7 +52,7 @@ export function emitExit(ctx: CompilerContext, code = 0): void {
   ctx.instructs.push(0x0f, 0x05);
 }
 
-export function emitExitReg(reg: number, ctx: CompilerContext): void {
+export function ExitReg(reg: number, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || reg < 12 || reg > 15)
     throw new RangeError(`process exit register must be r12-r15: ${reg}`);
   ctx.instructs.push(
@@ -64,7 +65,7 @@ export function emitExitReg(reg: number, ctx: CompilerContext): void {
 // Anonymous mmap of `size` zero-filled bytes; the base address comes back in
 // rax and is parked in `dest`. addr = NULL, fd = -1, offset = 0, so the kernel
 // picks the address.
-export function emitMmap(size: number, dest: number, ctx: CompilerContext): void {
+export function Mmap(size: number, dest: number, ctx: CompilerContext): void {
   if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MMAP_SIZE)
     throw new RangeError(`mmap size must be an integer in [1, ${MAX_MMAP_SIZE}]: ${size}`);
 
@@ -89,5 +90,5 @@ export function emitMmap(size: number, dest: number, ctx: CompilerContext): void
   );
 
   if (dest === REG_R12) ctx.instructs.push(0x49, 0x89, 0xc4); // mov r12, rax
-  else emitMovReg(dest, 0, ctx);                              // mov dest, rax
+  else MovReg(dest, 0, ctx);                              // mov dest, rax
 }

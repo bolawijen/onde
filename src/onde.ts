@@ -1,80 +1,75 @@
 import path from "path";
-import * as ts from "typescript";
+import { parseCompilerSource, isSelfhostBuildInvocation } from "./parser/typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
-import "./plugins/console";
-import "./plugins/process";
-import "./plugins/fs";
-import "./plugins/bun";
-import zimmerframe from "./zimmerframe.ts";
-import { ELF_CODE_OFFSET, writeHeader } from "./elf";
+import "./plugins/index";
+import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
-import { emitExit } from "./syscall.ts";
-import * as internals from "./internals";
-import { validatePatches } from "./internals/patch";
+import { Exit } from "./codegen/syscall.ts";
+import * as codegen from "./codegen";
+import { validatePatches } from "./codegen/patch";
+import { assertNoUnsupported } from "./diagnostic";
 
+const inline = Bun.argv[2] === "-e";
+const out = Bun.argv[inline ? 5 : 4] ?? "out";
 
-// ─── Commands ────────────────────────────────────────────────────────────
-// self compile. using bun bundler for now
-if (["build", "compile"].includes(Bun.argv[2])) {
-  const proc = Bun.spawn(["./bin/onde", "./src/onde.ts", "-o", "./bin/onde"], {
-  // const proc = Bun.spawn(["bun", "build", "./src/onde.ts", "--outfile=./bin/onde", "--compile"], {
-    stdio: ["inherit", "inherit", "inherit"],
-  });
-  process.exit(await proc.exited);
-}
-
-const inputPath = path.resolve(Bun.argv[2]);
-const src = await Bun.file(inputPath).text();
-const oIdx = Bun.argv.indexOf("-o");
-const out = oIdx !== -1 && Bun.argv[oIdx + 1] ? Bun.argv[oIdx + 1] : (Bun.argv[4] ?? "out");
-
-console.log(`== ONDE ==\nCompiling ${inputPath} ...`);
+if (process.env.NODE_ENV !== 'test')
+  console.log("== ONDE ==\nCompiling source...");
 
 // ─── Parse ───────────────────────────────────────────────────────────────
-const sf = ts.createSourceFile(path.basename(inputPath), src, ts.ScriptTarget.Latest, true);
-
-const context = internals.createContext()
+const context = codegen.createContext()
 context.modules = loadModules()
 try {
-  zimmerframe(context).walk(sf)
+  const sourcePath = inline ? "inline.ts" : Bun.argv[2];
+  if (inline && typeof Bun.argv[3] !== "string")
+    throw new TypeError("onde -e requires source text");
+  const sourceText = inline ? Bun.argv[3] : await Bun.file(sourcePath).text();
+  const useNative = isSelfhostBuildInvocation(Bun.argv);
+  if (useNative) context.deferPluginErrors = true;
+  const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
+  codegen.generate(parsed, context);
+  if (context.deferPluginErrors) assertNoUnsupported(context);
 } catch (error) {
+  if (process.env.NODE_ENV !== "test")
+    for (const warning of context.warnings) console.warn(warning);
   const message = error instanceof Error ? error.message : String(error);
   console.error(`Compile error: ${message}`);
-  process.exit(1);
+
+  if (process.env.NODE_ENV !== 'test')
+    process.exit(1);
 }
+if (process.env.NODE_ENV !== "test")
+  for (const warning of context.warnings) console.warn(warning);
 
 
 // ─── Data ────────────────────────────────────────────────────────────────
-emitExit(context);
-const codeLen = context.instructs.length;
-const dataLen = context.internPool.length;
-const fileSize = ELF_CODE_OFFSET + codeLen + dataLen;
-const dataVaddr = 0x400000 + ELF_CODE_OFFSET + codeLen;
+Exit(context);
+const dataVaddr = 0x400000 + ELF_CODE_OFFSET + context.instructs.length;
+const internPoolLength = context.internPool.length;
 
 // ELF32-sized header fields and absolute imm32 data relocations must never
 // silently wrap. Reject the image before opening/truncating the output file.
-if (!Number.isSafeInteger(fileSize) || fileSize > 0xffffffff || dataVaddr + dataLen > 0x1_0000_0000)
+if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + internPoolLength) ||
+    ELF_CODE_OFFSET + context.instructs.length + internPoolLength > 0xffffffff ||
+    dataVaddr + internPoolLength > 0x1_0000_0000)
   throw new RangeError("compiled image exceeds the ELF/imm32 address range");
 validatePatches(context, dataVaddr);
 
-// ─── ELF ─────────────────────────────────────────────────────────────────
-const fd = openSync(out, "w");
-
-writeHeader(fd, fileSize)
-
-for (let i=0; i < context.patchOffsets.length; i++) {
-  const off = context.patchOffsets[i];
-  const addr = dataVaddr + context.patchIndexes[i];
-  context.instructs.store(off,     addr & 0xff);
-  context.instructs.store(off + 1, (addr >> 8) & 0xff);
-  context.instructs.store(off + 2, (addr >> 16) & 0xff);
-  context.instructs.store(off + 3, (addr >> 24) & 0xff);
+let fd = 0;
+for (fd = 0; fd < context.patchOffsets.length; fd++) {
+  context.instructs.buffer[context.patchOffsets[fd]]     = (dataVaddr + context.patchIndexes[fd]) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 1] = ((dataVaddr + context.patchIndexes[fd]) >> 8) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 2] = ((dataVaddr + context.patchIndexes[fd]) >> 16) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 3] = ((dataVaddr + context.patchIndexes[fd]) >> 24) & 0xff;
 }
 
-writeSync(fd, context.instructs.bytes());
-writeSync(fd, context.internPool.bytes());
+// ─── ELF ─────────────────────────────────────────────────────────────────
+fd = openSync(out, "w");
+writeHeader(fd, ELF_CODE_OFFSET + context.instructs.length + internPoolLength)
+
+writeSync(fd, context.instructs.buffer.subarray(0, context.instructs.length));
+writeSync(fd, context.internPool.buffer.subarray(0, context.internPool.length));
 closeSync(fd);
 chmodSync(out, 0o755);
 
 if (process.env.NODE_ENV !== 'test')
-  console.log(`wrote ${out} (${fileSize} bytes)`);
+  console.log("compile complete");

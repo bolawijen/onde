@@ -1,0 +1,97 @@
+import type * as ts from "typescript";
+import { SyntaxKind } from "../parser/syntax";
+import { CompilerContext } from "./context";
+import { readIntern, writeIntern } from "../name";
+import { readNameId, writeNameId } from "../name";
+import { movImm, MovReg } from "./control-flow";
+import { evalString } from "./tables";
+import { writeU32 } from "./args";
+
+// ─── for..of / for..in ───────────────────────────────────────────────────
+// Values bound to the loop variable when unrolling an iteration.
+export type IterationValue = { str: string } | { imm: number } | { reg: number };
+
+export function loopVarName(init: ts.ForInitializer): string | undefined {
+  if (init.kind === SyntaxKind.VariableDeclarationList) {
+    const decls = (init as ts.VariableDeclarationList).declarations;
+    if (decls.length !== 1 || decls[0].name.kind !== SyntaxKind.Identifier) return undefined;
+    return (decls[0].name as ts.Identifier).text;
+  }
+  if (init.kind === SyntaxKind.Identifier) return (init as ts.Identifier).text;
+  return undefined;
+}
+
+// Resolve a single expression to a value that can be bound to the loop variable.
+function resolveValue(expr: ts.Expression, ctx: CompilerContext): IterationValue | undefined {
+  const str = evalString(expr, ctx);
+  if (str !== null) return { str };
+
+  switch (expr.kind) {
+    case SyntaxKind.NumericLiteral:
+      return { imm: Number((expr as ts.NumericLiteral).text) };
+
+    case SyntaxKind.PrefixUnaryExpression: {
+      const ue = expr as ts.PrefixUnaryExpression;
+      if (ue.operator === SyntaxKind.MinusToken && ue.operand.kind === SyntaxKind.NumericLiteral)
+        return { imm: -Number((ue.operand as ts.NumericLiteral).text) };
+      return undefined;
+    }
+
+    case SyntaxKind.Identifier: {
+      const reg = readNameId(readIntern((expr as ts.Identifier).text, ctx), ctx);
+      return reg !== undefined ? { reg } : undefined;
+    }
+  }
+  return undefined;
+}
+
+// `for..of` iterates array elements, or the characters of a string.
+export function resolveValues(expr: ts.Expression, ctx: CompilerContext): IterationValue[] | undefined {
+  if (expr.kind === SyntaxKind.ArrayLiteralExpression) {
+    const out: IterationValue[] = [];
+    for (const el of (expr as ts.ArrayLiteralExpression).elements) {
+      const v = resolveValue(el, ctx);
+      if (!v) return undefined;
+      out.push(v);
+    }
+    return out;
+  }
+
+  const str = evalString(expr, ctx);
+  if (str !== null) return [...str].map((ch) => ({ str: ch }));
+  return undefined;
+}
+
+// `for..in` iterates object keys, or an array's index keys.
+export function resolveKeys(expr: ts.Expression): string[] | undefined {
+  if (expr.kind === SyntaxKind.ArrayLiteralExpression)
+    return (expr as ts.ArrayLiteralExpression).elements.map((_, i) => String(i));
+
+  if (expr.kind === SyntaxKind.ObjectLiteralExpression) {
+    const keys: string[] = [];
+    for (const prop of (expr as ts.ObjectLiteralExpression).properties) {
+      const name = (prop as ts.PropertyAssignment | ts.ShorthandPropertyAssignment).name;
+      if (!name) return undefined;
+      if (name.kind === SyntaxKind.Identifier ||
+          name.kind === SyntaxKind.StringLiteral ||
+          name.kind === SyntaxKind.NumericLiteral)
+        keys.push((name as ts.Identifier | ts.StringLiteral | ts.NumericLiteral).text);
+      else
+        return undefined; // computed key
+    }
+    return keys;
+  }
+  return undefined;
+}
+
+// Bind an unrolled iteration value to the loop variable.
+export function bindIteration(name: string, value: IterationValue, ctx: CompilerContext): void {
+  if ("str" in value) {
+    writeU32(ctx.stringVals, writeIntern(name, ctx), writeIntern(value.str, ctx) + 1);
+    return;
+  }
+  const reg = writeNameId(writeIntern(name, ctx), ctx);
+  if (reg === undefined) return;
+  if ("imm" in value) movImm(reg, value.imm, ctx);
+  else MovReg(reg, value.reg, ctx);
+}

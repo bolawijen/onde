@@ -3,5 +3,8 @@
     "include": [],
     "references": [
         { "path": "./compiler" }
-    ]
+    ],
+    "compilerOptions": {
+        "target": "esnext"
+    }
 }

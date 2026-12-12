@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { CompilerContext, OndeModule } from "./internals/context";
+import { CompilerContext, OndeModule } from "./codegen/context";
 
 // ─── onde extensions ─────────────────────────────────────────────────────
 // An onde extension is a Bun plugin: it registers once with
