@@ -43,7 +43,8 @@
         "typescript": "^5.9.3"
     },
     "scripts": {
-        "test": "bun test tests/compile",
+        "test": "bun test tests/compile tests/parser",
+        "selfhost": "bun ./src/selfhost.ts",
         "arena": "bun arena/arena.ts",
         "bench": "bun arena/arena.ts"
     },
@@ -52,7 +53,9 @@
             "console",
             "process",
             "fs",
-            "bun"
+            "path",
+            "bun",
+            "math"
         ]
     }
 }

@@ -1,0 +1,25 @@
+import { test, expect } from "bun:test";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../../src/parser/parse";
+import { toBytes } from "../harness";
+
+test("records declaration nodes and source spans", () => {
+  const ast = parse(toBytes("const x=7;"));
+  expect(ast.kinds).toEqual([
+    SyntaxKind.SourceFile, SyntaxKind.VariableStatement, SyntaxKind.VariableDeclaration,
+    SyntaxKind.Identifier, SyntaxKind.NumericLiteral,
+  ]);
+  expect(ast.starts).toEqual([0, 0, 6, 6, 8]);
+  expect(ast.lengths).toEqual([10, 10, 3, 1, 1]);
+  expect(ast.firstChildren).toEqual([1, 2, 3, -1, -1]);
+  expect(ast.lastChildren).toEqual([1, 2, 4, -1, -1]);
+});
+
+test("uses a line break as a variable statement terminator", () => {
+  const ast = parse(toBytes("const first = call()\nconst second = 2;"));
+  const first = ast.firstChildren[0];
+  const second = ast.nextSiblings[first];
+  expect(ast.kinds[first]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.lengths[first]).toBe(20);
+});

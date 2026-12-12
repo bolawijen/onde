@@ -1,34 +1,70 @@
-import ts from "typescript";
-import zf from "../src/zimmerframe";
-import "../src/plugins/console";
-import "../src/plugins/process";
-import "../src/plugins/fs";
-import "../src/plugins/bun";
-import * as internals from "../src/internals";
+import "../src/plugins/index";
+import * as codegen from "../src/codegen";
+import createContext, { CompilerContext } from "../src/codegen/context";
+import { Bytes } from "../src/bytes";
+import { SyntaxKind } from "../src/parser/syntax";
+import { parse as parseImpl } from "../src/parser/parse";
+import { AstTable } from "../src/parser/ast";
 import { loadModules } from "../src/plugin";
-import { rmSync, mkdirSync } from "fs";
-import { CompilerContext } from "../src/internals/context";
 
-export function parse(src: string): CompilerContext {
-  const sf = ts.createSourceFile("test.ts", src, ts.ScriptTarget.Latest, true);
-  const ctx = internals.createContext()
-  ctx.modules = loadModules()
-  zf(ctx).walk(sf)
-  return ctx;
+type AstTableProxy = AstTable & {
+  identify: (search: string) => number;
+  indexOf: {
+    Identifier: (search: string) => number;
+  };
+};
+
+export function toBytes(ascii: string): Bytes {
+  const source = new Bytes(ascii.length);
+  for (let i = 0; i < ascii.length; i++) {
+    // console.debug({ascii})
+    const byte = ascii.charCodeAt(i);
+    if (byte > 0x7f) throw new RangeError(`parser fixture must be ASCII at offset ${i}`);
+    source.push(byte);
+  }
+  return source;
 }
 
-export async function compile(src: string, out: string = "tests/bin/test"): Promise<string> {
-  if (out.startsWith("bin/")) {
-    out = out.replace(/^bin\//, "tests/bin/");
-  } else if (!out.startsWith("tests/bin/")) {
-    out = `tests/bin/${out}`;
-  }
-  mkdirSync("tests/bin", { recursive: true });
-  out += Bun.nanoseconds();
-  const tmp = `${out}.tmp.src.ts.${Bun.nanoseconds()}`;
-  await Bun.write(tmp, src);
-  await Bun.$`bun src/onde.ts ${tmp} -o ${out}`;
-  await Bun.$`chmod +x ${out}`;
-  rmSync(tmp, { force: true });
-  return out;
+export function parse(src: string): AstTableProxy {
+  const ast = parseImpl(toBytes(src)) as any;
+
+  ast.identify = (search: string) => {
+    const s = toBytes(search);
+    return ast.kinds.findIndex((k: number, i: number) =>
+      k === SyntaxKind.Identifier &&
+      ast.lengths[i] === s.length &&
+      Array.from({ length: s.length }, (_, j) => ast.source.getUint8(ast.starts[i] + j) === s.getUint8(j)).every(Boolean)
+    );
+  };
+
+  ast.indexOf = new Proxy({}, {
+    get(_target, p: string) {
+      switch ((SyntaxKind as any)[p]) {
+        case SyntaxKind.Identifier:
+          return (search: string) => ast.starts[ast.identify(search)];
+      }
+    }
+  });
+
+  return ast;
+}
+
+function testContext(initial = {}) {
+  const ctx = createContext()
+  Object.assign(ctx, initial)
+  return ctx
+}
+
+export function compile(src: string, ctx: { vars?: any } = {}): CompilerContext {
+  if (typeof ctx === 'string') ctx = {}
+  const ast = parse(src);
+  return codegen.generate(ast, testContext(ctx));
+}
+
+export async function run(src: string) {
+  Bun.argv[2] = '-e';
+  Bun.argv[3] = src;
+  Bun.argv[4] = '-o';
+  Bun.argv[5] = 'tests/bin/' + Bun.nanoseconds();
+  await import("../src/onde")
 }

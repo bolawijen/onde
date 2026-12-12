@@ -1,0 +1,76 @@
+import { test, expect } from "bun:test";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../../src/parser/parse";
+import { toBytes } from "../harness";
+
+test("links nested property access nodes", () => {
+  const ast = parse(toBytes("process.env.NODE_ENV;"));
+  expect(ast.kinds.slice(-5)).toEqual([
+    SyntaxKind.Identifier, SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
+    SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
+  ]);
+  expect(ast.parents.slice(-5)).toEqual([4, 4, 6, 6, 1]);
+  expect(ast.starts[4]).toBe(0);
+  expect(ast.lengths[4]).toBe(11);
+  expect(ast.starts[6]).toBe(0);
+  expect(ast.lengths[6]).toBe(20);
+});
+
+test("links nested property access nodes", () => {
+  const ast = parse(toBytes("process.env?.NODE_ENV;"));
+  expect(ast.kinds.slice(-5)).toEqual([
+    SyntaxKind.Identifier, SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
+    SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
+  ]);
+  expect(ast.parents.slice(-5)).toEqual([4, 4, 6, 6, 1]);
+  expect(ast.starts[4]).toBe(0);
+  expect(ast.lengths[4]).toBe(11);
+  expect(ast.starts[6]).toBe(0);
+  expect(ast.lengths[6]).toBe(21);
+});
+
+
+test("stores an indexed access with its index child", () => {
+  const ast = parse(toBytes("array[4];"));
+  const access = ast.kinds.indexOf(SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThan(0);
+  expect(ast.kinds[ast.firstChildren[access]]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[ast.nextSiblings[ast.firstChildren[access]]]).toBe(SyntaxKind.NumericLiteral);
+  expect(ast.starts[access]).toBe(0);
+  expect(ast.lengths[access]).toBe(8);
+});
+
+
+test("parses ??", () => {
+  const ast = parse(toBytes("left ?? right;"));
+  const expression = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
+  expect(expression).toBeGreaterThan(0);
+  expect(ast.operatorStarts[expression]).toBe(5);
+  expect(ast.operatorLengths[expression]).toBe(2);
+});
+
+test("parses `${str}`", () => {
+  const ast = parse(toBytes("`${str}`;"));
+  const template = ast.kinds.indexOf(SyntaxKind.TemplateExpression);
+  const head = ast.firstChildren[template];
+  const span = ast.nextSiblings[head];
+  const expression = ast.firstChildren[span];
+  const tail = ast.nextSiblings[expression];
+  expect(template).toBeGreaterThan(0);
+  expect(ast.kinds[head]).toBe(SyntaxKind.TemplateHead);
+  expect(ast.kinds[span]).toBe(SyntaxKind.TemplateSpan);
+  expect(ast.kinds[expression]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[tail]).toBe(SyntaxKind.TemplateTail);
+  expect(ast.starts[expression]).toBe(3);
+  expect(ast.lengths[expression]).toBe(3);
+});
+
+
+test("parses str!", () => {
+  const ast = parse(toBytes("str!"));
+  const expression = ast.kinds.indexOf(SyntaxKind.NonNullExpression);
+  expect(expression).toBeGreaterThan(0);
+  expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.Identifier);
+  expect(ast.operatorStarts[expression]).toBe(3);
+  expect(ast.operatorLengths[expression]).toBe(1);
+});

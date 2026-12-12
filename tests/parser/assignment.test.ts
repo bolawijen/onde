@@ -1,0 +1,49 @@
+import { test, expect } from "bun:test";
+import { lex, TokenKind } from "../../src/parser/lexer";
+import { toBytes } from "../harness";
+import { parse } from "../../src/parser/parse";
+import { SyntaxKind } from "../../src/parser/syntax";
+
+test("stores token kinds and source spans", () => {
+  const tokens = lex(toBytes("let x=7;"));
+  expect(tokens.kinds).toEqual([
+    TokenKind.Identifier, TokenKind.Identifier, TokenKind.Operator,
+    TokenKind.Number, TokenKind.Punctuation, TokenKind.End,
+  ]);
+  expect(tokens.starts).toEqual([0, 4, 5, 6, 7, 8]);
+  expect(tokens.lengths).toEqual([3, 1, 1, 1, 1, 0]);
+});
+
+
+test("stores token kinds and source spans", () => {
+  const tokens = lex(toBytes("const y = 8;"));
+  expect(tokens.kinds).toEqual([
+    TokenKind.Identifier, TokenKind.Identifier, TokenKind.Operator,
+    TokenKind.Number, TokenKind.Punctuation, TokenKind.End,
+  ]);
+  expect(tokens.starts).toEqual([0, 6, 8, 10, 11, 12]);
+  expect(tokens.lengths).toEqual([5, 1, 1, 1, 1, 0]);
+});
+
+test("stores a property assignment expression", () => {
+  const ast = parse(toBytes("context.modules = Modules;"));
+  const assignment = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThan(0);
+  expect(ast.parents[assignment]).toBe(1);
+  expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.PropertyAccessExpression);
+  expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
+  expect(ast.operatorLengths[assignment]).toBe(1);
+});
+
+
+
+test("stores an indexed assignment expression", () => {
+  const ast = parse(toBytes("modules[2] = Module;"));
+  const assignment = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThan(0);
+  expect(ast.parents[assignment]).toBe(1);
+  expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.ElementAccessExpression);
+  expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
+  expect(ast.operatorLengths[assignment]).toBe(1);
+});
+

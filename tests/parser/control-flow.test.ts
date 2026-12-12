@@ -1,0 +1,86 @@
+import { test, expect } from "bun:test";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../../src/parser/parse";
+import { toBytes } from "../harness";
+
+test("stores for initializer, condition, increment, and block rows", () => {
+  const ast = parse(toBytes("for (let i = 0; i < 3; i++) {}"));
+  const loop = ast.firstChildren[0];
+  const init = ast.firstChildren[loop];
+  const condition = ast.nextSiblings[init];
+  const increment = ast.nextSiblings[condition];
+  const body = ast.nextSiblings[increment];
+  expect(ast.kinds[loop]).toBe(SyntaxKind.ForStatement);
+  expect(ast.kinds[init]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[condition]).toBe(SyntaxKind.BinaryExpression);
+  expect(ast.kinds[increment]).toBe(SyntaxKind.PostfixUnaryExpression);
+  expect(ast.kinds[body]).toBe(SyntaxKind.Block);
+  expect(ast.firstChildren[body]).toBe(-1);
+});
+
+test("parses assignment in a for initializer", () => {
+  const ast = parse(toBytes("for (fd = 0; fd < 2; fd++) {}"));
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.ForStatement)).toHaveLength(1);
+  const assignments = ast.kinds.flatMap((kind, index) => kind === SyntaxKind.BinaryExpression ? [index] : []);
+  expect(assignments).toHaveLength(2);
+  expect(ast.source.getUint8(ast.operatorStarts[assignments[0]])).toBe("=".charCodeAt(0));
+});
+
+test("stores an empty loop body", () => {
+  const ast = parse(toBytes("for (let i = 0; i < 3; i++);"));
+  const loop = ast.firstChildren[0];
+  const body = ast.nextSiblings[ast.nextSiblings[ast.nextSiblings[ast.firstChildren[loop]]]];
+  expect(ast.kinds[body]).toBe(SyntaxKind.EmptyStatement);
+});
+
+test("stores try and catch blocks as nested rows", () => {
+  const ast = parse(toBytes("try {} catch (error) {}"));
+  const statement = ast.firstChildren[0];
+  const body = ast.firstChildren[statement];
+  const clause = ast.nextSiblings[body];
+  const catchBlock = ast.nextSiblings[ast.firstChildren[clause]];
+  expect(ast.kinds[statement]).toBe(SyntaxKind.TryStatement);
+  expect(ast.kinds[body]).toBe(SyntaxKind.Block);
+  expect(ast.kinds[clause]).toBe(SyntaxKind.CatchClause);
+  expect(ast.kinds[catchBlock]).toBe(SyntaxKind.Block);
+});
+
+test("parses await as a prefix expression", () => {
+  const ast = parse(toBytes("await a_promise;"));
+  const expression = ast.firstChildren[ast.firstChildren[0]];
+  const operand = ast.firstChildren[expression];
+  expect(ast.kinds[expression]).toBe(SyntaxKind.AwaitExpression);
+  expect(ast.kinds[operand]).toBe(SyntaxKind.Identifier);
+  expect(ast.starts[expression]).toBe(0);
+});
+
+test("stores for-of binding, iterable, and body one liner", () => {
+  const ast = parse(toBytes("for (const item of values);"));
+  const loop = ast.firstChildren[0];
+  const init = ast.firstChildren[loop];
+  const iterable = ast.nextSiblings[init];
+  const body = ast.nextSiblings[iterable];
+  expect(ast.kinds[loop]).toBe(SyntaxKind.ForOfStatement);
+  expect(ast.kinds[init]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[iterable]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[body]).toBe(SyntaxKind.EmptyStatement);
+});
+
+test("stores for-of binding, iterable, and body curly", () => {
+  const ast = parse(toBytes("for (const item of values){}"));
+  const loop = ast.firstChildren[0];
+  const init = ast.firstChildren[loop];
+  const iterable = ast.nextSiblings[init];
+  const body = ast.nextSiblings[iterable];
+  expect(ast.kinds[loop]).toBe(SyntaxKind.ForOfStatement);
+  expect(ast.kinds[init]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[iterable]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[body]).toBe(SyntaxKind.Block);
+});
+
+
+test("accepts throw", () => {
+  const ast = parse(toBytes('throw new Error("failed");'));
+  expect(ast.kinds.includes(SyntaxKind.ThrowStatement)).toBe(true);
+});
+
