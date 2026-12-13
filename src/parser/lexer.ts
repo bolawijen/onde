@@ -217,20 +217,18 @@ export function lex(source: Bytes): LexResult {
       continue;
     }
 
-    const operatorBytes = byte === 0x3d || byte === 0x21 || byte === 0x3c || byte === 0x3e ||
-      byte === 0x2b || byte === 0x2d || byte === 0x2a || byte === 0x2f || byte === 0x25 ||
-      byte === 0x26 || byte === 0x7c || byte === 0x5e || byte === 0x7e || byte === 0x3f;
-    // Match the longest operator first so tokens like `===` and `>>=` stay whole.
-    if (operatorBytes) {
-      const operator = operatorToken(source, cursor);
-      if (operator === 0) throw new SyntaxError(`unknown operator at byte ${cursor}`);
-      const length = operator & 0xff;
-      cursor += length;
-      push(operator >>> 8, start);
-      continue;
-    }
-    // Delimiters and separators are punctuation, not operators.
+    // Dispatch from the first byte; operatorToken consumes the longest match.
     switch (byte) {
+      case 0x3d: case 0x21: case 0x3c: case 0x3e:
+      case 0x2b: case 0x2d: case 0x2a: case 0x2f: case 0x25:
+      case 0x26: case 0x7c: case 0x5e: case 0x7e: case 0x3f: {
+        const operator = operatorToken(source, cursor);
+        if (operator === 0) throw new SyntaxError(`unknown operator at byte ${cursor}`);
+        const length = operator & 0xff;
+        cursor += length;
+        push(operator >>> 8, start);
+        continue;
+      }
       case 0x28: push(SyntaxKind.OpenParenToken, start); break;
       case 0x29: push(SyntaxKind.CloseParenToken, start); break;
       case 0x7b: push(SyntaxKind.OpenBraceToken, start); break;
