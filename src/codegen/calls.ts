@@ -23,7 +23,7 @@ import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
-import { AstTable, nodeLength } from "../parser/ast";
+import { AstTable, nodeLength, operatorText } from "../parser/ast";
 import { readUtf8 } from "../name";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
@@ -65,7 +65,7 @@ export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContex
     case SyntaxKind.CallExpression:
       return "number";
     case SyntaxKind.PrefixUnaryExpression:
-      return readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]) === "!"
+      return operatorText(table, index) === "!"
         ? "boolean" : "number";
     case SyntaxKind.Identifier: {
       const name = astText(table, index);

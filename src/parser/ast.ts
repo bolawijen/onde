@@ -56,8 +56,6 @@ export enum AstColumn {
   firstChildren = 4,
   nextSiblings = 6,
   starts = 7,
-  operatorStarts = 8,
-  operatorLengths = 9,
 }
 
 export type AstTable = {
@@ -67,8 +65,6 @@ export type AstTable = {
   firstChildren: Int32Array;
   nextSiblings: Int32Array;
   starts: Uint32Array;
-  operatorStarts: Int32Array;
-  operatorLengths: Uint32Array;
 }
 
 type Builder = { tails: Int32Array; owners: Int32Array; ends: Uint32Array };
@@ -88,9 +84,6 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.firstChildren = grow(table.firstChildren, capacity);
   table.nextSiblings = grow(table.nextSiblings, capacity);
   table.starts = grow(table.starts, capacity);
-  table.operatorStarts = grow(table.operatorStarts, capacity);
-  table.operatorLengths = grow(table.operatorLengths, capacity);
-
   const builder = builders.get(table)!;
   builder.tails = grow(builder.tails, capacity);
   builder.owners = grow(builder.owners, capacity);
@@ -105,8 +98,6 @@ export function createAstTable(source: Bytes): AstTable {
     firstChildren: new Int32Array(16).fill(-1),
     nextSiblings: new Int32Array(16).fill(-1),
     starts: new Uint32Array(16),
-    operatorStarts: new Int32Array(16).fill(-1),
-    operatorLengths: new Uint32Array(16),
   };
   builders.set(table, {
     tails: new Int32Array(16).fill(-1),
@@ -124,9 +115,6 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.nextSiblings[id] = -1;
   table.starts[id] = start;
   builders.get(table)!.ends[id] = start + length;
-  table.operatorStarts[id] = -1;
-  table.operatorLengths[id] = 0;
-
   if (parent >= 0) attachChild(table, parent, id);
   return id;
 }
@@ -213,6 +201,73 @@ export function setNodeLength(table: AstTable, node: number, length: number): vo
   const builder = builders.get(table);
   if (!builder) throw new Error("cannot modify a finalized AST");
   builder.ends[node] = table.starts[node] + length;
+}
+
+/** Derive operator text from the gap between the syntax node's operands. */
+export function operatorText(table: AstTable, node: number): string {
+  const kind = table.kinds[node];
+  const first = table.firstChildren[node];
+  if (first === -1) return "";
+  let from = table.starts[node], to = from;
+  if (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.PropertyAccessExpression) {
+    const second = table.nextSiblings[first];
+    if (second === -1) return "";
+    from = nodeEnd(table, first);
+    to = table.starts[second];
+  } else if (kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.AwaitExpression ||
+      kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.NewExpression) {
+    from = table.starts[node];
+    to = table.starts[first];
+  } else if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.NonNullExpression) {
+    from = nodeEnd(table, first);
+    to = nodeEnd(table, node);
+  } else if (kind === SyntaxKind.ConditionalExpression) {
+    from = nodeEnd(table, first);
+    to = table.starts[table.nextSiblings[first]];
+  } else return "";
+  return tokenBetween(table.source, from, to);
+}
+
+function tokenBetween(source: Bytes, from: number, to: number): string {
+  let at = from;
+  while (at < to) {
+    const byte = source.getUint8(at);
+    if (isSpace(byte)) { at++; continue; }
+    if (byte === 0x2f && source.getUint8(at + 1) === 0x2f) {
+      at += 2;
+      while (at < to && source.getUint8(at) !== 0x0a && source.getUint8(at) !== 0x0d) at++;
+      continue;
+    }
+    if (byte === 0x2f && source.getUint8(at + 1) === 0x2a) {
+      at += 2;
+      while (at + 1 < to && !(source.getUint8(at) === 0x2a && source.getUint8(at + 1) === 0x2f)) at++;
+      at = Math.min(to, at + 2);
+      continue;
+    }
+    break;
+  }
+  if (at >= to) return "";
+  const start = at;
+  const first = source.getUint8(at);
+  if (isWordByte(first)) {
+    while (at < to && isWordByte(source.getUint8(at))) at++;
+  } else {
+    while (at < to && isOperatorByte(source.getUint8(at))) at++;
+  }
+  let text = "";
+  for (let i = start; i < at; i++) text += String.fromCharCode(source.getUint8(i));
+  return text;
+}
+
+function isWordByte(byte: number): boolean {
+  return byte === 0x24 || byte === 0x5f || byte >= 0x80 ||
+    byte >= 0x30 && byte <= 0x39 || byte >= 0x41 && byte <= 0x5a || byte >= 0x61 && byte <= 0x7a;
+}
+
+function isOperatorByte(byte: number): boolean {
+  return byte === 0x21 || byte === 0x25 || byte === 0x26 || byte === 0x2a || byte === 0x2b ||
+    byte === 0x2d || byte === 0x2e || byte === 0x2f || byte === 0x3a || byte === 0x3c ||
+    byte === 0x3d || byte === 0x3e || byte === 0x3f || byte === 0x5e || byte === 0x7c || byte === 0x7e;
 }
 
 function isSpace(byte: number): boolean {
@@ -310,8 +365,6 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.firstChildren = table.firstChildren.slice(0, table.nodeCount);
   table.nextSiblings = table.nextSiblings.slice(0, table.nodeCount);
   table.starts = table.starts.slice(0, table.nodeCount);
-  table.operatorStarts = table.operatorStarts.slice(0, table.nodeCount);
-  table.operatorLengths = table.operatorLengths.slice(0, table.nodeCount);
   builders.delete(table);
   return table;
 }

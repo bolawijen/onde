@@ -1,4 +1,4 @@
-import { nodeLength } from "../../src/parser/ast";
+import { nodeLength, operatorText } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { lex } from "../../src/parser/lexer";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -81,7 +81,7 @@ test("parses other scalar values in array and object literals", () => {
     );
     const unaryOperators = Array.from(ast.kinds).flatMap((kind, index) =>
       kind === SyntaxKind.PrefixUnaryExpression
-        ? [readUtf8(ast.source, ast.operatorStarts[index], ast.operatorLengths[index])]
+        ? [operatorText(ast, index)]
         : [],
     );
     expect(numericValues).toEqual(["1244", "121", "1.5", "1_200"]);

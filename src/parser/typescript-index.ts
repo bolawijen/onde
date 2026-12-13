@@ -34,20 +34,6 @@ export function indexTypeScriptSource(fileName: string, text: string): AstTable 
     const start = node.kind === ts.SyntaxKind.SourceFile ? 0 : node.getStart(sourceFile, false);
     const end = node.end;
     const id = appendNode(ast, node.kind, parent, offsets[start], offsets[end] - offsets[start]);
-    if (ts.isBinaryExpression(node)) {
-      const operatorStart = node.operatorToken.getStart(sourceFile, false);
-      ast.operatorStarts[id] = offsets[operatorStart];
-      ast.operatorLengths[id] = offsets[node.operatorToken.end] - offsets[operatorStart];
-    } else if (ts.isPrefixUnaryExpression(node)) {
-      const operatorStart = node.getStart(sourceFile, false);
-      const operandStart = node.operand.getStart(sourceFile, false);
-      ast.operatorStarts[id] = offsets[operatorStart];
-      ast.operatorLengths[id] = offsets[operandStart] - offsets[operatorStart];
-    } else if (ts.isPostfixUnaryExpression(node)) {
-      const operatorStart = node.operand.end;
-      ast.operatorStarts[id] = offsets[operatorStart];
-      ast.operatorLengths[id] = offsets[node.end] - offsets[operatorStart];
-    }
     ts.forEachChild(node, (child) => { visit(child, id); });
     return id;
   };

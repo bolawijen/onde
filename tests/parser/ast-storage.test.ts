@@ -31,6 +31,8 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.nextSiblings.length).toBe(2);
   expect(ast.starts.length).toBe(2);
   expect("lengths" in ast).toBe(false);
+  expect("operatorStarts" in ast).toBe(false);
+  expect("operatorLengths" in ast).toBe(false);
   expect("parents" in ast).toBe(false);
   expect("lastChildren" in ast).toBe(false);
   expect("statements" in ast).toBe(false);

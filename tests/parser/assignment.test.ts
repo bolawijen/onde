@@ -1,3 +1,4 @@
+import { operatorText } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { lex } from "../../src/parser/lexer";
 import { toBytes } from "../harness";
@@ -33,7 +34,7 @@ test("stores a property assignment expression", () => {
   expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.PropertyAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
-  expect(ast.operatorLengths[assignment]).toBe(1);
+  expect(operatorText(ast, assignment).length).toBe(1);
 });
 
 
@@ -45,6 +46,6 @@ test("stores an indexed assignment expression", () => {
   expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.ElementAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
-  expect(ast.operatorLengths[assignment]).toBe(1);
+  expect(operatorText(ast, assignment).length).toBe(1);
 });
 

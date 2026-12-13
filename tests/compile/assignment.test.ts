@@ -1,11 +1,12 @@
 import { test, expect } from "bun:test";
 import { parse, parentIndices } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { operatorText } from "../../src/parser/ast";
 
 describe("assignment", () => {
   test("parses an indexed target separately", () => {
     const ast = parse("patchOffsets[fd] = value;");
-    const { kinds, operatorStarts, operatorLengths, indexOf } = ast;
+    const { kinds, indexOf } = ast;
 
     expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
@@ -17,8 +18,7 @@ describe("assignment", () => {
       SyntaxKind.BinaryExpression,
     ]);
     expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
-    expect(operatorStarts[6]).toBe(17);
-    expect(operatorLengths[6]).toBe(1);
+    expect(operatorText(ast, 6)).toBe("=");
     expect(indexOf.Identifier("value")).toBe(19);
   });
 

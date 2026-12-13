@@ -23,7 +23,7 @@ import { objectAccess, objectAssignments, initializeObject, allocateObject, stor
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { emitStringChar } from "./string";
 import { registerObjectLiteral } from "./object-literal";
-import { AstTable, nodeLength } from "../parser/ast";
+import { AstTable, nodeLength, operatorText } from "../parser/ast";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -79,7 +79,7 @@ function nativeStringValue(table: AstTable, index: number, ctx: CompilerContext)
 function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
   if (table.kinds[index] === SyntaxKind.CallExpression) return true;
   if (table.kinds[index] === SyntaxKind.BinaryExpression) {
-    const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+    const operator = operatorText(table, index);
     if (operator === "/" || operator === "%") return true;
   }
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
@@ -103,7 +103,7 @@ function nativeConstantNumber(table: AstTable, index: number): number | undefine
   if (kind === SyntaxKind.ParenthesizedExpression)
     return nativeConstantNumber(table, table.firstChildren[index]);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+    const operator = operatorText(table, index);
     const value = nativeConstantNumber(table, table.firstChildren[index]);
     if (value === undefined) return undefined;
     if (operator === "+") return value;
@@ -116,7 +116,7 @@ function nativeConstantNumber(table: AstTable, index: number): number | undefine
     const leftValue = nativeConstantNumber(table, left);
     const rightValue = nativeConstantNumber(table, right);
     if (leftValue === undefined || rightValue === undefined) return undefined;
-    const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+    const operator = operatorText(table, index);
     if (operator === "+") return leftValue + rightValue;
     if (operator === "-") return leftValue - rightValue;
     if (operator === "*") return leftValue * rightValue;
@@ -146,14 +146,14 @@ function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerCo
   if (kind === SyntaxKind.ParenthesizedExpression)
     return nativeIntegerExpression(table, table.firstChildren[index], ctx);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+    const operator = operatorText(table, index);
     return (operator === "+" || operator === "-") &&
       nativeIntegerExpression(table, table.firstChildren[index], ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const left = table.firstChildren[index];
     const right = table.nextSiblings[left];
-    const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+    const operator = operatorText(table, index);
     return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
       nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
   }
@@ -342,7 +342,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.PrefixUnaryExpression: {
       if (table) {
         const operand = table.firstChildren[index];
-        const isMinus = table.operatorStarts[index] >= 0 && table.source.getUint8(table.operatorStarts[index]) === 0x2d;
+        const isMinus = operatorText(table, index) === "-";
         if (isMinus && table.kinds[operand] === SyntaxKind.NumericLiteral) {
           const value = -Number(astText(table, operand));
           if (Number.isSafeInteger(value)) {
@@ -396,7 +396,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (table) {
         const left = table.firstChildren[index];
         const right = table.nextSiblings[left];
-        const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+        const operator = operatorText(table, index);
         if (operator === "===" || operator === "==") {
           const leftArgv = astArgvIndex(table, left);
           const rightArgv = astArgvIndex(table, right);
@@ -695,7 +695,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
       return false;
     }
     if (table.kinds[left] !== SyntaxKind.Identifier ||
-        readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]) !== "=") return false;
+        operatorText(table, index) !== "=") return false;
     const nameId = readIntern(astText(table, left), ctx);
     const dest = nameId === -1 ? undefined : readNameId(nameId, ctx);
     if (dest === undefined || !expr(dest, table, ctx, right)) return false;
@@ -898,7 +898,7 @@ export function step(expr: ts.Expression | AstTable, ctx: CompilerContext, index
       const operand = table.firstChildren[index];
       const nameId = table.kinds[operand] === SyntaxKind.Identifier ? readIntern(astText(table, operand), ctx) : -1;
       const reg = nameId === -1 ? undefined : readNameId(nameId, ctx);
-      const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+      const operator = operatorText(table, index);
       if (reg === undefined || (operator !== "++" && operator !== "--")) {
         ctx.warnings.push(`native loop increment at byte ${table.starts[index]} is not lowered`);
         return;

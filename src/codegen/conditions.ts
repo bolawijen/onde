@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
-import { AstTable, nodeLength } from "../parser/ast";
+import { AstTable, nodeLength, operatorText } from "../parser/ast";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
 import { readNameId } from "../name";
@@ -88,14 +88,14 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       index = table.firstChildren[index];
     const kind = table.kinds[index];
     if (kind === SyntaxKind.PrefixUnaryExpression &&
-        readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]) === "!") {
+        operatorText(table, index) === "!") {
       const condition = resolveCondition(table, ctx, evalExpr, table.firstChildren[index]);
       return condition ? { ...condition, jcc: condition.jcc ^ 1 } : undefined;
     }
     if (kind === SyntaxKind.BinaryExpression) {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
-      const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+      const operator = operatorText(table, index);
       const comparison = operator === "==" || operator === "===" ? CmpOp.Eq :
         operator === "!=" || operator === "!==" ? CmpOp.Ne : undefined;
       if (comparison !== undefined &&
@@ -113,7 +113,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     }
     const leftId = table.firstChildren[index];
     const rightId = table.nextSiblings[leftId];
-    const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+    const operator = operatorText(table, index);
     const op = ({ "==": CmpOp.Eq, "===": CmpOp.Eq, "!=": CmpOp.Ne, "!==": CmpOp.Ne,
       "<": CmpOp.Lt, "<=": CmpOp.Le, ">": CmpOp.Gt, ">=": CmpOp.Ge } as Record<string, CmpOp>)[operator];
     if (op === undefined) return undefined;
@@ -143,7 +143,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       const kind = table.kinds[operand];
       if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.ParenthesizedExpression &&
           !(kind === SyntaxKind.BinaryExpression &&
-            readUtf8(table.source, table.operatorStarts[operand], table.operatorLengths[operand]) === "??"))
+            operatorText(table, operand) === "??"))
         return undefined;
       return evalExpr(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
     };

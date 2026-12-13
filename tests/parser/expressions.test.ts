@@ -1,4 +1,4 @@
-import { nodeLength } from "../../src/parser/ast";
+import { nodeLength, operatorText } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
@@ -47,8 +47,7 @@ test("parses ??", () => {
   const ast = parse(toBytes("left ?? right;"));
   const expression = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
   expect(expression).toBeGreaterThan(0);
-  expect(ast.operatorStarts[expression]).toBe(5);
-  expect(ast.operatorLengths[expression]).toBe(2);
+  expect(operatorText(ast, expression)).toBe("??");
 });
 
 test("parses `${str}`", () => {
@@ -73,6 +72,5 @@ test("parses str!", () => {
   const expression = ast.kinds.indexOf(SyntaxKind.NonNullExpression);
   expect(expression).toBeGreaterThan(0);
   expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.Identifier);
-  expect(ast.operatorStarts[expression]).toBe(3);
-  expect(ast.operatorLengths[expression]).toBe(1);
+  expect(operatorText(ast, expression)).toBe("!");
 });
