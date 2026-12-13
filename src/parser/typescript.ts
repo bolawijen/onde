@@ -1,21 +1,15 @@
 import * as ts from "../../lib/typescript.js";
 // import { Bytes } from "../bytes";
 import { AstTable } from "./ast";
-import { parse } from "./native";
+import { parse } from "./parse";
 import { Bytes } from "../bytes";
-import { indexTypeScriptSource } from "./typescript-index";
 
-// Bun-bootstrap frontend only. The native compiler must use the Onde parser;
-// keeping this adapter explicitly named makes the upstream dependency visible.
-export function parseTypeScriptSource(fileName: string, text: string): ts.SourceFile {
-  return ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
-}
-
-// Native frontend branch: its input stays byte-oriented and the result is the
-// parser's flat SoA table. Keep it separate from the Bun bootstrap adapter;
-// zimmerframe consumes TypeScript SourceFile nodes and cannot accept AstTable.
-export function parseTypeScriptSource(source: Bytes): AstTable {
-  return parse(source);
+export function parseTypeScriptSource(fileName: string, text: string): ts.SourceFile;
+export function parseTypeScriptSource(source: Bytes): AstTable;
+export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
+  if (typeof fileOrSource === "string")
+    return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
+  return parse(fileOrSource);
 }
 
 // Keep the self-host invocation branch explicit: it is the handoff point from
@@ -36,5 +30,5 @@ export function parseCompilerSource(
   if (!useNative) return parseTypeScriptSource(fileName, text);
   const source = new Bytes(text.length);
   source.writeUtf8(text);
-  return parseTypeScriptSource(source as any);
+  return parseTypeScriptSource(source);
 }
