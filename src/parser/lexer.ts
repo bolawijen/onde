@@ -51,11 +51,12 @@ Object.assign(kindByText, {
   "from": SyntaxKind.FromKeyword, "of": SyntaxKind.OfKeyword,
   "async": SyntaxKind.AsyncKeyword, "type": SyntaxKind.TypeKeyword,
 });
-const kindEntriesByLength = new Map<number, [string, number][]>();
+const keywordEntriesByLength = new Map<number, [string, number][]>();
 for (const [text, kind] of Object.entries(kindByText)) {
-  const entries = kindEntriesByLength.get(text.length) ?? [];
+  if (kind < SyntaxKind.CaseKeyword || kind > SyntaxKind.OfKeyword) continue;
+  const entries = keywordEntriesByLength.get(text.length) ?? [];
   entries.push([text, kind]);
-  kindEntriesByLength.set(text.length, entries);
+  keywordEntriesByLength.set(text.length, entries);
 }
 
 export function syntaxKindForText(text: string): number {
@@ -89,14 +90,15 @@ const OPERATORS = [
   "*", "/", "%", "&", "|", "^", "~", "?",
 ];
 
-function operatorLength(source: Bytes, start: number): number {
+function operatorToken(source: Bytes, start: number): number {
   for (const operator of OPERATORS) {
     if (start + operator.length > source.length) continue;
     let matches = true;
     for (let i = 0; i < operator.length; i++) {
       if (source.getUint8(start + i) !== operator.charCodeAt(i)) { matches = false; break; }
     }
-    if (matches) return operator.length;
+    // Keep kind and width in one integer: low byte is width, upper bits are kind.
+    if (matches) return (kindByText[operator] << 8) | operator.length;
   }
   return 0;
 }
@@ -140,7 +142,7 @@ export function lex(source: Bytes): TokenTable {
     if (isIdentStart(byte)) {
       cursor++;
       while (cursor < source.length && isIdentPart(source.getUint8(cursor))) cursor++;
-      push(specificKind(source, start, cursor, SyntaxKind.Identifier), start, cursor);
+      push(keywordKind(source, start, cursor), start, cursor);
       continue;
     }
     if (isDigit(byte)) {
@@ -152,8 +154,12 @@ export function lex(source: Bytes): TokenTable {
           cursor += 2;
           while (cursor < source.length) {
             const current = source.getUint8(cursor);
-            const digit = prefix === 0x78 ? isHexDigit(current) :
-              prefix === 0x62 ? current === 0x30 || current === 0x31 : current >= 0x30 && current <= 0x37;
+            let digit: boolean;
+            switch (prefix) {
+              case 0x78: digit = isHexDigit(current); break;
+              case 0x62: digit = current === 0x30 || current === 0x31; break;
+              default: digit = current >= 0x30 && current <= 0x37;
+            }
             // Underscores are allowed between digits but are not part of the numeric value.
             if (digit || current === 0x5f) cursor++;
             else break;
@@ -190,7 +196,8 @@ export function lex(source: Bytes): TokenTable {
         if (current === quote) break;
       }
       if (source.getUint8(cursor - 1) !== quote) throw new SyntaxError(`unterminated string at byte ${start}`);
-      push(quote === 0x60 ? templateKind(source, start, cursor) : SyntaxKind.StringLiteral, start, cursor);
+      const kind = quote === 0x60 ? templateKind(source, start, cursor) : SyntaxKind.StringLiteral;
+      push(kind, start, cursor);
       continue;
     }
 
@@ -199,8 +206,11 @@ export function lex(source: Bytes): TokenTable {
       byte === 0x26 || byte === 0x7c || byte === 0x5e || byte === 0x7e || byte === 0x3f;
     // Match the longest operator first so tokens like `===` and `>>=` stay whole.
     if (operatorBytes) {
-      cursor += operatorLength(source, cursor) || 1;
-      push(specificKind(source, start, cursor, -1), start, cursor);
+      const operator = operatorToken(source, cursor);
+      if (operator === 0) throw new SyntaxError(`unknown operator at byte ${cursor}`);
+      const length = operator & 0xff;
+      cursor += length;
+      push(operator >>> 8, start, cursor);
       continue;
     }
     // These single-byte delimiters and separators are punctuation, not operators.
@@ -208,7 +218,20 @@ export function lex(source: Bytes): TokenTable {
         byte === 0x5b || byte === 0x5d || byte === 0x2e || byte === 0x2c ||
         byte === 0x3b || byte === 0x3a) {
       cursor++;
-      push(specificKind(source, start, cursor, -1), start, cursor);
+      let kind: SyntaxKind;
+      switch (byte) {
+        case 0x28: kind = SyntaxKind.OpenParenToken; break;
+        case 0x29: kind = SyntaxKind.CloseParenToken; break;
+        case 0x7b: kind = SyntaxKind.OpenBraceToken; break;
+        case 0x7d: kind = SyntaxKind.CloseBraceToken; break;
+        case 0x5b: kind = SyntaxKind.OpenBracketToken; break;
+        case 0x5d: kind = SyntaxKind.CloseBracketToken; break;
+        case 0x2e: kind = SyntaxKind.DotToken; break;
+        case 0x2c: kind = SyntaxKind.CommaToken; break;
+        case 0x3b: kind = SyntaxKind.SemicolonToken; break;
+        default: kind = SyntaxKind.ColonToken;
+      }
+      push(kind, start, cursor);
       continue;
     }
     throw new SyntaxError(`unexpected byte 0x${byte.toString(16)} at ${cursor}`);
@@ -218,15 +241,15 @@ export function lex(source: Bytes): TokenTable {
   return { kinds, starts, lengths };
 }
 
-function specificKind(source: Bytes, start: number, end: number, fallback: number): number {
-  for (const [text, kind] of kindEntriesByLength.get(end - start) ?? []) {
+function keywordKind(source: Bytes, start: number, end: number): number {
+  for (const [text, kind] of keywordEntriesByLength.get(end - start) ?? []) {
     let same = true;
     for (let i = 0; i < text.length; i++) {
       if (source.getUint8(start + i) !== text.charCodeAt(i)) { same = false; break; }
     }
     if (same) return kind;
   }
-  return fallback;
+  return SyntaxKind.Identifier;
 }
 
 function templateKind(source: Bytes, start: number, end: number): number {

@@ -67,6 +67,7 @@ export enum SyntaxKind {
   QuestionQuestionEqualsToken = 78,
   Identifier = 80,
   FalseKeyword = 97,
+  CaseKeyword = 84,
   CatchKeyword = 85,
   ConstKeyword = 87,
   ContinueKeyword = 88,
