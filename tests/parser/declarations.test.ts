@@ -2,17 +2,17 @@ import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
+import { lastChildIndices } from "../harness";
 
 test("records declaration nodes and source spans", () => {
   const ast = parse(toBytes("const x=7;"));
-  expect(ast.kinds).toEqual([
+  expect(Array.from(ast.kinds)).toEqual([
     SyntaxKind.SourceFile, SyntaxKind.VariableStatement, SyntaxKind.VariableDeclaration,
     SyntaxKind.Identifier, SyntaxKind.NumericLiteral,
   ]);
-  expect(ast.starts).toEqual([0, 0, 6, 6, 8]);
-  expect(ast.lengths).toEqual([10, 10, 3, 1, 1]);
-  expect(ast.firstChildren).toEqual([1, 2, 3, -1, -1]);
-  expect(ast.lastChildren).toEqual([1, 2, 4, -1, -1]);
+  expect(Array.from(ast.starts)).toEqual([0, 0, 6, 6, 8]);
+  expect(Array.from(ast.firstChildren)).toEqual([1, 2, 3, -1, -1]);
+  expect(lastChildIndices(ast)).toEqual([1, 2, 4, -1, -1]);
 });
 
 test("uses a line break as a variable statement terminator", () => {

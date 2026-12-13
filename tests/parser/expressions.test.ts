@@ -2,14 +2,15 @@ import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
+import { parentIndices } from "../harness";
 
 test("links nested property access nodes", () => {
   const ast = parse(toBytes("process.env.NODE_ENV;"));
-  expect(ast.kinds.slice(-5)).toEqual([
+  expect(Array.from(ast.kinds.slice(-5))).toEqual([
     SyntaxKind.Identifier, SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
     SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
   ]);
-  expect(ast.parents.slice(-5)).toEqual([4, 4, 6, 6, 1]);
+  expect(parentIndices(ast).slice(-5)).toEqual([4, 4, 6, 6, 1]);
   expect(ast.starts[4]).toBe(0);
   expect(ast.lengths[4]).toBe(11);
   expect(ast.starts[6]).toBe(0);
@@ -18,11 +19,11 @@ test("links nested property access nodes", () => {
 
 test("links nested property access nodes", () => {
   const ast = parse(toBytes("process.env?.NODE_ENV;"));
-  expect(ast.kinds.slice(-5)).toEqual([
+  expect(Array.from(ast.kinds.slice(-5))).toEqual([
     SyntaxKind.Identifier, SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
     SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
   ]);
-  expect(ast.parents.slice(-5)).toEqual([4, 4, 6, 6, 1]);
+  expect(parentIndices(ast).slice(-5)).toEqual([4, 4, 6, 6, 1]);
   expect(ast.starts[4]).toBe(0);
   expect(ast.lengths[4]).toBe(11);
   expect(ast.starts[6]).toBe(0);

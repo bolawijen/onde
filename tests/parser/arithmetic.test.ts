@@ -6,9 +6,9 @@ import { toBytes } from "../harness";
 describe("arithmetic", () => {
   test("preserves multiplication precedence over addition", () => {
     const ast = parse(toBytes("const x=1+2*3;"));
-    expect(ast.kinds.slice(-2)).toEqual([SyntaxKind.BinaryExpression, SyntaxKind.BinaryExpression]);
-    expect(ast.operatorStarts.slice(-2)).toEqual([11, 9]);
-    expect(ast.firstChildren.slice(-2)).toEqual([5, 4]);
+    expect(Array.from(ast.kinds.slice(-2))).toEqual([SyntaxKind.BinaryExpression, SyntaxKind.BinaryExpression]);
+    expect(Array.from(ast.operatorStarts.slice(-2))).toEqual([11, 9]);
+    expect(Array.from(ast.firstChildren.slice(-2))).toEqual([5, 4]);
   });
 
   test("parses bitwise and shift operators", () => {

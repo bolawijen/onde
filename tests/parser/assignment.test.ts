@@ -3,6 +3,7 @@ import { lex } from "../../src/parser/lexer";
 import { toBytes } from "../harness";
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { parentIndices } from "../harness";
 
 test("stores token kinds and source spans", () => {
   const { tokens, tokenLengths } = lex(toBytes("let x=7;"));
@@ -29,7 +30,7 @@ test("stores a property assignment expression", () => {
   const ast = parse(toBytes("context.modules = Modules;"));
   const assignment = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThan(0);
-  expect(ast.parents[assignment]).toBe(1);
+  expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.PropertyAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
   expect(ast.operatorLengths[assignment]).toBe(1);
@@ -41,7 +42,7 @@ test("stores an indexed assignment expression", () => {
   const ast = parse(toBytes("modules[2] = Module;"));
   const assignment = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThan(0);
-  expect(ast.parents[assignment]).toBe(1);
+  expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.ElementAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
   expect(ast.operatorLengths[assignment]).toBe(1);

@@ -1,13 +1,13 @@
 import { test, expect } from "bun:test";
-import { parse } from "../harness";
+import { parse, parentIndices } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
 
 describe("assignment", () => {
   test("parses an indexed target separately", () => {
-    const { kinds, parents, operatorStarts, operatorLengths, indexOf } =
-      parse("patchOffsets[fd] = value;");
+    const ast = parse("patchOffsets[fd] = value;");
+    const { kinds, operatorStarts, operatorLengths, indexOf } = ast;
 
-    expect(kinds).toEqual([
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.ExpressionStatement,
       SyntaxKind.Identifier,
@@ -16,15 +16,16 @@ describe("assignment", () => {
       SyntaxKind.Identifier,
       SyntaxKind.BinaryExpression,
     ]);
-    expect(parents).toEqual([-1, 0, 4, 4, 6, 6, 1]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
     expect(operatorStarts[6]).toBe(17);
     expect(operatorLengths[6]).toBe(1);
     expect(indexOf.Identifier("value")).toBe(19);
   });
 
   test("parses an object property target", () => {
-    const { kinds, parents, indexOf } = parse("point.value = 1;");
-    expect(kinds).toEqual([
+    const ast = parse("point.value = 1;");
+    const { kinds, indexOf } = ast;
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.ExpressionStatement,
       SyntaxKind.Identifier,
@@ -33,13 +34,14 @@ describe("assignment", () => {
       SyntaxKind.NumericLiteral,
       SyntaxKind.BinaryExpression,
     ]);
-    expect(parents).toEqual([-1, 0, 4, 4, 6, 6, 1]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
     expect(indexOf.Identifier("value")).toBe(6);
   });
 
   test("parses an array entry target", () => {
-    const { kinds, parents } = parse("items[0] = 1;");
-    expect(kinds).toEqual([
+    const ast = parse("items[0] = 1;");
+    const { kinds } = ast;
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.ExpressionStatement,
       SyntaxKind.Identifier,
@@ -48,12 +50,13 @@ describe("assignment", () => {
       SyntaxKind.NumericLiteral,
       SyntaxKind.BinaryExpression,
     ]);
-    expect(parents).toEqual([-1, 0, 4, 4, 6, 6, 1]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
   });
 
   test("parses array unpack assignment", () => {
-    const { kinds, parents } = parse("[first, second] = values;");
-    expect(kinds).toEqual([
+    const ast = parse("[first, second] = values;");
+    const { kinds } = ast;
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.ExpressionStatement,
       SyntaxKind.ArrayLiteralExpression,
@@ -62,12 +65,13 @@ describe("assignment", () => {
       SyntaxKind.Identifier,
       SyntaxKind.BinaryExpression,
     ]);
-    expect(parents).toEqual([-1, 0, 6, 2, 2, 6, 1]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 6, 2, 2, 6, 1]);
   });
 
   test("parses object unpack assignment", () => {
-    const { kinds, parents } = parse("({ first, second } = source);");
-    expect(kinds).toEqual([
+    const ast = parse("({ first, second } = source);");
+    const { kinds } = ast;
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.ExpressionStatement,
       SyntaxKind.ObjectLiteralExpression,
@@ -79,12 +83,13 @@ describe("assignment", () => {
       SyntaxKind.BinaryExpression,
       SyntaxKind.ParenthesizedExpression,
     ]);
-    expect(parents).toEqual([-1, 0, 8, 2, 3, 2, 5, 8, 9, 1]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 8, 2, 3, 2, 5, 8, 9, 1]);
   });
 
   test("parses const and let declarations", () => {
-    const { kinds, parents, indexOf } = parse("const fixed = 1; let mutable = 2;");
-    expect(kinds).toEqual([
+    const ast = parse("const fixed = 1; let mutable = 2;");
+    const { kinds, indexOf } = ast;
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.VariableStatement,
       SyntaxKind.VariableDeclaration,
@@ -95,7 +100,7 @@ describe("assignment", () => {
       SyntaxKind.Identifier,
       SyntaxKind.NumericLiteral,
     ]);
-    expect(parents).toEqual([-1, 0, 1, 2, 2, 0, 5, 6, 6]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 1, 2, 2, 0, 5, 6, 6]);
     expect(indexOf.Identifier("fixed")).toBe(6);
     expect(indexOf.Identifier("mutable")).toBe(21);
   });

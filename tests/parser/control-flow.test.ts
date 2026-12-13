@@ -21,7 +21,7 @@ test("stores for initializer, condition, increment, and block rows", () => {
 test("parses assignment in a for initializer", () => {
   const ast = parse(toBytes("for (fd = 0; fd < 2; fd++) {}"));
   expect(ast.kinds.filter((kind) => kind === SyntaxKind.ForStatement)).toHaveLength(1);
-  const assignments = ast.kinds.flatMap((kind, index) => kind === SyntaxKind.BinaryExpression ? [index] : []);
+  const assignments = Array.from(ast.kinds).flatMap((kind, index) => kind === SyntaxKind.BinaryExpression ? [index] : []);
   expect(assignments).toHaveLength(2);
   expect(ast.source.getUint8(ast.operatorStarts[assignments[0]])).toBe("=".charCodeAt(0));
 });

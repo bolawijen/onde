@@ -4,6 +4,7 @@ import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
 import { readUtf8 } from "../../src/name";
 import { toBytes } from "../harness";
+import { parentIndices } from "../harness";
 
 test("keeps a hexadecimal literal in one numeric token", () => {
   const { tokens, tokenLengths } = lex(toBytes("0x400000"));
@@ -21,7 +22,7 @@ test("preserves a string literal and its source span", () => {
     const ast = parse(toBytes(source));
     const literal = ast.kinds.indexOf(kind);
     expect(literal).toBeGreaterThan(0);
-    expect(ast.parents[literal]).toBe(1);
+    expect(parentIndices(ast)[literal]).toBe(1);
     expect(readUtf8(ast.source, ast.starts[literal], ast.lengths[literal])).toBe(expectedText);
   }
 });
@@ -36,7 +37,7 @@ test("keeps binary, octal, decimal, and hexadecimal literals as numeric tokens",
 
 test("parses numeric values in an array literal", () => {
   const ast = parse(toBytes("([0b101010, 0o755, 42, 0x2a]);"));
-  const values = ast.kinds.flatMap((kind, index) =>
+  const values = Array.from(ast.kinds).flatMap((kind, index) =>
     kind === SyntaxKind.NumericLiteral
       ? [readUtf8(ast.source, ast.starts[index], ast.lengths[index])]
       : [],
@@ -47,7 +48,7 @@ test("parses numeric values in an array literal", () => {
 
 test("parses numeric values in an object literal", () => {
   const ast = parse(toBytes("({ binary: 0b101010, octal: 0o755, decimal: 42, hex: 0x2a });"));
-  const values = ast.kinds.flatMap((kind, index) =>
+  const values = Array.from(ast.kinds).flatMap((kind, index) =>
     kind === SyntaxKind.NumericLiteral
       ? [readUtf8(ast.source, ast.starts[index], ast.lengths[index])]
       : [],
@@ -72,12 +73,12 @@ test("parses other scalar values in array and object literals", () => {
 
   for (const ast of [array, object]) {
     for (const kind of scalarKinds) expect(ast.kinds).toContain(kind);
-    const numericValues = ast.kinds.flatMap((kind, index) =>
+    const numericValues = Array.from(ast.kinds).flatMap((kind, index) =>
       kind === SyntaxKind.NumericLiteral
         ? [readUtf8(ast.source, ast.starts[index], ast.lengths[index])]
         : [],
     );
-    const unaryOperators = ast.kinds.flatMap((kind, index) =>
+    const unaryOperators = Array.from(ast.kinds).flatMap((kind, index) =>
       kind === SyntaxKind.PrefixUnaryExpression
         ? [readUtf8(ast.source, ast.operatorStarts[index], ast.operatorLengths[index])]
         : [],

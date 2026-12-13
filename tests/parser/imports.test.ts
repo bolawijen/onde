@@ -1,36 +1,35 @@
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { parse } from "../../src/parser/parse";
-import { toBytes } from "../harness";
+import { parse, statementIndices } from "../harness";
 
 test("stores a side-effect import as a source span", () => {
-  const ast = parse(toBytes('import "./plugins/index";'));
-  expect(ast.kinds).toEqual([SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.StringLiteral]);
+  const ast = parse('import "./plugins/index";');
+  expect(Array.from(ast.kinds)).toEqual([SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.StringLiteral]);
   expect(ast.starts[2]).toBe(7);
   expect(ast.lengths[1]).toBe(25);
 });
 
 test("stores named import bindings", () => {
-  const ast = parse(toBytes('import { openSync, closeSync } from "fs";'));
-  expect(ast.kinds).toEqual([
+  const ast = parse('import { openSync, closeSync } from "fs";');
+  expect(Array.from(ast.kinds)).toEqual([
     SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier,
     SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
   ]);
-  expect(ast.starts.slice(2)).toEqual([9, 19, 36]);
-  expect(ast.lengths.slice(2)).toEqual([8, 9, 4]);
+  expect(Array.from(ast.starts.slice(2))).toEqual([9, 19, 36]);
+  expect(Array.from(ast.lengths.slice(2))).toEqual([8, 9, 4]);
 });
 
 test("stores a default import binding", () => {
-  const ast = parse(toBytes('import path from "path";'));
-  expect(ast.kinds).toEqual([
+  const ast = parse('import path from "path";');
+  expect(Array.from(ast.kinds)).toEqual([
     SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
   ]);
-  expect(ast.starts.slice(2)).toEqual([7, 17]);
+  expect(Array.from(ast.starts.slice(2))).toEqual([7, 17]);
 });
 
 test("stores a namespace import binding", () => {
-  const ast = parse(toBytes('import * as internals from "./internals";'));
-  expect(ast.kinds).toEqual([
+  const ast = parse('import * as internals from "./internals";');
+  expect(Array.from(ast.kinds)).toEqual([
     SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
   ]);
   expect(ast.starts[2]).toBe(7);
@@ -38,9 +37,9 @@ test("stores a namespace import binding", () => {
 });
 
 test("links import bindings to their module string", () => {
-  const ast = parse(toBytes('import { openSync, closeSync } from "fs";'));
+  const ast = parse('import { openSync, closeSync } from "fs";');
   const children: number[] = [];
-  for (let child = ast.firstChildren[ast.statements[0]]; child !== -1; child = ast.nextSiblings[child])
+  for (let child = ast.firstChildren[statementIndices(ast)[0]]; child !== -1; child = ast.nextSiblings[child])
     children.push(child);
   const text = (id: number) => Array.from(
     { length: ast.lengths[id] },

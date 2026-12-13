@@ -1,13 +1,14 @@
 import { test, expect } from "bun:test";
-import { parse } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { parentIndices, parse } from "../harness";
 
 
 describe("parser:object", () => {
   test("links nested property access nodes", () => {
-    const { kinds, parents, indexOf } = parse("process.env.NODE_ENV;");
+    const ast = parse("process.env.NODE_ENV;");
+    const { kinds, indexOf } = ast;
     expect(kinds.length).toBe(7)
-    expect(kinds).toEqual([
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.ExpressionStatement,
       SyntaxKind.Identifier,               // "process",
@@ -16,15 +17,16 @@ describe("parser:object", () => {
       SyntaxKind.Identifier,               // "NODE_ENV",
       SyntaxKind.PropertyAccessExpression, // "process.env.NODE_ENV",
     ]);
-    expect(parents).toEqual([-1, 0, 4, 4, 6, 6, 1]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
     expect(indexOf.Identifier("process")).toBe(0);
     expect(indexOf.Identifier("env")).toBe(8);
     expect(indexOf.Identifier("NODE_ENV")).toBe(12);
   });
 
   test("parses an object literal expression", () => {
-    const { kinds, parents, indexOf } = parse("({ a: 1, s: 2, d: 3 });");
-    expect(kinds).toEqual([
+    const ast = parse("({ a: 1, s: 2, d: 3 });");
+    const { kinds, indexOf } = ast;
+    expect(Array.from(kinds)).toEqual([
       SyntaxKind.SourceFile,
       SyntaxKind.ExpressionStatement,
       SyntaxKind.ObjectLiteralExpression,
@@ -39,7 +41,7 @@ describe("parser:object", () => {
       SyntaxKind.NumericLiteral,
       SyntaxKind.ParenthesizedExpression,
     ]);
-    expect(parents).toEqual([-1, 0, 12, 2, 3, 3, 2, 6, 6, 2, 9, 9, 1]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 12, 2, 3, 3, 2, 6, 6, 2, 9, 9, 1]);
     expect(indexOf.Identifier("a")).toBe(3);
     expect(indexOf.Identifier("s")).toBe(9);
     expect(indexOf.Identifier("d")).toBe(15);
