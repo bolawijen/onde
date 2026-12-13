@@ -84,6 +84,8 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
   : { left: Operand; right: Operand; jcc: number } | undefined {
   if (index >= 0) {
     const table = expr as AstTable;
+    while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+      index = table.firstChildren[index];
     const kind = table.kinds[index];
     if (kind === SyntaxKind.PrefixUnaryExpression &&
         readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]) === "!") {
