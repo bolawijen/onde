@@ -10,8 +10,8 @@ function addPatch(ctx: CompilerContext, offset: number, index: number, kind = PA
 }
 
 // Emit an imm32 placeholder and record its exact offset at the same time.
-// Call after writing an instruction's opcode/prefix, before its trailing bytes.
-export function PatchImm32(ctx: CompilerContext, index: number, kind = PATCH_ABS32): number {
+// call after writing an instruction's opcode/prefix, before its trailing bytes.
+export function patchImm32(ctx: CompilerContext, index: number, kind = PATCH_ABS32): number {
   const offset = ctx.instructs.length;
   ctx.instructs.push(0, 0, 0, 0);
   addPatch(ctx, offset, index, kind);
@@ -20,12 +20,12 @@ export function PatchImm32(ctx: CompilerContext, index: number, kind = PATCH_ABS
 
 //  `mov r32, imm32` (`mov r64, imm32` via zero-extension for r8-r15)
 // with a deferred absolute data address.
-export function MovPatch(reg: number, index: number, ctx: CompilerContext, kind = PATCH_ABS32): number {
+export function movPatch(reg: number, index: number, ctx: CompilerContext, kind = PATCH_ABS32): number {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15)
     throw new RangeError(`invalid register: ${reg}`);
   if (reg < 8) ctx.instructs.push(0xb8 + reg);
   else ctx.instructs.push(0x41, 0xb8 + (reg & 7));
-  return PatchImm32(ctx, index, kind);
+  return patchImm32(ctx, index, kind);
 }
 
 // Validate every absolute imm32 data relocation before the output file is

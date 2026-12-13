@@ -2,7 +2,7 @@
 // import { compile } from "../../harness";
 // import { readFileSync, rmSync } from "fs";
 // import { createContext } from "../../../src/codegen/context";
-// import { MovImm } from "../../../src/codegen/control-flow";
+// import { movImm } from "../../../src/codegen/control-flow";
 
 // async function run(src: string, name: string): Promise<string> {
 //   const out = await compile(src, `tests/bin/${name}`);
@@ -104,20 +104,20 @@
 
 // test("mov immediate sign-extends a negative value", () => {
 //   const ctx = createContext();
-//   MovImm(12, -5, ctx);
+//   movImm(12, -5, ctx);
 //   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual([0x49, 0xbc, 0xfb, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
 // });
 
 // // ─── Bytecode structure
 // test("mov immediate preserves all bits above 32-bit range", () => {
 //   const ctx = createContext();
-//   MovImm(12, 0x1_0000_0000, ctx);
+//   movImm(12, 0x1_0000_0000, ctx);
 //   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual([0x49, 0xbc, 0, 0, 0, 0, 1, 0, 0, 0]);
 // });
 
 // test("mov immediate rejects integers beyond JavaScript exact precision", () => {
 //   const ctx = createContext();
-//   expect(() => MovImm(12, Number.MAX_SAFE_INTEGER + 1, ctx)).toThrow(RangeError);
+//   expect(() => movImm(12, Number.MAX_SAFE_INTEGER + 1, ctx)).toThrow(RangeError);
 //   expect(ctx.instructs.length).toBe(0);
 // });
 

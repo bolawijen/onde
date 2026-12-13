@@ -1,9 +1,9 @@
 import { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { Mmap, SYS_CLOCK_GETTIME, SYS_EXECVE } from "../codegen/syscall";
+import { mmap, SYS_CLOCK_GETTIME, SYS_EXECVE } from "../codegen/syscall";
 import { ARG_LIST, ARG_NUMBER, readArgCount, readArgKind, readArgNumber, readArgString, readArgValue } from "../codegen/args";
 import { MAX_MMAP_SIZE } from "../codegen/syscall";
-import { MovPatch } from "../codegen/patch";
+import { movPatch } from "../codegen/patch";
 
 // Bun.mmap(size) — the Bun global namespace. Registered under both its module
 // specifier ("bun") and the global name user code calls it through ("Bun").
@@ -20,7 +20,7 @@ export function mmap(argList: number, ctx: CompilerContext): number {
   if (requestedSize === undefined || !Number.isSafeInteger(requestedSize) || requestedSize < 0 || requestedSize > MAX_MMAP_SIZE)
     throw new RangeError(`Bun.mmap size must be an integer in [0, ${MAX_MMAP_SIZE}]`);
   const size = requestedSize === 0 ? PAGE_SIZE : requestedSize;
-  Mmap(size, REG_RAX, ctx);
+  mmap(size, REG_RAX, ctx);
   return REG_RAX;
 }
 
@@ -56,10 +56,10 @@ export function spawn(argList: number, ctx: CompilerContext): number {
   }
   ctx.instructs.push(0x6a, 0x00); // argv terminator
   for (let i = argc - 1; i >= 0; i--) {
-    MovPatch(0, offsets[i], ctx);
+    movPatch(0, offsets[i], ctx);
     ctx.instructs.push(0x50); // push rax
   }
-  MovPatch(7, offsets[0], ctx); // rdi = executable path
+  movPatch(7, offsets[0], ctx); // rdi = executable path
   ctx.instructs.push(
     0x48, 0x89, 0xe6,               // rsi = argv
     0xb8, SYS_EXECVE, 0, 0, 0,

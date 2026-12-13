@@ -1,6 +1,6 @@
 import { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { Exit, ExitReg } from "../codegen/syscall";
+import { exitProcess, exitProcessReg } from "../codegen/syscall";
 import { ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
 
 export function exit(argList: number, ctx: CompilerContext): void {
@@ -8,7 +8,7 @@ export function exit(argList: number, ctx: CompilerContext): void {
   if (count === undefined || count > 1)
     throw new TypeError("process.exit accepts at most one numeric literal");
   if (count === 0) {
-    Exit(ctx);
+    exitProcess(ctx);
     return;
   }
   const kind = readArgKind(argList, 0, ctx);
@@ -16,13 +16,13 @@ export function exit(argList: number, ctx: CompilerContext): void {
     const reg = readArgValue(argList, 0, ctx);
     if (reg === undefined || reg < 12 || reg > 15)
       throw new TypeError("process.exit code register must be a variable in r12-r15");
-    ExitReg(reg, ctx);
+    exitProcessReg(reg, ctx);
     return;
   }
   const code = readArgNumber(argList, 0, ctx);
   if (code === undefined)
     throw new TypeError("process.exit code must be a numeric literal or variable");
-  Exit(ctx, code);
+  exitProcess(ctx, code);
 }
 
 export function cwd(_argList: number, _ctx: CompilerContext): void {

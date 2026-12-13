@@ -3,7 +3,7 @@ import { plugin } from "../plugin";
 import { SYS_WRITE } from "../codegen/syscall";
 import { ARG_NUMBER, ARG_STRING, readArgCount, readArgKind, readArgString, readArgValue } from "../codegen/args";
 import { utf8ByteLength } from "../name";
-import { PatchImm32 } from "../codegen/patch";
+import { patchImm32 } from "../codegen/patch";
 
 const STDOUT = 0x01;
 
@@ -40,7 +40,7 @@ export function log(argList: number, ctx: CompilerContext): void {
     0xbf, STDOUT, 0x00, 0x00, 0x00,
     0xbe,
   );
-  PatchImm32(ctx, index);
+  patchImm32(ctx, index);
   ctx.instructs.push(
     0xba, length & 0xff, (length >> 8) & 0xff, (length >> 16) & 0xff, (length >> 24) & 0xff,
     0x0f, 0x05,

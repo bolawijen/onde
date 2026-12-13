@@ -4,8 +4,8 @@ import { CompilerContext } from "./context";
 import { readIntern } from "../name";
 import { readNameId } from "../name";
 import {
-  Cvtsi2sd, FloatBinary, FloatNeg, MovQRegFromXmm,
-  MovQXmmFromReg, MovFloatImm, MovReg, PopReg, PushReg,
+  cvtsi2sd, floatBinary, floatNeg, movQRegFromXmm,
+  movQXmmFromReg, movFloatImm, movReg, popReg, pushReg,
 } from "./control-flow";
 import { numericLiteral } from "./tables";
 
@@ -45,49 +45,49 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
   return false;
 }
 
-type Expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
-type LowerCall = (call: ts.CallExpression, ctx: CompilerContext, Expr: Expr) => number | undefined;
+type ExprLowerer = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
+type LowerCall = (call: ts.CallExpression, ctx: CompilerContext, expr: ExprLowerer) => number | undefined;
 
-export function FloatValue(
+export function floatValue(
   expr: ts.Expression,
   ctx: CompilerContext,
-  Expr: Expr,
+  evalExpr: ExprLowerer,
   lowerCall: LowerCall,
 ): boolean {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
-    return FloatValue((expr as ts.ParenthesizedExpression).expression, ctx, Expr, lowerCall);
+    return floatValue((expr as ts.ParenthesizedExpression).expression, ctx, evalExpr, lowerCall);
   if (expr.kind === SyntaxKind.NumericLiteral) {
-    MovFloatImm(RAX, Number((expr as ts.NumericLiteral).text), ctx);
+    movFloatImm(RAX, Number((expr as ts.NumericLiteral).text), ctx);
     return true;
   }
   if (expr.kind === SyntaxKind.Identifier) {
     const constant = (expr as ts.Identifier).text;
-    if (constant === "NaN") { MovFloatImm(RAX, Number.NaN, ctx); return true; }
-    if (constant === "Infinity") { MovFloatImm(RAX, Number.POSITIVE_INFINITY, ctx); return true; }
+    if (constant === "NaN") { movFloatImm(RAX, Number.NaN, ctx); return true; }
+    if (constant === "Infinity") { movFloatImm(RAX, Number.POSITIVE_INFINITY, ctx); return true; }
     const nameId = readIntern((expr as ts.Identifier).text, ctx);
     const reg = readNameId(nameId, ctx);
     if (reg === undefined) return false;
-    if (ctx.floatVars[nameId] === 1) MovReg(RAX, reg, ctx);
+    if (ctx.floatVars[nameId] === 1) movReg(RAX, reg, ctx);
     else {
-      Cvtsi2sd(XMM0, reg, ctx);
-      MovQRegFromXmm(RAX, XMM0, ctx);
+      cvtsi2sd(XMM0, reg, ctx);
+      movQRegFromXmm(RAX, XMM0, ctx);
     }
     return true;
   }
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expr as ts.PrefixUnaryExpression;
-    if (unary.operator !== SyntaxKind.MinusToken || !FloatValue(unary.operand, ctx, Expr, lowerCall)) return false;
-    FloatNeg(RAX, ctx);
+    if (unary.operator !== SyntaxKind.MinusToken || !floatValue(unary.operand, ctx, evalExpr, lowerCall)) return false;
+    floatNeg(RAX, ctx);
     return true;
   }
   if (expr.kind === SyntaxKind.CallExpression) {
-    const result = lowerCall(expr as ts.CallExpression, ctx, Expr);
+    const result = lowerCall(expr as ts.CallExpression, ctx, evalExpr);
     if (result === undefined) return false;
     if (isFloatExpression(expr, ctx)) {
-      if (result !== RAX) MovReg(RAX, result, ctx);
+      if (result !== RAX) movReg(RAX, result, ctx);
     } else {
-      Cvtsi2sd(XMM0, result, ctx);
-      MovQRegFromXmm(RAX, XMM0, ctx);
+      cvtsi2sd(XMM0, result, ctx);
+      movQRegFromXmm(RAX, XMM0, ctx);
     }
     return true;
   }
@@ -98,42 +98,42 @@ export function FloatValue(
       op === SyntaxKind.MinusToken ? "sub" :
       op === SyntaxKind.AsteriskToken ? "mul" :
       op === SyntaxKind.SlashToken ? "div" : undefined;
-    if (!floatOp || !FloatValue(binary.left, ctx, Expr, lowerCall)) return false;
-    PushReg(RAX, ctx);
-    if (!FloatValue(binary.right, ctx, Expr, lowerCall)) { PopReg(RAX, ctx); return false; }
-    MovQXmmFromReg(XMM1, RAX, ctx);
-    PopReg(R10, ctx);
-    MovReg(RAX, R10, ctx);
-    MovQXmmFromReg(XMM0, RAX, ctx);
-    FloatBinary(floatOp, XMM0, XMM1, ctx);
-    MovQRegFromXmm(RAX, XMM0, ctx);
+    if (!floatOp || !floatValue(binary.left, ctx, evalExpr, lowerCall)) return false;
+    pushReg(RAX, ctx);
+    if (!floatValue(binary.right, ctx, evalExpr, lowerCall)) { popReg(RAX, ctx); return false; }
+    movQXmmFromReg(XMM1, RAX, ctx);
+    popReg(R10, ctx);
+    movReg(RAX, R10, ctx);
+    movQXmmFromReg(XMM0, RAX, ctx);
+    floatBinary(floatOp, XMM0, XMM1, ctx);
+    movQRegFromXmm(RAX, XMM0, ctx);
     return true;
   }
   // Integer-valued operations and plugin expressions can enter a float
   // operation too; evaluate them using the normal lowering, then convert.
-  if (!Expr(RAX, expr, ctx)) return false;
-  Cvtsi2sd(XMM0, RAX, ctx);
-  MovQRegFromXmm(RAX, XMM0, ctx);
+  if (!evalExpr(RAX, expr, ctx)) return false;
+  cvtsi2sd(XMM0, RAX, ctx);
+  movQRegFromXmm(RAX, XMM0, ctx);
   return true;
 }
 
-export function FloatAssignment(
+export function floatAssignment(
   dest: number,
   op: "add" | "sub" | "mul" | "div",
   left: ts.Expression,
   right: ts.Expression,
   ctx: CompilerContext,
-  Expr: Expr,
+  evalExpr: ExprLowerer,
   lowerCall: LowerCall,
 ): boolean {
-  if (!FloatValue(left, ctx, Expr, lowerCall)) return false;
-  PushReg(RAX, ctx);
-  if (!FloatValue(right, ctx, Expr, lowerCall)) { PopReg(RAX, ctx); return false; }
-  MovQXmmFromReg(XMM1, RAX, ctx);
-  PopReg(R10, ctx);
-  MovReg(RAX, R10, ctx);
-  MovQXmmFromReg(XMM0, RAX, ctx);
-  FloatBinary(op, XMM0, XMM1, ctx);
-  MovQRegFromXmm(dest, XMM0, ctx);
+  if (!floatValue(left, ctx, evalExpr, lowerCall)) return false;
+  pushReg(RAX, ctx);
+  if (!floatValue(right, ctx, evalExpr, lowerCall)) { popReg(RAX, ctx); return false; }
+  movQXmmFromReg(XMM1, RAX, ctx);
+  popReg(R10, ctx);
+  movReg(RAX, R10, ctx);
+  movQXmmFromReg(XMM0, RAX, ctx);
+  floatBinary(op, XMM0, XMM1, ctx);
+  movQRegFromXmm(dest, XMM0, ctx);
   return true;
 }

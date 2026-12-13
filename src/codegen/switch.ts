@@ -1,8 +1,8 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { CompilerContext } from "./context";
-import { Cmp, JccFalse, Jmp, patchJump } from "./control-flow";
-import { Expr } from "./eval";
+import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
+import { expr } from "./eval";
 
 type Walk = (node: ts.Node, ctx: CompilerContext) => void;
 
@@ -12,10 +12,10 @@ function isDefaultClause(clause: ts.CaseOrDefaultClause): clause is ts.DefaultCl
 
 // Emit a numeric/identifier switch as a dispatch table of compares followed by
 // sequential clause bodies. Clause bodies stay sequential to preserve fallthrough.
-export function Switch(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext): void {
+export function switchStatement(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext): void {
   const selector = 10;
   const caseValue = 11;
-  if (!Expr(selector, sw.expression, ctx)) return;
+  if (!expr(selector, sw.expression, ctx)) return;
 
   const clauses = sw.caseBlock.clauses;
   const dispatchJumps: number[] = [];
@@ -26,14 +26,14 @@ export function Switch(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext)
       defaultClause = i;
       continue;
     }
-    if (!Expr(caseValue, clause.expression, ctx)) return;
-    Cmp({ reg: selector }, { reg: caseValue }, ctx);
-    const next = JccFalse(0x85, ctx); // jne: test the next case
-    dispatchJumps.push(Jmp(ctx));
+    if (!expr(caseValue, clause.expression, ctx)) return;
+    cmp({ reg: selector }, { reg: caseValue }, ctx);
+    const next = jccFalse(0x85, ctx); // jne: test the next case
+    dispatchJumps.push(jmp(ctx));
     patchJump(next, ctx.instructs.length, ctx);
   }
 
-  const defaultJump = Jmp(ctx);
+  const defaultJump = jmp(ctx);
   const clauseStarts: number[] = [];
   ctx.loopBreakStarts.push(ctx.loopBreakJumps.length);
   for (const clause of clauses) {

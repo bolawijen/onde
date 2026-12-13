@@ -3,8 +3,8 @@ import { plugin } from "../plugin";
 import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { utf8ByteLength } from "../name";
-import { PatchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
-import { MovReg } from "../codegen/control-flow";
+import { patchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
+import { movReg } from "../codegen/control-flow";
 import { readNameId } from "../name";
 
 const MODE_755 = 0o755;
@@ -99,10 +99,10 @@ export function openSync(args: number, ctx: CompilerContext): number | undefined
   ctx.instructs.push(
     0xb8, SYS_OPEN, 0, 0, 0,
   );
-  if (pathReg !== undefined) MovReg(7, pathReg, ctx);
+  if (pathReg !== undefined) movReg(7, pathReg, ctx);
   else {
     ctx.instructs.push(0xbf); // mov rdi, path_addr (PATCH)
-    PatchImm32(ctx, index);
+    patchImm32(ctx, index);
   }
   ctx.instructs.push(
     0xbe, flags & 0xff, (flags >> 8) & 0xff, 0, 0,
@@ -149,7 +149,7 @@ export function readSync(args: number, ctx: CompilerContext): number {
 
   ctx.instructs.push(0xb8, SYS_READ, 0, 0, 0); // mov eax, SYS_read
   resolveFd(args, 0, ctx);
-  MovReg(6, bufferReg, ctx); // mov rsi, buffer pointer
+  movReg(6, bufferReg, ctx); // mov rsi, buffer pointer
   ctx.instructs.push(
     0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff,
     0x0f, 0x05,
@@ -179,10 +179,10 @@ export function chmodSync(args: number, ctx: CompilerContext): void {
   // mov rsi, mode
   // syscall
   ctx.instructs.push(0xb8, SYS_CHMOD, 0, 0, 0);
-  if (pathReg !== undefined) MovReg(7, pathReg, ctx);
+  if (pathReg !== undefined) movReg(7, pathReg, ctx);
   else {
     ctx.instructs.push(0xbf); // mov rdi, path_addr (PATCH)
-    PatchImm32(ctx, i);
+    patchImm32(ctx, i);
   }
   ctx.instructs.push(
     0xbe, mode & 0xff, (mode >> 8) & 0xff, 0, 0,
@@ -202,7 +202,7 @@ export function writeSync(args: number, ctx: CompilerContext): void {
     if (length === 0) return;
     ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0);
     resolveFd(args, 0, ctx);
-    MovReg(6, bufferReg, ctx); // mov rsi, byte buffer pointer
+    movReg(6, bufferReg, ctx); // mov rsi, byte buffer pointer
     ctx.instructs.push(0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff, 0x0f, 0x05);
     return;
   }
@@ -220,7 +220,7 @@ export function writeSync(args: number, ctx: CompilerContext): void {
   ctx.instructs.push(
     0xbe,                         // mov esi, data_addr (PATCH)
   );
-  PatchImm32(ctx, i);
+  patchImm32(ctx, i);
   ctx.instructs.push(
     0xba, len & 0xff, (len >>> 8) & 0xff, (len >>> 16) & 0xff, (len >>> 24) & 0xff,
     0x0f, 0x05,                  // syscall
@@ -260,7 +260,7 @@ export function writevSync(args: number, ctx: CompilerContext): void {
     // mov qword ptr [rsp + disp32], imm32 (patched to chunk address)
     ctx.instructs.push(0x48, 0xc7, 0x84, 0x24);
     pushU32(disp, ctx);
-    if (len > 0) PatchImm32(ctx, chunkIndex, PATCH_ABS32_SIGNED);
+    if (len > 0) patchImm32(ctx, chunkIndex, PATCH_ABS32_SIGNED);
     else ctx.instructs.push(0, 0, 0, 0);
 
     // mov qword ptr [rsp + disp32 + 8], len

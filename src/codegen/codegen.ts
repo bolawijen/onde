@@ -3,17 +3,17 @@ import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { isModule } from "../plugin";
-import { Cmp, JccFalse, Jmp, patchJump } from "./control-flow";
-import { PatchImm32 } from "./patch";
-import { Exit, SYS_WRITE } from "./syscall";
-import { collectFunctions, FunctionBlobs, inFunction, recordReturn } from "./functions";
+import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
+import { patchImm32 } from "./patch";
+import { exitProcess, SYS_WRITE } from "./syscall";
+import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./functions";
 import { resetTables } from "./tables";
 import {
-  R_RAX, declareVariables, Assignment, Expr, Step,
+  R_RAX, declareVariables, assignment, expr, step,
   evalCall, resolveCondition,
 } from "./eval";
 import { bindIteration, IterationValue, loopVarName, resolveKeys, resolveValues } from "./iteration";
-import { Switch } from "./switch";
+import { switchStatement } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
 import { AstTable } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
@@ -63,9 +63,9 @@ function emitNativeThrow(message: string, ctx: CompilerContext): void {
   const length = ctx.internPool.writeUtf8(message + "\n");
   const offset = ctx.internPool.length - length;
   ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0, 0xbf, 2, 0, 0, 0, 0xbe);
-  PatchImm32(ctx, offset);
+  patchImm32(ctx, offset);
   ctx.instructs.push(0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff, 0x0f, 0x05);
-  Exit(ctx, 1);
+  exitProcess(ctx, 1);
 }
 
 function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
@@ -196,7 +196,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const sf = node as ts.SourceFile & AstTable;
       collectFunctions(sf, ctx);
       children(index, sf.source ? sf : sf.statements, sf, ctx);
-      FunctionBlobs(index, sf, visitStatement, ctx);
+      functionBlobs(index, sf, visitStatement, ctx);
       return;
     }
 
@@ -218,9 +218,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
       if (table) {
         const expression = table.firstChildren[index];
-        if (expression !== -1 && !Expr(R_RAX, table, expression)) return;
-      } else if (rs.expression && !Expr(R_RAX, rs.expression, ctx)) return;
-      recordReturn(Jmp(ctx), ctx);
+        if (expression !== -1 && !expr(R_RAX, table, expression)) return;
+      } else if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
+      recordReturn(jmp(ctx), ctx);
       return;
     }
 
@@ -302,13 +302,13 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (native) {
         if (init !== -1) {
           if (table.kinds[init] === SyntaxKind.VariableStatement) visit(init, table, ctx);
-          else Step(table, ctx, table.firstChildren[init]);
+          else step(table, ctx, table.firstChildren[init]);
         }
       } else if (fs!.initializer) {
         if (fs!.initializer.kind === SyntaxKind.VariableDeclarationList)
           declareVariables(fs!.initializer as ts.VariableDeclarationList, ctx);
         else
-          Step(fs!.initializer as ts.Expression, ctx);
+          step(fs!.initializer as ts.Expression, ctx);
       }
 
       // ─── condition check
@@ -322,8 +322,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           else warnUnsupported(fs!.condition!, "for-loop condition is not supported; loop omitted", ctx);
           return;
         }
-        Cmp(cond.left, cond.right, ctx);
-        exit = JccFalse(cond.jcc, ctx);
+        cmp(cond.left, cond.right, ctx);
+        exit = jccFalse(cond.jcc, ctx);
       }
 
       // ─── body + increment
@@ -333,11 +333,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const hasIncrement = native ? increment !== -1 : !!fs!.incrementor;
       const continueTarget = hasIncrement ? ctx.instructs.length : head;
       patchContinues(ctx.loopContinueStarts[ctx.loopContinueStarts.length - 1], continueTarget, ctx);
-      if (native) { if (increment !== -1) Step(table, ctx, increment); }
-      else if (fs!.incrementor) Step(fs!.incrementor, ctx);
+      if (native) { if (increment !== -1) step(table, ctx, increment); }
+      else if (fs!.incrementor) step(fs!.incrementor, ctx);
 
       // ─── back-edge
-      const back = Jmp(ctx);
+      const back = jmp(ctx);
       patchJump(back, head, ctx);
       if (exit !== -1) patchJump(exit, ctx.instructs.length, ctx);
       endLoop(ctx.instructs.length, ctx);
@@ -408,13 +408,13 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     case SyntaxKind.BreakStatement:
       if (ctx.loopBreakStarts.length)
-        ctx.loopBreakJumps.push(Jmp(ctx));
+        ctx.loopBreakJumps.push(jmp(ctx));
       else warnUnsupported(node, "break outside a loop or switch is ignored", ctx);
       return;
 
     case SyntaxKind.ContinueStatement:
       if (ctx.loopContinueStarts.length)
-        ctx.loopContinueJumps.push(Jmp(ctx));
+        ctx.loopContinueJumps.push(jmp(ctx));
       else warnUnsupported(node, "continue outside a loop is ignored", ctx);
       return;
 
@@ -432,8 +432,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           }).message)
           return;
         }
-        Cmp(cond.left, cond.right, ctx);
-        const skip = JccFalse(cond.jcc, ctx);
+        cmp(cond.left, cond.right, ctx);
+        const skip = jccFalse(cond.jcc, ctx);
         const body = table.nextSiblings[conditionIndex];
         if (body !== -1) visit(body, table, ctx);
         patchJump(skip, ctx.instructs.length, ctx);
@@ -447,13 +447,13 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
 
       // cmp <left>, <right>; j<not> end/else
-      Cmp(cond.left, cond.right, ctx);
-      const skip = JccFalse(cond.jcc, ctx);
+      cmp(cond.left, cond.right, ctx);
+      const skip = jccFalse(cond.jcc, ctx);
 
       visitStatement(index, is.thenStatement, ctx);
 
       if (is.elseStatement) {
-        const done = Jmp(ctx);
+        const done = jmp(ctx);
         patchJump(skip, ctx.instructs.length, ctx);
         visitStatement(index, is.elseStatement, ctx);
         patchJump(done, ctx.instructs.length, ctx);
@@ -464,7 +464,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     }
 
     case SyntaxKind.SwitchStatement:
-      Switch(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
+      switchStatement(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
       return;
 
     case SyntaxKind.ExpressionStatement: {
@@ -483,7 +483,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (es.expression.kind === SyntaxKind.CallExpression) {
         evalCall(es.expression as ts.CallExpression, ctx);
       } else if (es.expression.kind === SyntaxKind.BinaryExpression) {
-        if (!Assignment(es.expression as ts.BinaryExpression, ctx))
+        if (!assignment(es.expression as ts.BinaryExpression, ctx))
           warnUnsupported(es.expression, "assignment form is not supported", ctx);
       } else warnUnsupported(es.expression, "expression statement is not supported", ctx);
       return;

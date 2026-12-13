@@ -4,7 +4,7 @@ import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import "./plugins/index";
 import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
-import { Exit } from "./codegen/syscall.ts";
+import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
@@ -45,7 +45,7 @@ if (process.env.NODE_ENV !== "test")
 
 
 // ─── Data ────────────────────────────────────────────────────────────────
-Exit(context);
+exitProcess(context);
 // ELF32-sized header fields and absolute imm32 data relocations must never
 // silently wrap. Reject the image before opening/truncating the output file.
 if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + context.internPool.length) ||

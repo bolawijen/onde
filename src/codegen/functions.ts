@@ -4,7 +4,7 @@ import { AstTable } from "../parser/ast";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeNameId } from "../name";
-import { Jmp, MovReg, PopReg, PushReg, Ret, patchJump } from "./control-flow";
+import { jmp, movReg, popReg, pushReg, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
 
 // ─── functions ───────────────────────────────────────────────────────────
@@ -120,15 +120,15 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
 
 // Lay out the function blobs after the main body and patch the calls. The body
 // walker is injected so this module stays free of a walker dependency.
-export function FunctionBlobs(
+export function functionBlobs(
   index: number,
   sf: ts.SourceFile, walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void, ctx: CompilerContext,
 ): void {
   if (ctx.funcNames.length === 0) return;
 
   // Main body ends here: skip over the function blobs, then lay them out.
-  const over = Jmp(ctx);
-  for (let i = 0; i < ctx.funcNames.length; i++) Function(index, sf, i, walkStatement, ctx);
+  const over = jmp(ctx);
+  for (let i = 0; i < ctx.funcNames.length; i++) emitFunction(index, sf, i, walkStatement, ctx);
   patchJump(over, ctx.instructs.length, ctx);
 
   for (let i = 0; i < ctx.callOperands.length; i++)
@@ -141,19 +141,19 @@ export function FunctionBlobs(
 //   <body>
 //   pop r15..r12             ; epilogue (all `return`s jump here)
 //   ret
-function Function(
+function emitFunction(
   index: number,
   sf: ts.SourceFile, fi: number, walkStatement: (index:number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void, ctx: CompilerContext,
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
 
-  for (const reg of VAR_REGS) PushReg(reg, ctx);
+  for (const reg of VAR_REGS) pushReg(reg, ctx);
 
   ctx.localNames = [];
   const params = ctx.funcParams[fi];
   for (let i = 0; i < params.length; i++) {
     const reg = writeNameId(params[i], ctx);
-    if (reg !== undefined) MovReg(reg, ARG_REGS[i], ctx);
+    if (reg !== undefined) movReg(reg, ARG_REGS[i], ctx);
   }
 
   const returns: number[] = [];
@@ -171,8 +171,8 @@ function Function(
   ctx.localNames = null;
 
   const epilogue = ctx.instructs.length;
-  for (let i = VAR_REGS.length - 1; i >= 0; i--) PopReg(VAR_REGS[i], ctx);
-  Ret(ctx);
+  for (let i = VAR_REGS.length - 1; i >= 0; i--) popReg(VAR_REGS[i], ctx);
+  ret(ctx);
 
   for (const operand of returns) patchJump(operand, epilogue, ctx);
 }

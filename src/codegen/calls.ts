@@ -7,14 +7,14 @@ import {
 } from "./args";
 import { resolveMember } from "../plugin";
 import {
-  Operand, cmpJccFalse, AddImm, AddReg, Call, Cmp, DivMod, ImulImm,
-  ImulReg, JccFalse, Jmp, Load, LoadByte, LoadByteIndexed, LoadElem,
-  LoadElemIndexed, movImm, MovReg, Neg, PopReg, PushReg,
-  StoreElem, StoreElemImm, StoreElemIndexed, SubImm, SubReg, patchJump,
+  Operand, cmpJccFalse, addImm, addReg, call, cmp, divMod, imulImm,
+  imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
+  loadElemIndexed, movImm, movReg, neg, popReg, pushReg,
+  storeElem, storeElemImm, storeElemIndexed, subImm, subReg, patchJump,
 } from "./control-flow";
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
-  allocArray, allocBlob, allocObject, allocTypedArray, BlobCall, DataAddr, StringAddr,
+  allocArray, allocBlob, allocObject, allocTypedArray, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned,
   bufferSize, numericLiteral, objectPropertyOffset,
 } from "./tables";
@@ -22,7 +22,7 @@ import { ARG_REGS, funcIndex, readNameArg, recordCall } from "./functions";
 import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
-import { CStringEndsWith, CStringIncludes, StringEndsWith, StringIncludes } from "./string";
+import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
 import { AstTable } from "../parser/ast";
 import { readUtf8 } from "../name";
 
@@ -161,7 +161,7 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
 
 // Lower a native AST call through the same registered plugin emitters as the
 // TypeScript frontend. The call's callee and arguments stay as row indexes.
-export function NativeCall(dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false): boolean {
+export function nativeCall(dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false): boolean {
   const callee = table.firstChildren[index];
   let member: ((args: number, ctx: CompilerContext) => any) | undefined;
   let name: string;
@@ -188,7 +188,7 @@ export function NativeCall(dest: number, table: AstTable, index: number, ctx: Co
 
   try {
     const result = member(args, ctx);
-    if (typeof result === "number" && result !== dest) MovReg(dest, result, ctx);
+    if (typeof result === "number" && result !== dest) movReg(dest, result, ctx);
     return typeof result === "number" || statement;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -204,12 +204,12 @@ export function NativeCall(dest: number, table: AstTable, index: number, ctx: Co
 // Lower calls to functions declared in the current native AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.
-export function NativeUserCall(
+export function nativeUserCall(
   dest: number,
   table: AstTable,
   index: number,
   ctx: CompilerContext,
-  Expr: (dest: number, table: AstTable, index: number) => boolean,
+  expr: (dest: number, table: AstTable, index: number) => boolean,
 ): boolean {
   const callee = table.firstChildren[index];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
@@ -224,17 +224,17 @@ export function NativeUserCall(
   }
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg], argIndex++) {
-    if (!Expr(ARG_REGS[argIndex], table, arg)) {
+    if (!expr(ARG_REGS[argIndex], table, arg)) {
       ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
       return false;
     }
   }
-  recordCall(Call(ctx), fi, ctx);
-  if (dest !== R_RAX) MovReg(dest, R_RAX, ctx);
+  recordCall(call(ctx), fi, ctx);
+  if (dest !== R_RAX) movReg(dest, R_RAX, ctx);
   return true;
 }
 
-function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: CompilerContext, Expr: Exprter): void {
+function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: CompilerContext, expr: Exprter): void {
   switch (arg.kind) {
     case SyntaxKind.StringLiteral:
       writeArg(list, index, ARG_STRING, writeIntern((arg as ts.StringLiteral).text, ctx), ctx);
@@ -257,7 +257,7 @@ function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: Comp
     case SyntaxKind.ArrayLiteralExpression: {
       const elements = (arg as ts.ArrayLiteralExpression).elements;
       const childList = writeArgList(elements.length, ctx);
-      for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, Expr);
+      for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
       writeArg(list, index, ARG_LIST, childList, ctx);
       return;
     }
@@ -417,22 +417,22 @@ export function bunArgIndex(expr: ts.Expression): number | undefined {
   return Number.isSafeInteger(n) && n >= 2 ? n : undefined;
 }
 
-export function BunArg(dest: number, index: number, ctx: CompilerContext): void {
+export function bunArg(dest: number, index: number, ctx: CompilerContext): void {
   // At process entry rsp points to argc, followed by argv[0]. In a function,
   // include both the call return address and the four saved variable registers.
   const frameSize = ctx.localNames ? 40 : 0;
   const argc = dest === R_R11 ? R_R10 : R_R11;
-  Load(argc, 4, frameSize, ctx);
-  Cmp({ reg: argc }, { imm: index }, ctx);
-  const missing = JccFalse(cmpJccFalse(CmpOp.Ge), ctx);
-  Load(dest, 4, frameSize + index * 8, ctx);
-  const done = Jmp(ctx);
+  load(argc, 4, frameSize, ctx);
+  cmp({ reg: argc }, { imm: index }, ctx);
+  const missing = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  load(dest, 4, frameSize + index * 8, ctx);
+  const done = jmp(ctx);
   patchJump(missing, ctx.instructs.length, ctx);
   movImm(dest, 0, ctx);
   patchJump(done, ctx.instructs.length, ctx);
 }
 
-function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, Expr: Exprter): number {
+function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number {
   const args = callExpr.arguments;
   const list = writeArgList(args.length, ctx);
   const callee = callExpr.expression;
@@ -445,7 +445,7 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, Expr:
       writeArg(list, i, ARG_LIST, writeArgList(0, ctx), ctx);
       continue;
     }
-    writeExprArg(list, i, args[i], ctx, Expr);
+    writeExprArg(list, i, args[i], ctx, expr);
   }
   return list;
 }
@@ -482,7 +482,7 @@ export function containsDivMod(node: ts.Node): boolean {
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
 // anything we cannot materialise into a single register.
-function Arg(reg: number, arg: ts.Expression, ctx: CompilerContext, Expr: Exprter): boolean {
+function arg(reg: number, arg: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
   switch (arg.kind) {
     case SyntaxKind.NumericLiteral:
       movImm(reg, Number((arg as ts.NumericLiteral).text), ctx);
@@ -491,19 +491,19 @@ function Arg(reg: number, arg: ts.Expression, ctx: CompilerContext, Expr: Exprte
     case SyntaxKind.Identifier: {
       const src = readNameId(readIntern((arg as ts.Identifier).text, ctx), ctx);
       if (src === undefined) return false;
-      if (src !== reg) MovReg(reg, src, ctx);
+      if (src !== reg) movReg(reg, src, ctx);
       return true;
     }
 
     case SyntaxKind.ElementAccessExpression: {
       const index = bunArgIndex(arg);
       if (index === undefined) return false;
-      BunArg(reg, index, ctx);
+      bunArg(reg, index, ctx);
       return true;
     }
 
     case SyntaxKind.ParenthesizedExpression:
-      return Arg(reg, (arg as ts.ParenthesizedExpression).expression, ctx, Expr);
+      return arg(reg, (arg as ts.ParenthesizedExpression).expression, ctx, expr);
 
     case SyntaxKind.PrefixUnaryExpression: {
       const ue = arg as ts.PrefixUnaryExpression;
@@ -516,12 +516,12 @@ function Arg(reg: number, arg: ts.Expression, ctx: CompilerContext, Expr: Exprte
 
   // Computed expression: fine as long as it does not hide a nested call.
   if (containsCall(arg)) return false;
-  return Expr(reg, arg, ctx);
+  return expr(reg, arg, ctx);
 }
 
 //  a call to a user-defined function: arguments into rdi/rsi/rdx/rcx/r8/r9,
 // near `call rel32` (patched later), result in rax.
-function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, Expr: Exprter): number | undefined {
+function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
   const args = callExpr.arguments;
   if (args.length > ARG_REGS.length) {
     warnUnsupported(callExpr, `functions support at most ${ARG_REGS.length} arguments`, ctx);
@@ -529,20 +529,20 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
   }
 
   for (let i = 0; i < args.length; i++) {
-    if (!Arg(ARG_REGS[i], args[i], ctx, Expr)) {
+    if (!arg(ARG_REGS[i], args[i], ctx, expr)) {
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
     }
   }
 
-  recordCall(Call(ctx), fi, ctx);
+  recordCall(call(ctx), fi, ctx);
   return R_RAX;
 }
 
 // Lower the self-host CLI's small `['build', 'compile'].includes(Bun.argv[n])`
 // check without allocating an array object. This intentionally accepts only
 // literal strings and one argv operand so all bytes and branches are known.
-function ArgvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
+function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
   if (callExpr.arguments.length !== 1) return undefined;
   const callee = callExpr.expression as ts.PropertyAccessExpression;
   const values = (callee.expression as ts.ArrayLiteralExpression).elements;
@@ -554,7 +554,7 @@ function ArgvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
     if ((value as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral).text.includes("\0")) return undefined;
   }
 
-  BunArg(R_R10, argIndex, ctx);
+  bunArg(R_R10, argIndex, ctx);
   const foundJumps: number[] = [];
   let missJumps: number[] = [];
 
@@ -565,12 +565,12 @@ function ArgvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
     const length = ctx.internLengths[id];
     for (let i = 0; i <= length; i++) {
       const expected = i === length ? 0 : ctx.internPool.getUint8(start + i);
-      LoadByte(R_R11, R_R10, i, ctx);
-      Cmp({ reg: R_R11 }, { imm: expected }, ctx);
-      missJumps.push(JccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+      loadByte(R_R11, R_R10, i, ctx);
+      cmp({ reg: R_R11 }, { imm: expected }, ctx);
+      missJumps.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     }
     movImm(R_RAX, 1, ctx);
-    foundJumps.push(Jmp(ctx));
+    foundJumps.push(jmp(ctx));
     const nextValue = ctx.instructs.length;
     for (const jump of missJumps) patchJump(jump, nextValue, ctx);
     missJumps = [];
@@ -585,7 +585,7 @@ function ArgvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
 function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): number | undefined {
   const argvIndex = bunArgIndex(expr);
   if (argvIndex !== undefined) {
-    BunArg(R_RAX, argvIndex, ctx);
+    bunArg(R_RAX, argvIndex, ctx);
     return R_RAX;
   }
   if (expr.kind === SyntaxKind.Identifier) {
@@ -596,7 +596,7 @@ function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): numbe
   return undefined;
 }
 
-export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, Expr: Exprter): number | undefined {
+export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const callee = callExpr.expression;
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
@@ -611,7 +611,7 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, Expr
         if (typeofExpression(arg, ctx) !== "number")
           throw new TypeError("Math.max arguments must be numeric expressions");
       }
-      return maxExpressions(callExpr.arguments, ctx, Expr, evalCall);
+      return maxExpressions(callExpr.arguments, ctx, expr, evalCall);
     }
 
   }
@@ -619,13 +619,13 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, Expr
   // fn(...) where fn is declared in this file
   if (callee.kind === SyntaxKind.Identifier) {
     const fi = funcIndex((callee as ts.Identifier).text, ctx);
-    if (fi !== -1) return evalUserCall(callExpr, fi, ctx, Expr);
+    if (fi !== -1) return evalUserCall(callExpr, fi, ctx, expr);
   }
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
     const property = callee as ts.PropertyAccessExpression;
     if (property.name.text === "includes" && property.expression.kind === SyntaxKind.ArrayLiteralExpression) {
-      const result = ArgvStringIncludes(callExpr, ctx);
+      const result = argvStringIncludes(callExpr, ctx);
       if (result !== undefined) return result;
       warnUnsupported(callee, "Array.includes() requires a literal string array and Bun.argv[n]", ctx);
       return undefined;
@@ -647,21 +647,21 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, Expr
       }
 
       const folded = method === "endsWith"
-        ? StringEndsWith(R_RAX, property.expression, callExpr.arguments[0], ctx)
-        : StringIncludes(R_RAX, property.expression, callExpr.arguments[0], ctx);
+        ? stringEndsWith(R_RAX, property.expression, callExpr.arguments[0], ctx)
+        : stringIncludes(R_RAX, property.expression, callExpr.arguments[0], ctx);
       if (folded) return R_RAX;
 
       const receiver = runtimeStringRegister(property.expression, ctx);
       const lowered = receiver === undefined ? false : method === "endsWith"
-        ? CStringEndsWith(R_RAX, receiver, needle, ctx)
-        : CStringIncludes(R_RAX, receiver, needle, ctx);
+        ? cStringEndsWith(R_RAX, receiver, needle, ctx)
+        : cStringIncludes(R_RAX, receiver, needle, ctx);
       if (lowered) return R_RAX;
       warnUnsupported(callee, `String.${method}() receiver must be compile-time or runtime C string`, ctx);
       return undefined;
     }
   }
 
-  const args = resolveArgList(callExpr, ctx, Expr);
+  const args = resolveArgList(callExpr, ctx, expr);
   switch (callee.kind) {
     // module.method(...)
     case SyntaxKind.PropertyAccessExpression: {
@@ -670,7 +670,7 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, Expr
       if (pa.expression.kind === SyntaxKind.Identifier) {
         const blob = getBlob((pa.expression as ts.Identifier).text, ctx);
         if (blob !== -1) {
-          const result = BlobCall((pa.expression as ts.Identifier).text, pa.name.text, ctx);
+          const result = blobCall((pa.expression as ts.Identifier).text, pa.name.text, ctx);
           if (result === undefined) warnUnsupported(callee, `Blob.${pa.name.text}() is not implemented`, ctx);
           return result;
         }

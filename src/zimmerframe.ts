@@ -3,15 +3,15 @@ import { SyntaxKind, syntaxKindName, syntaxKindNames } from "./parser/syntax";
 import { CompilerContext } from "./codegen/context";
 import { readIntern, writeIntern } from "./name";
 import { isModule } from "./plugin";
-import { Cmp, JccFalse, Jmp, patchJump } from "./codegen/control-flow";
-import { collectFunctions, FunctionBlobs, inFunction, recordReturn } from "./codegen/functions";
+import { cmp, jccFalse, jmp, patchJump } from "./codegen/control-flow";
+import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./codegen/functions";
 import { resetTables } from "./codegen/tables";
 import {
-  R_RAX, declareVariables, Assignment, Expr, Step,
+  R_RAX, declareVariables, assignment, expr, step,
   evalCall, resolveCondition,
 } from "./codegen/eval";
 import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./codegen/iteration";
-import { NativeCall } from "./codegen/calls";
+import { nativeCall } from "./codegen/calls";
 import { emitSwitch } from "./codegen/switch";
 import { notLowered, warnUnsupported } from "./diagnostic";
 import { AstTable } from "./parser/ast";
@@ -144,7 +144,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       collectFunctions(sf, ctx);
       children(index, sf.source ? sf : sf.statements, sf, ctx);
 
-      FunctionBlobs(index, sf, walkStatement, ctx);
+      functionBlobs(index, sf, walkStatement, ctx);
       return;
     }
 
@@ -164,8 +164,8 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
         warnUnsupported(node, "return outside a function is not supported", ctx);
         return;
       }
-      if (rs.expression && !Expr(R_RAX, rs.expression, ctx)) return;
-      recordReturn(Jmp(ctx), ctx);
+      if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
+      recordReturn(jmp(ctx), ctx);
       return;
     }
 
@@ -228,13 +228,13 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       if (native) {
         if (init !== -1) {
           if (table.kinds[init] === SyntaxKind.VariableStatement) walk(init, table, ctx);
-          else Step(table, ctx, table.firstChildren[init]);
+          else step(table, ctx, table.firstChildren[init]);
         }
       } else if (fs!.initializer) {
         if (fs!.initializer.kind === SyntaxKind.VariableDeclarationList)
           declareVariables(fs!.initializer as ts.VariableDeclarationList, ctx);
         else
-          Step(fs!.initializer as ts.Expression, ctx);
+          step(fs!.initializer as ts.Expression, ctx);
       }
 
       // ─── condition check
@@ -248,8 +248,8 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
           else warnUnsupported(fs!.condition!, "for-loop condition is not supported; loop omitted", ctx);
           return;
         }
-        Cmp(cond.left, cond.right, ctx);
-        exit = JccFalse(cond.jcc, ctx);
+        cmp(cond.left, cond.right, ctx);
+        exit = jccFalse(cond.jcc, ctx);
       }
 
       // ─── body + increment
@@ -259,11 +259,11 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       const hasIncrement = native ? increment !== -1 : !!fs!.incrementor;
       const continueTarget = hasIncrement ? ctx.instructs.length : head;
       patchContinues(ctx.loopContinueStarts[ctx.loopContinueStarts.length - 1], continueTarget, ctx);
-      if (native) { if (increment !== -1) Step(table, ctx, increment); }
-      else if (fs!.incrementor) Step(fs!.incrementor, ctx);
+      if (native) { if (increment !== -1) step(table, ctx, increment); }
+      else if (fs!.incrementor) step(fs!.incrementor, ctx);
 
       // ─── back-edge
-      const back = Jmp(ctx);
+      const back = jmp(ctx);
       patchJump(back, head, ctx);
       if (exit !== -1) patchJump(exit, ctx.instructs.length, ctx);
       endLoop(ctx.instructs.length, ctx);
@@ -312,13 +312,13 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
 
     case SyntaxKind.BreakStatement:
       if (ctx.loopBreakStarts.length)
-        ctx.loopBreakJumps.push(Jmp(ctx));
+        ctx.loopBreakJumps.push(jmp(ctx));
       else warnUnsupported(node, "break outside a loop or switch is ignored", ctx);
       return;
 
     case SyntaxKind.ContinueStatement:
       if (ctx.loopContinueStarts.length)
-        ctx.loopContinueJumps.push(Jmp(ctx));
+        ctx.loopContinueJumps.push(jmp(ctx));
       else warnUnsupported(node, "continue outside a loop is ignored", ctx);
       return;
 
@@ -336,8 +336,8 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
           }).message)
           return;
         }
-        Cmp(cond.left, cond.right, ctx);
-        const skip = JccFalse(cond.jcc, ctx);
+        cmp(cond.left, cond.right, ctx);
+        const skip = jccFalse(cond.jcc, ctx);
         const body = table.nextSiblings[conditionIndex];
         if (body !== -1) walk(body, table, ctx);
         patchJump(skip, ctx.instructs.length, ctx);
@@ -351,13 +351,13 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       }
 
       // cmp <left>, <right>; j<not> end/else
-      Cmp(cond.left, cond.right, ctx);
-      const skip = JccFalse(cond.jcc, ctx);
+      cmp(cond.left, cond.right, ctx);
+      const skip = jccFalse(cond.jcc, ctx);
 
       walkStatement(index, is.thenStatement, ctx);
 
       if (is.elseStatement) {
-        const done = Jmp(ctx);
+        const done = jmp(ctx);
         patchJump(skip, ctx.instructs.length, ctx);
         walkStatement(index, is.elseStatement, ctx);
         patchJump(done, ctx.instructs.length, ctx);
@@ -368,7 +368,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
     }
 
     case SyntaxKind.SwitchStatement:
-      Switch(node as ts.SwitchStatement, (child, childCtx) => walk(index, child, childCtx), ctx);
+      switch(node as ts.SwitchStatement, (child, childCtx) => walk(index, child, childCtx), ctx);
       return;
 
     case SyntaxKind.ExpressionStatement: {
@@ -376,10 +376,10 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       if (table.source) {
         const expression = table.firstChildren[index];
         if (table.kinds[expression] === SyntaxKind.CallExpression) {
-          if (!NativeCall(R_RAX, table, expression, ctx, true))
+          if (!nativeCall(R_RAX, table, expression, ctx, true))
             ctx.warnings.push(`native call at byte ${table.starts[expression]} is not lowered`);
         }
-        else if (table.kinds[expression] === SyntaxKind.BinaryExpression && !Assignment(table, ctx, expression))
+        else if (table.kinds[expression] === SyntaxKind.BinaryExpression && !assignment(table, ctx, expression))
           ctx.warnings.push(`native assignment at byte ${table.starts[expression]} is not lowered`);
         else if (table.kinds[expression] !== SyntaxKind.BinaryExpression)
           ctx.warnings.push(`native ExpressionStatement at byte ${table.starts[index]} is not lowered`);
@@ -389,7 +389,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       if (es.expression.kind === SyntaxKind.CallExpression) {
         evalCall(es.expression as ts.CallExpression, ctx);
       } else if (es.expression.kind === SyntaxKind.BinaryExpression) {
-        if (!Assignment(es.expression as ts.BinaryExpression, ctx))
+        if (!assignment(es.expression as ts.BinaryExpression, ctx))
           warnUnsupported(es.expression, "assignment form is not supported", ctx);
       } else warnUnsupported(es.expression, "expression statement is not supported", ctx);
       return;

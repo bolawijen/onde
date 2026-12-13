@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { readNameId, writeNameId } from "../name";
-import { movImm, MovReg } from "./control-flow";
+import { movImm, movReg } from "./control-flow";
 import { evalString } from "./tables";
 import { writeU32 } from "./args";
 
@@ -93,5 +93,5 @@ export function bindIteration(name: string, value: IterationValue, ctx: Compiler
   const reg = writeNameId(writeIntern(name, ctx), ctx);
   if (reg === undefined) return;
   if ("imm" in value) movImm(reg, value.imm, ctx);
-  else MovReg(reg, value.reg, ctx);
+  else movReg(reg, value.reg, ctx);
 }

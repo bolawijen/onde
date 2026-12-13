@@ -98,7 +98,7 @@
 //   expect(readIntern("same", ctx)).toBe(first);
 // });
 
-// // ─── End-to-End: Variable Declaration / Assignment
+// // ─── End-to-End: Variable Declaration / assignment
 // test("variable declaration: const x = 42 emits mov r12d, 42", async () => {
 //   const src = `const x = 42;`;
 //   const bin = await compile(src);

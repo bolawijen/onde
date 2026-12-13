@@ -1,5 +1,5 @@
 import { CompilerContext } from "./context";
-import { MovReg } from "./control-flow";
+import { movReg } from "./control-flow";
 
 export const SYS_READ          = 0x00;
 export const SYS_WRITE         = 0x01;
@@ -41,7 +41,7 @@ const MAP_ANON_PRIVATE = MAP_PRIVATE | MAP_ANONYMOUS;
 export const MAX_MMAP_SIZE = 0x7ffff000;
 
 // exit(code): mov eax, SYS_exit ; mov edi, code ; syscall
-export function Exit(ctx: CompilerContext, code = 0): void {
+export function exitProcess(ctx: CompilerContext, code = 0): void {
   if (!Number.isSafeInteger(code))
     throw new RangeError(`process exit code must be a safe integer: ${code}`);
   ctx.instructs.push(
@@ -52,7 +52,7 @@ export function Exit(ctx: CompilerContext, code = 0): void {
   ctx.instructs.push(0x0f, 0x05);
 }
 
-export function ExitReg(reg: number, ctx: CompilerContext): void {
+export function exitProcessReg(reg: number, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || reg < 12 || reg > 15)
     throw new RangeError(`process exit register must be r12-r15: ${reg}`);
   ctx.instructs.push(
@@ -65,7 +65,7 @@ export function ExitReg(reg: number, ctx: CompilerContext): void {
 // Anonymous mmap of `size` zero-filled bytes; the base address comes back in
 // rax and is parked in `dest`. addr = NULL, fd = -1, offset = 0, so the kernel
 // picks the address.
-export function Mmap(size: number, dest: number, ctx: CompilerContext): void {
+export function mmap(size: number, dest: number, ctx: CompilerContext): void {
   if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MMAP_SIZE)
     throw new RangeError(`mmap size must be an integer in [1, ${MAX_MMAP_SIZE}]: ${size}`);
 
@@ -80,7 +80,7 @@ export function Mmap(size: number, dest: number, ctx: CompilerContext): void {
     0x0f, 0x05,                                              // syscall
   );
 
-  // mmap returns -errno on failure. Exit rather than treating it as a pointer.
+  // mmap returns -errno on failure. exit rather than treating it as a pointer.
   ctx.instructs.push(
     0x48, 0x85, 0xc0,             // test rax, rax
     0x79, 0x0c,                   // jns past the 12-byte failure exit
@@ -90,5 +90,5 @@ export function Mmap(size: number, dest: number, ctx: CompilerContext): void {
   );
 
   if (dest === REG_R12) ctx.instructs.push(0x49, 0x89, 0xc4); // mov r12, rax
-  else MovReg(dest, 0, ctx);                              // mov dest, rax
+  else movReg(dest, 0, ctx);                              // mov dest, rax
 }

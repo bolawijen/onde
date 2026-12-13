@@ -24,7 +24,7 @@ export function cmpJccFalse(op: CmpOp): number {
 // ─── cmp ─────────────────────────────────────────────────────────────────
 //  `cmp <left>, <right>`, setting flags for `left - right`.
 // `left` must be a register; `right` is a register or an immediate.
-export function Cmp(left: Operand, right: Operand, ctx: CompilerContext): void {
+export function cmp(left: Operand, right: Operand, ctx: CompilerContext): void {
   const ins = ctx.instructs;
 
   if ("reg" in left && "reg" in right) {
@@ -50,37 +50,37 @@ export function Cmp(left: Operand, right: Operand, ctx: CompilerContext): void {
 
 //  a near `jcc` (0f 8x) taken when the preceding comparison is false.
 // Returns the offset of the rel32 operand for later patching.
-export function JccFalse(opcode: number, ctx: CompilerContext): number {
+export function jccFalse(opcode: number, ctx: CompilerContext): number {
   ctx.instructs.push(0x0f, opcode, 0, 0, 0, 0);
   return ctx.instructs.length - 4;
 }
 
 //  an unconditional near `jmp` (e9). Returns the rel32 operand offset.
-export function Jmp(ctx: CompilerContext): number {
+export function jmp(ctx: CompilerContext): number {
   ctx.instructs.push(0xe9, 0, 0, 0, 0);
   return ctx.instructs.length - 4;
 }
 
 //  a near `call rel32` (e8). Returns the rel32 operand offset, patched the
 // same way as a jump (relative to the end of the instruction).
-export function Call(ctx: CompilerContext): number {
+export function call(ctx: CompilerContext): number {
   ctx.instructs.push(0xe8, 0, 0, 0, 0);
   return ctx.instructs.length - 4;
 }
 
 // ret -> c3
-export function Ret(ctx: CompilerContext): void {
+export function ret(ctx: CompilerContext): void {
   ctx.instructs.push(0xc3);
 }
 
 // push/pop r64 -> 50+rd / 58+rd (REX.B for r8+). Used to preserve the
 // variable registers across a call.
-export function PushReg(reg: number, ctx: CompilerContext): void {
+export function pushReg(reg: number, ctx: CompilerContext): void {
   if (reg >= 8) ctx.instructs.push(0x41);
   ctx.instructs.push(0x50 + (reg & 7));
 }
 
-export function PopReg(reg: number, ctx: CompilerContext): void {
+export function popReg(reg: number, ctx: CompilerContext): void {
   if (reg >= 8) ctx.instructs.push(0x41);
   ctx.instructs.push(0x58 + (reg & 7));
 }
@@ -109,10 +109,6 @@ function modrmRR(dest: number, src: number): number {
 
 // ─── mov ─────────────────────────────────────────────────────────────────
 // mov r<reg>, imm32 when possible; otherwise movabs with the full safe integer.
-export function MovImm(reg: number, imm: number, ctx: CompilerContext): void {
-  movImm(reg, imm, ctx);
-}
-
 export function movImm(reg: number, imm: number, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15) throw new RangeError(`invalid register: ${reg}`)
   if (!Number.isSafeInteger(imm)) throw new RangeError(`integer immediate is not safe: ${imm}`)
@@ -132,10 +128,10 @@ export function movImm(reg: number, imm: number, ctx: CompilerContext): void {
   }
 }
 
-// Store an IEEE-754 binary64 payload in a general-purpose register. The
+// store an IEEE-754 binary64 payload in a general-purpose register. The
 // compiler keeps floating values as their raw 64-bit representation between
 // plugin calls; XMM operations convert only while computing.
-export function MovFloatImm(reg: number, value: number, ctx: CompilerContext): void {
+export function movFloatImm(reg: number, value: number, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15) throw new RangeError(`invalid register: ${reg}`);
   const storage = new Bytes(8);
   const view = new DataView(storage);
@@ -145,45 +141,45 @@ export function MovFloatImm(reg: number, value: number, ctx: CompilerContext): v
 }
 
 // movq xmm, r64 / movq r64, xmm.
-export function MovQXmmFromReg(xmm: number, gpr: number, ctx: CompilerContext): void {
+export function movQXmmFromReg(xmm: number, gpr: number, ctx: CompilerContext): void {
   ctx.instructs.push(0x66, rex4(true, xmm >= 8, false, gpr >= 8), 0x0f, 0x6e, modrmRR(gpr, xmm));
 }
 
-export function MovQRegFromXmm(gpr: number, xmm: number, ctx: CompilerContext): void {
+export function movQRegFromXmm(gpr: number, xmm: number, ctx: CompilerContext): void {
   ctx.instructs.push(0x66, rex4(true, xmm >= 8, false, gpr >= 8), 0x0f, 0x7e, modrmRR(gpr, xmm));
 }
 
 // cvtsi2sd xmm, r64; used when an integer-valued JS number enters a float op.
-export function Cvtsi2sd(xmm: number, gpr: number, ctx: CompilerContext): void {
+export function cvtsi2sd(xmm: number, gpr: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xf2, rex4(true, xmm >= 8, false, gpr >= 8), 0x0f, 0x2a, modrmRR(gpr, xmm));
 }
 
 // maxsd xmmDest, xmmSrc.
-export function MaxSd(dest: number, src: number, ctx: CompilerContext): void {
+export function maxSd(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xf2, rex4(false, dest >= 8, false, src >= 8), 0x0f, 0x5f, modrmRR(src, dest));
 }
 
-export function FloatBinary(op: "add" | "sub" | "mul" | "div", dest: number, src: number, ctx: CompilerContext): void {
+export function floatBinary(op: "add" | "sub" | "mul" | "div", dest: number, src: number, ctx: CompilerContext): void {
   const opcode = op === "add" ? 0x58 : op === "sub" ? 0x5c : op === "mul" ? 0x59 : 0x5e;
   ctx.instructs.push(0xf2, rex4(false, dest >= 8, false, src >= 8), 0x0f, opcode, modrmRR(src, dest));
 }
 
-export function Ucomisd(left: number, right: number, ctx: CompilerContext): void {
+export function ucomisd(left: number, right: number, ctx: CompilerContext): void {
   ctx.instructs.push(0x66, rex4(false, left >= 8, false, right >= 8), 0x0f, 0x2e, modrmRR(right, left));
 }
 
-export function FloatNeg(reg: number, ctx: CompilerContext): void {
+export function floatNeg(reg: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex4(true, false, false, reg >= 8), 0x0f, 0xba, 0xf8 | (reg & 7), 0x3f); // btc r64, 63
 }
 
 // mov r<dest>, r<src>
-export function MovReg(dest: number, src: number, ctx: CompilerContext): void {
+export function movReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x89, modrmRR(dest, src));
 }
 
 // ─── arithmetic ──────────────────────────────────────────────────────────
 // add/sub r/m64, imm32 -> REX.W 81 /<ext> id
-function ImmOp(ext: number, reg: number, imm: number, ctx: CompilerContext): void {
+function immOp(ext: number, reg: number, imm: number, ctx: CompilerContext): void {
   assertSigned32(imm, "arithmetic immediate");
   ctx.instructs.push(
     rex(true, false, reg >= 8), 0x81, 0xc0 | (ext << 3) | (reg & 7),
@@ -191,30 +187,30 @@ function ImmOp(ext: number, reg: number, imm: number, ctx: CompilerContext): voi
   );
 }
 
-export function AddImm(reg: number, imm: number, ctx: CompilerContext): void {
-  ImmOp(0, reg, imm, ctx);
+export function addImm(reg: number, imm: number, ctx: CompilerContext): void {
+  immOp(0, reg, imm, ctx);
 }
 
-export function SubImm(reg: number, imm: number, ctx: CompilerContext): void {
-  ImmOp(5, reg, imm, ctx);
+export function subImm(reg: number, imm: number, ctx: CompilerContext): void {
+  immOp(5, reg, imm, ctx);
 }
 
 // add/sub r/m64, r64 -> REX.W 01/29 /r
-export function AddReg(dest: number, src: number, ctx: CompilerContext): void {
+export function addReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x01, modrmRR(dest, src));
 }
 
-export function SubReg(dest: number, src: number, ctx: CompilerContext): void {
+export function subReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x29, modrmRR(dest, src));
 }
 
 // imul r64, r/m64 -> REX.W 0f af /r  (reg field is the destination)
-export function ImulReg(dest: number, src: number, ctx: CompilerContext): void {
+export function imulReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, dest >= 8, src >= 8), 0x0f, 0xaf, modrmRR(src, dest));
 }
 
 // imul r64, r/m64, imm32 -> REX.W 69 /r id
-export function ImulImm(reg: number, imm: number, ctx: CompilerContext): void {
+export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
   assertSigned32(imm, "multiply immediate");
   ctx.instructs.push(
     rex(true, reg >= 8, reg >= 8), 0x69, modrmRR(reg, reg),
@@ -223,17 +219,17 @@ export function ImulImm(reg: number, imm: number, ctx: CompilerContext): void {
 }
 
 // neg r/m64 -> REX.W f7 /3
-export function Neg(reg: number, ctx: CompilerContext): void {
+export function neg(reg: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xc0 | (3 << 3) | (reg & 7));
 }
 
 // Signed division: dest = lhs / divisor, or lhs % divisor when `mod`.
 // Uses the implicit rdx:rax dividend, so it clobbers rax and rdx.
-export function DivMod(dest: number, lhs: number, divisor: number, mod: boolean, ctx: CompilerContext): void {
-  MovReg(0, lhs, ctx);                        // mov rax, lhs
+export function divMod(dest: number, lhs: number, divisor: number, mod: boolean, ctx: CompilerContext): void {
+  movReg(0, lhs, ctx);                        // mov rax, lhs
   ctx.instructs.push(0x48, 0x99);                 // cqo (sign-extend rax into rdx:rax)
   ctx.instructs.push(rex(true, false, divisor >= 8), 0xf7, 0xc0 | (7 << 3) | (divisor & 7)); // idiv divisor
-  MovReg(dest, mod ? 2 : 0, ctx);             // mov dest, rdx/rax
+  movReg(dest, mod ? 2 : 0, ctx);             // mov dest, rdx/rax
 }
 
 // ─── memory operands ─────────────────────────────────────────────────────
@@ -258,31 +254,31 @@ function pushMemOperand(regField: number, base: number, disp: number, ctx: Compi
 }
 
 // mov r<dest>, [base + disp] -> REX.W 8B /r
-export function Load(dest: number, base: number, disp: number, ctx: CompilerContext): void {
+export function load(dest: number, base: number, disp: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, dest >= 8, base >= 8), 0x8b);
   pushMemOperand(dest, base, disp, ctx);
 }
 
 // mov [base + disp], r<src> -> REX.W 89 /r
-export function Store(base: number, disp: number, src: number, ctx: CompilerContext): void {
+export function store(base: number, disp: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, src >= 8, base >= 8), 0x89);
   pushMemOperand(src, base, disp, ctx);
 }
 
 // movzx r<dest>, byte [base + disp] -> 0F B6 /r
-export function LoadByte(dest: number, base: number, disp: number, ctx: CompilerContext): void {
+export function loadByte(dest: number, base: number, disp: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(false, dest >= 8, base >= 8), 0x0f, 0xb6);
   pushMemOperand(dest, base, disp, ctx);
 }
 
 // mov byte [base + disp], r<src> -> 88 /r (low 8 bits of src)
-export function StoreByte(base: number, disp: number, src: number, ctx: CompilerContext): void {
+export function storeByte(base: number, disp: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(false, src >= 8, base >= 8), 0x88);
   pushMemOperand(src, base, disp, ctx);
 }
 
 // mov byte [base + disp], imm8 -> C6 /0 ib
-export function StoreByteImm(base: number, disp: number, imm: number, ctx: CompilerContext): void {
+export function storeByteImm(base: number, disp: number, imm: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(false, false, base >= 8), 0xc6);
   pushMemOperand(0, base, disp, ctx);
   ctx.instructs.push(imm & 0xff);
@@ -290,7 +286,7 @@ export function StoreByteImm(base: number, disp: number, imm: number, ctx: Compi
 
 // movzx r<dest>, byte [base + index] -> 0F B6 /r (SIB, no displacement).
 // `index` must not be rsp/r12 (encoded as "no index").
-export function LoadByteIndexed(dest: number, base: number, index: number, ctx: CompilerContext): void {
+export function loadByteIndexed(dest: number, base: number, index: number, ctx: CompilerContext): void {
   ctx.instructs.push(
     0x40 | (dest >= 8 ? 4 : 0) | (index >= 8 ? 2 : 0) | (base >= 8 ? 1 : 0),
     0x0f, 0xb6,
@@ -301,7 +297,7 @@ export function LoadByteIndexed(dest: number, base: number, index: number, ctx: 
 
 // cmp byte [base + index], imm8 -> 80 /7 ib. The indexed address is kept
 // register-only so string scans can compare bytes without a temporary buffer.
-export function CmpByteIndexedImm(base: number, index: number, imm: number, ctx: CompilerContext): void {
+export function cmpByteIndexedImm(base: number, index: number, imm: number, ctx: CompilerContext): void {
   if (index < 0 || index > 15 || (index & 7) === 4)
     throw new RangeError(`invalid indexed byte comparison register: ${index}`);
   if (!Number.isInteger(imm) || imm < 0 || imm > 0xff)
@@ -340,7 +336,7 @@ function rex4(w: boolean, r: boolean, x: boolean, b: boolean): number {
 }
 
 // [base + disp] element load into a 64-bit register.
-export function LoadElem(dest: number, base: number, disp: number, size: number, signed: boolean, ctx: CompilerContext): void {
+export function loadElem(dest: number, base: number, disp: number, size: number, signed: boolean, ctx: CompilerContext): void {
   const ins = ctx.instructs;
   if (size === 8) {
     ins.push(rex4(true, dest >= 8, false, base >= 8), 0x8b);
@@ -356,7 +352,7 @@ export function LoadElem(dest: number, base: number, disp: number, size: number,
 }
 
 // [base + disp] element store, copying the low `size` bytes of `src`.
-export function StoreElem(base: number, disp: number, src: number, size: number, ctx: CompilerContext): void {
+export function storeElem(base: number, disp: number, src: number, size: number, ctx: CompilerContext): void {
   const ins = ctx.instructs;
   if (size === 8) ins.push(rex4(true, src >= 8, false, base >= 8), 0x89);
   else if (size === 4) ins.push(rex4(false, src >= 8, false, base >= 8), 0x89);
@@ -366,7 +362,7 @@ export function StoreElem(base: number, disp: number, src: number, size: number,
 }
 
 // [base + disp] element store of an immediate (sign-extended for 4/8 bytes).
-export function StoreElemImm(base: number, disp: number, imm: number, size: number, ctx: CompilerContext): void {
+export function storeElemImm(base: number, disp: number, imm: number, size: number, ctx: CompilerContext): void {
   const ins = ctx.instructs;
   if (size === 8) {
     if (Number.isSafeInteger(imm) && imm >= -0x80000000 && imm <= 0x7fffffff) {
@@ -374,10 +370,10 @@ export function StoreElemImm(base: number, disp: number, imm: number, size: numb
       pushMemOperand(0, base, disp, ctx);
       pushImm32(ins, imm);
     } else {
-      // x86 has no mov-r/m64, imm64 encoding. Load the whole safe integer into
+      // x86 has no mov-r/m64, imm64 encoding. load the whole safe integer into
       // a scratch register, then store it, so array/object data is not narrowed.
       movImm(0, imm, ctx);
-      StoreElem(base, disp, 0, size, ctx);
+      storeElem(base, disp, 0, size, ctx);
     }
   } else if (size === 4) {
     ins.push(rex4(false, false, false, base >= 8), 0xc7);
@@ -396,7 +392,7 @@ export function StoreElemImm(base: number, disp: number, imm: number, size: numb
 }
 
 // [base + index * size] element load (runtime index).
-export function LoadElemIndexed(dest: number, base: number, index: number, size: number, signed: boolean, ctx: CompilerContext): void {
+export function loadElemIndexed(dest: number, base: number, index: number, size: number, signed: boolean, ctx: CompilerContext): void {
   const ins = ctx.instructs;
   const scaleBits = size === 8 ? 3 : size === 4 ? 2 : size === 2 ? 1 : 0;
   if (size === 8) ins.push(rex4(true, dest >= 8, index >= 8, base >= 8), 0x8b);
@@ -412,7 +408,7 @@ export function LoadElemIndexed(dest: number, base: number, index: number, size:
 }
 
 // [base + index * size] element store (runtime index).
-export function StoreElemIndexed(base: number, index: number, src: number, size: number, ctx: CompilerContext): void {
+export function storeElemIndexed(base: number, index: number, src: number, size: number, ctx: CompilerContext): void {
   const ins = ctx.instructs;
   const scaleBits = size === 8 ? 3 : size === 4 ? 2 : size === 2 ? 1 : 0;
   if (size === 8) ins.push(rex4(true, src >= 8, index >= 8, base >= 8), 0x89);

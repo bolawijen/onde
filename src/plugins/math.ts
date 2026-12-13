@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../codegen/parser/syntax";
 import { CompilerContext } from "../codegen/context";
 import { ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
-import { cmpJccFalse, Cvtsi2sd, Jmp, MaxSd, emitMovFloatImm, emitMovQRegFromXmm, emitMovQXmmFromReg, emitUcomisd, patchJump } from "../codegen/control-flow";
+import { cmpJccFalse, cvtsi2sd, jmp, maxSd, emitMovFloatImm, emitMovQRegFromXmm, emitMovQXmmFromReg, emitUcomisd, patchJump } from "../codegen/control-flow";
 import { CmpOp } from "../codegen/ops";
 import { plugin } from "../plugin";
 import { emitFloatValue } from "../codegen/arith";
@@ -18,8 +18,8 @@ function loadNumber(list: number, index: number, xmm: number, ctx: CompilerConte
   if (kind === ARG_NUMBER) {
     const value = readArgNumber(list, index, ctx);
     if (value === undefined) throw new TypeError(`Math.max argument ${index} must be a number`);
-    MovFloatImm(REG_R10, value, ctx);
-    MovQXmmFromReg(xmm, REG_R10, ctx);
+    movFloatImm(REG_R10, value, ctx);
+    movQXmmFromReg(xmm, REG_R10, ctx);
     return;
   }
 
@@ -27,8 +27,8 @@ function loadNumber(list: number, index: number, xmm: number, ctx: CompilerConte
     ? readArgValue(list, index, ctx) : undefined;
   if (reg === undefined || reg < 12 || reg > 15)
     throw new TypeError(`Math.max argument ${index} must be a number or numeric variable`);
-  if (kind === ARG_FLOAT_REGISTER) MovQXmmFromReg(xmm, reg, ctx);
-  else Cvtsi2sd(xmm, reg, ctx);
+  if (kind === ARG_FLOAT_REGISTER) movQXmmFromReg(xmm, reg, ctx);
+  else cvtsi2sd(xmm, reg, ctx);
 }
 
 // Scalar binary64 Math.max. Values cross the compiler's GPR value slots as
@@ -37,7 +37,7 @@ export function max(args: number, ctx: CompilerContext): number {
   const count = readArgCount(args, ctx);
   if (count === undefined) throw new TypeError("Math.max received an invalid argument list");
   if (count === 0) {
-    MovFloatImm(REG_RAX, Number.NEGATIVE_INFINITY, ctx);
+    movFloatImm(REG_RAX, Number.NEGATIVE_INFINITY, ctx);
     return REG_RAX;
   }
   if (count > MAX_ARGS) throw new RangeError(`Math.max supports at most ${MAX_ARGS} arguments`);
@@ -46,30 +46,30 @@ export function max(args: number, ctx: CompilerContext): number {
   const unordered: number[] = [];
   for (let i = 1; i < count; i++) {
     loadNumber(args, i, XMM1, ctx);
-    Ucomisd(XMM0, XMM1, ctx);
+    ucomisd(XMM0, XMM1, ctx);
     ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0); // jp NaN handler
     unordered.push(ctx.instructs.length - 4);
-    MaxSd(XMM0, XMM1, ctx);
+    maxSd(XMM0, XMM1, ctx);
   }
 
   // JS Math.max chooses +0 when its result compares equal to zero.
   ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
-  Ucomisd(XMM0, XMM1, ctx);
+  ucomisd(XMM0, XMM1, ctx);
   ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
   const nonzeroOperand = ctx.instructs.length - 4;
-  MovQRegFromXmm(REG_R10, XMM0, ctx);
+  movQRegFromXmm(REG_R10, XMM0, ctx);
   ctx.instructs.push(0x49, 0x0f, 0xba, 0xf2, 0x3f); // btr r10, 63
-  MovQXmmFromReg(XMM0, REG_R10, ctx);
+  movQXmmFromReg(XMM0, REG_R10, ctx);
   patchJump(nonzeroOperand, ctx.instructs.length, ctx);
 
-  const done = Jmp(ctx);
+  const done = jmp(ctx);
   const nanLabel = ctx.instructs.length;
   for (const operand of unordered) patchJump(operand, nanLabel, ctx);
-  MovFloatImm(REG_R10, Number.NaN, ctx);
-  MovQXmmFromReg(XMM0, REG_R10, ctx);
+  movFloatImm(REG_R10, Number.NaN, ctx);
+  movQXmmFromReg(XMM0, REG_R10, ctx);
   patchJump(done, ctx.instructs.length, ctx);
 
-  MovQRegFromXmm(REG_RAX, XMM0, ctx);
+  movQRegFromXmm(REG_RAX, XMM0, ctx);
   return REG_RAX;
 }
 
@@ -79,44 +79,44 @@ export function max(args: number, ctx: CompilerContext): number {
 export function maxExpressions(
   args: readonly ts.Expression[],
   ctx: CompilerContext,
-  Expr: (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean,
-  lowerCall: (call: ts.CallExpression, ctx: CompilerContext, Expr: (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean) => number | undefined,
+  expr: (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean,
+  lowerCall: (call: ts.CallExpression, ctx: CompilerContext, expr: (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean) => number | undefined,
 ): number | undefined {
   if (args.length === 0) {
-    MovFloatImm(REG_RAX, Number.NEGATIVE_INFINITY, ctx);
+    movFloatImm(REG_RAX, Number.NEGATIVE_INFINITY, ctx);
     return REG_RAX;
   }
   if (args.length > MAX_ARGS) throw new RangeError(`Math.max supports at most ${MAX_ARGS} arguments`);
   const unordered: number[] = [];
   for (let i = 0; i < args.length; i++) {
-    if (!FloatValue(args[i], ctx, Expr, lowerCall)) return undefined;
+    if (!floatValue(args[i], ctx, expr, lowerCall)) return undefined;
     if (i === 0) {
-      MovQXmmFromReg(XMM0, REG_RAX, ctx);
+      movQXmmFromReg(XMM0, REG_RAX, ctx);
       continue;
     }
-    MovQXmmFromReg(XMM1, REG_RAX, ctx);
-    Ucomisd(XMM0, XMM1, ctx);
+    movQXmmFromReg(XMM1, REG_RAX, ctx);
+    ucomisd(XMM0, XMM1, ctx);
     ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0); // jp NaN handler
     unordered.push(ctx.instructs.length - 4);
-    MaxSd(XMM0, XMM1, ctx);
+    maxSd(XMM0, XMM1, ctx);
   }
 
   ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
-  Ucomisd(XMM0, XMM1, ctx);
+  ucomisd(XMM0, XMM1, ctx);
   ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
   const nonzeroOperand = ctx.instructs.length - 4;
-  MovQRegFromXmm(REG_R10, XMM0, ctx);
+  movQRegFromXmm(REG_R10, XMM0, ctx);
   ctx.instructs.push(0x49, 0x0f, 0xba, 0xf2, 0x3f); // btr r10, 63
-  MovQXmmFromReg(XMM0, REG_R10, ctx);
+  movQXmmFromReg(XMM0, REG_R10, ctx);
   patchJump(nonzeroOperand, ctx.instructs.length, ctx);
 
-  const done = Jmp(ctx);
+  const done = jmp(ctx);
   const nanLabel = ctx.instructs.length;
   for (const operand of unordered) patchJump(operand, nanLabel, ctx);
-  MovFloatImm(REG_R10, Number.NaN, ctx);
-  MovQXmmFromReg(XMM0, REG_R10, ctx);
+  movFloatImm(REG_R10, Number.NaN, ctx);
+  movQXmmFromReg(XMM0, REG_R10, ctx);
   patchJump(done, ctx.instructs.length, ctx);
-  MovQRegFromXmm(REG_RAX, XMM0, ctx);
+  movQRegFromXmm(REG_RAX, XMM0, ctx);
   return REG_RAX;
 }
 

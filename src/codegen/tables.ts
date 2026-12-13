@@ -3,8 +3,8 @@ import { SyntaxKind } from "../parser/syntax";
 import { CompilerContext } from "./context";
 import { readU32, writeU32 } from "./args";
 import { readNameId, writeNameId, readIntern, readInternText, writeIntern } from "../name";
-import { Mmap } from "./syscall";
-import { MovPatch } from "./patch";
+import { mmap } from "./syscall";
+import { movPatch } from "./patch";
 
 // ─── string constants ────────────────────────────────────────────────────
 export function evalString(expr: ts.Expression, ctx: CompilerContext): string | null {
@@ -117,7 +117,7 @@ export function allocTypedArrayByName(name: string, typeName: string, count: num
   const reg = writeNameId(writeIntern(name, ctx), ctx);
   if (reg === undefined) return false;
 
-  Mmap(Math.max(1, count * spec.size), reg, ctx);
+  mmap(Math.max(1, count * spec.size), reg, ctx);
   setBuffer(name, spec.size, spec.signed, count, ctx);
   return true;
 }
@@ -127,7 +127,7 @@ export function allocTypedArrayByName(name: string, typeName: string, count: num
 export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
   const reg = writeNameId(writeIntern(name, ctx), ctx);
   if (reg === undefined) return undefined;
-  Mmap(Math.max(8, len * 8), reg, ctx);
+  mmap(Math.max(8, len * 8), reg, ctx);
   setBuffer(name, 8, false, len, ctx);
   return reg;
 }
@@ -170,7 +170,7 @@ export function allocObject(name: string, propertyNames: number[], ctx: Compiler
   const reg = writeNameId(nameId, ctx);
   if (reg === undefined) return undefined;
   const layout = createObjectLayout(propertyNames, ctx);
-  Mmap(Math.max(8, propertyNames.length * 8), reg, ctx);
+  mmap(Math.max(8, propertyNames.length * 8), reg, ctx);
   ctx.objectLayouts[nameId] = layout;
   return reg;
 }
@@ -211,13 +211,13 @@ export function internBytes(bytes: string, ctx: CompilerContext): number {
 
 // Materialise the runtime address of the data at `index` into `reg` via
 // mov imm32 + a deferred patch (absolute, non-PIE).
-export function DataAddr(reg: number, index: number, ctx: CompilerContext): void {
-  MovPatch(reg, index, ctx);
+export function dataAddr(reg: number, index: number, ctx: CompilerContext): void {
+  movPatch(reg, index, ctx);
 }
 
 // Intern a string literal's bytes and materialise its address into `reg`.
-export function StringAddr(reg: number, text: string, ctx: CompilerContext): void {
-  DataAddr(reg, internBytes(text, ctx), ctx);
+export function stringAddr(reg: number, text: string, ctx: CompilerContext): void {
+  dataAddr(reg, internBytes(text, ctx), ctx);
 }
 
 // ─── Blob ────────────────────────────────────────────────────────────────
@@ -277,14 +277,14 @@ export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: Compiler
   if (reg === undefined) return false;
 
   const offset = internBytes(data, ctx);
-  DataAddr(reg, offset, ctx);
+  dataAddr(reg, offset, ctx);
   setBlob(name, data.length, offset, type, ctx);
   return true;
 }
 
 // Blob member calls. `.text()` / `.bytes()` / `.Bytes()` hand back the data
 // pointer; members not accommodated yet (slice / stream / ...) emit nothing.
-export function BlobCall(name: string, method: string, ctx: CompilerContext): number | undefined {
+export function blobCall(name: string, method: string, ctx: CompilerContext): number | undefined {
   switch (method) {
     case "text":
     case "bytes":

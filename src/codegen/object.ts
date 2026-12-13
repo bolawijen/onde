@@ -3,10 +3,10 @@ import { SyntaxKind } from "../parser/syntax";
 import { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { readNameId } from "../name";
-import { LoadElem, MovReg, PopReg, PushReg, StoreElem, StoreElemImm } from "./control-flow";
-import { Mmap } from "./syscall";
+import { loadElem, movReg, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
+import { mmap } from "./syscall";
 import {
-  allocObject, StringAddr, evalString, numericLiteral, objectLayoutForName,
+  allocObject, stringAddr, evalString, numericLiteral, objectLayoutForName,
   objectPropertySlot, createObjectLayout, PROP_OBJECT, PROP_NUMBER, PROP_STRING,
   PROP_BOOLEAN, PROP_FUNCTION, PROP_UNDEFINED, PROP_UNKNOWN,
 } from "./tables";
@@ -18,7 +18,7 @@ const MAX_ACCESS_DEPTH = 256;
 const MAX_NESTING_DEPTH = 64;
 
 export type ObjectAccess = { base: number; offset: number; slot: number };
-type Expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
+type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type ValueType = (expr: ts.Expression, ctx: CompilerContext) => string | undefined;
 
 export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectAccess | undefined {
@@ -52,7 +52,7 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
     }
   }
   for (let i = 0; i < slots.length - 1; i++) {
-    LoadElem(RAX, base, (slots[i] - ctx.objectPropStarts[parentLayouts[i]]) * 8, 8, false, ctx);
+    loadElem(RAX, base, (slots[i] - ctx.objectPropStarts[parentLayouts[i]]) * 8, 8, false, ctx);
     base = RAX;
   }
   const parentLayout = parentLayouts[parentLayouts.length - 1];
@@ -79,7 +79,7 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
 
 export function initializeObject(
   base: number, layout: number, assignments: ts.PropertyAssignment[], ctx: CompilerContext,
-  Expr: Expr, typeofExpression: ValueType, depth = 0,
+  expr: expr, typeofExpression: ValueType, depth = 0,
 ): boolean {
   if (depth > MAX_NESTING_DEPTH)
     throw new RangeError(`object literal nesting exceeds maximum depth ${MAX_NESTING_DEPTH}`);
@@ -92,11 +92,11 @@ export function initializeObject(
     if (imm !== undefined) {
       ctx.objectPropValueTypes[slot] = PROP_NUMBER;
       ctx.objectPropValues[slot] = imm;
-      StoreElemImm(base, offset, imm, 8, ctx);
+      storeElemImm(base, offset, imm, 8, ctx);
     } else if (string !== null) {
       ctx.objectPropValueTypes[slot] = PROP_STRING;
-      StringAddr(RAX, string, ctx);
-      StoreElem(base, offset, RAX, 8, ctx);
+      stringAddr(RAX, string, ctx);
+      storeElem(base, offset, RAX, 8, ctx);
     } else if (value.kind === SyntaxKind.ObjectLiteralExpression) {
       const children = objectAssignments(value as ts.ObjectLiteralExpression);
       if (!children) return false;
@@ -105,17 +105,17 @@ export function initializeObject(
       ctx.objectPropValueTypes[slot] = PROP_OBJECT;
       ctx.objectPropObjectIds[slot] = childLayout;
       const childBase = base === R10 ? R11 : R10;
-      PushReg(base, ctx);
-      Mmap(Math.max(8, childNames.length * 8), childBase, ctx);
-      PopReg(base, ctx);
-      StoreElem(base, offset, childBase, 8, ctx);
-      PushReg(base, ctx);
-      const ok = initializeObject(childBase, childLayout, children, ctx, Expr, typeofExpression, depth + 1);
-      PopReg(base, ctx);
+      pushReg(base, ctx);
+      mmap(Math.max(8, childNames.length * 8), childBase, ctx);
+      popReg(base, ctx);
+      storeElem(base, offset, childBase, 8, ctx);
+      pushReg(base, ctx);
+      const ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression, depth + 1);
+      popReg(base, ctx);
       if (!ok) return false;
-    } else if (Expr(RAX, value, ctx)) {
+    } else if (expr(RAX, value, ctx)) {
       ctx.objectPropValueTypes[slot] = objectPropType(value, ctx, typeofExpression);
-      StoreElem(base, offset, RAX, 8, ctx);
+      storeElem(base, offset, RAX, 8, ctx);
     }
   }
   return true;
@@ -131,26 +131,26 @@ export function allocateObject(name: string, properties: ts.PropertyAssignment[]
   return { base, layout };
 }
 
-export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, ctx: CompilerContext, Expr: Expr, typeofExpression: ValueType): boolean {
+export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, ctx: CompilerContext, evalExpr: expr, typeofExpression: ValueType): boolean {
   const imm = numericLiteral(expr);
   if (imm !== undefined) {
     ctx.objectPropValues[access.slot] = imm;
-    StoreElemImm(access.base, access.offset, imm, 8, ctx);
+    storeElemImm(access.base, access.offset, imm, 8, ctx);
   }
   else {
     ctx.objectPropValues[access.slot] = undefined;
-    PushReg(access.base, ctx);
-    if (!Expr(R11, expr, ctx)) { PopReg(access.base, ctx); return false; }
-    PopReg(R10, ctx);
-    StoreElem(R10, access.offset, R11, 8, ctx);
+    pushReg(access.base, ctx);
+    if (!evalExpr(R11, expr, ctx)) { popReg(access.base, ctx); return false; }
+    popReg(R10, ctx);
+    storeElem(R10, access.offset, R11, 8, ctx);
   }
   ctx.objectPropObjectIds[access.slot] = -1;
   ctx.objectPropValueTypes[access.slot] = objectPropType(expr, ctx, typeofExpression);
   return true;
 }
 
-export function assignObjectVariable(name: string, properties: ts.PropertyAssignment[], ctx: CompilerContext, Expr: Expr, typeofExpression: ValueType): void {
+export function assignObjectVariable(name: string, properties: ts.PropertyAssignment[], ctx: CompilerContext, expr: expr, typeofExpression: ValueType): void {
   const allocated = allocateObject(name, properties, ctx);
   if (!allocated) return;
-  initializeObject(allocated.base, allocated.layout, properties, ctx, Expr, typeofExpression);
+  initializeObject(allocated.base, allocated.layout, properties, ctx, expr, typeofExpression);
 }
