@@ -1,3 +1,4 @@
+import { nodeLength } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
@@ -21,5 +22,5 @@ test("uses a line break as a variable statement terminator", () => {
   const second = ast.nextSiblings[first];
   expect(ast.kinds[first]).toBe(SyntaxKind.VariableStatement);
   expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
-  expect(ast.lengths[first]).toBe(20);
+  expect(nodeLength(ast, first)).toBe(20);
 });

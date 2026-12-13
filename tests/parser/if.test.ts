@@ -1,3 +1,4 @@
+import { nodeLength } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
@@ -14,6 +15,6 @@ describe("parse:if statements", () => {
     expect(parentIndices(ast)).toEqual([-1, 0, 1, 1]);
     expect(ast.firstChildren[1]).toBe(2);
     expect(ast.nextSiblings[2]).toBe(3);
-    expect(ast.lengths[1]).toBe(10);
+    expect(nodeLength(ast, 1)).toBe(10);
   });
 });

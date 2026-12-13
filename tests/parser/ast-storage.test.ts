@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../src/bytes";
-import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild } from "../../src/parser/ast";
+import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild, nodeLength } from "../../src/parser/ast";
+import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
 
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
@@ -29,6 +30,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.firstChildren.length).toBe(2);
   expect(ast.nextSiblings.length).toBe(2);
   expect(ast.starts.length).toBe(2);
+  expect("lengths" in ast).toBe(false);
   expect("parents" in ast).toBe(false);
   expect("lastChildren" in ast).toBe(false);
   expect("statements" in ast).toBe(false);
@@ -42,3 +44,42 @@ test("empty AST parent has no last child", () => {
 
   expect(lastChild(ast, root)).toBe(-1);
 });
+
+test("computed spans cover nested expressions and empty delimiters", () => {
+  const source = "const result = fn(1 + (2 * 3)); const empty = []; const nested = fn()(array[index[0]]);";
+  const ast = parseSource(source);
+  const spans = Array.from(ast.kinds, (kind, id) => ({
+    kind,
+    text: source.slice(ast.starts[id], ast.starts[id] + nodeLength(ast, id)),
+  }));
+
+  expect(spans.some((span) => span.kind === SyntaxKind.CallExpression && span.text === "fn(1 + (2 * 3))")).toBe(true);
+  expect(spans.some((span) => span.kind === SyntaxKind.ArrayLiteralExpression && span.text === "[]")).toBe(true);
+  expect(spans.some((span) => span.kind === SyntaxKind.CallExpression && span.text === "fn()(array[index[0]])")).toBe(true);
+  expect(spans.some((span) => span.kind === SyntaxKind.ElementAccessExpression && span.text === "array[index[0]]")).toBe(true);
+});
+
+test("computed token spans use UTF-8 byte offsets", () => {
+  const text = 'const word = "λ";';
+  const bytes = new Bytes(0);
+  bytes.writeUtf8(text);
+  const ast = parse(bytes);
+  const literal = ast.kinds.indexOf(SyntaxKind.StringLiteral);
+
+  expect(ast.starts[literal]).toBe(new TextEncoder().encode('const word = ').length);
+  expect(nodeLength(ast, literal)).toBe(new TextEncoder().encode('"λ"').length);
+  expect(new TextDecoder().decode(ast.source.buffer.subarray(ast.starts[literal], ast.starts[literal] + nodeLength(ast, literal)))).toBe('"λ"');
+  expect(bytes.length).toBe(ast.source.length);
+});
+
+test("malformed source still fails before exposing a finalized AST", () => {
+  const bytes = new Bytes(0);
+  bytes.writeUtf8("const broken = [1;");
+  expect(() => parse(bytes)).toThrow(SyntaxError);
+});
+
+function parseSource(source: string) {
+  const bytes = new Bytes(0);
+  bytes.writeUtf8(source);
+  return parse(bytes);
+}

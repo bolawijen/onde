@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { syntaxKindName } from "./parser/syntax";
 import { CompilerContext } from "./codegen/context";
-import { AstTable } from "./parser/ast";
+import { AstTable, nodeLength } from "./parser/ast";
 // import { Bytes } from "./bytes";
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
@@ -213,7 +213,7 @@ export function findNodeAt(t: AstTable, byte: number): number {
   let bestLen = Infinity;
   for (let i = 0; i < t.starts.length; i++) {
     const s = t.starts[i];
-    const l = t.lengths[i];
+    const l = nodeLength(t, i);
     if (byte >= s && byte < s + Math.max(l, 1) && l < bestLen) {
       best = i;
       bestLen = l;
@@ -256,7 +256,7 @@ export function formatNodeError(
   const notes = [`node #${node}: ${ancestry(t, node, opts.kindNames)}`, ...(opts.notes ?? [])];
   return formatDiagnostic(
     t.source,
-    { start: t.starts[node], length: t.lengths[node] },
+    { start: t.starts[node], length: nodeLength(t, node) },
     { ...opts, notes },
   );
 }

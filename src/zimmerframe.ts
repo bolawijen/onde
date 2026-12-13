@@ -14,7 +14,7 @@ import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./codege
 import { nativeCall } from "./codegen/calls";
 import { emitSwitch } from "./codegen/switch";
 import { notLowered, warnUnsupported } from "./diagnostic";
-import { AstTable } from "./parser/ast";
+import { AstTable, nodeLength } from "./parser/ast";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 
@@ -23,7 +23,7 @@ function nativeImport(index: number, table: AstTable): { spec: string; names: st
   const names: string[] = [];
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
     let text = "";
-    for (let i = table.starts[child]; i < table.starts[child] + table.lengths[child]; i++)
+    for (let i = table.starts[child]; i < table.starts[child] + nodeLength(table, child); i++)
       text += String.fromCharCode(table.source.getUint8(i));
     if (table.kinds[child] === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
     else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {

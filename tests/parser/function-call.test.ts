@@ -1,3 +1,4 @@
+import { nodeLength } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
@@ -12,6 +13,6 @@ describe("function calls", () => {
     expect(parentIndices(ast)[call]).toBe(1);
     expect(ast.kinds[ast.firstChildren[call]]).toBe(SyntaxKind.PropertyAccessExpression);
     expect(ast.kinds[ast.nextSiblings[ast.firstChildren[call]]]).toBe(SyntaxKind.StringLiteral);
-    expect(ast.lengths[call]).toBe(17);
+    expect(nodeLength(ast, call)).toBe(17);
   });
 });

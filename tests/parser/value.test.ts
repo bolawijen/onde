@@ -1,3 +1,4 @@
+import { nodeLength } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { lex } from "../../src/parser/lexer";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -23,7 +24,7 @@ test("preserves a string literal and its source span", () => {
     const literal = ast.kinds.indexOf(kind);
     expect(literal).toBeGreaterThan(0);
     expect(parentIndices(ast)[literal]).toBe(1);
-    expect(readUtf8(ast.source, ast.starts[literal], ast.lengths[literal])).toBe(expectedText);
+    expect(readUtf8(ast.source, ast.starts[literal], nodeLength(ast, literal))).toBe(expectedText);
   }
 });
 
@@ -39,7 +40,7 @@ test("parses numeric values in an array literal", () => {
   const ast = parse(toBytes("([0b101010, 0o755, 42, 0x2a]);"));
   const values = Array.from(ast.kinds).flatMap((kind, index) =>
     kind === SyntaxKind.NumericLiteral
-      ? [readUtf8(ast.source, ast.starts[index], ast.lengths[index])]
+      ? [readUtf8(ast.source, ast.starts[index], nodeLength(ast, index))]
       : [],
   );
   expect(ast.kinds).toContain(SyntaxKind.ArrayLiteralExpression);
@@ -50,7 +51,7 @@ test("parses numeric values in an object literal", () => {
   const ast = parse(toBytes("({ binary: 0b101010, octal: 0o755, decimal: 42, hex: 0x2a });"));
   const values = Array.from(ast.kinds).flatMap((kind, index) =>
     kind === SyntaxKind.NumericLiteral
-      ? [readUtf8(ast.source, ast.starts[index], ast.lengths[index])]
+      ? [readUtf8(ast.source, ast.starts[index], nodeLength(ast, index))]
       : [],
   );
   expect(ast.kinds).toContain(SyntaxKind.ObjectLiteralExpression);
@@ -75,7 +76,7 @@ test("parses other scalar values in array and object literals", () => {
     for (const kind of scalarKinds) expect(ast.kinds).toContain(kind);
     const numericValues = Array.from(ast.kinds).flatMap((kind, index) =>
       kind === SyntaxKind.NumericLiteral
-        ? [readUtf8(ast.source, ast.starts[index], ast.lengths[index])]
+        ? [readUtf8(ast.source, ast.starts[index], nodeLength(ast, index))]
         : [],
     );
     const unaryOperators = Array.from(ast.kinds).flatMap((kind, index) =>

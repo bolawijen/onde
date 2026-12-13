@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AstTable } from "../parser/ast";
+import { AstTable, nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { writeIntern } from "../name";
 import { CompilerContext } from "./context";
@@ -18,14 +18,14 @@ function literalProperties(table: AstTable, index: number): LiteralProperty[] | 
     const value = table.nextSiblings[name];
     if (value < 0) return undefined;
 
-    const nameText = readUtf8(table.source, table.starts[name], table.lengths[name]);
+    const nameText = readUtf8(table.source, table.starts[name], nodeLength(table, name));
     const kind = table.kinds[value];
     if (kind === SyntaxKind.NumericLiteral) {
-      const number = Number(readUtf8(table.source, table.starts[value], table.lengths[value]));
+      const number = Number(readUtf8(table.source, table.starts[value], nodeLength(table, value)));
       if (Number.isNaN(number)) return undefined;
       properties.push({ name: nameText, type: PROP_NUMBER, value: number });
     } else if (kind === SyntaxKind.StringLiteral) {
-      const str = readUtf8(table.source, table.starts[value], table.lengths[value]).slice(1, -1);
+      const str = readUtf8(table.source, table.starts[value], nodeLength(table, value)).slice(1, -1);
       properties.push({ name: nameText, type: PROP_STRING, value: str });
     } else if (kind === SyntaxKind.TrueKeyword) {
       properties.push({ name: nameText, type: PROP_BOOLEAN, value: 1 });

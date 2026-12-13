@@ -1,3 +1,4 @@
+import { nodeLength } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse, statementIndices } from "../harness";
@@ -6,7 +7,7 @@ test("stores a side-effect import as a source span", () => {
   const ast = parse('import "./plugins/index";');
   expect(Array.from(ast.kinds)).toEqual([SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.StringLiteral]);
   expect(ast.starts[2]).toBe(7);
-  expect(ast.lengths[1]).toBe(25);
+  expect(nodeLength(ast, 1)).toBe(25);
 });
 
 test("stores named import bindings", () => {
@@ -16,7 +17,7 @@ test("stores named import bindings", () => {
     SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
   ]);
   expect(Array.from(ast.starts.slice(2))).toEqual([9, 19, 36]);
-  expect(Array.from(ast.lengths.slice(2))).toEqual([8, 9, 4]);
+  expect(Array.from({ length: ast.nodeCount - 2 }, (_, i) => nodeLength(ast, i + 2))).toEqual([8, 9, 4]);
 });
 
 test("stores a default import binding", () => {
@@ -33,7 +34,7 @@ test("stores a namespace import binding", () => {
     SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
   ]);
   expect(ast.starts[2]).toBe(7);
-  expect(ast.lengths[2]).toBe(14);
+  expect(nodeLength(ast, 2)).toBe(14);
 });
 
 test("links import bindings to their module string", () => {
@@ -42,7 +43,7 @@ test("links import bindings to their module string", () => {
   for (let child = ast.firstChildren[statementIndices(ast)[0]]; child !== -1; child = ast.nextSiblings[child])
     children.push(child);
   const text = (id: number) => Array.from(
-    { length: ast.lengths[id] },
+    { length: nodeLength(ast, id) },
     (_, i) => String.fromCharCode(ast.source.getUint8(ast.starts[id] + i)),
   ).join("");
   expect(children.filter((id) => ast.kinds[id] === SyntaxKind.ImportSpecifier).map(text)).toEqual(["openSync", "closeSync"]);

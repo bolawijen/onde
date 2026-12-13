@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
-import { AstTable } from "../parser/ast";
+import { AstTable, nodeLength } from "../parser/ast";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
 import { readNameId } from "../name";
@@ -17,21 +17,21 @@ function nativeNodeEnv(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[index];
   const property = table.nextSiblings[receiver];
-  if (property === -1 || readUtf8(table.source, table.starts[property], table.lengths[property]) !== "NODE_ENV" ||
+  if (property === -1 || readUtf8(table.source, table.starts[property], nodeLength(table, property)) !== "NODE_ENV" ||
       table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression) return false;
   const root = table.firstChildren[receiver];
   const member = table.nextSiblings[root];
   return root !== -1 && member !== -1 && table.kinds[root] === SyntaxKind.Identifier &&
     table.kinds[member] === SyntaxKind.Identifier &&
-    readUtf8(table.source, table.starts[root], table.lengths[root]) === "process" &&
-    readUtf8(table.source, table.starts[member], table.lengths[member]) === "env";
+    readUtf8(table.source, table.starts[root], nodeLength(table, root)) === "process" &&
+    readUtf8(table.source, table.starts[member], nodeLength(table, member)) === "env";
 }
 
 // Compare process.env.NODE_ENV with a literal at native process entry. Linux
 // places envp after argv and its null terminator on the initial stack.
 function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContext): boolean {
   if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return false;
-  const raw = readUtf8(table.source, table.starts[literal], table.lengths[literal]);
+  const raw = readUtf8(table.source, table.starts[literal], nodeLength(table, literal));
   if (raw.length < 2 || raw[0] !== "'" && raw[0] !== '"' || raw[raw.length - 1] !== raw[0]) return false;
   const expected = "NODE_ENV=" + raw.slice(1, -1);
   for (let i = 0; i < expected.length; i++) if (expected.charCodeAt(i) > 0x7f) return false;
@@ -119,22 +119,22 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const indexedOperand = (operand: number, scratch: number): Operand | undefined => {
       switch (table.kinds[operand]) {
         case SyntaxKind.NumericLiteral:
-          const value = Number(readUtf8(table.source, table.starts[operand], table.lengths[operand]).replace(/_/g, ''))
+          const value = Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, ''))
           if (Number.isSafeInteger(value) && value >= -0x80000000 && value <= 0x7fffffff) {
             return {imm: value}
           }
           break;
         case SyntaxKind.identifier:
-          const name =readUtf8(table.source, table.starts[operand], table.lengths[operand])
+          const name =readUtf8(table.source, table.starts[operand], nodeLength(table, operand))
           const reg = readNameId(readIntern(name, ctx), ctx)
           if (reg !== undefined) return {reg}
         default:
           return evalExpr(scratch, table, ctx, operand) ? {reg:scratch}:undefined
       }
       // if (table.kinds[operand] === SyntaxKind.NumericLiteral)
-      //   return { imm: Number(readUtf8(table.source, table.starts[operand], table.lengths[operand])) };
+      //   return { imm: Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand))) };
       if (table.kinds[operand] === SyntaxKind.Identifier) {
-        const name = readUtf8(table.source, table.starts[operand], table.lengths[operand]);
+        const name = readUtf8(table.source, table.starts[operand], nodeLength(table, operand));
         const reg = readNameId(readIntern(name, ctx), ctx);
         if (reg !== undefined) return { reg };
       }

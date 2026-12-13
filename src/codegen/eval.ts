@@ -23,7 +23,7 @@ import { objectAccess, objectAssignments, initializeObject, allocateObject, stor
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { emitStringChar } from "./string";
 import { registerObjectLiteral } from "./object-literal";
-import { AstTable } from "../parser/ast";
+import { AstTable, nodeLength } from "../parser/ast";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -51,7 +51,7 @@ import { resolveCondition as resolveConditionImpl, resolveOperand } from "./cond
 
 // Evaluate `expr` and leave its value in register `dest`.
 function astText(table: AstTable, index: number): string {
-  return readUtf8(table.source, table.starts[index], table.lengths[index]);
+  return readUtf8(table.source, table.starts[index], nodeLength(table, index));
 }
 
 function nativeBinOp(operator: string): BinOp | undefined {

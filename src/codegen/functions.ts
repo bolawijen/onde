@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { AstTable } from "../parser/ast";
+import { AstTable, nodeLength } from "../parser/ast";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeNameId } from "../name";
@@ -73,14 +73,14 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
       let child = table.nextSiblings[nameNode];
       while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) {
         if (table.kinds[child] !== SyntaxKind.Identifier) break;
-        params.push(writeIntern(readUtf8(table.source, table.starts[child], table.lengths[child]), ctx));
+        params.push(writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx));
         child = table.nextSiblings[child];
       }
       if (params.length > VAR_REGS.length) {
         ctx.warnings.push(`native function at byte ${table.starts[si]} has too many parameters`);
         continue;
       }
-      ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], table.lengths[nameNode]), ctx));
+      ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
       ctx.funcParams.push(params);
       ctx.funcStmts.push(si);
       ctx.funcOffsets.push(-1);

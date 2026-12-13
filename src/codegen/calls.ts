@@ -23,7 +23,7 @@ import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
-import { AstTable } from "../parser/ast";
+import { AstTable, nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
@@ -33,7 +33,7 @@ const R_R10 = 10;
 const R_R11 = 11;
 
 function astText(table: AstTable, index: number): string {
-  return readUtf8(table.source, table.starts[index], table.lengths[index]);
+  return readUtf8(table.source, table.starts[index], nodeLength(table, index));
 }
 
 function nativeFunctionExists(table: AstTable, name: string): boolean {

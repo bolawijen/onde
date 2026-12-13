@@ -15,7 +15,7 @@ import {
 import { bindIteration, IterationValue, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import { switchStatement } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
-import { AstTable } from "../parser/ast";
+import { AstTable, nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
@@ -25,7 +25,7 @@ function nativeImport(index: number, table: AstTable): { spec: string; names: st
   const names: string[] = [];
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
     let text = "";
-    for (let i = table.starts[child]; i < table.starts[child] + table.lengths[child]; i++)
+    for (let i = table.starts[child]; i < table.starts[child] + nodeLength(table, child); i++)
       text += String.fromCharCode(table.source.getUint8(i));
     if (table.kinds[child] === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
     else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
@@ -44,7 +44,7 @@ function nativeThrowMessage(table: AstTable, index: number): string | undefined 
     if (call === -1 || table.kinds[call] !== SyntaxKind.CallExpression) return undefined;
     const callee = table.firstChildren[call];
     if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
-    const start = table.starts[callee], length = table.lengths[callee];
+    const start = table.starts[callee], length = nodeLength(table, callee);
     let name = "";
     for (let i = start; i < start + length; i++) name += String.fromCharCode(table.source.getUint8(i));
     if (name !== "Error" && name !== "TypeError" && name !== "RangeError") return undefined;
@@ -53,7 +53,7 @@ function nativeThrowMessage(table: AstTable, index: number): string | undefined 
   }
   if (table.kinds[value] !== SyntaxKind.StringLiteral) return undefined;
   let text = "";
-  for (let i = table.starts[value]; i < table.starts[value] + table.lengths[value]; i++)
+  for (let i = table.starts[value]; i < table.starts[value] + nodeLength(table, value); i++)
     text += String.fromCharCode(table.source.getUint8(i));
   return text.slice(1, -1).replace(/\\([\\'"nrt0])/g,
     (_, char: string) => ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char);
@@ -79,11 +79,11 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
     return undefined;
 
   let name = "";
-  for (let i = table.starts[nameNode]; i < table.starts[nameNode] + table.lengths[nameNode]; i++)
+  for (let i = table.starts[nameNode]; i < table.starts[nameNode] + nodeLength(table, nameNode); i++)
     name += String.fromCharCode(table.source.getUint8(i));
 
   if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const value = readUtf8(table.source, table.starts[iterable], table.lengths[iterable]).slice(1, -1);
+    const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
     return { name, body, values: [...value].map((str) => ({ str })) };
   }
   if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
@@ -92,15 +92,15 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
   for (let element = table.firstChildren[iterable]; element !== -1; element = table.nextSiblings[element]) {
     const kind = table.kinds[element];
     if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-      values.push({ str: readUtf8(table.source, table.starts[element], table.lengths[element]).slice(1, -1) });
+      values.push({ str: readUtf8(table.source, table.starts[element], nodeLength(table, element)).slice(1, -1) });
     } else if (kind === SyntaxKind.NumericLiteral) {
-      const value = Number(readUtf8(table.source, table.starts[element], table.lengths[element]));
+      const value = Number(readUtf8(table.source, table.starts[element], nodeLength(table, element)));
       if (!Number.isFinite(value)) return undefined;
       values.push({ imm: value });
     } else if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) {
       values.push({ imm: kind === SyntaxKind.TrueKeyword ? 1 : 0 });
     } else if (kind === SyntaxKind.Identifier) {
-      const id = readIntern(readUtf8(table.source, table.starts[element], table.lengths[element]), ctx);
+      const id = readIntern(readUtf8(table.source, table.starts[element], nodeLength(table, element)), ctx);
       const reg = readNameId(id, ctx);
       if (reg === undefined) return undefined;
       values.push({ reg });

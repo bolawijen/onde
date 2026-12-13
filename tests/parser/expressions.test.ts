@@ -1,3 +1,4 @@
+import { nodeLength } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
@@ -12,9 +13,9 @@ test("links nested property access nodes", () => {
   ]);
   expect(parentIndices(ast).slice(-5)).toEqual([4, 4, 6, 6, 1]);
   expect(ast.starts[4]).toBe(0);
-  expect(ast.lengths[4]).toBe(11);
+  expect(nodeLength(ast, 4)).toBe(11);
   expect(ast.starts[6]).toBe(0);
-  expect(ast.lengths[6]).toBe(20);
+  expect(nodeLength(ast, 6)).toBe(20);
 });
 
 test("links nested property access nodes", () => {
@@ -25,9 +26,9 @@ test("links nested property access nodes", () => {
   ]);
   expect(parentIndices(ast).slice(-5)).toEqual([4, 4, 6, 6, 1]);
   expect(ast.starts[4]).toBe(0);
-  expect(ast.lengths[4]).toBe(11);
+  expect(nodeLength(ast, 4)).toBe(11);
   expect(ast.starts[6]).toBe(0);
-  expect(ast.lengths[6]).toBe(21);
+  expect(nodeLength(ast, 6)).toBe(21);
 });
 
 
@@ -38,7 +39,7 @@ test("stores an indexed access with its index child", () => {
   expect(ast.kinds[ast.firstChildren[access]]).toBe(SyntaxKind.Identifier);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[access]]]).toBe(SyntaxKind.NumericLiteral);
   expect(ast.starts[access]).toBe(0);
-  expect(ast.lengths[access]).toBe(8);
+  expect(nodeLength(ast, access)).toBe(8);
 });
 
 
@@ -63,7 +64,7 @@ test("parses `${str}`", () => {
   expect(ast.kinds[expression]).toBe(SyntaxKind.Identifier);
   expect(ast.kinds[tail]).toBe(SyntaxKind.TemplateTail);
   expect(ast.starts[expression]).toBe(3);
-  expect(ast.lengths[expression]).toBe(3);
+  expect(nodeLength(ast, expression)).toBe(3);
 });
 
 

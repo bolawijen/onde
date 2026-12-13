@@ -4,7 +4,7 @@ import createContext, { CompilerContext } from "../src/codegen/context";
 import { Bytes } from "../src/bytes";
 import { SyntaxKind } from "../src/parser/syntax";
 import { parse as parseImpl } from "../src/parser/parse";
-import { AstTable } from "../src/parser/ast";
+import { AstTable, nodeLength } from "../src/parser/ast";
 import { loadModules } from "../src/plugin";
 
 type AstTableProxy = AstTable & {
@@ -32,7 +32,7 @@ export function parse(src: string): AstTableProxy {
     const s = toBytes(search);
     return ast.kinds.findIndex((k: number, i: number) =>
       k === SyntaxKind.Identifier &&
-      ast.lengths[i] === s.length &&
+      nodeLength(ast, i) === s.length &&
       Array.from({ length: s.length }, (_, j) => ast.source.getUint8(ast.starts[i] + j) === s.getUint8(j)).every(Boolean)
     );
   };
