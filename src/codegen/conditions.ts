@@ -29,6 +29,11 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
   if (index >= 0) {
     const table = expr as AstTable;
     const kind = table.kinds[index];
+    if (kind === SyntaxKind.PrefixUnaryExpression &&
+        readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]) === "!") {
+      const condition = resolveCondition(table, ctx, Expr, table.firstChildren[index]);
+      return condition ? { ...condition, jcc: condition.jcc ^ 1 } : undefined;
+    }
     // console.debug({kind:syntaxKindName(kind)})
     if (kind !== SyntaxKind.BinaryExpression) {
       if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.NumericLiteral &&

@@ -5,7 +5,7 @@ import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
   Operand, cmpJccFalse, AddImm, AddReg, Cmp, DivMod, ImulImm,
-  ImulReg, JccFalse, Jmp, LoadElem, LoadElemIndexed,
+  ImulReg, JccFalse, Jmp, LoadByte, LoadElem, LoadElemIndexed,
   movImm, MovReg, Neg, PopReg, PushReg,
   MovFloatImm, FloatNeg, StoreElem, StoreElemImm,
   SubImm, SubReg, patchJump,
@@ -65,6 +65,30 @@ function astArgvIndex(table: AstTable, index: number): number | undefined {
   if (astText(table, object) !== "Bun" || astText(table, property) !== "argv") return undefined;
   const value = Number(astText(table, argument));
   return Number.isSafeInteger(value) && value >= 2 ? value : undefined;
+}
+
+function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
+  if (dest === R_R10 || dest === R_R11) return false;
+  const literal = astText(table, literalIndex);
+  if (table.kinds[literalIndex] !== SyntaxKind.StringLiteral || literal.length < 2 ||
+      literal[0] !== '"' && literal[0] !== "'" || literal[literal.length - 1] !== literal[0]) return false;
+  const value = literal.slice(1, -1);
+  BunArg(R_R10, argvIndex, ctx);
+  const mismatches: number[] = [];
+  for (let i = 0; i < value.length; i++) {
+    LoadByte(R_R11, R_R10, i, ctx);
+    Cmp({ reg: R_R11 }, { imm: value.charCodeAt(i) }, ctx);
+    mismatches.push(JccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+  }
+  LoadByte(R_R11, R_R10, value.length, ctx);
+  Cmp({ reg: R_R11 }, { imm: 0 }, ctx);
+  mismatches.push(JccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+  movImm(dest, 1, ctx);
+  const done = Jmp(ctx);
+  for (const mismatch of mismatches) patchJump(mismatch, ctx.instructs.length, ctx);
+  movImm(dest, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
 }
 
 function ExprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
@@ -171,6 +195,14 @@ function ExprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const left = table.firstChildren[index];
         const right = table.nextSiblings[left];
         const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+        if (operator === "===" || operator === "==") {
+          const leftArgv = astArgvIndex(table, left);
+          const rightArgv = astArgvIndex(table, right);
+          if (leftArgv !== undefined && table.kinds[right] === SyntaxKind.StringLiteral)
+            return emitArgvStringEquals(dest, table, leftArgv, right, ctx);
+          if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
+            return emitArgvStringEquals(dest, table, rightArgv, left, ctx);
+        }
         if (operator !== "??") return false;
         if (table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
           return ExprImpl(dest, table, ctx, right);
@@ -211,6 +243,21 @@ function ExprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.ConditionalExpression: {
+      if (table) {
+        const conditionIndex = table.firstChildren[index];
+        const whenTrue = table.nextSiblings[conditionIndex];
+        const whenFalse = table.nextSiblings[whenTrue];
+        const condition = resolveCondition(table, ctx, conditionIndex);
+        if (!condition) return false;
+        Cmp(condition.left, condition.right, ctx);
+        const otherwise = JccFalse(condition.jcc, ctx);
+        if (!ExprImpl(dest, table, ctx, whenTrue)) return false;
+        const done = Jmp(ctx);
+        patchJump(otherwise, ctx.instructs.length, ctx);
+        if (!ExprImpl(dest, table, ctx, whenFalse)) return false;
+        patchJump(done, ctx.instructs.length, ctx);
+        return true;
+      }
       const conditional = expr as ts.ConditionalExpression;
       const condition = resolveCondition(conditional.condition, ctx);
       if (!condition) return false;

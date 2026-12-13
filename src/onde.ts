@@ -10,7 +10,7 @@ import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
 const inline = Bun.argv[2] === "-e";
-const out = Bun.argv[inline ? 5 : 4];
+const out = inline ? Bun.argv[5] : Bun.argv[4];
 if (!out) throw new Error("output path required; pass -o <path>");
 
 if (process.env.NODE_ENV !== 'test')
