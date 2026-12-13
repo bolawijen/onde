@@ -4,6 +4,8 @@ import { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { isModule } from "../plugin";
 import { Cmp, JccFalse, Jmp, patchJump } from "./control-flow";
+import { PatchImm32 } from "./patch";
+import { Exit, SYS_WRITE } from "./syscall";
 import { collectFunctions, FunctionBlobs, inFunction, recordReturn } from "./functions";
 import { resetTables } from "./tables";
 import {
@@ -32,6 +34,38 @@ function nativeImport(index: number, table: AstTable): { spec: string; names: st
     }
   }
   return { spec, names };
+}
+
+function nativeThrowMessage(table: AstTable, index: number): string | undefined {
+  let value = table.firstChildren[index];
+  if (value === -1) return undefined;
+  if (table.kinds[value] === SyntaxKind.NewExpression) {
+    const call = table.firstChildren[value];
+    if (call === -1 || table.kinds[call] !== SyntaxKind.CallExpression) return undefined;
+    const callee = table.firstChildren[call];
+    if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
+    const start = table.starts[callee], length = table.lengths[callee];
+    let name = "";
+    for (let i = start; i < start + length; i++) name += String.fromCharCode(table.source.getUint8(i));
+    if (name !== "Error" && name !== "TypeError" && name !== "RangeError") return undefined;
+    value = table.nextSiblings[callee];
+    if (value === -1 || table.nextSiblings[value] !== -1) return undefined;
+  }
+  if (table.kinds[value] !== SyntaxKind.StringLiteral) return undefined;
+  let text = "";
+  for (let i = table.starts[value]; i < table.starts[value] + table.lengths[value]; i++)
+    text += String.fromCharCode(table.source.getUint8(i));
+  return text.slice(1, -1).replace(/\\([\\'"nrt0])/g,
+    (_, char: string) => ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char);
+}
+
+function emitNativeThrow(message: string, ctx: CompilerContext): void {
+  const length = ctx.internPool.writeUtf8(message + "\n");
+  const offset = ctx.internPool.length - length;
+  ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0, 0xbf, 2, 0, 0, 0, 0xbe);
+  PatchImm32(ctx, offset);
+  ctx.instructs.push(0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff, 0x0f, 0x05);
+  Exit(ctx, 1);
 }
 
 
@@ -136,6 +170,20 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
       if (rs.expression && !Expr(R_RAX, rs.expression, ctx)) return;
       recordReturn(Jmp(ctx), ctx);
+      return;
+    }
+
+    case SyntaxKind.ThrowStatement: {
+      const table = node as AstTable;
+      if (!table.source) {
+        warnUnsupported(node, "throw statements are not supported by the TypeScript frontend", ctx);
+        return;
+      }
+      const message = nativeThrowMessage(table, index);
+      if (message === undefined)
+        ctx.warnings.push(`native ThrowStatement at byte ${table.starts[index]} is not lowered`);
+      else
+        emitNativeThrow(message, ctx);
       return;
     }
 
