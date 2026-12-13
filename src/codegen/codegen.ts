@@ -258,7 +258,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
       if (table) {
         const expression = table.firstChildren[index];
-        if (expression !== -1 && !expr(R_RAX, table, expression)) return;
+        if (expression !== -1 && !expr(R_RAX, table, ctx, expression)) return;
       } else if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
       recordReturn(jmp(ctx), ctx);
       return;
@@ -293,8 +293,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       // bootstrap continues to include it for ordinary TypeScript input.
       if (isNative && ctx.deferPluginErrors && spec === "./parser/typescript") return;
 
-      const specModule = isModule(spec, ctx)
-      if (!specModule) {
+      const specModule = isModule(spec, ctx);
+      const localModule = isNative && ctx.localModuleSpecs.includes(spec);
+      if (!specModule && !localModule) {
         if (isNative) ctx.warnings.push(`native selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
         return;
@@ -304,7 +305,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (!bindings && imp.importClause && !imp.importClause.name)
         warnUnsupported(node, "only named plugin imports are supported", ctx);
       if (native) {
-        for (const name of native.names) ctx.imports.push(readIntern(name, ctx));
+        for (const name of native.names) {
+          const id = readIntern(name, ctx);
+          ctx.imports.push(id);
+          if (localModule) ctx.localImportNames.push(id);
+        }
       } else if (bindings) {
         for (const elem of bindings) {
           const namedImport = elem.name.text

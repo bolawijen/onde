@@ -1,7 +1,22 @@
-import { writeIntern } from "../name";
+import { readInternText, readUtf8, writeIntern } from "../name";
 import { visit } from "./codegen";
 import { CompilerContext } from "./context";
 import { resetTables } from "./tables";
+import { collectFunctions, functionBlobs } from "./functions";
+import { SyntaxKind } from "../parser/syntax";
+import { AstTable, nodeLength } from "../parser/ast";
+import { lex } from "../parser/lexer";
+
+export type LinkedSource = { specifier: string; ast: AstTable };
+
+function registerPluginFunctions(ctx: CompilerContext): void {
+  for (const m of ctx.modules) {
+    for (const [name, fn] of Object.entries(m.members)) {
+      const id = writeIntern(name, ctx);
+      ctx.builtins[id] = fn;
+    }
+  }
+}
 
 export * as string from "./string";
 export * as type from "./type";
@@ -10,12 +25,9 @@ export { createContext } from "./context";
 export function generate(ast: AstTable, ctx) {
   // Intern only the members of the enabled extensions, so an extension that is
   // not enabled contributes no names (and no data bytes) to the output.
-  for (const m of ctx.modules) {
-    for (const [name, fn] of Object.entries(m.members)) {
-      const id = writeIntern(name, ctx);
-      ctx.builtins[id] = fn;
-    }
-  }
+  registerPluginFunctions(ctx);
+  ctx.localModuleSpecs.length = 0;
+  ctx.localImportNames.length = 0;
   // console.debug('generate', {ast, ctx})
   const kinds = (ast as AstTable).kinds;
   if (kinds) {
@@ -29,4 +41,121 @@ export function generate(ast: AstTable, ctx) {
   // console.debug('after codegen', ctx)
 
   return ctx
+}
+
+// Link named imports between native source tables when every dependency has
+// function-only module scope. Runtime module state and re-exports need a real
+// module storage model and are rejected here instead of being flattened.
+export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
+  const specs: string[] = [];
+  for (const dependency of dependencies) {
+    if (specs.includes(dependency.specifier)) {
+      ctx.warnings.push(`duplicate linked module specifier "${dependency.specifier}"`);
+      return ctx;
+    }
+    specs.push(dependency.specifier);
+    for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
+      const kind = dependency.ast.kinds[node];
+      if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
+          kind !== SyntaxKind.InterfaceDeclaration && kind !== SyntaxKind.TypeAliasDeclaration) {
+        ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+        return ctx;
+      }
+    }
+  }
+
+  const bySpecifier = new Map<string, AstTable>();
+  for (const dependency of dependencies) bySpecifier.set(dependency.specifier, dependency.ast);
+  const exportedFunctions = (source: AstTable): Set<string> => {
+    const names = new Set<string>();
+    const tokens = lex(source.source).tokens;
+    let token = 0;
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.FunctionDeclaration) continue;
+      while (token < tokens.kinds.length && tokens.starts[token] < source.starts[node]) token++;
+      if (token === 0 || tokens.kinds[token - 1] !== SyntaxKind.ExportKeyword) continue;
+      const name = source.firstChildren[node];
+      if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
+        names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+    }
+    return names;
+  };
+  const moduleExports = new Map<string, Set<string>>();
+  for (const dependency of dependencies)
+    moduleExports.set(dependency.specifier, exportedFunctions(dependency.ast));
+
+  const checkImports = (source: AstTable): boolean => {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
+      let spec = "";
+      let namedBindings = false;
+      const names: string[] = [];
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        const kind = source.kinds[child];
+        const text = readUtf8(source.source, source.starts[child], nodeLength(source, child));
+        if (kind === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
+        else if (kind === SyntaxKind.ImportSpecifier) {
+          if (text.includes(" as ") || text.startsWith("*")) {
+            ctx.warnings.push(`linked import bindings with aliases or namespaces are not supported at byte ${source.starts[node]}`);
+            return false;
+          }
+          names.push(text.trim());
+        }
+      }
+      if (names.length === 0) continue;
+      const declarationText = readUtf8(source.source, source.starts[node], nodeLength(source, node));
+      namedBindings = declarationText.slice(0, declarationText.indexOf(spec)).includes("{");
+      if (!namedBindings) {
+        ctx.warnings.push(`linked imports support named bindings only at byte ${source.starts[node]}`);
+        return false;
+      }
+      const exports = moduleExports.get(spec);
+      if (!exports) {
+        if (ctx.modules.some((module) => module.specifier === spec)) continue;
+        ctx.warnings.push(`native selfhost cannot resolve linked module "${spec}"`);
+        return false;
+      }
+      for (const name of names) {
+        if (!exports.has(name)) {
+          ctx.warnings.push(`linked module "${spec}" does not export function "${name}"`);
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+  if (!checkImports(entry) || dependencies.some((dependency) => !checkImports(dependency.ast))) return ctx;
+
+  ctx.localModuleSpecs = specs;
+  ctx.localImportNames.length = 0;
+  registerPluginFunctions(ctx);
+  resetTables(ctx);
+
+  collectFunctions(entry, ctx);
+  for (const dependency of dependencies) collectFunctions(dependency.ast, ctx, true);
+  for (let i = 0; i < ctx.funcNames.length; i++) {
+    if (ctx.funcNames.indexOf(ctx.funcNames[i]) !== i) {
+      ctx.warnings.push("linked modules contain duplicate function names");
+      return ctx;
+    }
+  }
+
+  const visitTopLevel = (source: AstTable, importsOnly: boolean): void => {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      const kind = source.kinds[node];
+      if (kind === SyntaxKind.FunctionDeclaration) continue;
+      if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
+      visit(node, source, ctx);
+    }
+  };
+  visitTopLevel(entry, false);
+  for (const dependency of dependencies) visitTopLevel(dependency.ast, true);
+
+  for (const id of ctx.localImportNames) {
+    if (!ctx.funcNames.includes(id)) {
+      ctx.warnings.push(`native linked import "${readInternText(id, ctx)}" is not a linked function`);
+    }
+  }
+  functionBlobs(0, entry, (index, source, state) => visit(index, source, state), ctx);
+  return ctx;
 }

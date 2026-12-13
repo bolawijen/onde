@@ -3,6 +3,8 @@
 // through (`<specifier>.<member>(...)`); `members` maps each exported name to
 
 import { Bytes } from "../bytes";
+import type * as ts from "typescript";
+import type { AstTable } from "../parser/ast";
 
 // its codegen function.
 export type OndeModule = {
@@ -68,6 +70,7 @@ export type CompilerContext = {
   funcNames: number[],
   funcParams: number[][],
   funcStmts: number[],
+  funcSources: (ts.SourceFile | AstTable)[],
   funcOffsets: number[],
   callOperands: number[],
   callFuncs: number[],
@@ -86,6 +89,10 @@ export type CompilerContext = {
   warnings: string[],
   pluginErrors: string[],
   deferPluginErrors: boolean,
+
+  // Native named imports resolved from the in-memory function-module linker.
+  localModuleSpecs: string[],
+  localImportNames: number[],
 
   // Modules registered by the enabled extensions. Module resolution
   // (`import ... from "<spec>"` and `<spec>.<member>(...)`) consults this list.
@@ -143,6 +150,7 @@ export function createContext(): CompilerContext {
     funcNames: [],
     funcParams: [],
     funcStmts: [],
+    funcSources: [],
     funcOffsets: [],
     callOperands: [],
     callFuncs: [],
@@ -158,6 +166,8 @@ export function createContext(): CompilerContext {
     warnings: [],
     pluginErrors: [],
     deferPluginErrors: false,
+    localModuleSpecs: [],
+    localImportNames: [],
 
     modules: [],
   }

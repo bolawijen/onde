@@ -55,13 +55,16 @@ export function recordReturn(operand: number, ctx: CompilerContext): void {
 // Register every top-level `function f(a, b) { ... }` by its statement index.
 // Destructured or default parameters are outside the supported subset and make
 // the function invisible to call resolution.
-export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void {
-  ctx.funcNames.length = 0;
-  ctx.funcParams.length = 0;
-  ctx.funcStmts.length = 0;
-  ctx.funcOffsets.length = 0;
-  ctx.callOperands.length = 0;
-  ctx.callFuncs.length = 0;
+export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append = false): void {
+  if (!append) {
+    ctx.funcNames.length = 0;
+    ctx.funcParams.length = 0;
+    ctx.funcStmts.length = 0;
+    ctx.funcSources.length = 0;
+    ctx.funcOffsets.length = 0;
+    ctx.callOperands.length = 0;
+    ctx.callFuncs.length = 0;
+  }
 
   const table = sf as unknown as AstTable;
   if (table.source) {
@@ -83,6 +86,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
       ctx.funcParams.push(params);
       ctx.funcStmts.push(si);
+      ctx.funcSources.push(sf);
       ctx.funcOffsets.push(-1);
     }
     return;
@@ -114,6 +118,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
     ctx.funcNames.push(writeIntern(fn.name.text, ctx));
     ctx.funcParams.push(params);
     ctx.funcStmts.push(si);
+    ctx.funcSources.push(sf);
     ctx.funcOffsets.push(-1);
   }
 }
@@ -128,7 +133,8 @@ export function functionBlobs(
 
   // Main body ends here: skip over the function blobs, then lay them out.
   const over = jmp(ctx);
-  for (let i = 0; i < ctx.funcNames.length; i++) emitFunction(index, sf, i, walkStatement, ctx);
+  for (let i = 0; i < ctx.funcNames.length; i++)
+    emitFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
   patchJump(over, ctx.instructs.length, ctx);
 
   for (let i = 0; i < ctx.callOperands.length; i++)

@@ -1,0 +1,94 @@
+import { expect, test } from "bun:test";
+import { generateModules } from "../../src/codegen";
+import { createContext } from "../../src/codegen/context";
+import { parse } from "../harness";
+
+function link(entry: string, dependencies: { specifier: string; source: string }[]) {
+  const ctx = createContext();
+  return generateModules(parse(entry), dependencies.map(({ specifier, source }) => ({
+    specifier,
+    ast: parse(source),
+  })), ctx);
+}
+
+test("native linker resolves a named function import from another source", () => {
+  const ctx = link(
+    'import { double } from "./math"; let result = double(21);',
+    [{ specifier: "./math", source: "export function double(value) { return value * 2; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callOperands).toHaveLength(1);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
+});
+
+test("native functions emit their return expression", () => {
+  const ctx = link('import { answer } from "./answer"; let result = answer();', [
+    { specifier: "./answer", source: "export function answer() { return 42; }" },
+  ]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(code)).toContain(0x2a);
+  expect(Array.from(code)).toEqual(expect.arrayContaining([0xb8, 0x2a, 0, 0, 0]));
+});
+
+test("native linker resolves function calls across transitive modules in either order", () => {
+  const ctx = link(
+    'import { quadruple } from "./outer"; let result = quadruple(3);',
+    [
+      { specifier: "./outer", source: 'import { double } from "./math"; export function quadruple(value) { return double(double(value)); }' },
+      { specifier: "./math", source: "export function double(value) { return value * 2; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callOperands).toHaveLength(3);
+  expect(ctx.callFuncs).toEqual([0, 1, 1]);
+});
+
+test("native linker reports an unresolved local module import", () => {
+  const ctx = link('import { double } from "./missing"; let result = double(2);', []);
+
+  expect(ctx.warnings.some((warning) => warning.includes('cannot resolve linked module "./missing"'))).toBe(true);
+});
+
+test("native linker rejects a named import that the target does not export", () => {
+  const ctx = link('import { double } from "./math"; let result = double(2);', [
+    { specifier: "./math", source: "function double(value) { return value * 2; }" },
+  ]);
+
+  expect(ctx.warnings).toEqual(['linked module "./math" does not export function "double"']);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker rejects aliased bindings until local-name remapping is available", () => {
+  const ctx = link('import { double as twice } from "./math"; let result = twice(2);', [
+    { specifier: "./math", source: "export function double(value) { return value * 2; }" },
+  ]);
+
+  expect(ctx.warnings.some((warning) => warning.includes("aliases or namespaces"))).toBe(true);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker rejects dependency modules with top-level runtime state", () => {
+  const ctx = link("let result = readValue();", [
+    { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
+  ]);
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./state" has unsupported top-level state at byte 0',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker rejects duplicate module specifiers", () => {
+  const source = "export function value() { return 1; }";
+  const ctx = link("let result = value();", [
+    { specifier: "./dep", source },
+    { specifier: "./dep", source },
+  ]);
+
+  expect(ctx.warnings).toEqual(['duplicate linked module specifier "./dep"']);
+});
