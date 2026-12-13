@@ -1,7 +1,7 @@
 import * as ts from "../../lib/typescript.js";
 // import { Bytes } from "../bytes";
 import { Bytes } from "../bytes";
-import { appendNode, AstTable, createAstTable } from "./ast";
+import { appendNode, AstTable, createAstTable, finalizeAstTable } from "./ast";
 import { parseTypeScriptSource } from "./typescript";
 
 // Convert upstream TypeScript nodes into the same byte-backed SoA columns used
@@ -52,5 +52,5 @@ export function indexTypeScriptSource(fileName: string, text: string): AstTable 
     return id;
   };
   visit(sourceFile, -1);
-  return ast;
+  return finalizeAstTable(ast);
 }

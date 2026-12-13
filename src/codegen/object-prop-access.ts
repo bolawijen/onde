@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AstTable } from "../parser/ast";
+import { AstTable, lastChild } from "../parser/ast";
 import { readIntern, readUtf8 } from "../name";
 import { CompilerContext } from "./context";
 import { PROP_OBJECT } from "./tables";
@@ -14,7 +14,7 @@ export function resolvePropertyAccess(
 
   while (table.kinds[node] === SyntaxKind.PropertyAccessExpression) {
     const base = table.firstChildren[node];
-    const name = table.lastChildren[node];
+    const name = lastChild(table, node);
     if (base < 0 || name < 0) return undefined;
     properties.unshift(readUtf8(table.source, table.starts[name], table.lengths[name]));
     node = base;

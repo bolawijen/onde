@@ -224,14 +224,27 @@ export function findNodeAt(t: AstTable, byte: number): number {
 
 /** "IfStatement > BlockStatement > FunctionDeclaration" (innermost first). */
 export function ancestry(t: AstTable, node: number, names?: KindNames, limit = 6): string {
-  const parts: string[] = [];
-  let cur = node;
-  for (let depth = 0; depth < limit && cur >= 0 && cur < t.kinds.length; depth++) {
-    parts.push(kindName(names, t.kinds[cur]));
-    const p = t.parents[cur];
-    if (p === undefined || p < 0 || p === cur) break;
-    cur = p;
+  if (node < 0 || node >= t.kinds.length || limit <= 0) return "";
+  const nodes = [0];
+  const children = [t.firstChildren[0]];
+  const path = [0];
+  while (nodes.length && nodes[nodes.length - 1] !== node) {
+    const top = nodes.length - 1;
+    const child = children[top];
+    if (child === -1) {
+      nodes.pop();
+      children.pop();
+      path.pop();
+      continue;
+    }
+    children[top] = t.nextSiblings[child];
+    nodes.push(child);
+    children.push(t.firstChildren[child]);
+    path.push(child);
   }
+  const parts: string[] = [];
+  for (let i = path.length - 1; i >= 0 && parts.length < limit; i--)
+    parts.push(kindName(names, t.kinds[path[i]]));
   return parts.join(" > ");
 }
 

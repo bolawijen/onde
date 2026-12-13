@@ -37,7 +37,7 @@ function astText(table: AstTable, index: number): string {
 }
 
 function nativeFunctionExists(table: AstTable, name: string): boolean {
-  for (const statement of table.statements) {
+  for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
     if (table.kinds[statement] !== SyntaxKind.FunctionDeclaration) continue;
     const nameNode = table.firstChildren[statement];
     if (nameNode !== -1 && astText(table, nameNode) === name) return true;

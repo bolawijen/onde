@@ -64,8 +64,8 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
   ctx.callFuncs.length = 0;
 
   const table = sf as unknown as AstTable;
-  if (table.kinds) {
-    for (const si of table.statements) {
+  if (table.source) {
+    for (let si = table.firstChildren[0]; si !== -1; si = table.nextSiblings[si]) {
       if (table.kinds[si] !== SyntaxKind.FunctionDeclaration) continue;
       const nameNode = table.firstChildren[si];
       if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier) continue;
@@ -159,7 +159,7 @@ function Function(
   const returns: number[] = [];
   ctx.returnJumps = returns;
   const table = sf as unknown as AstTable;
-  if (table.kinds) {
+  if (table.source) {
     let child = table.firstChildren[ctx.funcStmts[fi]];
     while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) child = table.nextSiblings[child];
     if (child !== -1) walkStatement(child, table, ctx);

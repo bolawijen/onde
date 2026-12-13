@@ -121,8 +121,12 @@ function endLoop(target: number, ctx: CompilerContext): void {
 }
 
 function parent(node, index) {
-  if ((node as AstTable).source)
-    return (node as AstTable).kinds[(node as AstTable).parents[index]]
+  const table = node as AstTable;
+  if (table.source) {
+    for (let child = table.firstChildren[0]; child !== -1; child = table.nextSiblings[child])
+      if (child === index) return SyntaxKind.SourceFile;
+    return -1;
+  }
   return (node as ts.Node).parent.kind
 }
 
@@ -138,7 +142,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       resetTables(ctx);
 
       collectFunctions(sf, ctx);
-      children(index, sf.statements, sf, ctx);
+      children(index, sf.source ? sf : sf.statements, sf, ctx);
 
       FunctionBlobs(index, sf, walkStatement, ctx);
       return;

@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { appendNode, attachChild, AstTable, createAstTable } from "./ast";
+import { appendNode, attachChild, AstTable, createAstTable, finalizeAstTable, lastChild } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
@@ -102,8 +102,8 @@ export function parse(source: Bytes): AstTable {
       for (let position = expressionStart; position < close; position++)
         expressionBytes.push(source.getUint8(position));
       const embedded = parse(expressionBytes);
-      const statement = embedded.statements[0];
-      const expression = statement === undefined ? -1 : embedded.firstChildren[statement];
+      const statement = embedded.firstChildren[0];
+      const expression = statement === -1 ? -1 : embedded.firstChildren[statement];
       if (expression === -1)
         throw new SyntaxError(`expected an expression in template at byte ${expressionStart}`);
 
@@ -398,7 +398,7 @@ export function parse(source: Bytes): AstTable {
          tokens.kinds[token] === SyntaxKind.LetKeyword || tokens.kinds[token] === SyntaxKind.VarKeyword ||
          tokens.kinds[token] === SyntaxKind.ThrowKeyword) {
       parseStatement(branch);
-      const body = ast.lastChildren[branch];
+      const body = lastChild(ast, branch);
       ast.lengths[branch] = ast.starts[body] + ast.lengths[body] - start;
     } else {
       const bodyStart = tokens.starts[token];
@@ -796,5 +796,5 @@ export function parse(source: Bytes): AstTable {
     parseStatement(root);
   }
 
-  return ast;
+  return finalizeAstTable(ast);
 }
