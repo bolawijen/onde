@@ -1,6 +1,7 @@
 // import { Bytes } from "../bytes";
 
 import { Bytes } from "../bytes";
+import { SyntaxKind } from "./syntax";
 
 // Tokens are stored as parallel columns. `start` and `length` point back into
 // the original Bytes source, so lexing never builds token objects or strings.
@@ -13,8 +14,42 @@ export const TokenKind = {
   Operator: 5,
 } as const;
 
+// Retain broad lexical classes for parser dispatch while `kinds` carries the
+// concrete SyntaxKind used by the TypeScript AST and by the native parser.
+const kindByText: Record<string, number> = {};
+Object.assign(kindByText, {
+  "(": 21, ")": 22, "[": 23, "]": 24, ".": 25, ";": 27, ",": 28,
+  "?.": 29, "<": 30, ">": 32, "<=": 33, ">=": 34, "==": 35, "!=": 36,
+  "===": 37, "!==": 38, "=>": 39, "+": 40, "-": 41, "*": 42,
+  "**": 43, "/": 44, "%": 45, "++": 46, "--": 47, "<<": 48,
+  ">>": 49, ">>>": 50, "&": 51, "|": 52, "^": 53, "!": 54,
+  "~": 55, "&&": 56, "||": 57, "?": 58, ":": 59, "??": 61,
+  "=": 64, "+=": 65, "-=": 66, "*=": 67, "/=": 69, "%=": 70,
+  "{": 19, "}": 20,
+  "false": 97, "null": 106, "true": 112,
+  "catch": 85, "const": 87, "continue": 88, "else": 93, "for": 99,
+  "function": 100, "if": 101, "import": 102, "in": 103,
+  "instanceof": 104, "new": 105, "throw": 111, "try": 113,
+  "typeof": 114, "var": 115, "while": 117, "let": 121, "as": 130,
+  "await": 135, "from": 161, "of": 165, "async": 134, "type": 156,
+});
+const kindEntriesByLength = new Map<number, [string, number][]>();
+for (const [text, kind] of Object.entries(kindByText)) {
+  const entries = kindEntriesByLength.get(text.length) ?? [];
+  entries.push([text, kind]);
+  kindEntriesByLength.set(text.length, entries);
+}
+
+export function tokenKindForText(text: string): number {
+  return kindByText[text] ?? (text.length === 1 && "{}()[];,.".includes(text)
+    ? TokenKind.Punctuation : TokenKind.Operator);
+}
+
 export type TokenTable = {
+  // Broad lexer class retained for parser dispatch and compatibility.
   kinds: number[];
+  // Specific SyntaxKind for identifiers, keywords, operators, and punctuation.
+  specificKinds: number[];
   starts: number[];
   lengths: number[];
 };
@@ -54,12 +89,14 @@ function operatorLength(source: Bytes, start: number): number {
 
 export function lex(source: Bytes): TokenTable {
   const kinds: number[] = [];
+  const specificKinds: number[] = [];
   const starts: number[] = [];
   const lengths: number[] = [];
   let cursor = 0;
 
-  const push = (kind: number, start: number, end: number): void => {
+  const push = (kind: number, start: number, end: number, specific = kind): void => {
     kinds.push(kind);
+    specificKinds.push(specific);
     starts.push(start);
     lengths.push(end - start);
   };
@@ -89,7 +126,7 @@ export function lex(source: Bytes): TokenTable {
     if (isIdentStart(byte)) {
       cursor++;
       while (cursor < source.length && isIdentPart(source.getUint8(cursor))) cursor++;
-      push(TokenKind.Identifier, start, cursor);
+      push(TokenKind.Identifier, start, cursor, specificKind(source, start, cursor, SyntaxKind.Identifier));
       continue;
     }
     if (isDigit(byte)) {
@@ -105,7 +142,7 @@ export function lex(source: Bytes): TokenTable {
             else break;
           }
           if (cursor === start + 2) throw new SyntaxError(`numeric base prefix requires digits at byte ${start}`);
-          push(TokenKind.Number, start, cursor);
+          push(TokenKind.Number, start, cursor, SyntaxKind.NumericLiteral);
           continue;
         }
       }
@@ -120,7 +157,7 @@ export function lex(source: Bytes): TokenTable {
         if (cursor < source.length && (source.getUint8(cursor) === 0x2b || source.getUint8(cursor) === 0x2d)) cursor++;
         while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
       }
-      push(TokenKind.Number, start, cursor);
+      push(TokenKind.Number, start, cursor, SyntaxKind.NumericLiteral);
       continue;
     }
     if (byte === 0x22 || byte === 0x27 || byte === 0x60) {
@@ -132,7 +169,7 @@ export function lex(source: Bytes): TokenTable {
         if (current === quote) break;
       }
       if (source.getUint8(cursor - 1) !== quote) throw new SyntaxError(`unterminated string at byte ${start}`);
-      push(TokenKind.String, start, cursor);
+      push(TokenKind.String, start, cursor, SyntaxKind.StringLiteral);
       continue;
     }
 
@@ -141,19 +178,30 @@ export function lex(source: Bytes): TokenTable {
       byte === 0x26 || byte === 0x7c || byte === 0x5e || byte === 0x7e || byte === 0x3f;
     if (operatorBytes) {
       cursor += operatorLength(source, cursor) || 1;
-      push(TokenKind.Operator, start, cursor);
+      push(TokenKind.Operator, start, cursor, specificKind(source, start, cursor, -2));
       continue;
     }
     if (byte === 0x28 || byte === 0x29 || byte === 0x7b || byte === 0x7d ||
         byte === 0x5b || byte === 0x5d || byte === 0x2e || byte === 0x2c ||
         byte === 0x3b || byte === 0x3a) {
       cursor++;
-      push(TokenKind.Punctuation, start, cursor);
+      push(TokenKind.Punctuation, start, cursor, specificKind(source, start, cursor, -1));
       continue;
     }
     throw new SyntaxError(`unexpected byte 0x${byte.toString(16)} at ${cursor}`);
   }
 
-  push(TokenKind.End, source.length, source.length);
-  return { kinds, starts, lengths };
+  push(TokenKind.End, source.length, source.length, SyntaxKind.EndOfFileToken);
+  return { kinds, specificKinds, starts, lengths };
+}
+
+function specificKind(source: Bytes, start: number, end: number, fallback: number): number {
+  for (const [text, kind] of kindEntriesByLength.get(end - start) ?? []) {
+    let same = true;
+    for (let i = 0; i < text.length; i++) {
+      if (source.getUint8(start + i) !== text.charCodeAt(i)) { same = false; break; }
+    }
+    if (same) return kind;
+  }
+  return fallback;
 }

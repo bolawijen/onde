@@ -1,6 +1,6 @@
 // import { Bytes } from "../bytes";
 import { appendNode, attachChild, AstTable, createAstTable } from "./ast";
-import { lex, TokenKind, TokenTable } from "./lexer";
+import { lex, TokenKind, TokenTable, tokenKindForText } from "./lexer";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
 
@@ -8,11 +8,8 @@ function tokenByte(source: Bytes, tokens: TokenTable, token: number, offset: num
   return source.getUint8(tokens.starts[token] + offset);
 }
 
-function matches(source: Bytes, tokens: TokenTable, token: number, value: string): boolean {
-  if (tokens.lengths[token] !== value.length) return false;
-  for (let i = 0; i < value.length; i++)
-    if (tokenByte(source, tokens, token, i) !== value.charCodeAt(i)) return false;
-  return true;
+function matches(_source: Bytes, tokens: TokenTable, token: number, value: string): boolean {
+  return tokens.specificKinds[token] === tokenKindForText(value);
 }
 
 function hasLineBreak(source: Bytes, start: number, end: number): boolean {
