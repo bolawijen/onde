@@ -139,7 +139,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.ParenthesizedExpression:
       return table
         ? exprImpl(dest, table, ctx, table.firstChildren[index])
-        : expr(dest, (expr as ts.ParenthesizedExpression).expression, ctx);
+        : evalExpression(dest, (expr as ts.ParenthesizedExpression).expression, ctx);
 
     case SyntaxKind.PrefixUnaryExpression: {
       if (table) {
@@ -155,7 +155,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             return true;
           }
         }
-        if (expr(dest, table, ctx, operand)) {
+        if (evalExpression(dest, table, ctx, operand)) {
           if (isMinus) neg(dest, ctx);
           return true;
         }
@@ -170,11 +170,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           floatNeg(dest, ctx);
           return true;
         }
-        if (isFloatExpression(ue.operand, ctx) && expr(dest, ue.operand, ctx)) {
+        if (isFloatExpression(ue.operand, ctx) && evalExpression(dest, ue.operand, ctx)) {
           floatNeg(dest, ctx);
           return true;
         }
-        if (expr(dest, ue.operand, ctx)) {
+        if (evalExpression(dest, ue.operand, ctx)) {
           neg(dest, ctx);
           return true;
         }
@@ -223,26 +223,26 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       }
       const be = expr as ts.BinaryExpression;
       if (isFloatExpression(be, ctx)) {
-        if (!floatValue(be, ctx, expr, lowerCall)) return false;
+        if (!floatValue(be, ctx, evalExpression, lowerCall)) return false;
         if (dest !== R_RAX) movReg(dest, R_RAX, ctx);
         return true;
       }
       if (be.operatorToken.kind === SyntaxKind.QuestionQuestionToken) {
         const leftNullish = literalNullishness(be.left);
-        if (leftNullish === true) return expr(dest, be.right, ctx);
-        if (leftNullish === false) return expr(dest, be.left, ctx);
-        if (!expr(dest, be.left, ctx)) return false;
+        if (leftNullish === true) return evalExpression(dest, be.right, ctx);
+        if (leftNullish === false) return evalExpression(dest, be.left, ctx);
+        if (!evalExpression(dest, be.left, ctx)) return false;
         cmp({ reg: dest }, { imm: 0 }, ctx);
         const useFallback = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
         const done = jmp(ctx);
         patchJump(useFallback, ctx.instructs.length, ctx);
-        if (!expr(dest, be.right, ctx)) return false;
+        if (!evalExpression(dest, be.right, ctx)) return false;
         patchJump(done, ctx.instructs.length, ctx);
         return true;
       }
       const op = binOpOf(be.operatorToken.kind);
       if (op === undefined) return false;
-      if (!expr(dest, be.left, ctx)) return false;
+      if (!evalExpression(dest, be.left, ctx)) return false;
       return applyOp(dest, op, be.right, ctx);
     }
 
@@ -267,10 +267,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (!condition) return false;
       cmp(condition.left, condition.right, ctx);
       const otherwise = jccFalse(condition.jcc, ctx);
-      if (!expr(dest, conditional.whenTrue, ctx)) return false;
+      if (!evalExpression(dest, conditional.whenTrue, ctx)) return false;
       const done = jmp(ctx);
       patchJump(otherwise, ctx.instructs.length, ctx);
-      if (!expr(dest, conditional.whenFalse, ctx)) return false;
+      if (!evalExpression(dest, conditional.whenFalse, ctx)) return false;
       patchJump(done, ctx.instructs.length, ctx);
       return true;
     }
@@ -279,7 +279,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (table)
         return nativeUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
           nativeCall(dest, table, index, ctx);
-      const result = lowerCall(expr as ts.CallExpression, ctx, expr);
+      const result = lowerCall(expr as ts.CallExpression, ctx, evalExpression);
       if (result === undefined) return false;
       if (result !== dest) movReg(dest, result, ctx);
       return true;
@@ -392,6 +392,10 @@ export function expr(dest: number, expr: ts.Expression | AstTable, ctx: Compiler
   return ted;
 }
 
+function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
+  return expr(dest, expression, ctx, index);
+}
+
 // Resolve the right-hand side of an operator to an operand, materialising a
 // computed sub-expression into a scratch register (never `dest` itself).
 function resolveRhs(expr: ts.Expression, dest: number, ctx: CompilerContext): Operand | undefined {
@@ -411,7 +415,7 @@ function resolveRhs(expr: ts.Expression, dest: number, ctx: CompilerContext): Op
     // itself a scratch register park it on the stack for the duration.
     const guarded = containsDivMod(expr) && (dest === R_RAX || dest === R_R10 || dest === R_R11);
     if (guarded) pushReg(dest, ctx);
-    const ok = expr(scratch, expr, ctx);
+    const ok = evalExpression(scratch, expr, ctx);
     if (guarded) popReg(dest, ctx);
     if (ok) return { reg: scratch };
   }
@@ -737,6 +741,6 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): num
   return lowerCall(callExpr, ctx, expr);
 }
 
-export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1) {
-  return resolveConditionImpl(expr, ctx, expr, index);
+export function resolveCondition(conditionExpr: ts.Expression | AstTable, ctx: CompilerContext, index = -1) {
+  return resolveConditionImpl(conditionExpr, ctx, expr, index);
 }

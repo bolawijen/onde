@@ -8,9 +8,9 @@ import type * as ts from "typescript";
 
 const R_RAX = 0;
 
-export function visitExpressionStatement(index: number, expr: ts.Expression | AstTable, ctx: CompilerContext): boolean {
+export function visitExpressionStatement(index: number, expression: ts.Expression | AstTable, ctx: CompilerContext): boolean {
   const dest = R_RAX;
-  const table = index >= 0 ? expr as AstTable : undefined;
+  const table = index >= 0 ? expression as AstTable : undefined;
   if (table) {
     let literal = index;
     while (table.kinds[literal] === SyntaxKind.ParenthesizedExpression)
@@ -24,5 +24,5 @@ export function visitExpressionStatement(index: number, expr: ts.Expression | As
       if (assignment(table, ctx, index)) return true;
     }
   }
-  return expr(dest, expr, ctx, index);
+  return expr(dest, expression, ctx, index);
 }
