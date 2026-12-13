@@ -3,8 +3,8 @@
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
 
-// Tokens are stored as parallel columns. `start` and `length` point back into
-// the original Bytes source, so lexing never builds token objects or strings.
+// Token kinds and starts are parallel columns; variable token lengths live in
+// a separate sparse list, so lexing does not build token objects or strings.
 const kindByText: Record<string, number> = {};
 Object.assign(kindByText, {
   "(": SyntaxKind.OpenParenToken, ")": SyntaxKind.CloseParenToken,
@@ -66,8 +66,18 @@ export function syntaxKindForText(text: string): number {
 export type TokenTable = {
   kinds: number[];
   starts: number[];
-  lengths: number[];
 };
+
+export type LexResult = {
+  tokens: TokenTable;
+  // Flat [token index, length] pairs, only for variable-width token kinds.
+  tokenLengths: number[];
+};
+
+const fixedKindLengths = new Uint8Array(512);
+for (const [text, kind] of Object.entries(kindByText)) {
+  if (kind !== SyntaxKind.Identifier) fixedKindLengths[kind] = text.length;
+}
 
 function isSpace(byte: number): boolean {
   return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
@@ -103,16 +113,21 @@ function operatorToken(source: Bytes, start: number): number {
   return 0;
 }
 
-export function lex(source: Bytes): TokenTable {
+export function lex(source: Bytes): LexResult {
   const kinds: number[] = [];
   const starts: number[] = [];
-  const lengths: number[] = [];
+  const tokenLengths: number[] = [];
   let cursor = 0;
 
-  const push = (kind: number, start: number, end: number): void => {
+  const push = (kind: number, start: number, end = start): void => {
+    const index = kinds.length;
     kinds.push(kind);
     starts.push(start);
-    lengths.push(end - start);
+    if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral ||
+        kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+        kind === SyntaxKind.TemplateHead) {
+      tokenLengths.push(index, end - start);
+    }
   };
 
   while (cursor < source.length) {
@@ -210,7 +225,7 @@ export function lex(source: Bytes): TokenTable {
       if (operator === 0) throw new SyntaxError(`unknown operator at byte ${cursor}`);
       const length = operator & 0xff;
       cursor += length;
-      push(operator >>> 8, start, cursor);
+      push(operator >>> 8, start);
       continue;
     }
     // These single-byte delimiters and separators are punctuation, not operators.
@@ -231,14 +246,14 @@ export function lex(source: Bytes): TokenTable {
         case 0x3b: kind = SyntaxKind.SemicolonToken; break;
         default: kind = SyntaxKind.ColonToken;
       }
-      push(kind, start, cursor);
+      push(kind, start);
       continue;
     }
     throw new SyntaxError(`unexpected byte 0x${byte.toString(16)} at ${cursor}`);
   }
 
-  push(SyntaxKind.EndOfFileToken, source.length, source.length);
-  return { kinds, starts, lengths };
+  push(SyntaxKind.EndOfFileToken, source.length);
+  return { tokens: { kinds, starts }, tokenLengths };
 }
 
 function keywordKind(source: Bytes, start: number, end: number): number {
@@ -258,4 +273,23 @@ function templateKind(source: Bytes, start: number, end: number): number {
     if (source.getUint8(i) === 0x24 && source.getUint8(i + 1) === 0x7b) return SyntaxKind.TemplateHead;
   }
   return SyntaxKind.NoSubstitutionTemplateLiteral;
+}
+
+export function tokenLength(tokens: TokenTable, tokenLengths: number[], token: number): number {
+  const kind = tokens.kinds[token];
+  if (kind === SyntaxKind.EndOfFileToken) return 0;
+  const fixedLength = fixedKindLengths[kind];
+  if (fixedLength !== 0) return fixedLength;
+
+  let low = 0;
+  let high = tokenLengths.length >> 1;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    const tokenIndex = tokenLengths[middle << 1];
+    if (tokenIndex < token) low = middle + 1;
+    else high = middle;
+  }
+  const pair = low << 1;
+  if (pair < tokenLengths.length && tokenLengths[pair] === token) return tokenLengths[pair + 1];
+  throw new RangeError(`missing length for variable-width token ${token}`);
 }

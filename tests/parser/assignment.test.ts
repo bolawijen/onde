@@ -5,24 +5,24 @@ import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
 
 test("stores token kinds and source spans", () => {
-  const tokens = lex(toBytes("let x=7;"));
+  const { tokens, tokenLengths } = lex(toBytes("let x=7;"));
   expect(tokens.kinds).toEqual([
     SyntaxKind.LetKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
   expect(tokens.starts).toEqual([0, 4, 5, 6, 7, 8]);
-  expect(tokens.lengths).toEqual([3, 1, 1, 1, 1, 0]);
+  expect(tokenLengths).toEqual([1, 1, 3, 1]);
 });
 
 
 test("stores token kinds and source spans", () => {
-  const tokens = lex(toBytes("const y = 8;"));
+  const { tokens, tokenLengths } = lex(toBytes("const y = 8;"));
   expect(tokens.kinds).toEqual([
     SyntaxKind.ConstKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
   expect(tokens.starts).toEqual([0, 6, 8, 10, 11, 12]);
-  expect(tokens.lengths).toEqual([5, 1, 1, 1, 1, 0]);
+  expect(tokenLengths).toEqual([1, 1, 3, 1]);
 });
 
 test("stores a property assignment expression", () => {

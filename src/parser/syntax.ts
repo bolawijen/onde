@@ -51,7 +51,6 @@ export enum SyntaxKind {
   QuestionQuestionToken = 61,
   EqualsToken = 64,
   PlusEqualsToken = 65,
-  PlusEqualsToken = 65,
   MinusEqualsToken = 66,
   AsteriskEqualsToken = 67,
   AsteriskAsteriskEqualsToken = 68,
