@@ -803,9 +803,12 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       const condition = table.firstChildren[initializer];
       const whenTrue = table.nextSiblings[condition];
       const whenFalse = table.nextSiblings[whenTrue];
-      const isNativeString = (value: number): boolean =>
-        astArgvIndex(table, value) !== undefined || table.kinds[value] === SyntaxKind.StringLiteral ||
-        table.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
+      const isNativeString = (value: number): boolean => {
+        while (table.kinds[value] === SyntaxKind.ParenthesizedExpression)
+          value = table.firstChildren[value];
+        return astArgvIndex(table, value) !== undefined || table.kinds[value] === SyntaxKind.StringLiteral ||
+          table.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
+      };
       nativeConditionalString = whenTrue !== -1 && whenFalse !== -1 &&
         isNativeString(whenTrue) && isNativeString(whenFalse);
     }
