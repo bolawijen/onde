@@ -54,6 +54,97 @@ function astText(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], table.lengths[index]);
 }
 
+function nativeBinOp(operator: string): BinOp | undefined {
+  switch (operator) {
+    case "+": return BinOp.Add;
+    case "-": return BinOp.Sub;
+    case "*": return BinOp.Mul;
+    case "/": return BinOp.Div;
+    case "%": return BinOp.Mod;
+    default: return undefined;
+  }
+}
+
+function nativeStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression) return true;
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return nativeStringValue(table, table.firstChildren[index], ctx);
+  if (kind === SyntaxKind.Identifier)
+    return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
+  return false;
+}
+
+function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
+  if (table.kinds[index] === SyntaxKind.CallExpression) return true;
+  if (table.kinds[index] === SyntaxKind.BinaryExpression) {
+    const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+    if (operator === "/" || operator === "%") return true;
+  }
+  for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
+    if (nativeNeedsRaxSave(table, child)) return true;
+  return false;
+}
+
+function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext): boolean {
+  let value: Operand | undefined;
+  if (table.kinds[right] === SyntaxKind.NumericLiteral) {
+    const number = Number(astText(table, right).replace(/_/g, ""));
+    if (Number.isSafeInteger(number)) value = { imm: number };
+  } else if (table.kinds[right] === SyntaxKind.Identifier) {
+    const reg = readNameId(readIntern(astText(table, right), ctx), ctx);
+    if (reg !== undefined) value = { reg };
+  }
+
+  if (op === BinOp.Div || op === BinOp.Mod) {
+    const scratch = dest === R_R10 ? R_R11 : R_R10;
+    let divisor: number;
+    if (value && "reg" in value) divisor = value.reg;
+    else if (value && "imm" in value) {
+      movImm(scratch, value.imm, ctx);
+      divisor = scratch;
+    } else {
+      if (!evalExpression(scratch, table, ctx, right)) return false;
+      divisor = scratch;
+    }
+    if (divisor === R_RAX || divisor === 2) {
+      movReg(scratch, divisor, ctx);
+      divisor = scratch;
+    }
+    divMod(dest, dest, divisor, op === BinOp.Mod, ctx);
+    return true;
+  }
+
+  let rhs: Operand;
+  if (value && "reg" in value) rhs = value;
+  else if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff) rhs = value;
+  else {
+    const scratch = dest === R_R10 ? R_R11 : R_R10;
+    const guarded = nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11);
+    if (guarded) pushReg(dest, ctx);
+    const ok = value && "imm" in value
+      ? (movImm(scratch, value.imm, ctx), true)
+      : evalExpression(scratch, table, ctx, right);
+    if (guarded) popReg(dest, ctx);
+    if (!ok) return false;
+    rhs = { reg: scratch };
+  }
+
+  switch (op) {
+    case BinOp.Add:
+      if ("imm" in rhs) addImm(dest, rhs.imm, ctx); else addReg(dest, rhs.reg, ctx);
+      return true;
+    case BinOp.Sub:
+      if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
+      return true;
+    case BinOp.Mul:
+      if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
+      return true;
+  }
+  return false;
+}
+
 function astArgvIndex(table: AstTable, index: number): number | undefined {
   if (table.kinds[index] !== SyntaxKind.ElementAccessExpression) return undefined;
   const base = table.firstChildren[index];
@@ -207,7 +298,13 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
             return emitArgvStringEquals(dest, table, rightArgv, left, ctx);
         }
-        if (operator !== "??") return false;
+        if (operator !== "??") {
+          const op = nativeBinOp(operator);
+          if (op === undefined || operator === "+" &&
+              (nativeStringValue(table, left, ctx) || nativeStringValue(table, right, ctx))) return false;
+          if (!exprImpl(dest, table, ctx, left)) return false;
+          return applyNativeOp(dest, op, table, right, ctx);
+        }
         if (table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
           return exprImpl(dest, table, ctx, right);
         if (table.kinds[left] === SyntaxKind.StringLiteral || table.kinds[left] === SyntaxKind.NumericLiteral)
