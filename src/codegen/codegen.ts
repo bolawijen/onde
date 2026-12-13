@@ -238,6 +238,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (imp.importClause?.isTypeOnly) return;
       const spec = native?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
 
+      // A native self-hosted compiler always parses through the SoA frontend.
+      // Do not pull the Bun/TypeScript adapter into that executable; the Bun
+      // bootstrap continues to include it for ordinary TypeScript input.
+      if (isNative && ctx.deferPluginErrors && spec === "./parser/typescript") return;
+
       const specModule = isModule(spec, ctx)
       if (!specModule) {
         if (isNative) ctx.warnings.push(`native selfhost cannot lower import from \"${spec}\"`);
