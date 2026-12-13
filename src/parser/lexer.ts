@@ -114,38 +114,21 @@ function operatorToken(source: Bytes, start: number): number {
 }
 
 export function lex(source: Bytes): LexResult {
-  let kinds = new Uint8Array(16);
-  let starts = new Uint32Array(16);
-  let tokenCount = 0;
-  let tokenLengths = new Uint32Array(16);
-  let tokenLengthCount = 0;
+  const kinds = new Bytes(16);
+  const starts = new Bytes(64);
+  const tokenLengths = new Bytes(64);
   let cursor = 0;
 
   const push = (kind: number, start: number, end = start): void => {
-    if (tokenCount === kinds.length) {
-      const capacity = kinds.length * 2;
-      const nextKinds = new Uint8Array(capacity);
-      const nextStarts = new Uint32Array(capacity);
-      nextKinds.set(kinds);
-      nextStarts.set(starts);
-      kinds = nextKinds;
-      starts = nextStarts;
-    }
-    const index = tokenCount;
-    kinds[index] = kind;
-    starts[index] = start;
+    const index = kinds.length;
+    kinds.push(kind);
+    starts.setUint32(start);
     if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral ||
         kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
         kind === SyntaxKind.TemplateHead) {
-      if (tokenLengthCount + 2 > tokenLengths.length) {
-        const nextTokenLengths = new Uint32Array(tokenLengths.length * 2);
-        nextTokenLengths.set(tokenLengths);
-        tokenLengths = nextTokenLengths;
-      }
-      tokenLengths[tokenLengthCount++] = index;
-      tokenLengths[tokenLengthCount++] = end - start;
+      tokenLengths.setUint32(index);
+      tokenLengths.setUint32(end - start);
     }
-    tokenCount++;
   };
 
   while (cursor < source.length) {
@@ -272,8 +255,15 @@ export function lex(source: Bytes): LexResult {
 
   push(SyntaxKind.EndOfFileToken, source.length);
   return {
-    tokens: { kinds: kinds.subarray(0, tokenCount), starts: starts.subarray(0, tokenCount) },
-    tokenLengths: tokenLengths.subarray(0, tokenLengthCount),
+    tokens: {
+      kinds: kinds.buffer.subarray(0, kinds.length),
+      starts: new Uint32Array(starts.buffer.buffer, starts.buffer.byteOffset, starts.length >>> 2),
+    },
+    tokenLengths: new Uint32Array(
+      tokenLengths.buffer.buffer,
+      tokenLengths.buffer.byteOffset,
+      tokenLengths.length >>> 2,
+    ),
   };
 }
 
