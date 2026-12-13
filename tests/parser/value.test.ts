@@ -7,9 +7,9 @@ import { toBytes } from "../harness";
 
 test("keeps a hexadecimal literal in one numeric token", () => {
   const { tokens, tokenLengths } = lex(toBytes("0x400000"));
-  expect(tokens.kinds).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
-  expect(tokens.starts).toEqual([0, 8]);
-  expect(tokenLengths).toEqual([0, 8]);
+  expect(Array.from(tokens.kinds)).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
+  expect(Array.from(tokens.starts)).toEqual([0, 8]);
+  expect(Array.from(tokenLengths)).toEqual([0, 8]);
 });
 
 test("preserves a string literal and its source span", () => {
@@ -28,10 +28,10 @@ test("preserves a string literal and its source span", () => {
 
 test("keeps binary, octal, decimal, and hexadecimal literals as numeric tokens", () => {
   const { tokens, tokenLengths } = lex(toBytes("0b101010 0o755 42 0x2a"));
-  expect(tokens.kinds).toEqual([
+  expect(Array.from(tokens.kinds)).toEqual([
     SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken,
   ]);
-  expect(tokenLengths).toEqual([0, 8, 1, 5, 2, 2, 3, 4]);
+  expect(Array.from(tokenLengths)).toEqual([0, 8, 1, 5, 2, 2, 3, 4]);
 });
 
 test("parses numeric values in an array literal", () => {

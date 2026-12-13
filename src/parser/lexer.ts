@@ -64,14 +64,14 @@ export function syntaxKindForText(text: string): number {
 }
 
 export type TokenTable = {
-  kinds: number[];
-  starts: number[];
+  kinds: Uint8Array;
+  starts: Uint32Array;
 };
 
 export type LexResult = {
   tokens: TokenTable;
   // Flat [token index, length] pairs, only for variable-width token kinds.
-  tokenLengths: number[];
+  tokenLengths: Uint32Array;
 };
 
 const fixedKindLengths = new Uint8Array(512);
@@ -114,20 +114,38 @@ function operatorToken(source: Bytes, start: number): number {
 }
 
 export function lex(source: Bytes): LexResult {
-  const kinds: number[] = [];
-  const starts: number[] = [];
-  const tokenLengths: number[] = [];
+  let kinds = new Uint8Array(16);
+  let starts = new Uint32Array(16);
+  let tokenCount = 0;
+  let tokenLengths = new Uint32Array(16);
+  let tokenLengthCount = 0;
   let cursor = 0;
 
   const push = (kind: number, start: number, end = start): void => {
-    const index = kinds.length;
-    kinds.push(kind);
-    starts.push(start);
+    if (tokenCount === kinds.length) {
+      const capacity = kinds.length * 2;
+      const nextKinds = new Uint8Array(capacity);
+      const nextStarts = new Uint32Array(capacity);
+      nextKinds.set(kinds);
+      nextStarts.set(starts);
+      kinds = nextKinds;
+      starts = nextStarts;
+    }
+    const index = tokenCount;
+    kinds[index] = kind;
+    starts[index] = start;
     if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral ||
         kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
         kind === SyntaxKind.TemplateHead) {
-      tokenLengths.push(index, end - start);
+      if (tokenLengthCount + 2 > tokenLengths.length) {
+        const nextTokenLengths = new Uint32Array(tokenLengths.length * 2);
+        nextTokenLengths.set(tokenLengths);
+        tokenLengths = nextTokenLengths;
+      }
+      tokenLengths[tokenLengthCount++] = index;
+      tokenLengths[tokenLengthCount++] = end - start;
     }
+    tokenCount++;
   };
 
   while (cursor < source.length) {
@@ -253,7 +271,10 @@ export function lex(source: Bytes): LexResult {
   }
 
   push(SyntaxKind.EndOfFileToken, source.length);
-  return { tokens: { kinds, starts }, tokenLengths };
+  return {
+    tokens: { kinds: kinds.subarray(0, tokenCount), starts: starts.subarray(0, tokenCount) },
+    tokenLengths: tokenLengths.subarray(0, tokenLengthCount),
+  };
 }
 
 function keywordKind(source: Bytes, start: number, end: number): number {
@@ -275,7 +296,7 @@ function templateKind(source: Bytes, start: number, end: number): number {
   return SyntaxKind.NoSubstitutionTemplateLiteral;
 }
 
-export function tokenLength(tokens: TokenTable, tokenLengths: number[], token: number): number {
+export function tokenLength(tokens: TokenTable, tokenLengths: Uint32Array, token: number): number {
   const kind = tokens.kinds[token];
   if (kind === SyntaxKind.EndOfFileToken) return 0;
   const fixedLength = fixedKindLengths[kind];

@@ -6,23 +6,23 @@ import { SyntaxKind } from "../../src/parser/syntax";
 
 test("stores token kinds and source spans", () => {
   const { tokens, tokenLengths } = lex(toBytes("let x=7;"));
-  expect(tokens.kinds).toEqual([
+  expect(Array.from(tokens.kinds)).toEqual([
     SyntaxKind.LetKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
-  expect(tokens.starts).toEqual([0, 4, 5, 6, 7, 8]);
-  expect(tokenLengths).toEqual([1, 1, 3, 1]);
+  expect(Array.from(tokens.starts)).toEqual([0, 4, 5, 6, 7, 8]);
+  expect(Array.from(tokenLengths)).toEqual([1, 1, 3, 1]);
 });
 
 
 test("stores token kinds and source spans", () => {
   const { tokens, tokenLengths } = lex(toBytes("const y = 8;"));
-  expect(tokens.kinds).toEqual([
+  expect(Array.from(tokens.kinds)).toEqual([
     SyntaxKind.ConstKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
-  expect(tokens.starts).toEqual([0, 6, 8, 10, 11, 12]);
-  expect(tokenLengths).toEqual([1, 1, 3, 1]);
+  expect(Array.from(tokens.starts)).toEqual([0, 6, 8, 10, 11, 12]);
+  expect(Array.from(tokenLengths)).toEqual([1, 1, 3, 1]);
 });
 
 test("stores a property assignment expression", () => {
