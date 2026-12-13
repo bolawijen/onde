@@ -119,16 +119,16 @@ export function lex(source: Bytes): LexResult {
   const tokenLengths = new Bytes(64);
   let cursor = 0;
 
-  const push = (kind: number, start: number, end = start): void => {
+  const push = (kind: number, start: number): number => {
     const index = kinds.length;
     kinds.push(kind);
     starts.setUint32(start);
-    if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral ||
-        kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-        kind === SyntaxKind.TemplateHead) {
-      tokenLengths.setUint32(index);
-      tokenLengths.setUint32(end - start);
-    }
+    return index;
+  };
+
+  const recordTokenLength = (index: number, start: number, end: number): void => {
+    tokenLengths.setUint32(index);
+    tokenLengths.setUint32(end - start);
   };
 
   while (cursor < source.length) {
@@ -158,7 +158,9 @@ export function lex(source: Bytes): LexResult {
     if (isIdentStart(byte)) {
       cursor++;
       while (cursor < source.length && isIdentPart(source.getUint8(cursor))) cursor++;
-      push(keywordKind(source, start, cursor), start, cursor);
+      const kind = keywordKind(source, start, cursor);
+      const index = push(kind, start);
+      if (kind === SyntaxKind.Identifier) recordTokenLength(index, start, cursor);
       continue;
     }
     if (isDigit(byte)) {
@@ -181,7 +183,7 @@ export function lex(source: Bytes): LexResult {
             else break;
           }
           if (cursor === start + 2) throw new SyntaxError(`numeric base prefix requires digits at byte ${start}`);
-          push(SyntaxKind.NumericLiteral, start, cursor);
+          recordTokenLength(push(SyntaxKind.NumericLiteral, start), start, cursor);
           continue;
         }
       }
@@ -199,7 +201,7 @@ export function lex(source: Bytes): LexResult {
         if (cursor < source.length && (source.getUint8(cursor) === 0x2b || source.getUint8(cursor) === 0x2d)) cursor++;
         while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
       }
-      push(SyntaxKind.NumericLiteral, start, cursor);
+      recordTokenLength(push(SyntaxKind.NumericLiteral, start), start, cursor);
       continue;
     }
     if (byte === 0x22 || byte === 0x27 || byte === 0x60) {
@@ -213,7 +215,7 @@ export function lex(source: Bytes): LexResult {
       }
       if (source.getUint8(cursor - 1) !== quote) throw new SyntaxError(`unterminated string at byte ${start}`);
       const kind = quote === 0x60 ? templateKind(source, start, cursor) : SyntaxKind.StringLiteral;
-      push(kind, start, cursor);
+      recordTokenLength(push(kind, start), start, cursor);
       continue;
     }
 
