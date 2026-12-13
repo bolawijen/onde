@@ -10,7 +10,8 @@ import * as internals from "./index.ts";
 import { validatePatches } from "./patch.ts";
 import { assertNoUnsupported } from "./diagnostic.ts";
 
-const out = Bun.argv[4] ?? "out";
+const out = Bun.argv[4];
+if (!out) throw new Error("output path required; pass -o <path>");
 
 if (process.env.NODE_ENV !== 'test')
   console.log("== ONDE ==\nCompiling source...");

@@ -10,7 +10,8 @@ import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
 const inline = Bun.argv[2] === "-e";
-const out = Bun.argv[inline ? 5 : 4] ?? "out";
+const out = Bun.argv[inline ? 5 : 4];
+if (!out) throw new Error("output path required; pass -o <path>");
 
 if (process.env.NODE_ENV !== 'test')
   console.log("== ONDE ==\nCompiling source...");
