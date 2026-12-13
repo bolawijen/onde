@@ -302,6 +302,7 @@ export function resetTables(ctx: CompilerContext): void {
   ctx.stringVals.length = 0;
   ctx.runtimeStringVars.length = 0;
   ctx.floatVars.length = 0;
+  ctx.integerVars.fill(0);
   ctx.bufferSizes.length = 0;
   ctx.bufferSigned.length = 0;
   ctx.bufferLengths.length = 0;

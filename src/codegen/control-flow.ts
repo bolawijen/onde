@@ -1,5 +1,4 @@
 import { CompilerContext } from "./context";
-// import { Bytes } from "../bytes";
 import { CmpOp } from "./ops";
 
 // ─── Operands ────────────────────────────────────────────────────────────
@@ -133,7 +132,7 @@ export function movImm(reg: number, imm: number, ctx: CompilerContext): void {
 // plugin calls; XMM operations convert only while computing.
 export function movFloatImm(reg: number, value: number, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15) throw new RangeError(`invalid register: ${reg}`);
-  const storage = new Bytes(8);
+  const storage = new ArrayBuffer(8);
   const view = new DataView(storage);
   view.setFloat64(0, value, true);
   ctx.instructs.push(reg < 8 ? 0x48 : 0x49, 0xb8 + (reg & 7));
