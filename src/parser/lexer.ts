@@ -229,28 +229,21 @@ export function lex(source: Bytes): LexResult {
       push(operator >>> 8, start);
       continue;
     }
-    // These single-byte delimiters and separators are punctuation, not operators.
-    if (byte === 0x28 || byte === 0x29 || byte === 0x7b || byte === 0x7d ||
-        byte === 0x5b || byte === 0x5d || byte === 0x2e || byte === 0x2c ||
-        byte === 0x3b || byte === 0x3a) {
-      cursor++;
-      let kind: SyntaxKind;
-      switch (byte) {
-        case 0x28: kind = SyntaxKind.OpenParenToken; break;
-        case 0x29: kind = SyntaxKind.CloseParenToken; break;
-        case 0x7b: kind = SyntaxKind.OpenBraceToken; break;
-        case 0x7d: kind = SyntaxKind.CloseBraceToken; break;
-        case 0x5b: kind = SyntaxKind.OpenBracketToken; break;
-        case 0x5d: kind = SyntaxKind.CloseBracketToken; break;
-        case 0x2e: kind = SyntaxKind.DotToken; break;
-        case 0x2c: kind = SyntaxKind.CommaToken; break;
-        case 0x3b: kind = SyntaxKind.SemicolonToken; break;
-        default: kind = SyntaxKind.ColonToken;
-      }
-      push(kind, start);
-      continue;
+    // Delimiters and separators are punctuation, not operators.
+    switch (byte) {
+      case 0x28: push(SyntaxKind.OpenParenToken, start); break;
+      case 0x29: push(SyntaxKind.CloseParenToken, start); break;
+      case 0x7b: push(SyntaxKind.OpenBraceToken, start); break;
+      case 0x7d: push(SyntaxKind.CloseBraceToken, start); break;
+      case 0x5b: push(SyntaxKind.OpenBracketToken, start); break;
+      case 0x5d: push(SyntaxKind.CloseBracketToken, start); break;
+      case 0x2e: push(SyntaxKind.DotToken, start); break;
+      case 0x2c: push(SyntaxKind.CommaToken, start); break;
+      case 0x3b: push(SyntaxKind.SemicolonToken, start); break;
+      case 0x3a: push(SyntaxKind.ColonToken, start); break;
+      default: throw new SyntaxError(`unexpected byte 0x${byte.toString(16)} at ${cursor}`);
     }
-    throw new SyntaxError(`unexpected byte 0x${byte.toString(16)} at ${cursor}`);
+    cursor++;
   }
 
   push(SyntaxKind.EndOfFileToken, source.length);
