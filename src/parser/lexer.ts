@@ -38,6 +38,7 @@ Object.assign(kindByText, {
   "??=": SyntaxKind.QuestionQuestionEqualsToken,
   "{": SyntaxKind.OpenBraceToken, "}": SyntaxKind.CloseBraceToken,
   "false": SyntaxKind.FalseKeyword, "null": SyntaxKind.NullKeyword,
+  "return": SyntaxKind.ReturnKeyword,
   "true": SyntaxKind.TrueKeyword, "catch": SyntaxKind.CatchKeyword,
   "const": SyntaxKind.ConstKeyword, "continue": SyntaxKind.ContinueKeyword,
   "else": SyntaxKind.ElseKeyword, "for": SyntaxKind.ForKeyword,

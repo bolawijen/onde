@@ -640,6 +640,38 @@ export function parse(source: Bytes): AstTable {
     }
   };
 
+  const parseReturn = (parent: number): void => {
+    const start = tokens.starts[token++];
+    const statement = appendNode(ast, SyntaxKind.ReturnStatement, parent, start, 0);
+    const keywordEnd = start + tokenLength(tokens, tokenLengths, token - 1);
+    const noExpression = tokens.kinds[token] === SyntaxKind.SemicolonToken ||
+      tokens.kinds[token] === SyntaxKind.CloseBraceToken ||
+      tokens.kinds[token] === SyntaxKind.EndOfFileToken ||
+      hasLineBreak(source, keywordEnd, tokens.starts[token]);
+    if (noExpression) {
+      if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
+        ast.lengths[statement] = tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - start;
+        token++;
+      } else {
+        ast.lengths[statement] = keywordEnd - start;
+      }
+      return;
+    }
+
+    const expression = parseBinary(1);
+    attachChild(ast, statement, expression);
+    const expressionEnd = ast.starts[expression] + ast.lengths[expression];
+    if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
+      ast.lengths[statement] = tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - start;
+      token++;
+    } else if (tokens.kinds[token] === SyntaxKind.CloseBraceToken || tokens.kinds[token] === SyntaxKind.EndOfFileToken ||
+        hasLineBreak(source, expressionEnd, tokens.starts[token])) {
+      ast.lengths[statement] = expressionEnd - start;
+    } else {
+      throw new SyntaxError(`expected ';' after return at byte ${tokens.starts[token]}`);
+    }
+  };
+
   const parseFunctionDeclaration = (parent: number): void => {
     const start = tokens.starts[token++];
     const declaration = appendNode(ast, SyntaxKind.FunctionDeclaration, parent, start, 0);
@@ -706,6 +738,10 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.ThrowKeyword) {
       parseThrow(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.ReturnKeyword) {
+      parseReturn(parent);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.ConstKeyword || tokens.kinds[token] === SyntaxKind.LetKeyword ||

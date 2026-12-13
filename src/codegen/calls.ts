@@ -201,6 +201,39 @@ export function NativeCall(dest: number, table: AstTable, index: number, ctx: Co
   }
 }
 
+// Lower calls to functions declared in the current native AST. Arguments are
+// evaluated directly into the platform argument registers, then the shared
+// rel32 call record is patched after function bodies are emitted.
+export function NativeUserCall(
+  dest: number,
+  table: AstTable,
+  index: number,
+  ctx: CompilerContext,
+  Expr: (dest: number, table: AstTable, index: number) => boolean,
+): boolean {
+  const callee = table.firstChildren[index];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
+  const fi = funcIndex(astText(table, callee), ctx);
+  if (fi === -1) return false;
+
+  let count = 0;
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
+  if (count > ARG_REGS.length) {
+    ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
+    return false;
+  }
+  let argIndex = 0;
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg], argIndex++) {
+    if (!Expr(ARG_REGS[argIndex], table, arg)) {
+      ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
+      return false;
+    }
+  }
+  recordCall(Call(ctx), fi, ctx);
+  if (dest !== R_RAX) MovReg(dest, R_RAX, ctx);
+  return true;
+}
+
 function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: CompilerContext, Expr: Exprter): void {
   switch (arg.kind) {
     case SyntaxKind.StringLiteral:

@@ -79,6 +79,7 @@ export enum SyntaxKind {
   InstanceOfKeyword = 104,
   NewKeyword = 105,
   NullKeyword = 106,
+  ReturnKeyword = 107,
   ThrowKeyword = 111,
   TrueKeyword = 112,
   TryKeyword = 113,

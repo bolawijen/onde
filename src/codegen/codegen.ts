@@ -111,7 +111,11 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
 
 
 
-function visitStatement(index, stmt: ts.Statement, ctx: CompilerContext): void {
+function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext): void {
+  if ((stmt as AstTable).kinds) {
+    visit(index, stmt as AstTable, ctx);
+    return;
+  }
   if (stmt.kind === SyntaxKind.Block)
     for (const s of (stmt as ts.Block).statements) visit(index, s, ctx);
   else
@@ -208,7 +212,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         warnUnsupported(node, "return outside a function is not supported", ctx);
         return;
       }
-      if (rs.expression && !Expr(R_RAX, rs.expression, ctx)) return;
+      if (table) {
+        const expression = table.firstChildren[index];
+        if (expression !== -1 && !Expr(R_RAX, table, expression)) return;
+      } else if (rs.expression && !Expr(R_RAX, rs.expression, ctx)) return;
       recordReturn(Jmp(ctx), ctx);
       return;
     }

@@ -1,7 +1,8 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { AstTable } from "../parser/ast";
 import { CompilerContext } from "./context";
-import { readIntern, writeIntern } from "../name";
+import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeNameId } from "../name";
 import { Jmp, MovReg, PopReg, PushReg, Ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
@@ -62,6 +63,31 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
   ctx.callOperands.length = 0;
   ctx.callFuncs.length = 0;
 
+  const table = sf as unknown as AstTable;
+  if (table.kinds) {
+    for (const si of table.statements) {
+      if (table.kinds[si] !== SyntaxKind.FunctionDeclaration) continue;
+      const nameNode = table.firstChildren[si];
+      if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier) continue;
+      const params: number[] = [];
+      let child = table.nextSiblings[nameNode];
+      while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) {
+        if (table.kinds[child] !== SyntaxKind.Identifier) break;
+        params.push(writeIntern(readUtf8(table.source, table.starts[child], table.lengths[child]), ctx));
+        child = table.nextSiblings[child];
+      }
+      if (params.length > VAR_REGS.length) {
+        ctx.warnings.push(`native function at byte ${table.starts[si]} has too many parameters`);
+        continue;
+      }
+      ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], table.lengths[nameNode]), ctx));
+      ctx.funcParams.push(params);
+      ctx.funcStmts.push(si);
+      ctx.funcOffsets.push(-1);
+    }
+    return;
+  }
+
   for (let si = 0; si < sf.statements.length; si++) {
     const stmt = sf.statements[si];
     if (stmt.kind !== SyntaxKind.FunctionDeclaration) continue;
@@ -96,7 +122,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
 // walker is injected so this module stays free of a walker dependency.
 export function FunctionBlobs(
   index: number,
-  sf: ts.SourceFile, walkStatement: (index: number, stmt: ts.Statement, ctx: CompilerContext) => void, ctx: CompilerContext,
+  sf: ts.SourceFile, walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void, ctx: CompilerContext,
 ): void {
   if (ctx.funcNames.length === 0) return;
 
@@ -117,7 +143,7 @@ export function FunctionBlobs(
 //   ret
 function Function(
   index: number,
-  sf: ts.SourceFile, fi: number, walkStatement: (index:number, stmt: ts.Statement, ctx: CompilerContext) => void, ctx: CompilerContext,
+  sf: ts.SourceFile, fi: number, walkStatement: (index:number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void, ctx: CompilerContext,
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
 
@@ -132,8 +158,15 @@ function Function(
 
   const returns: number[] = [];
   ctx.returnJumps = returns;
-  const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
-  walkStatement(index, fn.body!, ctx);
+  const table = sf as unknown as AstTable;
+  if (table.kinds) {
+    let child = table.firstChildren[ctx.funcStmts[fi]];
+    while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) child = table.nextSiblings[child];
+    if (child !== -1) walkStatement(child, table, ctx);
+  } else {
+    const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
+    walkStatement(index, fn.body!, ctx);
+  }
   ctx.returnJumps = null;
   ctx.localNames = null;
 

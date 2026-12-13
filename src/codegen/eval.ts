@@ -45,7 +45,7 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
   return undefined;
 }
 
-import { bunArgIndex, containsDivMod, BunArg, NativeCall, evalCall as lowerCall } from "./calls";
+import { bunArgIndex, containsDivMod, BunArg, NativeCall, NativeUserCall, evalCall as lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 
@@ -276,7 +276,9 @@ function ExprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.CallExpression: {
-      if (table) return NativeCall(dest, table, index, ctx);
+      if (table)
+        return NativeUserCall(dest, table, index, ctx, (target, source, argument) => ExprImpl(target, source, ctx, argument)) ||
+          NativeCall(dest, table, index, ctx);
       const result = lowerCall(expr as ts.CallExpression, ctx, Expr);
       if (result === undefined) return false;
       if (result !== dest) MovReg(dest, result, ctx);
