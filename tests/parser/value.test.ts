@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { lex, TokenKind } from "../../src/parser/lexer";
+import { lex } from "../../src/parser/lexer";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
 import { readUtf8 } from "../../src/name";
@@ -7,7 +7,7 @@ import { toBytes } from "../harness";
 
 test("keeps a hexadecimal literal in one numeric token", () => {
   const tokens = lex(toBytes("0x400000"));
-  expect(tokens.kinds).toEqual([TokenKind.Number, TokenKind.End]);
+  expect(tokens.kinds).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
   expect(tokens.starts).toEqual([0, 8]);
   expect(tokens.lengths).toEqual([8, 0]);
 });
@@ -29,7 +29,7 @@ test("preserves a string literal and its source span", () => {
 test("keeps binary, octal, decimal, and hexadecimal literals as numeric tokens", () => {
   const tokens = lex(toBytes("0b101010 0o755 42 0x2a"));
   expect(tokens.kinds).toEqual([
-    TokenKind.Number, TokenKind.Number, TokenKind.Number, TokenKind.Number, TokenKind.End,
+    SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken,
   ]);
   expect(tokens.lengths).toEqual([8, 5, 2, 4, 0]);
 });
