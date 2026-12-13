@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
 import { CompilerContext } from "./context";
-import { readIntern, writeIntern } from "../name";
+import { readIntern, readUtf8, writeIntern } from "../name";
 import { isModule } from "../plugin";
 import { Cmp, JccFalse, Jmp, patchJump } from "./control-flow";
 import { PatchImm32 } from "./patch";
@@ -12,7 +12,7 @@ import {
   R_RAX, declareVariables, Assignment, Expr, Step,
   evalCall, resolveCondition,
 } from "./eval";
-import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
+import { bindIteration, IterationValue, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import { Switch } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
 import { AstTable } from "../parser/ast";
@@ -66,6 +66,47 @@ function emitNativeThrow(message: string, ctx: CompilerContext): void {
   PatchImm32(ctx, offset);
   ctx.instructs.push(0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff, 0x0f, 0x05);
   Exit(ctx, 1);
+}
+
+function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
+  const declaration = table.firstChildren[index];
+  if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
+  const variable = table.firstChildren[declaration];
+  const nameNode = variable === -1 ? -1 : table.firstChildren[variable];
+  const iterable = table.nextSiblings[declaration];
+  const body = iterable === -1 ? -1 : table.nextSiblings[iterable];
+  if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier || iterable === -1 || body === -1)
+    return undefined;
+
+  let name = "";
+  for (let i = table.starts[nameNode]; i < table.starts[nameNode] + table.lengths[nameNode]; i++)
+    name += String.fromCharCode(table.source.getUint8(i));
+
+  if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const value = readUtf8(table.source, table.starts[iterable], table.lengths[iterable]).slice(1, -1);
+    return { name, body, values: [...value].map((str) => ({ str })) };
+  }
+  if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
+
+  const values: IterationValue[] = [];
+  for (let element = table.firstChildren[iterable]; element !== -1; element = table.nextSiblings[element]) {
+    const kind = table.kinds[element];
+    if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+      values.push({ str: readUtf8(table.source, table.starts[element], table.lengths[element]).slice(1, -1) });
+    } else if (kind === SyntaxKind.NumericLiteral) {
+      const value = Number(readUtf8(table.source, table.starts[element], table.lengths[element]));
+      if (!Number.isFinite(value)) return undefined;
+      values.push({ imm: value });
+    } else if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) {
+      values.push({ imm: kind === SyntaxKind.TrueKeyword ? 1 : 0 });
+    } else if (kind === SyntaxKind.Identifier) {
+      const id = readIntern(readUtf8(table.source, table.starts[element], table.lengths[element]), ctx);
+      const reg = readNameId(id, ctx);
+      if (reg === undefined) return undefined;
+      values.push({ reg });
+    } else return undefined;
+  }
+  return { name, body, values };
 }
 
 
@@ -292,7 +333,19 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     case SyntaxKind.ForOfStatement: {
       if ((node as AstTable).source) {
         const table = node as AstTable;
-        ctx.warnings.push(`native ForOfStatement at byte ${table.starts[index]} is not lowered`);
+        const loop = nativeForOfValues(table, index, ctx);
+        if (!loop) {
+          ctx.warnings.push(`native ForOfStatement at byte ${table.starts[index]} is not lowered`);
+          return;
+        }
+        beginLoop(ctx);
+        for (const value of loop.values) {
+          bindIteration(loop.name, value, ctx);
+          const continueStart = ctx.loopContinueJumps.length;
+          visit(loop.body, table, ctx);
+          patchContinues(continueStart, ctx.instructs.length, ctx);
+        }
+        endLoop(ctx.instructs.length, ctx);
         return;
       }
       const fo = node as ts.ForOfStatement;
