@@ -12,14 +12,12 @@ export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: strin
   return parse(fileOrSource);
 }
 
-// Keep the self-host invocation branch explicit: it is the handoff point from
-// Bun's upstream frontend to Onde's byte/SoA frontend once the native backend
-// is selected by its caller.
+// Compiling the compiler itself always uses Onde's parser, whether launched
+// by the Bun bootstrap or by the native executable. Other inputs use TS.
 export function isSelfhostBuildInvocation(argv: readonly string[]): boolean {
-  const launcher = argv[1] ?? "";
   const input = argv[2] ?? "";
-  return (launcher.endsWith("src/onde.ts") || launcher.includes("bin/onde")) &&
-    input.endsWith("src/onde.ts") && argv[3] === "-o";
+  const normalizedInput = input.replaceAll("\\", "/");
+  return normalizedInput === "src/onde.ts" || normalizedInput.endsWith("/src/onde.ts");
 }
 
 export function parseCompilerSource(
