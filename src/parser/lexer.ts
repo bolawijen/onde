@@ -136,11 +136,13 @@ export function lex(source: Bytes): TokenTable {
 
     if (byte === 0x2f && cursor + 1 < source.length) {
       const next = source.getUint8(cursor + 1);
+      // `//` starts a line comment, so skip to the next line before lexing again.
       if (next === 0x2f) {
         cursor += 2;
         while (cursor < source.length && source.getUint8(cursor) !== 0x0a) cursor++;
         continue;
       }
+      // `/*` starts a block comment, which ends only at the next `*/` pair.
       if (next === 0x2a) {
         const start = cursor;
         cursor += 2;
@@ -159,14 +161,17 @@ export function lex(source: Bytes): TokenTable {
       continue;
     }
     if (isDigit(byte)) {
+      // Detect a 0x, 0b, or 0o prefix so the whole base-prefixed value is one token.
       if (byte === 0x30 && cursor + 1 < source.length) {
         const prefix = source.getUint8(cursor + 1) | 0x20;
+        // Lowercasing the ASCII prefix byte lets this recognize x, b, and o in either case.
         if (prefix === 0x78 || prefix === 0x62 || prefix === 0x6f) {
           cursor += 2;
           while (cursor < source.length) {
             const current = source.getUint8(cursor);
             const digit = prefix === 0x78 ? isHexDigit(current) :
               prefix === 0x62 ? current === 0x30 || current === 0x31 : current >= 0x30 && current <= 0x37;
+            // Underscores are allowed between digits but are not part of the numeric value.
             if (digit || current === 0x5f) cursor++;
             else break;
           }
@@ -177,12 +182,15 @@ export function lex(source: Bytes): TokenTable {
       }
       cursor++;
       while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
+      // A decimal point belongs to this number only when it follows the integer digits.
       if (cursor < source.length && source.getUint8(cursor) === 0x2e) {
         cursor++;
         while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
       }
+      // Consume an exponent suffix, including its optional sign and decimal digits.
       if (cursor < source.length && (source.getUint8(cursor) === 0x65 || source.getUint8(cursor) === 0x45)) {
         cursor++;
+        // The sign is part of the exponent, not a separate unary operator.
         if (cursor < source.length && (source.getUint8(cursor) === 0x2b || source.getUint8(cursor) === 0x2d)) cursor++;
         while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
       }
@@ -194,6 +202,7 @@ export function lex(source: Bytes): TokenTable {
       cursor++;
       while (cursor < source.length) {
         const current = source.getUint8(cursor++);
+        // Escaped quotes do not close the string; skip the escaped byte too.
         if (current === 0x5c) { if (cursor < source.length) cursor++; continue; }
         if (current === quote) break;
       }
@@ -205,11 +214,13 @@ export function lex(source: Bytes): TokenTable {
     const operatorBytes = byte === 0x3d || byte === 0x21 || byte === 0x3c || byte === 0x3e ||
       byte === 0x2b || byte === 0x2d || byte === 0x2a || byte === 0x2f || byte === 0x25 ||
       byte === 0x26 || byte === 0x7c || byte === 0x5e || byte === 0x7e || byte === 0x3f;
+    // Match the longest operator first so tokens like `===` and `>>=` stay whole.
     if (operatorBytes) {
       cursor += operatorLength(source, cursor) || 1;
       push(TokenKind.Operator, start, cursor, specificKind(source, start, cursor, -2));
       continue;
     }
+    // These single-byte delimiters and separators are punctuation, not operators.
     if (byte === 0x28 || byte === 0x29 || byte === 0x7b || byte === 0x7d ||
         byte === 0x5b || byte === 0x5d || byte === 0x2e || byte === 0x2c ||
         byte === 0x3b || byte === 0x3a) {
