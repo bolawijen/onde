@@ -186,7 +186,6 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
   switch (kind) {
     case SyntaxKind.SourceFile: {
       const sf = node as ts.SourceFile & AstTable;
-      if (sf.fileName === "onde.ts") ctx.deferPluginErrors = true;
       collectFunctions(sf, ctx);
       children(index, sf.statements, sf, ctx);
       FunctionBlobs(index, sf, visitStatement, ctx);
