@@ -65,6 +65,8 @@ export enum SyntaxKind {
   AmpersandAmpersandEqualsToken = 77,
   QuestionQuestionEqualsToken = 78,
   Identifier = 80,
+  DefaultKeyword = 90,
+  ExportKeyword = 95,
   FalseKeyword = 97,
   CaseKeyword = 84,
   CatchKeyword = 85,

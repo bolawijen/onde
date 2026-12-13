@@ -37,6 +37,7 @@ Object.assign(kindByText, {
   "||=": SyntaxKind.BarBarEqualsToken, "&&=": SyntaxKind.AmpersandAmpersandEqualsToken,
   "??=": SyntaxKind.QuestionQuestionEqualsToken,
   "{": SyntaxKind.OpenBraceToken, "}": SyntaxKind.CloseBraceToken,
+  "default": SyntaxKind.DefaultKeyword, "export": SyntaxKind.ExportKeyword,
   "false": SyntaxKind.FalseKeyword, "null": SyntaxKind.NullKeyword,
   "return": SyntaxKind.ReturnKeyword,
   "true": SyntaxKind.TrueKeyword, "catch": SyntaxKind.CatchKeyword,

@@ -716,6 +716,13 @@ export function parse(source: Bytes): AstTable {
 
   const parseStatement = (parent: number): void => {
     const statementStart = tokens.starts[token];
+    if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
+      token++;
+      if (tokens.kinds[token] === SyntaxKind.DefaultKeyword)
+        throw new SyntaxError(`default exports are not supported at byte ${statementStart}`);
+      parseStatement(parent);
+      return;
+    }
     if (tokens.kinds[token] === SyntaxKind.FunctionKeyword) {
       parseFunctionDeclaration(parent);
       return;
