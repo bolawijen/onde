@@ -12,7 +12,7 @@ import {
 } from "./control-flow";
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
-  allocArray, allocBlob, allocTypedArray, BlobCall, DataAddr, StringAddr,
+  allocArray, allocBlob, allocTypedArray, allocTypedArrayByName, BlobCall, DataAddr, StringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
 } from "./tables";
 import { funcIndex } from "./functions";
@@ -568,9 +568,32 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       }
       return;
     }
+    if (kind === SyntaxKind.NewExpression) {
+      const call = table.firstChildren[initializer];
+      if (call !== -1 && table.kinds[call] === SyntaxKind.CallExpression) {
+        const callee = table.firstChildren[call];
+        const argument = callee === -1 ? -1 : table.nextSiblings[callee];
+        if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
+            table.kinds[argument] === SyntaxKind.NumericLiteral && table.nextSiblings[argument] === -1 &&
+            allocTypedArrayByName(name, astText(table, callee), Number(astText(table, argument)), ctx))
+          return;
+      }
+    }
     const reg = writeNameId(nameId, ctx);
     if (reg === undefined) return;
-    if (kind === SyntaxKind.BinaryExpression && astArgvIndex(table, table.firstChildren[initializer]) !== undefined)
+    let nativeConditionalString = false;
+    if (kind === SyntaxKind.ConditionalExpression) {
+      const condition = table.firstChildren[initializer];
+      const whenTrue = table.nextSiblings[condition];
+      const whenFalse = table.nextSiblings[whenTrue];
+      const isNativeString = (value: number): boolean =>
+        astArgvIndex(table, value) !== undefined || table.kinds[value] === SyntaxKind.StringLiteral ||
+        table.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
+      nativeConditionalString = whenTrue !== -1 && whenFalse !== -1 &&
+        isNativeString(whenTrue) && isNativeString(whenFalse);
+    }
+    if (nativeConditionalString || kind === SyntaxKind.BinaryExpression &&
+        astArgvIndex(table, table.firstChildren[initializer]) !== undefined)
       ctx.runtimeStringVars[nameId] = 1;
     Expr(reg, table, ctx, initializer);
     return;

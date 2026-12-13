@@ -103,6 +103,16 @@ export function allocTypedArray(name: string, newExpr: ts.NewExpression, ctx: Co
 
   const count = numericLiteral(newExpr.arguments?.[0]);
   if (count === undefined) return false;
+  return allocTypedArrayByName(name, (callee as ts.Identifier).text, count, ctx);
+}
+
+// Native SoA parser counterpart to allocTypedArray. Keeping the allocator
+// shared avoids differences in buffer metadata between the bootstrap and
+// native parser paths.
+export function allocTypedArrayByName(name: string, typeName: string, count: number, ctx: CompilerContext): boolean {
+  const spec = TYPED_ARRAYS[typeName];
+  if (!spec || !Number.isSafeInteger(count) || count < 0 || count * spec.size > 0x7ffff000)
+    return false;
 
   const reg = writeNameId(writeIntern(name, ctx), ctx);
   if (reg === undefined) return false;

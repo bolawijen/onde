@@ -111,6 +111,11 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
       return true;
     }
     const id = readIntern(text, ctx);
+    const byteBuffer = getBuffer(text, ctx);
+    if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
+      writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
+      return true;
+    }
     if (id !== -1 && ctx.runtimeStringVars[id]) {
       const reg = readNameArg(text, ctx);
       if (reg === undefined) return false;

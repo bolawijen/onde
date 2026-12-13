@@ -45,28 +45,25 @@ if (process.env.NODE_ENV !== "test")
 
 // ─── Data ────────────────────────────────────────────────────────────────
 Exit(context);
-const dataVaddr = 0x400000 + ELF_CODE_OFFSET + context.instructs.length;
-const internPoolLength = context.internPool.length;
-
 // ELF32-sized header fields and absolute imm32 data relocations must never
 // silently wrap. Reject the image before opening/truncating the output file.
-if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + internPoolLength) ||
-    ELF_CODE_OFFSET + context.instructs.length + internPoolLength > 0xffffffff ||
-    dataVaddr + internPoolLength > 0x1_0000_0000)
+if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + context.internPool.length) ||
+    ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0xffffffff ||
+    0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0x1_0000_0000)
   throw new RangeError("compiled image exceeds the ELF/imm32 address range");
-validatePatches(context, dataVaddr);
+validatePatches(context, 0x400000 + ELF_CODE_OFFSET + context.instructs.length);
 
 let fd = 0;
 for (fd = 0; fd < context.patchOffsets.length; fd++) {
-  context.instructs.buffer[context.patchOffsets[fd]]     = (dataVaddr + context.patchIndexes[fd]) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 1] = ((dataVaddr + context.patchIndexes[fd]) >> 8) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 2] = ((dataVaddr + context.patchIndexes[fd]) >> 16) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 3] = ((dataVaddr + context.patchIndexes[fd]) >> 24) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd]]     = (0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 1] = ((0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) >> 8) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 2] = ((0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) >> 16) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 3] = ((0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) >> 24) & 0xff;
 }
 
 // ─── ELF ─────────────────────────────────────────────────────────────────
 fd = openSync(out, "w");
-writeHeader(fd, ELF_CODE_OFFSET + context.instructs.length + internPoolLength)
+writeHeader(fd, ELF_CODE_OFFSET + context.instructs.length + context.internPool.length)
 
 writeSync(fd, context.instructs.buffer.subarray(0, context.instructs.length));
 writeSync(fd, context.internPool.buffer.subarray(0, context.internPool.length));

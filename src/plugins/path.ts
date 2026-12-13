@@ -1,6 +1,6 @@
 import { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { ARG_ARGV_INDEX, readArgCount, readArgKind, readArgValue } from "../codegen/args";
+import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, readArgCount, readArgKind, readArgValue } from "../codegen/args";
 import { BunArg } from "../codegen/calls";
 import { AddImm, Cmp, JccFalse, Jmp, LoadByte, movImm, MovReg, StoreByte, patchJump } from "../codegen/control-flow";
 import { CmpOp } from "../codegen/ops";
@@ -14,13 +14,17 @@ const R10 = 10;
 const R11 = 11;
 
 export function basename(args: number, ctx: CompilerContext) {
-  if (readArgCount(args, ctx) !== 1 || readArgKind(args, 0, ctx) !== ARG_ARGV_INDEX)
-    throw new TypeError("path.basename currently accepts one Bun.argv[n] string");
-  const index = readArgValue(args, 0, ctx);
-  if (index === undefined || index < 2) throw new TypeError("path.basename requires a literal Bun.argv index");
+  if (readArgCount(args, ctx) !== 1)
+    throw new TypeError("path.basename accepts one runtime string");
+  const kind = readArgKind(args, 0, ctx);
+  const value = readArgValue(args, 0, ctx);
+  if (value === undefined || kind === ARG_ARGV_INDEX && value < 2 ||
+      kind !== ARG_ARGV_INDEX && kind !== ARG_CSTRING_REGISTER)
+    throw new TypeError("path.basename requires a Bun.argv string or runtime string variable");
 
-  // Keep the argv pointer in r10 and scan forward to NUL.
-  BunArg(R10, index, ctx);
+  // Keep the input C-string pointer in r10 and scan forward to NUL.
+  if (kind === ARG_ARGV_INDEX) BunArg(R10, value, ctx);
+  else MovReg(R10, value, ctx);
   Cmp({ reg: R10 }, { imm: 0 }, ctx);
   const missing = JccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   MovReg(R8, R10, ctx);

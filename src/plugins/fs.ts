@@ -1,6 +1,6 @@
 import { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../codegen/syscall";
+import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { utf8ByteLength } from "../name";
 import { PatchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
@@ -127,6 +127,34 @@ export function closeSync(args: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0); // mov rax, SYS_close
   resolveFd(args, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);                // syscall
+}
+
+// Read up to the capacity of a Uint8Array allocated by the compiler. The
+// syscall result (bytes read, zero at EOF, or -errno) remains in rax so a
+// variable declaration can capture it in the usual way.
+export function readSync(args: number, ctx: CompilerContext): number {
+  if (readArgCount(args, ctx) !== 2)
+    throw new TypeError("readSync accepts exactly an fd and a Uint8Array buffer");
+  if (!validFd(args, 0, ctx))
+    throw new TypeError("readSync fd must be a numeric literal or supported fd variable");
+  if (readArgKind(args, 1, ctx) !== ARG_BYTE_BUFFER)
+    throw new TypeError("readSync buffer must be a Uint8Array with a known capacity");
+
+  const bufferId = readArgValue(args, 1, ctx)!;
+  const length = ctx.bufferLengths[bufferId];
+  const bufferReg = readNameId(bufferId, ctx);
+  if (ctx.bufferSizes[bufferId] !== 1 || !Number.isSafeInteger(length) || length <= 0 ||
+      length > 0x7ffff000 || bufferReg === undefined)
+    throw new TypeError("readSync buffer must be a non-empty Uint8Array with known capacity");
+
+  ctx.instructs.push(0xb8, SYS_READ, 0, 0, 0); // mov eax, SYS_read
+  resolveFd(args, 0, ctx);
+  MovReg(6, bufferReg, ctx); // mov rsi, buffer pointer
+  ctx.instructs.push(
+    0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff,
+    0x0f, 0x05,
+  );
+  return REG_RAX;
 }
 
 export function chmodSync(args: number, ctx: CompilerContext): void {
@@ -259,6 +287,6 @@ export function writevSync(args: number, ctx: CompilerContext): void {
 plugin({
   name: "fs",
   setup(build) {
-    build.module("fs", "object", { openSync, closeSync, chmodSync, writeSync, writevSync });
+    build.module("fs", "object", { openSync, closeSync, readSync, chmodSync, writeSync, writevSync });
   },
 });
