@@ -795,3 +795,9 @@ export function parse(source: Bytes): AstTable {
 
   return finalizeAstTable(ast);
 }
+
+// Read directly from an existing file or mmap buffer without copying its
+// bytes into another growable allocation.
+export function parseBuffer(buffer: Uint8Array, length = buffer.length): AstTable {
+  return parse(new Bytes(buffer, length));
+}

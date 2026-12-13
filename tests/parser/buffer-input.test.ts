@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../src/bytes";
 import { nodeLength } from "../../src/parser/ast";
-import { parse } from "../../src/parser/parse";
+import { parse, parseBuffer } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
 
 function utf8(text: string): Uint8Array {
@@ -28,8 +28,25 @@ test("native parser reports truncation at the logical end, ignoring backing byte
   expect(() => parse(truncated)).toThrow(SyntaxError);
 });
 
+test("parseBuffer wraps raw input without copying or reading unused capacity", () => {
+  const source = "let value = 42;";
+  const buffer = new Uint8Array(64).fill(0xff);
+  buffer.set(utf8(source));
+  const ast = parseBuffer(buffer, source.length);
+
+  expect(ast.source.buffer).toBe(buffer);
+  expect(nodeLength(ast, 0)).toBe(source.length);
+});
+
+test("parseBuffer rejects invalid logical lengths", () => {
+  const buffer = new Uint8Array(4);
+
+  expect(() => parseBuffer(buffer, -1)).toThrow(RangeError);
+  expect(() => parseBuffer(buffer, 5)).toThrow(RangeError);
+});
+
 test("native parser handles empty and exact-capacity wrapped buffers", () => {
-  const empty = parse(new Bytes(new Uint8Array(0), 0));
+  const empty = parseBuffer(new Uint8Array(0), 0);
   const text = "value;";
   const exact = parse(new Bytes(utf8(text)));
 
