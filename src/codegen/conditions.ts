@@ -4,13 +4,69 @@ import { AstTable } from "../parser/ast";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
 import { readNameId } from "../name";
-import { Operand, cmpJccFalse, Cmp, JccFalse, Jmp, movImm, patchJump } from "./control-flow";
+import { Operand, cmpJccFalse, AddImm, Cmp, JccFalse, Jmp, LoadByte, MovReg, movImm, patchJump } from "./control-flow";
 import { CmpOp, cmpOpOf, swapCmp } from "./ops";
 import { StringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset } from "./tables";
 
 type Exprter = (dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
 const R_R10 = 10;
 const R_R11 = 11;
+const R_RAX = 0;
+
+function nativeNodeEnv(table: AstTable, index: number): boolean {
+  if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[index];
+  const property = table.nextSiblings[receiver];
+  if (property === -1 || readUtf8(table.source, table.starts[property], table.lengths[property]) !== "NODE_ENV" ||
+      table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression) return false;
+  const root = table.firstChildren[receiver];
+  const member = table.nextSiblings[root];
+  return root !== -1 && member !== -1 && table.kinds[root] === SyntaxKind.Identifier &&
+    table.kinds[member] === SyntaxKind.Identifier &&
+    readUtf8(table.source, table.starts[root], table.lengths[root]) === "process" &&
+    readUtf8(table.source, table.starts[member], table.lengths[member]) === "env";
+}
+
+// Compare process.env.NODE_ENV with a literal at native process entry. Linux
+// places envp after argv and its null terminator on the initial stack.
+function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContext): boolean {
+  if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return false;
+  const raw = readUtf8(table.source, table.starts[literal], table.lengths[literal]);
+  if (raw.length < 2 || raw[0] !== "'" && raw[0] !== '"' || raw[raw.length - 1] !== raw[0]) return false;
+  const expected = "NODE_ENV=" + raw.slice(1, -1);
+  for (let i = 0; i < expected.length; i++) if (expected.charCodeAt(i) > 0x7f) return false;
+
+  // r10 = envp; r11 = current env string; r9 = string scan pointer.
+  ctx.instructs.push(
+    0x4c, 0x8b, 0x14, 0x24,             // mov r10, [rsp] (argc)
+    0x49, 0xc1, 0xe2, 0x03,             // shl r10, 3
+    0x4e, 0x8d, 0x54, 0x14, 0x10,       // lea r10, [rsp + r10 + 16] (envp)
+  );
+  const scan = ctx.instructs.length;
+  ctx.instructs.push(0x4d, 0x8b, 0x1a); // mov r11, [r10]
+  Cmp({ reg: R_R11 }, { imm: 0 }, ctx);
+  const noMoreEntries = JccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  MovReg(9, R_R11, ctx);
+
+  const mismatch: number[] = [];
+  for (let i = 0; i <= expected.length; i++) {
+    LoadByte(R_R11, 9, i, ctx);
+    Cmp({ reg: R_R11 }, { imm: i === expected.length ? 0 : expected.charCodeAt(i) }, ctx);
+    mismatch.push(JccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+  }
+  movImm(R_RAX, 1, ctx);
+  const found = Jmp(ctx);
+  const nextEntry = ctx.instructs.length;
+  for (const jump of mismatch) patchJump(jump, nextEntry, ctx);
+  AddImm(10, 8, ctx);
+  patchJump(Jmp(ctx), scan, ctx);
+
+  const notFound = ctx.instructs.length;
+  patchJump(noMoreEntries, notFound, ctx);
+  movImm(R_RAX, 0, ctx);
+  patchJump(found, ctx.instructs.length, ctx);
+  return true;
+}
 
 export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Operand | undefined {
   if (expr.kind === SyntaxKind.NumericLiteral)
@@ -33,6 +89,17 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
         readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]) === "!") {
       const condition = resolveCondition(table, ctx, Expr, table.firstChildren[index]);
       return condition ? { ...condition, jcc: condition.jcc ^ 1 } : undefined;
+    }
+    if (kind === SyntaxKind.BinaryExpression) {
+      const left = table.firstChildren[index];
+      const right = table.nextSiblings[left];
+      const operator = readUtf8(table.source, table.operatorStarts[index], table.operatorLengths[index]);
+      const comparison = operator === "==" || operator === "===" ? CmpOp.Eq :
+        operator === "!=" || operator === "!==" ? CmpOp.Ne : undefined;
+      if (comparison !== undefined &&
+          (nativeNodeEnv(table, left) && emitNodeEnvEquals(table, right, ctx) ||
+           nativeNodeEnv(table, right) && emitNodeEnvEquals(table, left, ctx)))
+        return { left: { reg: R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
     }
     // console.debug({kind:syntaxKindName(kind)})
     if (kind !== SyntaxKind.BinaryExpression) {

@@ -242,6 +242,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     // for (x of [..]) / for (x of "abc") — unrolled at compile time
     case SyntaxKind.ForOfStatement: {
+      if ((node as AstTable).source) {
+        const table = node as AstTable;
+        ctx.warnings.push(`native ForOfStatement at byte ${table.starts[index]} is not lowered`);
+        return;
+      }
       const fo = node as ts.ForOfStatement;
       const name = loopVarName(fo.initializer);
       const values = name !== undefined ? resolveValues(fo.expression, ctx) : undefined;
@@ -262,6 +267,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     // for (x in {..}) / for (x in [..]) — keys unrolled at compile time
     case SyntaxKind.ForInStatement: {
+      if ((node as AstTable).source) {
+        const table = node as AstTable;
+        ctx.warnings.push(`native ForInStatement at byte ${table.starts[index]} is not lowered`);
+        return;
+      }
       const fi = node as ts.ForInStatement;
       const name = loopVarName(fi.initializer);
       const keys = name !== undefined ? resolveKeys(fi.expression) : undefined;
