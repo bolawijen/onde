@@ -44,19 +44,59 @@ function nativeThrowMessage(table: AstTable, index: number): string | undefined 
     if (call === -1 || table.kinds[call] !== SyntaxKind.CallExpression) return undefined;
     const callee = table.firstChildren[call];
     if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
-    const start = table.starts[callee], length = nodeLength(table, callee);
-    let name = "";
-    for (let i = start; i < start + length; i++) name += String.fromCharCode(table.source.getUint8(i));
+    const name = readUtf8(table.source, table.starts[callee], nodeLength(table, callee));
     if (name !== "Error" && name !== "TypeError" && name !== "RangeError") return undefined;
     value = table.nextSiblings[callee];
     if (value === -1 || table.nextSiblings[value] !== -1) return undefined;
   }
   if (table.kinds[value] !== SyntaxKind.StringLiteral) return undefined;
-  let text = "";
-  for (let i = table.starts[value]; i < table.starts[value] + nodeLength(table, value); i++)
-    text += String.fromCharCode(table.source.getUint8(i));
-  return text.slice(1, -1).replace(/\\([\\'"nrt0])/g,
-    (_, char: string) => ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char);
+  const text = readUtf8(table.source, table.starts[value], nodeLength(table, value));
+  return decodeStringLiteral(text);
+}
+
+function decodeStringLiteral(text: string): string | undefined {
+  if (text.length < 2 || text[0] !== text[text.length - 1] ||
+      text[0] !== "'" && text[0] !== '"') return undefined;
+  let result = "";
+  for (let i = 1; i < text.length - 1; i++) {
+    const char = text[i];
+    if (char !== "\\") { result += char; continue; }
+    if (++i >= text.length - 1) return undefined;
+    const escaped = text[i];
+    if (escaped === "\n") continue;
+    if (escaped === "\r") { if (text[i + 1] === "\n") i++; continue; }
+    const simple: Record<string, string> = {
+      "\\": "\\", "'": "'", '"': '"', b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", 0: "\0",
+    };
+    if ((escaped === "0" || escaped === "8" || escaped === "9") && /\d/.test(text[i + 1] ?? ""))
+      return undefined;
+    if (simple[escaped] !== undefined) { result += simple[escaped]; continue; }
+    if (escaped === "x") {
+      const hex = text.slice(i + 1, i + 3);
+      if (!/^[\da-fA-F]{2}$/.test(hex)) return undefined;
+      result += String.fromCharCode(parseInt(hex, 16));
+      i += 2;
+      continue;
+    }
+    if (escaped === "u") {
+      if (text[i + 1] === "{") {
+        const close = text.indexOf("}", i + 2);
+        const hex = close < 0 ? "" : text.slice(i + 2, close);
+        const point = /^[\da-fA-F]{1,6}$/.test(hex) ? parseInt(hex, 16) : -1;
+        if (point < 0 || point > 0x10ffff) return undefined;
+        result += String.fromCodePoint(point);
+        i = close;
+        continue;
+      }
+      const hex = text.slice(i + 1, i + 5);
+      if (!/^[\da-fA-F]{4}$/.test(hex)) return undefined;
+      result += String.fromCharCode(parseInt(hex, 16));
+      i += 4;
+      continue;
+    }
+    result += escaped;
+  }
+  return result;
 }
 
 function emitNativeThrow(message: string, ctx: CompilerContext): void {

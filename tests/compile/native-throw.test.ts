@@ -48,3 +48,23 @@ test("native throw handles an empty message at the output boundary", () => {
   expect(result.data).toContain("\n");
   expect(result.codeLength).toBeGreaterThan(0);
 });
+
+test("native throw decodes hexadecimal, Unicode, and identity escapes", () => {
+  const result = emittedText('throw new Error("\\x41\\u0042\\u{1F600}\\q");');
+
+  expect(result.warnings).toEqual([]);
+  expect(result.data).toContain("AB😀q\n");
+});
+
+test("native throw rejects malformed hexadecimal and Unicode escapes", () => {
+  for (const source of [
+    'throw new Error("\\x4");',
+    'throw new Error("\\u12ZZ");',
+    'throw new Error("\\u{110000}");',
+    'throw new Error("\\01");',
+  ]) {
+    const result = emittedText(source);
+
+    expect(result.warnings.some((warning) => warning.includes("ThrowStatement"))).toBe(true);
+  }
+});
