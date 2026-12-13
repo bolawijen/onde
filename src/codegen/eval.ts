@@ -184,6 +184,10 @@ function ExprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.Identifier: {
       const name = table ? astText(table, index) : (expr as ts.Identifier).text;
+      if (name === "undefined") {
+        movImm(dest, 0, ctx);
+        return true;
+      }
       const reg = readNameId(readIntern(name, ctx), ctx);
       if (reg === undefined) return false;
       if (reg !== dest) MovReg(dest, reg, ctx);

@@ -21,8 +21,9 @@ const context = codegen.createContext()
 context.modules = loadModules()
 try {
   const sourcePath = inline ? "inline.ts" : Bun.argv[2];
-  if (inline && typeof Bun.argv[3] !== "string")
-    throw new TypeError("onde -e requires source text");
+  if (inline)
+    if (Bun.argv[3] === undefined)
+      throw new TypeError("onde -e requires source text");
   const sourceText = inline ? Bun.argv[3] : await Bun.file(sourcePath).text();
   const selfhost = isSelfhostBuildInvocation(Bun.argv);
   if (selfhost) context.deferPluginErrors = true;
