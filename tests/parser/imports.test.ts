@@ -49,3 +49,28 @@ test("links import bindings to their module string", () => {
   expect(children.filter((id) => ast.kinds[id] === SyntaxKind.ImportSpecifier).map(text)).toEqual(["openSync", "closeSync"]);
   expect(text(children.find((id) => ast.kinds[id] === SyntaxKind.StringLiteral)!)).toBe('"fs"');
 });
+
+test("accepts aliases, spacing, and a trailing comma in named imports", () => {
+  const ast = parse('import { openSync as open, closeSync, } from "fs";');
+  const bindings = Array.from({ length: ast.nodeCount }, (_, id) => id)
+    .filter((id) => ast.kinds[id] === SyntaxKind.ImportSpecifier);
+
+  expect(bindings.map((id) => nodeLength(ast, id))).toEqual([16, 9]);
+  expect(ast.kinds[ast.nodeCount - 1]).toBe(SyntaxKind.StringLiteral);
+});
+
+test("rejects empty and incomplete named imports", () => {
+  for (const source of [
+    'import {} from "fs";',
+    'import { openSync as } from "fs";',
+    'import { openSync',
+  ]) expect(() => parse(source)).toThrow(SyntaxError);
+});
+
+test("rejects imports without a module string", () => {
+  for (const source of [
+    'import { openSync } from;',
+    'import path from 42;',
+    'import * as path from',
+  ]) expect(() => parse(source)).toThrow(SyntaxError);
+});

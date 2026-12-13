@@ -551,6 +551,8 @@ export function parse(source: Bytes): AstTable {
 
       if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
         token++;
+        if (tokens.kinds[token] === SyntaxKind.CloseBraceToken)
+          throw new SyntaxError(`expected imported name at byte ${tokens.starts[token]}`);
         while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
           if (!isIdentifierName(tokens.kinds[token]))
             throw new SyntaxError(`expected imported name at byte ${tokens.starts[token]}`);
