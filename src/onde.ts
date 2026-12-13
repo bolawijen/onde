@@ -1,5 +1,5 @@
 import path from "path";
-import { parseCompilerSource, isSelfhostBuildInvocation } from "./parser/typescript";
+import { parseCompilerSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import "./plugins/index";
 import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
@@ -23,11 +23,12 @@ try {
   if (inline && typeof Bun.argv[3] !== "string")
     throw new TypeError("onde -e requires source text");
   const sourceText = inline ? Bun.argv[3] : await Bun.file(sourcePath).text();
-  const useNative = isSelfhostBuildInvocation(Bun.argv);
-  if (useNative) context.deferPluginErrors = true;
+  const selfhost = isSelfhostBuildInvocation(Bun.argv);
+  if (selfhost) context.deferPluginErrors = true;
+  const useNative = usesNativeParser(Bun.argv);
   const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
   codegen.generate(parsed, context);
-  if (context.deferPluginErrors) assertNoUnsupported(context);
+  if (selfhost) assertNoUnsupported(context);
 } catch (error) {
   if (process.env.NODE_ENV !== "test")
     for (const warning of context.warnings) console.warn(warning);

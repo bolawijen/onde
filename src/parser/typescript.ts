@@ -12,12 +12,23 @@ export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: strin
   return parse(fileOrSource);
 }
 
-// Compiling the compiler itself always uses Onde's parser, whether launched
-// by the Bun bootstrap or by the native executable. Other inputs use TS.
-export function isSelfhostBuildInvocation(argv: readonly string[]): boolean {
+function isCompilerSource(input: string): boolean {
+  const normalized = input.replaceAll("\\", "/");
+  return normalized === "src/onde.ts" || normalized.endsWith("/src/onde.ts");
+}
+
+// Bun's TypeScript entry point is the bootstrap path. A compiled Onde binary
+// uses the native parser for every input; the Bun bootstrap uses it only when
+// compiling Onde itself.
+export function usesNativeParser(argv: readonly string[]): boolean {
+  const launcher = (argv[1] ?? "").replaceAll("\\", "/");
   const input = argv[2] ?? "";
-  const normalizedInput = input.replaceAll("\\", "/");
-  return normalizedInput === "src/onde.ts" || normalizedInput.endsWith("/src/onde.ts");
+  const runningBunSource = launcher.endsWith(".ts");
+  return !runningBunSource || isCompilerSource(input);
+}
+
+export function isSelfhostBuildInvocation(argv: readonly string[]): boolean {
+  return isCompilerSource(argv[2] ?? "");
 }
 
 export function parseCompilerSource(

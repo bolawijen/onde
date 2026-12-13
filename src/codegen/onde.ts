@@ -1,5 +1,5 @@
 import path from "path";
-import { parseCompilerSource, isSelfhostBuildInvocation } from "../parser/typescript.ts";
+import { parseCompilerSource, isSelfhostBuildInvocation, usesNativeParser } from "../parser/typescript.ts";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import "../plugins/index";
 import zimmerframe from "../zimmerframe.ts";
@@ -20,12 +20,13 @@ const context = internals.createContext()
 context.modules = loadModules()
 try {
   const sourceText = await Bun.file(Bun.argv[2]).text();
-  const useNative = isSelfhostBuildInvocation(Bun.argv);
-  if (useNative) context.deferPluginErrors = true;
+  const selfhost = isSelfhostBuildInvocation(Bun.argv);
+  if (selfhost) context.deferPluginErrors = true;
+  const useNative = usesNativeParser(Bun.argv);
   const parsed = parseCompilerSource(path.basename(Bun.argv[2]), sourceText, useNative);
   zimmerframe(context).walk(parsed);
 
-  if (context.deferPluginErrors) assertNoUnsupported(context);
+  if (selfhost) assertNoUnsupported(context);
 } catch (error) {
   if (process.env.NODE_ENV !== "test")
     for (const warning of context.warnings) console.warn(warning);
