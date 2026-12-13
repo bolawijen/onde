@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
+function containsBytes(bytes: Uint8Array, sequence: number[]): boolean {
+  return bytes.some((_value, start) =>
+    start + sequence.length <= bytes.length && sequence.every((value, offset) => bytes[start + offset] === value),
+  );
+}
+
 function resultImmediate(source: string): number {
   const ctx = compile(source);
   expect(ctx.warnings).toEqual([]);
@@ -37,6 +43,9 @@ test("native Number.isSafeInteger checks integer variables and arithmetic", () =
 
     expect(ctx.warnings).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(6);
+    const emitted = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+    expect(containsBytes(emitted, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x1f, 0x00])).toBe(true);
+    expect(containsBytes(emitted, [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0xff])).toBe(true);
   }
 });
 
