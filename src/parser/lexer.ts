@@ -204,23 +204,23 @@ export function lex(source: Bytes): LexResult {
       recordTokenLength(push(SyntaxKind.NumericLiteral, start), start, cursor);
       continue;
     }
-    if (byte === 0x22 || byte === 0x27 || byte === 0x60) {
-      const quote = byte;
-      cursor++;
-      while (cursor < source.length) {
-        const current = source.getUint8(cursor++);
-        // Escaped quotes do not close the string; skip the escaped byte too.
-        if (current === 0x5c) { if (cursor < source.length) cursor++; continue; }
-        if (current === quote) break;
-      }
-      if (source.getUint8(cursor - 1) !== quote) throw new SyntaxError(`unterminated string at byte ${start}`);
-      const kind = quote === 0x60 ? templateKind(source, start, cursor) : SyntaxKind.StringLiteral;
-      recordTokenLength(push(kind, start), start, cursor);
-      continue;
-    }
-
     // Dispatch from the first byte; operatorToken consumes the longest match.
     switch (byte) {
+      case 0x22: case 0x27: case 0x60: {
+        const quote = byte;
+        cursor++;
+        while (cursor < source.length) {
+          const current = source.getUint8(cursor++);
+          // Escaped quotes do not close the string; skip the escaped byte too.
+          if (current === 0x5c) { if (cursor < source.length) cursor++; continue; }
+          if (current === quote) break;
+        }
+        if (source.getUint8(cursor - 1) !== quote)
+          throw new SyntaxError(`unterminated string at byte ${start}`);
+        const kind = quote === 0x60 ? templateKind(source, start, cursor) : SyntaxKind.StringLiteral;
+        recordTokenLength(push(kind, start), start, cursor);
+        continue;
+      }
       case 0x3d: case 0x21: case 0x3c: case 0x3e:
       case 0x2b: case 0x2d: case 0x2a: case 0x2f: case 0x25:
       case 0x26: case 0x7c: case 0x5e: case 0x7e: case 0x3f: {
