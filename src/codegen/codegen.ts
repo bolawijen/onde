@@ -289,13 +289,15 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       let init = -1, conditionIndex = -1, increment = -1, body = -1;
       if (native) {
         let child = table.firstChildren[index];
-        if (child !== -1 && (table.kinds[child] === SyntaxKind.VariableStatement || table.kinds[child] === SyntaxKind.ExpressionStatement)) {
-          init = child;
+        if (child !== -1) {
+          if (table.kinds[child] !== SyntaxKind.OmittedExpression) init = child;
           child = table.nextSiblings[child];
         }
-        conditionIndex = child;
+        if (child !== -1 && table.kinds[child] !== SyntaxKind.OmittedExpression) conditionIndex = child;
         increment = child === -1 ? -1 : table.nextSiblings[child];
-        body = increment === -1 ? -1 : table.nextSiblings[increment];
+        if (increment !== -1 && table.kinds[increment] === SyntaxKind.OmittedExpression) increment = -1;
+        const incrementNode = child === -1 ? -1 : table.nextSiblings[child];
+        body = incrementNode === -1 ? -1 : table.nextSiblings[incrementNode];
       }
 
       // ─── init

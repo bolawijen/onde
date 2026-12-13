@@ -138,6 +138,7 @@ export function nodeEnd(table: AstTable, node: number): number {
 
   const kind = table.kinds[node];
   const start = table.starts[node];
+  if (kind === SyntaxKind.OmittedExpression) return start;
   if (kind === SyntaxKind.SourceFile) return table.source.length;
   if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral ||
       kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||

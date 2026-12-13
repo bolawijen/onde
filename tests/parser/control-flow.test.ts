@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { nodeLength } from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 
@@ -84,3 +85,22 @@ test("accepts throw", () => {
   expect(ast.kinds.includes(SyntaxKind.ThrowStatement)).toBe(true);
 });
 
+
+test("stores omitted classic for clauses as zero-width nodes", () => {
+  const ast = parse(toBytes("for (;;) {}"));
+  const loop = ast.firstChildren[0];
+  const init = ast.firstChildren[loop];
+  const condition = ast.nextSiblings[init];
+  const increment = ast.nextSiblings[condition];
+  const body = ast.nextSiblings[increment];
+
+  expect(Array.from([init, condition, increment], (node) => ast.kinds[node])).toEqual([
+    SyntaxKind.OmittedExpression, SyntaxKind.OmittedExpression, SyntaxKind.OmittedExpression,
+  ]);
+  expect(Array.from([init, condition, increment], (node) => nodeLength(ast, node))).toEqual([0, 0, 0]);
+  expect(ast.kinds[body]).toBe(SyntaxKind.Block);
+});
+
+test("rejects malformed omitted for clauses", () => {
+  expect(() => parse(toBytes("for (; value < 2) {}"))).toThrow(SyntaxError);
+});
