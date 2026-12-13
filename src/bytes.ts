@@ -22,8 +22,18 @@ export class Bytes {
   buffer: Uint8Array;
   length = 0
 
-  constructor(initialSize: number) {
-    this.buffer = new Uint8Array(initialSize);
+  constructor(initialSize: number | Uint8Array = 0, length?: number) {
+    if (typeof initialSize === "number") {
+      if (length !== undefined) throw new TypeError("length is only valid when wrapping a Uint8Array");
+      this.buffer = new Uint8Array(initialSize);
+      return;
+    }
+
+    const used = length ?? initialSize.length;
+    if (!Number.isSafeInteger(used) || used < 0 || used > initialSize.length)
+      throw new RangeError(`wrapped byte length must be between 0 and ${initialSize.length}: ${used}`);
+    this.buffer = initialSize;
+    this.length = used;
   }
 
   private grow(required: number): void {
