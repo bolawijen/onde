@@ -12,13 +12,32 @@ type NormalizedChild = ts.Node | {
   synthetic?: boolean;
 };
 
-function nodeStart(node: ts.Node): number {
-  const api = ts as unknown as { getTokenPosOfNode?: (node: ts.Node) => number };
-  return api.getTokenPosOfNode ? api.getTokenPosOfNode(node) : node.pos;
+function sourceNodeStart(text: string, start: number, end: number): number {
+  let at = start;
+  while (at < end) {
+    const char = text[at];
+    if (char === " " || char === "\\t" || char === "\\r" || char === "\\n" || char === "\\f" || char === "\\v") {
+      at++;
+      continue;
+    }
+    if (char === "/" && text[at + 1] === "/") {
+      at += 2;
+      while (at < end && text[at] !== "\\r" && text[at] !== "\\n") at++;
+      continue;
+    }
+    if (char === "/" && text[at + 1] === "*") {
+      at += 2;
+      while (at + 1 < end && !(text[at] === "*" && text[at + 1] === "/")) at++;
+      at = Math.min(end, at + 2);
+      continue;
+    }
+    break;
+  }
+  return at;
 }
 
-function synthetic(kind: number, node: ts.Node, children: NormalizedChild[] = []): NormalizedChild {
-  return { kind, start: nodeStart(node), end: node.end, children, synthetic: true };
+function synthetic(kind: number, node: ts.Node, text: string, children: NormalizedChild[] = []): NormalizedChild {
+  return { kind, start: sourceNodeStart(text, node.pos, node.end), end: node.end, children, synthetic: true };
 }
 
 function parserKind(kind: number): number {
@@ -88,7 +107,7 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   }
   if (kind === ts.SyntaxKind.ForStatement) {
     const loop = node as ts.ForStatement;
-    const pos = nodeStart(loop);
+    const pos = sourceNodeStart(text, loop.pos, loop.end);
     const omitted = (): NormalizedChild => ({
       kind: SyntaxKind.OmittedExpression,
       start: pos,
