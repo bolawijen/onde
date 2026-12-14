@@ -90,6 +90,19 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
       ctx.funcOffsets.push(-1);
+      let returnLayout = -1;
+      const body = child;
+      const scan = (node: number): void => {
+        if (table.kinds[node] === SyntaxKind.ReturnStatement) {
+          const value = table.firstChildren[node];
+          if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression && returnLayout < 0) {
+            returnLayout = registerObjectLiteral(table, value, ctx) ?? -1;
+          }
+        }
+        for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scan(nested);
+      };
+      if (body !== -1) scan(body);
+      ctx.funcReturnLayouts.push(returnLayout);
     }
     return;
   }
