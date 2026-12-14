@@ -122,3 +122,25 @@ test("native functions return conditional object literals with one shared layout
   expect(layout).toBe(ctx.funcReturnLayouts[0]);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
+
+
+test("native functions share nested layouts across conditional object returns", () => {
+  const ctx = compile("function createContext(flag) { return flag ? { position: { x: 7 } } : { position: { x: 9 } }; } let context = createContext(true); if (context.position.x == 7) { let result = 1; }");
+  const layout = objectLayoutForName("context", ctx);
+  const parentSlot = objectPropertySlot(layout, "position", ctx);
+  const childLayout = ctx.objectPropObjectIds[parentSlot];
+  const childSlot = objectPropertySlot(childLayout, "x", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(layout).toBe(ctx.funcReturnLayouts[0]);
+  expect(ctx.objectPropValueTypes[parentSlot]).toBe(PROP_OBJECT);
+  expect(childLayout).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValueTypes[childSlot]).toBe(PROP_NUMBER);
+});
+
+test("native conditional object return rejects incompatible nested layouts", () => {
+  const ctx = compile("function createContext(flag) { return flag ? { position: { x: 7 } } : { position: { y: 9 } }; }");
+
+  expect(ctx.funcReturnLayouts[0]).toBe(-1);
+  expect(ctx.warnings.length).toBeGreaterThan(0);
+});
