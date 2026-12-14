@@ -32,16 +32,20 @@ export function utf8ByteLength(text: string): number {
 //   return offset;
 // }
 
-function decodeUtf8(bytes: Bytes, start: number, length: number): string {
+function readUtf8Byte(bytes: any, index: number): number {
+  return typeof bytes.getUint8 === "function" ? readUtf8Byte(bytes, index) : bytes[index] ?? 0;
+}
+
+export function decodeUtf8(bytes: any, start: number, length: number): string {
   let text = "";
   const end = start + length;
   for (let i = start; i < end;) {
-    const a = bytes.getUint8(i++);
+    const a = readUtf8Byte(bytes, i++);
     let cp = 0;
     if (a < 0x80) cp = a;
-    else if (a < 0xe0 && i < end) cp = ((a & 0x1f) << 6) | (bytes.getUint8(i++) & 0x3f);
-    else if (a < 0xf0 && i + 1 < end) cp = ((a & 0x0f) << 12) | ((bytes.getUint8(i++) & 0x3f) << 6) | (bytes.getUint8(i++) & 0x3f);
-    else if (i + 2 < end) cp = ((a & 7) << 18) | ((bytes.getUint8(i++) & 0x3f) << 12) | ((bytes.getUint8(i++) & 0x3f) << 6) | (bytes.getUint8(i++) & 0x3f);
+    else if (a < 0xe0 && i < end) cp = ((a & 0x1f) << 6) | (readUtf8Byte(bytes, i++) & 0x3f);
+    else if (a < 0xf0 && i + 1 < end) cp = ((a & 0x0f) << 12) | ((readUtf8Byte(bytes, i++) & 0x3f) << 6) | (readUtf8Byte(bytes, i++) & 0x3f);
+    else if (i + 2 < end) cp = ((a & 7) << 18) | ((readUtf8Byte(bytes, i++) & 0x3f) << 12) | ((readUtf8Byte(bytes, i++) & 0x3f) << 6) | (readUtf8Byte(bytes, i++) & 0x3f);
     else { text += "\ufffd"; break; }
     if (cp <= 0xffff) text += String.fromCharCode(cp);
     else {
