@@ -1,4 +1,4 @@
-import { readIntern, readInternText, readUtf8, writeIntern } from "../name";
+import { readIntern, readInternText, readNameId, readUtf8, writeIntern } from "../name";
 import { visit } from "./codegen";
 import { CompilerContext } from "./context";
 import { resetTables } from "./tables";
@@ -216,8 +216,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const dependency of dependencies) visitTopLevel(dependency.ast, true);
 
   for (const id of ctx.localImportNames) {
-    if (!ctx.funcNames.includes(id)) {
-      ctx.warnings.push(`native linked import "${readInternText(id, ctx)}" is not a linked function`);
+    if (!ctx.funcNames.includes(id) && readNameId(id, ctx) === undefined) {
+      ctx.warnings.push(`native linked import "${readInternText(id, ctx)}" is not a linked function or constant`);
     }
   }
   functionBlobs(0, entry, (index, source, state) => visit(index, source, state), ctx);
