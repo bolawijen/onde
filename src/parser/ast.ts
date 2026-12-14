@@ -167,6 +167,66 @@ function childrenEnd(table: AstTable, node: number, start: number): number {
   return end;
 }
 
+function nodeOpenByte(kind: number): number {
+  if (kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.CallExpression) return 0x28;
+  if (kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression) return 0x5b;
+  if (kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.Block) return 0x7b;
+  return 0;
+}
+
+function childrenEnd(table: AstTable, node: number, start: number): number {
+  let end = start;
+  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+    end = Math.max(end, nodeEnd(table, child));
+  return end;
+}
+
+function elementAccessOpening(table: AstTable, node: number, open: number): number {
+  const base = table.firstChildren[node];
+  const index = base === -1 ? -1 : table.nextSiblings[base];
+  return base === -1 || index === -1 ? -1 :
+    findFirstByte(table.source, nodeEnd(table, base), table.starts[index], open);
+}
+
+function callExpressionOpening(table: AstTable, node: number, open: number): number {
+  const callee = table.firstChildren[node];
+  return callee === -1 ? -1 :
+    findFirstByte(table.source, nodeEnd(table, callee), table.source.length, open);
+}
+
+function nodeOpening(table: AstTable, node: number, kind: number, start: number): number {
+  const open = nodeOpenByte(kind);
+  if (!open) return -1;
+  if (kind === SyntaxKind.ElementAccessExpression) return elementAccessOpening(table, node, open);
+  if (kind === SyntaxKind.CallExpression) return callExpressionOpening(table, node, open);
+  return findFirstByte(table.source, start, table.source.length, open);
+}
+
+function nodeDelimitedEnd(table: AstTable, node: number, kind: number, start: number): number {
+  const opening = nodeOpening(table, node, kind, start);
+  if (opening === -1) return -1;
+  const matching = matchingDelimiter(table.source, opening, nodeOpenByte(kind),
+    nodeOpenByte(kind) === 0x28 ? 0x29 : nodeOpenByte(kind) === 0x5b ? 0x5d : 0x7d);
+  return matching === -1 ? -1 : matching + 1;
+}
+
+function extendStatementEnd(table: AstTable, kind: number, end: number): number {
+  if (kind === SyntaxKind.VariableStatement || kind === SyntaxKind.ExpressionStatement ||
+      kind === SyntaxKind.ThrowStatement || kind === SyntaxKind.ImportDeclaration) {
+    let at = end;
+    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
+    if (table.source.getUint8(at) === 0x3b) return at + 1;
+  }
+  if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.NonNullExpression) {
+    let at = end;
+    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
+    const byte = table.source.getUint8(at);
+    if (byte === 0x21) return at + 1;
+    if ((byte === 0x2b || byte === 0x2d) && table.source.getUint8(at + 1) === byte) return at + 2;
+  }
+  return end;
+}
+
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
   if (table.building) return table.ends[node];
@@ -182,48 +242,14 @@ export function nodeEnd(table: AstTable, node: number): number {
     return start + lexicalLength(table.source, start, kind);
 
   if (kind === SyntaxKind.ClassDeclaration) return classDeclarationEnd(table, start);
-
   if (kind === SyntaxKind.TypeAliasDeclaration) return typeAliasEnd(table, start);
-
   if (kind === SyntaxKind.ImportSpecifier) return importSpecifierEnd(table, start);
 
   const end = childrenEnd(table, node, start);
-
-  const open = kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.CallExpression ? 0x28 :
-    kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression ? 0x5b :
-    kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.Block ? 0x7b : 0;
-  const close = open === 0x28 ? 0x29 : open === 0x5b ? 0x5d : open === 0x7b ? 0x7d : 0;
-  if (table.firstChildren[node] === -1 && !open) return start + lexicalLength(table.source, start, kind);
-  if (open) {
-    let opening: number;
-    if (kind === SyntaxKind.ElementAccessExpression) {
-      const base = table.firstChildren[node];
-      const index = base === -1 ? -1 : table.nextSiblings[base];
-      opening = base === -1 || index === -1 ? -1 :
-        findFirstByte(table.source, nodeEnd(table, base), table.starts[index], open);
-    } else if (kind === SyntaxKind.CallExpression) {
-      const callee = table.firstChildren[node];
-      opening = callee === -1 ? -1 : findFirstByte(table.source, nodeEnd(table, callee), table.source.length, open);
-    } else opening = findFirstByte(table.source, start, table.source.length, open);
-    if (opening !== -1) {
-      const matching = matchingDelimiter(table.source, opening, open, close);
-      if (matching !== -1) end = matching + 1;
-    }
-  }
-  if (kind === SyntaxKind.VariableStatement || kind === SyntaxKind.ExpressionStatement ||
-      kind === SyntaxKind.ThrowStatement || kind === SyntaxKind.ImportDeclaration) {
-    let at = end;
-    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
-    if (table.source.getUint8(at) === 0x3b) end = at + 1;
-  }
-  if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.NonNullExpression) {
-    let at = end;
-    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
-    const byte = table.source.getUint8(at);
-    if (byte === 0x21) end = at + 1;
-    else if ((byte === 0x2b || byte === 0x2d) && table.source.getUint8(at + 1) === byte) end = at + 2;
-  }
-  return end;
+  if (table.firstChildren[node] === -1 && !nodeOpenByte(kind))
+    return extendStatementEnd(table, kind, start + lexicalLength(table.source, start, kind));
+  const delimited = nodeDelimitedEnd(table, node, kind, start);
+  return extendStatementEnd(table, kind, delimited === -1 ? end : delimited);
 }
 
 export function nodeLength(table: AstTable, node: number): number {
