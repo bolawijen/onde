@@ -50,7 +50,8 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
   const count = readArgCount(list, ctx);
   if (count === undefined || !Number.isSafeInteger(index) || index < 0 || index >= count)
     throw new RangeError(`argument index out of range: list=${list}, index=${index}`);
-  if (![ARG_NUMBER, ARG_STRING, ARG_REGISTER, ARG_LIST, ARG_CSTRING_REGISTER, ARG_BYTE_BUFFER, ARG_ARGV_INDEX, ARG_FLOAT_REGISTER].includes(kind))
+  if (kind !== ARG_NUMBER && kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST &&
+      kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER)
     throw new RangeError(`invalid argument kind: ${kind}`);
   if ((kind === ARG_NUMBER && typeof value !== "number") || (kind !== ARG_NUMBER && !Number.isSafeInteger(value)))
     throw new RangeError(`argument payload has an invalid numeric value: ${value}`);
