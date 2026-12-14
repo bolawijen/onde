@@ -5,7 +5,8 @@ import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { SyntaxKind } from "../parser/syntax";
-import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AstTable, nodeLength } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, nodeLength } from "../parser/ast";
 
 export type LinkedSource = {
   specifier: string;
