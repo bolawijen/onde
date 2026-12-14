@@ -155,6 +155,14 @@ test("native conditional object return shares layout with a local object branch"
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
 
+test("native direct property access lowers through a conditional parameter return", () => {
+  const ctx = compile("function choose(flag, value) { return flag ? value : value; } let point = { x: 7 }; if (choose(false, point).x == 7) { let done = 1; }");
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnParamIndices[0]).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native conditional returns preserve a parameter object layout through aliases", () => {
   const ctx = compile("function choose(flag, value) { let alias = value; return flag ? value : alias; } let point = { x: 7 }; let result = choose(true, point); if (result.x == 7) { let done = 1; }");
   const layout = objectLayoutForName("result", ctx);
