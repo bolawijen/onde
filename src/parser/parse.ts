@@ -946,6 +946,15 @@ export function parse(source: Bytes): AstTable {
       throw new SyntaxError("incomplete type annotation at byte " + tokens.starts[token]);
   };
 
+  const parseContinue = (parent: number): void => {
+    const start = tokens.starts[token++];
+    const statement = appendNode(ast, SyntaxKind.ContinueStatement, parent, start, tokenLength(tokens, tokenLengths, token - 1));
+    if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
+      setNodeLength(ast, statement, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - start);
+      token++;
+    }
+  };
+
   const parseStatement = (parent: number): void => {
     const statementStart = tokens.starts[token];
     if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
@@ -1057,6 +1066,10 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.ThrowKeyword) {
       parseThrow(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.ContinueKeyword) {
+      parseContinue(parent);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.ReturnKeyword) {
