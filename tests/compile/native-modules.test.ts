@@ -189,7 +189,7 @@ test("native linker rejects top-level statements that are not declarations", () 
     { specifier: "./side", source: "console.log(1);" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked module "./side" has unsupported top-level expression at byte 0']);
+  expect(ctx.warnings).toEqual(['linked module "./side" has unsupported top-level state at byte 0']);
   expect(ctx.instructs.length).toBe(0);
 });
 
