@@ -25,18 +25,18 @@ function nativeImport(index: number, table: AstTable): { spec: string; bindings:
   let namespace: string | undefined;
   const bindings: { imported: string; local: string }[] = [];
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
-    const text = readUtf8(table.source, table.starts[child], nodeLength(table, child));
-    if (table.kinds[child] === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
-    else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
-      if (text.startsWith("*")) {
-        const alias = text.slice(1).trim().match(/^as\s+(.+)$/);
-        if (alias) namespace = alias[1].trim();
-      } else {
-        const alias = text.indexOf(" as ");
-        const imported = (alias < 0 ? text : text.slice(0, alias)).trim();
-        const local = (alias < 0 ? text : text.slice(alias + 4)).trim();
-        bindings.push({ imported, local });
-      }
+    if (table.kinds[child] === SyntaxKind.StringLiteral) {
+      spec = readUtf8(table.source, table.starts[child], nodeLength(table, child)).slice(1, -1);
+    } else if (table.kinds[child] === SyntaxKind.NamespaceImport) {
+      const local = table.firstChildren[child];
+      if (local !== -1) namespace = readUtf8(table.source, table.starts[local], nodeLength(table, local));
+    } else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
+      const importedNode = table.firstChildren[child];
+      if (importedNode === -1) continue;
+      const localNode = table.nextSiblings[importedNode];
+      const imported = readUtf8(table.source, table.starts[importedNode], nodeLength(table, importedNode));
+      const local = localNode === -1 ? imported : readUtf8(table.source, table.starts[localNode], nodeLength(table, localNode));
+      bindings.push({ imported, local });
     }
   }
   return { spec, bindings, namespace };
@@ -289,10 +289,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const table = node as AstTable;
       const isNative = table.source !== undefined;
       const native = isNative ? nativeImport(index, table) : undefined;
-      // The native AST stores source spans rather than TypeScript's importClause.
-      // Erase explicit type-only imports before plugin or module resolution.
-      if (imp.importClause?.isTypeOnly ||
-          (isNative && readUtf8(table.source, table.starts[index], nodeLength(table, index)).startsWith("import type "))) return;
+      // Type-only imports are erased by the parser and never reach native codegen.
+      if (imp.importClause?.isTypeOnly) return;
       const spec = native?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
 
       // These imports are compile-time dependencies of the self-hosting
