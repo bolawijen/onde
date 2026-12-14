@@ -38,11 +38,11 @@ test("TypeScript frontend tables preserve imports and link exported functions", 
 test("TypeScript frontend ignores default export assignments while linking named exports", () => {
   const entry = typeScriptAstTable(parseTypeScriptSource(
     "entry.ts",
-    'import { value } from "./dep";\\nlet result = value();',
+    'import { value } from "./dep";\nlet result = value();',
   ) as import("typescript").SourceFile);
   const dependency = typeScriptAstTable(parseTypeScriptSource(
     "dep.ts",
-    "export function value() { return 1; }\\nexport default value;",
+    "export function value() { return 1; }\nexport default value;",
   ) as import("typescript").SourceFile);
   const ctx = generateModules(entry, [{ specifier: "./dep", ast: dependency }], createContext());
 
