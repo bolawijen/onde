@@ -11,52 +11,58 @@ import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow
 
 type LiteralProperty = { name: string; type: number; value: any };
 
+function literalProperty(table: AstTable, property: number): LiteralProperty | undefined {
+  const item: any = {};
+  item.name = table.firstChildren[property];
+  if (item.name < 0 || table.kinds[item.name] !== SyntaxKind.Identifier) return undefined;
+  item.value = table.nextSiblings[item.name];
+  if (item.value < 0) return undefined;
+  item.nameText = readUtf8(table.source, table.starts[item.name], nodeLength(table, item.name));
+  item.kind = table.kinds[item.value];
+
+  if (item.kind === SyntaxKind.NumericLiteral) {
+    item.number = Number(readUtf8(table.source, table.starts[item.value], nodeLength(table, item.value)));
+    if (Number.isNaN(item.number)) return undefined;
+    return { name: item.nameText, type: PROP_NUMBER, value: item.number };
+  }
+  if (item.kind === SyntaxKind.PrefixUnaryExpression) {
+    item.operand = table.firstChildren[item.value];
+    if (item.operand < 0 || table.kinds[item.operand] !== SyntaxKind.NumericLiteral) return undefined;
+    item.number = -Number(readUtf8(table.source, table.starts[item.operand], nodeLength(table, item.operand)));
+    if (!Number.isSafeInteger(item.number)) return undefined;
+    return { name: item.nameText, type: PROP_NUMBER, value: item.number };
+  }
+  if (item.kind === SyntaxKind.NullKeyword)
+    return { name: item.nameText, type: PROP_UNKNOWN, value: 0 };
+  if (item.kind === SyntaxKind.StringLiteral)
+    return { name: item.nameText, type: PROP_STRING, value: readUtf8(table.source, table.starts[item.value], nodeLength(table, item.value)).slice(1, -1) };
+  if (item.kind === SyntaxKind.TrueKeyword)
+    return { name: item.nameText, type: PROP_BOOLEAN, value: 1 };
+  if (item.kind === SyntaxKind.FalseKeyword)
+    return { name: item.nameText, type: PROP_BOOLEAN, value: 0 };
+  if (item.kind === SyntaxKind.ArrayLiteralExpression)
+    return { name: item.nameText, type: PROP_OBJECT, value: { arrayNode: item.value } };
+  if (item.kind === SyntaxKind.ObjectLiteralExpression) {
+    if (!literalProperties(table, item.value)) return undefined;
+    return { name: item.nameText, type: PROP_OBJECT, value: { node: item.value } };
+  }
+  if (item.kind === SyntaxKind.NewExpression) {
+    item.capacity = byteInstanceCapacity(table, item.value);
+    if (item.capacity === undefined) return undefined;
+    return { name: item.nameText, type: PROP_OBJECT, value: { instanceCapacity: item.capacity } };
+  }
+  return undefined;
+}
+
 function literalProperties(table: AstTable, index: number): LiteralProperty[] | undefined {
   if (table.kinds[index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
   const properties: LiteralProperty[] = [];
-
   for (let property = table.firstChildren[index]; property !== -1; property = table.nextSiblings[property]) {
     if (table.kinds[property] !== SyntaxKind.PropertyAssignment) return undefined;
-    const name = table.firstChildren[property];
-    if (name < 0 || table.kinds[name] !== SyntaxKind.Identifier) return undefined;
-    const value = table.nextSiblings[name];
-    if (value < 0) return undefined;
-
-    const nameText = readUtf8(table.source, table.starts[name], nodeLength(table, name));
-    const kind = table.kinds[value];
-    if (kind === SyntaxKind.NumericLiteral) {
-      const number = Number(readUtf8(table.source, table.starts[value], nodeLength(table, value)));
-      if (Number.isNaN(number)) return undefined;
-      properties.push({ name: nameText, type: PROP_NUMBER, value: number });
-    } else if (kind === SyntaxKind.PrefixUnaryExpression) {
-      const operand = table.firstChildren[value];
-      if (operand < 0 || table.kinds[operand] !== SyntaxKind.NumericLiteral) return undefined;
-      const number = -Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)));
-      if (!Number.isSafeInteger(number)) return undefined;
-      properties.push({ name: nameText, type: PROP_NUMBER, value: number });
-    } else if (kind === SyntaxKind.NullKeyword) {
-      properties.push({ name: nameText, type: PROP_UNKNOWN, value: 0 });
-    } else if (kind === SyntaxKind.StringLiteral) {
-      const str = readUtf8(table.source, table.starts[value], nodeLength(table, value)).slice(1, -1);
-      properties.push({ name: nameText, type: PROP_STRING, value: str });
-    } else if (kind === SyntaxKind.TrueKeyword) {
-      properties.push({ name: nameText, type: PROP_BOOLEAN, value: 1 });
-    } else if (kind === SyntaxKind.FalseKeyword) {
-      properties.push({ name: nameText, type: PROP_BOOLEAN, value: 0 });
-    } else if (kind === SyntaxKind.ArrayLiteralExpression) {
-      properties.push({ name: nameText, type: PROP_OBJECT, value: { arrayNode: value } });
-    } else if (kind === SyntaxKind.ObjectLiteralExpression) {
-      if (!literalProperties(table, value)) return undefined;
-      properties.push({ name: nameText, type: PROP_OBJECT, value: { node: value } });
-    } else if (kind === SyntaxKind.NewExpression) {
-      const capacity = byteInstanceCapacity(table, value);
-      if (capacity === undefined) return undefined;
-      properties.push({ name: nameText, type: PROP_OBJECT, value: { instanceCapacity: capacity } });
-    } else {
-      return undefined;
-    }
+    const parsed = literalProperty(table, property);
+    if (!parsed) return undefined;
+    properties.push(parsed);
   }
-
   return properties;
 }
 
