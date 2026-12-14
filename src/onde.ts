@@ -1,6 +1,6 @@
 import path from "path";
 import { parseCompilerSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
-import { openSync, closeSync, chmodSync, writeSync, existsSync } from "fs";
+import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
 import type { AstTable } from "./parser/ast";
 import "./plugins/index";
 import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
@@ -15,7 +15,7 @@ function resolveSelfhostModule(importerId, specifier) {
 }
 
 function readSelfhostModule(sourceId) {
-  return Bun.file(sourceId).text();
+  return readFileSync(sourceId, "utf8");
 }
 
 function parseSelfhostModule(sourceId, source) {
