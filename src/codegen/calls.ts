@@ -9,11 +9,12 @@ import {
 } from "./args";
 import { resolveMember } from "../plugin";
 import {
-  Operand, cmpJccFalse, addImm, addReg, call, cmp, divMod, imulImm,
+  cmpJccFalse, addImm, addReg, call, cmp, divMod, imulImm,
   imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
   loadElemIndexed, movImm, movReg, neg, popReg, pushReg,
   storeElem, storeElemImm, storeElemIndexed, subImm, subReg, patchJump,
 } from "./control-flow";
+import type { Operand } from "./control-flow";
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, allocObject, allocTypedArray, blobCall, dataAddr, stringAddr,
