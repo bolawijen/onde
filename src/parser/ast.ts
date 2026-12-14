@@ -3,53 +3,6 @@ import { SyntaxKind } from "./syntax";
 
 // AST node kinds. Node IDs are row indexes shared by every column; relations
 // are integer indexes rather than per-node objects.
-export const NodeKind = {
-  SourceFile: SyntaxKind.SourceFile,
-  VariableStatement: SyntaxKind.VariableStatement,
-  VariableDeclaration: SyntaxKind.VariableDeclaration,
-  FunctionDeclaration: SyntaxKind.FunctionDeclaration,
-  ArrayLiteralExpression: SyntaxKind.ArrayLiteralExpression,
-  ObjectLiteralExpression: SyntaxKind.ObjectLiteralExpression,
-  PropertyAssignment: SyntaxKind.PropertyAssignment,
-  ShorthandPropertyAssignment: SyntaxKind.ShorthandPropertyAssignment,
-  Identifier: SyntaxKind.Identifier,
-  NumericLiteral: SyntaxKind.NumericLiteral,
-  StringLiteral: SyntaxKind.StringLiteral,
-  NoSubstitutionTemplateLiteral: SyntaxKind.NoSubstitutionTemplateLiteral,
-  TemplateExpression: SyntaxKind.TemplateExpression,
-  TemplateSpan: SyntaxKind.TemplateSpan,
-  TemplateHead: SyntaxKind.TemplateHead,
-  TemplateMiddle: SyntaxKind.TemplateMiddle,
-  TemplateTail: SyntaxKind.TemplateTail,
-  NonNullExpression: SyntaxKind.NonNullExpression,
-  FalseKeyword: SyntaxKind.FalseKeyword,
-  NullKeyword: SyntaxKind.NullKeyword,
-  TrueKeyword: SyntaxKind.TrueKeyword,
-  BinaryExpression: SyntaxKind.BinaryExpression,
-  IfStatement: SyntaxKind.IfStatement,
-  ExpressionStatement: SyntaxKind.ExpressionStatement,
-  ImportDeclaration: SyntaxKind.ImportDeclaration,
-  ImportBinding: SyntaxKind.ImportSpecifier,
-  NamespaceImport: SyntaxKind.NamespaceImport,
-  PropertyAccessExpression: SyntaxKind.PropertyAccessExpression,
-  ElementAccessExpression: SyntaxKind.ElementAccessExpression,
-  CallExpression: SyntaxKind.CallExpression,
-  AssignmentExpression: SyntaxKind.BinaryExpression,
-  EmptyStatement: SyntaxKind.EmptyStatement,
-  ForStatement: SyntaxKind.ForStatement,
-  Block: SyntaxKind.Block,
-  PostfixUnaryExpression: SyntaxKind.PostfixUnaryExpression,
-  TryStatement: SyntaxKind.TryStatement,
-  CatchClause: SyntaxKind.CatchClause,
-  AwaitExpression: SyntaxKind.AwaitExpression,
-  TypeOfExpression: SyntaxKind.TypeOfExpression,
-  PrefixUnaryExpression: SyntaxKind.PrefixUnaryExpression,
-  ForOfStatement: SyntaxKind.ForOfStatement,
-  ConditionalExpression: SyntaxKind.ConditionalExpression,
-  NewExpression: SyntaxKind.NewExpression,
-  ThrowStatement: SyntaxKind.ThrowStatement,
-  ParenthesizedExpression: SyntaxKind.ParenthesizedExpression,
-} as const;
 
 export enum AstColumn {
   source = 0,
@@ -59,6 +12,11 @@ export enum AstColumn {
   starts = 7,
 }
 
+export const AST_FLAG_EXPORTED = 1;
+export const AST_FLAG_CONST = 2;
+export const AST_FLAG_LET = 4;
+export const AST_FLAG_VAR = 8;
+
 export type AstTable = {
   source: Bytes;
   nodeCount: number;
@@ -66,10 +24,12 @@ export type AstTable = {
   firstChildren: Int32Array;
   nextSiblings: Int32Array;
   starts: Uint32Array;
+  flags: Uint8Array;
+  tails: Int32Array;
+  owners: Int32Array;
+  ends: Uint32Array;
+  building: boolean;
 }
-
-type Builder = { tails: Int32Array; owners: Int32Array; ends: Uint32Array };
-const builders = new WeakMap<AstTable, Builder>();
 
 function grow<T extends Uint8Array | Uint16Array | Int32Array | Uint32Array>(column: T, capacity: number): T {
   if (column.length >= capacity) return column;
@@ -85,10 +45,10 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.firstChildren = grow(table.firstChildren, capacity);
   table.nextSiblings = grow(table.nextSiblings, capacity);
   table.starts = grow(table.starts, capacity);
-  const builder = builders.get(table)!;
-  builder.tails = grow(builder.tails, capacity);
-  builder.owners = grow(builder.owners, capacity);
-  builder.ends = grow(builder.ends, capacity);
+  table.flags = grow(table.flags, capacity);
+  table.tails = grow(table.tails, capacity);
+  table.owners = grow(table.owners, capacity);
+  table.ends = grow(table.ends, capacity);
 }
 
 export function createAstTable(source: Bytes): AstTable {
@@ -99,13 +59,17 @@ export function createAstTable(source: Bytes): AstTable {
     firstChildren: new Int32Array(16).fill(-1),
     nextSiblings: new Int32Array(16).fill(-1),
     starts: new Uint32Array(16),
-  };
-  builders.set(table, {
+    flags: new Uint8Array(16),
     tails: new Int32Array(16).fill(-1),
     owners: new Int32Array(16).fill(-1),
     ends: new Uint32Array(16),
-  });
+    building: true,
+  };
   return table;
+}
+
+export function addAstFlags(table: AstTable, node: number, flags: number): void {
+  table.flags[node] |= flags;
 }
 
 export function appendNode(table: AstTable, kind: number, parent: number, start: number, length: number): number {
@@ -115,15 +79,150 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.firstChildren[id] = -1;
   table.nextSiblings[id] = -1;
   table.starts[id] = start;
-  builders.get(table)!.ends[id] = start + length;
+  table.flags[id] = 0;
+  table.ends[id] = start + length;
   if (parent >= 0) attachChild(table, parent, id);
   return id;
 }
 
+function classDeclarationEnd(table: AstTable, start: number): number {
+  let depth = 0;
+  let quote = 0;
+  let opened = false;
+  for (let at = start; at < table.source.length; at++) {
+    if (quote !== 0) {
+      if (table.source.getUint8(at) === 0x5c) at++;
+      else if (table.source.getUint8(at) === quote) quote = 0;
+      continue;
+    }
+    if (table.source.getUint8(at) === 0x22 || table.source.getUint8(at) === 0x27 ||
+        table.source.getUint8(at) === 0x60) {
+      quote = table.source.getUint8(at);
+      continue;
+    }
+    if (table.source.getUint8(at) === 0x7b) { depth++; opened = true; }
+    else if (table.source.getUint8(at) === 0x7d && opened && --depth === 0) return at + 1;
+  }
+  return table.source.length;
+}
+
+type TypeAliasScanState = {
+  angle: number;
+  square: number;
+  brace: number;
+  paren: number;
+  quote: number;
+};
+
+function scanTypeAliasByte(table: AstTable, at: number, state: TypeAliasScanState): number {
+  const byte = table.source.getUint8(at);
+  if (state.quote !== 0) {
+    if (byte === 0x5c) return 2;
+    if (byte === state.quote) state.quote = 0;
+    return 0;
+  }
+  if (byte === 0x22 || byte === 0x27 || byte === 0x60) { state.quote = byte; return 0; }
+  if (byte === 0x3b && state.angle === 0 && state.square === 0 &&
+      state.brace === 0 && state.paren === 0) return 1;
+  if (byte === 0x3c) state.angle++;
+  else if (byte === 0x3e && state.angle > 0) state.angle--;
+  else if (byte === 0x5b) state.square++;
+  else if (byte === 0x5d && state.square > 0) state.square--;
+  else if (byte === 0x7b) state.brace++;
+  else if (byte === 0x7d && state.brace > 0) state.brace--;
+  else if (byte === 0x28) state.paren++;
+  else if (byte === 0x29 && state.paren > 0) state.paren--;
+  return 0;
+}
+
+function typeAliasEnd(table: AstTable, start: number): number {
+  const state: TypeAliasScanState = { angle: 0, square: 0, brace: 0, paren: 0, quote: 0 };
+  for (let at = start; at < table.source.length; at++) {
+    const step = scanTypeAliasByte(table, at, state);
+    if (step === 1) return at + 1;
+    if (step === 2) at++;
+  }
+  return table.source.length;
+}
+
+function importSpecifierEnd(table: AstTable, start: number): number {
+  let at = start;
+  while (at < table.source.length) {
+    const byte = table.source.getUint8(at);
+    if (byte === 0x2c || byte === 0x7d || byte === 0x22 || byte === 0x27) break;
+    if (byte === 0x20 && at + 6 <= table.source.length &&
+        table.source.getUint8(at + 1) === 0x66 &&
+        table.source.getUint8(at + 2) === 0x72 && table.source.getUint8(at + 3) === 0x6f &&
+        table.source.getUint8(at + 4) === 0x6d && isSpace(table.source.getUint8(at + 5))) break;
+    at++;
+  }
+  while (at > start && isSpace(table.source.getUint8(at - 1))) at--;
+  return at;
+}
+
+function childrenEnd(table: AstTable, node: number, start: number): number {
+  let end = start;
+  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+    end = Math.max(end, nodeEnd(table, child));
+  return end;
+}
+
+function nodeOpenByte(kind: number): number {
+  if (kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.CallExpression) return 0x28;
+  if (kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression) return 0x5b;
+  if (kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.Block) return 0x7b;
+  return 0;
+}
+
+function elementAccessOpening(table: AstTable, node: number, open: number): number {
+  const base = table.firstChildren[node];
+  const index = base === -1 ? -1 : table.nextSiblings[base];
+  return base === -1 || index === -1 ? -1 :
+    findFirstByte(table.source, nodeEnd(table, base), table.starts[index], open);
+}
+
+function callExpressionOpening(table: AstTable, node: number, open: number): number {
+  const callee = table.firstChildren[node];
+  return callee === -1 ? -1 :
+    findFirstByte(table.source, nodeEnd(table, callee), table.source.length, open);
+}
+
+function nodeOpening(table: AstTable, node: number, kind: number, start: number): number {
+  const open = nodeOpenByte(kind);
+  if (!open) return -1;
+  if (kind === SyntaxKind.ElementAccessExpression) return elementAccessOpening(table, node, open);
+  if (kind === SyntaxKind.CallExpression) return callExpressionOpening(table, node, open);
+  return findFirstByte(table.source, start, table.source.length, open);
+}
+
+function nodeDelimitedEnd(table: AstTable, node: number, kind: number, start: number): number {
+  const opening = nodeOpening(table, node, kind, start);
+  if (opening === -1) return -1;
+  const matching = matchingDelimiter(table.source, opening, nodeOpenByte(kind),
+    nodeOpenByte(kind) === 0x28 ? 0x29 : nodeOpenByte(kind) === 0x5b ? 0x5d : 0x7d);
+  return matching === -1 ? -1 : matching + 1;
+}
+
+function extendStatementEnd(table: AstTable, kind: number, end: number): number {
+  if (kind === SyntaxKind.VariableStatement || kind === SyntaxKind.ExpressionStatement ||
+      kind === SyntaxKind.ThrowStatement || kind === SyntaxKind.ImportDeclaration) {
+    let at = end;
+    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
+    if (table.source.getUint8(at) === 0x3b) return at + 1;
+  }
+  if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.NonNullExpression) {
+    let at = end;
+    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
+    const byte = table.source.getUint8(at);
+    if (byte === 0x21) return at + 1;
+    if ((byte === 0x2b || byte === 0x2d) && table.source.getUint8(at + 1) === byte) return at + 2;
+  }
+  return end;
+}
+
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
-  const builder = builders.get(table);
-  if (builder) return builder.ends[node];
+  if (table.building) return table.ends[node];
 
   const kind = table.kinds[node];
   const start = table.starts[node];
@@ -135,63 +234,15 @@ export function nodeEnd(table: AstTable, node: number): number {
       (kind >= SyntaxKind.CaseKeyword && kind <= SyntaxKind.OfKeyword))
     return start + lexicalLength(table.source, start, kind);
 
-  if (kind === SyntaxKind.ImportSpecifier) {
-    let at = start;
-    while (at < table.source.length) {
-      const byte = table.source.getUint8(at);
-      if (byte === 0x2c || byte === 0x7d || byte === 0x22 || byte === 0x27) break;
-      if (byte === 0x20 && at + 6 <= table.source.length &&
-          table.source.getUint8(at + 1) === 0x66 &&
-          table.source.getUint8(at + 2) === 0x72 && table.source.getUint8(at + 3) === 0x6f &&
-          table.source.getUint8(at + 4) === 0x6d && isSpace(table.source.getUint8(at + 5))) break;
-      at++;
-    }
-    while (at > start && isSpace(table.source.getUint8(at - 1))) at--;
-    return at;
-  }
+  if (kind === SyntaxKind.ClassDeclaration) return classDeclarationEnd(table, start);
+  if (kind === SyntaxKind.TypeAliasDeclaration) return typeAliasEnd(table, start);
+  if (kind === SyntaxKind.ImportSpecifier) return importSpecifierEnd(table, start);
 
-  let end = start;
-  let hasChildren = false;
-  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
-    hasChildren = true;
-    end = Math.max(end, nodeEnd(table, child));
-  }
-
-  const open = kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.CallExpression ? 0x28 :
-    kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression ? 0x5b :
-    kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.Block ? 0x7b : 0;
-  const close = open === 0x28 ? 0x29 : open === 0x5b ? 0x5d : open === 0x7b ? 0x7d : 0;
-  if (!hasChildren && !open) return start + lexicalLength(table.source, start, kind);
-  if (open) {
-    let opening: number;
-    if (kind === SyntaxKind.ElementAccessExpression) {
-      const base = table.firstChildren[node];
-      const index = base === -1 ? -1 : table.nextSiblings[base];
-      opening = base === -1 || index === -1 ? -1 :
-        findFirstByte(table.source, nodeEnd(table, base), table.starts[index], open);
-    } else if (kind === SyntaxKind.CallExpression) {
-      const callee = table.firstChildren[node];
-      opening = callee === -1 ? -1 : findFirstByte(table.source, nodeEnd(table, callee), table.source.length, open);
-    } else opening = findFirstByte(table.source, start, table.source.length, open);
-    if (opening !== -1) {
-      const matching = matchingDelimiter(table.source, opening, open, close);
-      if (matching !== -1) end = matching + 1;
-    }
-  }
-  if (kind === SyntaxKind.VariableStatement || kind === SyntaxKind.ExpressionStatement ||
-      kind === SyntaxKind.ThrowStatement || kind === SyntaxKind.ImportDeclaration) {
-    let at = end;
-    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
-    if (table.source.getUint8(at) === 0x3b) end = at + 1;
-  }
-  if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.NonNullExpression) {
-    let at = end;
-    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
-    const byte = table.source.getUint8(at);
-    if (byte === 0x21) end = at + 1;
-    else if ((byte === 0x2b || byte === 0x2d) && table.source.getUint8(at + 1) === byte) end = at + 2;
-  }
-  return end;
+  const end = childrenEnd(table, node, start);
+  if (table.firstChildren[node] === -1 && !nodeOpenByte(kind))
+    return extendStatementEnd(table, kind, start + lexicalLength(table.source, start, kind));
+  const delimited = nodeDelimitedEnd(table, node, kind, start);
+  return extendStatementEnd(table, kind, delimited === -1 ? end : delimited);
 }
 
 export function nodeLength(table: AstTable, node: number): number {
@@ -199,9 +250,8 @@ export function nodeLength(table: AstTable, node: number): number {
 }
 
 export function setNodeLength(table: AstTable, node: number, length: number): void {
-  const builder = builders.get(table);
-  if (!builder) throw new Error("cannot modify a finalized AST");
-  builder.ends[node] = table.starts[node] + length;
+  if (!table.building) throw new Error("cannot modify a finalized AST");
+  table.ends[node] = table.starts[node] + length;
 }
 
 /** Derive operator text from the gap between the syntax node's operands. */
@@ -227,6 +277,12 @@ export function operatorText(table: AstTable, node: number): string {
     to = table.starts[table.nextSiblings[first]];
   } else return "";
   return tokenBetween(table.source, from, to);
+}
+
+function tokenText(source: Bytes, start: number, end: number): string {
+  let text = "";
+  for (let i = start; i < end; i++) text += String.fromCharCode(source.getUint8(i));
+  return text;
 }
 
 function tokenBetween(source: Bytes, from: number, to: number): string {
@@ -255,9 +311,7 @@ function tokenBetween(source: Bytes, from: number, to: number): string {
   } else {
     while (at < to && isOperatorByte(source.getUint8(at))) at++;
   }
-  let text = "";
-  for (let i = start; i < at; i++) text += String.fromCharCode(source.getUint8(i));
-  return text;
+  return tokenText(source, start, at);
 }
 
 function isWordByte(byte: number): boolean {
@@ -340,19 +394,17 @@ function lexicalLength(source: Bytes, start: number, kind: number): number {
 }
 
 export function attachChild(table: AstTable, parent: number, child: number): void {
-  const builder = builders.get(table);
-  if (!builder) throw new Error("cannot modify a finalized AST");
-  if (builder.owners[child] === parent) return;
-  builder.owners[child] = parent;
-  const last = builder.tails[parent];
+  if (!table.building) throw new Error("cannot modify a finalized AST");
+  if (table.owners[child] === parent) return;
+  table.owners[child] = parent;
+  const last = table.tails[parent];
   if (last === -1) table.firstChildren[parent] = child;
   else table.nextSiblings[last] = child;
-  builder.tails[parent] = child;
+  table.tails[parent] = child;
 }
 
 export function lastChild(table: AstTable, parent: number): number {
-  const builder = builders.get(table);
-  if (builder) return builder.tails[parent];
+  if (table.building) return table.tails[parent];
   let child = table.firstChildren[parent];
   if (child === -1) return -1;
   while (table.nextSiblings[child] !== -1) child = table.nextSiblings[child];
@@ -366,6 +418,10 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.firstChildren = table.firstChildren.slice(0, table.nodeCount);
   table.nextSiblings = table.nextSiblings.slice(0, table.nodeCount);
   table.starts = table.starts.slice(0, table.nodeCount);
-  builders.delete(table);
+  table.flags = table.flags.slice(0, table.nodeCount);
+  table.tails = table.tails.slice(0, table.nodeCount);
+  table.owners = table.owners.slice(0, table.nodeCount);
+  table.ends = table.ends.slice(0, table.nodeCount);
+  table.building = false;
   return table;
 }

@@ -1,4 +1,4 @@
-import { CompilerContext } from "./codegen/context";
+import type { CompilerContext } from "./codegen/context";
 import { Bytes } from "./bytes";
 
 
@@ -32,16 +32,19 @@ export function utf8ByteLength(text: string): number {
 //   return offset;
 // }
 
-function decodeUtf8(bytes: Bytes, start: number, length: number): string {
+function readUtf8Byte(bytes: any, index: number): number {
+  return typeof bytes.getUint8 === "function" ? bytes.getUint8(index) : bytes[index] ?? 0;
+}
+
+export function decodeUtf8(bytes: any, start: number, length: number): string {
   let text = "";
-  const end = start + length;
-  for (let i = start; i < end;) {
-    const a = bytes.getUint8(i++);
-    let cp: number;
+  for (let i = start; i < start + length;) {
+    const a = readUtf8Byte(bytes, i++);
+    let cp = 0;
     if (a < 0x80) cp = a;
-    else if (a < 0xe0 && i < end) cp = ((a & 0x1f) << 6) | (bytes.getUint8(i++) & 0x3f);
-    else if (a < 0xf0 && i + 1 < end) cp = ((a & 0x0f) << 12) | ((bytes.getUint8(i++) & 0x3f) << 6) | (bytes.getUint8(i++) & 0x3f);
-    else if (i + 2 < end) cp = ((a & 7) << 18) | ((bytes.getUint8(i++) & 0x3f) << 12) | ((bytes.getUint8(i++) & 0x3f) << 6) | (bytes.getUint8(i++) & 0x3f);
+    else if (a < 0xe0 && i < start + length) cp = ((a & 0x1f) << 6) | (readUtf8Byte(bytes, i++) & 0x3f);
+    else if (a < 0xf0 && i + 1 < start + length) cp = ((a & 0x0f) << 12) | ((readUtf8Byte(bytes, i++) & 0x3f) << 6) | (readUtf8Byte(bytes, i++) & 0x3f);
+    else if (i + 2 < start + length) cp = ((a & 7) << 18) | ((readUtf8Byte(bytes, i++) & 0x3f) << 12) | ((readUtf8Byte(bytes, i++) & 0x3f) << 6) | (readUtf8Byte(bytes, i++) & 0x3f);
     else { text += "\ufffd"; break; }
     if (cp <= 0xffff) text += String.fromCharCode(cp);
     else {
@@ -113,8 +116,23 @@ export function readInternText(id: number, ctx: CompilerContext): string | undef
 }
 
 
-const VAR_REGS = [12, 13, 14, 15];
-export const ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
+export const NAME_VAR_COUNT = 6;
+
+export function nameVarRegister(index: number): number {
+  switch (index) {
+    case 0: return 12;
+    case 1: return 13;
+    case 2: return 14;
+    case 3: return 15;
+    case 4: return 3;
+    case 5: return 5;
+    default: throw new RangeError("variable register index out of range");
+  }
+}
+
+export function isNameVarRegister(reg: number): boolean {
+  return reg === 12 || reg === 13 || reg === 14 || reg === 15 || reg === 3 || reg === 5;
+}
 
 export function writeName(name: string, ctx: CompilerContext): number | undefined {
   const id = writeIntern(name, ctx)
@@ -125,35 +143,41 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
   if (ctx.localNames) {
     let i = ctx.localNames.indexOf(id);
     if (i === -1) {
-      if (ctx.localNames.length >= VAR_REGS.length) {
+      if (ctx.localNames.length >= NAME_VAR_COUNT) {
         const name = readInternText(id, ctx) ?? String(id);
-        throw new RangeError(`cannot allocate variable \"${name}\": only four variable registers (r12-r15) are supported`);
+        throw new RangeError(`cannot allocate local variable \"${name}\": six registers exhausted; locals=[${ctx.localNames.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
       }
       i = ctx.localNames.length;
       ctx.localNames.push(id);
     }
-    return 12 + i;
+    return nameVarRegister(i);
   }
 
   let i = ctx.vars.indexOf(id);
   if (i === -1) {
-    if (ctx.vars.length >= VAR_REGS.length) {
+    if (ctx.vars.length >= NAME_VAR_COUNT) {
       const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate variable \"${name}\": only four variable registers (r12-r15) are supported`);
+      throw new RangeError(`cannot allocate global variable \"${name}\": six registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
     }
     i = ctx.vars.length;
     ctx.vars.push(id);
     ctx.identifiers.push(id);
   }
-  return 12 + i;
+  return nameVarRegister(i);
 }
 
 export function readNameId(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
     const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return 12 + i;
+    if (i !== -1) return nameVarRegister(i);
   }
   const i = ctx.vars.indexOf(id);
-  return i !== -1 ? 12 + i : undefined;
+  return i !== -1 ? nameVarRegister(i) : undefined;
+}
+
+
+export function readNumericConstant(id: number, ctx: CompilerContext): number | undefined {
+  const index = ctx.constantIds.indexOf(id);
+  return index < 0 ? undefined : ctx.constantValues[index];
 }

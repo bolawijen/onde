@@ -1,11 +1,11 @@
 import type * as ts from "typescript";
-import { SyntaxKind } from "../codegen/parser/syntax";
-import { CompilerContext } from "../codegen/context";
+import { SyntaxKind } from "../parser/syntax";
+import type { CompilerContext } from "../codegen/context";
 import { ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
-import { cmpJccFalse, cvtsi2sd, jmp, maxSd, emitMovFloatImm, emitMovQRegFromXmm, emitMovQXmmFromReg, emitUcomisd, patchJump } from "../codegen/control-flow";
-import { CmpOp } from "../codegen/ops";
+import { cmpJccFalse, cvtsi2sd, jmp, maxSd, movFloatImm, movQRegFromXmm, movQXmmFromReg, ucomisd, patchJump } from "../codegen/control-flow";
 import { plugin } from "../plugin";
-import { emitFloatValue } from "../codegen/arith";
+import { floatValue } from "../codegen/arith";
+import { isNameVarRegister } from "../name";
 
 const REG_RAX = 0;
 const REG_R10 = 10;
@@ -25,7 +25,7 @@ function loadNumber(list: number, index: number, xmm: number, ctx: CompilerConte
 
   const reg = kind === ARG_REGISTER || kind === ARG_FLOAT_REGISTER
     ? readArgValue(list, index, ctx) : undefined;
-  if (reg === undefined || reg < 12 || reg > 15)
+  if (reg === undefined || !isNameVarRegister(reg))
     throw new TypeError(`Math.max argument ${index} must be a number or numeric variable`);
   if (kind === ARG_FLOAT_REGISTER) movQXmmFromReg(xmm, reg, ctx);
   else cvtsi2sd(xmm, reg, ctx);

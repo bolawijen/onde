@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
-import { CompilerContext } from "./context";
+import { identifierText } from "../parser/identifier";
+import type { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { isModule } from "../plugin";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
@@ -11,16 +11,16 @@ import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./fun
 import { resetTables } from "./tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
-  evalCall, resolveCondition,
+  evalCall, resolveConditionAst as resolveCondition,
 } from "./eval";
-import { bindIteration, IterationValue, loopVarName, resolveKeys, resolveValues } from "./iteration";
-import { switchStatement } from "./switch";
+import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
+import type { IterationValue } from "./iteration";
+import { switchStatement, switchStatementTable } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
-import { AstTable, nodeLength } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
+import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
-
-type UpstreamNode = ts.Node & { kinds?: number[] };
 
 function nativeImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[]; namespace?: string } {
   let spec = "";
@@ -116,45 +116,60 @@ function emitNativeThrow(message: string, ctx: CompilerContext): void {
   exitProcess(ctx, 1);
 }
 
-function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
-  const declaration = table.firstChildren[index];
-  if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
-  const variable = table.firstChildren[declaration];
-  const nameNode = variable === -1 ? -1 : table.firstChildren[variable];
-  const iterable = table.nextSiblings[declaration];
-  const body = iterable === -1 ? -1 : table.nextSiblings[iterable];
-  if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier || iterable === -1 || body === -1)
-    return undefined;
-
+function nativeForOfName(table: AstTable, nameNode: number): string {
   let name = "";
   for (let i = table.starts[nameNode]; i < table.starts[nameNode] + nodeLength(table, nameNode); i++)
     name += String.fromCharCode(table.source.getUint8(i));
+  return name;
+}
 
-  if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
-    return { name, body, values: [...value].map((str) => ({ str })) };
-  }
-  if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
-
+function nativeForOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContext): IterationValue[] | undefined {
   const values: IterationValue[] = [];
   for (let element = table.firstChildren[iterable]; element !== -1; element = table.nextSiblings[element]) {
-    const kind = table.kinds[element];
-    if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    if (table.kinds[element] === SyntaxKind.StringLiteral || table.kinds[element] === SyntaxKind.NoSubstitutionTemplateLiteral) {
       values.push({ str: readUtf8(table.source, table.starts[element], nodeLength(table, element)).slice(1, -1) });
-    } else if (kind === SyntaxKind.NumericLiteral) {
+    } else if (table.kinds[element] === SyntaxKind.NumericLiteral) {
       const value = Number(readUtf8(table.source, table.starts[element], nodeLength(table, element)));
       if (!Number.isFinite(value)) return undefined;
       values.push({ imm: value });
-    } else if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) {
-      values.push({ imm: kind === SyntaxKind.TrueKeyword ? 1 : 0 });
-    } else if (kind === SyntaxKind.Identifier) {
+    } else if (table.kinds[element] === SyntaxKind.TrueKeyword || table.kinds[element] === SyntaxKind.FalseKeyword) {
+      values.push({ imm: table.kinds[element] === SyntaxKind.TrueKeyword ? 1 : 0 });
+    } else if (table.kinds[element] === SyntaxKind.Identifier) {
       const id = readIntern(readUtf8(table.source, table.starts[element], nodeLength(table, element)), ctx);
       const reg = readNameId(id, ctx);
       if (reg === undefined) return undefined;
       values.push({ reg });
     } else return undefined;
   }
-  return { name, body, values };
+  return values;
+}
+
+function nativeForOfStringValues(table: AstTable, iterable: number): IterationValue[] {
+  const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
+  return [...value].map((str) => ({ str }));
+}
+
+function nativeForOfArrayResult(
+  table: AstTable, nameNode: number, iterable: number, ctx: CompilerContext,
+): { name: string; values: IterationValue[]; body: number } | undefined {
+  const values = nativeForOfArrayValues(table, iterable, ctx);
+  return values === undefined ? undefined : {
+    name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values,
+  };
+}
+
+function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
+  const declaration = table.firstChildren[index];
+  if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
+  const nameNode = table.firstChildren[table.firstChildren[declaration]];
+  const iterable = table.nextSiblings[declaration];
+  if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier || iterable === -1 ||
+      table.nextSiblings[iterable] === -1) return undefined;
+
+  if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral)
+    return { name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values: nativeForOfStringValues(table, iterable) };
+  if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
+  return nativeForOfArrayResult(table, nameNode, iterable, ctx);
 }
 
 
@@ -181,16 +196,15 @@ function children(index: number, nodes: readonly (ts.Node | number)[] | ts.Block
     nodes = (nodes as ts.Block).statements;
   }
   for (let stmt of nodes) {
-    let kind
+    let kind: number;
     if (typeof stmt === "number") {
       kind = source.kinds[stmt];
-      index = stmt
-      stmt = source
+      index = stmt;
+      stmt = source;
     } else {
-      const indexedStmt = stmt as UpstreamNode;
-      indexedStmt.kinds ??= [indexedStmt.kind];
-      indexedStmt.kinds[index] ??= indexedStmt.kind;
-      kind = indexedStmt.kinds[index]
+      // Keep TypeScript nodes ordinary. A synthetic kinds array makes visit()
+      // classify them as AstTable and read missing SoA columns from the node.
+      kind = stmt.kind;
     }
 
     if (kind !== SyntaxKind.FunctionDeclaration) visit(index, stmt, ctx);
@@ -538,8 +552,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         cmp(cond.left, cond.right, ctx);
         const skip = jccFalse(cond.jcc, ctx);
         const body = table.nextSiblings[conditionIndex];
+        const elseBody = body === -1 ? -1 : table.nextSiblings[body];
         if (body !== -1) visit(body, table, ctx);
-        patchJump(skip, ctx.instructs.length, ctx);
+        if (elseBody !== -1) {
+          const done = jmp(ctx);
+          patchJump(skip, ctx.instructs.length, ctx);
+          visit(elseBody, table, ctx);
+          patchJump(done, ctx.instructs.length, ctx);
+        } else {
+          patchJump(skip, ctx.instructs.length, ctx);
+        }
         return;
       }
 
@@ -567,7 +589,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     }
 
     case SyntaxKind.SwitchStatement:
-      switchStatement(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
+      if ((node as AstTable).source) {
+        switchStatementTable(index, node as AstTable, (child, childTable, childCtx) => visit(child, childTable, childCtx), ctx);
+      } else {
+        switchStatement(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
+      }
       return;
 
     case SyntaxKind.ExpressionStatement: {

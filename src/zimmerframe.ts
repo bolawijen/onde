@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "./parser/syntax";
-import { CompilerContext } from "./codegen/context";
+import type { CompilerContext } from "./codegen/context";
 import { readIntern, writeIntern } from "./name";
 import { isModule } from "./plugin";
 import { cmp, jccFalse, jmp, patchJump } from "./codegen/control-flow";
@@ -14,7 +14,8 @@ import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./codege
 import { nativeCall } from "./codegen/calls";
 import { emitSwitch } from "./codegen/switch";
 import { notLowered, warnUnsupported } from "./diagnostic";
-import { AstTable, nodeLength } from "./parser/ast";
+import { nodeLength } from "./parser/ast";
+import type { AstTable } from "./parser/ast";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 

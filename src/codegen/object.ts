@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
-import { CompilerContext } from "./context";
+import { identifierText } from "../parser/identifier";
+import type { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { readNameId } from "../name";
 import { loadElem, movReg, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
@@ -80,9 +80,9 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
 
 export function initializeObject(
   base: number, layout: number, assignments: ts.PropertyAssignment[], ctx: CompilerContext,
-  expr: expr, typeofExpression: ValueType, depth = 0,
+  expr: expr, typeofExpression: ValueType,
 ): boolean {
-  if (depth > MAX_NESTING_DEPTH)
+  if (ctx.objectDepth > MAX_NESTING_DEPTH)
     throw new RangeError(`object literal nesting exceeds maximum depth ${MAX_NESTING_DEPTH}`);
   for (let i = 0; i < assignments.length; i++) {
     const value = assignments[i].initializer;
@@ -111,7 +111,13 @@ export function initializeObject(
       popReg(base, ctx);
       storeElem(base, offset, childBase, 8, ctx);
       pushReg(base, ctx);
-      const ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression, depth + 1);
+      ctx.objectDepth++;
+      let ok = false;
+      try {
+        ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression);
+      } finally {
+        ctx.objectDepth--;
+      }
       popReg(base, ctx);
       if (!ok) return false;
     } else if (expr(RAX, value, ctx)) {

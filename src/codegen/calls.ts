@@ -1,41 +1,41 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
-import { CompilerContext, namespaceFunction } from "./context";
-import { readIntern, writeIntern } from "../name";
+import { identifierText } from "../parser/identifier";
+import type { CompilerContext } from "./context";
+import { namespaceFunction } from "./context";
+import { readIntern, readNumericConstant, writeIntern } from "../name";
 import {
   ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
 } from "./args";
 import { resolveMember } from "../plugin";
 import {
-  Operand, cmpJccFalse, addImm, addReg, call, cmp, divMod, imulImm,
+  cmpJccFalse, addImm, addReg, call, cmp, divMod, imulImm,
   imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
-  loadElemIndexed, movImm, movReg, neg, popReg, pushReg,
+  loadElemIndexed, movImm, movFloatImm, movReg, neg, popReg, pushReg,
   storeElem, storeElemImm, storeElemIndexed, subImm, subReg, patchJump,
 } from "./control-flow";
+import type { Operand } from "./control-flow";
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
-  allocArray, allocBlob, allocObject, allocTypedArray, blobCall, dataAddr, stringAddr,
+  allocArray, allocBlob, allocObject, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned,
   bufferSize, numericLiteral, objectPropertyOffset,
 } from "./tables";
-import { ARG_REGS, funcIndex, readNameArg, recordCall } from "./functions";
+import { allocTypedArray } from "./bytes";
+import { ARG_REG_COUNT, argRegister, funcIndex, readNameArg, recordCall } from "./functions";
 import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
-import { AstTable, nodeLength, operatorText } from "../parser/ast";
-import { readUtf8 } from "../name";
+import type { AstTable } from "../parser/ast";
+import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 
-const R_RAX = 0;
-const R_R10 = 10;
-const R_R11 = 11;
-
-function astText(table: AstTable, index: number): string {
-  return readUtf8(table.source, table.starts[index], nodeLength(table, index));
-}
+const CALL_CALL_R_RAX = 0;
+const CALL_R_R10 = 10;
+const CALL_R_R11 = 11;
 
 function nativeFunctionExists(table: AstTable, name: string): boolean {
   for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
@@ -47,44 +47,32 @@ function nativeFunctionExists(table: AstTable, name: string): boolean {
 }
 
 export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
-  switch (table.kinds[index]) {
-    case SyntaxKind.ParenthesizedExpression:
-      return nativeTypeof(table, table.firstChildren[index], ctx);
-    case SyntaxKind.StringLiteral:
-    case SyntaxKind.NoSubstitutionTemplateLiteral:
-    case SyntaxKind.TemplateExpression:
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return nativeTypeof(table, table.firstChildren[index], ctx);
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression) return "string";
+  if (kind === SyntaxKind.NumericLiteral) return "number";
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
+  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression) return "object";
+  if (kind === SyntaxKind.CallExpression) return "number";
+  if (kind === SyntaxKind.PrefixUnaryExpression)
+    return operatorText(table, index) === "!" ? "boolean" : "number";
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    if (name === "undefined") return "undefined";
+    if (name === "NaN" || name === "Infinity") return "number";
+    if (name === "console" || name === "process" || name === "Bun") return "object";
+    if (nativeFunctionExists(table, name) || funcIndex(name, ctx) !== -1) return "function";
+    const id = readIntern(name, ctx);
+    if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
       return "string";
-    case SyntaxKind.NumericLiteral:
-      return "number";
-    case SyntaxKind.TrueKeyword:
-    case SyntaxKind.FalseKeyword:
-      return "boolean";
-    case SyntaxKind.NullKeyword:
-    case SyntaxKind.ArrayLiteralExpression:
-    case SyntaxKind.ObjectLiteralExpression:
+    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
-    case SyntaxKind.CallExpression:
-      return "number";
-    case SyntaxKind.PrefixUnaryExpression:
-      return operatorText(table, index) === "!"
-        ? "boolean" : "number";
-    case SyntaxKind.Identifier: {
-      const name = astText(table, index);
-      if (name === "undefined") return "undefined";
-      if (name === "NaN" || name === "Infinity") return "number";
-      if (name === "console" || name === "process" || name === "Bun") return "object";
-      if (nativeFunctionExists(table, name) || funcIndex(name, ctx) !== -1) return "function";
-      const id = readIntern(name, ctx);
-      if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
-        return "string";
-      if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
-        return "object";
-      if (readNameId(id, ctx) !== undefined) return "number";
-      return undefined;
-    }
-    default:
-      return undefined;
+    if (readNameId(id, ctx) !== undefined) return "number";
   }
+  return undefined;
 }
 
 function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
@@ -112,6 +100,11 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
       return true;
     }
     const id = readIntern(text, ctx);
+    const constant = readNumericConstant(id, ctx);
+    if (constant !== undefined) {
+      writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
+      return true;
+    }
     const byteBuffer = getBuffer(text, ctx);
     if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
       writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
@@ -151,8 +144,9 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
     for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
     const childList = writeArgList(count, ctx);
     let i = 0;
-    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el], i++) {
+    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
       if (!writeNativeArg(childList, i, table, el, ctx)) return false;
+      i++;
     }
     writeArg(list, argIndex, ARG_LIST, childList, ctx);
     return true;
@@ -169,7 +163,10 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[callee];
     const property = table.nextSiblings[receiver];
-    if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+    if (table.kinds[receiver] !== SyntaxKind.Identifier) {
+      ctx.warnings.push(`plugin call receiver at byte ${table.starts[receiver]} is not an identifier`);
+      return false;
+    }
     name = `${astText(table, receiver)}.${astText(table, property)}`;
     const namespaceId = readIntern(name, ctx);
     member = namespaceId !== -1 && ctx.imports.includes(namespaceId)
@@ -178,17 +175,31 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   } else if (table.kinds[callee] === SyntaxKind.Identifier) {
     name = astText(table, callee);
     const id = readIntern(name, ctx);
-    if (id === -1 || !ctx.imports.includes(id)) return false;
+    if (id === -1 || !ctx.imports.includes(id)) {
+      ctx.warnings.push(`plugin function "${name}" is not registered as an import`);
+      return false;
+    }
     member = ctx.builtins[id] as ((args: number, ctx: CompilerContext) => any) | undefined;
-  } else return false;
-  if (!member) return false;
+  } else {
+    ctx.warnings.push(`plugin call callee at byte ${table.starts[callee]} (kind ${table.kinds[callee]}) is not supported`);
+    return false;
+  }
+  if (!member) {
+    ctx.warnings.push(`plugin function "${name}" has no registered emitter`);
+    return false;
+  }
 
   let count = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
   const args = writeArgList(count, ctx);
   let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg], argIndex++)
-    if (!writeNativeArg(args, argIndex, table, arg, ctx)) return false;
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
+    if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
+      ctx.warnings.push(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
+      return false;
+    }
+    argIndex++;
+  }
 
   try {
     const result = member(args, ctx);
@@ -232,185 +243,159 @@ export function nativeUserCall(
 
   let count = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
-  if (count > ARG_REGS.length) {
+  if (count > ARG_REG_COUNT) {
     ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
   let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg], argIndex++) {
-    if (!expr(ARG_REGS[argIndex], table, arg)) {
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
+    if (!expr(argRegister(argIndex), table, arg)) {
       ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
       return false;
     }
+    argIndex++;
   }
   recordCall(call(ctx), fi, ctx);
-  if (dest !== R_RAX) movReg(dest, R_RAX, ctx);
+  if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
   return true;
 }
 
-function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: CompilerContext, expr: Exprter): void {
-  switch (arg.kind) {
-    case SyntaxKind.StringLiteral:
-      writeArg(list, index, ARG_STRING, writeIntern((arg as ts.StringLiteral).text, ctx), ctx);
-      return;
-    case SyntaxKind.NumericLiteral:
-      writeArg(list, index, ARG_NUMBER, Number((arg as ts.NumericLiteral).text), ctx);
-      return;
-
-    case SyntaxKind.NoSubstitutionTemplateLiteral:
-      writeArg(list, index, ARG_STRING, writeIntern((arg as ts.NoSubstitutionTemplateLiteral).text, ctx), ctx);
-      return;
-
-    case SyntaxKind.ElementAccessExpression: {
-      const argvIndex = bunArgIndex(arg);
-      if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
-      else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
-      return;
-    }
-
-    case SyntaxKind.ArrayLiteralExpression: {
-      const elements = (arg as ts.ArrayLiteralExpression).elements;
-      const childList = writeArgList(elements.length, ctx);
-      for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
-      writeArg(list, index, ARG_LIST, childList, ctx);
-      return;
-    }
-
-    case SyntaxKind.AwaitExpression: {
-      const awaited = (arg as ts.AwaitExpression).expression;
-      if (awaited.kind === SyntaxKind.PropertyAccessExpression) {
-        const access = awaited as ts.PropertyAccessExpression;
-        if (access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "exited" && access.expression.kind === SyntaxKind.Identifier) {
-          const reg = readNameArg(identifierText(access.expression as ts.Identifier), ctx);
-          if (reg !== undefined) {
-            writeArg(list, index, ARG_REGISTER, reg, ctx);
-            return;
-          }
+function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
+  const kind = arg.kind;
+  if (kind === SyntaxKind.StringLiteral) {
+    writeArg(list, index, ARG_STRING, writeIntern((arg).text, ctx), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.NumericLiteral) {
+    writeArg(list, index, ARG_NUMBER, Number((arg).text), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    writeArg(list, index, ARG_STRING, writeIntern((arg).text, ctx), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.ElementAccessExpression) {
+    const argvIndex = bunArgIndex(arg);
+    if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
+    else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
+    return;
+  }
+  if (kind === SyntaxKind.ArrayLiteralExpression) {
+    const elements = (arg).elements;
+    const childList = writeArgList(elements.length, ctx);
+    for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
+    writeArg(list, index, ARG_LIST, childList, ctx);
+    return;
+  }
+  if (kind === SyntaxKind.AwaitExpression) {
+    const awaited = (arg).expression;
+    if (awaited.kind === SyntaxKind.PropertyAccessExpression) {
+      const access = awaited;
+      if (access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "exited" && access.expression.kind === SyntaxKind.Identifier) {
+        const reg = readNameArg(identifierText(access.expression), ctx);
+        if (reg !== undefined) {
+          writeArg(list, index, ARG_REGISTER, reg, ctx);
+          return;
         }
       }
-      warnUnsupported(arg, "awaited process exit must refer to a spawned process", ctx);
-      return;
     }
-
-    case SyntaxKind.BinaryExpression:
-    case SyntaxKind.TemplateExpression: {
-      const str = evalString(arg, ctx);
-      if (str !== null) {
-        writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
-      }
-      return;
-    }
-
-    case SyntaxKind.Identifier: {
-      const name = identifierText(arg as ts.Identifier);
-      if (name === "NaN" || name === "Infinity") {
-        writeArg(list, index, ARG_NUMBER, name === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
-        return;
-      }
-      const nameId = readIntern(name, ctx);
-      const byteBuffer = getBuffer(name, ctx);
-      if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
-        writeArg(list, index, ARG_BYTE_BUFFER, byteBuffer, ctx);
-        return;
-      }
-      if (nameId !== -1 && ctx.runtimeStringVars[nameId]) {
-        const reg = readNameArg(name, ctx);
-        if (reg !== undefined) writeArg(list, index, ARG_CSTRING_REGISTER, reg, ctx);
-        return;
-      }
-      const storedId = nameId === -1 ? undefined : readU32(ctx.stringVals, nameId);
-      if (storedId !== undefined && storedId !== 0) {
-        writeArg(list, index, ARG_STRING, storedId - 1, ctx);
-        return;
-      }
-      const reg = readNameArg(name, ctx);
-      if (reg !== undefined) writeArg(list, index, ctx.floatVars[nameId] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
-      return;
-    }
-
-    case SyntaxKind.PrefixUnaryExpression: {
-      const unary = arg as ts.PrefixUnaryExpression;
-      if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
-        writeArg(list, index, ARG_NUMBER, -Number((unary.operand as ts.NumericLiteral).text), ctx);
-      return;
-    }
-
-    case SyntaxKind.TypeOfExpression: {
-      const type = typeofExpression((arg as ts.TypeOfExpression).expression, ctx);
-      if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
-      return;
-    }
-    default:
-      warnUnsupported(arg, "call argument form is not supported", ctx);
-      return;
+    warnUnsupported(arg, "awaited process exit must refer to a spawned process", ctx);
+    return;
   }
+  if (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.TemplateExpression) {
+    const str = evalString(arg, ctx);
+    if (str !== null) writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.Identifier) {
+    const name = identifierText(arg);
+    if (name === "NaN" || name === "Infinity") {
+      writeArg(list, index, ARG_NUMBER, name === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
+      return;
+    }
+    const nameId = readIntern(name, ctx);
+    const byteBuffer = getBuffer(name, ctx);
+    if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
+      writeArg(list, index, ARG_BYTE_BUFFER, byteBuffer, ctx);
+      return;
+    }
+    if (nameId !== -1 && ctx.runtimeStringVars[nameId]) {
+      const reg = readNameArg(name, ctx);
+      if (reg !== undefined) writeArg(list, index, ARG_CSTRING_REGISTER, reg, ctx);
+      return;
+    }
+    const storedId = nameId === -1 ? undefined : readU32(ctx.stringVals, nameId);
+    if (storedId !== undefined && storedId !== 0) {
+      writeArg(list, index, ARG_STRING, storedId - 1, ctx);
+      return;
+    }
+    const reg = readNameArg(name, ctx);
+    if (reg !== undefined) writeArg(list, index, ctx.floatVars[nameId] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+    return;
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = arg;
+    if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
+      writeArg(list, index, ARG_NUMBER, -Number((unary.operand).text), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.TypeOfExpression) {
+    const type = typeofExpression((arg).expression, ctx);
+    if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
+    return;
+  }
+  warnUnsupported(arg, "call argument form is not supported", ctx);
 }
 
 // This compiler lowers a deliberately small, statically known subset. For
 // `typeof`, classify the expression forms whose runtime category is known at
 // compile time and intern the resulting JS typeof string as ordinary data.
 export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | undefined {
-  if (expr.kind === SyntaxKind.ParenthesizedExpression)
-    return typeofExpression((expr as ts.ParenthesizedExpression).expression, ctx);
-
-  switch (expr.kind) {
-    case SyntaxKind.StringLiteral:
-    case SyntaxKind.NoSubstitutionTemplateLiteral:
-    case SyntaxKind.TemplateExpression:
-      return "string";
-    case SyntaxKind.NumericLiteral:
-      return "number";
-    case SyntaxKind.TrueKeyword:
-    case SyntaxKind.FalseKeyword:
+  const kind = expr.kind;
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return typeofExpression((expr).expression, ctx);
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression) return "string";
+  if (kind === SyntaxKind.NumericLiteral) return "number";
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
+  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression) return "object";
+  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
+  if (kind === SyntaxKind.VoidExpression) return "undefined";
+  if (kind === SyntaxKind.DeleteExpression) return "boolean";
+  if (kind === SyntaxKind.BinaryExpression) {
+    const be = expr;
+    const operator = be.operatorToken.kind;
+    if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.EqualsEqualsEqualsToken ||
+        operator === SyntaxKind.ExclamationEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken ||
+        operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
+        operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken ||
+        operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
       return "boolean";
-    case SyntaxKind.NullKeyword:
-    case SyntaxKind.ArrayLiteralExpression:
-    case SyntaxKind.ObjectLiteralExpression:
-      return "object";
-    case SyntaxKind.FunctionExpression:
-    case SyntaxKind.ArrowFunction:
-      return "function";
-    case SyntaxKind.VoidExpression:
-      return "undefined";
-    case SyntaxKind.DeleteExpression:
-      return "boolean";
-    case SyntaxKind.BinaryExpression: {
-      const be = expr as ts.BinaryExpression;
-      const operator = be.operatorToken.kind;
-      if ([
-        SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken,
-        SyntaxKind.ExclamationEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken,
-        SyntaxKind.LessThanToken, SyntaxKind.LessThanEqualsToken,
-        SyntaxKind.GreaterThanToken, SyntaxKind.GreaterThanEqualsToken,
-        SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken,
-      ].includes(operator)) return "boolean";
-      return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
-        (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
-        ? "string" : "number";
-    }
-    case SyntaxKind.PrefixUnaryExpression: {
-      const ue = expr as ts.PrefixUnaryExpression;
-      return ue.operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
-    }
-    case SyntaxKind.Identifier: {
-      const name = identifierText(expr as ts.Identifier);
-      if (name === "undefined") return "undefined";
-      if (name === "NaN" || name === "Infinity") return "number";
-      if (name === "console" || name === "process" || name === "Bun") return "object";
-      const id = readIntern(name, ctx);
-      if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
-        return "string";
-      if (funcIndex(name, ctx) !== -1) return "function";
-      if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
-        return "object";
-      if (readNameId(id, ctx) !== undefined) return "number";
-      return "undefined";
-    }
-    case SyntaxKind.CallExpression:
-      return "number";
-    default:
-      return undefined;
+    return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
+      (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
+      ? "string" : "number";
   }
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const ue = expr;
+    return ue.operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
+  }
+  if (kind === SyntaxKind.Identifier) {
+    const name = identifierText(expr);
+    if (name === "undefined") return "undefined";
+    if (name === "NaN" || name === "Infinity") return "number";
+    if (name === "console" || name === "process" || name === "Bun") return "object";
+    const id = readIntern(name, ctx);
+    if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
+      return "string";
+    if (funcIndex(name, ctx) !== -1) return "function";
+    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
+      return "object";
+    if (readNameId(id, ctx) !== undefined) return "number";
+    return "undefined";
+  }
+  if (kind === SyntaxKind.CallExpression) return "number";
+  return undefined;
 }
 
 // Bun.argv includes the Bun executable and script path before user arguments.
@@ -418,25 +403,25 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
 // for n >= 2 maps to the native process stack's argv[n - 1].
 export function bunArgIndex(expr: ts.Expression): number | undefined {
   if (expr.kind !== SyntaxKind.ElementAccessExpression) return undefined;
-  const access = expr as ts.ElementAccessExpression;
+  const access = expr;
   const base = access.expression;
   const index = access.argumentExpression;
   if (base.kind !== SyntaxKind.PropertyAccessExpression || !index || index.kind !== SyntaxKind.NumericLiteral)
     return undefined;
-  const property = base as ts.PropertyAccessExpression;
+  const property = base;
   if (property.expression.kind !== SyntaxKind.Identifier ||
-      identifierText(property.expression as ts.Identifier) !== "Bun" || property.name.kind !== SyntaxKind.Identifier ||
+      identifierText(property.expression) !== "Bun" || property.name.kind !== SyntaxKind.Identifier ||
       identifierText(property.name) !== "argv")
     return undefined;
-  const n = Number((index as ts.NumericLiteral).text);
+  const n = Number((index).text);
   return Number.isSafeInteger(n) && n >= 2 ? n : undefined;
 }
 
 export function bunArg(dest: number, index: number, ctx: CompilerContext): void {
   // At process entry rsp points to argc, followed by argv[0]. In a function,
-  // include both the call return address and the four saved variable registers.
-  const frameSize = ctx.localNames ? 40 : 0;
-  const argc = dest === R_R11 ? R_R10 : R_R11;
+  // include both the call return address and the six saved variable registers.
+  const frameSize = ctx.localNames ? 56 : 0;
+  const argc = dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11;
   load(argc, 4, frameSize, ctx);
   cmp({ reg: argc }, { imm: index }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
@@ -452,10 +437,10 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
   const list = writeArgList(args.length, ctx);
   const callee = callExpr.expression;
   const spawn = callee.kind === SyntaxKind.PropertyAccessExpression &&
-    (callee as ts.PropertyAccessExpression).name.kind === SyntaxKind.Identifier &&
-    identifierText((callee as ts.PropertyAccessExpression).name) === "spawn" &&
-    (callee as ts.PropertyAccessExpression).expression.kind === SyntaxKind.Identifier &&
-    identifierText((callee as ts.PropertyAccessExpression).expression as ts.Identifier) === "Bun";
+    (callee).name.kind === SyntaxKind.Identifier &&
+    identifierText((callee).name) === "spawn" &&
+    (callee).expression.kind === SyntaxKind.Identifier &&
+    identifierText((callee).expression) === "Bun";
   for (let i = 0; i < args.length; i++) {
     if (spawn && i === 1 && args[i].kind === SyntaxKind.ObjectLiteralExpression) {
       writeArg(list, i, ARG_LIST, writeArgList(0, ctx), ctx);
@@ -469,90 +454,85 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
 // Does this expression contain a call anywhere in its subtree? Arguments that
 // do are rejected: a nested call would clobber the argument registers set so far.
 function containsCall(node: ts.Node): boolean {
-  let found = false;
-  const visit = (n: ts.Node): void => {
-    if (found) return;
-    if (n.kind === SyntaxKind.CallExpression) { found = true; return; }
-    n.forEachChild(visit);
-  };
-  node.forEachChild(visit);
-  return found;
+  if (node.kind === SyntaxKind.CallExpression) return true;
+  const children = node.getChildren();
+  for (let i = 0; i < children.length; i++)
+    if (containsCall(children[i])) return true;
+  return false;
 }
 
 // Does this expression contain a division or modulo anywhere in its subtree?
 // Both lower to `idiv`, which reads the implicit rdx:rax dividend and so
 // clobbers rax (and rdx) as a side effect.
 export function containsDivMod(node: ts.Node): boolean {
-  let found = false;
-  const visit = (n: ts.Node): void => {
-    if (found) return;
-    if (n.kind === SyntaxKind.BinaryExpression) {
-      const op = binOpOf((n as ts.BinaryExpression).operatorToken.kind);
-      if (op === BinOp.Div || op === BinOp.Mod) { found = true; return; }
-    }
-    n.forEachChild(visit);
-  };
-  visit(node);
-  return found;
+  if (node.kind === SyntaxKind.BinaryExpression) {
+    const op = binOpOf((node).operatorToken.kind);
+    if (op === BinOp.Div || op === BinOp.Mod) return true;
+  }
+  const children = node.getChildren();
+  for (let i = 0; i < children.length; i++)
+    if (containsDivMod(children[i])) return true;
+  return false;
 }
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
 // anything we cannot materialise into a single register.
-function arg(reg: number, arg: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
-  switch (arg.kind) {
-    case SyntaxKind.NumericLiteral:
-      movImm(reg, Number((arg as ts.NumericLiteral).text), ctx);
-      return true;
-
-    case SyntaxKind.Identifier: {
-      const src = readNameId(readIntern(identifierText(arg as ts.Identifier), ctx), ctx);
-      if (src === undefined) return false;
-      if (src !== reg) movReg(reg, src, ctx);
-      return true;
-    }
-
-    case SyntaxKind.ElementAccessExpression: {
-      const index = bunArgIndex(arg);
-      if (index === undefined) return false;
-      bunArg(reg, index, ctx);
-      return true;
-    }
-
-    case SyntaxKind.ParenthesizedExpression:
-      return arg(reg, (arg as ts.ParenthesizedExpression).expression, ctx, expr);
-
-    case SyntaxKind.PrefixUnaryExpression: {
-      const ue = arg as ts.PrefixUnaryExpression;
-      if (ue.operator !== SyntaxKind.MinusToken || ue.operand.kind !== SyntaxKind.NumericLiteral)
-        return false;
-      movImm(reg, -Number((ue.operand as ts.NumericLiteral).text), ctx);
-      return true;
-    }
+function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
+  const kind = expression.kind;
+  if (kind === SyntaxKind.NumericLiteral) {
+    movImm(reg, Number((expression).text), ctx);
+    return true;
   }
-
-  // Computed expression: fine as long as it does not hide a nested call.
-  if (containsCall(arg)) return false;
-  return expr(reg, arg, ctx);
+  if (kind === SyntaxKind.Identifier) {
+    const nameId = readIntern(identifierText(expression), ctx);
+    const constant = readNumericConstant(nameId, ctx);
+    if (constant !== undefined) {
+      if (Number.isSafeInteger(constant)) movImm(reg, constant, ctx);
+      else movFloatImm(reg, constant, ctx);
+      return true;
+    }
+    const src = readNameId(nameId, ctx);
+    if (src === undefined) return false;
+    if (src !== reg) movReg(reg, src, ctx);
+    return true;
+  }
+  if (kind === SyntaxKind.ElementAccessExpression) {
+    const index = bunArgIndex(expression);
+    if (index === undefined) return false;
+    bunArg(reg, index, ctx);
+    return true;
+  }
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return lowerArg(reg, (expression).expression, ctx, expr);
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = expression;
+    if (unary.operator !== SyntaxKind.MinusToken || unary.operand.kind !== SyntaxKind.NumericLiteral)
+      return false;
+    movImm(reg, -Number((unary.operand).text), ctx);
+    return true;
+  }
+  if (containsCall(expression)) return false;
+  return expr(reg, expression, ctx);
 }
 
 //  a call to a user-defined function: arguments into rdi/rsi/rdx/rcx/r8/r9,
 // near `call rel32` (patched later), result in rax.
 function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
   const args = callExpr.arguments;
-  if (args.length > ARG_REGS.length) {
-    warnUnsupported(callExpr, `functions support at most ${ARG_REGS.length} arguments`, ctx);
+  if (args.length > ARG_REG_COUNT) {
+    warnUnsupported(callExpr, `functions support at most ${ARG_REG_COUNT} arguments`, ctx);
     return undefined;
   }
 
   for (let i = 0; i < args.length; i++) {
-    if (!arg(ARG_REGS[i], args[i], ctx, expr)) {
+    if (!lowerArg(argRegister(i), args[i], ctx, expr)) {
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
     }
   }
 
   recordCall(call(ctx), fi, ctx);
-  return R_RAX;
+  return CALL_CALL_R_RAX;
 }
 
 // Lower the self-host CLI's small `['build', 'compile'].includes(Bun.argv[n])`
@@ -560,65 +540,65 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
 // literal strings and one argv operand so all bytes and branches are known.
 function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
   if (callExpr.arguments.length !== 1) return undefined;
-  const callee = callExpr.expression as ts.PropertyAccessExpression;
-  const values = (callee.expression as ts.ArrayLiteralExpression).elements;
+  const callee = callExpr.expression;
+  const values = (callee.expression).elements;
   const argIndex = bunArgIndex(callExpr.arguments[0]);
-  if (argIndex === undefined || values.some((value) =>
-      value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral))
-    return undefined;
+  if (argIndex === undefined) return undefined;
   for (const value of values) {
-    if ((value as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral).text.includes("\0")) return undefined;
+    if (value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral)
+      return undefined;
+    if (value.text.includes("\0")) return undefined;
   }
 
-  bunArg(R_R10, argIndex, ctx);
+  bunArg(CALL_R_R10, argIndex, ctx);
   const foundJumps: number[] = [];
   let missJumps: number[] = [];
 
   for (const value of values) {
-    const text = (value as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral).text;
+    const text = value.text;
     const id = writeIntern(text, ctx);
     const start = ctx.internStarts[id];
     const length = ctx.internLengths[id];
     for (let i = 0; i <= length; i++) {
       const expected = i === length ? 0 : ctx.internPool.getUint8(start + i);
-      loadByte(R_R11, R_R10, i, ctx);
-      cmp({ reg: R_R11 }, { imm: expected }, ctx);
+      loadByte(CALL_R_R11, CALL_R_R10, i, ctx);
+      cmp({ reg: CALL_R_R11 }, { imm: expected }, ctx);
       missJumps.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     }
-    movImm(R_RAX, 1, ctx);
+    movImm(CALL_CALL_R_RAX, 1, ctx);
     foundJumps.push(jmp(ctx));
     const nextValue = ctx.instructs.length;
     for (const jump of missJumps) patchJump(jump, nextValue, ctx);
     missJumps = [];
   }
 
-  movImm(R_RAX, 0, ctx);
+  movImm(CALL_CALL_R_RAX, 0, ctx);
   const done = ctx.instructs.length;
   for (const jump of foundJumps) patchJump(jump, done, ctx);
-  return R_RAX;
+  return CALL_CALL_R_RAX;
 }
 
 function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): number | undefined {
   const argvIndex = bunArgIndex(expr);
   if (argvIndex !== undefined) {
-    bunArg(R_RAX, argvIndex, ctx);
-    return R_RAX;
+    bunArg(CALL_CALL_R_RAX, argvIndex, ctx);
+    return CALL_CALL_R_RAX;
   }
   if (expr.kind === SyntaxKind.Identifier) {
-    const name = identifierText(expr as ts.Identifier);
+    const name = identifierText(expr);
     const id = readIntern(name, ctx);
     if (id !== -1 && ctx.runtimeStringVars[id]) return readNameArg(name, ctx);
   }
   return undefined;
 }
 
-export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
+export function lowerCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const callee = callExpr.expression;
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const access = callee as ts.PropertyAccessExpression;
+    const access = callee;
     if (access.expression.kind === SyntaxKind.Identifier &&
-        identifierText(access.expression as ts.Identifier) === "Math" &&
+        identifierText(access.expression) === "Math" &&
         access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "max") {
       if (!resolveMember("Math", "max", ctx)) {
         warnUnsupported(callee, "API Math.max() is not implemented or its plugin is disabled", ctx);
@@ -628,19 +608,19 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
         if (typeofExpression(arg, ctx) !== "number")
           throw new TypeError("Math.max arguments must be numeric expressions");
       }
-      return maxExpressions(callExpr.arguments, ctx, expr, evalCall);
+      return maxExpressions(callExpr.arguments, ctx, expr, lowerCall);
     }
 
   }
 
   // fn(...) where fn is declared in this file
   if (callee.kind === SyntaxKind.Identifier) {
-    const fi = funcIndex(identifierText(callee as ts.Identifier), ctx);
+    const fi = funcIndex(identifierText(callee), ctx);
     if (fi !== -1) return evalUserCall(callExpr, fi, ctx, expr);
   }
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const property = callee as ts.PropertyAccessExpression;
+    const property = callee;
     if (property.name.kind === SyntaxKind.Identifier && identifierText(property.name) === "includes" &&
         property.expression.kind === SyntaxKind.ArrayLiteralExpression) {
       const result = argvStringIncludes(callExpr, ctx);
@@ -651,7 +631,7 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
   }
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const property = callee as ts.PropertyAccessExpression;
+    const property = callee;
     if (property.name.kind === SyntaxKind.Identifier &&
         (identifierText(property.name) === "endsWith" || identifierText(property.name) === "includes")) {
       const method = identifierText(property.name);
@@ -666,90 +646,84 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
       }
 
       const folded = method === "endsWith"
-        ? stringEndsWith(R_RAX, property.expression, callExpr.arguments[0], ctx)
-        : stringIncludes(R_RAX, property.expression, callExpr.arguments[0], ctx);
-      if (folded) return R_RAX;
+        ? stringEndsWith(CALL_CALL_R_RAX, property.expression, callExpr.arguments[0], ctx)
+        : stringIncludes(CALL_CALL_R_RAX, property.expression, callExpr.arguments[0], ctx);
+      if (folded) return CALL_CALL_R_RAX;
 
       const receiver = runtimeStringRegister(property.expression, ctx);
       const lowered = receiver === undefined ? false : method === "endsWith"
-        ? cStringEndsWith(R_RAX, receiver, needle, ctx)
-        : cStringIncludes(R_RAX, receiver, needle, ctx);
-      if (lowered) return R_RAX;
+        ? cStringEndsWith(CALL_CALL_R_RAX, receiver, needle, ctx)
+        : cStringIncludes(CALL_CALL_R_RAX, receiver, needle, ctx);
+      if (lowered) return CALL_CALL_R_RAX;
       warnUnsupported(callee, `String.${method}() receiver must be compile-time or runtime C string`, ctx);
       return undefined;
     }
   }
 
   const args = resolveArgList(callExpr, ctx, expr);
-  switch (callee.kind) {
-    // module.method(...)
-    case SyntaxKind.PropertyAccessExpression: {
-      const pa = callee as ts.PropertyAccessExpression;
-      // blob.method(...) — Blob surface; unaccommodated members become a no-op.
-      if (pa.expression.kind === SyntaxKind.Identifier) {
-        const receiver = identifierText(pa.expression as ts.Identifier);
-        const method = identifierText(pa.name);
-        const blob = getBlob(receiver, ctx);
-        if (blob !== -1) {
-          const result = blobCall(receiver, method, ctx);
-          if (result === undefined) warnUnsupported(callee, `Blob.${method}() is not implemented`, ctx);
-          return result;
-        }
-      }
-      if (pa.expression.kind !== SyntaxKind.Identifier) {
-        warnUnsupported(callee, "method calls on computed expressions are not supported", ctx);
-        return undefined;
-      }
-      const mod = identifierText(pa.expression as ts.Identifier);
+  if (callee.kind === SyntaxKind.PropertyAccessExpression) {
+    const pa = callee;
+    if (pa.expression.kind === SyntaxKind.Identifier) {
+      const receiver = identifierText(pa.expression);
       const method = identifierText(pa.name);
-      const namespaceId = readIntern(mod, ctx);
-      const memberId = readIntern(method, ctx);
-      const linkedFunction = namespaceId === -1 || memberId === -1
-        ? undefined
-        : namespaceFunction(namespaceId, memberId, ctx);
-      if (linkedFunction !== undefined) return evalUserCall(callExpr, linkedFunction, ctx, expr);
-      const member = resolveMember(mod, method, ctx);
-      if (!member) {
-        warnUnsupported(callee, `API ${mod}.${method}() is not implemented or its plugin is disabled`, ctx);
+      const blob = getBlob(receiver, ctx);
+      if (blob !== -1) {
+        const result = blobCall(receiver, method, ctx);
+        if (result === undefined) warnUnsupported(callee, `Blob.${method}() is not implemented`, ctx);
+        return result;
+      }
+    }
+    if (pa.expression.kind !== SyntaxKind.Identifier) {
+      warnUnsupported(callee, "method calls on computed expressions are not supported", ctx);
+      return undefined;
+    }
+    const mod = identifierText(pa.expression);
+    const method = identifierText(pa.name);
+    const namespaceId = readIntern(mod, ctx);
+    const memberId = readIntern(method, ctx);
+    const linkedFunction = namespaceId === -1 || memberId === -1
+      ? undefined
+      : namespaceFunction(namespaceId, memberId, ctx);
+    if (linkedFunction !== undefined) return evalUserCall(callExpr, linkedFunction, ctx, expr);
+    const member = resolveMember(mod, method, ctx);
+    if (!member) {
+      warnUnsupported(callee, `API ${mod}.${method}() is not implemented or its plugin is disabled`, ctx);
+      return undefined;
+    }
+    try {
+      return member(args, ctx);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      warnUnsupported(callee, `API ${mod}.${method}() could not be lowered: ${reason}`, ctx);
+      if (ctx.deferPluginErrors) {
+        ctx.pluginErrors.push(`${mod}.${method}: ${reason}`);
         return undefined;
       }
-      try {
-        return member(args, ctx);
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        warnUnsupported(callee, `API ${mod}.${method}() could not be lowered: ${reason}`, ctx);
-        if (ctx.deferPluginErrors) {
-          ctx.pluginErrors.push(`${mod}.${method}: ${reason}`);
-          return undefined;
-        }
-        throw error;
-      }
+      throw error;
     }
-    case SyntaxKind.Identifier: {
-      // importedFn(...)
-      const name = identifierText(callee as ts.Identifier);
-      const id = readIntern(name, ctx);
-      if (id !== -1 && ctx.imports.includes(id)) {
-        const builtin = ctx.builtins[id];
-        if (builtin) {
-          try {
-            return builtin(args, ctx);
-          } catch (error) {
-            const reason = error instanceof Error ? error.message : String(error);
-            warnUnsupported(callee, `API ${name}() could not be lowered: ${reason}`, ctx);
-            if (ctx.deferPluginErrors) {
-              ctx.pluginErrors.push(`${name}: ${reason}`);
-              return undefined;
-            }
-            throw error;
-          }
-        }
-      }
-      warnUnsupported(callee, `function API ${name}() is not implemented or not imported`, ctx);
-      return undefined;
-    }
-    default:
-      warnUnsupported(callee, "this call target is not supported", ctx);
-      return undefined;
   }
+  if (callee.kind === SyntaxKind.Identifier) {
+    const name = identifierText(callee);
+    const id = readIntern(name, ctx);
+    if (id !== -1 && ctx.imports.includes(id)) {
+      const builtin = ctx.builtins[id];
+      if (builtin) {
+        try {
+          return builtin(args, ctx);
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          warnUnsupported(callee, `API ${name}() could not be lowered: ${reason}`, ctx);
+          if (ctx.deferPluginErrors) {
+            ctx.pluginErrors.push(`${name}: ${reason}`);
+            return undefined;
+          }
+          throw error;
+        }
+      }
+    }
+    warnUnsupported(callee, `function API ${name}() is not implemented or not imported`, ctx);
+    return undefined;
+  }
+  warnUnsupported(callee, "this call target is not supported", ctx);
+  return undefined;
 }

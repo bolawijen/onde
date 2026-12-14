@@ -1,15 +1,15 @@
 import { SyntaxKind } from "../parser/syntax";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { registerObjectLiteral } from "./object-literal";
 import { expr, assignment } from "./eval";
 import { nativeCall, nativeUserCall } from "./calls";
-import { AstTable } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import type * as ts from "typescript";
 
-const R_RAX = 0;
+const EXPRESSION_R_RAX = 0;
 
 export function visitExpressionStatement(index: number, expression: ts.Expression | AstTable, ctx: CompilerContext): boolean {
-  const dest = R_RAX;
+  const dest = EXPRESSION_R_RAX;
   const table = index >= 0 ? expression as AstTable : undefined;
   if (table) {
     let literal = index;

@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
-import { CompilerContext } from "./context";
+import { identifierText } from "../parser/identifier";
+import type { CompilerContext } from "./context";
 import { readIntern } from "../name";
 import { readNameId } from "../name";
 import {

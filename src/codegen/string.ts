@@ -1,12 +1,12 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
-import { CompilerContext } from "./context";
+import { identifierText } from "../parser/identifier";
+import type { CompilerContext } from "./context";
 import { readArgCount, readArgString } from "./args";
 import { readIntern, writeIntern } from "../name";
 import { readNameId } from "../name";
 import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump } from "./control-flow";
-import { CmpOp } from "./ops";
+import type { CmpOp } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
 
 const R10 = 10;

@@ -48,6 +48,7 @@ export type CompilerContext = {
   objectPropRootLayouts: number[];
   objectPropValueTypes: number[];
   objectPropObjectIds: number[];
+  objectDepth: number;
   blobLengths: number[];
   blobOffsets: number[];
   blobTypes: number[];
@@ -62,6 +63,8 @@ export type CompilerContext = {
 
   // Name ids are indexes into the intern table; variable register = 12 + index.
   vars: number[],
+  constantIds: number[],
+  constantValues: number[],
 
 
   // Function/call compile state. One flat record per top-level function,
@@ -83,6 +86,14 @@ export type CompilerContext = {
   loopContinueJumps: number[],
   loopBreakStarts: number[],
   loopContinueStarts: number[],
+  switchDispatchJumps: number[],
+  switchClauseStarts: number[],
+  switchDispatchStarts: number[],
+  switchClauseStartStarts: number[],
+  switchDefaultNodes: number[],
+  switchDefaultIndexes: number[],
+  switchCurrentClauses: number[],
+  switchNodes: number[],
 
   // Transient per-function scratch: non-null only while a body is emitted.
   localNames: number[] | null,
@@ -171,6 +182,7 @@ export function createContext(): CompilerContext {
     objectPropRootLayouts: [],
     objectPropValueTypes: [],
     objectPropObjectIds: [],
+    objectDepth: 0,
     blobLengths: [],
     blobOffsets: [],
     blobTypes: [],
@@ -182,6 +194,8 @@ export function createContext(): CompilerContext {
 
     identifiers: [],
     vars: [],
+    constantIds: [],
+    constantValues: [],
     imports: [],
 
     funcNames: [],
@@ -200,6 +214,14 @@ export function createContext(): CompilerContext {
     loopContinueJumps: [],
     loopBreakStarts: [],
     loopContinueStarts: [],
+    switchDispatchJumps: [],
+    switchClauseStarts: [],
+    switchDispatchStarts: [],
+    switchClauseStartStarts: [],
+    switchDefaultNodes: [],
+    switchDefaultIndexes: [],
+    switchCurrentClauses: [],
+    switchNodes: [],
 
     localNames: null,
     returnJumps: null,
@@ -224,6 +246,12 @@ export function createContext(): CompilerContext {
     namespaceConstantValueIds: [],
 
     modules: [],
+    ignoredImports: [],
+    moduleImports: [],
+    namespaceImports: new Map(),
+    moduleSources: [],
+    moduleIdentifierCounts: new Map(),
+    materializedConstants: new Map(),
   }
 }
 

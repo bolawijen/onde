@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { CompilerContext, OndeModule } from "./codegen/context";
+import type { CompilerContext, OndeModule } from "./codegen/context";
 
 // ─── onde extensions ─────────────────────────────────────────────────────
 // An onde extension is a Bun plugin: it registers once with
@@ -58,11 +58,17 @@ export function loadModules(): OndeModule[] {
 // Is `specifier` a module contributed by an enabled extension? Decides whether
 // `import ... from "<specifier>"` binds anything.
 export function isModule(specifier: string, ctx: CompilerContext): boolean {
-  return ctx.modules.some((m) => m.specifier === specifier);
+  for (const module of ctx.modules) {
+    if (module.specifier === specifier) return true;
+  }
+  return false;
 }
 
 // The member a `<specifier>.<member>(...)` call resolves to, or undefined when
 // no enabled extension contributed it.
 export function resolveMember(specifier: string, member: string, ctx: CompilerContext): OndeFunction | undefined {
-  return ctx.modules.find((m) => m.specifier === specifier)?.members[member];
+  for (const module of ctx.modules) {
+    if (module.specifier === specifier) return module.members[member];
+  }
+  return undefined;
 }

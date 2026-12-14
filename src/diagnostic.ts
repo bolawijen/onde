@@ -1,16 +1,28 @@
 import type * as ts from "typescript";
 import { syntaxKindName } from "./parser/syntax";
-import { CompilerContext } from "./codegen/context";
-import { AstTable, nodeLength } from "./parser/ast";
+import type { CompilerContext } from "./codegen/context";
+import { nodeLength } from "./parser/ast";
+import type { AstTable } from "./parser/ast";
+import { decodeUtf8 } from "./name";
 // import { Bytes } from "./bytes";
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
   if (node.source) {
     // tambahin versi soa
+  } else if (typeof node.getSourceFile === "function") {
+    if (typeof node.getStart === "function") {
+      const source = node.getSourceFile();
+      const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source, false));
+      const warning = `${source.fileName}:${line + 1}:${character + 1}: warning: ${message} (${syntaxKindName(node.kind)})`;
+      if (!ctx.warnings.includes(warning)) ctx.warnings.push(warning);
+      return;
+    }
+    const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
+    const warning = `warning: ${message} (${kind})`;
+    if (!ctx.warnings.includes(warning)) ctx.warnings.push(warning);
   } else {
-    const source = node.getSourceFile();
-    const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source, false));
-    const warning = `${source.fileName}:${line + 1}:${character + 1}: warning: ${message} (${syntaxKindName(node.kind)})`;
+    const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
+    const warning = `warning: ${message} (${kind})`;
     if (!ctx.warnings.includes(warning)) ctx.warnings.push(warning);
   }
 }
@@ -57,7 +69,6 @@ export interface DiagnosticOptions {
   maxWidth?: number;
 }
 
-const decoder = new TextDecoder("utf-8");
 const TAB = "    ";
 
 function srcSlice(src: any, start: number, end: number): Uint8Array {
@@ -68,16 +79,15 @@ function srcSlice(src: any, start: number, end: number): Uint8Array {
   return u;
 }
 
-const lineIndexCache = new WeakMap<object, number[]>();
+function decodeDiagnosticSlice(src: any, start: number, end: number): string {
+  const bytes = srcSlice(src, start, end);
+  return decodeUtf8(bytes, 0, bytes.length);
+}
 
 function lineStarts(src: any): number[] {
-  let table = lineIndexCache.get(src);
-  if (!table) {
-    table = [0];
-    for (let i = 0; i < src.length; i++) {
-      if (src[i] === 10) table.push(i + 1);
-    }
-    lineIndexCache.set(src, table);
+  const table = [0];
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] === 10) table.push(i + 1);
   }
   return table;
 }
@@ -101,8 +111,8 @@ function lineBounds(src: Bytes, starts: number[], line: number): { s: number; e:
   return { s, e };
 }
 
-const expandTabs = (text: string): string => text.replace(/\t/g, TAB);
-const clamp = (n: number, lo: number, hi: number): number => Math.min(Math.max(n, lo), hi);
+function expandTabs(text: string): string { return text.replace(/\t/g, TAB); }
+function clamp(n: number, lo: number, hi: number): number { return Math.min(Math.max(n, lo), hi); }
 
 function defaultColor(): boolean {
   const p = (globalThis as any).process;
@@ -114,8 +124,59 @@ export function locate(src: Bytes, byte: number): { line: number; column: number
   const b = clamp(byte, 0, src.length);
   const starts = lineStarts(src);
   const line = lineOf(starts, b);
-  const prefix = decoder.decode(srcSlice(src, starts[line], b));
+  const prefix = decodeDiagnosticSlice(src, starts[line], b);
   return { line: line + 1, column: [...prefix].length + 1 };
+}
+
+function paintText(color: boolean, code: string, text: string): string {
+  return color ? `\x1b[${code}m${text}\x1b[0m` : text;
+}
+
+function severityText(color: boolean, severity: string, text: string): string {
+  return paintText(color, severity === "error" ? "1;31" : "1;33", text);
+}
+
+function blueText(color: boolean, text: string): string {
+  return paintText(color, "1;34", text);
+}
+
+function boldText(color: boolean, text: string): string {
+  return paintText(color, "1", text);
+}
+
+function dimText(color: boolean, text: string): string {
+  return paintText(color, "2", text);
+}
+
+function clipDiagnosticText(text: string, shift: number, maxWidth: number): string {
+  if (shift === 0 && text.length <= maxWidth) return text;
+  if (text.length <= shift) return "";
+  const cut = text.slice(shift, shift + maxWidth);
+  return (shift > 0 ? "…" : "") + cut + (shift + maxWidth < text.length ? "…" : "");
+}
+
+function appendDiagnosticSourceLine(lines: string[], src: Bytes, state: any, index: number): void {
+  const lineState: any = {};
+  lineState.bounds = lineBounds(src, state.starts, index);
+  lineState.text = expandTabs(decodeDiagnosticSlice(src, lineState.bounds.s, lineState.bounds.e));
+  lineState.number = String(index + 1).padStart(state.gutterWidth);
+  lines.push(`${blueText(state.color, lineState.number + " |")} ${clipDiagnosticText(lineState.text, state.shift, state.maxWidth)}`);
+}
+
+function appendDiagnosticUnderline(lines: string[], state: any): void {
+  const mark: any = {};
+  mark.more = state.endLine > state.startLine
+    ? ` (+${state.endLine - state.startLine} more line${state.endLine - state.startLine > 1 ? "s" : ""})`
+    : "";
+  mark.label = (state.label ?? "") + mark.more;
+  mark.underline = "^".repeat(Math.min(state.caretWidth, state.maxWidth));
+  mark.indent = " ".repeat(Math.max(0, state.caretCol - state.shift) + state.ellipsisOffset);
+  lines.push(`${state.pad} ${blueText(state.color, "|")} ${mark.indent}${severityText(state.color, state.severity, mark.underline)}${mark.label ? " " + severityText(state.color, state.severity, mark.label) : ""}`);
+}
+
+function appendDiagnosticNotes(lines: string[], notes: string[] | undefined, state: any): void {
+  for (const note of notes ?? [])
+    lines.push(`${state.pad} ${blueText(state.color, "=")} ${boldText(state.color, "note")}:${" "}${dimText(state.color, note)}`);
 }
 
 export function formatDiagnostic(
@@ -123,76 +184,44 @@ export function formatDiagnostic(
   span: { start: number; length: number },
   opts: DiagnosticOptions,
 ): string {
-  const color = opts.color ?? defaultColor();
-  const sev = opts.severity ?? "error";
-  const paint = (code: string, s: string) => (color ? `\x1b[${code}m${s}\x1b[0m` : s);
-  const sevPaint = (s: string) => paint(sev === "error" ? "1;31" : "1;33", s);
-  const blue = (s: string) => paint("1;34", s);
-  const bold = (s: string) => paint("1", s);
-  const dim = (s: string) => paint("2", s);
-
-  const starts = lineStarts(src);
-  const startByte = clamp(span.start, 0, src.length);
-  const endByte = clamp(startByte + Math.max(span.length, 1), startByte, src.length);
-  const startLine = lineOf(starts, startByte);
-  const endLine = lineOf(starts, Math.max(startByte, endByte - 1));
-  const ctx = opts.context ?? 1;
-  const maxWidth = opts.maxWidth ?? 120;
-
-  // Highlighted line geometry (display columns, tabs expanded).
-  const hl = lineBounds(src, starts, startLine);
-  const prefix = decoder.decode(srcSlice(src, hl.s, startByte));
-  const caretCol = expandTabs(prefix).length;
-  const inLineEnd = Math.min(endByte, hl.e);
-  const spanText = decoder.decode(srcSlice(src, startByte, Math.max(startByte, inLineEnd)));
-  const caretWidth = Math.max(1, expandTabs(spanText).length);
-
-  // Clip very long lines around the caret so minified code stays readable.
-  let shift = 0;
-  const widest = expandTabs(decoder.decode(srcSlice(src, hl.s, hl.e))).length;
-  if (widest > maxWidth) {
-    shift = clamp(caretCol - 40, 0, widest - maxWidth);
-  }
-  const clip = (text: string): string => {
-    if (shift === 0 && text.length <= maxWidth) return text;
-    if (text.length <= shift) return "";
-    const cut = text.slice(shift, shift + maxWidth);
-    return (shift > 0 ? "…" : "") + cut + (shift + maxWidth < text.length ? "…" : "");
-  };
-  const ellipsisOffset = shift > 0 ? 1 : 0;
-
-  const first = Math.max(0, startLine - ctx);
-  const last = Math.min(starts.length - 1, startLine + ctx);
-  const gutterWidth = String(last + 1).length;
-  const pad = " ".repeat(gutterWidth);
+  const state: any = {};
+  state.color = opts.color ?? defaultColor();
+  state.severity = opts.severity ?? "error";
+  state.starts = lineStarts(src);
+  state.startByte = clamp(span.start, 0, src.length);
+  state.endByte = clamp(state.startByte + Math.max(span.length, 1), state.startByte, src.length);
+  state.startLine = lineOf(state.starts, state.startByte);
+  state.endLine = lineOf(state.starts, Math.max(state.startByte, state.endByte - 1));
+  state.context = opts.context ?? 1;
+  state.maxWidth = opts.maxWidth ?? 120;
+  state.hl = lineBounds(src, state.starts, state.startLine);
+  state.prefix = decodeDiagnosticSlice(src, state.hl.s, state.startByte);
+  state.caretCol = expandTabs(state.prefix).length;
+  state.spanText = decodeDiagnosticSlice(src, state.startByte, Math.max(state.startByte, Math.min(state.endByte, state.hl.e)));
+  state.caretWidth = Math.max(1, expandTabs(state.spanText).length);
+  state.shift = 0;
+  state.widest = expandTabs(decodeDiagnosticSlice(src, state.hl.s, state.hl.e)).length;
+  if (state.widest > state.maxWidth)
+    state.shift = clamp(state.caretCol - 40, 0, state.widest - state.maxWidth);
+  state.ellipsisOffset = state.shift > 0 ? 1 : 0;
+  state.first = Math.max(0, state.startLine - state.context);
+  state.last = Math.min(state.starts.length - 1, state.startLine + state.context);
+  state.gutterWidth = String(state.last + 1).length;
+  state.pad = " ".repeat(state.gutterWidth);
+  state.where = opts.file ? `${opts.file}:` : "";
+  state.location = locate(src, state.startByte);
+  state.label = opts.label ?? "";
 
   const lines: string[] = [];
-  const where = opts.file ? `${opts.file}:` : "";
-  const { line, column } = locate(src, startByte);
-
-  lines.push(`${sevPaint(sev)}${bold(": " + opts.message)}`);
-  lines.push(`${pad}${blue("-->")} ${where}${line}:${column}`);
-  lines.push(`${pad} ${blue("|")}`);
-
-  for (let i = first; i <= last; i++) {
-    const b = lineBounds(src, starts, i);
-    const text = expandTabs(decoder.decode(srcSlice(src, b.s, b.e)));
-    const num = String(i + 1).padStart(gutterWidth);
-    lines.push(`${blue(num + " |")} ${clip(text)}`);
-
-    if (i === startLine) {
-      const more = endLine > startLine ? ` (+${endLine - startLine} more line${endLine - startLine > 1 ? "s" : ""})` : "";
-      const label = (opts.label ?? "") + more;
-      const underline = "^".repeat(Math.min(caretWidth, maxWidth));
-      const indent = " ".repeat(Math.max(0, caretCol - shift) + ellipsisOffset);
-      lines.push(`${pad} ${blue("|")} ${indent}${sevPaint(underline)}${label ? " " + sevPaint(label) : ""}`);
-    }
+  lines.push(`${severityText(state.color, state.severity, state.severity)}${boldText(state.color, ": " + opts.message)}`);
+  lines.push(`${state.pad}${blueText(state.color, "-->")} ${state.where}${state.location.line}:${state.location.column}`);
+  lines.push(`${state.pad} ${blueText(state.color, "|")}`);
+  for (let i = state.first; i <= state.last; i++) {
+    appendDiagnosticSourceLine(lines, src, state, i);
+    if (i === state.startLine) appendDiagnosticUnderline(lines, state);
   }
-
-  lines.push(`${pad} ${blue("|")}`);
-  for (const note of opts.notes ?? []) {
-    lines.push(`${pad} ${blue("=")} ${bold("note")}: ${dim(note)}`);
-  }
+  lines.push(`${state.pad} ${blueText(state.color, "|")}`);
+  appendDiagnosticNotes(lines, opts.notes, state);
   return lines.join("\n");
 }
 
@@ -223,29 +252,35 @@ export function findNodeAt(t: AstTable, byte: number): number {
 }
 
 /** "IfStatement > BlockStatement > FunctionDeclaration" (innermost first). */
-export function ancestry(t: AstTable, node: number, names?: KindNames, limit = 6): string {
-  if (node < 0 || node >= t.kinds.length || limit <= 0) return "";
-  const nodes = [0];
-  const children = [t.firstChildren[0]];
-  const path = [0];
-  while (nodes.length && nodes[nodes.length - 1] !== node) {
-    const top = nodes.length - 1;
-    const child = children[top];
+function ancestryPath(t: AstTable, node: number): number[] {
+  const walk: any = { nodes: [0], children: [t.firstChildren[0]], path: [0] };
+  while (walk.nodes.length && walk.nodes[walk.nodes.length - 1] !== node) {
+    const top = walk.nodes.length - 1;
+    const child = walk.children[top];
     if (child === -1) {
-      nodes.pop();
-      children.pop();
-      path.pop();
+      walk.nodes.pop();
+      walk.children.pop();
+      walk.path.pop();
       continue;
     }
-    children[top] = t.nextSiblings[child];
-    nodes.push(child);
-    children.push(t.firstChildren[child]);
-    path.push(child);
+    walk.children[top] = t.nextSiblings[child];
+    walk.nodes.push(child);
+    walk.children.push(t.firstChildren[child]);
+    walk.path.push(child);
   }
+  return walk.path;
+}
+
+function ancestryText(t: AstTable, path: number[], names: KindNames | undefined, limit: number): string {
   const parts: string[] = [];
   for (let i = path.length - 1; i >= 0 && parts.length < limit; i--)
     parts.push(kindName(names, t.kinds[path[i]]));
   return parts.join(" > ");
+}
+
+export function ancestry(t: AstTable, node: number, names?: KindNames, limit = 6): string {
+  if (node < 0 || node >= t.kinds.length || limit <= 0) return "";
+  return ancestryText(t, ancestryPath(t, node), names, limit);
 }
 
 export function formatNodeError(
@@ -262,17 +297,6 @@ export function formatNodeError(
 }
 
 /** Error whose `.message` is already the pretty diagnostic. */
-export class LoweringError extends Error {
-  readonly node: number;
-  readonly pretty: string;
-  constructor(node: number, pretty: string) {
-    super(pretty);
-    this.name = "LoweringError";
-    this.node = node;
-    this.pretty = pretty;
-  }
-}
-
 /**
  * Drop-in replacement for:
  *   throw new Error(`native IfStatement condition at byte ${start} is not lowered`)
@@ -284,7 +308,7 @@ export function notLowered(
   t: AstTable,
   node: number,
   o: { what: string; backend?: string; file?: string; kindNames?: KindNames; notes?: string[]; color?: boolean },
-): LoweringError {
+): Error {
   const backend = o.backend ?? "native";
   const kind = kindName(o.kindNames, t.kinds[node]);
   const pretty = formatNodeError(t, node, {
@@ -295,5 +319,5 @@ export function notLowered(
     notes: o.notes,
     color: o.color,
   });
-  return new LoweringError(node, pretty);
+  return new Error(pretty);
 }

@@ -62,3 +62,33 @@ test("new expressions retain their constructor call and arguments in the AST", (
   expect(ast.kinds[callee]).toBe(SyntaxKind.Identifier);
   expect(ast.kinds[argument]).toBe(SyntaxKind.NumericLiteral);
 });
+
+test("while statements retain condition and body", () => {
+  const ast = parseBuffer(new TextEncoder().encode("while (cursor < end) cursor++;"));
+  const loop = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.WhileStatement);
+
+  expect(loop).toBeDefined();
+  const condition = ast.firstChildren[loop!];
+  const body = ast.nextSiblings[condition];
+  expect(ast.kinds[condition]).toBe(SyntaxKind.BinaryExpression);
+  expect(ast.kinds[body]).toBe(SyntaxKind.ExpressionStatement);
+});
+
+test("contextual type keyword can be used as an expression identifier", () => {
+  const ast = parseBuffer(new TextEncoder().encode("const type = 1; const result = type === 1;"));
+  const identifiers = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .filter((index) => ast.kinds[index] === SyntaxKind.Identifier);
+
+  expect(identifiers.length).toBeGreaterThanOrEqual(3);
+});
+
+test("type assertions are skipped before parenthesized postfix access", () => {
+  const ast = parseBuffer(new TextEncoder().encode("const size = (value as ts.StringLiteral).length;"));
+  const access = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
+
+  expect(access).toBeDefined();
+  const property = ast.nextSiblings[ast.firstChildren[access!]];
+  expect(ast.kinds[property]).toBe(SyntaxKind.Identifier);
+});

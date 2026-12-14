@@ -1,5 +1,5 @@
 import path from "path";
-import { parseCompilerSource, parseTypeScriptSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
+import { parseCompilerSource, parseTypeScriptSource, typeScriptAstTable, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
 import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
 import "./plugins/index";
@@ -18,7 +18,7 @@ function selfhostModuleImports(source) {
   const imports = codegen.moduleImports(source);
   const result = [];
   for (let i = 0; i < imports.length; i++) {
-    if (imports[i] !== "./parser/typescript") result.push(imports[i]);
+    if (imports[i] !== "./parser/typescript" && imports[i] !== "./plugins/index") result.push(imports[i]);
   }
   return result;
 }
@@ -27,7 +27,13 @@ function readSelfhostModule(sourceId) {
   return readFileSync(sourceId, "utf8");
 }
 
-function parseSelfhostText(source) {
+let selfhostUseNative = false;
+
+function parseSelfhostText(source, useNative) {
+  if (!useNative) {
+    const parsed = parseTypeScriptSource("selfhost.ts", source);
+    return typeScriptAstTable(parsed);
+  }
   const bytes = new Bytes(source.length);
   bytes.writeUtf8(source);
   return parseTypeScriptSource(bytes);
@@ -35,15 +41,15 @@ function parseSelfhostText(source) {
 
 function parseSelfhostModule(sourceId, source) {
   try {
-    return parseSelfhostText(source);
+    return parseSelfhostText(source, selfhostUseNative);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new SyntaxError(`failed to parse linked module "${sourceId}": ${message}`);
   }
 }
 
-const inline = Bun.argv[2] === "-e";
-const out = inline ? Bun.argv[5] : Bun.argv[4];
+function isInlineInvocation(): boolean { return Bun.argv[2] === "-e"; }
+const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
 if (!out) throw new Error("output path required; pass -o <path>");
 
 if (process.env.NODE_ENV !== 'test')
@@ -53,17 +59,18 @@ if (process.env.NODE_ENV !== 'test')
 const context = codegen.createContext()
 context.modules = loadModules()
 try {
-  const sourcePath = inline ? "inline.ts" : Bun.argv[2];
-  if (inline)
+  const sourcePath = isInlineInvocation() ? "inline.ts" : Bun.argv[2];
+  if (isInlineInvocation())
     if (Bun.argv[3] === undefined)
       throw new TypeError("onde -e requires source text");
-  const sourceText = inline ? Bun.argv[3] : await Bun.file(sourcePath).text();
+  const sourceText = isInlineInvocation() ? Bun.argv[3] : await Bun.file(sourcePath).text();
   const selfhost = isSelfhostBuildInvocation(Bun.argv);
   if (selfhost) context.deferPluginErrors = true;
   const useNative = usesNativeParser(Bun.argv);
-  if (selfhost && useNative) {
+  selfhostUseNative = useNative;
+  if (selfhost) {
     const entryId = path.resolve(sourcePath);
-    const parsed = parseSelfhostText(sourceText);
+    const parsed = parseSelfhostText(sourceText, useNative);
     const graph = await codegen.loadModuleGraph(
       entryId,
       parsed,
@@ -72,9 +79,12 @@ try {
       readSelfhostModule,
       parseSelfhostModule,
     );
+    // The bootstrap parser is provided by Bun/TypeScript, not linked into the
+    // generated compiler. Keep this intentional external import out of linker validation.
+    context.ignoredImports = ["./parser/typescript"];
     codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
   }
-  if (!selfhost || !useNative) {
+  if (!selfhost) {
     const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
     codegen.generate(parsed, context);
   }
@@ -83,6 +93,7 @@ try {
   if (process.env.NODE_ENV !== "test")
     for (const warning of context.warnings) console.warn(warning);
   const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof Error && error.stack) console.error(error.stack);
   console.error(`Compile error: ${message}`);
 
   if (process.env.NODE_ENV !== 'test')
@@ -96,9 +107,9 @@ if (process.env.NODE_ENV !== "test")
 exitProcess(context);
 // ELF32-sized header fields and absolute imm32 data relocations must never
 // silently wrap. Reject the image before opening/truncating the output file.
-if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + context.internPool.length) ||
-    ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0xffffffff ||
-    0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0x1_0000_0000)
+if (ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0xffffffff)
+  throw new RangeError("compiled image exceeds the ELF/imm32 address range");
+if (0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0x1_0000_0000)
   throw new RangeError("compiled image exceeds the ELF/imm32 address range");
 validatePatches(context, 0x400000 + ELF_CODE_OFFSET + context.instructs.length);
 

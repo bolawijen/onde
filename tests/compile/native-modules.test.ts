@@ -4,6 +4,8 @@ import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
+import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import type * as ts from "typescript";
 
 function link(entry: string, dependencies: { specifier: string; source: string }[]) {
   const ctx = createContext();
@@ -22,6 +24,30 @@ test("function overload signatures are ignored while compiling the implementatio
   expect(ctx.warnings).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(1);
+});
+
+test("compiler supports six positional function arguments", () => {
+  const ctx = generate(
+    parse("function sum(a, b, c, d, e, f) { return a + b + c + d + e + f; } let result = sum(1, 2, 3, 4, 5, 6);"),
+    createContext(),
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcParamCounts).toEqual([6]);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("compiler rejects a seventh positional function argument", () => {
+  const ctx = generate(
+    parse("function tooMany(a, b, c, d, e, f, g) { return a; }"),
+    createContext(),
+  );
+
+  expect(ctx.warnings).toEqual([
+    'function "tooMany" at byte 0 has 7 parameters; the current limit is 6',
+  ]);
+  expect(ctx.funcNames).toHaveLength(0);
 });
 
 test("native linker resolves a named function import from another source", () => {
@@ -118,7 +144,7 @@ test("native linker rejects a named import that the target does not export", () 
     { specifier: "./math", source: "function double(value) { return value * 2; }" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked module "./math" does not export function "double"']);
+  expect(ctx.warnings).toEqual(['linked module "./math" imported by "<entry>" does not export function "double"']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -154,6 +180,26 @@ test("native linker accepts exported constants with expression initializers", ()
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("native linker folds imported bitwise numeric constants without global registers", () => {
+  const ctx = link('import { MASK } from "./flags"; let result = MASK;', [
+    { specifier: "./flags", source: "const READ = 1; const WRITE = 2; export const MASK = READ | WRITE;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.vars).toHaveLength(1);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(3);
+});
+
+test("native linker skips unreferenced exported object constants", () => {
+  const ctx = link('import { read } from "./ops"; let result = read();', [
+    { specifier: "./ops", source: "export const CmpOp = { Lt: 0, Gt: 1 }; export function read() { return 1; }" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.vars).toHaveLength(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native linker lets a linked function read private module constants", () => {
   const ctx = link('import { readValue } from "./state"; let result = readValue();', [
     { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
@@ -180,7 +226,39 @@ test("native linker rejects top-level state declared in two modules", () => {
     { specifier: "./b", source: "const x = 2;" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked modules declare top-level state "x" more than once']);
+  expect(ctx.warnings).toEqual(['linked modules declare top-level state "x" in both "./a" and "./b"']);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker shares identical private numeric constants across modules", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./a", source: "const RAX = 0;" },
+    { specifier: "./b", source: "const RAX = 0;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native linker still rejects duplicate non-numeric private constants", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./a", source: 'const mode = "fast";' },
+    { specifier: "./b", source: 'const mode = "fast";' },
+  ]);
+
+  expect(ctx.warnings).toEqual(['linked modules declare top-level state "mode" in both "./a" and "./b"']);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker does not merge duplicate exported constants", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./a", source: "export const VALUE = 1;" },
+    { specifier: "./b", source: "export const VALUE = 1;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([
+    'linked modules declare top-level state "VALUE" in both "./a" and "./b"',
+  ]);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -190,6 +268,30 @@ test("native linker rejects top-level statements that are not declarations", () 
   ]);
 
   expect(ctx.warnings).toEqual(['linked module "./side" has unsupported top-level state at byte 0']);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker erases the compiler AST column enum", () => {
+  const table = (source: string) => typeScriptAstTable(
+    parseTypeScriptSource("test.ts", source) as ts.SourceFile,
+  );
+  const ctx = generateModules(table("let result = 1;"), [
+    { specifier: "./ast", ast: table("export enum AstColumn { source = 0, kinds = 2 }") },
+  ], createContext());
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native linker rejects unsupported runtime enums", () => {
+  const table = (source: string) => typeScriptAstTable(
+    parseTypeScriptSource("test.ts", source) as ts.SourceFile,
+  );
+  const ctx = generateModules(table("let result = 1;"), [
+    { specifier: "./values", ast: table("export enum Values { One = 1 }") },
+  ], createContext());
+
+  expect(ctx.warnings).toEqual(['linked module "./values" has unsupported top-level enum "Values" at byte 0']);
   expect(ctx.instructs.length).toBe(0);
 });
 

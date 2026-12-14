@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
-import { CompilerContext } from "./context";
+import { identifierText } from "../parser/identifier";
+import type { CompilerContext } from "./context";
 import { readU32, writeU32 } from "./args";
 import { readNameId, writeNameId, readIntern, readInternText, writeIntern } from "../name";
 import { mmap } from "./syscall";
@@ -51,28 +51,13 @@ export function evalString(expr: ts.Expression, ctx: CompilerContext): string | 
   }
 }
 
-// ─── typed arrays (byte buffers) ─────────────────────────────────────────
-// `new Uint8Array(n)` (and friends) lowers to an anonymous mmap; the buffer
-// variable's register holds the base pointer. Element indexing then reads/writes
-// straight through the memory operands, using the width from the constructor.
-const TYPED_ARRAYS: { [name: string]: { size: number; signed: boolean } } = {
-  Uint8Array: { size: 1, signed: false },
-  Uint16Array: { size: 2, signed: false },
-  Uint32Array: { size: 4, signed: false },
-  Uint64Array: { size: 8, signed: false },
-  Int8Array: { size: 1, signed: true },
-  Int16Array: { size: 2, signed: true },
-  Int32Array: { size: 4, signed: true },
-};
-
-// Flat arrays indexed by the name's interned id: element width / signedness /
-// element count. An id whose element width is unset was never a buffer.
+// ─── buffer metadata ────────────────────────────────────────────────────
 export function getBuffer(name: string, ctx: CompilerContext): number {
   const id = readIntern(name, ctx);
   return id === -1 || ctx.bufferSizes[id] === undefined ? -1 : id;
 }
 
-function setBuffer(name: string, size: number, signed: boolean, len: number, ctx: CompilerContext): void {
+export function registerBuffer(name: string, size: number, signed: boolean, len: number, ctx: CompilerContext): void {
   const id = writeIntern(name, ctx);
   ctx.bufferSizes[id] = size;
   ctx.bufferSigned[id] = signed ? 1 : 0;
@@ -95,41 +80,13 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
   return undefined;
 }
 
-// `new Uint8Array(count)` -> mmap(count * width); bind the pointer to `name`.
-export function allocTypedArray(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
-  const callee = newExpr.expression;
-  if (callee.kind !== SyntaxKind.Identifier) return false;
-  const spec = TYPED_ARRAYS[identifierText(callee as ts.Identifier)];
-  if (!spec) return false;
-
-  const count = numericLiteral(newExpr.arguments?.[0]);
-  if (count === undefined) return false;
-  return allocTypedArrayByName(name, identifierText(callee as ts.Identifier), count, ctx);
-}
-
-// Native SoA parser counterpart to allocTypedArray. Keeping the allocator
-// shared avoids differences in buffer metadata between the bootstrap and
-// native parser paths.
-export function allocTypedArrayByName(name: string, typeName: string, count: number, ctx: CompilerContext): boolean {
-  const spec = TYPED_ARRAYS[typeName];
-  if (!spec || !Number.isSafeInteger(count) || count < 0 || count * spec.size > 0x7ffff000)
-    return false;
-
-  const reg = writeNameId(writeIntern(name, ctx), ctx);
-  if (reg === undefined) return false;
-
-  mmap(Math.max(1, count * spec.size), reg, ctx);
-  setBuffer(name, spec.size, spec.signed, count, ctx);
-  return true;
-}
-
 // `let values = [..]` uses the same indexed-memory representation as typed
 // arrays, with one 64-bit slot per element.
 export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
   const reg = writeNameId(writeIntern(name, ctx), ctx);
   if (reg === undefined) return undefined;
   mmap(Math.max(8, len * 8), reg, ctx);
-  setBuffer(name, 8, false, len, ctx);
+  registerBuffer(name, 8, false, len, ctx);
   return reg;
 }
 
@@ -176,14 +133,17 @@ export function allocObject(name: string, propertyNames: number[], ctx: Compiler
   return reg;
 }
 
+function findObjectPropertySlot(start: number, count: number, propertyId: number, ctx: CompilerContext): number {
+  for (let i = 0; i < count; i++)
+    if (ctx.objectPropNames[start + i] === propertyId) return start + i;
+  return -1;
+}
+
 export function objectPropertySlot(layout: number, property: string, ctx: CompilerContext): number {
   const start = ctx.objectPropStarts[layout];
   const count = ctx.objectPropCounts[layout];
   if (start === undefined || count === undefined) return -1;
-  const propertyId = readIntern(property, ctx);
-  for (let i = 0; i < count; i++)
-    if (ctx.objectPropNames[start + i] === propertyId) return start + i;
-  return -1;
+  return findObjectPropertySlot(start, count, readIntern(property, ctx), ctx);
 }
 
 export function objectLayoutForName(name: string, ctx: CompilerContext): number {
@@ -246,43 +206,51 @@ export function blobType(id: number, ctx: CompilerContext): number { return ctx.
 
 // `new Blob([...strings][, { type }])` -> intern the bytes; bind the pointer to
 // `name`. Parts must fold to compile-time strings.
-export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
-  const callee = newExpr.expression;
-  if (callee.kind !== SyntaxKind.Identifier || identifierText(callee as ts.Identifier) !== "Blob") return false;
-
-  const args = newExpr.arguments;
-  let data = "";
-  const parts = args?.[0];
-  if (parts) {
-    if (parts.kind !== SyntaxKind.ArrayLiteralExpression) return false;
-    for (const el of (parts as ts.ArrayLiteralExpression).elements) {
-      const s = evalString(el, ctx);
-      if (s === null) return false;
-      data += s;
+function blobParts(newExpr: ts.NewExpression, ctx: CompilerContext): string | null {
+  const state: any = { callee: newExpr.expression, args: newExpr.arguments, data: "" };
+  if (state.callee.kind !== SyntaxKind.Identifier ||
+      identifierText(state.callee as ts.Identifier) !== "Blob") return null;
+  state.parts = state.args?.[0];
+  if (state.parts) {
+    if (state.parts.kind !== SyntaxKind.ArrayLiteralExpression) return null;
+    for (const el of (state.parts as ts.ArrayLiteralExpression).elements) {
+      state.value = evalString(el, ctx);
+      if (state.value === null) return null;
+      state.data += state.value;
     }
   }
+  return state.data;
+}
 
-  let type = -1;
-  const opts = args?.[1];
-  if (opts && opts.kind === SyntaxKind.ObjectLiteralExpression) {
-    for (const prop of (opts as ts.ObjectLiteralExpression).properties) {
-      if (prop.kind !== SyntaxKind.PropertyAssignment) continue;
-      const propertyName = prop.name.kind === SyntaxKind.Identifier
-        ? identifierText(prop.name as ts.Identifier)
-        : prop.name.kind === SyntaxKind.StringLiteral ? (prop.name as ts.StringLiteral).text : undefined;
-      if (propertyName !== "type") continue;
-      const s = evalString((prop as ts.PropertyAssignment).initializer, ctx);
-      if (s !== null) type = internBytes(s, ctx);
+function blobMimeType(newExpr: ts.NewExpression, ctx: CompilerContext): number {
+  const state: any = { args: newExpr.arguments, type: -1 };
+  state.opts = state.args?.[1];
+  if (state.opts && state.opts.kind === SyntaxKind.ObjectLiteralExpression) {
+    for (state.prop of (state.opts as ts.ObjectLiteralExpression).properties) {
+      if (state.prop.kind !== SyntaxKind.PropertyAssignment) continue;
+      state.name = state.prop.name.kind === SyntaxKind.Identifier
+        ? identifierText(state.prop.name as ts.Identifier)
+        : state.prop.name.kind === SyntaxKind.StringLiteral
+          ? (state.prop.name as ts.StringLiteral).text : undefined;
+      if (state.name !== "type") continue;
+      state.value = evalString((state.prop as ts.PropertyAssignment).initializer, ctx);
+      if (state.value !== null) state.type = internBytes(state.value, ctx);
       break;
     }
   }
+  return state.type;
+}
 
-  const reg = writeNameId(writeIntern(name, ctx), ctx);
-  if (reg === undefined) return false;
-
-  const offset = internBytes(data, ctx);
-  dataAddr(reg, offset, ctx);
-  setBlob(name, data.length, offset, type, ctx);
+export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
+  const state: any = {};
+  state.data = blobParts(newExpr, ctx);
+  if (state.data === null) return false;
+  state.type = blobMimeType(newExpr, ctx);
+  state.reg = writeNameId(writeIntern(name, ctx), ctx);
+  if (state.reg === undefined) return false;
+  state.offset = internBytes(state.data, ctx);
+  dataAddr(state.reg, state.offset, ctx);
+  setBlob(name, state.data.length, state.offset, state.type, ctx);
   return true;
 }
 
@@ -303,6 +271,8 @@ export function blobCall(name: string, method: string, ctx: CompilerContext): nu
 // successive compilations in the same process do not see stale bindings. The
 // intern pool is left intact: ids stay stable, only the value arrays reset.
 export function resetTables(ctx: CompilerContext): void {
+  ctx.constantIds.length = 0;
+  ctx.constantValues.length = 0;
   ctx.stringVals.length = 0;
   ctx.runtimeStringVars.length = 0;
   ctx.floatVars.length = 0;

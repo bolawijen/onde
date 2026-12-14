@@ -5,25 +5,21 @@
 // allocates per-type objects. Every id claims one slot in every array (unused
 // slots stay 0) which keeps the arrays index-aligned with `kinds`.
 
-export enum TypeKind {
-  // Primitives. Registered first, in this order, so a primitive's id equals its
-  // kind (Unknown === 0, String === 6).
-  Unknown = 0,
-  Void = 1,
-  Null = 2,
-  Undefined = 3,
-  Boolean = 4,
-  Number = 5,
-  String = 6,
+export const TYPE_UNKNOWN = 0;
+export const TYPE_VOID = 1;
+export const TYPE_NULL = 2;
+export const TYPE_UNDEFINED = 3;
+export const TYPE_BOOLEAN = 4;
+export const TYPE_NUMBER = 5;
+export const TYPE_STRING = 6;
+export const TYPE_ARRAY = 7;
+export const TYPE_OBJECT = 8;
+export const TYPE_FUNCTION = 9;
 
-  // Compound types. Ids are assigned on demand.
-  Array = 7,
-  Object = 8,
-  Function = 9,
-}
+
 
 // Number of primitive slots reserved by `create` (everything below Array).
-export const PRIMITIVE_COUNT = TypeKind.Array;
+export const PRIMITIVE_COUNT = 7;
 
 export type TypeTable = {
   kinds: number[],
@@ -78,7 +74,7 @@ export function kindOf(t: TypeTable, id: number): TypeKind {
 }
 
 export function arrayOf(t: TypeTable, elem: number): number {
-  const id = push(t, TypeKind.Array);
+  const id = push(t, TYPE_ARRAY);
   t.elemTypes[id] = elem;
   return id;
 }
@@ -89,7 +85,7 @@ export function elementOf(t: TypeTable, id: number): number {
 
 // `names` are interned name ids, `types` are type ids; same length.
 export function objectOf(t: TypeTable, names: number[], types: number[]): number {
-  const id = push(t, TypeKind.Object);
+  const id = push(t, TYPE_OBJECT);
   t.propStarts[id] = t.propNames.length;
   t.propCounts[id] = names.length;
   for (let i = 0; i < names.length; i++) {
@@ -112,7 +108,7 @@ export function propTypeOf(t: TypeTable, id: number, i: number): number {
 }
 
 export function funcOf(t: TypeTable, params: number[], ret: number): number {
-  const id = push(t, TypeKind.Function);
+  const id = push(t, TYPE_FUNCTION);
   t.paramStarts[id] = t.paramTypes.length;
   t.paramCounts[id] = params.length;
   for (const p of params) t.paramTypes.push(p);

@@ -1,5 +1,5 @@
-import { CompilerContext } from "./context";
-import { readInternText } from "../name";
+import type { CompilerContext } from "./context";
+import { isNameVarRegister, readInternText } from "../name";
 import { Bytes } from "../bytes";
 
 export const ARG_UNSUPPORTED = 0;
@@ -47,12 +47,12 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
 }
 
 export function writeArg(list: number, index: number, kind: number, value: number, ctx: CompilerContext): void {
-  const count = readArgCount(list, ctx);
-  if (count === undefined || !Number.isSafeInteger(index) || index < 0 || index >= count)
+  if (!Number.isSafeInteger(index) || index < 0 || index >= (readArgCount(list, ctx) ?? -1))
     throw new RangeError(`argument index out of range: list=${list}, index=${index}`);
-  if (![ARG_NUMBER, ARG_STRING, ARG_REGISTER, ARG_LIST, ARG_CSTRING_REGISTER, ARG_BYTE_BUFFER, ARG_ARGV_INDEX, ARG_FLOAT_REGISTER].includes(kind))
+  if (kind !== ARG_NUMBER && kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST &&
+      kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER)
     throw new RangeError(`invalid argument kind: ${kind}`);
-  if (kind === ARG_NUMBER ? typeof value !== "number" : !Number.isSafeInteger(value))
+  if ((kind === ARG_NUMBER && typeof value !== "number") || (kind !== ARG_NUMBER && !Number.isSafeInteger(value)))
     throw new RangeError(`argument payload has an invalid numeric value: ${value}`);
   if (kind !== ARG_NUMBER && (value < 0 || value > 0xffffffff))
     throw new RangeError(`argument payload out of range: ${value}`);
@@ -62,7 +62,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
     throw new RangeError(`byte buffer argument id out of range: ${value}`);
   if (kind === ARG_ARGV_INDEX && (!Number.isInteger(value) || value < 2))
     throw new RangeError(`Bun.argv index out of range: ${value}`);
-  if ((kind === ARG_REGISTER || kind === ARG_FLOAT_REGISTER || kind === ARG_CSTRING_REGISTER) && (value < 12 || value > 15))
+  if ((kind === ARG_REGISTER || kind === ARG_FLOAT_REGISTER || kind === ARG_CSTRING_REGISTER) && !isNameVarRegister(value))
     throw new RangeError(`register argument out of range: ${value}`);
   if (kind === ARG_LIST && readArgCount(value, ctx) === undefined)
     throw new RangeError(`argument list id out of range: ${value}`);
@@ -82,7 +82,8 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
 export function readArgCount(list: number, ctx: CompilerContext): number | undefined {
   if (!Number.isSafeInteger(list) || list < 0 || list >= ctx.callArgStarts.length || list >= ctx.callArgCounts.length)
     return undefined;
-  const start = ctx.callArgStarts[list], count = ctx.callArgCounts[list];
+  const start = ctx.callArgStarts[list];
+  const count = ctx.callArgCounts[list];
   if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(count) || count < 0 ||
       start + count > ctx.argKinds.length || (start + count) * 4 > ctx.argVals.length)
     return undefined;

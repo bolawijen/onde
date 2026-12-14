@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
-import { CompilerContext } from "./context";
+import { identifierText } from "../parser/identifier";
+import type { CompilerContext } from "./context";
 import { readIntern } from "../name";
 import { readNameId } from "../name";
 import {
@@ -124,12 +124,11 @@ export function floatAssignment(
   left: ts.Expression,
   right: ts.Expression,
   ctx: CompilerContext,
-  evalExpr: ExprLowerer,
-  lowerCall: LowerCall,
+  evalFloat: (expr: ts.Expression, ctx: CompilerContext) => boolean,
 ): boolean {
-  if (!floatValue(left, ctx, evalExpr, lowerCall)) return false;
+  if (!evalFloat(left, ctx)) return false;
   pushReg(RAX, ctx);
-  if (!floatValue(right, ctx, evalExpr, lowerCall)) { popReg(RAX, ctx); return false; }
+  if (!evalFloat(right, ctx)) { popReg(RAX, ctx); return false; }
   movQXmmFromReg(XMM1, RAX, ctx);
   popReg(R10, ctx);
   movReg(RAX, R10, ctx);

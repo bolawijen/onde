@@ -54,3 +54,51 @@ test("rejects incomplete nested type aliases", () => {
   expect(() => parse(toBytes("type Value = Record<string, number;"))).toThrow(/incomplete type alias/);
   expect(() => parse(toBytes("type Value = ;"))).toThrow(/incomplete type alias/);
 });
+
+
+test("parses exported class declarations as one top-level AST node", () => {
+  const source = "export class Bytes { length = 0; constructor(size: number) { this.length = size; } } const done = 1;";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.ClassDeclaration);
+  const name = ast.firstChildren[declaration];
+  expect(source.slice(ast.starts[name], ast.starts[name] + nodeLength(ast, name))).toBe("Bytes");
+  expect(nodeLength(ast, declaration)).toBe(source.lastIndexOf("}") + 1 - ast.starts[declaration]);
+  expect(ast.kinds[ast.nextSiblings[declaration]]).toBe(SyntaxKind.VariableStatement);
+});
+
+test("rejects class declarations without a name or body", () => {
+  expect(() => parse(toBytes("class { }"))).toThrow(/class name/);
+  expect(() => parse(toBytes("class Bytes"))).toThrow(/class body/);
+  expect(() => parse(toBytes("class Bytes { method() {"))).toThrow(/unterminated class body/);
+});
+
+
+test("parses variable declarations with array and object type annotations", () => {
+  const ast = parse(toBytes("const texts: string[] = []; const options: Record<string, number> = {};"));
+  const first = ast.firstChildren[0];
+  const second = ast.nextSiblings[first];
+  expect(ast.kinds[first]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
+});
+
+test("rejects empty and unbalanced variable type annotations", () => {
+  expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
+  expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();
+});
+
+
+test("parses typed function parameters with default initializers", () => {
+  const ast = parse(toBytes("function process(ctx: Context, code: number = 0) {}"));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.FunctionDeclaration);
+  const name = ast.firstChildren[declaration];
+  const firstParameter = ast.nextSiblings[name];
+  const secondParameter = ast.nextSiblings[firstParameter];
+  expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Identifier);
+});
+
+test("rejects incomplete default parameter initializers", () => {
+  expect(() => parse(toBytes("function process(code: number = ) {}"))).toThrow();
+});

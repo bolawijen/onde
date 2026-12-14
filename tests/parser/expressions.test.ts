@@ -74,3 +74,8 @@ test("parses str!", () => {
   expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.Identifier);
   expect(operatorText(ast, expression)).toBe("!");
 });
+
+
+test("accepts trailing commas in calls and constructor calls", () => {
+  expect(() => parse(toBytes("write(1, 2,);"))).not.toThrow();
+});
