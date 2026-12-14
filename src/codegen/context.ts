@@ -63,6 +63,8 @@ export type CompilerContext = {
 
   // Name ids are indexes into the intern table; variable register = 12 + index.
   vars: number[],
+  constantIds: number[],
+  constantValues: number[],
 
 
   // Function/call compile state. One flat record per top-level function,
@@ -184,6 +186,8 @@ export function createContext(): CompilerContext {
 
     identifiers: [],
     vars: [],
+    constantIds: [],
+    constantValues: [],
     imports: [],
 
     funcNames: [],
