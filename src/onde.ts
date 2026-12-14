@@ -8,7 +8,6 @@ import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
-import type { AstTable } from "./parser/ast";
 
 const inline = Bun.argv[2] === "-e";
 const out = inline ? Bun.argv[5] : Bun.argv[4];
@@ -34,13 +33,13 @@ try {
     const entryId = path.resolve(sourcePath);
     const graph = await codegen.loadModuleGraph(
       entryId,
-      parsed as AstTable,
+      parsed,
       codegen.moduleImports,
       async (importerId, specifier) =>
         codegen.resolveModulePath(importerId, specifier, existsSync),
       async (sourceId) => Bun.file(sourceId).text(),
       (_sourceId, source) =>
-        parseCompilerSource(path.basename(_sourceId), source, true) as AstTable,
+        parseCompilerSource(path.basename(_sourceId), source, true),
     );
     codegen.generateModules(parsed as AstTable, graph.modules, context, entryId, graph.imports);
   } else {
