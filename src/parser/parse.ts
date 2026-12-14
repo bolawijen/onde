@@ -753,6 +753,43 @@ export function parse(source: Bytes): AstTable {
       token++;
       if (tokens.kinds[token] === SyntaxKind.DefaultKeyword)
         throw new SyntaxError(`default exports are not supported at byte ${statementStart}`);
+      if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
+        const declaration = appendNode(ast, SyntaxKind.ExportDeclaration, parent, statementStart, 0);
+        const named = appendNode(ast, SyntaxKind.NamedExports, declaration, tokens.starts[token], 0);
+        token++;
+        while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
+          if (!isIdentifierName(tokens.kinds[token]))
+            throw new SyntaxError(`expected exported name at byte ${tokens.starts[token]}`);
+          const start = tokens.starts[token];
+          const end = start + tokenLength(tokens, tokenLengths, token);
+          const specifier = appendNode(ast, SyntaxKind.ExportSpecifier, named, start, 0);
+          appendNode(ast, SyntaxKind.Identifier, specifier, start, end - start);
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
+            token++;
+            if (!isIdentifierName(tokens.kinds[token]))
+              throw new SyntaxError(`expected export alias at byte ${tokens.starts[token]}`);
+            const aliasStart = tokens.starts[token];
+            appendNode(ast, SyntaxKind.Identifier, specifier, aliasStart, tokenLength(tokens, tokenLengths, token));
+            token++;
+          }
+          if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
+          else break;
+        }
+        if (tokens.kinds[token] !== SyntaxKind.CloseBraceToken)
+          throw new SyntaxError(`expected '}' in export at byte ${tokens.starts[token]}`);
+        token++;
+        if (tokens.kinds[token] === SyntaxKind.FromKeyword) {
+          token++;
+          if (tokens.kinds[token] !== SyntaxKind.StringLiteral)
+            throw new SyntaxError(`expected module string in export at byte ${tokens.starts[token]}`);
+          appendNode(ast, SyntaxKind.StringLiteral, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+          token++;
+        }
+        if (tokens.kinds[token] === SyntaxKind.SemicolonToken) token++;
+        setNodeLength(ast, declaration, tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - statementStart);
+        return;
+      }
       parseStatement(parent);
       return;
     }
