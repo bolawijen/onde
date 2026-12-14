@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { describe, test, expect } from "bun:test";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 

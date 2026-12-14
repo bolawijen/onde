@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { describe, test, expect } from "bun:test";
 import { compile } from "../harness";
 
 describe("compile:if statements", () => {

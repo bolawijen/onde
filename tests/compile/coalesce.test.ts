@@ -1,4 +1,4 @@
-// import { test, expect } from "bun:test";
+// import { describe, test, expect } from "bun:test";
 // import { compile } from "../../src/parser/native";
 // import createContext from "../../src/codegen/context";
 // import zimmerframe from "../../src/zimmerframe";

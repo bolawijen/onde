@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { describe, test, expect } from "bun:test";
 import { parse, parentIndices } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { operatorText } from "../../src/parser/ast";
