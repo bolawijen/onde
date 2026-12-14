@@ -13,7 +13,8 @@ import {
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, allocTypedArray, allocTypedArrayByName, blobCall, dataAddr, stringAddr,
-  evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,\n  objectPropertySlot, PROP_OBJECT,
+  evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
+  objectPropertySlot, PROP_OBJECT,
 } from "./tables";
 import { funcIndex } from "./functions";
 import { readNameId, writeNameId } from "../name";
