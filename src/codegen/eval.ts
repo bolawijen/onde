@@ -955,6 +955,14 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     if (decl.initializer.kind === SyntaxKind.CallExpression) {
       const result = lowerCall(decl.initializer as ts.CallExpression, ctx, expr);
       if (result !== undefined && result !== reg) movReg(reg, result, ctx);
+      if (table && table.kinds[initializer] === SyntaxKind.CallExpression) {
+        const callee = table.firstChildren[initializer];
+        if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier) {
+          const fi = funcIndex(astText(table, callee), ctx);
+          const layout = fi < 0 ? -1 : (ctx.funcReturnLayouts[fi] ?? -1);
+          if (layout >= 0) ctx.objectLayouts[nameId] = layout;
+        }
+      }
     } else {
       expr(reg, decl.initializer, ctx);
     }
