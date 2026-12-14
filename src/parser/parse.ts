@@ -528,8 +528,12 @@ export function parse(source: Bytes): AstTable {
       return;
     }
     const declaration = appendNode(ast, SyntaxKind.ImportDeclaration, parent, start, 0);
-    const addBinding = (bindingStart: number, bindingEnd: number): void => {
-      appendNode(ast, SyntaxKind.ImportSpecifier, declaration, bindingStart, bindingEnd - bindingStart);
+    const addBinding = (bindingStart: number, bindingEnd: number, importedStart?: number, importedEnd?: number, localStart?: number, localEnd?: number): void => {
+      const binding = appendNode(ast, SyntaxKind.ImportSpecifier, declaration, bindingStart, bindingEnd - bindingStart);
+      if (importedStart !== undefined && importedEnd !== undefined)
+        appendNode(ast, SyntaxKind.Identifier, binding, importedStart, importedEnd - importedStart);
+      if (localStart !== undefined && localEnd !== undefined)
+        appendNode(ast, SyntaxKind.Identifier, binding, localStart, localEnd - localStart);
     };
     const expectPunctuation = (value: string): void => {
       if (tokens.kinds[token] !== syntaxKindForText(value))
@@ -545,7 +549,7 @@ export function parse(source: Bytes): AstTable {
       if (isIdentifierName(tokens.kinds[token])) {
         const bindingStart = tokens.starts[token];
         const bindingEnd = bindingStart + tokenLength(tokens, tokenLengths, token++);
-        addBinding(bindingStart, bindingEnd);
+        addBinding(bindingStart, bindingEnd, bindingStart, bindingEnd);
         if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
       }
 
@@ -556,15 +560,20 @@ export function parse(source: Bytes): AstTable {
         while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
           if (!isIdentifierName(tokens.kinds[token]))
             throw new SyntaxError(`expected imported name at byte ${tokens.starts[token]}`);
-          const bindingStart = tokens.starts[token];
+          const importedStart = tokens.starts[token];
+          const importedEnd = importedStart + tokenLength(tokens, tokenLengths, token);
           token++;
+          let localStart: number | undefined;
+          let localEnd: number | undefined;
           if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
             token++;
             if (!isIdentifierName(tokens.kinds[token]))
               throw new SyntaxError(`expected import alias at byte ${tokens.starts[token]}`);
+            localStart = tokens.starts[token];
+            localEnd = localStart + tokenLength(tokens, tokenLengths, token);
             token++;
           }
-          addBinding(bindingStart, tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1));
+          addBinding(importedStart, localEnd ?? importedEnd, importedStart, importedEnd, localStart, localEnd);
           if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
           else break;
         }
@@ -576,8 +585,11 @@ export function parse(source: Bytes): AstTable {
         token++;
         if (!isIdentifierName(tokens.kinds[token]))
           throw new SyntaxError(`expected namespace import name at byte ${tokens.starts[token]}`);
+        const localStart = tokens.starts[token];
+        const localEnd = localStart + tokenLength(tokens, tokenLengths, token);
         token++;
-        addBinding(bindingStart, tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1));
+        const binding = appendNode(ast, SyntaxKind.NamespaceImport, declaration, bindingStart, localEnd - bindingStart);
+        appendNode(ast, SyntaxKind.Identifier, binding, localStart, localEnd - localStart);
       }
 
       if (tokens.kinds[token] !== SyntaxKind.FromKeyword)
