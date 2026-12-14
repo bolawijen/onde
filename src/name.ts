@@ -139,20 +139,20 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
   if (i === -1) {
     if (ctx.vars.length >= VAR_REGS.length) {
       const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate variable \"${name}\": only four variable registers (r12-r15) are supported`);
+      throw new RangeError(`cannot allocate variable \"${name}\": only six variable registers (r12-r15, rbx, rbp) are supported`);
     }
     i = ctx.vars.length;
     ctx.vars.push(id);
     ctx.identifiers.push(id);
   }
-  return 12 + i;
+  return VAR_REGS[i];
 }
 
 export function readNameId(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
     const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return 12 + i;
+    if (i !== -1) return VAR_REGS[i];
   }
   const i = ctx.vars.indexOf(id);
   return i !== -1 ? 12 + i : undefined;
