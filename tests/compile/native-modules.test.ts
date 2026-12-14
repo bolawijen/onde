@@ -513,6 +513,34 @@ test("module import edges allow one module to be shared by multiple importers", 
   expect(resolveLinkedSource("/src/b.ts", "./shared", modules, imports)).toBe(shared);
 });
 
+test("native linker consumes a recursive graph with a shared transitive module", async () => {
+  const sources: Record<string, string> = {
+    "/src/a.ts": 'import { value } from "./shared"; export function runA() { return value(); }',
+    "/src/b.ts": 'import { value } from "./shared"; export function runB() { return value(); }',
+    "/src/shared.ts": "export function value() { return 7; }",
+  };
+  const resolutions: Record<string, string> = {
+    "/src/entry.ts:./a": "/src/a.ts",
+    "/src/entry.ts:./b": "/src/b.ts",
+    "/src/a.ts:./shared": "/src/shared.ts",
+    "/src/b.ts:./shared": "/src/shared.ts",
+  };
+  const entry = parse('import { runA } from "./a"; import { runB } from "./b"; runA(); runB();');
+  const graph = await loadModuleGraph(
+    "/src/entry.ts",
+    entry,
+    moduleImports,
+    async (importer, specifier) => resolutions[importer + ":" + specifier],
+    async (sourceId) => sources[sourceId],
+    (_sourceId, source) => parse(source),
+  );
+  const ctx = generateModules(entry, graph.modules, createContext(), "/src/entry.ts", graph.imports);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(4);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("module resolver resolves extensionless paths relative to the importing file", () => {
   const existing = new Set(["/workspace/src/math.ts"]);
   expect(resolveModulePath(
