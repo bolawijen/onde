@@ -112,6 +112,26 @@ export type CompilerContext = {
   modules: OndeModule[],
 }
 
+export function namespaceFunction(namespaceId: number, memberId: number, ctx: CompilerContext): number | undefined {
+  const namespaceIndex = ctx.namespaceImportIds.indexOf(namespaceId);
+  if (namespaceIndex === -1) return undefined;
+  const start = ctx.namespaceImportStarts[namespaceIndex];
+  const end = start + ctx.namespaceImportCounts[namespaceIndex];
+  for (let i = start; i < end; i++)
+    if (ctx.namespaceImportMemberIds[i] === memberId) return ctx.namespaceImportFunctions[i];
+  return undefined;
+}
+
+export function namespaceConstant(namespaceId: number, memberId: number, ctx: CompilerContext): number | undefined {
+  const namespaceIndex = ctx.namespaceConstantIds.indexOf(namespaceId);
+  if (namespaceIndex === -1) return undefined;
+  const start = ctx.namespaceConstantStarts[namespaceIndex];
+  const end = start + ctx.namespaceConstantCounts[namespaceIndex];
+  for (let i = start; i < end; i++)
+    if (ctx.namespaceConstantMemberIds[i] === memberId) return ctx.namespaceConstantValueIds[i];
+  return undefined;
+}
+
 export function createContext(): CompilerContext {
   return {
     instructLength: 0,
