@@ -95,11 +95,14 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const text = readUtf8(source.source, source.starts[child], nodeLength(source, child));
         if (kind === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
         else if (kind === SyntaxKind.ImportSpecifier) {
-          if (text.includes(" as ") || text.startsWith("*")) {
-            ctx.warnings.push(`linked import bindings with aliases or namespaces are not supported at byte ${source.starts[node]}`);
+          if (text.startsWith("*")) {
+            ctx.warnings.push(`linked namespace imports are not supported at byte ${source.starts[node]}`);
             return false;
           }
-          names.push(text.trim());
+          // The linker validates the exported name, while codegen's native
+          // import lowering binds the local alias used by call sites.
+          const alias = text.indexOf(" as ");
+          names.push((alias < 0 ? text : text.slice(0, alias)).trim());
         }
       }
       if (names.length === 0) continue;
