@@ -10,6 +10,18 @@ import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
+function resolveSelfhostModule(importerId: string, specifier: string): string | undefined {
+  return codegen.resolveModulePath(importerId, specifier, existsSync);
+}
+
+function readSelfhostModule(sourceId: string): Promise<string> {
+  return Bun.file(sourceId).text();
+}
+
+function parseSelfhostModule(sourceId: string, source: string): AstTable {
+  return parseCompilerSource(path.basename(sourceId), source, true) as AstTable;
+}
+
 const inline = Bun.argv[2] === "-e";
 const out = inline ? Bun.argv[5] : Bun.argv[4];
 if (!out) throw new Error("output path required; pass -o <path>");
@@ -36,9 +48,9 @@ try {
       entryId,
       parsed as AstTable,
       codegen.moduleImports,
-      (importerId, specifier) => codegen.resolveModulePath(importerId, specifier, existsSync),
-      (sourceId) => Bun.file(sourceId).text(),
-      (sourceId, source) => parseCompilerSource(path.basename(sourceId), source, true) as AstTable,
+      resolveSelfhostModule,
+      readSelfhostModule,
+      parseSelfhostModule,
     );
     codegen.generateModules(parsed as AstTable, graph.modules, context, entryId, graph.imports);
   } else {
