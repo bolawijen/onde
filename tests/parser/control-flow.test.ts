@@ -104,3 +104,18 @@ test("stores omitted classic for clauses as zero-width nodes", () => {
 test("rejects malformed omitted for clauses", () => {
   expect(() => parse(toBytes("for (; value < 2) {}"))).toThrow(SyntaxError);
 });
+
+
+test("parses continue statements with and without semicolons", () => {
+  const ast = parse(toBytes("while (true) { continue; continue }"));
+  const loop = ast.firstChildren[0];
+  const block = ast.firstChildren[loop];
+  const first = ast.firstChildren[block];
+  const second = ast.nextSiblings[first];
+  expect(ast.kinds[first]).toBe(SyntaxKind.ContinueStatement);
+  expect(ast.kinds[second]).toBe(SyntaxKind.ContinueStatement);
+});
+
+test("rejects unsupported labels after continue", () => {
+  expect(() => parse(toBytes("continue outer;"))).toThrow(/expected ';'/);
+});
