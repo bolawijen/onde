@@ -780,8 +780,15 @@ export function parse(source: Bytes): AstTable {
         throw new SyntaxError(`default exports are not supported at byte ${statementStart}`);
       if (tokens.kinds[token] === SyntaxKind.AsteriskToken) {
         const declaration = appendNode(ast, SyntaxKind.ExportDeclaration, parent, statementStart, 0);
-        appendNode(ast, SyntaxKind.NamespaceExport, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        const namespaceExport = appendNode(ast, SyntaxKind.NamespaceExport, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
         token++;
+        if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
+          token++;
+          if (!isIdentifierName(tokens.kinds[token]))
+            throw new SyntaxError(`expected namespace export name at byte ${tokens.starts[token]}`);
+          appendNode(ast, SyntaxKind.Identifier, namespaceExport, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+          token++;
+        }
         if (tokens.kinds[token] !== SyntaxKind.FromKeyword)
           throw new SyntaxError(`expected 'from' in export at byte ${tokens.starts[token]}`);
         token++;
