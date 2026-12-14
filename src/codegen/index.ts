@@ -251,7 +251,7 @@ function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefi
 }
 
 function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
-  return resolveLinkedSource(sourceIdFor(source, entry, ctx.moduleEntryId, dependencies), specifier, dependencies, imports);
+  return resolveLinkedSource(sourceIdFor(source, entry, entryId, dependencies), specifier, dependencies, imports);
 }
 
 function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
