@@ -353,6 +353,20 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       identifierCounts.set(name, (identifierCounts.get(name) ?? 0) + 1);
     }
   }
+  // Type aliases and interfaces are erased; their declaration names are
+  // not runtime references to same-named const values.
+  for (const source of sources) {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.TypeAliasDeclaration &&
+          source.kinds[node] !== SyntaxKind.InterfaceDeclaration) continue;
+      const name = source.firstChildren[node];
+      if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
+      const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+      const count = identifierCounts.get(text) ?? 0;
+      if (count <= 1) identifierCounts.delete(text);
+      else identifierCounts.set(text, count - 1);
+    }
+  }
   const isUnreferencedConst = (source: AstTable, node: number): boolean => {
     if (source.kinds[node] !== SyntaxKind.VariableStatement ||
         (source.flags[node] & AST_FLAG_CONST) === 0) return false;
