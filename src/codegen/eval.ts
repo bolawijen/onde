@@ -56,7 +56,7 @@ import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 
 // Evaluate `expr` and leave its value in register `dest`.
-function astText(table: AstTable, index: number): string {
+function evalAstText(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
 }
 
@@ -65,15 +65,15 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
   if (callee === -1) return -1;
   let fi = -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) {
-    fi = funcIndex(astText(table, callee), ctx);
+    fi = funcIndex(evalAstText(table, callee), ctx);
   } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[callee];
     const member = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver !== -1 && member !== -1 && table.kinds[receiver] === SyntaxKind.Identifier) {
-      const namespaceId = readIntern(astText(table, receiver), ctx);
-      const memberId = readIntern(astText(table, member), ctx);
+      const namespaceId = readIntern(evalAstText(table, receiver), ctx);
+      const memberId = readIntern(evalAstText(table, member), ctx);
       if (namespaceId >= 0 && memberId >= 0)
-        fi = namespaceFunction(namespaceId, memberId, ctx) ?? funcIndex(astText(table, member), ctx);
+        fi = namespaceFunction(namespaceId, memberId, ctx) ?? funcIndex(evalAstText(table, member), ctx);
     }
   }
   if (fi < 0) return -1;
@@ -84,7 +84,7 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
   let argument = table.nextSiblings[callee];
   for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
   if (argument === -1 || table.kinds[argument] !== SyntaxKind.Identifier) return -1;
-  const nameId = readIntern(astText(table, argument), ctx);
+  const nameId = readIntern(evalAstText(table, argument), ctx);
   return nameId < 0 ? -1 : (ctx.objectLayouts[nameId] ?? -1);
 }
 
@@ -106,7 +106,7 @@ function nativeStringValue(table: AstTable, index: number, ctx: CompilerContext)
   if (kind === SyntaxKind.ParenthesizedExpression)
     return nativeStringValue(table, table.firstChildren[index], ctx);
   if (kind === SyntaxKind.Identifier)
-    return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
+    return !!ctx.runtimeStringVars[readIntern(evalAstText(table, index), ctx)];
   return false;
 }
 
@@ -124,12 +124,12 @@ function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
 function nativeConstantNumber(table: AstTable, index: number): number | undefined {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral)
-    return Number(astText(table, index).replace(/_/g, ""));
+    return Number(evalAstText(table, index).replace(/_/g, ""));
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword)
     return Number.NaN;
   if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
+    const name = evalAstText(table, index);
     if (name === "undefined" || name === "NaN") return Number.NaN;
     if (name === "Infinity") return Number.POSITIVE_INFINITY;
     return undefined;
@@ -174,7 +174,7 @@ function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerCo
   if (constant !== undefined) return Number.isSafeInteger(constant);
   const kind = table.kinds[index];
   if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, index), ctx);
+    const id = readIntern(evalAstText(table, index), ctx);
     return id >= 0 && ctx.integerVars[id] === 1;
   }
   if (kind === SyntaxKind.ParenthesizedExpression)
@@ -196,7 +196,7 @@ function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerCo
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     // A property named length is numeric; expression lowering still decides
     // whether the particular receiver can be read.
-    return property !== -1 && astText(table, property) === "length";
+    return property !== -1 && evalAstText(table, property) === "length";
   }
   return false;
 }
@@ -207,7 +207,7 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   const receiver = table.firstChildren[callee];
   const property = table.nextSiblings[receiver];
   if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astText(table, receiver) !== "Number" || astText(table, property) !== "isSafeInteger") return false;
+      evalAstText(table, receiver) !== "Number" || evalAstText(table, property) !== "isSafeInteger") return false;
 
   const argument = table.nextSiblings[callee];
   const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument);
@@ -238,10 +238,10 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
 function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext): boolean {
   let value: Operand | undefined;
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-    const number = Number(astText(table, right).replace(/_/g, ""));
+    const number = Number(evalAstText(table, right).replace(/_/g, ""));
     if (Number.isSafeInteger(number)) value = { imm: number };
   } else if (table.kinds[right] === SyntaxKind.Identifier) {
-    const reg = readNameId(readIntern(astText(table, right), ctx), ctx);
+    const reg = readNameId(readIntern(evalAstText(table, right), ctx), ctx);
     if (reg !== undefined) value = { reg };
   }
 
@@ -301,14 +301,14 @@ function astArgvIndex(table: AstTable, index: number): number | undefined {
     return undefined;
   const object = table.firstChildren[base];
   const property = table.nextSiblings[object];
-  if (astText(table, object) !== "Bun" || astText(table, property) !== "argv") return undefined;
-  const value = Number(astText(table, argument));
+  if (evalAstText(table, object) !== "Bun" || evalAstText(table, property) !== "argv") return undefined;
+  const value = Number(evalAstText(table, argument));
   return Number.isSafeInteger(value) && value >= 2 ? value : undefined;
 }
 
 function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
   if (dest === R_R10 || dest === R_R11) return false;
-  const literal = astText(table, literalIndex);
+  const literal = evalAstText(table, literalIndex);
   if (table.kinds[literalIndex] !== SyntaxKind.StringLiteral || literal.length < 2 ||
       literal[0] !== '"' && literal[0] !== "'" || literal[literal.length - 1] !== literal[0]) return false;
   const value = literal.slice(1, -1);
@@ -343,18 +343,18 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return true;
     }
     case SyntaxKind.StringLiteral: {
-      const text = table ? astText(table, index).slice(1, -1) : (expr as ts.StringLiteral).text;
+      const text = table ? evalAstText(table, index).slice(1, -1) : (expr as ts.StringLiteral).text;
       stringAddr(dest, text.replace(/\\([\\'"nrt0])/g, (_, char: string) => ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char), ctx);
       return true;
     }
     case SyntaxKind.NoSubstitutionTemplateLiteral: {
-      const text = table ? astText(table, index).slice(1, -1) : (expr as ts.NoSubstitutionTemplateLiteral).text;
+      const text = table ? evalAstText(table, index).slice(1, -1) : (expr as ts.NoSubstitutionTemplateLiteral).text;
       stringAddr(dest, text, ctx);
       return true;
     }
     case SyntaxKind.NumericLiteral:
       {
-        const value = Number(table ? astText(table, index) : (expr as ts.NumericLiteral).text);
+        const value = Number(table ? evalAstText(table, index) : (expr as ts.NumericLiteral).text);
         if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
         else movFloatImm(dest, value, ctx);
       }
@@ -386,7 +386,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const operand = table.firstChildren[index];
         const isMinus = operatorText(table, index) === "-";
         if (isMinus && table.kinds[operand] === SyntaxKind.NumericLiteral) {
-          const value = -Number(astText(table, operand));
+          const value = -Number(evalAstText(table, operand));
           if (Number.isSafeInteger(value)) {
             movImm(dest, value, ctx);
             return true;
@@ -423,7 +423,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.Identifier: {
-      const name = table ? astText(table, index) : identifierText(expr as ts.Identifier);
+      const name = table ? evalAstText(table, index) : identifierText(expr as ts.Identifier);
       if (name === "undefined") {
         movImm(dest, 0, ctx);
         return true;
@@ -454,7 +454,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyNativeOp(dest, op, table, right, ctx);
         }
-        if (table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
+        if (table.kinds[left] === SyntaxKind.Identifier && evalAstText(table, left) === "undefined")
           return exprImpl(dest, table, ctx, right);
         if (table.kinds[left] === SyntaxKind.StringLiteral || table.kinds[left] === SyntaxKind.NumericLiteral)
           return exprImpl(dest, table, ctx, left);
@@ -537,8 +537,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const obj = table.firstChildren[index];
         const prop = table.nextSiblings[obj];
         if (table.kinds[obj] === SyntaxKind.Identifier) {
-          const namespaceId = readIntern(astText(table, obj), ctx);
-          const member = astText(table, prop);
+          const namespaceId = readIntern(evalAstText(table, obj), ctx);
+          const member = evalAstText(table, prop);
           const memberId = readIntern(member, ctx);
           const constantId = namespaceId === -1 || memberId === -1
             ? undefined
@@ -549,8 +549,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             return true;
           }
         }
-        if (table.kinds[obj] === SyntaxKind.Identifier && astText(table, prop) === "length") {
-          const name = astText(table, obj);
+        if (table.kinds[obj] === SyntaxKind.Identifier && evalAstText(table, prop) === "length") {
+          const name = evalAstText(table, obj);
           const buf = getBuffer(name, ctx);
           if (buf !== -1) {
             movImm(dest, bufferLength(buf, ctx), ctx);
@@ -566,14 +566,14 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const receiver = table.firstChildren[current];
           const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
           if (receiver === -1 || property === -1) return false;
-          properties.unshift(astText(table, property));
+          properties.unshift(evalAstText(table, property));
           current = receiver;
         }
         if (properties.length > 0) {
           let layout = -1;
           let base: number | undefined;
           if (table.kinds[current] === SyntaxKind.Identifier) {
-            const rootId = readIntern(astText(table, current), ctx);
+            const rootId = readIntern(evalAstText(table, current), ctx);
             layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
             base = rootId < 0 ? undefined : readNameId(rootId, ctx);
           } else if (table.kinds[current] === SyntaxKind.CallExpression) {
@@ -661,7 +661,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const obj = table.firstChildren[index];
         const arg = table.nextSiblings[obj];
         if (table.kinds[obj] === SyntaxKind.Identifier) {
-          const name = astText(table, obj);
+          const name = evalAstText(table, obj);
           const buf = getBuffer(name, ctx);
           if (buf !== -1) {
             const size = bufferSize(buf, ctx);
@@ -669,11 +669,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             const reg = readNameId(buf, ctx);
             if (reg !== undefined) {
               if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-                const slot = Number(astText(table, arg));
+                const slot = Number(evalAstText(table, arg));
                 loadElem(dest, reg, slot * size, size, signed, ctx);
                 return true;
               } else if (table.kinds[arg] === SyntaxKind.Identifier) {
-                const idxReg = readNameId(readIntern(astText(table, arg), ctx), ctx);
+                const idxReg = readNameId(readIntern(evalAstText(table, arg), ctx), ctx);
                 if (idxReg !== undefined) {
                   const idx = dest === 10 ? 11 : 10;
                   movReg(idx, idxReg, ctx);
@@ -789,16 +789,16 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
       const obj = table.firstChildren[left];
       const arg = table.nextSiblings[obj];
       if (table.kinds[obj] === SyntaxKind.Identifier) {
-        const name = astText(table, obj);
+        const name = evalAstText(table, obj);
         const buf = getBuffer(name, ctx);
         if (buf !== -1) {
           const size = bufferSize(buf, ctx);
           const reg = readNameId(buf, ctx);
           if (reg !== undefined) {
             if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-              const slot = Number(astText(table, arg));
+              const slot = Number(evalAstText(table, arg));
               if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-                const val = Number(astText(table, right));
+                const val = Number(evalAstText(table, right));
                 storeElemImm(reg, slot * size, val, size, ctx);
                 return true;
               } else if (expr(0, table, ctx, right)) {
@@ -813,7 +813,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     }
     if (table.kinds[left] !== SyntaxKind.Identifier ||
         operatorText(table, index) !== "=") return false;
-    const nameId = readIntern(astText(table, left), ctx);
+    const nameId = readIntern(evalAstText(table, left), ctx);
     const dest = nameId === -1 ? undefined : readNameId(nameId, ctx);
     if (dest === undefined || !expr(dest, table, ctx, right)) return false;
     ctx.floatVars[nameId] = 0;
@@ -867,7 +867,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     const decl = table.firstChildren[index];
     const nameNode = table.firstChildren[decl];
     const initializer = table.nextSiblings[nameNode];
-    const name = astText(table, nameNode);
+    const name = evalAstText(table, nameNode);
     if (initializer === -1) {
       ctx.warnings.push(`native uninitialized variable ${name} at byte ${table.starts[decl]} is not lowered`);
       return;
@@ -887,7 +887,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       return;
     }
     if (kind === SyntaxKind.StringLiteral) {
-      writeU32(ctx.stringVals, nameId, writeIntern(astText(table, initializer).slice(1, -1), ctx) + 1);
+      writeU32(ctx.stringVals, nameId, writeIntern(evalAstText(table, initializer).slice(1, -1), ctx) + 1);
       return;
     }
     if (kind === SyntaxKind.ArrayLiteralExpression) {
@@ -899,15 +899,15 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       for (let el = table.firstChildren[initializer]; el !== -1; el = table.nextSiblings[el], i++) {
         const elKind = table.kinds[el];
         if (elKind === SyntaxKind.NumericLiteral) {
-          const val = Number(astText(table, el));
+          const val = Number(evalAstText(table, el));
           storeElemImm(reg, i * 8, val, 8, ctx);
         } else if (elKind === SyntaxKind.StringLiteral) {
-          const str = astText(table, el).slice(1, -1);
+          const str = evalAstText(table, el).slice(1, -1);
           const off = internBytes(str, ctx);
           dataAddr(0, off, ctx);
           storeElem(reg, i * 8, 0, 8, ctx);
         } else if (elKind === SyntaxKind.Identifier) {
-          const elName = astText(table, el);
+          const elName = evalAstText(table, el);
           const elReg = readNameId(readIntern(elName, ctx), ctx);
           if (elReg !== undefined) storeElem(reg, i * 8, elReg, 8, ctx);
         }
@@ -921,7 +921,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
         const argument = callee === -1 ? -1 : table.nextSiblings[callee];
         if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
             table.kinds[argument] === SyntaxKind.NumericLiteral && table.nextSiblings[argument] === -1 &&
-            allocTypedArrayByName(name, astText(table, callee), Number(astText(table, argument)), ctx))
+            allocTypedArrayByName(name, evalAstText(table, callee), Number(evalAstText(table, argument)), ctx))
           return;
       }
     }
@@ -1044,7 +1044,7 @@ export function step(expr: ts.Expression | AstTable, ctx: CompilerContext, index
     const kind = table.kinds[index];
     if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.PrefixUnaryExpression) {
       const operand = table.firstChildren[index];
-      const nameId = table.kinds[operand] === SyntaxKind.Identifier ? readIntern(astText(table, operand), ctx) : -1;
+      const nameId = table.kinds[operand] === SyntaxKind.Identifier ? readIntern(evalAstText(table, operand), ctx) : -1;
       const reg = nameId === -1 ? undefined : readNameId(nameId, ctx);
       const operator = operatorText(table, index);
       if (reg === undefined || (operator !== "++" && operator !== "--")) {
