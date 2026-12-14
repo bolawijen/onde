@@ -206,6 +206,18 @@ test("native linker still rejects duplicate non-numeric private constants", () =
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("native linker does not merge duplicate exported constants", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./a", source: "export const VALUE = 1;" },
+    { specifier: "./b", source: "export const VALUE = 1;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([
+    'linked modules declare top-level state "VALUE" in both "./a" and "./b"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("native linker rejects top-level statements that are not declarations", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./side", source: "console.log(1);" },
