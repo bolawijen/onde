@@ -71,10 +71,9 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
   if (!properties) return undefined;
 
   if (layoutOverride >= 0) {
-    const start = ctx.objectPropStarts[layoutOverride];
     if (ctx.objectPropCounts[layoutOverride] !== properties.length) return undefined;
     for (let i = 0; i < properties.length; i++) {
-      const slot = start + i;
+      const slot = ctx.objectPropStarts[layoutOverride] + i;
       const property = properties[i];
       if (ctx.objectPropNames[slot] !== writeIntern(property.name, ctx) ||
           ctx.objectPropValueTypes[slot] !== property.type) return undefined;
@@ -86,10 +85,9 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
     }
   }
   const layout = layoutOverride >= 0 ? layoutOverride : createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
-  const start = ctx.objectPropStarts[layout];
   for (let i = 0; i < properties.length; i++) {
     const property = properties[i];
-    const slot = start + i;
+    const slot = ctx.objectPropStarts[layout] + i;
     ctx.objectPropValueTypes[slot] = property.type;
     if (property.type === PROP_NUMBER || property.type === PROP_BOOLEAN) {
       ctx.objectPropValues[slot] = property.value;
