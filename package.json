@@ -46,6 +46,7 @@
         "test": "bun test tests/compile tests/parser",
         "selfhost": "bun ./src/codegen/selfhost.ts",
         "arena": "bun arena/arena.ts",
+        "arena:all": "bun arena/run-all.ts",
         "bench": "bun arena/arena.ts"
     },
     "onde": {

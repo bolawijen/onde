@@ -1,0 +1,148 @@
+import { mkdir, readdir } from "node:fs/promises";
+import { join } from "path";
+
+interface Timing {
+  command: string;
+  mean: number;
+  median: number;
+  stddev: number;
+}
+
+interface CaseResult {
+  name: string;
+  timings?: Timing[];
+  failure?: string;
+}
+
+const arenaDir = import.meta.dir;
+const casesDir = join(arenaDir, "cases");
+const binDir = join(arenaDir, "bin");
+const resultsPath = join(binDir, "bench_results.json");
+const reportPath = join(binDir, "arena-report.md");
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseTimings(value: unknown): Timing[] {
+  if (!isRecord(value) || !Array.isArray(value.results))
+    throw new TypeError("Hyperfine output is missing its results array");
+
+  return value.results.map((entry, index) => {
+    if (!isRecord(entry) ||
+        typeof entry.command !== "string" ||
+        typeof entry.mean !== "number" ||
+        typeof entry.median !== "number" ||
+        typeof entry.stddev !== "number" ||
+        !Number.isFinite(entry.mean) ||
+        !Number.isFinite(entry.median) ||
+        !Number.isFinite(entry.stddev))
+      throw new TypeError(`Hyperfine result ${index} has an invalid shape`);
+
+    return {
+      command: entry.command,
+      mean: entry.mean,
+      median: entry.median,
+      stddev: entry.stddev,
+    };
+  });
+}
+
+function formatMilliseconds(seconds: number): string {
+  return (seconds * 1000).toFixed(3);
+}
+
+function formatFailure(output: string, error?: string): string {
+  const details = [error, output.trim()].filter((item) => item !== undefined && item.length > 0);
+  return details.join("\n\n").split("\n").slice(-40).join("\n");
+}
+
+function renderReport(results: CaseResult[], generatedAt: Date): string {
+  const passed = results.filter((result) => result.timings !== undefined).length;
+  const lines = [
+    "# Onde Arena Benchmark Report",
+    "",
+    `- Generated: ${generatedAt.toISOString()}`,
+    `- Revision: ${process.env.GITHUB_SHA ?? "local"}`,
+    `- Bun: ${Bun.version}`,
+    `- Cases: ${passed}/${results.length} passed`,
+    "- Measurement: Hyperfine, 5 warmups and 50 runs per target; values include process startup.",
+    "",
+  ];
+
+  for (const result of results) {
+    lines.push(`## ${result.name}`, "");
+    if (!result.timings) {
+      lines.push("**Status: failed**", "", "```text", result.failure ?? "No failure details were captured.", "```", "");
+      continue;
+    }
+
+    const onde = result.timings.find((timing) => timing.command.startsWith("onde (native ELF)"));
+    lines.push(
+      "| Target | Mean (ms) | Median (ms) | Stddev (ms) | Mean / Onde |",
+      "| --- | ---: | ---: | ---: | ---: |",
+    );
+    for (const timing of result.timings) {
+      const ratio = onde && onde.mean > 0 ? `${(timing.mean / onde.mean).toFixed(2)}x` : "-";
+      const target = timing.command.replaceAll("|", "\\|");
+      lines.push(
+        `| ${target} | ${formatMilliseconds(timing.mean)} | ${formatMilliseconds(timing.median)} | ${formatMilliseconds(timing.stddev)} | ${ratio} |`,
+      );
+    }
+    lines.push("");
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
+const caseFiles = (await readdir(casesDir))
+  .filter((file) => file.endsWith(".ts"))
+  .sort();
+if (caseFiles.length === 0) throw new Error(`No Arena TypeScript cases found in ${casesDir}`);
+
+await mkdir(binDir, { recursive: true });
+const results: CaseResult[] = [];
+
+for (let index = 0; index < caseFiles.length; index++) {
+  const name = caseFiles[index];
+  const casePath = join(casesDir, name);
+  console.log(`[${index + 1}/${caseFiles.length}] Running ${name}`);
+
+  await Bun.write(resultsPath, "");
+  const child = Bun.spawn(["bun", join(arenaDir, "arena.ts"), casePath], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  const output = [stdout, stderr].filter(Boolean).join("\n");
+
+  if (exitCode !== 0) {
+    console.error(`  FAIL ${name} (exit code ${exitCode})`);
+    results.push({ name, failure: formatFailure(output, `Arena exited with code ${exitCode}`) });
+    continue;
+  }
+
+  try {
+    const timings = parseTimings(await Bun.file(resultsPath).json());
+    if (!timings.some((timing) => timing.command.startsWith("onde (native ELF)")))
+      throw new Error("Hyperfine results do not include the Onde native target");
+    results.push({ name, timings });
+    console.log(`  PASS ${name}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`  FAIL ${name}: ${message}`);
+    results.push({ name, failure: formatFailure(output, message) });
+  }
+}
+
+const report = renderReport(results, new Date());
+await Bun.write(reportPath, report);
+console.log(`\nMarkdown report written to ${reportPath}`);
+
+const failed = results.filter((result) => result.timings === undefined);
+console.log(`${results.length - failed.length}/${results.length} Arena cases passed`);
+if (failed.length > 0) process.exitCode = 1;
