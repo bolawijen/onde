@@ -360,3 +360,24 @@ test("native linked dependency resolves calls through its local namespace import
   expect(ctx.callOperands).toHaveLength(2);
   expect(ctx.callFuncs).toEqual([0, 1]);
 });
+
+
+test("native linker preserves return layout and parameter metadata for aliased imports", () => {
+  const objectResult = link(
+    'import { make as create } from "./factory"; let result = create();',
+    [{ specifier: "./factory", source: "export function make() { return { value: 42 }; }" }],
+  );
+
+  expect(objectResult.warnings).toEqual([]);
+  expect(objectResult.funcReturnLayouts[1]).toBeGreaterThanOrEqual(0);
+  expect(objectResult.funcReturnLayouts[1]).toBe(objectResult.funcReturnLayouts[0]);
+
+  const parameterResult = link(
+    'import { identity as echo } from "./identity"; let result = echo(42);',
+    [{ specifier: "./identity", source: "export function identity(value) { return value; }" }],
+  );
+
+  expect(parameterResult.warnings).toEqual([]);
+  expect(parameterResult.funcReturnParamIndices[1]).toBe(0);
+  expect(parameterResult.funcReturnParamIndices[1]).toBe(parameterResult.funcReturnParamIndices[0]);
+});
