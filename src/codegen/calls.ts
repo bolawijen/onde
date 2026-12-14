@@ -1,7 +1,8 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { CompilerContext, namespaceFunction } from "./context";
+import type { CompilerContext } from "./context";
+import { namespaceFunction } from "./context";
 import { readIntern, writeIntern } from "../name";
 import {
   ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
