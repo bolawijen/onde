@@ -315,13 +315,10 @@ export function cmpByteIndexedImm(base: number, index: number, imm: number, ctx:
 // SIB form: [base + index * 2^scaleBits], with no displacement (disp8=0 for
 // rbp/r13, whose mod=00 encoding means RIP-relative).
 function pushSibOperand(regField: number, base: number, index: number, scaleBits: number, ctx: CompilerContext): void {
-  const ins = ctx.instructs;
-  const baseLow = base & 7;
-  const forceDisp = baseLow === 5;               // rbp / r13
-  const mod = forceDisp ? 1 : 0;
-  ins.push(((mod << 6) | ((regField & 7) << 3) | 4) & 0xff);
-  ins.push(((scaleBits & 3) << 6) | ((index & 7) << 3) | baseLow);
-  if (forceDisp) ins.push(0);
+  const mod = (base & 7) === 5 ? 1 : 0;
+  ctx.instructs.push(((mod << 6) | ((regField & 7) << 3) | 4) & 0xff);
+  ctx.instructs.push(((scaleBits & 3) << 6) | ((index & 7) << 3) | (base & 7));
+  if ((base & 7) === 5) ctx.instructs.push(0);
 }
 
 function rex4(w: boolean, r: boolean, x: boolean, b: boolean): number {
