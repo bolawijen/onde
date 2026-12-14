@@ -172,6 +172,7 @@ function emitFunction(
   for (const reg of VAR_REGS) pushReg(reg, ctx);
 
   ctx.localNames = [];
+  ctx.activeFunction = fi;
   const params = ctx.funcParams[fi];
   for (let i = 0; i < params.length; i++) {
     const reg = writeNameId(params[i], ctx);
