@@ -398,13 +398,13 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   // Give each local import binding an entry in the function table. This keeps
   // call-site lookup name-based while allowing an imported function to have a
   // different local name (for example, { original as alias }).
-  const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
-  const identifierCounts = new Map<string, number>();
-  for (const source of sources) {
+  ctx.moduleSources = [entry, ...dependencies.map((dependency) => dependency.ast)];
+  ctx.moduleIdentifierCounts.clear();
+  for (const source of ctx.moduleSources) {
     for (let node = 0; node < source.kinds.length; node++) {
       if (source.kinds[node] !== SyntaxKind.Identifier) continue;
       const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
-      identifierCounts.set(name, (identifierCounts.get(name) ?? 0) + 1);
+      ctx.moduleIdentifierCounts.set(name, (ctx.moduleIdentifierCounts.get(name) ?? 0) + 1);
     }
   }
   // Type aliases and interfaces are erased; none of their identifiers are
@@ -412,14 +412,14 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   const eraseTypeIdentifiers = (source: AstTable, node: number): void => {
     if (source.kinds[node] === SyntaxKind.Identifier) {
       const text = readUtf8(source.source, source.starts[node], nodeLength(source, node));
-      const count = identifierCounts.get(text) ?? 0;
-      if (count <= 1) identifierCounts.delete(text);
-      else identifierCounts.set(text, count - 1);
+      const count = ctx.moduleIdentifierCounts.get(text) ?? 0;
+      if (count <= 1) ctx.moduleIdentifierCounts.delete(text);
+      else ctx.moduleIdentifierCounts.set(text, count - 1);
     }
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
       eraseTypeIdentifiers(source, child);
   };
-  for (const source of sources) {
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] === SyntaxKind.TypeAliasDeclaration ||
           source.kinds[node] === SyntaxKind.InterfaceDeclaration)
@@ -433,7 +433,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     const name = declaration === -1 ? -1 : source.firstChildren[declaration];
     if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
     const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-    const references = identifierCounts.get(text) ?? 0;
+    const references = ctx.moduleIdentifierCounts.get(text) ?? 0;
     // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
     // the compiler imports their types only and lowers through scalar IDs.
     if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") return true;
@@ -489,7 +489,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   // Numeric module constants live in the constant table, not the six
   // callee-saved variable registers. This keeps private constants independent
   // of the number of linked modules.
-  for (const source of sources) {
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.VariableStatement ||
           (source.flags[node] & AST_FLAG_CONST) === 0 || isUnreferencedConst(source, node)) continue;
@@ -521,7 +521,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   ctx.namespaceConstantCounts.length = 0;
   ctx.namespaceConstantMemberIds.length = 0;
   ctx.namespaceConstantValueIds.length = 0;
-  for (const source of sources) {
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
@@ -602,7 +602,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           !isUnreferencedConst(dependency.ast, node)) visit(node, dependency.ast, ctx);
   }
   // Namespace constants share the same register-backed storage as named imports.
-  for (const source of sources) {
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
