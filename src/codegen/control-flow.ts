@@ -351,7 +351,6 @@ export function storeElem(base: number, disp: number, src: number, size: number,
 
 // [base + disp] element store of an immediate (sign-extended for 4/8 bytes).
 export function storeElemImm(base: number, disp: number, imm: number, size: number, ctx: CompilerContext): void {
-  const ins = ctx.instructs;
   if (size === 8) {
     if (Number.isSafeInteger(imm) && imm >= -0x80000000 && imm <= 0x7fffffff) {
       ctx.instructs.push(rex4(true, false, false, base >= 8), 0xc7);
@@ -370,8 +369,7 @@ export function storeElemImm(base: number, disp: number, imm: number, size: numb
   } else if (size === 2) {
     ctx.instructs.push(0x66, rex4(false, false, false, base >= 8), 0xc7);
     pushMemOperand(0, base, disp, ctx);
-    const bits = toUintN(imm, 16);
-    ctx.instructs.push(bits & 0xff, (bits >>> 8) & 0xff);
+    ctx.instructs.push(toUintN(imm, 16) & 0xff, (toUintN(imm, 16) >>> 8) & 0xff);
   } else if (size === 1) {
     ctx.instructs.push(rex4(false, false, false, base >= 8), 0xc6);
     pushMemOperand(0, base, disp, ctx);
