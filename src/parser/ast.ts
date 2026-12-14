@@ -135,6 +135,30 @@ export function nodeEnd(table: AstTable, node: number): number {
       (kind >= SyntaxKind.CaseKeyword && kind <= SyntaxKind.OfKeyword))
     return start + lexicalLength(table.source, start, kind);
 
+  if (kind === SyntaxKind.TypeAliasDeclaration) {
+    let angle = 0, square = 0, brace = 0, paren = 0;
+    let quote = 0;
+    for (let at = start; at < table.source.length; at++) {
+      const byte = table.source.getUint8(at);
+      if (quote !== 0) {
+        if (byte === 0x5c) at++;
+        else if (byte === quote) quote = 0;
+        continue;
+      }
+      if (byte === 0x22 || byte === 0x27 || byte === 0x60) { quote = byte; continue; }
+      if (byte === 0x3b && angle === 0 && square === 0 && brace === 0 && paren === 0) return at + 1;
+      if (byte === 0x3c) angle++;
+      else if (byte === 0x3e && angle > 0) angle--;
+      else if (byte === 0x5b) square++;
+      else if (byte === 0x5d && square > 0) square--;
+      else if (byte === 0x7b) brace++;
+      else if (byte === 0x7d && brace > 0) brace--;
+      else if (byte === 0x28) paren++;
+      else if (byte === 0x29 && paren > 0) paren--;
+    }
+    return table.source.length;
+  }
+
   if (kind === SyntaxKind.ImportSpecifier) {
     let at = start;
     while (at < table.source.length) {
