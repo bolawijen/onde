@@ -84,10 +84,16 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
   if (kind === ts.SyntaxKind.ForStatement) {
     const loop = node as ts.ForStatement;
     const pos = loop.getStart();
+    const omitted = (): NormalizedChild => ({
+      kind: SyntaxKind.OmittedExpression,
+      start: pos,
+      end: pos,
+      synthetic: true,
+    });
     return [
-      loop.initializer ?? { kind: SyntaxKind.OmittedExpression, start: pos, end: pos },
-      loop.condition ?? { kind: SyntaxKind.OmittedExpression, start: pos, end: pos },
-      loop.incrementor ?? { kind: SyntaxKind.OmittedExpression, start: pos, end: pos },
+      loop.initializer ?? omitted(),
+      loop.condition ?? omitted(),
+      loop.incrementor ?? omitted(),
       loop.statement,
     ];
   }
