@@ -780,7 +780,11 @@ export function parse(source: Bytes): AstTable {
       if (tokens.kinds[token] === SyntaxKind.QuestionToken) token++;
       if (tokens.kinds[token] === SyntaxKind.ColonToken) {
         token++;
-        skipType([SyntaxKind.CommaToken, SyntaxKind.CloseParenToken]);
+        skipType([SyntaxKind.CommaToken, SyntaxKind.CloseParenToken, SyntaxKind.EqualsToken]);
+      }
+      if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
+        token++;
+        parseBinary(1);
       }
       if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
       else break;
