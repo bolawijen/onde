@@ -63,13 +63,15 @@ test("native linker rejects a named import that the target does not export", () 
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker rejects aliased bindings until local-name remapping is available", () => {
+test("native linker resolves aliased named function imports", () => {
   const ctx = link('import { double as twice } from "./math"; let result = twice(2);', [
     { specifier: "./math", source: "export function double(value) { return value * 2; }" },
   ]);
 
-  expect(ctx.warnings.some((warning) => warning.includes("aliases or namespaces"))).toBe(true);
-  expect(ctx.instructs.length).toBe(0);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callOperands).toHaveLength(1);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
 test("native linker rejects dependency modules with top-level runtime state", () => {
