@@ -179,7 +179,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const name = dependency.ast.firstChildren[node];
         const enumName = name === -1 ? "" :
           readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
-        if (enumName !== "AstColumn") {
+        if (enumName !== "AstColumn" && enumName !== "AstFlags") {
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
           return ctx;
         }
