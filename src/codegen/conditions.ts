@@ -1,7 +1,8 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { AstTable, nodeLength, operatorText } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
+import { nodeLength, operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
 import { readNameId } from "../name";
