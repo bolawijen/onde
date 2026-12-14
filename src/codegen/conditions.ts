@@ -146,8 +146,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       }
       const kind = table.kinds[operand];
       if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.ParenthesizedExpression &&
-          !(kind === SyntaxKind.BinaryExpression &&
-            operatorText(table, operand) === "??"))
+          kind !== SyntaxKind.BinaryExpression)
         return undefined;
       return evalExpr(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
     };
