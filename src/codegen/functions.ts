@@ -127,12 +127,26 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
             const condition = table.firstChildren[value];
             const whenTrue = condition === -1 ? -1 : table.nextSiblings[condition];
             const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
-            if (whenTrue !== -1 && whenFalse !== -1 &&
-                table.kinds[whenTrue] === SyntaxKind.ObjectLiteralExpression &&
-                table.kinds[whenFalse] === SyntaxKind.ObjectLiteralExpression) {
-              const shared = registerObjectLiteral(table, whenTrue, ctx);
-              if (shared !== undefined && registerObjectLiteral(table, whenFalse, ctx, shared) !== undefined)
-                returnLayout = shared;
+            if (whenTrue !== -1 && whenFalse !== -1) {
+              const branchLayout = (branch: number): number => {
+                if (table.kinds[branch] === SyntaxKind.ObjectLiteralExpression) return -2;
+                if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
+                const id = writeIntern(readUtf8(table.source, table.starts[branch], nodeLength(table, branch)), ctx);
+                return localLayouts.get(id) ?? -1;
+              };
+              const trueLayout = branchLayout(whenTrue);
+              const falseLayout = branchLayout(whenFalse);
+              if (trueLayout === -2 && falseLayout === -2) {
+                const shared = registerObjectLiteral(table, whenTrue, ctx);
+                if (shared !== undefined && registerObjectLiteral(table, whenFalse, ctx, shared) !== undefined)
+                  returnLayout = shared;
+              } else if (trueLayout === -2 && falseLayout >= 0) {
+                returnLayout = registerObjectLiteral(table, whenTrue, ctx, falseLayout) ?? -1;
+              } else if (falseLayout === -2 && trueLayout >= 0) {
+                returnLayout = registerObjectLiteral(table, whenFalse, ctx, trueLayout) ?? -1;
+              } else if (trueLayout >= 0 && trueLayout === falseLayout) {
+                returnLayout = trueLayout;
+              }
             }
           } else if (value !== -1 && table.kinds[value] === SyntaxKind.Identifier) {
             const id = writeIntern(readUtf8(table.source, table.starts[value], nodeLength(table, value)), ctx);
