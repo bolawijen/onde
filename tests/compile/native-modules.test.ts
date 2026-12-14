@@ -26,6 +26,30 @@ test("function overload signatures are ignored while compiling the implementatio
   expect(ctx.callFuncs).toHaveLength(1);
 });
 
+test("compiler supports six positional function arguments", () => {
+  const ctx = generate(
+    parse("function sum(a, b, c, d, e, f) { return a + b + c + d + e + f; } let result = sum(1, 2, 3, 4, 5, 6);"),
+    createContext(),
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcParamCounts).toEqual([6]);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("compiler rejects a seventh positional function argument", () => {
+  const ctx = generate(
+    parse("function tooMany(a, b, c, d, e, f, g) { return a; }"),
+    createContext(),
+  );
+
+  expect(ctx.warnings).toEqual([
+    'function "tooMany" at byte 0 has 7 parameters; the current limit is 6',
+  ]);
+  expect(ctx.funcNames).toHaveLength(0);
+});
+
 test("native linker resolves a named function import from another source", () => {
   const ctx = link(
     'import { double } from "./math"; let result = double(21);',
