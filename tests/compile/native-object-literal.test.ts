@@ -155,6 +155,18 @@ test("native conditional object return shares layout with a local object branch"
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
 
+test("native conditional returns preserve a parameter object layout through aliases", () => {
+  const ctx = compile("function choose(flag, value) { let alias = value; return flag ? value : alias; } let point = { x: 7 }; let result = choose(true, point); if (result.x == 7) { let done = 1; }");
+  const layout = objectLayoutForName("result", ctx);
+  const slot = objectPropertySlot(layout, "x", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnParamIndices[0]).toBe(1);
+  expect(layout).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[slot]).toBe(7);
+});
+
 test("native conditional object return preserves layout when both branches are local aliases", () => {
   const ctx = compile("function createContext(flag) { let first = { value: 1 }; let second = first; return flag ? first : second; } let context = createContext(true); if (context.value == 1) { let result = 1; }");
   const layout = objectLayoutForName("context", ctx);
