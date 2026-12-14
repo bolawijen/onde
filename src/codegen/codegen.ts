@@ -11,7 +11,7 @@ import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./fun
 import { resetTables } from "./tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
-  evalCall, resolveCondition,
+  evalCall, resolveConditionAst as resolveCondition,
 } from "./eval";
 import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import type { IterationValue } from "./iteration";
