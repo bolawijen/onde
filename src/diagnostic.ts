@@ -269,13 +269,6 @@ function ancestryPath(t: AstTable, node: number): number[] {
   return nodes;
 }
 
-function formatAncestryPath(path: number[], names: KindNames | undefined, limit: number): string {
-  const parts: string[] = [];
-  for (let i = path.length - 1; i >= 0 && parts.length < limit; i--)
-    parts.push(kindName(names, path[i] >= 0 ? path[i] : 0));
-  return parts.join(" > ");
-}
-
 /** "IfStatement > BlockStatement > FunctionDeclaration" (innermost first). */
 function ancestryPath(t: AstTable, node: number): number[] {
   const walk: any = { nodes: [0], children: [t.firstChildren[0]], path: [0] };
