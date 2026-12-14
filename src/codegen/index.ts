@@ -385,11 +385,10 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
   const name = declaration === -1 ? -1 : source.firstChildren[declaration];
   if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
   const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-  const references = ctx.moduleIdentifierCounts.get(text) ?? 0;
   // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
   // the compiler imports their types only and lowers through scalar IDs.
   if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") return true;
-  return references <= 1;
+  return (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
 }
 
 function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
