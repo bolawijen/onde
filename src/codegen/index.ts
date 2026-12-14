@@ -170,6 +170,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // different local name (for example, { original as alias }).
   const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
   ctx.namespaceImports = {};
+  ctx.namespaceConstants = {};
   for (const source of sources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
@@ -237,6 +238,31 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const dependency of dependencies) {
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node])
       if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement) visit(node, dependency.ast, ctx);
+  }
+  // Namespace constants share the same register-backed storage as named imports.
+  for (const source of sources) {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
+      let spec = "";
+      let namespace: string | undefined;
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        const raw = readUtf8(source.source, source.starts[child], nodeLength(source, child));
+        if (source.kinds[child] === SyntaxKind.StringLiteral) spec = raw.slice(1, -1);
+        else if (source.kinds[child] === SyntaxKind.ImportSpecifier && raw.startsWith("*")) {
+          const alias = raw.match(/^\\*\\s+as\\s+(.+)$/);
+          if (alias) namespace = alias[1].trim();
+        }
+      }
+      if (!namespace) continue;
+      const exports = moduleExports.get(spec) ?? new Set<string>();
+      const constants: Record<string, number> = {};
+      for (const member of exports) {
+        if (funcIndex(member, ctx) !== -1) continue;
+        const id = readIntern(member, ctx);
+        if (id !== -1 && readNameId(id, ctx) !== undefined) constants[member] = id;
+      }
+      ctx.namespaceConstants[writeIntern(namespace, ctx)] = constants;
+    }
   }
   visitTopLevel(entry, false);
   for (const dependency of dependencies) visitTopLevel(dependency.ast, true);
