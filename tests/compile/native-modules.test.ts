@@ -71,6 +71,30 @@ test("native linked dependency resolves a named plugin import", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
+test("native linked dependency accepts a plugin side-effect import", () => {
+  const ctx = createContext();
+  ctx.modules = [{
+    specifier: "probe",
+    loader: "object",
+    members: {
+      ping: (_args, state) => { state.instructs.push(0x90); },
+    },
+  }];
+
+  generateModules(
+    parse('import { run } from "./runner"; run();'),
+    [{
+      specifier: "./runner",
+      ast: parse('import "probe"; export function run() { return 7; }'),
+    }],
+    ctx,
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.imports).toEqual([]);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(7);
+});
+
 test("native linker reports an unresolved local module import", () => {
   const ctx = link('import { double } from "./missing"; let result = double(2);', []);
 
