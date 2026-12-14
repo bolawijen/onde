@@ -10,6 +10,20 @@ import { lex } from "../parser/lexer";
 
 export type LinkedSource = { specifier: string; ast: AstTable };
 
+export function moduleImports(source: AstTable): string[] {
+  const specifiers: string[] = [];
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+      if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
+      const literal = readUtf8(source.source, source.starts[child], nodeLength(source, child));
+      if (literal.length >= 2) specifiers.push(literal.slice(1, -1));
+      break;
+    }
+  }
+  return specifiers;
+}
+
 function registerPluginFunctions(ctx: CompilerContext): void {
   for (const m of ctx.modules) {
     for (const [name, fn] of Object.entries(m.members)) {
