@@ -1,4 +1,4 @@
-import { CompilerContext } from "./codegen/context";
+import type { CompilerContext } from "./codegen/context";
 import { Bytes } from "./bytes";
 
 
