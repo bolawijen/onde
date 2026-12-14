@@ -306,7 +306,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         warnUnsupported(node, "only named plugin imports are supported", ctx);
       if (native) {
         for (const name of native.names) {
-          const id = readIntern(name, ctx);
+          const id = writeIntern(name, ctx);
           ctx.imports.push(id);
           if (localModule) ctx.localImportNames.push(id);
         }
