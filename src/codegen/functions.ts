@@ -4,7 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readUtf8, writeIntern } from "../name";
+import { NAME_VAR_REGS, readIntern, readUtf8, writeIntern } from "../name";
 import { writeNameId } from "../name";
 import { jmp, movReg, popReg, pushReg, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
