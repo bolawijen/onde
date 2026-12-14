@@ -113,7 +113,7 @@ export function readInternText(id: number, ctx: CompilerContext): string | undef
 }
 
 
-const VAR_REGS = [12, 13, 14, 15, 3, 5];
+export const VAR_REGS = [12, 13, 14, 15, 3, 5];
 export const NAME_ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
 
 export function writeName(name: string, ctx: CompilerContext): number | undefined {
