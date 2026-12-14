@@ -13,8 +13,14 @@ export type LinkedSource = {
   ast: AstTable;
   /** Canonical identity of this source file. */
   sourceId?: string;
-  /** Canonical identity of the file containing this import. */
+  /** Legacy importer identity; prefer a separate LinkedImport edge. */
   importerId?: string;
+};
+
+export type LinkedImport = {
+  importerId: string;
+  specifier: string;
+  sourceId: string;
 };
 
 /**
@@ -26,7 +32,18 @@ export function resolveLinkedSource(
   sourceId: string | undefined,
   specifier: string,
   dependencies: LinkedSource[],
+  imports?: LinkedImport[],
 ): LinkedSource | undefined {
+  if (sourceId !== undefined && imports !== undefined) {
+    const matches = imports.filter(
+      (entry) => entry.importerId === sourceId && entry.specifier === specifier,
+    );
+    if (matches.length > 1) return undefined;
+    if (matches.length === 1) {
+      const target = dependencies.filter((dependency) => dependency.sourceId === matches[0].sourceId);
+      return target.length === 1 ? target[0] : undefined;
+    }
+  }
   if (sourceId !== undefined) {
     const matches = dependencies.filter(
       (dependency) => dependency.importerId === sourceId && dependency.specifier === specifier,
@@ -91,7 +108,7 @@ export function generate(ast: AstTable, ctx) {
 // Link named imports between native source tables when every dependency has
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
-export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string): CompilerContext {
+export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   const specs: string[] = [];
   const sourceIds = new Set<string>();
   const stateNames = new Set<string>();
@@ -177,7 +194,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     return dependencies.find((dependency) => dependency.ast === source)?.sourceId;
   };
   const linkedDependency = (source: AstTable, specifier: string): LinkedSource | undefined =>
-    resolveLinkedSource(sourceIdFor(source), specifier, dependencies);
+    resolveLinkedSource(sourceIdFor(source), specifier, dependencies, imports);
   const exportsFor = (source: AstTable, specifier: string): Set<string> | undefined => {
     const dependency = linkedDependency(source, specifier);
     return dependency ? moduleExports.get(dependency) : undefined;
