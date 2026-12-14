@@ -10,15 +10,15 @@ import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
-function resolveSelfhostModule(importerId: string, specifier: string) {
+function resolveSelfhostModule(importerId, specifier) {
   return codegen.resolveModulePath(importerId, specifier, existsSync);
 }
 
-function readSelfhostModule(sourceId: string) {
+function readSelfhostModule(sourceId) {
   return Bun.file(sourceId).text();
 }
 
-function parseSelfhostModule(sourceId: string, source: string) {
+function parseSelfhostModule(sourceId, source) {
   return parseCompilerSource(path.basename(sourceId), source, true) as AstTable;
 }
 
