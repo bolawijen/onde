@@ -134,8 +134,18 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
                 const id = writeIntern(readUtf8(table.source, table.starts[branch], nodeLength(table, branch)), ctx);
                 return localLayouts.get(id) ?? -1;
               };
+              const branchParamIndex = (branch: number): number => {
+                if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
+                const id = writeIntern(readUtf8(table.source, table.starts[branch], nodeLength(table, branch)), ctx);
+                return localParamIndices.get(id) ?? params.indexOf(id);
+              };
               const trueLayout = branchLayout(whenTrue);
               const falseLayout = branchLayout(whenFalse);
+              const trueParamIndex = branchParamIndex(whenTrue);
+              const falseParamIndex = branchParamIndex(whenFalse);
+              if (trueParamIndex >= 0 && trueParamIndex === falseParamIndex) {
+                returnParamIndex = trueParamIndex;
+              }
               if (trueLayout === -2 && falseLayout === -2) {
                 const shared = registerObjectLiteral(table, whenTrue, ctx);
                 if (shared !== undefined && registerObjectLiteral(table, whenFalse, ctx, shared) !== undefined)
