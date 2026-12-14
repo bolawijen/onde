@@ -19,14 +19,14 @@ function isCompilerSource(input: string): boolean {
   return normalized === "src/onde.ts" || normalized.endsWith("/src/onde.ts");
 }
 
-// Bun's TypeScript entry point is the bootstrap path. A compiled Onde binary
-// uses the native parser for every input; the Bun bootstrap uses it only when
-// compiling Onde itself.
+// The checked-in bin/onde launcher and Bun-launched TypeScript scripts are
+// the bootstrap compiler: they keep using the TypeScript frontend. Generated
+// compiler executables use Onde's parser for every input.
 export function usesNativeParser(argv: readonly string[]): boolean {
   const launcher = (argv[1] ?? "").replaceAll("\\", "/");
-  const input = argv[2] ?? "";
-  const runningBunSource = launcher.endsWith(".ts");
-  return !runningBunSource || isCompilerSource(input);
+  const runningBootstrap = launcher.endsWith(".ts") ||
+    launcher === "bin/onde" || launcher.endsWith("/bin/onde");
+  return !runningBootstrap;
 }
 
 export function isSelfhostBuildInvocation(argv: readonly string[]): boolean {
