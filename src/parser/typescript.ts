@@ -4,8 +4,6 @@ import { AstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
 
-export function parseTypeScriptSource(fileName: string, text: string): ts.SourceFile;
-export function parseTypeScriptSource(source: Bytes): AstTable;
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
   if (typeof fileOrSource === "string")
     return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
