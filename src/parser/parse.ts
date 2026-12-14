@@ -417,7 +417,7 @@ export function parse(source: Bytes): AstTable {
   const parseIf = (parent: number): void => {
     const start = tokens.starts[token];
     const branch = appendNode(ast, SyntaxKind.IfStatement, parent, start, 0);
-    token++; // if
+    token++;
     if (tokens.kinds[token] !== SyntaxKind.OpenParenToken)
       throw new SyntaxError(`expected '(' after if at byte ${tokens.starts[token]}`);
     token++;
@@ -427,37 +427,26 @@ export function parse(source: Bytes): AstTable {
       throw new SyntaxError(`expected ')' after if condition at byte ${tokens.starts[token]}`);
     token++;
 
-    if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
-      const body = parseBlock(branch);
-      setNodeLength(ast, branch, ast.starts[body] + nodeLength(ast, body) - start);
-    } else if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
-      const bodyStart = tokens.starts[token];
-      const body = appendNode(ast, SyntaxKind.EmptyStatement, branch, bodyStart, tokenLength(tokens, tokenLengths, token));
-      setNodeLength(ast, branch, bodyStart + nodeLength(ast, body) - start);
-      token++;
-    } else if (tokens.kinds[token] === SyntaxKind.IfKeyword || tokens.kinds[token] === SyntaxKind.ForKeyword ||
-         tokens.kinds[token] === SyntaxKind.TryKeyword || tokens.kinds[token] === SyntaxKind.ConstKeyword ||
-         tokens.kinds[token] === SyntaxKind.LetKeyword || tokens.kinds[token] === SyntaxKind.VarKeyword ||
-         tokens.kinds[token] === SyntaxKind.ThrowKeyword || tokens.kinds[token] === SyntaxKind.ReturnKeyword ||
-        tokens.kinds[token] === SyntaxKind.ContinueKeyword) {
-      parseStatement(branch);
-      const body = lastChild(ast, branch);
-      setNodeLength(ast, branch, ast.starts[body] + nodeLength(ast, body) - start);
-    } else {
-      const bodyStart = tokens.starts[token];
-      const body = appendNode(ast, SyntaxKind.ExpressionStatement, branch, bodyStart, 0);
-      const expression = parseBinary(1);
-      attachChild(ast, body, expression);
+    const parseBranchBody = (): number => {
+      if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) return parseBlock(branch);
       if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
-        setNodeLength(ast, body, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - bodyStart);
+        const body = appendNode(ast, SyntaxKind.EmptyStatement, branch, tokens.starts[token],
+          tokenLength(tokens, tokenLengths, token));
         token++;
-      } else if (hasLineBreak(source, ast.starts[expression] + nodeLength(ast, expression), tokens.starts[token])) {
-        setNodeLength(ast, body, ast.starts[expression] + nodeLength(ast, expression) - bodyStart);
-      } else {
-        throw new SyntaxError(`expected ';' after if body at byte ${tokens.starts[token]}`);
+        return body;
       }
-      setNodeLength(ast, branch, ast.starts[body] + nodeLength(ast, body) - start);
+      parseStatement(branch);
+      return lastChild(ast, branch);
+    };
+
+    let body = parseBranchBody();
+    let end = ast.starts[body] + nodeLength(ast, body);
+    if (tokens.kinds[token] === SyntaxKind.ElseKeyword) {
+      token++;
+      body = tokens.kinds[token] === SyntaxKind.IfKeyword ? (parseIf(branch), lastChild(ast, branch)) : parseBranchBody();
+      end = ast.starts[body] + nodeLength(ast, body);
     }
+    setNodeLength(ast, branch, end - start);
   };
 
   const parseFor = (parent: number): void => {
