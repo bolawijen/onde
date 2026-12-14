@@ -3,6 +3,7 @@ import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/type
 import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
+import { SyntaxKind } from "../../src/parser/syntax";
 
 test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   const source = parseTypeScriptSource(
@@ -60,4 +61,13 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
   expect(ctx.warnings).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("TypeScript frontend keeps class declarations as top-level class nodes", () => {
+  const source = typeScriptAstTable(parseTypeScriptSource(
+    "bytes.ts",
+    "export class Bytes { constructor() {} }",
+  ) as import("typescript").SourceFile);
+  const classNode = source.firstChildren[0];
+  expect(source.kinds[classNode]).toBe(SyntaxKind.ClassDeclaration);
 });
