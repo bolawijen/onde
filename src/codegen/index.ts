@@ -208,39 +208,40 @@ function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerC
   return true;
 }
 
+function exportedNames(source: AstTable): Set<string> {
+  const names = new Set<string>();
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    const kind = source.kinds[node];
+    if (kind === SyntaxKind.ExportDeclaration) {
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
+        for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
+          if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
+          const imported = source.firstChildren[specifier];
+          if (imported === -1) continue;
+          const alias = source.nextSiblings[imported];
+          const exported = alias === -1 ? imported : alias;
+          names.add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)));
+        }
+      }
+      continue;
+    }
+    if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
+    if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
+    const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
+    const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
+      names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+  }
+  return names;
+}
+
 // Link named imports between native source tables when every dependency has
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   if (!validateLinkedDependencies(dependencies, ctx)) return ctx;
 
-  const exportedNames = (source: AstTable): Set<string> => {
-    const names = new Set<string>();
-    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-      const kind = source.kinds[node];
-      if (kind === SyntaxKind.ExportDeclaration) {
-        for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-          if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
-          for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
-            if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
-            const imported = source.firstChildren[specifier];
-            if (imported === -1) continue;
-            const alias = source.nextSiblings[imported];
-            const exported = alias === -1 ? imported : alias;
-            names.add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)));
-          }
-        }
-        continue;
-      }
-      if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
-      if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
-      const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
-      const name = declaration === -1 ? -1 : source.firstChildren[declaration];
-      if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-        names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
-    }
-    return names;
-  };
   const moduleExports = new Map<LinkedSource, Set<string>>();
   for (const dependency of dependencies)
     moduleExports.set(dependency, exportedNames(dependency.ast));
