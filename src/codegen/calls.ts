@@ -15,7 +15,8 @@ import {
   storeElem, storeElemImm, storeElemIndexed, subImm, subReg, patchJump,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
-import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
+import type { BinOp, CmpOp } from "./ops";
+import { binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, allocObject, allocTypedArray, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned,
