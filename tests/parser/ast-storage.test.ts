@@ -85,3 +85,15 @@ function parseSource(source: string) {
   bytes.writeUtf8(source);
   return parse(bytes);
 }
+
+test("computed class and type alias spans ignore delimiters inside nested bodies and strings", () => {
+  const source = 'class Example { value = "}"; method() { return "{"; } } const after = 1; type Alias = { value: "a;b"; nested: Array<{ x: number }> }; const done = 2;';
+  const ast = parseSource(source);
+  const classNode = ast.kinds.findIndex((kind) => kind === SyntaxKind.ClassDeclaration);
+  const typeNode = ast.kinds.findIndex((kind) => kind === SyntaxKind.TypeAliasDeclaration);
+
+  expect(source.slice(ast.starts[classNode], ast.starts[classNode] + nodeLength(ast, classNode)))
+    .toBe('class Example { value = "}"; method() { return "{"; } }');
+  expect(source.slice(ast.starts[typeNode], ast.starts[typeNode] + nodeLength(ast, typeNode)))
+    .toBe('type Alias = { value: "a;b"; nested: Array<{ x: number }> };');
+});
