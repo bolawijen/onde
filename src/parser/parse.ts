@@ -950,8 +950,21 @@ export function parse(source: Bytes): AstTable {
     const statementStart = tokens.starts[token];
     if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
       token++;
-      if (tokens.kinds[token] === SyntaxKind.DefaultKeyword)
-        throw new SyntaxError(`default exports are not supported at byte ${statementStart}`);
+      if (tokens.kinds[token] === SyntaxKind.DefaultKeyword) {
+        const defaultStart = tokens.starts[token++];
+        if (!isIdentifierName(tokens.kinds[token]))
+          throw new SyntaxError("expected identifier in default export at byte " + tokens.starts[token]);
+        const declaration = appendNode(ast, SyntaxKind.ExportDeclaration, parent, statementStart, 0);
+        const named = appendNode(ast, SyntaxKind.NamedExports, declaration, defaultStart, 0);
+        const specifier = appendNode(ast, SyntaxKind.ExportSpecifier, named, tokens.starts[token], 0);
+        appendNode(ast, SyntaxKind.Identifier, specifier, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        token++;
+        appendNode(ast, SyntaxKind.Identifier, specifier, defaultStart, tokenLength(tokens, tokenLengths, token - 2));
+        if (tokens.kinds[token] === SyntaxKind.SemicolonToken) token++;
+        setNodeLength(ast, declaration,
+          tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - statementStart);
+        return;
+      }
       if (tokens.kinds[token] === SyntaxKind.AsteriskToken) {
         const declaration = appendNode(ast, SyntaxKind.ExportDeclaration, parent, statementStart, 0);
         const namespaceExport = appendNode(ast, SyntaxKind.NamespaceExport, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
