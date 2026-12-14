@@ -239,6 +239,8 @@ test("native import lowers a plugin namespace and member call", () => {
 });
 
 test("namespace imports resolve named re-exports to factory functions", () => {
+  const reexport = parse('export { createContext } from "./context";');
+  expect(reexport.kinds[reexport.firstChildren[0]]).toBe(279);
   const ctx = link(
     'import * as codegen from "./codegen"; const context = codegen.createContext(); if (!Number.isSafeInteger(context.instructs.length)) { let result = 1; }',
     [
