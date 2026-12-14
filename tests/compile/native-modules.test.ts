@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { generateModules } from "../../src/codegen";
+import { generate, generateModules } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 
@@ -93,4 +93,20 @@ test("native linker rejects duplicate module specifiers", () => {
   ]);
 
   expect(ctx.warnings).toEqual(['duplicate linked module specifier "./dep"']);
+});
+
+test("native import binds an aliased plugin function to its local name", () => {
+  const ctx = createContext();
+  ctx.modules = [{
+    specifier: "probe",
+    loader: "object",
+    members: {
+      ping: (_args, state) => { state.instructs.push(0x90); },
+    },
+  }];
+
+  generate(parse('import { ping as pong } from "probe"; pong();'), ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
