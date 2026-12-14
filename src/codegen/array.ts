@@ -10,9 +10,9 @@ import {
 } from "./control-flow";
 import { allocArray, bufferSize, bufferSigned, evalString, numericLiteral, stringAddr } from "./tables";
 
-const RAX = 0;
-const R10 = 10;
-const R11 = 11;
+const ARRAY_RAX = 0;
+const ARRAY_R10 = 10;
+const ARRAY_R11 = 11;
 type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 
 export function initializeArray(name: string, elements: readonly ts.Expression[], ctx: CompilerContext, expr: expr): boolean {
@@ -25,9 +25,9 @@ export function initializeArray(name: string, elements: readonly ts.Expression[]
     const string = evalString(element, ctx);
     if (imm !== undefined) storeElemImm(base, i * 8, imm, 8, ctx);
     else if (string !== null) {
-      stringAddr(RAX, string, ctx);
-      storeElem(base, i * 8, RAX, 8, ctx);
-    } else if (expr(RAX, element, ctx)) storeElem(base, i * 8, RAX, 8, ctx);
+      stringAddr(ARRAY_RAX, string, ctx);
+      storeElem(base, i * 8, ARRAY_RAX, 8, ctx);
+    } else if (expr(ARRAY_RAX, element, ctx)) storeElem(base, i * 8, ARRAY_RAX, 8, ctx);
   }
   return true;
 }
@@ -45,7 +45,7 @@ export function bufferLoad(dest: number, name: string, indexExpr: ts.Expression,
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
   const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx));
   if (ireg === undefined || dest === base) return false;
-  const idx = dest === R10 ? R11 : R10;
+  const idx = dest === ARRAY_R10 ? ARRAY_R11 : ARRAY_R10;
   movReg(idx, ireg, ctx);
   loadElemIndexed(dest, base, idx, size, signed, ctx);
   return true;
@@ -64,8 +64,8 @@ export function bufferStore(name: string, indexExpr: ts.Expression, valueExpr: t
   let vreg: number | undefined;
   if (valueExpr.kind === SyntaxKind.Identifier) vreg = readNameId(readIntern(identifierText(valueExpr as ts.Identifier), ctx), ctx);
   if (vreg === undefined) {
-    if (!expr(RAX, valueExpr, ctx)) return false;
-    vreg = RAX;
+    if (!expr(ARRAY_RAX, valueExpr, ctx)) return false;
+    vreg = ARRAY_RAX;
   }
   if (index !== undefined) {
     storeElem(base, index * size, vreg, size, ctx);
@@ -74,7 +74,7 @@ export function bufferStore(name: string, indexExpr: ts.Expression, valueExpr: t
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
   const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined) return false;
-  const idx = vreg === R10 ? R11 : R10;
+  const idx = vreg === ARRAY_R10 ? ARRAY_R11 : ARRAY_R10;
   movReg(idx, ireg, ctx);
   storeElemIndexed(base, idx, vreg, size, ctx);
   return true;
