@@ -1,5 +1,5 @@
 import path from "path";
-import { parseCompilerSource, parseTypeScriptSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
+import { parseCompilerSource, parseTypeScriptSource, typeScriptAstTable, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
 import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
 import "./plugins/index";
@@ -30,7 +30,10 @@ function readSelfhostModule(sourceId) {
 let selfhostUseNative = false;
 
 function parseSelfhostText(source, useNative) {
-  if (!useNative) return parseTypeScriptSource("selfhost.ts", source);
+  if (!useNative) {
+    const parsed = parseTypeScriptSource("selfhost.ts", source);
+    return typeScriptAstTable(parsed);
+  }
   const bytes = new Bytes(source.length);
   bytes.writeUtf8(source);
   return parseTypeScriptSource(bytes);
