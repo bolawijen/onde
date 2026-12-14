@@ -398,8 +398,12 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   }
 
   for (let i = 0; i < ctx.funcNames.length; i++) {
-    if (ctx.funcNames.indexOf(ctx.funcNames[i]) !== i) {
-      ctx.warnings.push("linked modules contain duplicate function names");
+    const previous = ctx.funcNames.indexOf(ctx.funcNames[i]);
+    if (previous !== i) {
+      const name = readInternText(ctx.funcNames[i], ctx);
+      const firstSource = sourceIdFor(ctx.funcSources[previous] as AstTable) ?? "<entry>";
+      const secondSource = sourceIdFor(ctx.funcSources[i] as AstTable) ?? "<entry>";
+      ctx.warnings.push(`linked modules declare function "${name}" in both "${firstSource}" and "${secondSource}"`);
       return ctx;
     }
   }
