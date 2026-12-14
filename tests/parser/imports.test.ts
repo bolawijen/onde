@@ -75,3 +75,22 @@ test("rejects imports without a module string", () => {
     'import * as path from',
   ]) expect(() => parse(source)).toThrow(SyntaxError);
 });
+
+
+test("parses an identifier default export as a default export specifier", () => {
+  const ast = parse("const createContext = 1; export default createContext;");
+  const exported = ast.nextSiblings[ast.firstChildren[0]];
+  expect(ast.kinds[exported]).toBe(SyntaxKind.ExportDeclaration);
+  const named = ast.firstChildren[exported];
+  const specifier = ast.firstChildren[named];
+  const original = ast.firstChildren[specifier];
+  const alias = ast.nextSiblings[original];
+  expect(ast.kinds[alias]).toBe(SyntaxKind.Identifier);
+  expect("const createContext = 1; export default createContext;".slice(
+    ast.starts[alias], ast.starts[alias] + nodeLength(ast, alias),
+  )).toBe("default");
+});
+
+test("rejects anonymous default export expressions until expression exports are supported", () => {
+  expect(() => parse("export default 42;")).toThrow(/expected identifier in default export/);
+});
