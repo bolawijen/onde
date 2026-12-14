@@ -1,4 +1,4 @@
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 
 export const PATCH_ABS32 = 0;
 export const PATCH_ABS32_SIGNED = 1;
