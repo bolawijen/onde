@@ -778,6 +778,21 @@ export function parse(source: Bytes): AstTable {
       token++;
       if (tokens.kinds[token] === SyntaxKind.DefaultKeyword)
         throw new SyntaxError(`default exports are not supported at byte ${statementStart}`);
+      if (tokens.kinds[token] === SyntaxKind.AsteriskToken) {
+        const declaration = appendNode(ast, SyntaxKind.ExportDeclaration, parent, statementStart, 0);
+        appendNode(ast, SyntaxKind.NamespaceExport, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        token++;
+        if (tokens.kinds[token] !== SyntaxKind.FromKeyword)
+          throw new SyntaxError(`expected 'from' in export at byte ${tokens.starts[token]}`);
+        token++;
+        if (tokens.kinds[token] !== SyntaxKind.StringLiteral)
+          throw new SyntaxError(`expected module string in export at byte ${tokens.starts[token]}`);
+        appendNode(ast, SyntaxKind.StringLiteral, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        token++;
+        if (tokens.kinds[token] === SyntaxKind.SemicolonToken) token++;
+        setNodeLength(ast, declaration, tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - statementStart);
+        return;
+      }
       if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
         const declaration = appendNode(ast, SyntaxKind.ExportDeclaration, parent, statementStart, 0);
         const named = appendNode(ast, SyntaxKind.NamedExports, declaration, tokens.starts[token], 0);
