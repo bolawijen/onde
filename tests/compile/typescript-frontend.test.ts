@@ -3,9 +3,6 @@ import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/type
 import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
-import { readNameArg } from "../../src/codegen/functions";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { nativeCall } from "../../src/codegen/calls";
 
 test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   const source = parseTypeScriptSource(
@@ -58,11 +55,6 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
   ) as import("typescript").SourceFile);
 
   generateModules(entry, [], ctx, "cli.ts");
-  const outId = ctx.internStarts.findIndex((_start, id) => readInternText(id, ctx) === "out");
-  console.log("CODEGEN DEBUG", outId, ctx.runtimeStringVars[outId], ctx.vars.map((id) => readInternText(id, ctx)), ctx.identifiers.map((id) => readInternText(id, ctx)), readNameArg("out", ctx), readIntern("openSync", ctx), ctx.imports, ctx.imports.map((id) => readInternText(id, ctx)), typeof ctx.builtins[ctx.imports[0]], readIntern("openSync", ctx), ctx.imports, typeof ctx.builtins[readIntern("openSync", ctx)], ctx.warnings);
-  ctx.warnings.length = 0;
-  const callIndex = Array.from(entry.kinds.slice(0, entry.nodeCount)).findIndex((kind) => kind === SyntaxKind.CallExpression);
-  console.log("DIRECT NATIVE CALL", callIndex, entry.firstChildren[callIndex], entry.kinds[entry.firstChildren[callIndex]], readUtf8(entry.source, entry.starts[entry.firstChildren[callIndex]], nodeLength(entry, entry.firstChildren[callIndex])), ctx.imports.includes(readIntern("openSync", ctx)), nativeCall(0, entry, callIndex, ctx, true), ctx.warnings);
 
   expect(ctx.imports.map((id) => readInternText(id, ctx))).toContain("openSync");
   expect(ctx.warnings).toEqual([]);
