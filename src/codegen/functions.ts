@@ -6,6 +6,7 @@ import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeNameId } from "../name";
 import { jmp, movReg, popReg, pushReg, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
+import { registerObjectLiteral } from "./object-literal";
 
 // ─── functions ───────────────────────────────────────────────────────────
 // User-defined functions are emitted as their own code blobs after the main
