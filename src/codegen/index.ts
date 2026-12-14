@@ -255,8 +255,9 @@ function linkedDependency(source: AstTable, specifier: string, entry: AstTable, 
 }
 
 function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
-  const dependency = linkedDependency(source, specifier, entry, entryId, dependencies, imports);
-  return dependency ? exportedNames(dependency.ast) : undefined;
+  return linkedDependency(source, specifier, entry, entryId, dependencies, imports)
+    ? exportedNames((linkedDependency(source, specifier, entry, entryId, dependencies, imports) as LinkedSource).ast)
+    : undefined;
 }
 
 // Link named imports between native source tables when every dependency has
