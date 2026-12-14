@@ -113,8 +113,23 @@ export function readInternText(id: number, ctx: CompilerContext): string | undef
 }
 
 
-export const NAME_VAR_REGS = [12, 13, 14, 15, 3, 5];
-export const NAME_ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
+export const NAME_VAR_COUNT = 6;
+
+export function nameVarRegister(index: number): number {
+  switch (index) {
+    case 0: return 12;
+    case 1: return 13;
+    case 2: return 14;
+    case 3: return 15;
+    case 4: return 3;
+    case 5: return 5;
+    default: throw new RangeError("variable register index out of range");
+  }
+}
+
+export function isNameVarRegister(reg: number): boolean {
+  return reg === 12 || reg === 13 || reg === 14 || reg === 15 || reg === 3 || reg === 5;
+}
 
 export function writeName(name: string, ctx: CompilerContext): number | undefined {
   const id = writeIntern(name, ctx)
@@ -125,19 +140,19 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
   if (ctx.localNames) {
     let i = ctx.localNames.indexOf(id);
     if (i === -1) {
-      if (ctx.localNames.length >= NAME_VAR_REGS.length) {
+      if (ctx.localNames.length >= NAME_VAR_COUNT) {
         const name = readInternText(id, ctx) ?? String(id);
         throw new RangeError(`cannot allocate local variable \"${name}\": six registers exhausted; locals=[${ctx.localNames.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
       }
       i = ctx.localNames.length;
       ctx.localNames.push(id);
     }
-    return NAME_VAR_REGS[i];
+    return nameVarRegister(i);
   }
 
   let i = ctx.vars.indexOf(id);
   if (i === -1) {
-    if (ctx.vars.length >= NAME_VAR_REGS.length) {
+    if (ctx.vars.length >= NAME_VAR_COUNT) {
       const name = readInternText(id, ctx) ?? String(id);
       throw new RangeError(`cannot allocate global variable \"${name}\": six registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
     }
@@ -145,17 +160,17 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
     ctx.vars.push(id);
     ctx.identifiers.push(id);
   }
-  return NAME_VAR_REGS[i];
+  return nameVarRegister(i);
 }
 
 export function readNameId(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
     const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return NAME_VAR_REGS[i];
+    if (i !== -1) return nameVarRegister(i);
   }
   const i = ctx.vars.indexOf(id);
-  return i !== -1 ? NAME_VAR_REGS[i] : undefined;
+  return i !== -1 ? nameVarRegister(i) : undefined;
 }
 
 
