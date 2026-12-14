@@ -131,7 +131,6 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     specs.push(dependency.specifier);
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
       const kind = dependency.ast.kinds[node];
-      const isExported = (dependency.ast.flags[node] & AstFlags.Exported) !== 0;
       if (kind === SyntaxKind.VariableStatement) {
         const declaration = dependency.ast.firstChildren[node];
         const name = declaration === -1 ? -1 : dependency.ast.firstChildren[declaration];
