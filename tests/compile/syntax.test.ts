@@ -82,3 +82,13 @@ test("contextual type keyword can be used as an expression identifier", () => {
 
   expect(identifiers.length).toBeGreaterThanOrEqual(3);
 });
+
+test("type assertions are skipped before parenthesized postfix access", () => {
+  const ast = parseBuffer(new TextEncoder().encode("const size = (value as ts.StringLiteral).length;"));
+  const access = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
+
+  expect(access).toBeDefined();
+  const property = ast.nextSiblings[ast.firstChildren[access!]];
+  expect(ast.kinds[property]).toBe(SyntaxKind.Identifier);
+});
