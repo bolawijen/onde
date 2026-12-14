@@ -11,7 +11,7 @@ import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./fun
 import { resetTables } from "./tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
-  evalCall, resolveCondition,
+  evaluateCall, resolveCondition,
 } from "./eval";
 import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import type { IterationValue } from "./iteration";
@@ -591,7 +591,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
       const es = node as ts.ExpressionStatement;
       if (es.expression.kind === SyntaxKind.CallExpression) {
-        evalCall(es.expression as ts.CallExpression, ctx);
+        evaluateCall(es.expression as ts.CallExpression, ctx);
       } else if (es.expression.kind === SyntaxKind.BinaryExpression) {
         if (!assignment(es.expression as ts.BinaryExpression, ctx))
           warnUnsupported(es.expression, "assignment form is not supported", ctx);
