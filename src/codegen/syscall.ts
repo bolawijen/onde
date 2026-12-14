@@ -48,7 +48,7 @@ export function exitProcess(ctx: CompilerContext, code = 0): void {
     0xb8, SYS_EXIT, 0x00, 0x00, 0x00,
   );
   if ((code & 0xff) === 0) ctx.instructs.push(0x31, 0xff); // xor edi, edi
-  else ctx.instructs.push(0xbf, code & 0xff, 0, 0, 0);      // mov edi, code & 0xff
+  if ((code & 0xff) !== 0) ctx.instructs.push(0xbf, code & 0xff, 0, 0, 0); // mov edi, code & 0xff
   ctx.instructs.push(0x0f, 0x05);
 }
 
