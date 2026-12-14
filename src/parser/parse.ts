@@ -749,7 +749,13 @@ export function parse(source: Bytes): AstTable {
     token++;
     if (tokens.kinds[token] === SyntaxKind.ColonToken) {
       token++;
-      skipType([SyntaxKind.OpenBraceToken]);
+      skipType([SyntaxKind.OpenBraceToken, SyntaxKind.SemicolonToken]);
+    }
+    if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
+      setNodeLength(ast, declaration,
+        tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - start);
+      token++;
+      return;
     }
     const body = parseBlock(declaration);
     setNodeLength(ast, declaration, ast.starts[body] + nodeLength(ast, body) - start);
