@@ -22,7 +22,7 @@ import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { emitStringChar } from "./string";
-import { registerObjectLiteral, materializeObjectLiteral } from "./object-literal";
+import { materializeObjectLiteral } from "./object-literal";
 import { AstTable, nodeLength, operatorText } from "../parser/ast";
 
 // Scratch registers used to materialise intermediate results. Variables live
@@ -331,7 +331,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return true;
 
     case SyntaxKind.ObjectLiteralExpression:
-      if (table) return materializeObjectLiteral(dest, table, index, ctx, (valueDest, ast, valueIndex, context) =>\n        evalExpression(valueDest, ast, context, valueIndex)) !== undefined;
+      if (table) return materializeObjectLiteral(dest, table, index, ctx, (valueDest, ast, valueIndex, context) =>
+        evalExpression(valueDest, ast, context, valueIndex)) !== undefined;
       return true;
 
     case SyntaxKind.ParenthesizedExpression:
