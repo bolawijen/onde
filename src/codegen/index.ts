@@ -294,7 +294,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       const exports = exportsFor(source, info.spec);
       if (!exports) {
         if (ctx.modules.some((module) => module.specifier === info.spec)) continue;
-        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}"`);
+        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source) ?? "<entry>"}"`);
         return false;
       }
       for (const binding of info.bindings) {
