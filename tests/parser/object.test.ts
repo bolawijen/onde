@@ -47,3 +47,14 @@ describe("parser:object", () => {
     expect(indexOf.Identifier("d")).toBe(15);
   });
 });
+
+
+  test("parses object methods with nested statement blocks", () => {
+    const ast = parse("plugin({ setup(build) { build.module('x', 'object', { log }); } });");
+    expect(Array.from(ast.kinds)).toContain(SyntaxKind.ShorthandPropertyAssignment);
+    expect(Array.from(ast.kinds)).toContain(SyntaxKind.ObjectLiteralExpression);
+  });
+
+  test("rejects an object method without a body", () => {
+    expect(() => parse("plugin({ setup(build) });")).toThrow(/object method body/);
+  });
