@@ -277,9 +277,35 @@ function formatAncestryPath(path: number[], names: KindNames | undefined, limit:
 }
 
 /** "IfStatement > BlockStatement > FunctionDeclaration" (innermost first). */
+function ancestryPath(t: AstTable, node: number): number[] {
+  const walk: any = { nodes: [0], children: [t.firstChildren[0]], path: [0] };
+  while (walk.nodes.length && walk.nodes[walk.nodes.length - 1] !== node) {
+    const top = walk.nodes.length - 1;
+    const child = walk.children[top];
+    if (child === -1) {
+      walk.nodes.pop();
+      walk.children.pop();
+      walk.path.pop();
+      continue;
+    }
+    walk.children[top] = t.nextSiblings[child];
+    walk.nodes.push(child);
+    walk.children.push(t.firstChildren[child]);
+    walk.path.push(child);
+  }
+  return walk.path;
+}
+
+function ancestryText(t: AstTable, path: number[], names: KindNames | undefined, limit: number): string {
+  const parts: string[] = [];
+  for (let i = path.length - 1; i >= 0 && parts.length < limit; i--)
+    parts.push(kindName(names, t.kinds[path[i]]));
+  return parts.join(" > ");
+}
+
 export function ancestry(t: AstTable, node: number, names?: KindNames, limit = 6): string {
   if (node < 0 || node >= t.kinds.length || limit <= 0) return "";
-  return formatAncestryPath(ancestryPath(t, node), names, limit);
+  return ancestryText(t, ancestryPath(t, node), names, limit);
 }
 
 export function formatNodeError(
