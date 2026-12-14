@@ -4,6 +4,8 @@ import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
+import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import type * as ts from "typescript";
 
 function link(entry: string, dependencies: { specifier: string; source: string }[]) {
   const ctx = createContext();
@@ -194,18 +196,24 @@ test("native linker rejects top-level statements that are not declarations", () 
 });
 
 test("native linker erases the compiler AST column enum", () => {
-  const ctx = link("let result = 1;", [
-    { specifier: "./ast", source: "export enum AstColumn { source = 0, kinds = 2 }" },
-  ]);
+  const table = (source: string) => typeScriptAstTable(
+    parseTypeScriptSource("test.ts", source) as ts.SourceFile,
+  );
+  const ctx = generateModules(table("let result = 1;"), [
+    { specifier: "./ast", ast: table("export enum AstColumn { source = 0, kinds = 2 }") },
+  ], createContext());
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("native linker rejects unsupported runtime enums", () => {
-  const ctx = link("let result = 1;", [
-    { specifier: "./values", source: "export enum Values { One = 1 }" },
-  ]);
+  const table = (source: string) => typeScriptAstTable(
+    parseTypeScriptSource("test.ts", source) as ts.SourceFile,
+  );
+  const ctx = generateModules(table("let result = 1;"), [
+    { specifier: "./values", ast: table("export enum Values { One = 1 }") },
+  ], createContext());
 
   expect(ctx.warnings).toEqual(['linked module "./values" has unsupported top-level enum "Values" at byte 0']);
   expect(ctx.instructs.length).toBe(0);
