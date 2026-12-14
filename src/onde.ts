@@ -81,7 +81,8 @@ try {
     );
     // The bootstrap parser is provided by Bun/TypeScript, not linked into the
     // generated compiler. Keep this intentional external import out of linker validation.
-    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports, ["./parser/typescript"]);
+    context.ignoredImports = ["./parser/typescript"];
+    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
   }
   if (!selfhost) {
     const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
