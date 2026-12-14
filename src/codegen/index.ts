@@ -379,7 +379,11 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     const name = declaration === -1 ? -1 : source.firstChildren[declaration];
     if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
     const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-    return (identifierCounts.get(text) ?? 0) <= 1;
+    const references = identifierCounts.get(text) ?? 0;
+    // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
+    // the compiler imports their types only and lowers through scalar IDs.
+    if ((text === "CmpOp" || text === "BinOp") && references <= 2) return true;
+    return references <= 1;
   };
   const materializedConstants = new Map<AstTable, Set<number>>();
   // Fold numeric constant expressions into the constant table so module
