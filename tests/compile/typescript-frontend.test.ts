@@ -139,3 +139,11 @@ test("TypeScript frontend omits type-only module edges", () => {
 
   expect(moduleImports(source)).toEqual([]);
 });
+
+test("TypeScript frontend preserves parent-relative import specifiers", () => {
+  const source = typeScriptAstTable(parseTypeScriptSource(
+    "math.ts",
+    'import { SyntaxKind } from "../parser/syntax";',
+  ) as import("typescript").SourceFile);
+  expect(moduleImports(source)).toEqual(["../parser/syntax"]);
+});
