@@ -258,7 +258,11 @@ async function runArena(testCasePath: string) {
     nodeCmd.push(caseDisplay);
     targets.push({ name: `node (${nodeVersion})`, cmd: nodeCmd, size: 0 });
   }
-  if (denoBin) targets.push({ name: `deno (${denoVersion})`, cmd: [denoBin, "run", caseDisplay], size: statSync(denoBin).size });
+  if (denoBin) targets.push({
+    name: `deno (${denoVersion})`,
+    cmd: [denoBin, "run", "--allow-all", caseDisplay],
+    size: statSync(denoBin).size,
+  });
   if (tsgoBin && existsSync(tsgoBin)) targets.push({ name: `tsgo`, cmd: [tsgoBin, caseDisplay], size: statSync(tsgoBin).size });
 
   // 3. Cold-start + resource profile
