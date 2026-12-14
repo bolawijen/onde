@@ -39,6 +39,16 @@ test("if statements accept a single return statement body", () => {
   expect(ast.kinds[statement]).toBe(SyntaxKind.ReturnStatement);
 });
 
+test("postfix access continues after a parenthesized expression", () => {
+  const ast = parseBuffer(new TextEncoder().encode('const launcher = (argv[1] ?? "").replaceAll("\\\\", "/");'));
+  const access = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
+
+  expect(access).toBeDefined();
+  const property = ast.nextSiblings[ast.firstChildren[access!]];
+  expect(ast.kinds[property]).toBe(SyntaxKind.Identifier);
+});
+
 test("new expressions retain their constructor call and arguments in the AST", () => {
   const ast = parseBuffer(new TextEncoder().encode("const value = new Bytes(32);"));
   const expression = Array.from({ length: ast.nodeCount }, (_, index) => index)
