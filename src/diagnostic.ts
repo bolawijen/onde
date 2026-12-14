@@ -251,30 +251,35 @@ export function findNodeAt(t: AstTable, byte: number): number {
   return best;
 }
 
-/** "IfStatement > BlockStatement > FunctionDeclaration" (innermost first). */
-export function ancestry(t: AstTable, node: number, names?: KindNames, limit = 6): string {
-  if (node < 0 || node >= t.kinds.length || limit <= 0) return "";
+function ancestryPath(t: AstTable, node: number): number[] {
   const nodes = [0];
   const children = [t.firstChildren[0]];
-  const path = [0];
   while (nodes.length && nodes[nodes.length - 1] !== node) {
     const top = nodes.length - 1;
     const child = children[top];
     if (child === -1) {
       nodes.pop();
       children.pop();
-      path.pop();
       continue;
     }
     children[top] = t.nextSiblings[child];
     nodes.push(child);
     children.push(t.firstChildren[child]);
-    path.push(child);
   }
+  return nodes;
+}
+
+function formatAncestryPath(path: number[], names: KindNames | undefined, limit: number): string {
   const parts: string[] = [];
   for (let i = path.length - 1; i >= 0 && parts.length < limit; i--)
-    parts.push(kindName(names, t.kinds[path[i]]));
+    parts.push(kindName(names, path[i] >= 0 ? path[i] : 0));
   return parts.join(" > ");
+}
+
+/** "IfStatement > BlockStatement > FunctionDeclaration" (innermost first). */
+export function ancestry(t: AstTable, node: number, names?: KindNames, limit = 6): string {
+  if (node < 0 || node >= t.kinds.length || limit <= 0) return "";
+  return formatAncestryPath(ancestryPath(t, node), names, limit);
 }
 
 export function formatNodeError(
