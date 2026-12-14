@@ -215,8 +215,18 @@ export function nativeUserCall(
   expr: (dest: number, table: AstTable, index: number) => boolean,
 ): boolean {
   const callee = table.firstChildren[index];
-  if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
-  const fi = funcIndex(astText(table, callee), ctx);
+  if (callee === -1) return false;
+  let fi = -1;
+  if (table.kinds[callee] === SyntaxKind.Identifier) {
+    fi = funcIndex(astText(table, callee), ctx);
+  } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[callee];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+    const namespaceId = readIntern(astText(table, receiver), ctx);
+    const namespace = namespaceId === -1 ? undefined : ctx.namespaceImports[namespaceId];
+    fi = namespace?.[astText(table, property)] ?? -1;
+  } else return false;
   if (fi === -1) return false;
 
   let count = 0;
