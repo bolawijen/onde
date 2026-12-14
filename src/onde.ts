@@ -1,5 +1,6 @@
 import path from "path";
-import { parseCompilerSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
+import { parseCompilerSource, parseTypeScriptSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
+import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
 import type { AstTable } from "./parser/ast";
 import "./plugins/index";
@@ -19,7 +20,9 @@ function readSelfhostModule(sourceId) {
 }
 
 function parseSelfhostModule(sourceId, source) {
-  return parseCompilerSource(path.basename(sourceId), source, true) as AstTable;
+  const bytes = new Bytes(source.length);
+  bytes.writeUtf8(source);
+  return parseTypeScriptSource(bytes);
 }
 
 const inline = Bun.argv[2] === "-e";
