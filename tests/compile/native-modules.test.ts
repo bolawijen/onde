@@ -195,12 +195,13 @@ test("native linker rejects top-level statements that are not declarations", () 
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker erases the compiler AST column enum", () => {
+test("native linker erases compiler AST metadata enums", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
   );
   const ctx = generateModules(table("let result = 1;"), [
-    { specifier: "./ast", ast: table("export enum AstColumn { source = 0, kinds = 2 }") },
+    { specifier: "./ast-columns", ast: table("export enum AstColumn { source = 0, kinds = 2 }") },
+    { specifier: "./ast-flags", ast: table("export enum AstFlags { Exported = 1, Const = 2 }") },
   ], createContext());
 
   expect(ctx.warnings).toEqual([]);
