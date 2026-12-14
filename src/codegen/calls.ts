@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
-import { readIntern, writeIntern } from "../name";
+import { readIntern, readNumericConstant, writeIntern } from "../name";
 import {
   ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
 } from "./args";
@@ -11,7 +11,7 @@ import { resolveMember } from "../plugin";
 import {
   cmpJccFalse, addImm, addReg, call, cmp, divMod, imulImm,
   imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
-  loadElemIndexed, movImm, movReg, neg, popReg, pushReg,
+  loadElemIndexed, movImm, movFloatImm, movReg, neg, popReg, pushReg,
   storeElem, storeElemImm, storeElemIndexed, subImm, subReg, patchJump,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
@@ -478,7 +478,14 @@ function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, 
     return true;
   }
   if (kind === SyntaxKind.Identifier) {
-    const src = readNameId(readIntern(identifierText(expression), ctx), ctx);
+    const nameId = readIntern(identifierText(expression), ctx);
+    const constant = readNumericConstant(nameId, ctx);
+    if (constant !== undefined) {
+      if (Number.isSafeInteger(constant)) movImm(reg, constant, ctx);
+      else movFloatImm(reg, constant, ctx);
+      return true;
+    }
+    const src = readNameId(nameId, ctx);
     if (src === undefined) return false;
     if (src !== reg) movReg(reg, src, ctx);
     return true;
