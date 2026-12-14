@@ -23,4 +23,4 @@ jobs:
         run: bun install
 
       - name: Run tests
-        run: bun test tests/compile tests/parser
+        run: bun test --preload ./tests/preload.ts tests/compile tests/parser
