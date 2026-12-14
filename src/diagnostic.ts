@@ -1,7 +1,8 @@
 import type * as ts from "typescript";
 import { syntaxKindName } from "./parser/syntax";
 import type { CompilerContext } from "./codegen/context";
-import { AstTable, nodeLength } from "./parser/ast";
+import { nodeLength } from "./parser/ast";
+import type { AstTable } from "./parser/ast";
 // import { Bytes } from "./bytes";
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
