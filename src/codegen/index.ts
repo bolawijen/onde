@@ -297,55 +297,85 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   return generateModulesInternal(entry, dependencies, ctx);
 }
 
+type ImportInfo = {
+  spec: string;
+  namespace: string | undefined;
+  bindings: { imported: string; local: string }[];
+};
+
+function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: string, ctx: CompilerContext): boolean {
+  for (const binding of info.bindings) {
+    if (!exports.has(binding.imported)) {
+      ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export function "${binding.imported}"`);
+      return false;
+    }
+  }
+  return true;
+}
+
+function checkImportAtNode(source: AstTable, node: number, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
+  const info = importInfo(source, node);
+  if (ctx.ignoredImports.includes(info.spec)) return true;
+  if (info.namespace) {
+    if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) &&
+        !ctx.modules.some((module) => module.specifier === info.spec)) {
+      ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
+      return false;
+    }
+    const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+    if (exports) ctx.namespaceImports.set(info.namespace, { spec: info.spec, exports });
+  }
+  if (info.bindings.length === 0) return true;
+  if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports)) {
+    if (ctx.modules.some((module) => module.specifier === info.spec)) return true;
+    ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
+    return false;
+  }
+  return checkImportBindings(
+    info,
+    exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) as Set<string>,
+    sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>",
+    ctx,
+  );
+}
+
+function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
+  const receiver = source.firstChildren[node];
+  const property = receiver === -1 ? -1 : source.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || source.kinds[receiver] !== SyntaxKind.Identifier) return true;
+  const namespace = ctx.namespaceImports.get(readUtf8(source.source, source.starts[receiver], nodeLength(source, receiver)));
+  if (!namespace) return true;
+  if (!namespace.exports.has(readUtf8(source.source, source.starts[property], nodeLength(source, property)))) {
+    ctx.warnings.push(`linked module "${namespace.spec}" does not export namespace member "${readUtf8(source.source, source.starts[property], nodeLength(source, property))}"`);
+    return false;
+  }
+  return true;
+}
+
+function checkNamespaceMembers(source: AstTable, ctx: CompilerContext): boolean {
+  for (let node = 0; node < source.kinds.length; node++) {
+    if (source.kinds[node] === SyntaxKind.PropertyAccessExpression && !checkNamespaceProperty(source, node, ctx)) return false;
+  }
+  return true;
+}
+
+function checkImports(source: AstTable, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
+  ctx.namespaceImports.clear();
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] === SyntaxKind.ImportDeclaration && !checkImportAtNode(source, node, entry, dependencies, ctx)) return false;
+  }
+  return checkNamespaceMembers(source, ctx);
+}
+
 function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
   if (!validateLinkedDependencies(dependencies, ctx)) return ctx;
 
 
-  const checkImports = (source: AstTable): boolean => {
-    const namespaces = new Map<string, { spec: string; exports: Set<string> }>();
-    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-      if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
-      const info = importInfo(source, node);
-      if (ctx.ignoredImports.includes(info.spec)) continue;
-      if (info.namespace) {
-        const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
-        if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
-          ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
-          return false;
-        }
-        if (exports) namespaces.set(info.namespace, { spec: info.spec, exports });
-      }
-      if (info.bindings.length === 0) continue;
-      const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
-      if (!exports) {
-        if (ctx.modules.some((module) => module.specifier === info.spec)) continue;
-        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
-        return false;
-      }
-      for (const binding of info.bindings) {
-        if (!exports.has(binding.imported)) {
-          const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-          ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export function "${binding.imported}"`);
-          return false;
-        }
-      }
-    }
-    for (let node = 0; node < source.kinds.length; node++) {
-      if (source.kinds[node] !== SyntaxKind.PropertyAccessExpression) continue;
-      const receiver = source.firstChildren[node];
-      const property = receiver === -1 ? -1 : source.nextSiblings[receiver];
-      if (receiver === -1 || property === -1 || source.kinds[receiver] !== SyntaxKind.Identifier) continue;
-      const namespace = namespaces.get(readUtf8(source.source, source.starts[receiver], nodeLength(source, receiver)));
-      if (!namespace) continue;
-      const member = readUtf8(source.source, source.starts[property], nodeLength(source, property));
-      if (!namespace.exports.has(member)) {
-        ctx.warnings.push(`linked module "${namespace.spec}" does not export namespace member "${member}"`);
-        return false;
-      }
-    }
-    return true;
-  };
-  if (!checkImports(entry) || dependencies.some((dependency) => !checkImports(dependency.ast))) return ctx;
+  if (!checkImports(entry, entry, dependencies, ctx)) return ctx;
+  for (const dependency of dependencies) {
+    if (!checkImports(dependency.ast, entry, dependencies, ctx)) return ctx;
+  }
+
 
   ctx.localModuleImportTables.length = 0;
   ctx.localModuleImportSpecs.length = 0;
