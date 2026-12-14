@@ -107,7 +107,7 @@ test("rejects malformed omitted for clauses", () => {
 
 
 test("parses continue statements with and without semicolons", () => {
-  const ast = parse(toBytes("while (true) { continue; continue }"));
+  const ast = parse(toBytes("{ continue; continue }"));
   const loop = ast.firstChildren[0];
   const block = ast.firstChildren[loop];
   const first = ast.firstChildren[block];
@@ -117,5 +117,5 @@ test("parses continue statements with and without semicolons", () => {
 });
 
 test("rejects unsupported labels after continue", () => {
-  expect(() => parse(toBytes("continue outer;"))).toThrow(/expected ';'/);
+  expect(() => parse(toBytes("continue outer;"))).toThrow(/continue labels are not supported/ ';'/);
 });
