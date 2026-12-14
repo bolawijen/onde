@@ -56,3 +56,10 @@ test("if conditions lower safe-integer checks over object length properties", ()
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("if conditions lower length reads from Bytes instances nested in objects", () => {
+  const ctx = compile("const context = { instructs: new Bytes(32), internPool: new Bytes(16) }; if (!Number.isSafeInteger(context.instructs.length + context.internPool.length)) { let result = 1; }");
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
