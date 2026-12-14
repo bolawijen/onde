@@ -52,7 +52,7 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
   return undefined;
 }
 
-import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, evalCall as lowerCall } from "./calls";
+import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 
