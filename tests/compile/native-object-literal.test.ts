@@ -52,3 +52,17 @@ test("native property access lowers directly from an object-returning call", () 
   expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("native functions preserve nested object layouts on returned literals", () => {
+  const ctx = compile("function createContext() { return { position: { x: 7 } }; } if (createContext().position.x == 7) { let result = 1; }");
+  const layout = ctx.funcReturnLayouts[0];
+  const parentSlot = objectPropertySlot(layout, "position", ctx);
+  const childLayout = ctx.objectPropObjectIds[parentSlot];
+  const childSlot = objectPropertySlot(childLayout, "x", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.objectPropValueTypes[parentSlot]).toBe(PROP_OBJECT);
+  expect(ctx.objectPropValueTypes[childSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[childSlot]).toBe(7);
+});
