@@ -50,6 +50,21 @@ test("TypeScript frontend ignores default export assignments while linking named
   expect(ctx.callFuncs).toEqual([0]);
 });
 
+test("TypeScript frontend links exported AST flag constants", () => {
+  const entry = typeScriptAstTable(parseTypeScriptSource(
+    "entry.ts",
+    'import { AstFlags } from "./ast";\nlet result = AstFlags.Exported;',
+  ) as import("typescript").SourceFile);
+  const dependency = typeScriptAstTable(parseTypeScriptSource(
+    "ast.ts",
+    "export const AstFlags = { Exported: 1, Const: 2, Let: 4, Var: 8 } as const;",
+  ) as import("typescript").SourceFile);
+  const ctx = generateModules(entry, [{ specifier: "./ast", ast: dependency }], createContext());
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("TypeScript frontend table offsets are UTF-8 byte offsets", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(
     "unicode.ts",
