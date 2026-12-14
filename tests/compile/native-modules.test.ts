@@ -186,6 +186,26 @@ test("native linker rejects top-level state declared in two modules", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("native linker shares identical private numeric constants across modules", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./a", source: "const RAX = 0;" },
+    { specifier: "./b", source: "const RAX = 0;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native linker still rejects duplicate non-numeric private constants", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./a", source: 'const mode = "fast";' },
+    { specifier: "./b", source: 'const mode = "fast";' },
+  ]);
+
+  expect(ctx.warnings).toEqual(['linked modules declare top-level state "mode" in both "./a" and "./b"']);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("native linker rejects top-level statements that are not declarations", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./side", source: "console.log(1);" },
