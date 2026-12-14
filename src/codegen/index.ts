@@ -116,7 +116,7 @@ export function generate(ast: AstTable, ctx) {
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   const specs: string[] = [];
   const sourceIds = new Set<string>();
-  const stateNames = new Map<string, { specifier: string; numericValue?: string }>();
+  const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
   for (const dependency of dependencies) {
     if (dependency.sourceId !== undefined) {
       if (sourceIds.has(dependency.sourceId)) {
@@ -159,18 +159,20 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const numericValue = dependency.ast.kinds[initializer] === SyntaxKind.NumericLiteral
           ? readUtf8(dependency.ast.source, dependency.ast.starts[initializer], nodeLength(dependency.ast, initializer))
           : undefined;
+        const exported = (flags & AST_FLAG_EXPORTED) !== 0;
         const previousState = stateNames.get(stateName);
         if (previousState !== undefined) {
           // Private numeric constants with the same literal value can share
-          // one flat binding. This covers register-number constants used by
-          // multiple codegen modules without allowing conflicting state.
-          if (numericValue !== undefined && previousState.numericValue === numericValue) continue;
+          // one flat binding. Exported names remain module-scoped and cannot
+          // be merged, even when their current values happen to match.
+          if (!exported && !previousState.exported &&
+              numericValue !== undefined && previousState.numericValue === numericValue) continue;
           ctx.warnings.push(
             `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
           );
           return ctx;
         }
-        stateNames.set(stateName, { specifier: dependency.specifier, numericValue });
+        stateNames.set(stateName, { specifier: dependency.specifier, numericValue, exported });
       } else if (kind === SyntaxKind.ExpressionStatement) {
         const expression = dependency.ast.firstChildren[node];
         const callee = expression === -1 ? -1 : dependency.ast.firstChildren[expression];
