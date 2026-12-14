@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { registerObjectLiteral } from "./object-literal";
 import { expr, assignment } from "./eval";
 import { nativeCall, nativeUserCall } from "./calls";
