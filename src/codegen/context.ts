@@ -68,7 +68,9 @@ export type CompilerContext = {
   // indexed by function id (fi). funcStmts holds the index into sf.statements
   // of each function rather than the node pointer itself.
   funcNames: number[],
-  funcParams: number[][],
+  funcParamStarts: number[],
+  funcParamCounts: number[],
+  funcParamNames: number[],
   funcStmts: number[],
   funcSources: (ts.SourceFile | AstTable)[],
   funcOffsets: number[],
@@ -181,7 +183,9 @@ export function createContext(): CompilerContext {
     imports: [],
 
     funcNames: [],
-    funcParams: [],
+    funcParamStarts: [],
+    funcParamCounts: [],
+    funcParamNames: [],
     funcStmts: [],
     funcSources: [],
     funcOffsets: [],
