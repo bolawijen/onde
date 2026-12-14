@@ -439,7 +439,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") return true;
     return references <= 1;
   };
-  const materializedConstants = new Map<AstTable, Set<number>>();
+  ctx.ctx.materializedConstants.clear();
   // Fold numeric constant expressions into the constant table so module
   // flags and masks do not consume persistent variable registers.
   const numericConstant = (source: AstTable, index: number): number | undefined => {
@@ -506,8 +506,8 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         ctx.constantIds.push(id);
         ctx.constantValues.push(value);
       } else ctx.constantValues[existing] = value;
-      let nodes = materializedConstants.get(source);
-      if (!nodes) materializedConstants.set(source, nodes = new Set<number>());
+      let nodes = ctx.materializedConstants.get(source);
+      if (!nodes) ctx.materializedConstants.set(source, nodes = new Set<number>());
       nodes.add(node);
     }
   }
@@ -588,7 +588,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ExportAssignment || kind === SyntaxKind.ClassDeclaration) continue;
       if (kind === SyntaxKind.ImportDeclaration && ctx.ignoredImports.includes(importInfo(source, node).spec)) continue;
       if (kind === SyntaxKind.VariableStatement &&
-          (materializedConstants.get(source)?.has(node) || isUnreferencedConst(source, node))) continue;
+          (ctx.materializedConstants.get(source)?.has(node) || isUnreferencedConst(source, node))) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       visit(node, source, ctx);
     }
@@ -598,7 +598,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   for (const dependency of dependencies) {
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node])
       if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement &&
-          !materializedConstants.get(dependency.ast)?.has(node) &&
+          !ctx.materializedConstants.get(dependency.ast)?.has(node) &&
           !isUnreferencedConst(dependency.ast, node)) visit(node, dependency.ast, ctx);
   }
   // Namespace constants share the same register-backed storage as named imports.
