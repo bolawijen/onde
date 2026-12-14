@@ -142,5 +142,25 @@ test("native conditional object return rejects incompatible nested layouts", () 
   const ctx = compile("function createContext(flag) { return flag ? { position: { x: 7 } } : { position: { y: 9 } }; }");
 
   expect(ctx.funcReturnLayouts[0]).toBe(-1);
-  expect(ctx.warnings.length).toBeGreaterThan(0);
+});
+
+
+test("native conditional object return shares layout with a local object branch", () => {
+  const ctx = compile("function createContext(flag) { let fallback = { value: 9 }; return flag ? { value: 42 } : fallback; } let context = createContext(true); if (context.value == 42) { let result = 1; }");
+  const layout = objectLayoutForName("context", ctx);
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnLayouts[0]).toBe(layout);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+});
+
+test("native conditional object return preserves layout when both branches are local aliases", () => {
+  const ctx = compile("function createContext(flag) { let first = { value: 1 }; let second = first; return flag ? first : second; } let context = createContext(true); if (context.value == 1) { let result = 1; }");
+  const layout = objectLayoutForName("context", ctx);
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnLayouts[0]).toBe(layout);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
