@@ -8,7 +8,7 @@ import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
-import { AstTable } from "./parser/ast";
+import type { AstTable } from "./parser/ast";
 
 const inline = Bun.argv[2] === "-e";
 const out = inline ? Bun.argv[5] : Bun.argv[4];
