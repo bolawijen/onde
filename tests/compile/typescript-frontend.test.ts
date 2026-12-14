@@ -147,3 +147,20 @@ test("TypeScript frontend preserves parent-relative import specifiers", () => {
   ) as import("typescript").SourceFile);
   expect(moduleImports(source)).toEqual(["../parser/syntax"]);
 });
+
+test("TypeScript frontend inlines linked numeric constants without consuming variable registers", () => {
+  const entry = typeScriptAstTable(parseTypeScriptSource(
+    "entry.ts",
+    'import { A as First, B, C, D, E, F, G } from "./constants";\nlet total = First + B + C + D + E + F + G;',
+  ) as import("typescript").SourceFile);
+  const dependency = typeScriptAstTable(parseTypeScriptSource(
+    "constants.ts",
+    "export const A = 1; export const B = 2; export const C = 3; export const D = 4; export const E = 5; export const F = 6; export const G = 7;",
+  ) as import("typescript").SourceFile);
+  const ctx = generateModules(entry, [{ specifier: "./constants", ast: dependency }], createContext());
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.vars.length).toBe(1);
+  expect(ctx.constantIds.length).toBe(7);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
