@@ -149,6 +149,15 @@ function nativeForOfStringValues(table: AstTable, iterable: number): IterationVa
   return [...value].map((str) => ({ str }));
 }
 
+function nativeForOfArrayResult(
+  table: AstTable, nameNode: number, iterable: number, ctx: CompilerContext,
+): { name: string; values: IterationValue[]; body: number } | undefined {
+  const values = nativeForOfArrayValues(table, iterable, ctx);
+  return values === undefined ? undefined : {
+    name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values,
+  };
+}
+
 function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
   const declaration = table.firstChildren[index];
   if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
@@ -160,8 +169,7 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
   if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral)
     return { name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values: nativeForOfStringValues(table, iterable) };
   if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
-  const values = nativeForOfArrayValues(table, iterable, ctx);
-  return values === undefined ? undefined : { name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values };
+  return nativeForOfArrayResult(table, nameNode, iterable, ctx);
 }
 
 
