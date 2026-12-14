@@ -10,7 +10,7 @@ export async function loadModuleGraph(
   entryId: string,
   entry: AstTable,
   getImports: (source: AstTable) => string[],
-  resolve: (importerId: string, specifier: string) => Promise<string | undefined>,
+  resolve: (importerId: string, specifier: string) => string | undefined | Promise<string | undefined>,
   readSource: (sourceId: string) => Promise<string>,
   parseSource: (sourceId: string, source: string) => AstTable,
 ): Promise<ModuleGraph> {
