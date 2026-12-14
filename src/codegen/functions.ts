@@ -263,35 +263,59 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
 //   <body>
 //   pop all six variable registers             ; epilogue (all `return`s jump here)
 //   ret
-function emitFunction(
-  index: number,
-  sf: ts.SourceFile, fi: number, walkStatement: (index:number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void, ctx: CompilerContext,
+function walkTableFunctionBody(
+  table: AstTable, fi: number,
+  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  ctx: CompilerContext,
 ): void {
-  ctx.funcOffsets[fi] = ctx.instructs.length;
+  let child = table.firstChildren[ctx.funcStmts[fi]];
+  while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) child = table.nextSiblings[child];
+  if (child !== -1) walkStatement(child, table, ctx);
+}
 
-  for (let i = 0; i < NAME_VAR_COUNT; i++) pushReg(nameVarRegister(i), ctx);
+function walkTypeScriptFunctionBody(
+  index: number, sf: ts.SourceFile, fi: number,
+  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  ctx: CompilerContext,
+): void {
+  const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
+  walkStatement(index, fn.body!, ctx);
+}
 
-  ctx.localNames = [];
-  ctx.activeFunction = fi;
-  bindFunctionParameters(fi, ctx);
-
-  const returns: number[] = [];
-  ctx.returnJumps = returns;
+function emitFunctionBody(
+  index: number, sf: ts.SourceFile, fi: number,
+  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  ctx: CompilerContext,
+): void {
   const table = sf as unknown as AstTable;
-  if (table.source) {
-    let child = table.firstChildren[ctx.funcStmts[fi]];
-    while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) child = table.nextSiblings[child];
-    if (child !== -1) walkStatement(child, table, ctx);
-  } else {
-    const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
-    walkStatement(index, fn.body!, ctx);
-  }
-  ctx.returnJumps = null;
-  ctx.localNames = null;
+  if (table.source) walkTableFunctionBody(table, fi, walkStatement, ctx);
+  else walkTypeScriptFunctionBody(index, sf, fi, walkStatement, ctx);
+}
 
+function finishFunction(ctx: CompilerContext): void {
   const epilogue = ctx.instructs.length;
   for (let i = NAME_VAR_COUNT - 1; i >= 0; i--) popReg(nameVarRegister(i), ctx);
   ret(ctx);
+  const returns = ctx.returnJumps;
+  ctx.returnJumps = null;
+  ctx.localNames = null;
+  if (returns) {
+    for (const operand of returns) patchJump(operand, epilogue, ctx);
+  }
+}
 
-  for (const operand of returns) patchJump(operand, epilogue, ctx);
+function emitFunction(
+  index: number,
+  sf: ts.SourceFile, fi: number,
+  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  ctx: CompilerContext,
+): void {
+  ctx.funcOffsets[fi] = ctx.instructs.length;
+  for (let i = 0; i < NAME_VAR_COUNT; i++) pushReg(nameVarRegister(i), ctx);
+  ctx.localNames = [];
+  ctx.activeFunction = fi;
+  bindFunctionParameters(fi, ctx);
+  ctx.returnJumps = [];
+  emitFunctionBody(index, sf, fi, walkStatement, ctx);
+  finishFunction(ctx);
 }
