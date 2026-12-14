@@ -145,6 +145,11 @@ function nativeForOfArrayValues(table: AstTable, iterable: number, ctx: Compiler
   return values;
 }
 
+function nativeForOfStringValues(table: AstTable, iterable: number): IterationValue[] {
+  const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
+  return [...value].map((str) => ({ str }));
+}
+
 function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
   const declaration = table.firstChildren[index];
   if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
@@ -152,16 +157,12 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
   const iterable = table.nextSiblings[declaration];
   if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier || iterable === -1 ||
       table.nextSiblings[iterable] === -1) return undefined;
-  const name = nativeForOfName(table, nameNode);
-  const body = table.nextSiblings[iterable];
 
-  if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
-    return { name, body, values: [...value].map((str) => ({ str })) };
-  }
+  if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral)
+    return { name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values: nativeForOfStringValues(table, iterable) };
   if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
   const values = nativeForOfArrayValues(table, iterable, ctx);
-  return values === undefined ? undefined : { name, body, values };
+  return values === undefined ? undefined : { name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values };
 }
 
 
