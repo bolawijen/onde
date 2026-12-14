@@ -59,7 +59,9 @@ export function recordReturn(operand: number, ctx: CompilerContext): void {
 export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append = false): void {
   if (!append) {
     ctx.funcNames.length = 0;
-    ctx.funcParams.length = 0;
+    ctx.funcParamStarts.length = 0;
+    ctx.funcParamCounts.length = 0;
+    ctx.funcParamNames.length = 0;
     ctx.funcStmts.length = 0;
     ctx.funcSources.length = 0;
     ctx.funcOffsets.length = 0;
@@ -87,7 +89,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
-      ctx.funcParams.push(params);
+      ctx.funcParamStarts.push(ctx.funcParamNames.length);
+      ctx.funcParamCounts.push(params.length);
+      ctx.funcParamNames.push(...params);
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
       ctx.funcOffsets.push(-1);
@@ -200,7 +204,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     if (!supported) continue;
 
     ctx.funcNames.push(writeIntern(fn.name.text, ctx));
-    ctx.funcParams.push(params);
+    ctx.funcParamStarts.push(ctx.funcParamNames.length);
+    ctx.funcParamCounts.push(params.length);
+    ctx.funcParamNames.push(...params);
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
     ctx.funcOffsets.push(-1);
@@ -243,9 +249,10 @@ function emitFunction(
 
   ctx.localNames = [];
   ctx.activeFunction = fi;
-  const params = ctx.funcParams[fi];
-  for (let i = 0; i < params.length; i++) {
-    const reg = writeNameId(params[i], ctx);
+  const paramStart = ctx.funcParamStarts[fi];
+  const paramCount = ctx.funcParamCounts[fi];
+  for (let i = 0; i < paramCount; i++) {
+    const reg = writeNameId(ctx.funcParamNames[paramStart + i], ctx);
     if (reg !== undefined) movReg(reg, ARG_REGS[i], ctx);
   }
 
