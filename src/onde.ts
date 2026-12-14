@@ -2,7 +2,6 @@ import path from "path";
 import { parseCompilerSource, parseTypeScriptSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
 import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
-import type { AstTable } from "./parser/ast";
 import "./plugins/index";
 import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
@@ -19,10 +18,14 @@ function readSelfhostModule(sourceId) {
   return readFileSync(sourceId, "utf8");
 }
 
-function parseSelfhostModule(sourceId, source) {
+function parseSelfhostText(source) {
   const bytes = new Bytes(source.length);
   bytes.writeUtf8(source);
   return parseTypeScriptSource(bytes);
+}
+
+function parseSelfhostModule(sourceId, source) {
+  return parseSelfhostText(source);
 }
 
 const inline = Bun.argv[2] === "-e";
@@ -44,19 +47,20 @@ try {
   const selfhost = isSelfhostBuildInvocation(Bun.argv);
   if (selfhost) context.deferPluginErrors = true;
   const useNative = usesNativeParser(Bun.argv);
-  const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
   if (selfhost && useNative) {
     const entryId = path.resolve(sourcePath);
+    const parsed = parseSelfhostText(sourceText);
     const graph = await codegen.loadModuleGraph(
       entryId,
-      parsed as AstTable,
+      parsed,
       codegen.moduleImports,
       resolveSelfhostModule,
       readSelfhostModule,
       parseSelfhostModule,
     );
-    codegen.generateModules(parsed as AstTable, graph.modules, context, entryId, graph.imports);
+    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
   } else {
+    const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
     codegen.generate(parsed, context);
   }
   if (selfhost) assertNoUnsupported(context);
