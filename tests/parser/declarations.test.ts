@@ -63,7 +63,7 @@ test("parses exported class declarations as one top-level AST node", () => {
   expect(ast.kinds[declaration]).toBe(SyntaxKind.ClassDeclaration);
   const name = ast.firstChildren[declaration];
   expect(source.slice(ast.starts[name], ast.starts[name] + nodeLength(ast, name))).toBe("Bytes");
-  expect(nodeLength(ast, declaration)).toBe(source.indexOf(" const done"));
+  expect(nodeLength(ast, declaration)).toBe(source.lastIndexOf("}") + 1);
   expect(ast.kinds[ast.nextSiblings[declaration]]).toBe(SyntaxKind.VariableStatement);
 });
 
