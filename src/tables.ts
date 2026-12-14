@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "./parser/syntax";
-import { CompilerContext } from "./codegen/context";
+import type { CompilerContext } from "./codegen/context";
 import { readIntern, readInternText, writeIntern } from "./name";
 
 import { readU32, writeU32 } from "./codegen/args";
