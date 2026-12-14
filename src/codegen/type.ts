@@ -5,25 +5,26 @@
 // allocates per-type objects. Every id claims one slot in every array (unused
 // slots stay 0) which keeps the arrays index-aligned with `kinds`.
 
-export enum TypeKind {
+export const TypeKind = {
   // Primitives. Registered first, in this order, so a primitive's id equals its
   // kind (Unknown === 0, String === 6).
-  Unknown = 0,
-  Void = 1,
-  Null = 2,
-  Undefined = 3,
-  Boolean = 4,
-  Number = 5,
-  String = 6,
+  Unknown: 0,
+  Void: 1,
+  Null: 2,
+  Undefined: 3,
+  Boolean: 4,
+  Number: 5,
+  String: 6,
 
   // Compound types. Ids are assigned on demand.
-  Array = 7,
-  Object = 8,
-  Function = 9,
-}
+  Array: 7,
+  Object: 8,
+  Function: 9,
+};
+export type TypeKind = (typeof TypeKind)[keyof typeof TypeKind];
 
 // Number of primitive slots reserved by `create` (everything below Array).
-export const PRIMITIVE_COUNT = TypeKind.Array;
+export const PRIMITIVE_COUNT = 7;
 
 export type TypeTable = {
   kinds: number[],
