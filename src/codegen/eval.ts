@@ -6,12 +6,13 @@ import type { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
-  Operand, cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
+  cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
   imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
   movImm, movReg, neg, popReg, pushReg,
   movFloatImm, floatNeg, storeElem, storeElemImm,
   subImm, subReg, patchJump,
 } from "./control-flow";
+import type { Operand } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
