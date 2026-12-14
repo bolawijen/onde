@@ -573,7 +573,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             base = rootId < 0 ? undefined : readNameId(rootId, ctx);
           } else if (table.kinds[current] === SyntaxKind.CallExpression) {
             const callee = table.firstChildren[current];
-            if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier) {
+            if (callee !== -1 && (table.kinds[callee] === SyntaxKind.Identifier ||
+                table.kinds[callee] === SyntaxKind.PropertyAccessExpression)) {
               layout = objectReturnLayout(table, current, ctx);
               if (layout >= 0) {
                 base = dest === R_R10 ? R_R11 : R_R10;
