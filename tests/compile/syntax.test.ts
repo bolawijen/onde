@@ -12,6 +12,22 @@ test("internal syntax IDs match the parser's TypeScript version", () => {
 });
 
 
+
+test("function overload signatures do not consume the implementation body", () => {
+  const ast = parseBuffer(new TextEncoder().encode(
+    "function format(value: string): string; function format(value: number): number; function format(value: any): any { return value; }",
+  ));
+  const declarations = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .filter((index) => ast.kinds[index] === SyntaxKind.FunctionDeclaration);
+
+  expect(declarations).toHaveLength(3);
+  expect(declarations.map((index) => {
+    for (let child = ast.firstChildren[index]; child !== -1; child = ast.nextSiblings[child])
+      if (ast.kinds[child] === SyntaxKind.Block) return true;
+    return false;
+  })).toEqual([false, false, true]);
+});
+
 test("new expressions retain their constructor call and arguments in the AST", () => {
   const ast = parseBuffer(new TextEncoder().encode("const value = new Bytes(32);"));
   const expression = Array.from({ length: ast.nodeCount }, (_, index) => index)
