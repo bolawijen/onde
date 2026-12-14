@@ -63,6 +63,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcStmts.length = 0;
     ctx.funcSources.length = 0;
     ctx.funcOffsets.length = 0;
+    ctx.funcReturnLayouts.length = 0;
     ctx.callOperands.length = 0;
     ctx.callFuncs.length = 0;
   }
