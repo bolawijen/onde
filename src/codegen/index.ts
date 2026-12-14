@@ -439,7 +439,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") return true;
     return references <= 1;
   };
-  ctx.ctx.materializedConstants.clear();
+  ctx.materializedConstants.clear();
   // Fold numeric constant expressions into the constant table so module
   // flags and masks do not consume persistent variable registers.
   const numericConstant = (source: AstTable, index: number): number | undefined => {
