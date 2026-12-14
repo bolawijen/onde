@@ -25,7 +25,12 @@ function parseSelfhostText(source) {
 }
 
 function parseSelfhostModule(sourceId, source) {
-  return parseSelfhostText(source);
+  try {
+    return parseSelfhostText(source);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new SyntaxError(`failed to parse linked module "${sourceId}": ${message}`);
+  }
 }
 
 const inline = Bun.argv[2] === "-e";
