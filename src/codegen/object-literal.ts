@@ -2,7 +2,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { AstTable, nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { writeIntern } from "../name";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, stringAddr } from "./tables";
 import { mmap } from "./syscall";
 import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow";
