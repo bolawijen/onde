@@ -3,7 +3,6 @@ import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "../codegen/context";
 import { ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
 import { cmpJccFalse, cvtsi2sd, jmp, maxSd, movFloatImm, movQRegFromXmm, movQXmmFromReg, ucomisd, patchJump } from "../codegen/control-flow";
-import { CmpOp } from "../codegen/ops";
 import { plugin } from "../plugin";
 import { floatValue } from "../codegen/arith";
 
