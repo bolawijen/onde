@@ -13,7 +13,7 @@ import {
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, allocTypedArray, allocTypedArrayByName, blobCall, dataAddr, stringAddr,
-  evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
+  evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,\n  objectPropertySlot, PROP_OBJECT,
 } from "./tables";
 import { funcIndex } from "./functions";
 import { readNameId, writeNameId } from "../name";
@@ -511,6 +511,42 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (buf !== -1) {
             movImm(dest, bufferLength(buf, ctx), ctx);
             return true;
+          }
+        }
+
+        // Resolve native AST property chains against the same object layouts
+        // populated when the object literal was materialized.
+        const properties: string[] = [];
+        let current = index;
+        while (table.kinds[current] === SyntaxKind.PropertyAccessExpression) {
+          const receiver = table.firstChildren[current];
+          const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+          if (receiver === -1 || property === -1) return false;
+          properties.unshift(astText(table, property));
+          current = receiver;
+        }
+        if (table.kinds[current] === SyntaxKind.Identifier && properties.length > 0) {
+          const rootName = astText(table, current);
+          const rootId = readIntern(rootName, ctx);
+          let layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+          let base = rootId < 0 ? undefined : readNameId(rootId, ctx);
+          if (layout >= 0 && base !== undefined) {
+            const scratch = dest === R_R10 ? R_R11 : R_R10;
+            for (let i = 0; i < properties.length; i++) {
+              const slot = objectPropertySlot(layout, properties[i], ctx);
+              if (slot < 0) return false;
+              const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+              if (i === properties.length - 1) {
+                loadElem(dest, base, offset, 8, false, ctx);
+                return true;
+              }
+              const childLayout = ctx.objectPropObjectIds[slot];
+              if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || childLayout === undefined || childLayout < 0)
+                return false;
+              loadElem(scratch, base, offset, 8, false, ctx);
+              base = scratch;
+              layout = childLayout;
+            }
           }
         }
         return false;
