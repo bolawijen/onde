@@ -187,7 +187,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           return ctx;
         }
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
-          kind !== SyntaxKind.ExportDeclaration && kind !== SyntaxKind.InterfaceDeclaration &&
+          kind !== SyntaxKind.ExportDeclaration && kind !== SyntaxKind.ExportAssignment && kind !== SyntaxKind.InterfaceDeclaration &&
           kind !== SyntaxKind.TypeAliasDeclaration) {
         ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
         return ctx;
@@ -394,7 +394,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   const visitTopLevel = (source: AstTable, importsOnly: boolean): void => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
-      if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ClassDeclaration) continue;
+      if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ExportAssignment || kind === SyntaxKind.ClassDeclaration) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       visit(node, source, ctx);
     }
