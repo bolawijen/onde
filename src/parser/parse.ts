@@ -557,6 +557,10 @@ export function parse(source: Bytes): AstTable {
 
   const parseImport = (parent: number): void => {
     const start = tokens.starts[token++]; // import
+    if (tokens.kinds[token] === SyntaxKind.ClassKeyword) {
+      parseClassDeclaration(parent);
+      return;
+    }
     if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {
       token++;
       while (tokens.kinds[token] !== SyntaxKind.StringLiteral && tokens.kinds[token] !== SyntaxKind.EndOfFileToken) token++;
@@ -850,6 +854,43 @@ export function parse(source: Bytes): AstTable {
     const endToken = token - 1;
     setNodeLength(ast, declaration,
       tokens.starts[endToken] + tokenLength(tokens, tokenLengths, endToken) - start);
+  };
+
+  const parseClassDeclaration = (parent: number): void => {
+    const start = tokens.starts[token++];
+    if (!isIdentifierName(tokens.kinds[token]))
+      throw new SyntaxError(`expected class name at byte ${tokens.starts[token]}`);
+    const declaration = appendNode(ast, SyntaxKind.ClassDeclaration, parent, start, 0);
+    appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+    token++;
+
+    // Class members are retained as one syntax-only declaration for now.
+    // Their bodies are deliberately not mistaken for module-level statements.
+    let angle = 0, paren = 0, square = 0;
+    while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken &&
+        tokens.kinds[token] !== SyntaxKind.OpenBraceToken) {
+      const kind = tokens.kinds[token];
+      if (kind === SyntaxKind.LessThanToken) angle++;
+      else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+      else if (kind === SyntaxKind.OpenParenToken) paren++;
+      else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
+      else if (kind === SyntaxKind.OpenBracketToken) square++;
+      else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
+      token++;
+    }
+    if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
+      throw new SyntaxError(`expected class body at byte ${tokens.starts[token]}`);
+    let depth = 0;
+    do {
+      const kind = tokens.kinds[token];
+      if (kind === SyntaxKind.OpenBraceToken) depth++;
+      else if (kind === SyntaxKind.CloseBraceToken) depth--;
+      token++;
+      if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+        throw new SyntaxError(`unterminated class body at byte ${start}`);
+    } while (depth > 0);
+    setNodeLength(ast, declaration,
+      tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - start);
   };
 
   const parseStatement = (parent: number): void => {
