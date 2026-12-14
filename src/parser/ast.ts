@@ -174,13 +174,6 @@ function nodeOpenByte(kind: number): number {
   return 0;
 }
 
-function childrenEnd(table: AstTable, node: number, start: number): number {
-  let end = start;
-  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
-    end = Math.max(end, nodeEnd(table, child));
-  return end;
-}
-
 function elementAccessOpening(table: AstTable, node: number, open: number): number {
   const base = table.firstChildren[node];
   const index = base === -1 ? -1 : table.nextSiblings[base];
