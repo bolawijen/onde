@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
-import { CompilerContext, namespaceConstant } from "./context";
+import { CompilerContext, namespaceConstant, namespaceFunction } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
@@ -57,8 +57,20 @@ function astText(table: AstTable, index: number): string {
 
 function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
   const callee = table.firstChildren[call];
-  if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return -1;
-  const fi = funcIndex(astText(table, callee), ctx);
+  if (callee === -1) return -1;
+  let fi = -1;
+  if (table.kinds[callee] === SyntaxKind.Identifier) {
+    fi = funcIndex(astText(table, callee), ctx);
+  } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[callee];
+    const member = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (receiver !== -1 && member !== -1 && table.kinds[receiver] === SyntaxKind.Identifier) {
+      const namespaceId = readIntern(astText(table, receiver), ctx);
+      const memberId = readIntern(astText(table, member), ctx);
+      if (namespaceId >= 0 && memberId >= 0)
+        fi = namespaceFunction(namespaceId, memberId, ctx) ?? -1;
+    }
+  }
   if (fi < 0) return -1;
   const known = ctx.funcReturnLayouts[fi] ?? -1;
   if (known >= 0) return known;
