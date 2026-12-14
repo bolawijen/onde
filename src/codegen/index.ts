@@ -114,7 +114,7 @@ export function generate(ast: AstTable, ctx) {
 // Link named imports between native source tables when every dependency has
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
-export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[], ignoredImports: string[] = []): CompilerContext {
+export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   const specs: string[] = [];
   const sourceIds = new Set<string>();
   const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
@@ -281,7 +281,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      if (ignoredImports.includes(info.spec)) continue;
+      if (ctx.ignoredImports.includes(info.spec)) continue;
       if (info.namespace) {
         const exports = exportsFor(source, info.spec);
         if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
