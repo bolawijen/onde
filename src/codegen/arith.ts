@@ -10,10 +10,10 @@ import {
 } from "./control-flow";
 import { numericLiteral } from "./tables";
 
-const RAX = 0;
-const R10 = 10;
-const XMM0 = 0;
-const XMM1 = 1;
+const ARITH_RAX = 0;
+const ARITH_R10 = 10;
+const ARITH_XMM0 = 0;
+const ARITH_XMM1 = 1;
 
 export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): boolean {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
@@ -58,37 +58,37 @@ export function floatValue(
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
     return floatValue((expr as ts.ParenthesizedExpression).expression, ctx, evalExpr, lowerCall);
   if (expr.kind === SyntaxKind.NumericLiteral) {
-    movFloatImm(RAX, Number((expr as ts.NumericLiteral).text), ctx);
+    movFloatImm(ARITH_RAX, Number((expr as ts.NumericLiteral).text), ctx);
     return true;
   }
   if (expr.kind === SyntaxKind.Identifier) {
     const constant = identifierText(expr as ts.Identifier);
-    if (constant === "NaN") { movFloatImm(RAX, Number.NaN, ctx); return true; }
-    if (constant === "Infinity") { movFloatImm(RAX, Number.POSITIVE_INFINITY, ctx); return true; }
+    if (constant === "NaN") { movFloatImm(ARITH_RAX, Number.NaN, ctx); return true; }
+    if (constant === "Infinity") { movFloatImm(ARITH_RAX, Number.POSITIVE_INFINITY, ctx); return true; }
     const nameId = readIntern(identifierText(expr as ts.Identifier), ctx);
     const reg = readNameId(nameId, ctx);
     if (reg === undefined) return false;
-    if (ctx.floatVars[nameId] === 1) movReg(RAX, reg, ctx);
+    if (ctx.floatVars[nameId] === 1) movReg(ARITH_RAX, reg, ctx);
     else {
-      cvtsi2sd(XMM0, reg, ctx);
-      movQRegFromXmm(RAX, XMM0, ctx);
+      cvtsi2sd(ARITH_XMM0, reg, ctx);
+      movQRegFromXmm(ARITH_RAX, ARITH_XMM0, ctx);
     }
     return true;
   }
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expr as ts.PrefixUnaryExpression;
     if (unary.operator !== SyntaxKind.MinusToken || !floatValue(unary.operand, ctx, evalExpr, lowerCall)) return false;
-    floatNeg(RAX, ctx);
+    floatNeg(ARITH_RAX, ctx);
     return true;
   }
   if (expr.kind === SyntaxKind.CallExpression) {
     const result = lowerCall(expr as ts.CallExpression, ctx, evalExpr);
     if (result === undefined) return false;
     if (isFloatExpression(expr, ctx)) {
-      if (result !== RAX) movReg(RAX, result, ctx);
+      if (result !== ARITH_RAX) movReg(ARITH_RAX, result, ctx);
     } else {
-      cvtsi2sd(XMM0, result, ctx);
-      movQRegFromXmm(RAX, XMM0, ctx);
+      cvtsi2sd(ARITH_XMM0, result, ctx);
+      movQRegFromXmm(ARITH_RAX, ARITH_XMM0, ctx);
     }
     return true;
   }
@@ -100,21 +100,21 @@ export function floatValue(
       op === SyntaxKind.AsteriskToken ? "mul" :
       op === SyntaxKind.SlashToken ? "div" : undefined;
     if (!floatOp || !floatValue(binary.left, ctx, evalExpr, lowerCall)) return false;
-    pushReg(RAX, ctx);
-    if (!floatValue(binary.right, ctx, evalExpr, lowerCall)) { popReg(RAX, ctx); return false; }
-    movQXmmFromReg(XMM1, RAX, ctx);
-    popReg(R10, ctx);
-    movReg(RAX, R10, ctx);
-    movQXmmFromReg(XMM0, RAX, ctx);
-    floatBinary(floatOp, XMM0, XMM1, ctx);
-    movQRegFromXmm(RAX, XMM0, ctx);
+    pushReg(ARITH_RAX, ctx);
+    if (!floatValue(binary.right, ctx, evalExpr, lowerCall)) { popReg(ARITH_RAX, ctx); return false; }
+    movQXmmFromReg(ARITH_XMM1, ARITH_RAX, ctx);
+    popReg(ARITH_R10, ctx);
+    movReg(ARITH_RAX, ARITH_R10, ctx);
+    movQXmmFromReg(ARITH_XMM0, ARITH_RAX, ctx);
+    floatBinary(floatOp, ARITH_XMM0, ARITH_XMM1, ctx);
+    movQRegFromXmm(ARITH_RAX, ARITH_XMM0, ctx);
     return true;
   }
   // Integer-valued operations and plugin expressions can enter a float
   // operation too; evaluate them using the normal lowering, then convert.
-  if (!evalExpr(RAX, expr, ctx)) return false;
-  cvtsi2sd(XMM0, RAX, ctx);
-  movQRegFromXmm(RAX, XMM0, ctx);
+  if (!evalExpr(ARITH_RAX, expr, ctx)) return false;
+  cvtsi2sd(ARITH_XMM0, ARITH_RAX, ctx);
+  movQRegFromXmm(ARITH_RAX, ARITH_XMM0, ctx);
   return true;
 }
 
@@ -128,13 +128,13 @@ export function floatAssignment(
   lowerCall: LowerCall,
 ): boolean {
   if (!floatValue(left, ctx, evalExpr, lowerCall)) return false;
-  pushReg(RAX, ctx);
-  if (!floatValue(right, ctx, evalExpr, lowerCall)) { popReg(RAX, ctx); return false; }
-  movQXmmFromReg(XMM1, RAX, ctx);
-  popReg(R10, ctx);
-  movReg(RAX, R10, ctx);
-  movQXmmFromReg(XMM0, RAX, ctx);
-  floatBinary(op, XMM0, XMM1, ctx);
-  movQRegFromXmm(dest, XMM0, ctx);
+  pushReg(ARITH_RAX, ctx);
+  if (!floatValue(right, ctx, evalExpr, lowerCall)) { popReg(ARITH_RAX, ctx); return false; }
+  movQXmmFromReg(ARITH_XMM1, ARITH_RAX, ctx);
+  popReg(ARITH_R10, ctx);
+  movReg(ARITH_RAX, ARITH_R10, ctx);
+  movQXmmFromReg(ARITH_XMM0, ARITH_RAX, ctx);
+  floatBinary(op, ARITH_XMM0, ARITH_XMM1, ctx);
+  movQRegFromXmm(dest, ARITH_XMM0, ctx);
   return true;
 }
