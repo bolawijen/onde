@@ -74,6 +74,29 @@ test("native linker resolves aliased named function imports", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
+test("native linker resolves a named import of an exported numeric constant", () => {
+  const ctx = link(
+    'import { ELF_CODE_OFFSET } from "./elf"; let result = ELF_CODE_OFFSET;',
+    [{ specifier: "./elf", source: "export const ELF_CODE_OFFSET = 0xb0;" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual(
+    expect.arrayContaining([0xb0]),
+  );
+});
+
+test("native linker rejects exported constants with non-literal initializers", () => {
+  const ctx = link("let result = VALUE;", [
+    { specifier: "./values", source: "export const VALUE = 40 + 2;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./values" has unsupported top-level state at byte 0',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("native linker rejects dependency modules with top-level runtime state", () => {
   const ctx = link("let result = readValue();", [
     { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
