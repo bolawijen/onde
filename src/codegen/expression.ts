@@ -6,10 +6,10 @@ import { nativeCall, nativeUserCall } from "./calls";
 import { AstTable } from "../parser/ast";
 import type * as ts from "typescript";
 
-const EXPRESSION_RAX = 0;
+const R_RAX = 0;
 
 export function visitExpressionStatement(index: number, expression: ts.Expression | AstTable, ctx: CompilerContext): boolean {
-  const dest = EXPRESSION_RAX;
+  const dest = R_RAX;
   const table = index >= 0 ? expression as AstTable : undefined;
   if (table) {
     let literal = index;
