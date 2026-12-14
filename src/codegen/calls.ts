@@ -99,6 +99,11 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
       return true;
     }
     const id = readIntern(text, ctx);
+    const constant = readNumericConstant(id, ctx);
+    if (constant !== undefined) {
+      writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
+      return true;
+    }
     const byteBuffer = getBuffer(text, ctx);
     if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
       writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
