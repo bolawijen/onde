@@ -16,13 +16,13 @@ function sourceNodeStart(text: string, start: number, end: number): number {
   let at = start;
   while (at < end) {
     const char = text[at];
-    if (char === " " || char === "\\t" || char === "\\r" || char === "\\n" || char === "\\f" || char === "\\v") {
+    if (char === " " || char === "\t" || char === "\r" || char === "\n" || char === "\f" || char === "\v") {
       at++;
       continue;
     }
     if (char === "/" && text[at + 1] === "/") {
       at += 2;
-      while (at < end && text[at] !== "\\r" && text[at] !== "\\n") at++;
+      while (at < end && text[at] !== "\r" && text[at] !== "\n") at++;
       continue;
     }
     if (char === "/" && text[at + 1] === "*") {
