@@ -27,15 +27,16 @@ function readSelfhostModule(sourceId) {
   return readFileSync(sourceId, "utf8");
 }
 
-function parseSelfhostText(source) {
+function parseSelfhostText(source, useNative) {
+  if (!useNative) return parseTypeScriptSource("selfhost.ts", source);
   const bytes = new Bytes(source.length);
   bytes.writeUtf8(source);
   return parseTypeScriptSource(bytes);
 }
 
-function parseSelfhostModule(sourceId, source) {
+function parseSelfhostModule(sourceId, source, useNative) {
   try {
-    return parseSelfhostText(source);
+    return parseSelfhostText(source, useNative);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new SyntaxError(`failed to parse linked module "${sourceId}": ${message}`);
@@ -63,14 +64,14 @@ try {
   const useNative = usesNativeParser(Bun.argv);
   if (selfhost) {
     const entryId = path.resolve(sourcePath);
-    const parsed = parseSelfhostText(sourceText);
+    const parsed = parseSelfhostText(sourceText, useNative);
     const graph = await codegen.loadModuleGraph(
       entryId,
       parsed,
       selfhostModuleImports,
       resolveSelfhostModule,
       readSelfhostModule,
-      parseSelfhostModule,
+      (moduleId, moduleSource) => parseSelfhostModule(moduleId, moduleSource, useNative),
     );
     codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
   }
