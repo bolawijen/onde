@@ -154,6 +154,8 @@ export function createContext(): CompilerContext {
     funcStmts: [],
     funcSources: [],
     funcOffsets: [],
+    funcReturnLayouts: [],
+    activeFunction: -1,
     callOperands: [],
     callFuncs: [],
     loopBreakJumps: [],
