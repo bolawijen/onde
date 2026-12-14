@@ -21,7 +21,7 @@ async function runSmoke(label: string, command: string[]): Promise<void> {
     new Response(proc.stdout).text(),
   ]);
   if (code !== 0) throw new Error(`${label} failed with exit code ${code}`);
-  const expected = "Halo mande. Onde mande, lamak bana rendang ko!\\n";
+  const expected = "Halo mande. Onde mande, lamak bana rendang ko!\n";
   if (output !== expected)
     throw new Error(`${label} produced unexpected output: ${JSON.stringify(output)}`);
 }
@@ -38,7 +38,7 @@ async function selfhost(): Promise<void> {
   const stage3 = `/tmp/onde-selfhost-${suffix}-stage3`;
   const stage3Smoke = `/tmp/onde-selfhost-${suffix}-stage3-smoke`;
 
-  // The checked-in ./bin/onde is the Bun-compiled bootstrap compiler.
+  // The checked-in ./bin/onde is the Bun-launched bootstrap compiler.
   await run("bootstrap compiling Onde", ["./bin/onde", "./src/onde.ts", "-o", stage2]);
   await requireArtifact(stage2);
 
