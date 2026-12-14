@@ -62,3 +62,15 @@ test("new expressions retain their constructor call and arguments in the AST", (
   expect(ast.kinds[callee]).toBe(SyntaxKind.Identifier);
   expect(ast.kinds[argument]).toBe(SyntaxKind.NumericLiteral);
 });
+
+test("while statements retain condition and body", () => {
+  const ast = parseBuffer(new TextEncoder().encode("while (cursor < end) cursor++;"));
+  const loop = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.WhileStatement);
+
+  expect(loop).toBeDefined();
+  const condition = ast.firstChildren[loop!];
+  const body = ast.nextSiblings[condition];
+  expect(ast.kinds[condition]).toBe(SyntaxKind.BinaryExpression);
+  expect(ast.kinds[body]).toBe(SyntaxKind.ExpressionStatement);
+});
