@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { appendNode, attachChild, AstTable, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, AstFlags, AstTable, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
@@ -996,6 +996,7 @@ export function parse(source: Bytes): AstTable {
   const parseStatement = (parent: number): void => {
     const statementStart = tokens.starts[token];
     if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
+      const exportedNode = ast.nodeCount;
       token++;
       if (tokens.kinds[token] === SyntaxKind.DefaultKeyword) {
         const defaultStart = tokens.starts[token++];
@@ -1072,6 +1073,7 @@ export function parse(source: Bytes): AstTable {
         return;
       }
       parseStatement(parent);
+      if (ast.nodeCount > exportedNode) addAstFlags(ast, exportedNode, AstFlags.Exported);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.ClassKeyword) {
@@ -1120,10 +1122,13 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.ConstKeyword || tokens.kinds[token] === SyntaxKind.LetKeyword ||
         tokens.kinds[token] === SyntaxKind.VarKeyword) {
+      const declarationKind = tokens.kinds[token];
       token++;
       if (!isIdentifierName(tokens.kinds[token]))
         throw new SyntaxError(`expected variable name at byte ${tokens.starts[token]}`);
       const statement = appendNode(ast, SyntaxKind.VariableStatement, parent, statementStart, 0);
+      addAstFlags(ast, statement, declarationKind === SyntaxKind.ConstKeyword ? AstFlags.Const :
+        declarationKind === SyntaxKind.LetKeyword ? AstFlags.Let : AstFlags.Var);
       const declaration = appendNode(ast, SyntaxKind.VariableDeclaration, statement, tokens.starts[token], 0);
       appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
       token++;
