@@ -123,7 +123,7 @@ function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
   return false;
 }
 
-function nativeConstantNumber(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
+export function nativeConstantNumber(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral)
     return Number(astText(table, index).replace(/_/g, ""));
@@ -159,6 +159,12 @@ function nativeConstantNumber(table: AstTable, index: number, ctx: CompilerConte
     if (operator === "*") return leftValue * rightValue;
     if (operator === "/") return leftValue / rightValue;
     if (operator === "%") return leftValue % rightValue;
+    if (operator === "|") return leftValue | rightValue;
+    if (operator === "&") return leftValue & rightValue;
+    if (operator === "^") return leftValue ^ rightValue;
+    if (operator === "<<") return leftValue << rightValue;
+    if (operator === ">>") return leftValue >> rightValue;
+    if (operator === ">>>") return leftValue >>> rightValue;
   }
   return undefined;
 }
