@@ -460,6 +460,18 @@ test("native linker lowers identical relative imports against each owning source
 });
 
 
+test("module import edges allow one module to be shared by multiple importers", () => {
+  const shared = { specifier: "./shared", sourceId: "/src/shared.ts", ast: parse("export function value() { return 1; }") };
+  const modules = [shared];
+  const imports = [
+    { importerId: "/src/a.ts", specifier: "./shared", sourceId: "/src/shared.ts" },
+    { importerId: "/src/b.ts", specifier: "./shared", sourceId: "/src/shared.ts" },
+  ];
+
+  expect(resolveLinkedSource("/src/a.ts", "./shared", modules, imports)).toBe(shared);
+  expect(resolveLinkedSource("/src/b.ts", "./shared", modules, imports)).toBe(shared);
+});
+
 test("module resolver resolves extensionless paths relative to the importing file", () => {
   const existing = new Set(["/workspace/src/math.ts"]);
   expect(resolveModulePath(
