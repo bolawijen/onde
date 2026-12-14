@@ -208,22 +208,31 @@ function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerC
   return true;
 }
 
+function addExportSpecifiers(source: AstTable, child: number, names: Set<string>): void {
+  for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
+    if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
+    const imported = source.firstChildren[specifier];
+    if (imported === -1) continue;
+    names.add(readUtf8(
+      source.source,
+      source.starts[source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported]],
+      nodeLength(source, source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported]),
+    ));
+  }
+}
+
+function addNamedExports(source: AstTable, node: number, names: Set<string>): void {
+  for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+    if (source.kinds[child] === SyntaxKind.NamedExports) addExportSpecifiers(source, child, names);
+  }
+}
+
 function exportedNames(source: AstTable): Set<string> {
   const names = new Set<string>();
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
     if (kind === SyntaxKind.ExportDeclaration) {
-      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-        if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
-        for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
-          if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
-          const imported = source.firstChildren[specifier];
-          if (imported === -1) continue;
-          const alias = source.nextSiblings[imported];
-          const exported = alias === -1 ? imported : alias;
-          names.add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)));
-        }
-      }
+      addNamedExports(source, node, names);
       continue;
     }
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
