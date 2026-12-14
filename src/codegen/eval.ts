@@ -68,7 +68,7 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
       const namespaceId = readIntern(astText(table, receiver), ctx);
       const memberId = readIntern(astText(table, member), ctx);
       if (namespaceId >= 0 && memberId >= 0)
-        fi = namespaceFunction(namespaceId, memberId, ctx) ?? -1;
+        fi = namespaceFunction(namespaceId, memberId, ctx) ?? funcIndex(astText(table, member), ctx);
     }
   }
   if (fi < 0) return -1;
