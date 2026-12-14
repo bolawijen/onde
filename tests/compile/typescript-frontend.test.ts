@@ -23,7 +23,9 @@ test("TypeScript frontend ignores explicitly external bootstrap imports", () => 
     "entry.ts",
     'import { parseTypeScriptSource } from "./parser/typescript";\nlet result = 1;',
   ) as import("typescript").SourceFile);
-  const ctx = generateModules(entry, [], createContext(), "entry.ts", [], ["./parser/typescript"]);
+  const ctx = createContext();
+  ctx.ignoredImports = ["./parser/typescript"];
+  generateModules(entry, [], ctx, "entry.ts", []);
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
