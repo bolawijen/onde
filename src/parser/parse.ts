@@ -920,7 +920,11 @@ export function parse(source: Bytes): AstTable {
       parseStatement(parent);
       return;
     }
-    if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {\n      parseTypeAlias(parent);\n      return;\n    }\n    if (tokens.kinds[token] === SyntaxKind.FunctionKeyword) {
+    if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {
+      parseTypeAlias(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.FunctionKeyword) {
       parseFunctionDeclaration(parent);
       return;
     }
