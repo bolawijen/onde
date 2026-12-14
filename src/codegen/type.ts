@@ -16,21 +16,7 @@ export const TYPE_ARRAY = 7;
 export const TYPE_OBJECT = 8;
 export const TYPE_FUNCTION = 9;
 
-// Public lookup object retained for TypeScript consumers. The compiler uses
-// scalar IDs internally so this compatibility object needs no runtime slot.
-export const TypeKind = {
-  Unknown: TYPE_UNKNOWN,
-  Void: TYPE_VOID,
-  Null: TYPE_NULL,
-  Undefined: TYPE_UNDEFINED,
-  Boolean: TYPE_BOOLEAN,
-  Number: TYPE_NUMBER,
-  String: TYPE_STRING,
-  Array: TYPE_ARRAY,
-  Object: TYPE_OBJECT,
-  Function: TYPE_FUNCTION,
-};
-export type TypeKind = number;
+
 
 // Number of primitive slots reserved by `create` (everything below Array).
 export const PRIMITIVE_COUNT = 7;
