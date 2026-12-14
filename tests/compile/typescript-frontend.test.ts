@@ -96,7 +96,7 @@ test("TypeScript frontend keeps class declarations as top-level class nodes", ()
 test("TypeScript frontend preserves type-only declaration kinds", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(
     "types.ts",
-    "export interface Shape { width: number }\\nexport type Count = number;",
+    "export interface Shape { width: number }\nexport type Count = number;",
   ) as import("typescript").SourceFile);
   const first = source.firstChildren[0];
   const second = source.nextSiblings[first];
