@@ -88,13 +88,13 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
   const leftIndex = table.firstChildren[index];
   const rightIndex = table.nextSiblings[leftIndex];
   const operator = operatorText(table, index);
-  const left = resolveCondition(table, ctx, leftIndex);
+  const left = resolveConditionImpl(table, ctx, leftIndex);
   if (!left) return false;
   cmp(left.left, left.right, ctx);
 
   if (operator === "&&") {
     const leftFalse = jccFalse(left.jcc, ctx);
-    const right = resolveCondition(table, ctx, rightIndex);
+    const right = resolveConditionImpl(table, ctx, rightIndex);
     if (!right) return false;
     cmp(right.left, right.right, ctx);
     const rightFalse = jccFalse(right.jcc, ctx);
@@ -113,7 +113,7 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
   movImm(dest, 1, ctx);
   const leftDone = jmp(ctx);
   patchJump(testRight, ctx.instructs.length, ctx);
-  const right = resolveCondition(table, ctx, rightIndex);
+  const right = resolveConditionImpl(table, ctx, rightIndex);
   if (!right) return false;
   cmp(right.left, right.right, ctx);
   const rightFalse = jccFalse(right.jcc, ctx);
@@ -129,7 +129,7 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
 
 // Resolve an `if` condition to a register/immediate comparison plus the
 // conditional-jump opcode taken when that comparison is false.
-export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1)
+export function resolveConditionImpl(expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1)
   : { left: Operand; right: Operand; jcc: number } | undefined {
   if (index >= 0) {
     const table = expr as AstTable;
@@ -138,7 +138,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const kind = table.kinds[index];
     if (kind === SyntaxKind.PrefixUnaryExpression &&
         operatorText(table, index) === "!") {
-      const condition = resolveCondition(table, ctx, table.firstChildren[index]);
+      const condition = resolveConditionImpl(table, ctx, table.firstChildren[index]);
       if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
       // If the operand is a value expression rather than a comparison,
       // evaluate it and invert its truthiness test (do not evaluate `!` itself).
@@ -283,12 +283,12 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
     const binary = expr as ts.BinaryExpression;
     const operator = binary.operatorToken.kind;
     if (operator === SyntaxKind.AmpersandAmpersandToken) {
-      const left = resolveCondition(binary.left, ctx);
+      const left = resolveConditionImpl(binary.left, ctx);
       if (!left) return false;
       cmp(left.left, left.right, ctx);
       const leftFalse = jccFalse(left.jcc, ctx);
 
-      const right = resolveCondition(binary.right, ctx);
+      const right = resolveConditionImpl(binary.right, ctx);
       if (!right) return false;
       cmp(right.left, right.right, ctx);
       const rightFalse = jccFalse(right.jcc, ctx);
@@ -305,7 +305,7 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
     }
 
     if (operator === SyntaxKind.BarBarToken) {
-      const left = resolveCondition(binary.left, ctx);
+      const left = resolveConditionImpl(binary.left, ctx);
       if (!left) return false;
       cmp(left.left, left.right, ctx);
       const testRight = jccFalse(left.jcc, ctx);
@@ -313,7 +313,7 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
       const leftDone = jmp(ctx);
       patchJump(testRight, ctx.instructs.length, ctx);
 
-      const right = resolveCondition(binary.right, ctx);
+      const right = resolveConditionImpl(binary.right, ctx);
       if (!right) return false;
       cmp(right.left, right.right, ctx);
       const rightFalse = jccFalse(right.jcc, ctx);
@@ -329,7 +329,7 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
     }
   }
 
-  const condition = resolveCondition(expr, ctx);
+  const condition = resolveConditionImpl(expr, ctx);
   if (!condition) return false;
   cmp(condition.left, condition.right, ctx);
   const falseJump = jccFalse(condition.jcc, ctx);
