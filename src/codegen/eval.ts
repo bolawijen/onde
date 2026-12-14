@@ -526,13 +526,26 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           properties.unshift(astText(table, property));
           current = receiver;
         }
-        if (table.kinds[current] === SyntaxKind.Identifier && properties.length > 0) {
-          const rootName = astText(table, current);
-          const rootId = readIntern(rootName, ctx);
-          let layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
-          let base = rootId < 0 ? undefined : readNameId(rootId, ctx);
+        if (properties.length > 0) {
+          let layout = -1;
+          let base: number | undefined;
+          if (table.kinds[current] === SyntaxKind.Identifier) {
+            const rootId = readIntern(astText(table, current), ctx);
+            layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+            base = rootId < 0 ? undefined : readNameId(rootId, ctx);
+          } else if (table.kinds[current] === SyntaxKind.CallExpression) {
+            const callee = table.firstChildren[current];
+            if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier) {
+              const fi = funcIndex(astText(table, callee), ctx);
+              layout = fi < 0 ? -1 : (ctx.funcReturnLayouts[fi] ?? -1);
+              if (layout >= 0) {
+                base = dest === R_R10 ? R_R11 : R_R10;
+                if (!nativeUserCall(base, table, current, ctx, (target, ast, argument) =>
+                  exprImpl(target, ast, ctx, argument))) return false;
+              }
+            }
+          }
           if (layout >= 0 && base !== undefined) {
-            const scratch = dest === R_R10 ? R_R11 : R_R10;
             for (let i = 0; i < properties.length; i++) {
               const slot = objectPropertySlot(layout, properties[i], ctx);
               if (slot < 0) return false;
@@ -544,8 +557,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               const childLayout = ctx.objectPropObjectIds[slot];
               if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || childLayout === undefined || childLayout < 0)
                 return false;
-              loadElem(scratch, base, offset, 8, false, ctx);
-              base = scratch;
+              const nextBase = base === R_R10 ? R_R11 : R_R10;
+              loadElem(nextBase, base, offset, 8, false, ctx);
+              base = nextBase;
               layout = childLayout;
             }
           }
