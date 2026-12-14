@@ -123,6 +123,17 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
           const value = table.firstChildren[node];
           if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression) {
             returnLayout = registerObjectLiteral(table, value, ctx) ?? -1;
+          } else if (value !== -1 && table.kinds[value] === SyntaxKind.ConditionalExpression) {
+            const condition = table.firstChildren[value];
+            const whenTrue = condition === -1 ? -1 : table.nextSiblings[condition];
+            const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
+            if (whenTrue !== -1 && whenFalse !== -1 &&
+                table.kinds[whenTrue] === SyntaxKind.ObjectLiteralExpression &&
+                table.kinds[whenFalse] === SyntaxKind.ObjectLiteralExpression) {
+              const shared = registerObjectLiteral(table, whenTrue, ctx);
+              if (shared !== undefined && registerObjectLiteral(table, whenFalse, ctx, shared) !== undefined)
+                returnLayout = shared;
+            }
           } else if (value !== -1 && table.kinds[value] === SyntaxKind.Identifier) {
             const id = writeIntern(readUtf8(table.source, table.starts[value], nodeLength(table, value)), ctx);
             returnLayout = localLayouts.get(id) ?? -1;
