@@ -251,7 +251,7 @@ function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefi
 }
 
 function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
-  return resolveLinkedSource(sourceIdFor(source, entry, entryId, dependencies), specifier, dependencies, imports);
+  return resolveLinkedSource(sourceIdFor(source, entry, ctx.moduleEntryId, dependencies), specifier, dependencies, imports);
 }
 
 function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
@@ -292,6 +292,12 @@ function importInfo(source: AstTable, node: number): { spec: string; namespace: 
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
+  ctx.moduleEntryId = entryId;
+  ctx.moduleImports = imports ?? [];
+  return generateModulesInternal(entry, dependencies, ctx);
+}
+
+function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
   if (!validateLinkedDependencies(dependencies, ctx)) return ctx;
 
 
@@ -302,7 +308,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       const info = importInfo(source, node);
       if (ctx.ignoredImports.includes(info.spec)) continue;
       if (info.namespace) {
-        const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports);
+        const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
         if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
           ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
           return false;
@@ -347,7 +353,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      if (!linkedDependency(source, info.spec, entry, entryId, dependencies, imports)) continue;
+      if (!linkedDependency(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports)) continue;
       ctx.localModuleImportTables.push(source);
       ctx.localModuleImportSpecs.push(info.spec);
     }
@@ -539,8 +545,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     const previous = ctx.funcNames.indexOf(ctx.funcNames[i]);
     if (previous !== i) {
       const name = readInternText(ctx.funcNames[i], ctx);
-      const firstSource = sourceIdFor(ctx.funcSources[previous] as AstTable, entry, entryId, dependencies) ?? "<entry>";
-      const secondSource = sourceIdFor(ctx.funcSources[i] as AstTable, entry, entryId, dependencies) ?? "<entry>";
+      const firstSource = sourceIdFor(ctx.funcSources[previous] as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
+      const secondSource = sourceIdFor(ctx.funcSources[i] as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
       ctx.warnings.push(`linked modules declare function "${name}" in both "${firstSource}" and "${secondSource}"`);
       return ctx;
     }
