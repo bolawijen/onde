@@ -238,6 +238,16 @@ test("native import lowers a plugin namespace and member call", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
+test("namespace factory results expose nested object fields in if conditions", () => {
+  const ctx = link(
+    'import * as codegen from "./context"; const context = codegen.createContext(); if (!Number.isSafeInteger(context.instructs.length)) { let result = 1; }',
+    [{ specifier: "./context", source: "export function createContext() { return { instructs: new Bytes(32) }; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native linked dependency lowers a plugin namespace import", () => {
   const ctx = createContext();
   ctx.modules = [{
