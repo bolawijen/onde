@@ -54,8 +54,15 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
     const start = ctx.objectPropStarts[layoutOverride];
     if (ctx.objectPropCounts[layoutOverride] !== properties.length) return undefined;
     for (let i = 0; i < properties.length; i++) {
-      if (ctx.objectPropNames[start + i] !== writeIntern(properties[i].name, ctx) ||
-          ctx.objectPropValueTypes[start + i] !== properties[i].type) return undefined;
+      const slot = start + i;
+      const property = properties[i];
+      if (ctx.objectPropNames[slot] !== writeIntern(property.name, ctx) ||
+          ctx.objectPropValueTypes[slot] !== property.type) return undefined;
+      if (property.value?.node !== undefined) {
+        const childLayout = ctx.objectPropObjectIds[slot];
+        if (childLayout < 0 ||
+            registerObjectLiteral(table, property.value.node, ctx, childLayout) === undefined) return undefined;
+      }
     }
   }
   const layout = layoutOverride >= 0 ? layoutOverride : createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
@@ -69,7 +76,8 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
     } else if (property.type === PROP_STRING) {
       ctx.objectPropValues[slot] = writeIntern(property.value, ctx);
     } else if (property.value?.node !== undefined) {
-      const childLayout = registerObjectLiteral(table, property.value.node, ctx);
+      const existingChild = layoutOverride >= 0 ? ctx.objectPropObjectIds[slot] : -1;
+      const childLayout = registerObjectLiteral(table, property.value.node, ctx, existingChild);
       if (childLayout === undefined) return undefined;
       ctx.objectPropObjectIds[slot] = childLayout;
     }
