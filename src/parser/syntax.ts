@@ -1,7 +1,7 @@
 // Parser-independent syntax-kind IDs used by the lowering backend.
 // `typescript` currently emits these numeric IDs; keep that coupling in the
 // frontend adapter rather than making every lowering module load its runtime.
-export const SyntaxKind: {
+export const SyntaxKind = {
   EndOfFileToken: 1,
   OpenBraceToken: 19,
   CloseBraceToken: 20,
