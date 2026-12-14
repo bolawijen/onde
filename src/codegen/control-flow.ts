@@ -238,7 +238,8 @@ function pushMemOperand(regField: number, base: number, disp: number, ctx: Compi
   const needsSib = baseLow === 4;   // rsp / r12 encode as rm=100 and require SIB
   const forceDisp = baseLow === 5;  // rbp / r13: mod=00 means RIP-relative, so force a disp
 
-  let mod: number, dispSize: number;
+  let mod: number = 0;
+  let dispSize: number = 0;
   if (disp === 0 && !forceDisp) { mod = 0; dispSize = 0; }
   else if (disp >= -128 && disp <= 127) { mod = 1; dispSize = 1; }
   else { mod = 2; dispSize = 4; }
