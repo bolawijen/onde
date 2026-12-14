@@ -56,3 +56,10 @@ test("if conditions lower safe-integer checks over object length properties", ()
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("if conditions lower safe-integer checks over nested returned object lengths", () => {
+  const ctx = compile("function make() { return { instructs: { length: 3 }, internPool: { length: 4 } }; } const context = make(); if (!Number.isSafeInteger(8 + context.instructs.length + context.internPool.length) || 8 + context.instructs.length + context.internPool.length > 0xffffffff) { let result = 1; }");
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
