@@ -249,6 +249,8 @@ export function createContext(): CompilerContext {
     ignoredImports: [],
     moduleImports: [],
     namespaceImports: new Map(),
+    moduleSources: [],
+    moduleIdentifierCounts: new Map(),
   }
 }
 
