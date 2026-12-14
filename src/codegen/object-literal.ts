@@ -111,12 +111,24 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
       if (childLayout === undefined) return undefined;
       ctx.objectPropObjectIds[slot] = childLayout;
     } else if (property.value?.instanceCapacity !== undefined) {
-      const childLayout = createObjectLayout([writeIntern("buffer", ctx), writeIntern("length", ctx)], ctx);
+      const bufferName = writeIntern("buffer", ctx);
+      const lengthName = writeIntern("length", ctx);
+      let childLayout = layoutOverride >= 0 ? ctx.objectPropObjectIds[slot] : -1;
+      if (childLayout >= 0) {
+        const childStart = ctx.objectPropStarts[childLayout];
+        if (ctx.objectPropCounts[childLayout] !== 2 ||
+            ctx.objectPropNames[childStart] !== bufferName ||
+            ctx.objectPropNames[childStart + 1] !== lengthName ||
+            ctx.objectPropValueTypes[childStart] !== PROP_OBJECT ||
+            ctx.objectPropValueTypes[childStart + 1] !== PROP_NUMBER) return undefined;
+      } else {
+        childLayout = createObjectLayout([bufferName, lengthName], ctx);
+        const childStart = ctx.objectPropStarts[childLayout];
+        ctx.objectPropValueTypes[childStart] = PROP_OBJECT;
+        ctx.objectPropValueTypes[childStart + 1] = PROP_NUMBER;
+        ctx.objectPropValues[childStart + 1] = 0;
+      }
       ctx.objectPropObjectIds[slot] = childLayout;
-      const childStart = ctx.objectPropStarts[childLayout];
-      ctx.objectPropValueTypes[childStart] = PROP_OBJECT;
-      ctx.objectPropValueTypes[childStart + 1] = PROP_NUMBER;
-      ctx.objectPropValues[childStart + 1] = 0;
     }
   }
   return layout;
