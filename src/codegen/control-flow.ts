@@ -234,21 +234,16 @@ export function divMod(dest: number, lhs: number, divisor: number, mod: boolean,
 // register position. Caller pushes REX/opcode first (so it can set REX.R/B).
 function pushMemOperand(regField: number, base: number, disp: number, ctx: CompilerContext): void {
   assertSigned32(disp, "memory displacement");
-  const ins = ctx.instructs;
-  const baseLow = base & 7;
-  const needsSib = baseLow === 4;   // rsp / r12 encode as rm=100 and require SIB
-  const forceDisp = baseLow === 5;  // rbp / r13: mod=00 means RIP-relative, so force a disp
-
   let mod: number = 0;
   let dispSize: number = 0;
-  if (disp === 0 && !forceDisp) { mod = 0; dispSize = 0; }
+  if (disp === 0 && (base & 7) !== 5) { mod = 0; dispSize = 0; }
   else if (disp >= -128 && disp <= 127) { mod = 1; dispSize = 1; }
   else { mod = 2; dispSize = 4; }
 
-  ins.push(((mod << 6) | ((regField & 7) << 3) | (needsSib ? 4 : baseLow)) & 0xff);
-  if (needsSib) ins.push((0 << 6) | (4 << 3) | baseLow); // scale=1, no index, base
-  if (dispSize === 1) ins.push(disp & 0xff);
-  else if (dispSize === 4) ins.push(disp & 0xff, (disp >> 8) & 0xff, (disp >> 16) & 0xff, (disp >> 24) & 0xff);
+  ctx.instructs.push(((mod << 6) | ((regField & 7) << 3) | ((base & 7) === 4 ? 4 : (base & 7))) & 0xff);
+  if ((base & 7) === 4) ctx.instructs.push((0 << 6) | (4 << 3) | (base & 7)); // scale=1, no index, base
+  if (dispSize === 1) ctx.instructs.push(disp & 0xff);
+  else if (dispSize === 4) ctx.instructs.push(disp & 0xff, (disp >> 8) & 0xff, (disp >> 16) & 0xff, (disp >> 24) & 0xff);
 }
 
 // mov r<dest>, [base + disp] -> REX.W 8B /r
