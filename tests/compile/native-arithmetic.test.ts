@@ -24,6 +24,17 @@ test("native if comparisons materialize wide positive and negative integer opera
   }
 });
 
+test("native if conditions read nested Bytes lengths in safe-integer expressions", () => {
+  const ctx = compile(`
+    let context = { instructs: new Bytes(32), internPool: new Bytes(32) };
+    if (Number.isSafeInteger(64 + context.instructs.length + context.internPool.length) &&
+        64 + context.instructs.length + context.internPool.length > 0xffffffff) {}
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native if comparisons keep signed 32-bit immediate boundaries", () => {
   for (const source of [
     "let value = 0; if (value >= -2147483648) {}",
