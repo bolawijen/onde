@@ -35,6 +35,21 @@ test("TypeScript frontend tables preserve imports and link exported functions", 
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("TypeScript frontend ignores default export assignments while linking named exports", () => {
+  const entry = typeScriptAstTable(parseTypeScriptSource(
+    "entry.ts",
+    'import { value } from "./dep";\\nlet result = value();',
+  ) as import("typescript").SourceFile);
+  const dependency = typeScriptAstTable(parseTypeScriptSource(
+    "dep.ts",
+    "export function value() { return 1; }\\nexport default value;",
+  ) as import("typescript").SourceFile);
+  const ctx = generateModules(entry, [{ specifier: "./dep", ast: dependency }], createContext());
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toEqual([0]);
+});
+
 test("TypeScript frontend table offsets are UTF-8 byte offsets", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(
     "unicode.ts",
