@@ -20,8 +20,9 @@ import { visitExpressionStatement } from "./expression";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 
-function nativeImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[] } {
+function nativeImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[]; namespace?: string } {
   let spec = "";
+  let namespace: string | undefined;
   const bindings: { imported: string; local: string }[] = [];
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
     const text = readUtf8(table.source, table.starts[child], nodeLength(table, child));
@@ -31,9 +32,12 @@ function nativeImport(index: number, table: AstTable): { spec: string; bindings:
       const imported = (alias < 0 ? text : text.slice(0, alias)).trim();
       const local = (alias < 0 ? text : text.slice(alias + 4)).trim();
       bindings.push({ imported, local });
+    } else if (table.kinds[child] === 275) {
+      const alias = text.match(/^\\*\\s+as\\s+(.+)$/);
+      if (alias) namespace = alias[1].trim();
     }
   }
-  return { spec, bindings };
+  return { spec, bindings, namespace };
 }
 
 function nativeThrowMessage(table: AstTable, index: number): string | undefined {
@@ -307,6 +311,18 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const bindings = (imp.importClause?.namedBindings as ts.NamedImports)?.elements;
       if (!bindings && imp.importClause && !imp.importClause.name)
         warnUnsupported(node, "only named plugin imports are supported", ctx);
+      if (native?.namespace && specModule) {
+        const module = ctx.modules.find((item) => item.specifier === spec);
+        if (!module) {
+          ctx.warnings.push(`native namespace import from "${spec}" is not a registered plugin module`);
+          return;
+        }
+        for (const member of Object.keys(module.members)) {
+          const id = writeIntern(`${native.namespace}.${member}`, ctx);
+          ctx.imports.push(id);
+          ctx.builtins[id] = module.members[member];
+        }
+      }
       if (native) {
         for (const binding of native.bindings) {
           const importedId = readIntern(binding.imported, ctx);
