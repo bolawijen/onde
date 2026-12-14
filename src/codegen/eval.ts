@@ -1100,3 +1100,5 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): num
 export function resolveConditionAst(conditionExpr: ts.Expression | AstTable, ctx: CompilerContext, index = -1) {
   return resolveConditionImpl(conditionExpr, ctx, index);
 }
+
+export { resolveConditionAst as resolveCondition };
