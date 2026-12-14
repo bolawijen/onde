@@ -27,3 +27,6 @@ jobs:
 
       - name: Run tests
         run: bun test --preload ./tests/preload.ts tests/compile tests/parser
+
+      - name: Verify native self-host bootstrap
+        run: bun run selfhost
