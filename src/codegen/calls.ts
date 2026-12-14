@@ -228,11 +228,12 @@ export function nativeUserCall(
     return false;
   }
   let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg], argIndex++) {
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
     if (!expr(ARG_REGS[argIndex], table, arg)) {
       ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
       return false;
     }
+    argIndex++;
   }
   recordCall(call(ctx), fi, ctx);
   if (dest !== R_RAX) movReg(dest, R_RAX, ctx);
