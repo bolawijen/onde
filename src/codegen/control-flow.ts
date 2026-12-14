@@ -1,5 +1,6 @@
 import { CompilerContext } from "./context";
-import { CmpOp, CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "./ops";
+import type { CmpOp } from "./ops";
+import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "./ops";
 
 // ─── Operands ────────────────────────────────────────────────────────────
 // A resolved operand is either a 64-bit register slot (r12+) or an immediate.
