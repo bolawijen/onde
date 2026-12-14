@@ -83,12 +83,16 @@ function registerPluginFunctions(ctx: CompilerContext): void {
 export * as string from "./string";
 export * as type from "./type";
 export { createContext } from "./context";
+export { loadModuleGraph } from "./module-graph";
+export { resolveModulePath } from "./module-resolver";
 
 export function generate(ast: AstTable, ctx) {
   // Intern only the members of the enabled extensions, so an extension that is
   // not enabled contributes no names (and no data bytes) to the output.
   registerPluginFunctions(ctx);
   ctx.localModuleSpecs.length = 0;
+  ctx.localModuleImportTables.length = 0;
+  ctx.localModuleImportSpecs.length = 0;
   ctx.localImportNames.length = 0;
   // console.debug('generate', {ast, ctx})
   const kinds = (ast as AstTable).kinds;
