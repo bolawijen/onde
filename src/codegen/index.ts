@@ -359,8 +359,10 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.TypeAliasDeclaration &&
           source.kinds[node] !== SyntaxKind.InterfaceDeclaration) continue;
-      const name = source.firstChildren[node];
-      if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
+      let name = source.firstChildren[node];
+      while (name !== -1 && source.kinds[name] !== SyntaxKind.Identifier)
+        name = source.nextSiblings[name];
+      if (name === -1) continue;
       const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
       const count = identifierCounts.get(text) ?? 0;
       if (count <= 1) identifierCounts.delete(text);
