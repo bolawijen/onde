@@ -494,6 +494,16 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (table) {
         const obj = table.firstChildren[index];
         const prop = table.nextSiblings[obj];
+        if (table.kinds[obj] === SyntaxKind.Identifier) {
+          const namespaceId = readIntern(astText(table, obj), ctx);
+          const member = astText(table, prop);
+          const constantId = namespaceId === -1 ? undefined : ctx.namespaceConstants[namespaceId]?.[member];
+          const constantReg = constantId === undefined ? undefined : readNameId(constantId, ctx);
+          if (constantReg !== undefined) {
+            movReg(dest, constantReg, ctx);
+            return true;
+          }
+        }
         if (table.kinds[obj] === SyntaxKind.Identifier && astText(table, prop) === "length") {
           const name = astText(table, obj);
           const buf = getBuffer(name, ctx);
@@ -505,6 +515,15 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         return false;
       }
       const pa = expr as ts.PropertyAccessExpression;
+      if (pa.expression.kind === SyntaxKind.Identifier) {
+        const namespaceId = readIntern((pa.expression as ts.Identifier).text, ctx);
+        const constantId = namespaceId === -1 ? undefined : ctx.namespaceConstants[namespaceId]?.[pa.name.text];
+        const constantReg = constantId === undefined ? undefined : readNameId(constantId, ctx);
+        if (constantReg !== undefined) {
+          movReg(dest, constantReg, ctx);
+          return true;
+        }
+      }
       const access = objectAccess(pa, ctx);
       if (access) {
         loadElem(dest, access.base, access.offset, 8, false, ctx);
