@@ -17,6 +17,7 @@ import { switchStatement } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
 import { AstTable, nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
+import { materializeObjectLiteral } from "./object-literal";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 
@@ -264,7 +265,14 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
       if (table) {
         const expression = table.firstChildren[index];
-        if (expression !== -1 && !expr(R_RAX, table, ctx, expression)) return;
+        if (expression !== -1) {
+          const returnLayout = ctx.funcReturnLayouts[ctx.activeFunction] ?? -1;
+          if (table.kinds[expression] === SyntaxKind.ObjectLiteralExpression && returnLayout >= 0) {
+            const layout = materializeObjectLiteral(R_RAX, table, expression, ctx, (dest, ast, value, context) =>
+              expr(dest, ast, context, value), returnLayout);
+            if (layout === undefined) return;
+          } else if (!expr(R_RAX, table, ctx, expression)) return;
+        }
       } else if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
       recordReturn(jmp(ctx), ctx);
       return;
