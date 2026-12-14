@@ -68,6 +68,7 @@ function synthetic(
 }
 
 function parserKind(kind: number): number {
+  if (kind === ts.SyntaxKind.TypeAliasDeclaration) return SyntaxKind.TypeAliasDeclaration;
   const kinds = SyntaxKind as Record<string, number>;
   const upstream = ts.SyntaxKind as unknown as Record<string, number>;
   for (const name of Object.keys(kinds))
