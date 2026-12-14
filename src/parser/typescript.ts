@@ -9,10 +9,11 @@ type NormalizedChild = ts.Node | {
   start: number;
   end: number;
   children?: NormalizedChild[];
+  synthetic?: boolean;
 };
 
 function synthetic(kind: number, node: ts.Node, children: NormalizedChild[] = []): NormalizedChild {
-  return { kind, start: node.getStart(), end: node.getEnd(), children };
+  return { kind, start: node.getStart(), end: node.getEnd(), children, synthetic: true };
 }
 
 function parserKind(kind: number): number {
@@ -130,7 +131,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   byteOffsets[text.length] = byteOffset;
 
   const add = (node: NormalizedChild, parent: number): void => {
-    const isSynthetic = !("getStart" in node);
+    const isSynthetic = "synthetic" in node && node.synthetic === true;
     const start = isSynthetic ? node.start : node.getStart(sourceFile);
     const end = isSynthetic ? node.end : node.getEnd();
     const index = appendNode(table, isSynthetic ? node.kind : parserKind(node.kind), parent, byteOffsets[start] ?? 0,
