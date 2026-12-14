@@ -1,0 +1,32 @@
+import path from "path";
+
+/**
+ * Resolve a relative TypeScript module specifier against its importer.
+ * The existence check is injected so the resolver stays deterministic in tests
+ * and can be used by Bun or another filesystem adapter.
+ */
+export function resolveModulePath(
+  importerPath: string,
+  specifier: string,
+  exists: (candidate: string) => boolean,
+): string | undefined {
+  if (!specifier.startsWith("./") && !specifier.startsWith("../")) return undefined;
+
+  const base = path.resolve(path.dirname(importerPath), specifier);
+  const extension = path.extname(base);
+  const candidates = extension
+    ? [base]
+    : [
+        base + ".ts",
+        base + ".tsx",
+        path.join(base, "index.ts"),
+        path.join(base, "index.tsx"),
+        base,
+      ];
+
+  for (const candidate of candidates) {
+    const canonical = path.resolve(candidate);
+    if (exists(canonical)) return canonical;
+  }
+  return undefined;
+}
