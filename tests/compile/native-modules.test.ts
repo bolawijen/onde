@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { generate, generateModules } from "../../src/codegen";
+import { generate, generateModules, moduleImports } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 
@@ -400,4 +400,17 @@ test("native linker preserves return layout and parameter metadata for aliased i
   expect(parameterResult.warnings).toEqual([]);
   expect(parameterResult.funcReturnParamIndices[1]).toBe(0);
   expect(parameterResult.funcReturnParamIndices[1]).toBe(parameterResult.funcReturnParamIndices[0]);
+});
+
+
+test("native module graph reads dependency specifiers from import AST nodes", () => {
+  const ast = parse(`
+    import { value } from "./named";
+    import * as tools from "./namespace";
+    import "./side-effect";
+    import type { CompilerContext } from "./types";
+    let result = value + tools.answer;
+  `);
+
+  expect(moduleImports(ast)).toEqual(["./named", "./namespace", "./side-effect"]);
 });
