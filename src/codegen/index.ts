@@ -168,6 +168,16 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           return ctx;
         }
         stateNames.add(stateName);
+      } else if (kind === SyntaxKind.ExpressionStatement) {
+        const expression = dependency.ast.firstChildren[node];
+        const callee = expression === -1 ? -1 : dependency.ast.firstChildren[expression];
+        const calleeName = callee === -1 ? "" :
+          readUtf8(dependency.ast.source, dependency.ast.starts[callee], nodeLength(dependency.ast, callee));
+        if (expression === -1 || dependency.ast.kinds[expression] !== SyntaxKind.CallExpression ||
+            callee === -1 || dependency.ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
+          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level expression at byte ${dependency.ast.starts[node]}`);
+          return ctx;
+        }
       } else if (kind === SyntaxKind.ClassDeclaration) {
         const name = dependency.ast.firstChildren[node];
         const className = name === -1 ? "" :
