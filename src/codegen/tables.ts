@@ -133,14 +133,17 @@ export function allocObject(name: string, propertyNames: number[], ctx: Compiler
   return reg;
 }
 
+function findObjectPropertySlot(start: number, count: number, propertyId: number, ctx: CompilerContext): number {
+  for (let i = 0; i < count; i++)
+    if (ctx.objectPropNames[start + i] === propertyId) return start + i;
+  return -1;
+}
+
 export function objectPropertySlot(layout: number, property: string, ctx: CompilerContext): number {
   const start = ctx.objectPropStarts[layout];
   const count = ctx.objectPropCounts[layout];
   if (start === undefined || count === undefined) return -1;
-  const propertyId = readIntern(property, ctx);
-  for (let i = 0; i < count; i++)
-    if (ctx.objectPropNames[start + i] === propertyId) return start + i;
-  return -1;
+  return findObjectPropertySlot(start, count, readIntern(property, ctx), ctx);
 }
 
 export function objectLayoutForName(name: string, ctx: CompilerContext): number {
