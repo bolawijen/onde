@@ -131,7 +131,84 @@ export function parse(source: Bytes): AstTable {
   };
 
   const parseSuffix = (initial: number): number => {
-    return parseSuffix(node);
+    let expression = initial;
+    while (true) {
+      if (tokens.kinds[token] === SyntaxKind.QuestionDotToken) {
+        token++;
+        if (!isIdentifierName(tokens.kinds[token]))
+          throw new SyntaxError(`expected property name after '?.' at byte ${tokens.starts[token]}`);
+        const property = appendNode(ast, SyntaxKind.Identifier, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        const start = ast.starts[expression];
+        const end = ast.starts[property] + nodeLength(ast, property);
+        const access = appendNode(ast, SyntaxKind.PropertyAccessExpression, -1, start, end - start);
+        attachChild(ast, access, expression);
+        attachChild(ast, access, property);
+        expression = access;
+        token++;
+        continue;
+      }
+      if (tokens.kinds[token] === SyntaxKind.DotToken) {
+        token++;
+        if (!isIdentifierName(tokens.kinds[token]))
+          throw new SyntaxError(`expected property name at byte ${tokens.starts[token]}`);
+        const property = appendNode(ast, SyntaxKind.Identifier, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        const start = ast.starts[expression];
+        const end = ast.starts[property] + nodeLength(ast, property);
+        const access = appendNode(ast, SyntaxKind.PropertyAccessExpression, -1, start, end - start);
+        attachChild(ast, access, expression);
+        attachChild(ast, access, property);
+        expression = access;
+        token++;
+        continue;
+      }
+      if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
+        token++;
+        const index = parseBinary(1);
+        if (tokens.kinds[token] !== SyntaxKind.CloseBracketToken)
+          throw new SyntaxError(`expected ']' at byte ${tokens.starts[token]}`);
+        const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
+        const access = appendNode(ast, SyntaxKind.ElementAccessExpression, -1, ast.starts[expression], end - ast.starts[expression]);
+        attachChild(ast, access, expression);
+        attachChild(ast, access, index);
+        expression = access;
+        token++;
+        continue;
+      }
+      if (tokens.kinds[token] === SyntaxKind.OpenParenToken) {
+        const call = appendNode(ast, SyntaxKind.CallExpression, -1, ast.starts[expression], 0);
+        attachChild(ast, call, expression);
+        token++;
+        while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
+          attachChild(ast, call, parseBinary(1));
+          if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
+          else break;
+        }
+        if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
+          throw new SyntaxError(`expected ')' at byte ${tokens.starts[token]}`);
+        const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
+        setNodeLength(ast, call, end - ast.starts[call]);
+        expression = call;
+        token++;
+        continue;
+      }
+      if ((tokens.kinds[token] === SyntaxKind.PlusPlusToken || tokens.kinds[token] === SyntaxKind.MinusMinusToken)) {
+        const operator = token++;
+        const end = tokens.starts[operator] + tokenLength(tokens, tokenLengths, operator);
+        const update = appendNode(ast, SyntaxKind.PostfixUnaryExpression, -1, ast.starts[expression], end - ast.starts[expression]);
+        attachChild(ast, update, expression);
+        expression = update;
+        continue;
+      }
+      if (tokens.kinds[token] === SyntaxKind.ExclamationToken) {
+        const operator = token++;
+        const end = tokens.starts[operator] + tokenLength(tokens, tokenLengths, operator);
+        const nonNull = appendNode(ast, SyntaxKind.NonNullExpression, -1, ast.starts[expression], end - ast.starts[expression]);
+        attachChild(ast, nonNull, expression);
+        expression = nonNull;
+        continue;
+      }
+      return expression;
+    }
   };
 
   const parseAtom = (): number => {
@@ -269,84 +346,7 @@ export function parse(source: Bytes): AstTable {
       node = appendNode(ast, nodeKind, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
     }
     token++;
-    let expression = node;
-    while (true) {
-      if (tokens.kinds[token] === SyntaxKind.QuestionDotToken) {
-        token++;
-        if (!isIdentifierName(tokens.kinds[token]))
-          throw new SyntaxError(`expected property name after '?.' at byte ${tokens.starts[token]}`);
-        const property = appendNode(ast, SyntaxKind.Identifier, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
-        const start = ast.starts[expression];
-        const end = ast.starts[property] + nodeLength(ast, property);
-        const access = appendNode(ast, SyntaxKind.PropertyAccessExpression, -1, start, end - start);
-        attachChild(ast, access, expression);
-        attachChild(ast, access, property);
-        expression = access;
-        token++;
-        continue;
-      }
-      if (tokens.kinds[token] === SyntaxKind.DotToken) {
-        token++;
-        if (!isIdentifierName(tokens.kinds[token]))
-          throw new SyntaxError(`expected property name at byte ${tokens.starts[token]}`);
-        const property = appendNode(ast, SyntaxKind.Identifier, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
-        const start = ast.starts[expression];
-        const end = ast.starts[property] + nodeLength(ast, property);
-        const access = appendNode(ast, SyntaxKind.PropertyAccessExpression, -1, start, end - start);
-        attachChild(ast, access, expression);
-        attachChild(ast, access, property);
-        expression = access;
-        token++;
-        continue;
-      }
-      if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
-        token++;
-        const index = parseBinary(1);
-        if (tokens.kinds[token] !== SyntaxKind.CloseBracketToken)
-          throw new SyntaxError(`expected ']' at byte ${tokens.starts[token]}`);
-        const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
-        const access = appendNode(ast, SyntaxKind.ElementAccessExpression, -1, ast.starts[expression], end - ast.starts[expression]);
-        attachChild(ast, access, expression);
-        attachChild(ast, access, index);
-        expression = access;
-        token++;
-        continue;
-      }
-      if (tokens.kinds[token] === SyntaxKind.OpenParenToken) {
-        const call = appendNode(ast, SyntaxKind.CallExpression, -1, ast.starts[expression], 0);
-        attachChild(ast, call, expression);
-        token++;
-        while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
-          attachChild(ast, call, parseBinary(1));
-          if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
-          else break;
-        }
-        if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
-          throw new SyntaxError(`expected ')' at byte ${tokens.starts[token]}`);
-        const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
-        setNodeLength(ast, call, end - ast.starts[call]);
-        expression = call;
-        token++;
-        continue;
-      }
-      if ((tokens.kinds[token] === SyntaxKind.PlusPlusToken || tokens.kinds[token] === SyntaxKind.MinusMinusToken)) {
-        const operator = token++;
-        const end = tokens.starts[operator] + tokenLength(tokens, tokenLengths, operator);
-        const update = appendNode(ast, SyntaxKind.PostfixUnaryExpression, -1, ast.starts[expression], end - ast.starts[expression]);
-        attachChild(ast, update, expression);
-        expression = update;
-        continue;
-      }
-      if (tokens.kinds[token] === SyntaxKind.ExclamationToken) {
-        const operator = token++;
-        const end = tokens.starts[operator] + tokenLength(tokens, tokenLengths, operator);
-        const nonNull = appendNode(ast, SyntaxKind.NonNullExpression, -1, ast.starts[expression], end - ast.starts[expression]);
-        attachChild(ast, nonNull, expression);
-        expression = nonNull;
-        continue;
-      }
-      return expression;
-    }
+    return parseSuffix(node);
   };
 
   const parseBinary = (minimum: number): number => {
