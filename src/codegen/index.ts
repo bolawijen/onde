@@ -109,16 +109,14 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       let spec = "";
       let namedBindings = false;
       const names: string[] = [];
+      let hasNamespace = false;
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         const kind = source.kinds[child];
         const text = readUtf8(source.source, source.starts[child], nodeLength(source, child));
         if (kind === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
         else if (kind === SyntaxKind.ImportSpecifier) {
           if (text.startsWith("*")) {
-            if (!ctx.modules.some((module) => module.specifier === spec)) {
-              ctx.warnings.push(`linked namespace imports currently require a registered plugin module at byte ${source.starts[node]}`);
-              return false;
-            }
+            hasNamespace = true;
             continue;
           }
           // The linker validates the exported name, while codegen's native
@@ -126,6 +124,10 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           const alias = text.indexOf(" as ");
           names.push((alias < 0 ? text : text.slice(0, alias)).trim());
         }
+      }
+      if (hasNamespace && !ctx.modules.some((module) => module.specifier === spec)) {
+        ctx.warnings.push(`linked namespace imports currently require a registered plugin module at byte ${source.starts[node]}`);
+        return false;
       }
       if (names.length === 0) continue;
       const declarationText = readUtf8(source.source, source.starts[node], nodeLength(source, node));
