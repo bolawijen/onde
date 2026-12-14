@@ -684,6 +684,10 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
       }
       const mod = (pa.expression as ts.Identifier).text;
       const method = pa.name.text;
+      const namespaceId = readIntern(mod, ctx);
+      const namespace = namespaceId === -1 ? undefined : ctx.namespaceImports[namespaceId];
+      const linkedFunction = namespace?.[method];
+      if (linkedFunction !== undefined) return evalUserCall(callExpr, linkedFunction, ctx, expr);
       const member = resolveMember(mod, method, ctx);
       if (!member) {
         warnUnsupported(callee, `API ${mod}.${method}() is not implemented or its plugin is disabled`, ctx);
