@@ -25,10 +25,11 @@ export type AstTable = {
   nextSiblings: Int32Array;
   starts: Uint32Array;
   flags: Uint8Array;
+  tails: Int32Array;
+  owners: Int32Array;
+  ends: Uint32Array;
+  building: boolean;
 }
-
-type Builder = { tails: Int32Array; owners: Int32Array; ends: Uint32Array };
-const builders = new WeakMap<AstTable, Builder>();
 
 function grow<T extends Uint8Array | Uint16Array | Int32Array | Uint32Array>(column: T, capacity: number): T {
   if (column.length >= capacity) return column;
@@ -45,10 +46,9 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.nextSiblings = grow(table.nextSiblings, capacity);
   table.starts = grow(table.starts, capacity);
   table.flags = grow(table.flags, capacity);
-  const builder = builders.get(table)!;
-  builder.tails = grow(builder.tails, capacity);
-  builder.owners = grow(builder.owners, capacity);
-  builder.ends = grow(builder.ends, capacity);
+  table.tails = grow(table.tails, capacity);
+  table.owners = grow(table.owners, capacity);
+  table.ends = grow(table.ends, capacity);
 }
 
 export function createAstTable(source: Bytes): AstTable {
@@ -60,12 +60,11 @@ export function createAstTable(source: Bytes): AstTable {
     nextSiblings: new Int32Array(16).fill(-1),
     starts: new Uint32Array(16),
     flags: new Uint8Array(16),
-  };
-  builders.set(table, {
     tails: new Int32Array(16).fill(-1),
     owners: new Int32Array(16).fill(-1),
     ends: new Uint32Array(16),
-  });
+    building: true,
+  };
   return table;
 }
 
@@ -81,15 +80,14 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.nextSiblings[id] = -1;
   table.starts[id] = start;
   table.flags[id] = 0;
-  builders.get(table)!.ends[id] = start + length;
+  table.ends[id] = start + length;
   if (parent >= 0) attachChild(table, parent, id);
   return id;
 }
 
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
-  const builder = builders.get(table);
-  if (builder) return builder.ends[node];
+  if (table.building) return table.ends[node];
 
   const kind = table.kinds[node];
   const start = table.starts[node];
@@ -206,9 +204,8 @@ export function nodeLength(table: AstTable, node: number): number {
 }
 
 export function setNodeLength(table: AstTable, node: number, length: number): void {
-  const builder = builders.get(table);
-  if (!builder) throw new Error("cannot modify a finalized AST");
-  builder.ends[node] = table.starts[node] + length;
+  if (!table.building) throw new Error("cannot modify a finalized AST");
+  table.ends[node] = table.starts[node] + length;
 }
 
 /** Derive operator text from the gap between the syntax node's operands. */
@@ -347,19 +344,17 @@ function lexicalLength(source: Bytes, start: number, kind: number): number {
 }
 
 export function attachChild(table: AstTable, parent: number, child: number): void {
-  const builder = builders.get(table);
-  if (!builder) throw new Error("cannot modify a finalized AST");
-  if (builder.owners[child] === parent) return;
-  builder.owners[child] = parent;
-  const last = builder.tails[parent];
+  if (!table.building) throw new Error("cannot modify a finalized AST");
+  if (table.owners[child] === parent) return;
+  table.owners[child] = parent;
+  const last = table.tails[parent];
   if (last === -1) table.firstChildren[parent] = child;
   else table.nextSiblings[last] = child;
-  builder.tails[parent] = child;
+  table.tails[parent] = child;
 }
 
 export function lastChild(table: AstTable, parent: number): number {
-  const builder = builders.get(table);
-  if (builder) return builder.tails[parent];
+  if (table.building) return table.tails[parent];
   let child = table.firstChildren[parent];
   if (child === -1) return -1;
   while (table.nextSiblings[child] !== -1) child = table.nextSiblings[child];
@@ -373,6 +368,10 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.firstChildren = table.firstChildren.slice(0, table.nodeCount);
   table.nextSiblings = table.nextSiblings.slice(0, table.nodeCount);
   table.starts = table.starts.slice(0, table.nodeCount);
-  builders.delete(table);
+  table.flags = table.flags.slice(0, table.nodeCount);
+  table.tails = table.tails.slice(0, table.nodeCount);
+  table.owners = table.owners.slice(0, table.nodeCount);
+  table.ends = table.ends.slice(0, table.nodeCount);
+  table.building = false;
   return table;
 }
