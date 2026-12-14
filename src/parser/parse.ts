@@ -211,6 +211,29 @@ export function parse(source: Bytes): AstTable {
         expression = nonNull;
         continue;
       }
+      if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
+        token++;
+        let angle = 0, square = 0, brace = 0, paren = 0;
+        while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
+          const kind = tokens.kinds[token];
+          if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
+              [SyntaxKind.CommaToken, SyntaxKind.CloseParenToken, SyntaxKind.CloseBracketToken,
+               SyntaxKind.CloseBraceToken, SyntaxKind.SemicolonToken, SyntaxKind.EqualsToken,
+               SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken,
+               SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AmpersandAmpersandToken,
+               SyntaxKind.BarBarToken, SyntaxKind.QuestionQuestionToken].includes(kind)) break;
+          if (kind === SyntaxKind.LessThanToken) angle++;
+          else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+          else if (kind === SyntaxKind.OpenBracketToken) square++;
+          else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
+          else if (kind === SyntaxKind.OpenBraceToken) brace++;
+          else if (kind === SyntaxKind.CloseBraceToken && brace > 0) brace--;
+          else if (kind === SyntaxKind.OpenParenToken) paren++;
+          else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
+          token++;
+        }
+        continue;
+      }
       return expression;
     }
   };
