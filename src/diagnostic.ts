@@ -7,10 +7,16 @@ import { AstTable, nodeLength } from "./parser/ast";
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
   if (node.source) {
     // tambahin versi soa
-  } else if (typeof node.getSourceFile === "function" && typeof node.getStart === "function") {
-    const source = node.getSourceFile();
-    const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source, false));
-    const warning = `${source.fileName}:${line + 1}:${character + 1}: warning: ${message} (${syntaxKindName(node.kind)})`;
+  } else if (typeof node.getSourceFile === "function") {
+    if (typeof node.getStart === "function") {
+      const source = node.getSourceFile();
+      const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source, false));
+      const warning = `${source.fileName}:${line + 1}:${character + 1}: warning: ${message} (${syntaxKindName(node.kind)})`;
+      if (!ctx.warnings.includes(warning)) ctx.warnings.push(warning);
+      return;
+    }
+    const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
+    const warning = `warning: ${message} (${kind})`;
     if (!ctx.warnings.includes(warning)) ctx.warnings.push(warning);
   } else {
     const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
