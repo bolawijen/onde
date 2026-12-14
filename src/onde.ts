@@ -92,6 +92,7 @@ try {
   if (process.env.NODE_ENV !== "test")
     for (const warning of context.warnings) console.warn(warning);
   const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof Error && error.stack) console.error(error.stack);
   console.error(`Compile error: ${message}`);
 
   if (process.env.NODE_ENV !== 'test')
