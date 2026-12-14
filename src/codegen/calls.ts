@@ -25,7 +25,8 @@ import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
-import { AstTable, nodeLength, operatorText } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
+import { nodeLength, operatorText } from "../parser/ast";
 import { readUtf8 } from "../name";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
