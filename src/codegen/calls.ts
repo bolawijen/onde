@@ -15,7 +15,8 @@ import {
   storeElem, storeElemImm, storeElemIndexed, subImm, subReg, patchJump,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
-import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
+import type { BinOp, CmpOp } from "./ops";
+import { BIN_DIV, BIN_MOD, CMP_EQ, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, allocObject, allocTypedArray, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned,
@@ -423,7 +424,7 @@ export function bunArg(dest: number, index: number, ctx: CompilerContext): void 
   const argc = dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11;
   load(argc, 4, frameSize, ctx);
   cmp({ reg: argc }, { imm: index }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  const missing = jccFalse(cmpJccFalse(CMP_GE), ctx);
   load(dest, 4, frameSize + index * 8, ctx);
   const done = jmp(ctx);
   patchJump(missing, ctx.instructs.length, ctx);
@@ -466,7 +467,7 @@ function containsCall(node: ts.Node): boolean {
 export function containsDivMod(node: ts.Node): boolean {
   if (node.kind === SyntaxKind.BinaryExpression) {
     const op = binOpOf((node).operatorToken.kind);
-    if (op === BinOp.Div || op === BinOp.Mod) return true;
+    if (op === BIN_DIV || op === BIN_MOD) return true;
   }
   const children = node.getChildren();
   for (let i = 0; i < children.length; i++)
@@ -562,7 +563,7 @@ function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
       const expected = i === length ? 0 : ctx.internPool.getUint8(start + i);
       loadByte(CALL_R_R11, CALL_R_R10, i, ctx);
       cmp({ reg: CALL_R_R11 }, { imm: expected }, ctx);
-      missJumps.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+      missJumps.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
     }
     movImm(CALL_CALL_R_RAX, 1, ctx);
     foundJumps.push(jmp(ctx));
