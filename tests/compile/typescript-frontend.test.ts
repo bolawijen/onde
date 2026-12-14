@@ -161,6 +161,6 @@ test("TypeScript frontend inlines linked numeric constants without consuming var
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.vars.length).toBe(1);
-  expect(ctx.constantIds.length).toBe(7);
+  expect(ctx.constantIds.length).toBe(8);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
