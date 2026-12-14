@@ -52,7 +52,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
     throw new RangeError(`argument index out of range: list=${list}, index=${index}`);
   if (![ARG_NUMBER, ARG_STRING, ARG_REGISTER, ARG_LIST, ARG_CSTRING_REGISTER, ARG_BYTE_BUFFER, ARG_ARGV_INDEX, ARG_FLOAT_REGISTER].includes(kind))
     throw new RangeError(`invalid argument kind: ${kind}`);
-  if (kind === ARG_NUMBER ? typeof value !== "number" : !Number.isSafeInteger(value))
+  if ((kind === ARG_NUMBER && typeof value !== "number") || (kind !== ARG_NUMBER && !Number.isSafeInteger(value)))
     throw new RangeError(`argument payload has an invalid numeric value: ${value}`);
   if (kind !== ARG_NUMBER && (value < 0 || value > 0xffffffff))
     throw new RangeError(`argument payload out of range: ${value}`);
