@@ -182,8 +182,10 @@ export function parse(source: Bytes): AstTable {
         token++;
         while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
           attachChild(ast, call, parseBinary(1));
-          if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
-          else break;
+          if (tokens.kinds[token] === SyntaxKind.CommaToken) {
+            token++;
+            if (tokens.kinds[token] === SyntaxKind.CloseParenToken) break;
+          } else break;
         }
         if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
           throw new SyntaxError(`expected ')' at byte ${tokens.starts[token]}`);
