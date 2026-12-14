@@ -44,7 +44,9 @@ function binaryPrecedence(tokens: TokenTable, token: number): number {
 // First native grammar slice: `const|let|var name = literalOrName;`.
 // AST storage is SoA; source values remain spans into the original Bytes.
 export function parse(source: Bytes): AstTable {
-  const { tokens, tokenLengths } = lex(source);
+  const lexical = lex(source);
+  const tokens = lexical.tokens;
+  const tokenLengths = lexical.tokenLengths;
   const ast = createAstTable(source);
   const root = appendNode(ast, SyntaxKind.SourceFile, -1, 0, source.length);
   let token = 0;
