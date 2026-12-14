@@ -5,7 +5,7 @@ import { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { SyntaxKind } from "../parser/syntax";
-import { AstFlags, AstTable, nodeLength } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AstTable, nodeLength } from "../parser/ast";
 
 export type LinkedSource = {
   specifier: string;
@@ -142,8 +142,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         // let/var are rejected: variables live in r12-r15 and every function
         // restores the caller's registers on return, so writes would be lost.
         const flags = dependency.ast.flags[node];
-        const isConst = (flags & AstFlags.Const) !== 0;
-        if ((flags & (AstFlags.Let | AstFlags.Var)) !== 0) {
+        const isConst = (flags & AST_FLAG_CONST) !== 0;
+        if ((flags & (AST_FLAG_LET | AST_FLAG_VAR)) !== 0) {
           ctx.warnings.push(`linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
           return ctx;
         }
@@ -218,7 +218,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         continue;
       }
       if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
-      if ((source.flags[node] & AstFlags.Exported) === 0) continue;
+      if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
       const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
       const name = declaration === -1 ? -1 : source.firstChildren[declaration];
       if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
