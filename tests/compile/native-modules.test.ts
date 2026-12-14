@@ -48,6 +48,29 @@ test("native linker resolves function calls across transitive modules in either 
   expect(ctx.callFuncs).toEqual([0, 1, 1]);
 });
 
+test("native linked dependency resolves a named plugin import", () => {
+  const ctx = createContext();
+  ctx.modules = [{
+    specifier: "probe",
+    loader: "object",
+    members: {
+      ping: (_args, state) => { state.instructs.push(0x90); },
+    },
+  }];
+
+  generateModules(
+    parse('import { run } from "./runner"; run();'),
+    [{
+      specifier: "./runner",
+      ast: parse('import { ping } from "probe"; export function run() { ping(); }'),
+    }],
+    ctx,
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
+});
+
 test("native linker reports an unresolved local module import", () => {
   const ctx = link('import { double } from "./missing"; let result = double(2);', []);
 
