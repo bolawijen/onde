@@ -28,7 +28,7 @@ import { objectAccess, objectAssignments, initializeObject, allocateObject, stor
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { materializeObjectLiteral } from "./object-literal";
 import { stringChar } from "./string";
-import { AST_FLAG_CONST } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
@@ -883,7 +883,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     }
     const nameId = writeIntern(name, ctx);
     const kind = table.kinds[initializer];
-    if ((table.flags[index] & AST_FLAG_CONST) !== 0 && kind === SyntaxKind.NumericLiteral) {
+    if ((table.flags[index] & AST_FLAG_CONST) !== 0 && (table.flags[index] & AST_FLAG_EXPORTED) === 0 && kind === SyntaxKind.NumericLiteral) {
       const value = Number(astText(table, initializer));
       const constantIndex = ctx.constantIds.indexOf(nameId);
       if (constantIndex === -1) {
