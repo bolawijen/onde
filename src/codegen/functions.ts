@@ -76,9 +76,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
   if (table.source) {
     for (let si = table.firstChildren[0]; si !== -1; si = table.nextSiblings[si]) {
       if (table.kinds[si] !== SyntaxKind.FunctionDeclaration) continue;
-      let body = table.firstChildren[si];
-      while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
-      if (body === -1) continue;
+      let bodyNode = table.firstChildren[si];
+      while (bodyNode !== -1 && table.kinds[bodyNode] !== SyntaxKind.Block) bodyNode = table.nextSiblings[bodyNode];
+      if (bodyNode === -1) continue;
       const nameNode = table.firstChildren[si];
       if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier) continue;
       const params: number[] = [];
