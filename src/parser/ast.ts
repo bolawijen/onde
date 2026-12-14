@@ -181,9 +181,7 @@ export function nodeEnd(table: AstTable, node: number): number {
   if (kind === SyntaxKind.ImportSpecifier) return importSpecifierEnd(table, start);
 
   let end = start;
-  let hasChildren = false;
   for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
-    hasChildren = true;
     end = Math.max(end, nodeEnd(table, child));
   }
 
@@ -191,7 +189,7 @@ export function nodeEnd(table: AstTable, node: number): number {
     kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression ? 0x5b :
     kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.Block ? 0x7b : 0;
   const close = open === 0x28 ? 0x29 : open === 0x5b ? 0x5d : open === 0x7b ? 0x7d : 0;
-  if (!hasChildren && !open) return start + lexicalLength(table.source, start, kind);
+  if (table.firstChildren[node] === -1 && !open) return start + lexicalLength(table.source, start, kind);
   if (open) {
     let opening: number;
     if (kind === SyntaxKind.ElementAccessExpression) {
