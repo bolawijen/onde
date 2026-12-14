@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { readNameId } from "../name";
 import { loadElem, movReg, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
