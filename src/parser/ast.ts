@@ -279,6 +279,12 @@ export function operatorText(table: AstTable, node: number): string {
   return tokenBetween(table.source, from, to);
 }
 
+function tokenText(source: Bytes, start: number, end: number): string {
+  let text = "";
+  for (let i = start; i < end; i++) text += String.fromCharCode(source.getUint8(i));
+  return text;
+}
+
 function tokenBetween(source: Bytes, from: number, to: number): string {
   let at = from;
   while (at < to) {
@@ -305,9 +311,7 @@ function tokenBetween(source: Bytes, from: number, to: number): string {
   } else {
     while (at < to && isOperatorByte(source.getUint8(at))) at++;
   }
-  let text = "";
-  for (let i = start; i < at; i++) text += String.fromCharCode(source.getUint8(i));
-  return text;
+  return tokenText(source, start, at);
 }
 
 function isWordByte(byte: number): boolean {
