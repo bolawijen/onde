@@ -123,7 +123,7 @@ function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
   return false;
 }
 
-function nativeConstantNumber(table: AstTable, index: number): number | undefined {
+function nativeConstantNumber(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral)
     return Number(astText(table, index).replace(/_/g, ""));
@@ -138,10 +138,10 @@ function nativeConstantNumber(table: AstTable, index: number): number | undefine
     return constant;
   }
   if (kind === SyntaxKind.ParenthesizedExpression)
-    return nativeConstantNumber(table, table.firstChildren[index]);
+    return nativeConstantNumber(table, table.firstChildren[index], ctx);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operator = operatorText(table, index);
-    const value = nativeConstantNumber(table, table.firstChildren[index]);
+    const value = nativeConstantNumber(table, table.firstChildren[index], ctx);
     if (value === undefined) return undefined;
     if (operator === "+") return value;
     if (operator === "-") return -value;
@@ -150,8 +150,8 @@ function nativeConstantNumber(table: AstTable, index: number): number | undefine
   if (kind === SyntaxKind.BinaryExpression) {
     const left = table.firstChildren[index];
     const right = table.nextSiblings[left];
-    const leftValue = nativeConstantNumber(table, left);
-    const rightValue = nativeConstantNumber(table, right);
+    const leftValue = nativeConstantNumber(table, left, ctx);
+    const rightValue = nativeConstantNumber(table, right, ctx);
     if (leftValue === undefined || rightValue === undefined) return undefined;
     const operator = operatorText(table, index);
     if (operator === "+") return leftValue + rightValue;
@@ -173,7 +173,7 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
 }
 
 function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const constant = nativeConstantNumber(table, index);
+  const constant = nativeConstantNumber(table, index, ctx);
   if (constant !== undefined) return Number.isSafeInteger(constant);
   const kind = table.kinds[index];
   if (kind === SyntaxKind.Identifier) {
@@ -213,7 +213,7 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
       astText(table, receiver) !== "Number" || astText(table, property) !== "isSafeInteger") return false;
 
   const argument = table.nextSiblings[callee];
-  const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument);
+  const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument, ctx);
   if (value !== undefined) {
     movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
     return true;
