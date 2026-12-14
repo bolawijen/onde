@@ -299,7 +299,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       }
       for (const binding of info.bindings) {
         if (!exports.has(binding.imported)) {
-          ctx.warnings.push(`linked module "${info.spec}" does not export function "${binding.imported}"`);
+          const importer = sourceIdFor(source) ?? "<entry>";
+          ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export function "${binding.imported}"`);
           return false;
         }
       }
