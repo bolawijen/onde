@@ -791,6 +791,67 @@ export function parse(source: Bytes): AstTable {
     return block;
   };
 
+  const parseTypeAlias = (parent: number): void => {
+    const start = tokens.starts[token++];
+    const declaration = appendNode(ast, SyntaxKind.TypeAliasDeclaration, parent, start, 0);
+    if (!isIdentifierName(tokens.kinds[token]))
+      throw new SyntaxError(`expected type alias name at byte ${tokens.starts[token]}`);
+    appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+    token++;
+
+    // Generic parameters and the right-hand type are syntax-only for this
+    // compiler phase. Consume their balanced delimiters without reparsing raw
+    // source or confusing object-type braces with statement boundaries.
+    let angle = 0, square = 0, brace = 0, paren = 0;
+    if (tokens.kinds[token] === SyntaxKind.LessThanToken) {
+      do {
+        const kind = tokens.kinds[token];
+        if (kind === SyntaxKind.LessThanToken) angle++;
+        else if (kind === SyntaxKind.GreaterThanToken) angle--;
+        else if (kind === SyntaxKind.EndOfFileToken)
+          throw new SyntaxError(`expected '>' in type alias at byte ${tokens.starts[token]}`);
+        token++;
+      } while (angle > 0);
+    }
+    if (tokens.kinds[token] !== SyntaxKind.EqualsToken)
+      throw new SyntaxError(`expected '=' in type alias at byte ${tokens.starts[token]}`);
+    token++;
+    const typeStart = token;
+    while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
+      const kind = tokens.kinds[token];
+      if (angle === 0 && square === 0 && brace === 0 && paren === 0) {
+        if (kind === SyntaxKind.SemicolonToken) break;
+        if (token > typeStart && hasLineBreak(source,
+          tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1),
+          tokens.starts[token])) break;
+      }
+      if (kind === SyntaxKind.LessThanToken) angle++;
+      else if (kind === SyntaxKind.GreaterThanToken) {
+        if (angle === 0) throw new SyntaxError(`unexpected '>' in type alias at byte ${tokens.starts[token]}`);
+        angle--;
+      } else if (kind === SyntaxKind.OpenBracketToken) square++;
+      else if (kind === SyntaxKind.CloseBracketToken) {
+        if (square === 0) throw new SyntaxError(`unexpected ']' in type alias at byte ${tokens.starts[token]}`);
+        square--;
+      } else if (kind === SyntaxKind.OpenBraceToken) brace++;
+      else if (kind === SyntaxKind.CloseBraceToken) {
+        if (brace === 0) break;
+        brace--;
+      } else if (kind === SyntaxKind.OpenParenToken) paren++;
+      else if (kind === SyntaxKind.CloseParenToken) {
+        if (paren === 0) throw new SyntaxError(`unexpected ')' in type alias at byte ${tokens.starts[token]}`);
+        paren--;
+      }
+      token++;
+    }
+    if (token === typeStart || angle !== 0 || square !== 0 || brace !== 0 || paren !== 0)
+      throw new SyntaxError(`incomplete type alias at byte ${tokens.starts[token]}`);
+    if (tokens.kinds[token] === SyntaxKind.SemicolonToken) token++;
+    const endToken = token - 1;
+    setNodeLength(ast, declaration,
+      tokens.starts[endToken] + tokenLength(tokens, tokenLengths, endToken) - start);
+  };
+
   const parseStatement = (parent: number): void => {
     const statementStart = tokens.starts[token];
     if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
@@ -859,7 +920,7 @@ export function parse(source: Bytes): AstTable {
       parseStatement(parent);
       return;
     }
-    if (tokens.kinds[token] === SyntaxKind.FunctionKeyword) {
+    if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {\n      parseTypeAlias(parent);\n      return;\n    }\n    if (tokens.kinds[token] === SyntaxKind.FunctionKeyword) {
       parseFunctionDeclaration(parent);
       return;
     }
