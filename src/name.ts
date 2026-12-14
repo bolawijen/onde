@@ -37,7 +37,7 @@ function decodeUtf8(bytes: Bytes, start: number, length: number): string {
   const end = start + length;
   for (let i = start; i < end;) {
     const a = bytes.getUint8(i++);
-    let cp: number;
+    let cp = 0;
     if (a < 0x80) cp = a;
     else if (a < 0xe0 && i < end) cp = ((a & 0x1f) << 6) | (bytes.getUint8(i++) & 0x3f);
     else if (a < 0xf0 && i + 1 < end) cp = ((a & 0x0f) << 12) | ((bytes.getUint8(i++) & 0x3f) << 6) | (bytes.getUint8(i++) & 0x3f);
