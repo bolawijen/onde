@@ -35,9 +35,9 @@ try {
       entryId,
       parsed,
       codegen.moduleImports,
-      async (importerId, specifier) =>
+      (importerId, specifier) =>
         codegen.resolveModulePath(importerId, specifier, existsSync),
-      async (sourceId) => Bun.file(sourceId).text(),
+      (sourceId) => Bun.file(sourceId).text(),
       (_sourceId, source) =>
         parseCompilerSource(path.basename(_sourceId), source, true),
     );
