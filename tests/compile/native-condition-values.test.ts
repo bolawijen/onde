@@ -49,3 +49,10 @@ test("if conditions lower nested logical expressions", () => {
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("if conditions lower safe-integer checks over object length properties", () => {
+  const ctx = compile("const values = { length: 3 }; if (!Number.isSafeInteger(values.length) || values.length > 4) { let result = 1; }");
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
