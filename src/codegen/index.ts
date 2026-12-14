@@ -249,7 +249,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const raw = readUtf8(source.source, source.starts[child], nodeLength(source, child));
         if (source.kinds[child] === SyntaxKind.StringLiteral) spec = raw.slice(1, -1);
         else if (source.kinds[child] === SyntaxKind.ImportSpecifier && raw.startsWith("*")) {
-          const alias = raw.match(/^\\*\\s+as\\s+(.+)$/);
+          const alias = raw.match(/^\*\s+as\s+(.+)$/);
           if (alias) namespace = alias[1].trim();
         }
       }
