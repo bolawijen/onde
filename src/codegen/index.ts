@@ -136,6 +136,43 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
 
   collectFunctions(entry, ctx);
   for (const dependency of dependencies) collectFunctions(dependency.ast, ctx, true);
+
+  // Give each local import binding an entry in the function table. This keeps
+  // call-site lookup name-based while allowing an imported function to have a
+  // different local name (for example, { original as alias }).
+  const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
+  for (const source of sources) {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
+      let spec = "";
+      const imports: { imported: string; local: string }[] = [];
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        const raw = readUtf8(source.source, source.starts[child], nodeLength(source, child));
+        if (source.kinds[child] === SyntaxKind.StringLiteral) spec = raw.slice(1, -1);
+        else if (source.kinds[child] === SyntaxKind.ImportSpecifier) {
+          const alias = raw.indexOf(" as ");
+          const imported = (alias < 0 ? raw : raw.slice(0, alias)).trim();
+          const local = (alias < 0 ? raw : raw.slice(alias + 4)).trim();
+          imports.push({ imported, local });
+        }
+      }
+      const dependency = dependencies.find((item) => item.specifier === spec);
+      if (!dependency) continue;
+      for (const binding of imports) {
+        const importedId = readIntern(binding.imported, ctx);
+        const target = ctx.funcNames.indexOf(importedId);
+        if (target === -1) continue;
+        const localId = writeIntern(binding.local, ctx);
+        if (localId === importedId || ctx.funcNames.includes(localId)) continue;
+        ctx.funcNames.push(localId);
+        ctx.funcParams.push(ctx.funcParams[target]);
+        ctx.funcStmts.push(ctx.funcStmts[target]);
+        ctx.funcSources.push(ctx.funcSources[target]);
+        ctx.funcOffsets.push(-1);
+      }
+    }
+  }
+
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames.indexOf(ctx.funcNames[i]) !== i) {
       ctx.warnings.push("linked modules contain duplicate function names");
