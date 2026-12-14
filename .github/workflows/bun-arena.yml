@@ -1,4 +1,4 @@
-name: Bun Arena
+name: Onde Arena
 
 on:
   workflow_dispatch:
@@ -17,6 +17,9 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
 
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+
       - name: Install dependencies
         run: bun install
 
@@ -28,5 +31,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes hyperfine
 
-      - name: Run Bun Arena
+      - name: Run Arena benchmarks
         run: bun run arena
