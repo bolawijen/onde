@@ -30,7 +30,7 @@ function parserKind(kind: number): number {
   return kinds[name] ?? kind;
 }
 
-function normalizedChildren(node: ts.Node): NormalizedChild[] {
+function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   const kind = node.kind;
   if (kind === ts.SyntaxKind.SourceFile)
     return [...(node as ts.SourceFile).statements];
@@ -53,13 +53,13 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
     const result: NormalizedChild[] = [];
     const clause = declaration.importClause;
     if (clause && !clause.isTypeOnly) {
-      if (clause.name) result.push(synthetic(SyntaxKind.ImportSpecifier, clause.name, [clause.name]));
+      if (clause.name) result.push(synthetic(SyntaxKind.ImportSpecifier, clause.name, text, [clause.name]));
       if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
-        result.push(synthetic(SyntaxKind.NamespaceImport, clause.namedBindings, [clause.namedBindings.name]));
+        result.push(synthetic(SyntaxKind.NamespaceImport, clause.namedBindings, text, [clause.namedBindings.name]));
       } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
         for (const element of clause.namedBindings.elements) {
           const imported = element.propertyName ?? element.name;
-          result.push(synthetic(SyntaxKind.ImportSpecifier, element, [
+          result.push(synthetic(SyntaxKind.ImportSpecifier, element, text, [
             imported,
             ...(element.propertyName ? [element.name] : []),
           ]));
@@ -76,12 +76,12 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
       const named = declaration.exportClause;
       const specifiers = named.elements.map((element) => {
         const imported = element.propertyName ?? element.name;
-        return synthetic(SyntaxKind.ExportSpecifier, element, [
+        return synthetic(SyntaxKind.ExportSpecifier, element, text, [
           imported,
           ...(element.propertyName ? [element.name] : []),
         ]);
       });
-      result.push(synthetic(SyntaxKind.NamedExports, named, specifiers));
+      result.push(synthetic(SyntaxKind.NamedExports, named, text, specifiers));
     }
     if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);
     return result;
@@ -147,13 +147,11 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
 
   const add = (node: NormalizedChild, parent: number): void => {
     const isSynthetic = "synthetic" in node && node.synthetic === true;
-    const start = isSynthetic
-      ? node.start
-      : typeof node.getStart === "function" ? node.getStart(sourceFile) : node.pos;
+    const start = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
     const end = node.end;
     const index = appendNode(table, isSynthetic ? node.kind : parserKind(node.kind), parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
-    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node);
+    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
     for (const child of children) add(child, index);
   };
 
