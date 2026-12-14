@@ -1,5 +1,5 @@
 import { CompilerContext } from "./context";
-import { CmpOp } from "./ops";
+import { CmpOp, CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "./ops";
 
 // ─── Operands ────────────────────────────────────────────────────────────
 // A resolved operand is either a 64-bit register slot (r12+) or an immediate.
@@ -8,12 +8,12 @@ export type Operand = { reg: number } | { imm: number };
 // Near conditional jump (0f 8x) taken when the comparison is *false*.
 // Keyed on the internal CmpOp, so this file stays parser-agnostic.
 export function cmpJccFalse(op: CmpOp): number {
-  if (op === CmpOp.Lt) return 0x8d; // jge
-  if (op === CmpOp.Le) return 0x8f; // jg
-  if (op === CmpOp.Gt) return 0x8e; // jle
-  if (op === CmpOp.Ge) return 0x8c; // jl
-  if (op === CmpOp.Eq) return 0x85; // jne
-  if (op === CmpOp.Ne) return 0x84; // je
+  if (op === CMP_LT) return 0x8d; // jge
+  if (op === CMP_LE) return 0x8f; // jg
+  if (op === CMP_GT) return 0x8e; // jle
+  if (op === CMP_GE) return 0x8c; // jl
+  if (op === CMP_EQ) return 0x85; // jne
+  if (op === CMP_NE) return 0x84; // je
   throw new RangeError("unknown comparison operation: " + op);
 }
 
