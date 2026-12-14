@@ -90,5 +90,5 @@ export function mmap(size: number, dest: number, ctx: CompilerContext): void {
   );
 
   if (dest === REG_R12) ctx.instructs.push(0x49, 0x89, 0xc4); // mov r12, rax
-  else movReg(dest, 0, ctx);                              // mov dest, rax
+  if (dest !== REG_R12) movReg(dest, 0, ctx);               // mov dest, rax
 }
