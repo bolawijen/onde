@@ -27,18 +27,14 @@ import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
 import type { AstTable } from "../parser/ast";
-import { nodeLength, operatorText } from "../parser/ast";
-import { readUtf8 } from "../name";
+import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 
 const CALL_CALL_R_RAX = 0;
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
-
-function astText(table: AstTable, index: number): string {
-  return readUtf8(table.source, table.starts[index], nodeLength(table, index));
-}
 
 function nativeFunctionExists(table: AstTable, name: string): boolean {
   for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
