@@ -42,3 +42,19 @@ test("TypeScript frontend table offsets are UTF-8 byte offsets", () => {
   expect(ctx.warnings).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
 });
+
+test("TypeScript frontend tables preserve plugin imports and argv output paths", async () => {
+  const { loadModules } = await import("../../src/plugin");
+  const ctx = createContext();
+  ctx.modules = loadModules();
+  const entry = typeScriptAstTable(parseTypeScriptSource(
+    "cli.ts",
+    'import { openSync } from "fs";\nconst out = Bun.argv[4];\nopenSync(out, "w");',
+  ) as import("typescript").SourceFile);
+
+  generateModules(entry, [], ctx, "cli.ts");
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
