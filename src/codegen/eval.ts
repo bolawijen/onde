@@ -243,8 +243,13 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
     const number = Number(astText(table, right).replace(/_/g, ""));
     if (Number.isSafeInteger(number)) value = { imm: number };
   } else if (table.kinds[right] === SyntaxKind.Identifier) {
-    const reg = readNameId(readIntern(astText(table, right), ctx), ctx);
-    if (reg !== undefined) value = { reg };
+    const id = readIntern(astText(table, right), ctx);
+    const constant = readNumericConstant(id, ctx);
+    if (constant !== undefined && Number.isSafeInteger(constant)) value = { imm: constant };
+    else {
+      const reg = readNameId(id, ctx);
+      if (reg !== undefined) value = { reg };
+    }
   }
 
   if (op === BIN_DIV || op === BIN_MOD) {
