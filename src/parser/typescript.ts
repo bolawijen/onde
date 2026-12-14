@@ -141,8 +141,9 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   byteOffsets[text.length] = byteOffset;
 
   const add = (node: NormalizedChild, parent: number): void => {
-    const isSynthetic = "synthetic" in node && node.synthetic === true;
-    const start = isSynthetic ? node.start : node.getStart(sourceFile);
+    const hasRangeMethods = typeof node.getStart === "function" && typeof node.getEnd === "function";
+    const isSynthetic = !hasRangeMethods || ("synthetic" in node && node.synthetic === true);
+    const start = isSynthetic ? ("start" in node ? node.start : node.pos) : node.getStart(sourceFile);
     const end = isSynthetic ? node.end : node.getEnd();
     const index = appendNode(table, isSynthetic ? node.kind : parserKind(node.kind), parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
