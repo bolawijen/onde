@@ -13,6 +13,17 @@ function link(entry: string, dependencies: { specifier: string; source: string }
   })), ctx);
 }
 
+test("function overload signatures are ignored while compiling the implementation", () => {
+  const ctx = generate(
+    parse("function format(value: string): string; function format(value: number): number; function format(value: any): any { return value; } let result = format(42);"),
+    createContext(),
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.callFuncs).toHaveLength(1);
+});
+
 test("native linker resolves a named function import from another source", () => {
   const ctx = link(
     'import { double } from "./math"; let result = double(21);',
