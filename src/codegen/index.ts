@@ -345,6 +345,23 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // call-site lookup name-based while allowing an imported function to have a
   // different local name (for example, { original as alias }).
   const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
+  const identifierCounts = new Map<string, number>();
+  for (const source of sources) {
+    for (let node = 0; node < source.kinds.length; node++) {
+      if (source.kinds[node] !== SyntaxKind.Identifier) continue;
+      const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
+      identifierCounts.set(name, (identifierCounts.get(name) ?? 0) + 1);
+    }
+  }
+  const isUnreferencedConst = (source: AstTable, node: number): boolean => {
+    if (source.kinds[node] !== SyntaxKind.VariableStatement ||
+        (source.flags[node] & AST_FLAG_CONST) === 0) return false;
+    const declaration = source.firstChildren[node];
+    const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+    if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
+    const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+    return (identifierCounts.get(text) ?? 0) <= 1;
+  };
   const materializedConstants = new Map<AstTable, Set<number>>();
   // Fold numeric constant expressions into the constant table so module
   // flags and masks do not consume persistent variable registers.
@@ -398,7 +415,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const source of sources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.VariableStatement ||
-          (source.flags[node] & AST_FLAG_CONST) === 0) continue;
+          (source.flags[node] & AST_FLAG_CONST) === 0 || isUnreferencedConst(source, node)) continue;
       const declaration = source.firstChildren[node];
       const name = declaration === -1 ? -1 : source.firstChildren[declaration];
       const initializer = name === -1 ? -1 : source.nextSiblings[name];
@@ -493,7 +510,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       const kind = source.kinds[node];
       if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ExportAssignment || kind === SyntaxKind.ClassDeclaration) continue;
       if (kind === SyntaxKind.ImportDeclaration && ignoredImports.includes(importInfo(source, node).spec)) continue;
-      if (kind === SyntaxKind.VariableStatement && materializedConstants.get(source)?.has(node)) continue;
+      if (kind === SyntaxKind.VariableStatement &&
+          (materializedConstants.get(source)?.has(node) || isUnreferencedConst(source, node))) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       visit(node, source, ctx);
     }
@@ -503,7 +521,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const dependency of dependencies) {
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node])
       if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement &&
-          !materializedConstants.get(dependency.ast)?.has(node)) visit(node, dependency.ast, ctx);
+          !materializedConstants.get(dependency.ast)?.has(node) &&
+          !isUnreferencedConst(dependency.ast, node)) visit(node, dependency.ast, ctx);
   }
   // Namespace constants share the same register-backed storage as named imports.
   for (const source of sources) {
