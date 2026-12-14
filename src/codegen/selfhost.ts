@@ -2,7 +2,7 @@
 // checked-in bootstrap compiler. A successful compiler exit is not enough:
 // every generated stage must produce a runnable executable.
 declare const Bun: {
-  spawn(command: string[], options: { stdio: string[] }): { exited: Promise<number> };
+  spawn(command: string[], options: { stdio: string[] }): { exited: Promise<number>; stdout: ReadableStream<Uint8Array> };
   nanoseconds(): number;
   file(path: string): { exists(): Promise<boolean> };
 };
@@ -12,6 +12,18 @@ async function run(label: string, command: string[]): Promise<void> {
   const proc = Bun.spawn(command, { stdio: ["inherit", "inherit", "inherit"] });
   const code = await proc.exited;
   if (code !== 0) throw new Error(`${label} failed with exit code ${code}`);
+}
+
+async function runSmoke(label: string, command: string[]): Promise<void> {
+  const proc = Bun.spawn(command, { stdio: ["inherit", "pipe", "inherit"] });
+  const [code, output] = await Promise.all([
+    proc.exited,
+    new Response(proc.stdout).text(),
+  ]);
+  if (code !== 0) throw new Error(`${label} failed with exit code ${code}`);
+  const expected = "Halo mande. Onde mande, lamak bana rendang ko!\\n";
+  if (output !== expected)
+    throw new Error(`${label} produced unexpected output: ${JSON.stringify(output)}`);
 }
 
 async function requireArtifact(path: string): Promise<void> {
@@ -33,7 +45,7 @@ async function selfhost(): Promise<void> {
   // Stage 2 must compile and run an ordinary program before it is trusted.
   await run("stage 2 compiling smoke test", [stage2, "./tests/hi.ts", "-o", stage2Smoke]);
   await requireArtifact(stage2Smoke);
-  await run("stage 2 smoke executable", [stage2Smoke]);
+  await runSmoke("stage 2 smoke executable", [stage2Smoke]);
 
   // Stage 2 must also compile the compiler again. Stage 3 must be executable
   // and retain the ability to compile and run the same smoke program.
@@ -41,7 +53,7 @@ async function selfhost(): Promise<void> {
   await requireArtifact(stage3);
   await run("stage 3 compiling smoke test", [stage3, "./tests/hi.ts", "-o", stage3Smoke]);
   await requireArtifact(stage3Smoke);
-  await run("stage 3 smoke executable", [stage3Smoke]);
+  await runSmoke("stage 3 smoke executable", [stage3Smoke]);
 }
 
 try {
