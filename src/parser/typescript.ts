@@ -1,5 +1,6 @@
 import * as ts from "../../lib/typescript.js";
-import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AstTable, appendNode, createAstTable } from "./ast";
+import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, appendNode, createAstTable } from "./ast";
+import type { AstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
