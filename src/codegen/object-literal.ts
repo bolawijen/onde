@@ -90,7 +90,7 @@ export function materializeObjectLiteral(
     entries.push({ name: readUtf8(table.source, table.starts[name], nodeLength(table, name)), value });
   }
 
-  const layout = createObjectLayout(entries.map(entry => writeIntern(entry.name, ctx)), ctx);
+  const layout = layoutOverride >= 0 ? layoutOverride : createObjectLayout(entries.map(entry => writeIntern(entry.name, ctx)), ctx);
   mmap(Math.max(8, entries.length * 8), dest, ctx);
 
   const scratch = dest === 10 ? 11 : 10;
