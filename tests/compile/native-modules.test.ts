@@ -120,7 +120,7 @@ test("native linker rejects a named import that the target does not export", () 
     { specifier: "./math", source: "function double(value) { return value * 2; }" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked module "./math" does not export function "double"']);
+  expect(ctx.warnings).toEqual(['linked module "./math" imported by "<entry>" does not export function "double"']);
   expect(ctx.instructs.length).toBe(0);
 });
 
