@@ -98,3 +98,15 @@ test("native direct property access propagates object layout through returned pa
   expect(ctx.funcReturnParamIndices[0]).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("native functions preserve parameter object layouts through local aliases", () => {
+  const ctx = compile("function identity(value) { let result = value; return result; } let point = { x: 7 }; let copy = identity(point); if (copy.x == 7) { let result = 1; }");
+  const layout = objectLayoutForName("copy", ctx);
+  const slot = objectPropertySlot(layout, "x", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnParamIndices[0]).toBe(0);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[slot]).toBe(7);
+});
