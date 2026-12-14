@@ -134,92 +134,108 @@ type NativeEval = (dest: number, table: AstTable, index: number, ctx: CompilerCo
 export function materializeObjectLiteral(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evalValue: NativeEval, layoutOverride = -1,
 ): number | undefined {
-  if (table.kinds[index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
+  return materializeObjectLiteralState({ dest, table, index, ctx, evalValue, layoutOverride });
+}
 
-  const entries: { name: string; value: number }[] = [];
-  for (let property = table.firstChildren[index]; property !== -1; property = table.nextSiblings[property]) {
-    if (table.kinds[property] !== SyntaxKind.PropertyAssignment) return undefined;
-    const name = table.firstChildren[property];
-    const value = name === -1 ? -1 : table.nextSiblings[name];
-    if (name === -1 || value === -1 || table.kinds[name] !== SyntaxKind.Identifier) return undefined;
-    entries.push({ name: readUtf8(table.source, table.starts[name], nodeLength(table, name)), value });
+function materializeObjectLiteralState(args: any): number | undefined {
+  const state: any = { entries: [] };
+  if (args.table.kinds[args.index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
+
+  for (state.property = args.table.firstChildren[args.index]; state.property !== -1;
+       state.property = args.table.nextSiblings[state.property]) {
+    if (args.table.kinds[state.property] !== SyntaxKind.PropertyAssignment) return undefined;
+    state.name = args.table.firstChildren[state.property];
+    state.value = state.name === -1 ? -1 : args.table.nextSiblings[state.name];
+    if (state.name === -1 || state.value === -1 ||
+        args.table.kinds[state.name] !== SyntaxKind.Identifier) return undefined;
+    state.entries.push({
+      name: readUtf8(args.table.source, args.table.starts[state.name], nodeLength(args.table, state.name)),
+      value: state.value,
+    });
   }
 
-  const layout = layoutOverride >= 0 ? layoutOverride : createObjectLayout(entries.map(entry => writeIntern(entry.name, ctx)), ctx);
-  mmap(Math.max(8, entries.length * 8), dest, ctx);
+  if (args.layoutOverride >= 0) state.layout = args.layoutOverride;
+  else {
+    state.names = [];
+    for (state.i = 0; state.i < state.entries.length; state.i++)
+      state.names.push(writeIntern(state.entries[state.i].name, args.ctx));
+    state.layout = createObjectLayout(state.names, args.ctx);
+  }
+  mmap(Math.max(8, state.entries.length * 8), args.dest, args.ctx);
+  state.scratch = args.dest === 10 ? 11 : 10;
 
-  const scratch = dest === 10 ? 11 : 10;
-  for (let i = 0; i < entries.length; i++) {
-    const { value } = entries[i];
-    const slot = ctx.objectPropStarts[layout] + i;
-    const kind = table.kinds[value];
-    const offset = i * 8;
+  for (state.i = 0; state.i < state.entries.length; state.i++) {
+    state.value = state.entries[state.i].value;
+    state.slot = args.ctx.objectPropStarts[state.layout] + state.i;
+    state.kind = args.table.kinds[state.value];
+    state.offset = state.i * 8;
 
-    if (kind === SyntaxKind.NumericLiteral) {
-      const number = Number(readUtf8(table.source, table.starts[value], nodeLength(table, value)).replace(/_/g, ""));
-      if (!Number.isFinite(number)) return undefined;
-      ctx.objectPropValueTypes[slot] = PROP_NUMBER;
-      if (Number.isSafeInteger(number)) {
-        ctx.objectPropValues[slot] = number;
-        storeElemImm(dest, offset, number, 8, ctx);
+    if (state.kind === SyntaxKind.NumericLiteral) {
+      state.number = Number(readUtf8(args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value)).replace(/_/g, ""));
+      if (!Number.isFinite(state.number)) return undefined;
+      args.ctx.objectPropValueTypes[state.slot] = PROP_NUMBER;
+      if (Number.isSafeInteger(state.number)) {
+        args.ctx.objectPropValues[state.slot] = state.number;
+        storeElemImm(args.dest, state.offset, state.number, 8, args.ctx);
       } else {
-        movImm(scratch, number, ctx);
-        storeElem(dest, offset, scratch, 8, ctx);
+        movImm(state.scratch, state.number, args.ctx);
+        storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
       }
-    } else if (kind === SyntaxKind.PrefixUnaryExpression) {
-      const operand = table.firstChildren[value];
-      if (operand < 0 || table.kinds[operand] !== SyntaxKind.NumericLiteral) return undefined;
-      const number = -Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)));
-      if (!Number.isSafeInteger(number)) return undefined;
-      ctx.objectPropValueTypes[slot] = PROP_NUMBER;
-      ctx.objectPropValues[slot] = number;
-      storeElemImm(dest, offset, number, 8, ctx);
-    } else if (kind === SyntaxKind.NullKeyword) {
-      ctx.objectPropValueTypes[slot] = PROP_UNKNOWN;
-      storeElemImm(dest, offset, 0, 8, ctx);
-    } else if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-      const raw = readUtf8(table.source, table.starts[value], nodeLength(table, value));
-      const string = raw.slice(1, -1);
-      ctx.objectPropValueTypes[slot] = PROP_STRING;
-      stringAddr(scratch, string, ctx);
-      storeElem(dest, offset, scratch, 8, ctx);
-    } else if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) {
-      const boolean = kind === SyntaxKind.TrueKeyword ? 1 : 0;
-      ctx.objectPropValueTypes[slot] = PROP_BOOLEAN;
-      ctx.objectPropValues[slot] = boolean;
-      storeElemImm(dest, offset, boolean, 8, ctx);
-    } else if (kind === SyntaxKind.ObjectLiteralExpression) {
-      pushReg(dest, ctx);
-      const childLayout = materializeObjectLiteral(
-        scratch, table, value, ctx, evalValue, ctx.objectPropObjectIds[slot] ?? -1,
+    } else if (state.kind === SyntaxKind.PrefixUnaryExpression) {
+      state.operand = args.table.firstChildren[state.value];
+      if (state.operand < 0 || args.table.kinds[state.operand] !== SyntaxKind.NumericLiteral) return undefined;
+      state.number = -Number(readUtf8(args.table.source, args.table.starts[state.operand], nodeLength(args.table, state.operand)));
+      if (!Number.isSafeInteger(state.number)) return undefined;
+      args.ctx.objectPropValueTypes[state.slot] = PROP_NUMBER;
+      args.ctx.objectPropValues[state.slot] = state.number;
+      storeElemImm(args.dest, state.offset, state.number, 8, args.ctx);
+    } else if (state.kind === SyntaxKind.NullKeyword) {
+      args.ctx.objectPropValueTypes[state.slot] = PROP_UNKNOWN;
+      storeElemImm(args.dest, state.offset, 0, 8, args.ctx);
+    } else if (state.kind === SyntaxKind.StringLiteral || state.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+      state.raw = readUtf8(args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value));
+      state.string = state.raw.slice(1, -1);
+      args.ctx.objectPropValueTypes[state.slot] = PROP_STRING;
+      stringAddr(state.scratch, state.string, args.ctx);
+      storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
+    } else if (state.kind === SyntaxKind.TrueKeyword || state.kind === SyntaxKind.FalseKeyword) {
+      state.boolean = state.kind === SyntaxKind.TrueKeyword ? 1 : 0;
+      args.ctx.objectPropValueTypes[state.slot] = PROP_BOOLEAN;
+      args.ctx.objectPropValues[state.slot] = state.boolean;
+      storeElemImm(args.dest, state.offset, state.boolean, 8, args.ctx);
+    } else if (state.kind === SyntaxKind.ObjectLiteralExpression) {
+      pushReg(args.dest, args.ctx);
+      state.childLayout = materializeObjectLiteral(
+        state.scratch, args.table, state.value, args.ctx, args.evalValue, args.ctx.objectPropObjectIds[state.slot] ?? -1,
       );
-      popReg(dest, ctx);
-      if (childLayout === undefined) return undefined;
-      ctx.objectPropValueTypes[slot] = PROP_OBJECT;
-      ctx.objectPropObjectIds[slot] = childLayout;
-      storeElem(dest, offset, scratch, 8, ctx);
-    } else if (kind === SyntaxKind.NewExpression) {
-      const capacity = byteInstanceCapacity(table, value);
-      if (capacity === undefined) return undefined;
-      const childLayout = ensureByteInstanceLayout(ctx, ctx.objectPropObjectIds[slot] ?? -1);
-      if (childLayout === undefined) return undefined;
-      ctx.objectPropObjectIds[slot] = childLayout;
-      pushReg(dest, ctx);
-      mmap(16, scratch, ctx);
-      mmap(Math.max(1, capacity), dest, ctx);
-      storeElem(scratch, 0, dest, 8, ctx);
-      storeElemImm(scratch, 8, 0, 8, ctx);
-      popReg(dest, ctx);
-      ctx.objectPropValueTypes[slot] = PROP_OBJECT;
-      storeElem(dest, offset, scratch, 8, ctx);
+      popReg(args.dest, args.ctx);
+      if (state.childLayout === undefined) return undefined;
+      args.ctx.objectPropValueTypes[state.slot] = PROP_OBJECT;
+      args.ctx.objectPropObjectIds[state.slot] = state.childLayout;
+      storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
+    } else if (state.kind === SyntaxKind.NewExpression) {
+      state.capacity = byteInstanceCapacity(args.table, state.value);
+      if (state.capacity === undefined) return undefined;
+      state.childLayout = ensureByteInstanceLayout(args.ctx, args.ctx.objectPropObjectIds[state.slot] ?? -1);
+      if (state.childLayout === undefined) return undefined;
+      args.ctx.objectPropObjectIds[state.slot] = state.childLayout;
+      pushReg(args.dest, args.ctx);
+      mmap(16, state.scratch, args.ctx);
+      mmap(Math.max(1, state.capacity), args.dest, args.ctx);
+      storeElem(state.scratch, 0, args.dest, 8, args.ctx);
+      storeElemImm(state.scratch, 8, 0, 8, args.ctx);
+      popReg(args.dest, args.ctx);
+      args.ctx.objectPropValueTypes[state.slot] = PROP_OBJECT;
+      storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
     } else {
-      pushReg(dest, ctx);
-      const evaluated = evalValue(scratch, table, value, ctx);
-      popReg(dest, ctx);
-      if (!evaluated) return undefined;
-      ctx.objectPropValueTypes[slot] = kind === SyntaxKind.ArrayLiteralExpression ? PROP_OBJECT : PROP_UNKNOWN;
-      storeElem(dest, offset, scratch, 8, ctx);
+      pushReg(args.dest, args.ctx);
+      state.evaluated = args.evalValue(state.scratch, args.table, state.value, args.ctx);
+      popReg(args.dest, args.ctx);
+      if (!state.evaluated) return undefined;
+      args.ctx.objectPropValueTypes[state.slot] =
+        state.kind === SyntaxKind.ArrayLiteralExpression ? PROP_OBJECT : PROP_UNKNOWN;
+      storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
     }
   }
-  return layout;
+  return state.layout;
 }
