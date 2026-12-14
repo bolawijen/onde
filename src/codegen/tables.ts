@@ -55,15 +55,22 @@ export function evalString(expr: ts.Expression, ctx: CompilerContext): string | 
 // `new Uint8Array(n)` (and friends) lowers to an anonymous mmap; the buffer
 // variable's register holds the base pointer. Element indexing then reads/writes
 // straight through the memory operands, using the width from the constructor.
-const TYPED_ARRAYS: { [name: string]: { size: number; signed: boolean } } = {
-  Uint8Array: { size: 1, signed: false },
-  Uint16Array: { size: 2, signed: false },
-  Uint32Array: { size: 4, signed: false },
-  Uint64Array: { size: 8, signed: false },
-  Int8Array: { size: 1, signed: true },
-  Int16Array: { size: 2, signed: true },
-  Int32Array: { size: 4, signed: true },
-};
+function typedArraySize(name: string): number {
+  switch (name) {
+    case "Uint8Array":
+    case "Int8Array": return 1;
+    case "Uint16Array":
+    case "Int16Array": return 2;
+    case "Uint32Array":
+    case "Int32Array": return 4;
+    case "Uint64Array": return 8;
+    default: return 0;
+  }
+}
+
+function typedArraySigned(name: string): boolean {
+  return name === "Int8Array" || name === "Int16Array" || name === "Int32Array";
+}
 
 // Flat arrays indexed by the name's interned id: element width / signedness /
 // element count. An id whose element width is unset was never a buffer.
@@ -99,27 +106,27 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
 export function allocTypedArray(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
   const callee = newExpr.expression;
   if (callee.kind !== SyntaxKind.Identifier) return false;
-  const spec = TYPED_ARRAYS[identifierText(callee as ts.Identifier)];
-  if (!spec) return false;
+  const typeName = identifierText(callee as ts.Identifier);
+  if (typedArraySize(typeName) === 0) return false;
 
   const count = numericLiteral(newExpr.arguments?.[0]);
   if (count === undefined) return false;
-  return allocTypedArrayByName(name, identifierText(callee as ts.Identifier), count, ctx);
+  return allocTypedArrayByName(name, typeName, count, ctx);
 }
 
 // Native SoA parser counterpart to allocTypedArray. Keeping the allocator
 // shared avoids differences in buffer metadata between the bootstrap and
 // native parser paths.
 export function allocTypedArrayByName(name: string, typeName: string, count: number, ctx: CompilerContext): boolean {
-  const spec = TYPED_ARRAYS[typeName];
-  if (!spec || !Number.isSafeInteger(count) || count < 0 || count * spec.size > 0x7ffff000)
+  const size = typedArraySize(typeName);
+  if (size === 0 || !Number.isSafeInteger(count) || count < 0 || count * size > 0x7ffff000)
     return false;
 
   const reg = writeNameId(writeIntern(name, ctx), ctx);
   if (reg === undefined) return false;
 
-  mmap(Math.max(1, count * spec.size), reg, ctx);
-  setBuffer(name, spec.size, spec.signed, count, ctx);
+  mmap(Math.max(1, count * size), reg, ctx);
+  setBuffer(name, size, typedArraySigned(typeName), count, ctx);
   return true;
 }
 
