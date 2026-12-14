@@ -4,7 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { NAME_VAR_REGS, readIntern, readUtf8, writeIntern } from "../name";
+import { NAME_VAR_COUNT, nameVarRegister, readIntern, readUtf8, writeIntern } from "../name";
 import { writeNameId } from "../name";
 import { jmp, movReg, popReg, pushReg, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
@@ -19,14 +19,26 @@ import { registerObjectLiteral } from "./object-literal";
 // All function/call state lives in CompilerContext as flat parallel arrays
 // indexed by function id, so there is one home for the record and no module
 // level mutable globals.
-export const ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
+export const ARG_REG_COUNT = 6;
+
+export function argRegister(index: number): number {
+  switch (index) {
+    case 0: return 7;
+    case 1: return 6;
+    case 2: return 2;
+    case 3: return 1;
+    case 4: return 8;
+    case 5: return 9;
+    default: throw new RangeError("argument register index out of range");
+  }
+}
 
 export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
   const id = readIntern(val, ctx);
   if (id === -1) return undefined;
   if (ctx.localNames) {
     const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return NAME_VAR_REGS[i];
+    if (i !== -1) return nameVarRegister(i);
   }
   const i = ctx.identifiers.indexOf(id);
   return i !== -1 ? 12 + i : undefined;
@@ -88,9 +100,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         params.push(writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx));
         child = table.nextSiblings[child];
       }
-      if (params.length > NAME_VAR_REGS.length) {
+      if (params.length > NAME_VAR_COUNT) {
         const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
-        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${NAME_VAR_REGS.length}`);
+        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${NAME_VAR_COUNT}`);
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
@@ -195,9 +207,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     }
 
     const params: number[] = [];
-    let supported = fn.parameters.length <= NAME_VAR_REGS.length;
+    let supported = fn.parameters.length <= NAME_VAR_COUNT;
     if (!supported)
-      warnUnsupported(fn, `functions support at most ${NAME_VAR_REGS.length} parameters`, ctx);
+      warnUnsupported(fn, `functions support at most ${NAME_VAR_COUNT} parameters`, ctx);
     for (const param of fn.parameters) {
       if (param.name.kind !== SyntaxKind.Identifier || param.initializer || param.dotDotDotToken) {
         supported = false;
@@ -250,7 +262,7 @@ function emitFunction(
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
 
-  for (const reg of NAME_VAR_REGS) pushReg(reg, ctx);
+  for (let i = 0; i < NAME_VAR_COUNT; i++) pushReg(nameVarRegister(i), ctx);
 
   ctx.localNames = [];
   ctx.activeFunction = fi;
@@ -258,7 +270,7 @@ function emitFunction(
   const paramCount = ctx.funcParamCounts[fi];
   for (let i = 0; i < paramCount; i++) {
     const reg = writeNameId(ctx.funcParamNames[paramStart + i], ctx);
-    if (reg !== undefined) movReg(reg, ARG_REGS[i], ctx);
+    if (reg !== undefined) movReg(reg, argRegister(i), ctx);
   }
 
   const returns: number[] = [];
@@ -276,7 +288,7 @@ function emitFunction(
   ctx.localNames = null;
 
   const epilogue = ctx.instructs.length;
-  for (let i = NAME_VAR_REGS.length - 1; i >= 0; i--) popReg(NAME_VAR_REGS[i], ctx);
+  for (let i = NAME_VAR_COUNT - 1; i >= 0; i--) popReg(nameVarRegister(i), ctx);
   ret(ctx);
 
   for (const operand of returns) patchJump(operand, epilogue, ctx);
