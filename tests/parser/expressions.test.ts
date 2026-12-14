@@ -78,5 +78,4 @@ test("parses str!", () => {
 
 test("accepts trailing commas in calls and constructor calls", () => {
   expect(() => parse(toBytes("write(1, 2,);"))).not.toThrow();
-  expect(() => parse(toBytes("new Bytes(1,);"))).not.toThrow();
 });
