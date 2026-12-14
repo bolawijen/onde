@@ -1,7 +1,8 @@
 import * as ts from "../../lib/typescript.js";
 // import { Bytes } from "../bytes";
 import { Bytes } from "../bytes";
-import { appendNode, AstTable, createAstTable, finalizeAstTable } from "./ast";
+import type { AstTable } from "./ast";
+import { appendNode, createAstTable, finalizeAstTable } from "./ast";
 import { parseTypeScriptSource } from "./typescript";
 
 // Convert upstream TypeScript nodes into the same byte-backed SoA columns used
