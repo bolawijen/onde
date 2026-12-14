@@ -331,67 +331,51 @@ function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: Comp
 // `typeof`, classify the expression forms whose runtime category is known at
 // compile time and intern the resulting JS typeof string as ordinary data.
 export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | undefined {
-  if (expr.kind === SyntaxKind.ParenthesizedExpression)
+  const kind = expr.kind;
+  if (kind === SyntaxKind.ParenthesizedExpression)
     return typeofExpression((expr as ts.ParenthesizedExpression).expression, ctx);
-
-  switch (expr.kind) {
-    case SyntaxKind.StringLiteral:
-    case SyntaxKind.NoSubstitutionTemplateLiteral:
-    case SyntaxKind.TemplateExpression:
-      return "string";
-    case SyntaxKind.NumericLiteral:
-      return "number";
-    case SyntaxKind.TrueKeyword:
-    case SyntaxKind.FalseKeyword:
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression) return "string";
+  if (kind === SyntaxKind.NumericLiteral) return "number";
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
+  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression) return "object";
+  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
+  if (kind === SyntaxKind.VoidExpression) return "undefined";
+  if (kind === SyntaxKind.DeleteExpression) return "boolean";
+  if (kind === SyntaxKind.BinaryExpression) {
+    const be = expr as ts.BinaryExpression;
+    const operator = be.operatorToken.kind;
+    if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.EqualsEqualsEqualsToken ||
+        operator === SyntaxKind.ExclamationEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken ||
+        operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
+        operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken ||
+        operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
       return "boolean";
-    case SyntaxKind.NullKeyword:
-    case SyntaxKind.ArrayLiteralExpression:
-    case SyntaxKind.ObjectLiteralExpression:
-      return "object";
-    case SyntaxKind.FunctionExpression:
-    case SyntaxKind.ArrowFunction:
-      return "function";
-    case SyntaxKind.VoidExpression:
-      return "undefined";
-    case SyntaxKind.DeleteExpression:
-      return "boolean";
-    case SyntaxKind.BinaryExpression: {
-      const be = expr as ts.BinaryExpression;
-      const operator = be.operatorToken.kind;
-      if ([
-        SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken,
-        SyntaxKind.ExclamationEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken,
-        SyntaxKind.LessThanToken, SyntaxKind.LessThanEqualsToken,
-        SyntaxKind.GreaterThanToken, SyntaxKind.GreaterThanEqualsToken,
-        SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken,
-      ].includes(operator)) return "boolean";
-      return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
-        (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
-        ? "string" : "number";
-    }
-    case SyntaxKind.PrefixUnaryExpression: {
-      const ue = expr as ts.PrefixUnaryExpression;
-      return ue.operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
-    }
-    case SyntaxKind.Identifier: {
-      const name = identifierText(expr as ts.Identifier);
-      if (name === "undefined") return "undefined";
-      if (name === "NaN" || name === "Infinity") return "number";
-      if (name === "console" || name === "process" || name === "Bun") return "object";
-      const id = readIntern(name, ctx);
-      if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
-        return "string";
-      if (funcIndex(name, ctx) !== -1) return "function";
-      if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
-        return "object";
-      if (readNameId(id, ctx) !== undefined) return "number";
-      return "undefined";
-    }
-    case SyntaxKind.CallExpression:
-      return "number";
-    default:
-      return undefined;
+    return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
+      (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
+      ? "string" : "number";
   }
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const ue = expr as ts.PrefixUnaryExpression;
+    return ue.operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
+  }
+  if (kind === SyntaxKind.Identifier) {
+    const name = identifierText(expr as ts.Identifier);
+    if (name === "undefined") return "undefined";
+    if (name === "NaN" || name === "Infinity") return "number";
+    if (name === "console" || name === "process" || name === "Bun") return "object";
+    const id = readIntern(name, ctx);
+    if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
+      return "string";
+    if (funcIndex(name, ctx) !== -1) return "function";
+    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
+      return "object";
+    if (readNameId(id, ctx) !== undefined) return "number";
+    return "undefined";
+  }
+  if (kind === SyntaxKind.CallExpression) return "number";
+  return undefined;
 }
 
 // Bun.argv includes the Bun executable and script path before user arguments.
