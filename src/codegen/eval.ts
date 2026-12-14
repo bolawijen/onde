@@ -192,36 +192,58 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
   ctx.integerVars[nameId] = isInteger ? 1 : 0;
 }
 
+function nativeIntegerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const operator = operatorText(table, index);
+  return (operator === "+" || operator === "-") &&
+    nativeIntegerExpression(table, table.firstChildren[index], ctx);
+}
+
+function nativeIntegerBinaryExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  const operator = operatorText(table, index);
+  return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
+    nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
+}
+
+function nativeIntegerPropertyExpression(table: AstTable, index: number): boolean {
+  const receiver = table.firstChildren[index];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  // A property named length is numeric; expression lowering still decides
+  // whether the particular receiver can be read.
+  return property !== -1 && astText(table, property) === "length";
+}
+
 function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  return nativeIntegerConstantExpression(table, index, ctx) ||
+    nativeIntegerKindExpression(table, index, ctx);
+}
+
+function nativeIntegerConstantExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const constant = nativeConstantNumber(table, index, ctx);
-  if (constant !== undefined) return Number.isSafeInteger(constant);
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, index), ctx);
-    return id >= 0 && ctx.integerVars[id] === 1;
+  return constant !== undefined && Number.isSafeInteger(constant);
+}
+
+function nativeIntegerKindExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  switch (table.kinds[index]) {
+    case SyntaxKind.Identifier:
+      return nativeIntegerIdentifierExpression(table, index, ctx);
+    case SyntaxKind.ParenthesizedExpression:
+      return nativeIntegerExpression(table, table.firstChildren[index], ctx);
+    case SyntaxKind.PrefixUnaryExpression:
+      return nativeIntegerPrefixExpression(table, index, ctx);
+    case SyntaxKind.BinaryExpression:
+      return nativeIntegerBinaryExpression(table, index, ctx);
+    case SyntaxKind.PropertyAccessExpression:
+      return nativeIntegerPropertyExpression(table, index);
+    default:
+      return false;
   }
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return nativeIntegerExpression(table, table.firstChildren[index], ctx);
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, index);
-    return (operator === "+" || operator === "-") &&
-      nativeIntegerExpression(table, table.firstChildren[index], ctx);
-  }
-  if (kind === SyntaxKind.BinaryExpression) {
-    const left = table.firstChildren[index];
-    const right = table.nextSiblings[left];
-    const operator = operatorText(table, index);
-    return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
-      nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
-  }
-  if (kind === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[index];
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    // A property named length is numeric; expression lowering still decides
-    // whether the particular receiver can be read.
-    return property !== -1 && astText(table, property) === "length";
-  }
-  return false;
+}
+
+function nativeIntegerIdentifierExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const id = readIntern(astText(table, index), ctx);
+  return id >= 0 && ctx.integerVars[id] === 1;
 }
 
 function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
