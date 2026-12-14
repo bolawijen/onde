@@ -11,7 +11,7 @@ export async function loadModuleGraph(
   entry: AstTable,
   getImports: (source: AstTable) => string[],
   resolve: (importerId: string, specifier: string) => string | undefined | Promise<string | undefined>,
-  readSource: (sourceId: string) => Promise<string> | string,
+  readSource: (sourceId: string) => Promise<string>,
   parseSource: (sourceId: string, source: string) => AstTable,
 ): Promise<ModuleGraph> {
   const modules: LinkedSource[] = [];
