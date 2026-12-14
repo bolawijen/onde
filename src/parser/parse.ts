@@ -715,17 +715,42 @@ export function parse(source: Bytes): AstTable {
     if (tokens.kinds[token] !== SyntaxKind.OpenParenToken)
       throw new SyntaxError(`expected '(' after function name at byte ${tokens.starts[token]}`);
     token++;
+    const skipType = (stops: number[]): void => {
+      let angle = 0, square = 0, brace = 0, paren = 0;
+      while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
+        const kind = tokens.kinds[token];
+        if (angle === 0 && square === 0 && brace === 0 && paren === 0 && stops.includes(kind)) return;
+        if (kind === SyntaxKind.LessThanToken) angle++;
+        else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+        else if (kind === SyntaxKind.OpenBracketToken) square++;
+        else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
+        else if (kind === SyntaxKind.OpenBraceToken) brace++;
+        else if (kind === SyntaxKind.CloseBraceToken && brace > 0) brace--;
+        else if (kind === SyntaxKind.OpenParenToken) paren++;
+        else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
+        token++;
+      }
+    };
     while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
       if (!isIdentifierName(tokens.kinds[token]))
         throw new SyntaxError(`expected parameter name at byte ${tokens.starts[token]}`);
       appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
       token++;
+      if (tokens.kinds[token] === SyntaxKind.QuestionToken) token++;
+      if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+        token++;
+        skipType([SyntaxKind.CommaToken, SyntaxKind.CloseParenToken]);
+      }
       if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
       else break;
     }
     if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
       throw new SyntaxError(`expected ')' after function parameters at byte ${tokens.starts[token]}`);
     token++;
+    if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+      token++;
+      skipType([SyntaxKind.OpenBraceToken]);
+    }
     const body = parseBlock(declaration);
     setNodeLength(ast, declaration, ast.starts[body] + nodeLength(ast, body) - start);
   };
