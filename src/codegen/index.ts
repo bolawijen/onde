@@ -590,7 +590,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ExportAssignment || kind === SyntaxKind.ClassDeclaration) continue;
       if (kind === SyntaxKind.ImportDeclaration && ctx.ignoredImports.includes(importInfo(source, node).spec)) continue;
       if (kind === SyntaxKind.VariableStatement &&
-          (ctx.materializedConstants.get(source)?.has(node) || isUnreferencedConst(source, node))) continue;
+          (ctx.materializedConstants.get(source)?.has(node) || isUnreferencedConst(source, node, ctx))) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       visit(node, source, ctx);
     }
