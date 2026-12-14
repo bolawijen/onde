@@ -119,14 +119,14 @@ test("native linker rejects duplicate module specifiers", () => {
 });
 
 test("native linker erases explicit type-only named imports", () => {
-  const ctx = link('import type { CompilerContext } from "./context"; let result = 1;');
+  const ctx = link('import type { CompilerContext } from "./context"; let result = 1;', []);
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.imports).toEqual([]);
 });
 
 test("native linker erases explicit type-only namespace imports", () => {
-  const ctx = link('import type * as ts from "typescript"; let result = 1;');
+  const ctx = link('import type * as ts from "typescript"; let result = 1;', []);
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.imports).toEqual([]);
