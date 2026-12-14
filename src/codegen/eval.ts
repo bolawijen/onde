@@ -68,8 +68,9 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
   let argument = table.nextSiblings[callee];
   for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
   if (argument === -1 || table.kinds[argument] !== SyntaxKind.Identifier) return -1;
-  const nameId = readIntern(astText(table, argument), ctx);
-  return nameId < 0 ? -1 : (ctx.objectLayouts[nameId] ?? -1);
+  return readIntern(astText(table, argument), ctx) < 0
+    ? -1
+    : (ctx.objectLayouts[readIntern(astText(table, argument), ctx)] ?? -1);
 }
 
 function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
