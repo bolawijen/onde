@@ -6,7 +6,7 @@ import { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
 import { readNameId } from "../name";
 import { Operand, cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patchJump } from "./control-flow";
-import { CmpOp, cmpOpOf, swapCmp } from "./ops";
+import { CmpOp, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from "./ops";
 import { stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset } from "./tables";
 
 type Exprter = (dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
@@ -46,14 +46,14 @@ function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContex
   const scan = ctx.instructs.length;
   ctx.instructs.push(0x4d, 0x8b, 0x1a); // mov r11, [r10]
   cmp({ reg: R_R11 }, { imm: 0 }, ctx);
-  const noMoreEntries = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const noMoreEntries = jccFalse(cmpJccFalse(CMP_NE), ctx);
   movReg(9, R_R11, ctx);
 
   const mismatch: number[] = [];
   for (let i = 0; i <= expected.length; i++) {
     loadByte(R_R11, 9, i, ctx);
     cmp({ reg: R_R11 }, { imm: i === expected.length ? 0 : expected.charCodeAt(i) }, ctx);
-    mismatch.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    mismatch.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   }
   movImm(R_RAX, 1, ctx);
   const found = jmp(ctx);
@@ -140,7 +140,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       // If the operand is a value expression rather than a comparison,
       // evaluate it and invert its truthiness test (do not evaluate `!` itself).
       if (!evalExpr(R_R10, table, ctx, table.firstChildren[index])) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) ^ 1 };
+      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) ^ 1 };
     }
     if (kind === SyntaxKind.BinaryExpression) {
       const left = table.firstChildren[index];
@@ -148,10 +148,10 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       const operator = operatorText(table, index);
       if (operator === "&&" || operator === "||") {
         if (!astBooleanValue(R_R10, table, index, ctx, evalExpr)) return undefined;
-        return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+        return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
       }
-      const comparison = operator === "==" || operator === "===" ? CmpOp.Eq :
-        operator === "!=" || operator === "!==" ? CmpOp.Ne : undefined;
+      const comparison = operator === "==" || operator === "===" ? CMP_EQ :
+        operator === "!=" || operator === "!==" ? CMP_NE : undefined;
       if (comparison !== undefined &&
           (nativeNodeEnv(table, left) && emitNodeEnvEquals(table, right, ctx) ||
            nativeNodeEnv(table, right) && emitNodeEnvEquals(table, left, ctx)))
@@ -160,16 +160,16 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     // console.debug({kind:syntaxKindName(kind)})
     if (kind !== SyntaxKind.BinaryExpression) {
       if (!evalExpr(R_R10, table, ctx, index)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
     const leftId = table.firstChildren[index];
     const rightId = table.nextSiblings[leftId];
     const operator = operatorText(table, index);
-    const op = ({ "==": CmpOp.Eq, "===": CmpOp.Eq, "!=": CmpOp.Ne, "!==": CmpOp.Ne,
-      "<": CmpOp.Lt, "<=": CmpOp.Le, ">": CmpOp.Gt, ">=": CmpOp.Ge } as Record<string, CmpOp>)[operator];
+    const op = ({ "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
+      "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE } as Record<string, CmpOp>)[operator];
     if (op === undefined) {
       if (!evalExpr(R_R10, table, ctx, index)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
 
     const indexedOperand = (operand: number, scratch: number): Operand | undefined => {
@@ -220,13 +220,13 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     if (logical.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken ||
         logical.operatorToken.kind === SyntaxKind.BarBarToken) {
       if (!booleanValue(R_R10, expr, ctx, evalExpr)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
   }
 
   if (expr.kind !== SyntaxKind.BinaryExpression) {
     if (!evalExpr(R_R10, expr, ctx)) return undefined;
-    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   const be = expr as ts.BinaryExpression;
 
@@ -240,8 +240,8 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     // An absent object property reads as undefined. Against a number every
     // comparison is false except loose/strict inequality; materialize that
     // boolean so the branch can be lowered without a misleading warning.
-    movImm(R_R10, op === CmpOp.Ne ? 1 : 0, ctx);
-    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+    movImm(R_R10, op === CMP_NE ? 1 : 0, ctx);
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
 
   let left = resolveOperand(be.left, ctx);
