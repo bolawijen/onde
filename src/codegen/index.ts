@@ -111,25 +111,23 @@ export function generate(ast: AstTable, ctx) {
   return ctx
 }
 
-// Link named imports between native source tables when every dependency has
-// function-only module scope. Runtime module state and re-exports need a real
-// module storage model and are rejected here instead of being flattened.
-export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
-  const specs: string[] = [];
+function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   const sourceIds = new Set<string>();
+  const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
+
   const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
   for (const dependency of dependencies) {
     if (dependency.sourceId !== undefined) {
       if (sourceIds.has(dependency.sourceId)) {
         ctx.warnings.push(`duplicate linked module identity "${dependency.sourceId}"`);
-        return ctx;
+        return false;
       }
       sourceIds.add(dependency.sourceId);
-    } else if (specs.includes(dependency.specifier)) {
+    } else if (ctx.localModuleSpecs.includes(dependency.specifier)) {
       ctx.warnings.push(`duplicate linked module specifier "${dependency.specifier}"`);
-      return ctx;
+      return false;
     }
-    specs.push(dependency.specifier);
+    ctx.localModuleSpecs.push(dependency.specifier);
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
       const kind = dependency.ast.kinds[node];
       if (kind === SyntaxKind.VariableStatement) {
@@ -146,13 +144,13 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const isConst = (flags & AST_FLAG_CONST) !== 0;
         if ((flags & (AST_FLAG_LET | AST_FLAG_VAR)) !== 0) {
           ctx.warnings.push(`linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
-          return ctx;
+          return false;
         }
         if (!isConst || declaration === -1 ||
             dependency.ast.nextSiblings[declaration] !== -1 || name === -1 ||
             dependency.ast.kinds[name] !== SyntaxKind.Identifier || initializer === -1) {
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
-          return ctx;
+          return false;
         }
         // Linked modules share one flat name table, so two bindings with the
         // same name would silently alias each other.
@@ -171,7 +169,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           ctx.warnings.push(
             `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
           );
-          return ctx;
+          return false;
         }
         stateNames.set(stateName, { specifier: dependency.specifier, numericValue, exported });
       } else if (kind === SyntaxKind.ExpressionStatement) {
@@ -182,7 +180,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         if (expression === -1 || dependency.ast.kinds[expression] !== SyntaxKind.CallExpression ||
             callee === -1 || dependency.ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
-          return ctx;
+          return false;
         }
       } else if (kind === SyntaxKind.EnumDeclaration) {
         const name = dependency.ast.firstChildren[node];
@@ -190,7 +188,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
         if (enumName !== "AstColumn") {
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
-          return ctx;
+          return false;
         }
       } else if (kind === SyntaxKind.ClassDeclaration) {
         const name = dependency.ast.firstChildren[node];
@@ -198,16 +196,24 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
         if (className !== "Bytes") {
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
-          return ctx;
+          return false;
         }
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
           kind !== SyntaxKind.ExportDeclaration && kind !== SyntaxKind.ExportAssignment && kind !== SyntaxKind.InterfaceDeclaration &&
           kind !== SyntaxKind.TypeAliasDeclaration) {
         ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
-        return ctx;
+        return false;
       }
     }
   }
+  return true;
+}
+
+// Link named imports between native source tables when every dependency has
+// function-only module scope. Runtime module state and re-exports need a real
+// module storage model and are rejected here instead of being flattened.
+export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
+  if (!validateLinkedDependencies(dependencies, ctx)) return ctx;
 
   const exportedNames = (source: AstTable): Set<string> => {
     const names = new Set<string>();
@@ -322,7 +328,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   };
   if (!checkImports(entry) || dependencies.some((dependency) => !checkImports(dependency.ast))) return ctx;
 
-  ctx.localModuleSpecs = specs;
+  ctx.localModuleSpecs.length = ctx.localModuleSpecs.length;
   ctx.localModuleImportTables.length = 0;
   ctx.localModuleImportSpecs.length = 0;
   for (const source of [entry, ...dependencies.map((dependency) => dependency.ast)]) {
