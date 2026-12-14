@@ -9,6 +9,18 @@ import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
+function resolveModule(importerId, specifier) {
+  return codegen.resolveModulePath(importerId, specifier, existsSync);
+}
+
+function readModule(sourceId) {
+  return Bun.file(sourceId).text();
+}
+
+function parseModule(sourceId, source) {
+  return parseCompilerSource(path.basename(sourceId), source, true);
+}
+
 const inline = Bun.argv[2] === "-e";
 const out = inline ? Bun.argv[5] : Bun.argv[4];
 if (!out) throw new Error("output path required; pass -o <path>");
@@ -35,11 +47,9 @@ try {
       entryId,
       parsed,
       codegen.moduleImports,
-      (importerId, specifier) =>
-        codegen.resolveModulePath(importerId, specifier, existsSync),
-      (sourceId) => Bun.file(sourceId).text(),
-      (_sourceId, source) =>
-        parseCompilerSource(path.basename(_sourceId), source, true),
+      resolveModule,
+      readModule,
+      parseModule,
     );
     codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
   } else {
