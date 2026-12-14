@@ -96,6 +96,16 @@ export type CompilerContext = {
   // Native named imports resolved from the in-memory function-module linker.
   localModuleSpecs: string[],
   localImportNames: number[],
+  namespaceImportIds: number[],
+  namespaceImportStarts: number[],
+  namespaceImportCounts: number[],
+  namespaceImportMemberIds: number[],
+  namespaceImportFunctions: number[],
+  namespaceConstantIds: number[],
+  namespaceConstantStarts: number[],
+  namespaceConstantCounts: number[],
+  namespaceConstantMemberIds: number[],
+  namespaceConstantValueIds: number[],
 
   // Modules registered by the enabled extensions. Module resolution
   // (`import ... from "<spec>"` and `<spec>.<member>(...)`) consults this list.
@@ -174,8 +184,16 @@ export function createContext(): CompilerContext {
     deferPluginErrors: false,
     localModuleSpecs: [],
     localImportNames: [],
-    namespaceImports: {},
-    namespaceConstants: {},
+    namespaceImportIds: [],
+    namespaceImportStarts: [],
+    namespaceImportCounts: [],
+    namespaceImportMemberIds: [],
+    namespaceImportFunctions: [],
+    namespaceConstantIds: [],
+    namespaceConstantStarts: [],
+    namespaceConstantCounts: [],
+    namespaceConstantMemberIds: [],
+    namespaceConstantValueIds: [],
 
     modules: [],
   }
