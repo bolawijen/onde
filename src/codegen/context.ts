@@ -251,6 +251,7 @@ export function createContext(): CompilerContext {
     namespaceImports: new Map(),
     moduleSources: [],
     moduleIdentifierCounts: new Map(),
+    materializedConstants: new Map(),
   }
 }
 
