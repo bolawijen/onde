@@ -280,7 +280,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      if (source === entry && ignoredImports.includes(info.spec)) continue;
+      if (ignoredImports.includes(info.spec)) continue;
       if (info.namespace) {
         const exports = exportsFor(source, info.spec);
         if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
