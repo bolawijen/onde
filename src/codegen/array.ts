@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext } from "./context";
 import { readIntern } from "../name";
 import { readNameId } from "../name";
@@ -42,7 +43,7 @@ export function bufferLoad(dest: number, name: string, indexExpr: ts.Expression,
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern((indexExpr as ts.Identifier).text, ctx), ctx);
+  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx));
   if (ireg === undefined || dest === base) return false;
   const idx = dest === R10 ? R11 : R10;
   movReg(idx, ireg, ctx);
@@ -61,7 +62,7 @@ export function bufferStore(name: string, indexExpr: ts.Expression, valueExpr: t
     return true;
   }
   let vreg: number | undefined;
-  if (valueExpr.kind === SyntaxKind.Identifier) vreg = readNameId(readIntern((valueExpr as ts.Identifier).text, ctx), ctx);
+  if (valueExpr.kind === SyntaxKind.Identifier) vreg = readNameId(readIntern(identifierText(valueExpr as ts.Identifier), ctx), ctx);
   if (vreg === undefined) {
     if (!expr(RAX, valueExpr, ctx)) return false;
     vreg = RAX;
@@ -71,7 +72,7 @@ export function bufferStore(name: string, indexExpr: ts.Expression, valueExpr: t
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern((indexExpr as ts.Identifier).text, ctx), ctx);
+  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined) return false;
   const idx = vreg === R10 ? R11 : R10;
   movReg(idx, ireg, ctx);

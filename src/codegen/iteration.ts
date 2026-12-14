@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { readNameId, writeNameId } from "../name";
@@ -15,9 +16,9 @@ export function loopVarName(init: ts.ForInitializer): string | undefined {
   if (init.kind === SyntaxKind.VariableDeclarationList) {
     const decls = (init as ts.VariableDeclarationList).declarations;
     if (decls.length !== 1 || decls[0].name.kind !== SyntaxKind.Identifier) return undefined;
-    return (decls[0].name as ts.Identifier).text;
+    return identifierText(decls[0].name as ts.Identifier);
   }
-  if (init.kind === SyntaxKind.Identifier) return (init as ts.Identifier).text;
+  if (init.kind === SyntaxKind.Identifier) return identifierText(init as ts.Identifier);
   return undefined;
 }
 
@@ -38,7 +39,7 @@ function resolveValue(expr: ts.Expression, ctx: CompilerContext): IterationValue
     }
 
     case SyntaxKind.Identifier: {
-      const reg = readNameId(readIntern((expr as ts.Identifier).text, ctx), ctx);
+      const reg = readNameId(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
       return reg !== undefined ? { reg } : undefined;
     }
   }

@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext } from "./context";
 import { readArgCount, readArgString } from "./args";
 import { readIntern, writeIntern } from "../name";
@@ -32,7 +33,7 @@ export function stringChar(dest: number, value: string, indexExpr: ts.Expression
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern((indexExpr as ts.Identifier).text, ctx), ctx);
+  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined || dest === R10 || dest === R11) return false;
   stringAddr(R11, value, ctx);
   movReg(R10, ireg, ctx);
@@ -49,7 +50,7 @@ export function char(dest: number, value: string, indexExpr: ts.Expression, ctx:
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern((indexExpr as ts.Identifier).text, ctx), ctx);
+  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined || dest === R10 || dest === R11) return false;
   stringAddr(R11, value, ctx);
   movReg(R10, ireg, ctx);

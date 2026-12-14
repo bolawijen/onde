@@ -1,6 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { AstTable, nodeLength } from "../parser/ast";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeNameId } from "../name";
@@ -199,11 +200,11 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         warnUnsupported(param, "destructured, default, and rest parameters are not supported", ctx);
         break;
       }
-      params.push(writeIntern((param.name as ts.Identifier).text, ctx));
+      params.push(writeIntern(identifierText(param.name as ts.Identifier), ctx));
     }
     if (!supported) continue;
 
-    ctx.funcNames.push(writeIntern(fn.name.text, ctx));
+    ctx.funcNames.push(writeIntern(identifierText(fn.name), ctx));
     ctx.funcParamStarts.push(ctx.funcParamNames.length);
     ctx.funcParamCounts.push(params.length);
     ctx.funcParamNames.push(...params);
