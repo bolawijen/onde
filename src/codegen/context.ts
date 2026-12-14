@@ -168,6 +168,7 @@ export function createContext(): CompilerContext {
     deferPluginErrors: false,
     localModuleSpecs: [],
     localImportNames: [],
+    namespaceImports: {},
 
     modules: [],
   }
