@@ -90,7 +90,8 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         child = table.nextSiblings[child];
       }
       if (params.length > FUNCTION_VAR_REGS.length) {
-        ctx.warnings.push(`native function at byte ${table.starts[si]} has too many parameters`);
+        const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${FUNCTION_VAR_REGS.length}`);
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
