@@ -59,12 +59,12 @@ export enum AstColumn {
   starts = 7,
 }
 
-export enum AstFlags {
-  Exported = 1,
-  Const = 2,
-  Let = 4,
-  Var = 8,
-}
+export const AstFlags = {
+  Exported: 1,
+  Const: 2,
+  Let: 4,
+  Var: 8,
+} as const;
 
 export type AstTable = {
   source: Bytes;
