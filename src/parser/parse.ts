@@ -532,6 +532,13 @@ export function parse(source: Bytes): AstTable {
       const body = appendNode(ast, SyntaxKind.EmptyStatement, loop, bodyStart, tokenLength(tokens, tokenLengths, token));
       setNodeLength(ast, loop, ast.starts[body] + nodeLength(ast, body) - start);
       token++;
+    } else if (tokens.kinds[token] === SyntaxKind.IfKeyword || tokens.kinds[token] === SyntaxKind.ForKeyword ||
+        tokens.kinds[token] === SyntaxKind.TryKeyword || tokens.kinds[token] === SyntaxKind.ConstKeyword ||
+        tokens.kinds[token] === SyntaxKind.LetKeyword || tokens.kinds[token] === SyntaxKind.VarKeyword ||
+        tokens.kinds[token] === SyntaxKind.ThrowKeyword || tokens.kinds[token] === SyntaxKind.ReturnKeyword) {
+      parseStatement(loop);
+      const body = lastChild(ast, loop);
+      setNodeLength(ast, loop, ast.starts[body] + nodeLength(ast, body) - start);
     } else {
       const bodyStart = tokens.starts[token];
       const body = appendNode(ast, SyntaxKind.ExpressionStatement, loop, bodyStart, 0);
