@@ -252,6 +252,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         ctx.funcStmts.push(ctx.funcStmts[target]);
         ctx.funcSources.push(ctx.funcSources[target]);
         ctx.funcOffsets.push(-1);
+        ctx.funcReturnLayouts.push(ctx.funcReturnLayouts[target] ?? -1);
+        ctx.funcReturnParamIndices.push(ctx.funcReturnParamIndices[target] ?? -1);
       }
     }
   }
