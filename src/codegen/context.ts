@@ -248,6 +248,7 @@ export function createContext(): CompilerContext {
     modules: [],
     ignoredImports: [],
     moduleImports: [],
+    namespaceImports: new Map(),
   }
 }
 
