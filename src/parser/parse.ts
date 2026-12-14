@@ -557,10 +557,6 @@ export function parse(source: Bytes): AstTable {
 
   const parseImport = (parent: number): void => {
     const start = tokens.starts[token++]; // import
-    if (tokens.kinds[token] === SyntaxKind.ClassKeyword) {
-      parseClassDeclaration(parent);
-      return;
-    }
     if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {
       token++;
       while (tokens.kinds[token] !== SyntaxKind.StringLiteral && tokens.kinds[token] !== SyntaxKind.EndOfFileToken) token++;
@@ -959,6 +955,10 @@ export function parse(source: Bytes): AstTable {
         return;
       }
       parseStatement(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.ClassKeyword) {
+      parseClassDeclaration(parent);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {
