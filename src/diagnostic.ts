@@ -129,7 +129,7 @@ export function locate(src: Bytes, byte: number): { line: number; column: number
 }
 
 function paintText(color: boolean, code: string, text: string): string {
-  return color ? `\\x1b[${code}m${text}\\x1b[0m` : text;
+  return color ? `\x1b[${code}m${text}\x1b[0m` : text;
 }
 
 function severityText(color: boolean, severity: string, text: string): string {
@@ -222,7 +222,7 @@ export function formatDiagnostic(
   }
   lines.push(`${state.pad} ${blueText(state.color, "|")}`);
   appendDiagnosticNotes(lines, opts.notes, state);
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 
 // ---------------------------------------------------------------------------
