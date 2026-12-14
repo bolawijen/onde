@@ -831,7 +831,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     if (be.operatorToken.kind !== SyntaxKind.EqualsToken) return false;
     const access = objectAccess(be.left, ctx);
     if (!access) return false;
-    return storeObjectProperty(access, be.right, ctx, expr, typeofExpression);
+    return storeObjectProperty(access, be.right, ctx, evalExpression, typeofExpression);
   }
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
