@@ -72,6 +72,8 @@ export type CompilerContext = {
   funcStmts: number[],
   funcSources: (ts.SourceFile | AstTable)[],
   funcOffsets: number[],
+  funcReturnLayouts: number[],
+  activeFunction: number,
   callOperands: number[],
   callFuncs: number[],
   loopBreakJumps: number[],
