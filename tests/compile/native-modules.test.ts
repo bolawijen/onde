@@ -110,3 +110,31 @@ test("native import binds an aliased plugin function to its local name", () => {
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
+
+test("native side-effect import accepts a registered plugin module without bindings", () => {
+  const ctx = createContext();
+  ctx.modules = [{
+    specifier: "probe",
+    loader: "object",
+    members: {
+      ping: (_args, state) => { state.instructs.push(0x90); },
+    },
+  }];
+
+  generate(parse('import "probe";'), ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.imports).toEqual([]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native selfhost lowers the plugin registry side-effect import", () => {
+  const ctx = createContext();
+  ctx.deferPluginErrors = true;
+
+  generate(parse('import "./plugins/index";'), ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.imports).toEqual([]);
+  expect(ctx.instructs.length).toBe(0);
+});
