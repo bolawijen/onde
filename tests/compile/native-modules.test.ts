@@ -248,6 +248,19 @@ test("namespace factory results expose nested object fields in if conditions", (
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("if conditions combine imported constants with namespace factory object fields", () => {
+  const ctx = link(
+    'import { ELF_CODE_OFFSET } from "./elf"; import * as codegen from "./context"; const context = codegen.createContext(); if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + context.internPool.length)) { let result = 1; }',
+    [
+      { specifier: "./elf", source: "export const ELF_CODE_OFFSET = 64;" },
+      { specifier: "./context", source: "export function createContext() { return { instructs: new Bytes(32), internPool: new Bytes(32) }; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native linked dependency lowers a plugin namespace import", () => {
   const ctx = createContext();
   ctx.modules = [{
