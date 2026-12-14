@@ -6,7 +6,7 @@ import { Bytes } from "../bytes";
 
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
   if (typeof fileOrSource === "string")
-    return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
+    return ts.createSourceFile(fileOrSource, text || "", ts.ScriptTarget.Latest, true);
   return parse(fileOrSource);
 }
 
@@ -15,16 +15,15 @@ export function identifierText(identifier: ts.Identifier): string {
 }
 
 function isCompilerSource(input: string): boolean {
-  const normalized = input.replaceAll("\\", "/");
-  return normalized === "src/onde.ts" || normalized.endsWith("/src/onde.ts");
+  return input === "src/onde.ts" || input.endsWith("/src/onde.ts");
 }
 
 // Bun's TypeScript entry point is the bootstrap path. A compiled Onde binary
 // uses the native parser for every input; the Bun bootstrap uses it only when
 // compiling Onde itself.
 export function usesNativeParser(argv: readonly string[]): boolean {
-  const launcher = (argv[1] ?? "").replaceAll("\\", "/");
-  const input = argv[2] ?? "";
+  const launcher = argv[1] || "";
+  const input = argv[2] || "";
   const runningBunSource = launcher.endsWith(".ts");
   return !runningBunSource || isCompilerSource(input);
 }
