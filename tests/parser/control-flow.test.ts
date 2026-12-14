@@ -6,7 +6,7 @@ import { toBytes } from "../harness";
 
 test("stores for initializer, condition, increment, and block rows", () => {
   const ast = parse(toBytes("for (let i = 0; i < 3; i++) {}"));
-  const block = ast.firstChildren[0];
+  const loop = ast.firstChildren[0];
   const init = ast.firstChildren[loop];
   const condition = ast.nextSiblings[init];
   const increment = ast.nextSiblings[condition];
@@ -29,7 +29,7 @@ test("parses assignment in a for initializer", () => {
 
 test("stores an empty loop body", () => {
   const ast = parse(toBytes("for (let i = 0; i < 3; i++);"));
-  const block = ast.firstChildren[0];
+  const loop = ast.firstChildren[0];
   const body = ast.nextSiblings[ast.nextSiblings[ast.nextSiblings[ast.firstChildren[loop]]]];
   expect(ast.kinds[body]).toBe(SyntaxKind.EmptyStatement);
 });
@@ -57,7 +57,7 @@ test("parses await as a prefix expression", () => {
 
 test("stores for-of binding, iterable, and body one liner", () => {
   const ast = parse(toBytes("for (const item of values);"));
-  const block = ast.firstChildren[0];
+  const loop = ast.firstChildren[0];
   const init = ast.firstChildren[loop];
   const iterable = ast.nextSiblings[init];
   const body = ast.nextSiblings[iterable];
@@ -69,7 +69,7 @@ test("stores for-of binding, iterable, and body one liner", () => {
 
 test("stores for-of binding, iterable, and body curly", () => {
   const ast = parse(toBytes("for (const item of values){}"));
-  const block = ast.firstChildren[0];
+  const loop = ast.firstChildren[0];
   const init = ast.firstChildren[loop];
   const iterable = ast.nextSiblings[init];
   const body = ast.nextSiblings[iterable];
@@ -88,7 +88,7 @@ test("accepts throw", () => {
 
 test("stores omitted classic for clauses as zero-width nodes", () => {
   const ast = parse(toBytes("for (;;) {}"));
-  const block = ast.firstChildren[0];
+  const loop = ast.firstChildren[0];
   const init = ast.firstChildren[loop];
   const condition = ast.nextSiblings[init];
   const increment = ast.nextSiblings[condition];
