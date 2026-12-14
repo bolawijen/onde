@@ -424,3 +424,36 @@ test("native module resolution scopes identical specifiers to their importer", (
   expect(resolveLinkedSource("/src/b.ts", "./shared", [fromA, fromB])).toBe(fromB);
   expect(resolveLinkedSource("/src/c.ts", "./shared", [fromA, fromB])).toBeUndefined();
 });
+
+
+test("native linker lowers identical relative imports against each owning source", () => {
+  const ctx = generateModules(
+    parse('import { run } from "./a"; import { fromA } from "./shared"; run(); fromA();'),
+    [
+      {
+        specifier: "./a",
+        importerId: "/src/entry.ts",
+        sourceId: "/src/a.ts",
+        ast: parse('import { fromB } from "./shared"; export function run() { return fromB(); }'),
+      },
+      {
+        specifier: "./shared",
+        importerId: "/src/entry.ts",
+        sourceId: "/src/shared-a.ts",
+        ast: parse("export function fromA() { return 1; }"),
+      },
+      {
+        specifier: "./shared",
+        importerId: "/src/a.ts",
+        sourceId: "/src/shared-b.ts",
+        ast: parse("export function fromB() { return 2; }"),
+      },
+    ],
+    createContext(),
+    "/src/entry.ts",
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toEqual(expect.arrayContaining([0, 1, 2]));
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
