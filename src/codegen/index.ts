@@ -1,7 +1,7 @@
 import { readIntern, readInternText, readNameId, readUtf8, writeIntern } from "../name";
 import { funcIndex } from "./functions";
 import { visit } from "./codegen";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { SyntaxKind } from "../parser/syntax";
