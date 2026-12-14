@@ -8,7 +8,7 @@ import {
   Operand, cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
   imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
   movImm, movReg, neg, popReg, pushReg,
-  movFloatImm, floatNeg, storeElem, storeElemImm,
+  movFloatImm, floatNeg, cvtsi2sd, floatBinary, movQRegFromXmm, movQXmmFromReg, storeElem, storeElemImm,
   subImm, subReg, patchJump,
 } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
@@ -21,7 +21,7 @@ import {
 import { funcIndex } from "./functions";
 import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
-import { floatAssignment, floatValue, isFloatExpression } from "./arith";
+import { isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { emitStringChar } from "./string";
@@ -51,6 +51,78 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
 import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, evalCall as lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
+
+// Float lowering stays in this module so it can call the expression
+// evaluator directly. Passing evaluator functions through the compiler's
+// generated code would require first-class function values.
+function evalFloatValue(expression: ts.Expression, ctx: CompilerContext): boolean {
+  if (expression.kind === SyntaxKind.ParenthesizedExpression)
+    return evalFloatValue((expression as ts.ParenthesizedExpression).expression, ctx);
+  if (expression.kind === SyntaxKind.NumericLiteral) {
+    movFloatImm(R_RAX, Number((expression as ts.NumericLiteral).text), ctx);
+    return true;
+  }
+  if (expression.kind === SyntaxKind.Identifier) {
+    const name = identifierText(expression as ts.Identifier);
+    if (name === "NaN") { movFloatImm(R_RAX, Number.NaN, ctx); return true; }
+    if (name === "Infinity") { movFloatImm(R_RAX, Number.POSITIVE_INFINITY, ctx); return true; }
+    const nameId = readIntern(name, ctx);
+    const reg = readNameId(nameId, ctx);
+    if (reg === undefined) return false;
+    if (ctx.floatVars[nameId] === 1) movReg(R_RAX, reg, ctx);
+    else {
+      cvtsi2sd(0, reg, ctx);
+      movQRegFromXmm(R_RAX, 0, ctx);
+    }
+    return true;
+  }
+  if (expression.kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = expression as ts.PrefixUnaryExpression;
+    if (unary.operator !== SyntaxKind.MinusToken || !evalFloatValue(unary.operand, ctx)) return false;
+    floatNeg(R_RAX, ctx);
+    return true;
+  }
+  if (expression.kind === SyntaxKind.BinaryExpression) {
+    const binary = expression as ts.BinaryExpression;
+    const op = binary.operatorToken.kind;
+    const floatOp = op === SyntaxKind.PlusToken ? "add" :
+      op === SyntaxKind.MinusToken ? "sub" :
+      op === SyntaxKind.AsteriskToken ? "mul" :
+      op === SyntaxKind.SlashToken ? "div" : undefined;
+    if (!floatOp || !evalFloatValue(binary.left, ctx)) return false;
+    pushReg(R_RAX, ctx);
+    if (!evalFloatValue(binary.right, ctx)) { popReg(R_RAX, ctx); return false; }
+    movQXmmFromReg(1, R_RAX, ctx);
+    popReg(R_R10, ctx);
+    movReg(R_RAX, R_R10, ctx);
+    movQXmmFromReg(0, R_RAX, ctx);
+    floatBinary(floatOp, 0, 1, ctx);
+    movQRegFromXmm(R_RAX, 0, ctx);
+    return true;
+  }
+  // Calls and other forms are not implicitly converted here. They need
+  // explicit call lowering rather than a function-valued evaluator callback.
+  return false;
+}
+
+function evalFloatAssignment(
+  dest: number,
+  op: "add" | "sub" | "mul" | "div",
+  left: ts.Expression,
+  right: ts.Expression,
+  ctx: CompilerContext,
+): boolean {
+  if (!evalFloatValue(left, ctx)) return false;
+  pushReg(R_RAX, ctx);
+  if (!evalFloatValue(right, ctx)) { popReg(R_RAX, ctx); return false; }
+  movQXmmFromReg(1, R_RAX, ctx);
+  popReg(R_R10, ctx);
+  movReg(R_RAX, R_R10, ctx);
+  movQXmmFromReg(0, R_RAX, ctx);
+  floatBinary(op, 0, 1, ctx);
+  movQRegFromXmm(dest, 0, ctx);
+  return true;
+}
 
 // Evaluate `expr` and leave its value in register `dest`.
 function astText(table: AstTable, index: number): string {
@@ -466,7 +538,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       }
       const be = expr as ts.BinaryExpression;
       if (isFloatExpression(be, ctx)) {
-        if (!floatValue(be, ctx, evalExpression, lowerCall)) return false;
+        if (!evalFloatValue(be, ctx)) return false;
         if (dest !== R_RAX) movReg(dest, R_RAX, ctx);
         return true;
       }
@@ -849,7 +921,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   if (plain !== undefined && plain !== BIN_MOD &&
       (ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
-    if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, expr, lowerCall)) return false;
+    if (!evalFloatAssignment(dest, floatOp, be.left, be.right, ctx)) return false;
     ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = 1;
     return true;
   }
