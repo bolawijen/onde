@@ -135,6 +135,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
     ctx.funcOffsets.push(-1);
+    ctx.funcReturnLayouts.push(-1);
   }
 }
 
