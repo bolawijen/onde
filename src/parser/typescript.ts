@@ -42,7 +42,7 @@ function declarationStart(text: string, start: number, end: number): number {
     let length = 0;
     for (const modifier of ["export", "default", "declare", "async"]) {
       if (text.slice(at, at + modifier.length) === modifier &&
-          !/[\\w$]/.test(text[at + modifier.length] ?? "")) {
+          !/[\w$]/.test(text[at + modifier.length] ?? "")) {
         length = modifier.length;
         break;
       }
