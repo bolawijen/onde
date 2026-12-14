@@ -47,44 +47,32 @@ function nativeFunctionExists(table: AstTable, name: string): boolean {
 }
 
 export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
-  switch (table.kinds[index]) {
-    case SyntaxKind.ParenthesizedExpression:
-      return nativeTypeof(table, table.firstChildren[index], ctx);
-    case SyntaxKind.StringLiteral:
-    case SyntaxKind.NoSubstitutionTemplateLiteral:
-    case SyntaxKind.TemplateExpression:
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return nativeTypeof(table, table.firstChildren[index], ctx);
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression) return "string";
+  if (kind === SyntaxKind.NumericLiteral) return "number";
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
+  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression) return "object";
+  if (kind === SyntaxKind.CallExpression) return "number";
+  if (kind === SyntaxKind.PrefixUnaryExpression)
+    return operatorText(table, index) === "!" ? "boolean" : "number";
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    if (name === "undefined") return "undefined";
+    if (name === "NaN" || name === "Infinity") return "number";
+    if (name === "console" || name === "process" || name === "Bun") return "object";
+    if (nativeFunctionExists(table, name) || funcIndex(name, ctx) !== -1) return "function";
+    const id = readIntern(name, ctx);
+    if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
       return "string";
-    case SyntaxKind.NumericLiteral:
-      return "number";
-    case SyntaxKind.TrueKeyword:
-    case SyntaxKind.FalseKeyword:
-      return "boolean";
-    case SyntaxKind.NullKeyword:
-    case SyntaxKind.ArrayLiteralExpression:
-    case SyntaxKind.ObjectLiteralExpression:
+    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
-    case SyntaxKind.CallExpression:
-      return "number";
-    case SyntaxKind.PrefixUnaryExpression:
-      return operatorText(table, index) === "!"
-        ? "boolean" : "number";
-    case SyntaxKind.Identifier: {
-      const name = astText(table, index);
-      if (name === "undefined") return "undefined";
-      if (name === "NaN" || name === "Infinity") return "number";
-      if (name === "console" || name === "process" || name === "Bun") return "object";
-      if (nativeFunctionExists(table, name) || funcIndex(name, ctx) !== -1) return "function";
-      const id = readIntern(name, ctx);
-      if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
-        return "string";
-      if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
-        return "object";
-      if (readNameId(id, ctx) !== undefined) return "number";
-      return undefined;
-    }
-    default:
-      return undefined;
+    if (readNameId(id, ctx) !== undefined) return "number";
   }
+  return undefined;
 }
 
 function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
