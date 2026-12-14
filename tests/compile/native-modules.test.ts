@@ -182,7 +182,7 @@ test("native linker rejects top-level state declared in two modules", () => {
     { specifier: "./b", source: "const x = 2;" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked modules declare top-level state "x" more than once']);
+  expect(ctx.warnings).toEqual(['linked modules declare top-level state "x" in both "./a" and "./b"']);
   expect(ctx.instructs.length).toBe(0);
 });
 
