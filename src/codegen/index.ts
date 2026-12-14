@@ -185,8 +185,16 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // call-site lookup name-based while allowing an imported function to have a
   // different local name (for example, { original as alias }).
   const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
-  ctx.namespaceImports = {};
-  ctx.namespaceConstants = {};
+  ctx.namespaceImportIds.length = 0;
+  ctx.namespaceImportStarts.length = 0;
+  ctx.namespaceImportCounts.length = 0;
+  ctx.namespaceImportMemberIds.length = 0;
+  ctx.namespaceImportFunctions.length = 0;
+  ctx.namespaceConstantIds.length = 0;
+  ctx.namespaceConstantStarts.length = 0;
+  ctx.namespaceConstantCounts.length = 0;
+  ctx.namespaceConstantMemberIds.length = 0;
+  ctx.namespaceConstantValueIds.length = 0;
   for (const source of sources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
@@ -195,12 +203,17 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       if (!dependency) continue;
       if (info.namespace) {
         const exports = moduleExports.get(info.spec) ?? new Set<string>();
-        const members: Record<string, number> = {};
+        ctx.namespaceImportIds.push(writeIntern(info.namespace, ctx));
+        ctx.namespaceImportStarts.push(ctx.namespaceImportMemberIds.length);
+        let count = 0;
         for (const member of exports) {
           const target = funcIndex(member, ctx);
-          if (target !== -1) members[member] = target;
+          if (target === -1) continue;
+          ctx.namespaceImportMemberIds.push(writeIntern(member, ctx));
+          ctx.namespaceImportFunctions.push(target);
+          count++;
         }
-        ctx.namespaceImports[writeIntern(info.namespace, ctx)] = members;
+        ctx.namespaceImportCounts.push(count);
       }
       for (const binding of info.bindings) {
         const importedId = readIntern(binding.imported, ctx);
@@ -245,13 +258,18 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       const info = importInfo(source, node);
       if (!info.namespace) continue;
       const exports = moduleExports.get(info.spec) ?? new Set<string>();
-      const constants: Record<string, number> = {};
+      ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
+      ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
+      let count = 0;
       for (const member of exports) {
         if (funcIndex(member, ctx) !== -1) continue;
         const id = readIntern(member, ctx);
-        if (id !== -1 && readNameId(id, ctx) !== undefined) constants[member] = id;
+        if (id === -1 || readNameId(id, ctx) === undefined) continue;
+        ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));
+        ctx.namespaceConstantValueIds.push(id);
+        count++;
       }
-      ctx.namespaceConstants[writeIntern(info.namespace, ctx)] = constants;
+      ctx.namespaceConstantCounts.push(count);
     }
   }
   visitTopLevel(entry, false);
