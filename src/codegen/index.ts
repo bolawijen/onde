@@ -54,14 +54,18 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       return ctx;
     }
     specs.push(dependency.specifier);
+    const tokens = lex(dependency.ast.source).tokens;
+    let token = 0;
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
       const kind = dependency.ast.kinds[node];
+      while (token < tokens.kinds.length && tokens.starts[token] < dependency.ast.starts[node]) token++;
+      const isExported = token > 0 && tokens.kinds[token - 1] === SyntaxKind.ExportKeyword;
       if (kind === SyntaxKind.VariableStatement) {
         const declaration = dependency.ast.firstChildren[node];
         const name = declaration === -1 ? -1 : dependency.ast.firstChildren[declaration];
         const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
         const text = readUtf8(dependency.ast.source, dependency.ast.starts[node], nodeLength(dependency.ast, node));
-        if (!text.startsWith("const ") || declaration === -1 ||
+        if (!isExported || !text.startsWith("const ") || declaration === -1 ||
             dependency.ast.nextSiblings[declaration] !== -1 || name === -1 ||
             dependency.ast.kinds[name] !== SyntaxKind.Identifier || initializer === -1 ||
             dependency.ast.kinds[initializer] !== SyntaxKind.NumericLiteral) {
