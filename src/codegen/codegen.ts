@@ -267,10 +267,27 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const expression = table.firstChildren[index];
         if (expression !== -1) {
           const returnLayout = ctx.funcReturnLayouts[ctx.activeFunction] ?? -1;
-          if (table.kinds[expression] === SyntaxKind.ObjectLiteralExpression && returnLayout >= 0) {
+          if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ObjectLiteralExpression) {
             const layout = materializeObjectLiteral(R_RAX, table, expression, ctx, (dest, ast, value, context) =>
               expr(dest, ast, context, value), returnLayout);
             if (layout === undefined) return;
+          } else if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ConditionalExpression) {
+            const conditionIndex = table.firstChildren[expression];
+            const whenTrue = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
+            const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
+            const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
+            if (!condition || whenTrue === -1 || whenFalse === -1) return;
+            cmp(condition.left, condition.right, ctx);
+            const otherwise = jccFalse(condition.jcc, ctx);
+            const trueLayout = materializeObjectLiteral(R_RAX, table, whenTrue, ctx, (dest, ast, value, context) =>
+              expr(dest, ast, context, value), returnLayout);
+            if (trueLayout === undefined) return;
+            const done = jmp(ctx);
+            patchJump(otherwise, ctx.instructs.length, ctx);
+            const falseLayout = materializeObjectLiteral(R_RAX, table, whenFalse, ctx, (dest, ast, value, context) =>
+              expr(dest, ast, context, value), returnLayout);
+            if (falseLayout === undefined) return;
+            patchJump(done, ctx.instructs.length, ctx);
           } else if (!expr(R_RAX, table, ctx, expression)) return;
         }
       } else if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
