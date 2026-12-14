@@ -90,7 +90,11 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     if (kind === SyntaxKind.PrefixUnaryExpression &&
         operatorText(table, index) === "!") {
       const condition = resolveCondition(table, ctx, evalExpr, table.firstChildren[index]);
-      return condition ? { ...condition, jcc: condition.jcc ^ 1 } : undefined;
+      if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
+      // Calls and other value-producing expressions can be tested directly
+      // for truthiness when their operand cannot be reduced to a comparison.
+      if (!evalExpr(R_R10, table, ctx, index)) return undefined;
+      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
     }
     if (kind === SyntaxKind.BinaryExpression) {
       const left = table.firstChildren[index];
@@ -105,9 +109,6 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     }
     // console.debug({kind:syntaxKindName(kind)})
     if (kind !== SyntaxKind.BinaryExpression) {
-      if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.NumericLiteral &&
-          kind !== SyntaxKind.Identifier && kind !== SyntaxKind.TrueKeyword &&
-          kind !== SyntaxKind.FalseKeyword && kind !== SyntaxKind.ParenthesizedExpression) return undefined;
       if (!evalExpr(R_R10, table, ctx, index)) return undefined;
       return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
     }
@@ -116,7 +117,10 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const operator = operatorText(table, index);
     const op = ({ "==": CmpOp.Eq, "===": CmpOp.Eq, "!=": CmpOp.Ne, "!==": CmpOp.Ne,
       "<": CmpOp.Lt, "<=": CmpOp.Le, ">": CmpOp.Gt, ">=": CmpOp.Ge } as Record<string, CmpOp>)[operator];
-    if (op === undefined) return undefined;
+    if (op === undefined) {
+      if (!evalExpr(R_R10, table, ctx, index)) return undefined;
+      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+    }
 
     const indexedOperand = (operand: number, scratch: number): Operand | undefined => {
       switch (table.kinds[operand]) {
