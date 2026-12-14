@@ -1,4 +1,4 @@
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import type { CmpOp } from "./ops";
 import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "./ops";
 
