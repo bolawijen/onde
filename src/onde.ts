@@ -61,7 +61,7 @@ try {
   const selfhost = isSelfhostBuildInvocation(Bun.argv);
   if (selfhost) context.deferPluginErrors = true;
   const useNative = usesNativeParser(Bun.argv);
-  if (selfhost && useNative) {
+  if (selfhost) {
     const entryId = path.resolve(sourcePath);
     const parsed = parseSelfhostText(sourceText);
     const graph = await codegen.loadModuleGraph(
@@ -74,7 +74,7 @@ try {
     );
     codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
   }
-  if (!selfhost || !useNative) {
+  if (!selfhost) {
     const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
     codegen.generate(parsed, context);
   }
