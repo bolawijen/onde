@@ -29,7 +29,7 @@ import { readUtf8 } from "../name";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 
-const R_RAX = 0;
+const CALL_R_RAX = 0;
 const R_R10 = 10;
 const R_R11 = 11;
 
@@ -251,7 +251,7 @@ export function nativeUserCall(
     argIndex++;
   }
   recordCall(call(ctx), fi, ctx);
-  if (dest !== R_RAX) movReg(dest, R_RAX, ctx);
+  if (dest !== CALL_R_RAX) movReg(dest, CALL_R_RAX, ctx);
   return true;
 }
 
@@ -520,7 +520,7 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
   }
 
   recordCall(call(ctx), fi, ctx);
-  return R_RAX;
+  return CALL_R_RAX;
 }
 
 // Lower the self-host CLI's small `['build', 'compile'].includes(Bun.argv[n])`
@@ -553,24 +553,24 @@ function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
       cmp({ reg: R_R11 }, { imm: expected }, ctx);
       missJumps.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     }
-    movImm(R_RAX, 1, ctx);
+    movImm(CALL_R_RAX, 1, ctx);
     foundJumps.push(jmp(ctx));
     const nextValue = ctx.instructs.length;
     for (const jump of missJumps) patchJump(jump, nextValue, ctx);
     missJumps = [];
   }
 
-  movImm(R_RAX, 0, ctx);
+  movImm(CALL_R_RAX, 0, ctx);
   const done = ctx.instructs.length;
   for (const jump of foundJumps) patchJump(jump, done, ctx);
-  return R_RAX;
+  return CALL_R_RAX;
 }
 
 function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): number | undefined {
   const argvIndex = bunArgIndex(expr);
   if (argvIndex !== undefined) {
-    bunArg(R_RAX, argvIndex, ctx);
-    return R_RAX;
+    bunArg(CALL_R_RAX, argvIndex, ctx);
+    return CALL_R_RAX;
   }
   if (expr.kind === SyntaxKind.Identifier) {
     const name = identifierText(expr);
@@ -634,15 +634,15 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
       }
 
       const folded = method === "endsWith"
-        ? stringEndsWith(R_RAX, property.expression, callExpr.arguments[0], ctx)
-        : stringIncludes(R_RAX, property.expression, callExpr.arguments[0], ctx);
-      if (folded) return R_RAX;
+        ? stringEndsWith(CALL_R_RAX, property.expression, callExpr.arguments[0], ctx)
+        : stringIncludes(CALL_R_RAX, property.expression, callExpr.arguments[0], ctx);
+      if (folded) return CALL_R_RAX;
 
       const receiver = runtimeStringRegister(property.expression, ctx);
       const lowered = receiver === undefined ? false : method === "endsWith"
-        ? cStringEndsWith(R_RAX, receiver, needle, ctx)
-        : cStringIncludes(R_RAX, receiver, needle, ctx);
-      if (lowered) return R_RAX;
+        ? cStringEndsWith(CALL_R_RAX, receiver, needle, ctx)
+        : cStringIncludes(CALL_R_RAX, receiver, needle, ctx);
+      if (lowered) return CALL_R_RAX;
       warnUnsupported(callee, `String.${method}() receiver must be compile-time or runtime C string`, ctx);
       return undefined;
     }
