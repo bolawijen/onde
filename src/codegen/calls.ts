@@ -176,8 +176,10 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
   const args = writeArgList(count, ctx);
   let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg], argIndex++)
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
     if (!writeNativeArg(args, argIndex, table, arg, ctx)) return false;
+    argIndex++;
+  }
 
   try {
     const result = member(args, ctx);
