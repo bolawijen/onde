@@ -258,7 +258,7 @@ function nativeIsSafeIntegerArgument(table: AstTable, index: number): number | u
 }
 
 function lowerNativeSafeIntegerConstant(dest: number, table: AstTable, argument: number, ctx: CompilerContext): boolean | undefined {
-  const value = nativeConstantNumber(table, argument, ctx);
+  const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument, ctx);
   if (value === undefined) return undefined;
   movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
   return true;
