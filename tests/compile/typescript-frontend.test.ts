@@ -92,3 +92,15 @@ test("TypeScript frontend keeps class declarations as top-level class nodes", ()
   expect(members).toContain(SyntaxKind.Constructor);
   expect(members).toContain(SyntaxKind.MethodDeclaration);
 });
+
+test("TypeScript frontend preserves type-only declaration kinds", () => {
+  const source = typeScriptAstTable(parseTypeScriptSource(
+    "types.ts",
+    "export interface Shape { width: number }\\nexport type Count = number;",
+  ) as import("typescript").SourceFile);
+  const first = source.firstChildren[0];
+  const second = source.nextSiblings[first];
+
+  expect(source.kinds[first]).toBe(SyntaxKind.InterfaceDeclaration);
+  expect(source.kinds[second]).toBe(SyntaxKind.TypeAliasDeclaration);
+});
