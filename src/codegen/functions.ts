@@ -19,7 +19,7 @@ import { registerObjectLiteral } from "./object-literal";
 // All function/call state lives in CompilerContext as flat parallel arrays
 // indexed by function id, so there is one home for the record and no module
 // level mutable globals.
-const FUNCTION_VAR_REGS = [12, 13, 14, 15];
+const FUNCTION_VAR_REGS = [12, 13, 14, 15, 3, 5];
 export const ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
 
 export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
@@ -27,7 +27,7 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
   if (id === -1) return undefined;
   if (ctx.localNames) {
     const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return 12 + i;
+    if (i !== -1) return FUNCTION_VAR_REGS[i];
   }
   const i = ctx.identifiers.indexOf(id);
   return i !== -1 ? 12 + i : undefined;
