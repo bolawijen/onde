@@ -125,9 +125,12 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           names.push((alias < 0 ? text : text.slice(0, alias)).trim());
         }
       }
-      if (hasNamespace && !ctx.modules.some((module) => module.specifier === spec)) {
-        ctx.warnings.push(`linked namespace imports currently require a registered plugin module at byte ${source.starts[node]}`);
-        return false;
+      if (hasNamespace) {
+        if (!moduleExports.has(spec) && !ctx.modules.some((module) => module.specifier === spec)) {
+          ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${spec}"`);
+          return false;
+        }
+        if (moduleExports.has(spec)) continue;
       }
       if (names.length === 0) continue;
       const declarationText = readUtf8(source.source, source.starts[node], nodeLength(source, node));
@@ -165,15 +168,22 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // call-site lookup name-based while allowing an imported function to have a
   // different local name (for example, { original as alias }).
   const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
+  ctx.namespaceImports = {};
   for (const source of sources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       let spec = "";
       const imports: { imported: string; local: string }[] = [];
+      let namespace: string | undefined;
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         const raw = readUtf8(source.source, source.starts[child], nodeLength(source, child));
         if (source.kinds[child] === SyntaxKind.StringLiteral) spec = raw.slice(1, -1);
         else if (source.kinds[child] === SyntaxKind.ImportSpecifier) {
+          if (raw.startsWith("*")) {
+            const alias = raw.match(/^\*\s+as\s+(.+)$/);
+            if (alias) namespace = alias[1].trim();
+            continue;
+          }
           const alias = raw.indexOf(" as ");
           const imported = (alias < 0 ? raw : raw.slice(0, alias)).trim();
           const local = (alias < 0 ? raw : raw.slice(alias + 4)).trim();
@@ -182,6 +192,15 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       }
       const dependency = dependencies.find((item) => item.specifier === spec);
       if (!dependency) continue;
+      if (namespace) {
+        const exports = moduleExports.get(spec) ?? new Set<string>();
+        const members: Record<string, number> = {};
+        for (const member of exports) {
+          const target = funcIndex(member, ctx);
+          if (target !== -1) members[member] = target;
+        }
+        ctx.namespaceImports[writeIntern(namespace, ctx)] = members;
+      }
       for (const binding of imports) {
         const importedId = readIntern(binding.imported, ctx);
         const target = ctx.funcNames.indexOf(importedId);
