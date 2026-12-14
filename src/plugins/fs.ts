@@ -1,4 +1,4 @@
-import { CompilerContext } from "../codegen/context";
+import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
 import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
