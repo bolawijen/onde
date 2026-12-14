@@ -13,7 +13,7 @@ import { expr as lowerExpression } from "./eval";
 
 const R_R10 = 10;
 const R_R11 = 11;
-const R_RAX = 0;
+const CONDITION_R_RAX = 0;
 
 function nativeNodeEnv(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
@@ -56,7 +56,7 @@ function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContex
     cmp({ reg: R_R11 }, { imm: i === expected.length ? 0 : expected.charCodeAt(i) }, ctx);
     mismatch.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   }
-  movImm(R_RAX, 1, ctx);
+  movImm(CONDITION_R_RAX, 1, ctx);
   const found = jmp(ctx);
   const nextEntry = ctx.instructs.length;
   for (const jump of mismatch) patchJump(jump, nextEntry, ctx);
@@ -65,7 +65,7 @@ function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContex
 
   const notFound = ctx.instructs.length;
   patchJump(noMoreEntries, notFound, ctx);
-  movImm(R_RAX, 0, ctx);
+  movImm(CONDITION_R_RAX, 0, ctx);
   patchJump(found, ctx.instructs.length, ctx);
   return true;
 }
@@ -156,7 +156,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       if (comparison !== undefined &&
           (nativeNodeEnv(table, left) && emitNodeEnvEquals(table, right, ctx) ||
            nativeNodeEnv(table, right) && emitNodeEnvEquals(table, left, ctx)))
-        return { left: { reg: R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
+        return { left: { reg: CONDITION_R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
     }
     // console.debug({kind:syntaxKindName(kind)})
     if (kind !== SyntaxKind.BinaryExpression) {
