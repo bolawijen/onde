@@ -353,20 +353,23 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       identifierCounts.set(name, (identifierCounts.get(name) ?? 0) + 1);
     }
   }
-  // Type aliases and interfaces are erased; their declaration names are
-  // not runtime references to same-named const values.
-  for (const source of sources) {
-    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-      if (source.kinds[node] !== SyntaxKind.TypeAliasDeclaration &&
-          source.kinds[node] !== SyntaxKind.InterfaceDeclaration) continue;
-      let name = source.firstChildren[node];
-      while (name !== -1 && source.kinds[name] !== SyntaxKind.Identifier)
-        name = source.nextSiblings[name];
-      if (name === -1) continue;
-      const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+  // Type aliases and interfaces are erased; none of their identifiers are
+  // runtime references to same-named const values.
+  const eraseTypeIdentifiers = (source: AstTable, node: number): void => {
+    if (source.kinds[node] === SyntaxKind.Identifier) {
+      const text = readUtf8(source.source, source.starts[node], nodeLength(source, node));
       const count = identifierCounts.get(text) ?? 0;
       if (count <= 1) identifierCounts.delete(text);
       else identifierCounts.set(text, count - 1);
+    }
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
+      eraseTypeIdentifiers(source, child);
+  };
+  for (const source of sources) {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] === SyntaxKind.TypeAliasDeclaration ||
+          source.kinds[node] === SyntaxKind.InterfaceDeclaration)
+        eraseTypeIdentifiers(source, node);
     }
   }
   const isUnreferencedConst = (source: AstTable, node: number): boolean => {
