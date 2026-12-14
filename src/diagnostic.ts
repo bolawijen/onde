@@ -79,16 +79,10 @@ function srcSlice(src: any, start: number, end: number): Uint8Array {
   return u;
 }
 
-const lineIndexCache = new WeakMap<object, number[]>();
-
 function lineStarts(src: any): number[] {
-  let table = lineIndexCache.get(src);
-  if (!table) {
-    table = [0];
-    for (let i = 0; i < src.length; i++) {
-      if (src[i] === 10) table.push(i + 1);
-    }
-    lineIndexCache.set(src, table);
+  const table = [0];
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] === 10) table.push(i + 1);
   }
   return table;
 }
