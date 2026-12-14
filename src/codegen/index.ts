@@ -1,4 +1,4 @@
-import { readInternText, readUtf8, writeIntern } from "../name";
+import { readIntern, readInternText, readUtf8, writeIntern } from "../name";
 import { visit } from "./codegen";
 import { CompilerContext } from "./context";
 import { resetTables } from "./tables";
