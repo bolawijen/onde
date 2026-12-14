@@ -9,6 +9,18 @@ import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow
 
 type LiteralProperty = { name: string; type: number; value: any };
 
+function bytesCapacity(table: AstTable, index: number): number | undefined {
+  if (table.kinds[index] !== SyntaxKind.NewExpression) return undefined;
+  const call = table.firstChildren[index];
+  const callee = call === -1 ? -1 : table.firstChildren[call];
+  const argument = callee === -1 ? -1 : table.nextSiblings[callee];
+  if (call === -1 || table.kinds[call] !== SyntaxKind.CallExpression || callee === -1 ||
+      table.kinds[callee] !== SyntaxKind.Identifier || readUtf8(table.source, table.starts[callee], nodeLength(table, callee)) !== "Bytes" ||
+      argument === -1 || table.kinds[argument] !== SyntaxKind.NumericLiteral || table.nextSiblings[argument] !== -1) return undefined;
+  const capacity = Number(readUtf8(table.source, table.starts[argument], nodeLength(table, argument)));
+  return Number.isSafeInteger(capacity) && capacity >= 0 ? capacity : undefined;
+}
+
 function literalProperties(table: AstTable, index: number): LiteralProperty[] | undefined {
   if (table.kinds[index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
   const properties: LiteralProperty[] = [];
@@ -38,6 +50,10 @@ function literalProperties(table: AstTable, index: number): LiteralProperty[] | 
     } else if (kind === SyntaxKind.ObjectLiteralExpression) {
       if (!literalProperties(table, value)) return undefined;
       properties.push({ name: nameText, type: PROP_OBJECT, value: { node: value } });
+    } else if (kind === SyntaxKind.NewExpression) {
+      const capacity = bytesCapacity(table, value);
+      if (capacity === undefined) return undefined;
+      properties.push({ name: nameText, type: PROP_OBJECT, value: { bytesCapacity: capacity } });
     } else {
       return undefined;
     }
@@ -62,7 +78,7 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
         const childLayout = ctx.objectPropObjectIds[slot];
         if (childLayout < 0 ||
             registerObjectLiteral(table, property.value.node, ctx, childLayout) === undefined) return undefined;
-      }
+      } else if (property.value?.bytesCapacity !== undefined && ctx.objectPropObjectIds[slot] < 0) return undefined;
     }
   }
   const layout = layoutOverride >= 0 ? layoutOverride : createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
@@ -80,6 +96,13 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
       const childLayout = registerObjectLiteral(table, property.value.node, ctx, existingChild);
       if (childLayout === undefined) return undefined;
       ctx.objectPropObjectIds[slot] = childLayout;
+    } else if (property.value?.bytesCapacity !== undefined) {
+      const childLayout = createObjectLayout([writeIntern("buffer", ctx), writeIntern("length", ctx)], ctx);
+      ctx.objectPropObjectIds[slot] = childLayout;
+      const childStart = ctx.objectPropStarts[childLayout];
+      ctx.objectPropValueTypes[childStart] = PROP_OBJECT;
+      ctx.objectPropValueTypes[childStart + 1] = PROP_NUMBER;
+      ctx.objectPropValues[childStart + 1] = 0;
     }
   }
   return layout;
@@ -147,6 +170,18 @@ export function materializeObjectLiteral(
       if (childLayout === undefined) return undefined;
       ctx.objectPropValueTypes[slot] = PROP_OBJECT;
       ctx.objectPropObjectIds[slot] = childLayout;
+      storeElem(dest, offset, scratch, 8, ctx);
+    } else if (kind === SyntaxKind.NewExpression) {
+      const capacity = bytesCapacity(table, value);
+      const childLayout = ctx.objectPropObjectIds[slot] ?? -1;
+      if (capacity === undefined || childLayout < 0) return undefined;
+      pushReg(dest, ctx);
+      mmap(16, scratch, ctx);
+      mmap(Math.max(1, capacity), dest, ctx);
+      storeElem(scratch, 0, dest, 8, ctx);
+      storeElemImm(scratch, 8, 0, 8, ctx);
+      popReg(dest, ctx);
+      ctx.objectPropValueTypes[slot] = PROP_OBJECT;
       storeElem(dest, offset, scratch, 8, ctx);
     } else {
       pushReg(dest, ctx);
