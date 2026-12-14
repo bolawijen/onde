@@ -345,6 +345,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // call-site lookup name-based while allowing an imported function to have a
   // different local name (for example, { original as alias }).
   const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
+  const materializedConstants = new Map<AstTable, Set<number>>();
   // Numeric module constants live in the constant table, not the six
   // callee-saved variable registers. This keeps private constants independent
   // of the number of linked modules.
@@ -443,7 +444,6 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     }
   }
 
-  const materializedConstants = new Map<AstTable, Set<number>>();
   const visitTopLevel = (source: AstTable, importsOnly: boolean): void => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
