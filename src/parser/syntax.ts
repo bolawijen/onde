@@ -1,7 +1,7 @@
 // Parser-independent syntax-kind IDs used by the lowering backend.
 // `typescript` currently emits these numeric IDs; keep that coupling in the
 // frontend adapter rather than making every lowering module load its runtime.
-export enum SyntaxKind {
+export const SyntaxKind = {
   EndOfFileToken = 1,
   OpenBraceToken = 19,
   CloseBraceToken = 20,
@@ -151,8 +151,10 @@ export enum SyntaxKind {
   ImportSpecifier = 277,
   PropertyAssignment = 304,
   ShorthandPropertyAssignment = 305,
-  SourceFile = 308,
+  SourceFile: 308,
 };
+
+export type SyntaxKind = number;
 
 export const syntaxKindNames: Record<number, string> = {
   0: "FirstToken",
