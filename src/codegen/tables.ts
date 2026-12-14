@@ -303,6 +303,8 @@ export function blobCall(name: string, method: string, ctx: CompilerContext): nu
 // successive compilations in the same process do not see stale bindings. The
 // intern pool is left intact: ids stay stable, only the value arrays reset.
 export function resetTables(ctx: CompilerContext): void {
+  ctx.constantIds.length = 0;
+  ctx.constantValues.length = 0;
   ctx.stringVals.length = 0;
   ctx.runtimeStringVars.length = 0;
   ctx.floatVars.length = 0;
