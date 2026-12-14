@@ -157,3 +157,9 @@ export function readNameId(id: number, ctx: CompilerContext): number | undefined
   const i = ctx.vars.indexOf(id);
   return i !== -1 ? NAME_VAR_REGS[i] : undefined;
 }
+
+
+export function readNumericConstant(id: number, ctx: CompilerContext): number | undefined {
+  const index = ctx.constantIds.indexOf(id);
+  return index < 0 ? undefined : ctx.constantValues[index];
+}
