@@ -463,41 +463,35 @@ export function containsDivMod(node: ts.Node): boolean {
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
 // anything we cannot materialise into a single register.
-function arg(reg: number, arg: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
-  switch (arg.kind) {
-    case SyntaxKind.NumericLiteral:
-      movImm(reg, Number((arg as ts.NumericLiteral).text), ctx);
-      return true;
-
-    case SyntaxKind.Identifier: {
-      const src = readNameId(readIntern(identifierText(arg as ts.Identifier), ctx), ctx);
-      if (src === undefined) return false;
-      if (src !== reg) movReg(reg, src, ctx);
-      return true;
-    }
-
-    case SyntaxKind.ElementAccessExpression: {
-      const index = bunArgIndex(arg);
-      if (index === undefined) return false;
-      bunArg(reg, index, ctx);
-      return true;
-    }
-
-    case SyntaxKind.ParenthesizedExpression:
-      return arg(reg, (arg as ts.ParenthesizedExpression).expression, ctx, expr);
-
-    case SyntaxKind.PrefixUnaryExpression: {
-      const ue = arg as ts.PrefixUnaryExpression;
-      if (ue.operator !== SyntaxKind.MinusToken || ue.operand.kind !== SyntaxKind.NumericLiteral)
-        return false;
-      movImm(reg, -Number((ue.operand as ts.NumericLiteral).text), ctx);
-      return true;
-    }
+function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
+  const kind = expression.kind;
+  if (kind === SyntaxKind.NumericLiteral) {
+    movImm(reg, Number((expression as ts.NumericLiteral).text), ctx);
+    return true;
   }
-
-  // Computed expression: fine as long as it does not hide a nested call.
-  if (containsCall(arg)) return false;
-  return expr(reg, arg, ctx);
+  if (kind === SyntaxKind.Identifier) {
+    const src = readNameId(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
+    if (src === undefined) return false;
+    if (src !== reg) movReg(reg, src, ctx);
+    return true;
+  }
+  if (kind === SyntaxKind.ElementAccessExpression) {
+    const index = bunArgIndex(expression);
+    if (index === undefined) return false;
+    bunArg(reg, index, ctx);
+    return true;
+  }
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return lowerArg(reg, (expression as ts.ParenthesizedExpression).expression, ctx, expr);
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = expression as ts.PrefixUnaryExpression;
+    if (unary.operator !== SyntaxKind.MinusToken || unary.operand.kind !== SyntaxKind.NumericLiteral)
+      return false;
+    movImm(reg, -Number((unary.operand as ts.NumericLiteral).text), ctx);
+    return true;
+  }
+  if (containsCall(expression)) return false;
+  return expr(reg, expression, ctx);
 }
 
 //  a call to a user-defined function: arguments into rdi/rsi/rdx/rcx/r8/r9,
@@ -510,7 +504,7 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
   }
 
   for (let i = 0; i < args.length; i++) {
-    if (!arg(ARG_REGS[i], args[i], ctx, expr)) {
+    if (!lowerArg(ARG_REGS[i], args[i], ctx, expr)) {
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
     }
@@ -646,75 +640,69 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
   }
 
   const args = resolveArgList(callExpr, ctx, expr);
-  switch (callee.kind) {
-    // module.method(...)
-    case SyntaxKind.PropertyAccessExpression: {
-      const pa = callee as ts.PropertyAccessExpression;
-      // blob.method(...) — Blob surface; unaccommodated members become a no-op.
-      if (pa.expression.kind === SyntaxKind.Identifier) {
-        const receiver = identifierText(pa.expression as ts.Identifier);
-        const method = identifierText(pa.name);
-        const blob = getBlob(receiver, ctx);
-        if (blob !== -1) {
-          const result = blobCall(receiver, method, ctx);
-          if (result === undefined) warnUnsupported(callee, `Blob.${method}() is not implemented`, ctx);
-          return result;
-        }
-      }
-      if (pa.expression.kind !== SyntaxKind.Identifier) {
-        warnUnsupported(callee, "method calls on computed expressions are not supported", ctx);
-        return undefined;
-      }
-      const mod = identifierText(pa.expression as ts.Identifier);
+  if (callee.kind === SyntaxKind.PropertyAccessExpression) {
+    const pa = callee as ts.PropertyAccessExpression;
+    if (pa.expression.kind === SyntaxKind.Identifier) {
+      const receiver = identifierText(pa.expression as ts.Identifier);
       const method = identifierText(pa.name);
-      const namespaceId = readIntern(mod, ctx);
-      const memberId = readIntern(method, ctx);
-      const linkedFunction = namespaceId === -1 || memberId === -1
-        ? undefined
-        : namespaceFunction(namespaceId, memberId, ctx);
-      if (linkedFunction !== undefined) return evalUserCall(callExpr, linkedFunction, ctx, expr);
-      const member = resolveMember(mod, method, ctx);
-      if (!member) {
-        warnUnsupported(callee, `API ${mod}.${method}() is not implemented or its plugin is disabled`, ctx);
+      const blob = getBlob(receiver, ctx);
+      if (blob !== -1) {
+        const result = blobCall(receiver, method, ctx);
+        if (result === undefined) warnUnsupported(callee, `Blob.${method}() is not implemented`, ctx);
+        return result;
+      }
+    }
+    if (pa.expression.kind !== SyntaxKind.Identifier) {
+      warnUnsupported(callee, "method calls on computed expressions are not supported", ctx);
+      return undefined;
+    }
+    const mod = identifierText(pa.expression as ts.Identifier);
+    const method = identifierText(pa.name);
+    const namespaceId = readIntern(mod, ctx);
+    const memberId = readIntern(method, ctx);
+    const linkedFunction = namespaceId === -1 || memberId === -1
+      ? undefined
+      : namespaceFunction(namespaceId, memberId, ctx);
+    if (linkedFunction !== undefined) return evalUserCall(callExpr, linkedFunction, ctx, expr);
+    const member = resolveMember(mod, method, ctx);
+    if (!member) {
+      warnUnsupported(callee, `API ${mod}.${method}() is not implemented or its plugin is disabled`, ctx);
+      return undefined;
+    }
+    try {
+      return member(args, ctx);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      warnUnsupported(callee, `API ${mod}.${method}() could not be lowered: ${reason}`, ctx);
+      if (ctx.deferPluginErrors) {
+        ctx.pluginErrors.push(`${mod}.${method}: ${reason}`);
         return undefined;
       }
-      try {
-        return member(args, ctx);
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        warnUnsupported(callee, `API ${mod}.${method}() could not be lowered: ${reason}`, ctx);
-        if (ctx.deferPluginErrors) {
-          ctx.pluginErrors.push(`${mod}.${method}: ${reason}`);
-          return undefined;
-        }
-        throw error;
-      }
+      throw error;
     }
-    case SyntaxKind.Identifier: {
-      // importedFn(...)
-      const name = identifierText(callee as ts.Identifier);
-      const id = readIntern(name, ctx);
-      if (id !== -1 && ctx.imports.includes(id)) {
-        const builtin = ctx.builtins[id];
-        if (builtin) {
-          try {
-            return builtin(args, ctx);
-          } catch (error) {
-            const reason = error instanceof Error ? error.message : String(error);
-            warnUnsupported(callee, `API ${name}() could not be lowered: ${reason}`, ctx);
-            if (ctx.deferPluginErrors) {
-              ctx.pluginErrors.push(`${name}: ${reason}`);
-              return undefined;
-            }
-            throw error;
-          }
-        }
-      }
-      warnUnsupported(callee, `function API ${name}() is not implemented or not imported`, ctx);
-      return undefined;
-    }
-    default:
-      warnUnsupported(callee, "this call target is not supported", ctx);
-      return undefined;
   }
+  if (callee.kind === SyntaxKind.Identifier) {
+    const name = identifierText(callee as ts.Identifier);
+    const id = readIntern(name, ctx);
+    if (id !== -1 && ctx.imports.includes(id)) {
+      const builtin = ctx.builtins[id];
+      if (builtin) {
+        try {
+          return builtin(args, ctx);
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          warnUnsupported(callee, `API ${name}() could not be lowered: ${reason}`, ctx);
+          if (ctx.deferPluginErrors) {
+            ctx.pluginErrors.push(`${name}: ${reason}`);
+            return undefined;
+          }
+          throw error;
+        }
+      }
+    }
+    warnUnsupported(callee, `function API ${name}() is not implemented or not imported`, ctx);
+    return undefined;
+  }
+  warnUnsupported(callee, "this call target is not supported", ctx);
+  return undefined;
 }
