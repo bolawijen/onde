@@ -538,8 +538,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         cmp(cond.left, cond.right, ctx);
         const skip = jccFalse(cond.jcc, ctx);
         const body = table.nextSiblings[conditionIndex];
+        const elseBody = body === -1 ? -1 : table.nextSiblings[body];
         if (body !== -1) visit(body, table, ctx);
-        patchJump(skip, ctx.instructs.length, ctx);
+        if (elseBody !== -1) {
+          const done = jmp(ctx);
+          patchJump(skip, ctx.instructs.length, ctx);
+          visit(elseBody, table, ctx);
+          patchJump(done, ctx.instructs.length, ctx);
+        } else {
+          patchJump(skip, ctx.instructs.length, ctx);
+        }
         return;
       }
 
