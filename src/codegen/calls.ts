@@ -333,7 +333,7 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
 export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | undefined {
   const kind = expr.kind;
   if (kind === SyntaxKind.ParenthesizedExpression)
-    return typeofExpression((expr as ts.ParenthesizedExpression).expression, ctx);
+    return typeofExpression((expr).expression, ctx);
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return "string";
   if (kind === SyntaxKind.NumericLiteral) return "number";
@@ -344,7 +344,7 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
   if (kind === SyntaxKind.VoidExpression) return "undefined";
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.BinaryExpression) {
-    const be = expr as ts.BinaryExpression;
+    const be = expr;
     const operator = be.operatorToken.kind;
     if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.EqualsEqualsEqualsToken ||
         operator === SyntaxKind.ExclamationEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken ||
@@ -357,11 +357,11 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
       ? "string" : "number";
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const ue = expr as ts.PrefixUnaryExpression;
+    const ue = expr;
     return ue.operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
   }
   if (kind === SyntaxKind.Identifier) {
-    const name = identifierText(expr as ts.Identifier);
+    const name = identifierText(expr);
     if (name === "undefined") return "undefined";
     if (name === "NaN" || name === "Infinity") return "number";
     if (name === "console" || name === "process" || name === "Bun") return "object";
@@ -383,17 +383,17 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
 // for n >= 2 maps to the native process stack's argv[n - 1].
 export function bunArgIndex(expr: ts.Expression): number | undefined {
   if (expr.kind !== SyntaxKind.ElementAccessExpression) return undefined;
-  const access = expr as ts.ElementAccessExpression;
+  const access = expr;
   const base = access.expression;
   const index = access.argumentExpression;
   if (base.kind !== SyntaxKind.PropertyAccessExpression || !index || index.kind !== SyntaxKind.NumericLiteral)
     return undefined;
-  const property = base as ts.PropertyAccessExpression;
+  const property = base;
   if (property.expression.kind !== SyntaxKind.Identifier ||
-      identifierText(property.expression as ts.Identifier) !== "Bun" || property.name.kind !== SyntaxKind.Identifier ||
+      identifierText(property.expression) !== "Bun" || property.name.kind !== SyntaxKind.Identifier ||
       identifierText(property.name) !== "argv")
     return undefined;
-  const n = Number((index as ts.NumericLiteral).text);
+  const n = Number((index).text);
   return Number.isSafeInteger(n) && n >= 2 ? n : undefined;
 }
 
@@ -417,10 +417,10 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
   const list = writeArgList(args.length, ctx);
   const callee = callExpr.expression;
   const spawn = callee.kind === SyntaxKind.PropertyAccessExpression &&
-    (callee as ts.PropertyAccessExpression).name.kind === SyntaxKind.Identifier &&
-    identifierText((callee as ts.PropertyAccessExpression).name) === "spawn" &&
-    (callee as ts.PropertyAccessExpression).expression.kind === SyntaxKind.Identifier &&
-    identifierText((callee as ts.PropertyAccessExpression).expression as ts.Identifier) === "Bun";
+    (callee).name.kind === SyntaxKind.Identifier &&
+    identifierText((callee).name) === "spawn" &&
+    (callee).expression.kind === SyntaxKind.Identifier &&
+    identifierText((callee).expression) === "Bun";
   for (let i = 0; i < args.length; i++) {
     if (spawn && i === 1 && args[i].kind === SyntaxKind.ObjectLiteralExpression) {
       writeArg(list, i, ARG_LIST, writeArgList(0, ctx), ctx);
@@ -452,7 +452,7 @@ export function containsDivMod(node: ts.Node): boolean {
   const visit = (n: ts.Node): void => {
     if (found) return;
     if (n.kind === SyntaxKind.BinaryExpression) {
-      const op = binOpOf((n as ts.BinaryExpression).operatorToken.kind);
+      const op = binOpOf((n).operatorToken.kind);
       if (op === BinOp.Div || op === BinOp.Mod) { found = true; return; }
     }
     n.forEachChild(visit);
@@ -466,11 +466,11 @@ export function containsDivMod(node: ts.Node): boolean {
 function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
   const kind = expression.kind;
   if (kind === SyntaxKind.NumericLiteral) {
-    movImm(reg, Number((expression as ts.NumericLiteral).text), ctx);
+    movImm(reg, Number((expression).text), ctx);
     return true;
   }
   if (kind === SyntaxKind.Identifier) {
-    const src = readNameId(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
+    const src = readNameId(readIntern(identifierText(expression), ctx), ctx);
     if (src === undefined) return false;
     if (src !== reg) movReg(reg, src, ctx);
     return true;
@@ -482,12 +482,12 @@ function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, 
     return true;
   }
   if (kind === SyntaxKind.ParenthesizedExpression)
-    return lowerArg(reg, (expression as ts.ParenthesizedExpression).expression, ctx, expr);
+    return lowerArg(reg, (expression).expression, ctx, expr);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = expression as ts.PrefixUnaryExpression;
+    const unary = expression;
     if (unary.operator !== SyntaxKind.MinusToken || unary.operand.kind !== SyntaxKind.NumericLiteral)
       return false;
-    movImm(reg, -Number((unary.operand as ts.NumericLiteral).text), ctx);
+    movImm(reg, -Number((unary.operand).text), ctx);
     return true;
   }
   if (containsCall(expression)) return false;
@@ -519,14 +519,14 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
 // literal strings and one argv operand so all bytes and branches are known.
 function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
   if (callExpr.arguments.length !== 1) return undefined;
-  const callee = callExpr.expression as ts.PropertyAccessExpression;
-  const values = (callee.expression as ts.ArrayLiteralExpression).elements;
+  const callee = callExpr.expression;
+  const values = (callee.expression).elements;
   const argIndex = bunArgIndex(callExpr.arguments[0]);
   if (argIndex === undefined || values.some((value) =>
       value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral))
     return undefined;
   for (const value of values) {
-    if ((value as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral).text.includes("\0")) return undefined;
+    if ((value | ts.NoSubstitutionTemplateLiteral).text.includes("\0")) return undefined;
   }
 
   bunArg(R_R10, argIndex, ctx);
@@ -534,7 +534,7 @@ function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
   let missJumps: number[] = [];
 
   for (const value of values) {
-    const text = (value as ts.StringLiteral | ts.NoSubstitutionTemplateLiteral).text;
+    const text = (value | ts.NoSubstitutionTemplateLiteral).text;
     const id = writeIntern(text, ctx);
     const start = ctx.internStarts[id];
     const length = ctx.internLengths[id];
@@ -564,7 +564,7 @@ function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): numbe
     return R_RAX;
   }
   if (expr.kind === SyntaxKind.Identifier) {
-    const name = identifierText(expr as ts.Identifier);
+    const name = identifierText(expr);
     const id = readIntern(name, ctx);
     if (id !== -1 && ctx.runtimeStringVars[id]) return readNameArg(name, ctx);
   }
@@ -575,9 +575,9 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
   const callee = callExpr.expression;
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const access = callee as ts.PropertyAccessExpression;
+    const access = callee;
     if (access.expression.kind === SyntaxKind.Identifier &&
-        identifierText(access.expression as ts.Identifier) === "Math" &&
+        identifierText(access.expression) === "Math" &&
         access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "max") {
       if (!resolveMember("Math", "max", ctx)) {
         warnUnsupported(callee, "API Math.max() is not implemented or its plugin is disabled", ctx);
@@ -594,12 +594,12 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
 
   // fn(...) where fn is declared in this file
   if (callee.kind === SyntaxKind.Identifier) {
-    const fi = funcIndex(identifierText(callee as ts.Identifier), ctx);
+    const fi = funcIndex(identifierText(callee), ctx);
     if (fi !== -1) return evalUserCall(callExpr, fi, ctx, expr);
   }
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const property = callee as ts.PropertyAccessExpression;
+    const property = callee;
     if (property.name.kind === SyntaxKind.Identifier && identifierText(property.name) === "includes" &&
         property.expression.kind === SyntaxKind.ArrayLiteralExpression) {
       const result = argvStringIncludes(callExpr, ctx);
@@ -610,7 +610,7 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
   }
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const property = callee as ts.PropertyAccessExpression;
+    const property = callee;
     if (property.name.kind === SyntaxKind.Identifier &&
         (identifierText(property.name) === "endsWith" || identifierText(property.name) === "includes")) {
       const method = identifierText(property.name);
@@ -641,9 +641,9 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
 
   const args = resolveArgList(callExpr, ctx, expr);
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const pa = callee as ts.PropertyAccessExpression;
+    const pa = callee;
     if (pa.expression.kind === SyntaxKind.Identifier) {
-      const receiver = identifierText(pa.expression as ts.Identifier);
+      const receiver = identifierText(pa.expression);
       const method = identifierText(pa.name);
       const blob = getBlob(receiver, ctx);
       if (blob !== -1) {
@@ -656,7 +656,7 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
       warnUnsupported(callee, "method calls on computed expressions are not supported", ctx);
       return undefined;
     }
-    const mod = identifierText(pa.expression as ts.Identifier);
+    const mod = identifierText(pa.expression);
     const method = identifierText(pa.name);
     const namespaceId = readIntern(mod, ctx);
     const memberId = readIntern(method, ctx);
@@ -682,7 +682,7 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
     }
   }
   if (callee.kind === SyntaxKind.Identifier) {
-    const name = identifierText(callee as ts.Identifier);
+    const name = identifierText(callee);
     const id = readIntern(name, ctx);
     if (id !== -1 && ctx.imports.includes(id)) {
       const builtin = ctx.builtins[id];
