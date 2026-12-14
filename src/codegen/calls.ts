@@ -417,8 +417,8 @@ export function bunArgIndex(expr: ts.Expression): number | undefined {
 
 export function bunArg(dest: number, index: number, ctx: CompilerContext): void {
   // At process entry rsp points to argc, followed by argv[0]. In a function,
-  // include both the call return address and the four saved variable registers.
-  const frameSize = ctx.localNames ? 40 : 0;
+  // include both the call return address and the six saved variable registers.
+  const frameSize = ctx.localNames ? 56 : 0;
   const argc = dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11;
   load(argc, 4, frameSize, ctx);
   cmp({ reg: argc }, { imm: index }, ctx);
