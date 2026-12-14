@@ -257,24 +257,23 @@ function nativeIsSafeIntegerArgument(table: AstTable, index: number): number | u
   return table.nextSiblings[callee];
 }
 
-function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const argument = nativeIsSafeIntegerArgument(table, index);
-  if (argument === undefined) return false;
-  const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument, ctx);
-  if (value !== undefined) {
-    movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
-    return true;
-  }
-  if (argument === -1 || !nativeIntegerExpression(table, argument, ctx) ||
-      !evalExpression(dest, table, ctx, argument)) return false;
+function lowerNativeSafeIntegerConstant(dest: number, table: AstTable, argument: number, ctx: CompilerContext): boolean | undefined {
+  const value = nativeConstantNumber(table, argument, ctx);
+  if (value === undefined) return undefined;
+  movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
+  return true;
+}
 
+function nativeSafeIntegerBound(dest: number, ctx: CompilerContext, limit: number, condition: number): number {
   const scratch = dest === R_R10 ? R_R11 : R_R10;
-  movImm(scratch, Number.MAX_SAFE_INTEGER, ctx);
+  movImm(scratch, limit, ctx);
   cmp({ reg: dest }, { reg: scratch }, ctx);
-  const tooHigh = jccFalse(cmpJccFalse(CMP_LE), ctx);
-  movImm(scratch, Number.MIN_SAFE_INTEGER, ctx);
-  cmp({ reg: dest }, { reg: scratch }, ctx);
-  const tooLow = jccFalse(cmpJccFalse(CMP_GE), ctx);
+  return jccFalse(cmpJccFalse(condition), ctx);
+}
+
+function emitNativeSafeIntegerRange(dest: number, ctx: CompilerContext): void {
+  const tooHigh = nativeSafeIntegerBound(dest, ctx, Number.MAX_SAFE_INTEGER, CMP_LE);
+  const tooLow = nativeSafeIntegerBound(dest, ctx, Number.MIN_SAFE_INTEGER, CMP_GE);
   movImm(dest, 1, ctx);
   const done = jmp(ctx);
   const invalid = ctx.instructs.length;
@@ -282,6 +281,14 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   patchJump(tooLow, invalid, ctx);
   movImm(dest, 0, ctx);
   patchJump(done, ctx.instructs.length, ctx);
+}
+
+function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const argument = nativeIsSafeIntegerArgument(table, index);
+  if (argument === undefined) return false;
+  if (lowerNativeSafeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
+  if (!nativeIntegerExpression(table, argument, ctx) || !evalExpression(dest, table, ctx, argument)) return false;
+  emitNativeSafeIntegerRange(dest, ctx);
   return true;
 }
 
