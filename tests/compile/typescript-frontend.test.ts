@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { parseTypeScriptSource } from "../../src/parser/typescript";
-import { generate, createContext } from "../../src/codegen";
+import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
 
 test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   const source = parseTypeScriptSource(
@@ -13,4 +13,32 @@ test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("TypeScript frontend tables preserve imports and link exported functions", () => {
+  const entry = typeScriptAstTable(parseTypeScriptSource(
+    "entry.ts",
+    'import { double as twice } from "./math";\nlet result = twice(21);',
+  ) as import("typescript").SourceFile);
+  const dependency = typeScriptAstTable(parseTypeScriptSource(
+    "math.ts",
+    "export function double(value: number) { return value * 2; }",
+  ) as import("typescript").SourceFile);
+
+  expect(moduleImports(entry)).toEqual(["./math"]);
+  const ctx = generateModules(entry, [{ specifier: "./math", ast: dependency }], createContext());
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toEqual([1]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("TypeScript frontend table offsets are UTF-8 byte offsets", () => {
+  const source = typeScriptAstTable(parseTypeScriptSource(
+    "unicode.ts",
+    'const label = "é";\nexport function value() { return 42; }',
+  ) as import("typescript").SourceFile);
+  const ctx = generate(source, createContext());
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcNames).toHaveLength(1);
 });
