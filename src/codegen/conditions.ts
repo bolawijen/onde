@@ -78,6 +78,51 @@ export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Opera
   return undefined;
 }
 
+// Materialize an AST-table logical condition as 0 or 1 while preserving
+// short-circuit evaluation. This is needed by compound conditions in selfhost.
+function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext, evalExpr: Exprter): boolean {
+  const leftIndex = table.firstChildren[index];
+  const rightIndex = table.nextSiblings[leftIndex];
+  const operator = operatorText(table, index);
+  const left = resolveCondition(table, ctx, evalExpr, leftIndex);
+  if (!left) return false;
+  cmp(left.left, left.right, ctx);
+
+  if (operator === "&&") {
+    const leftFalse = jccFalse(left.jcc, ctx);
+    const right = resolveCondition(table, ctx, evalExpr, rightIndex);
+    if (!right) return false;
+    cmp(right.left, right.right, ctx);
+    const rightFalse = jccFalse(right.jcc, ctx);
+    movImm(dest, 1, ctx);
+    const done = jmp(ctx);
+    const falseTarget = ctx.instructs.length;
+    movImm(dest, 0, ctx);
+    const end = ctx.instructs.length;
+    patchJump(leftFalse, falseTarget, ctx);
+    patchJump(rightFalse, falseTarget, ctx);
+    patchJump(done, end, ctx);
+    return true;
+  }
+
+  const testRight = jccFalse(left.jcc, ctx);
+  movImm(dest, 1, ctx);
+  const leftDone = jmp(ctx);
+  patchJump(testRight, ctx.instructs.length, ctx);
+  const right = resolveCondition(table, ctx, evalExpr, rightIndex);
+  if (!right) return false;
+  cmp(right.left, right.right, ctx);
+  const rightFalse = jccFalse(right.jcc, ctx);
+  movImm(dest, 1, ctx);
+  const rightDone = jmp(ctx);
+  patchJump(rightFalse, ctx.instructs.length, ctx);
+  movImm(dest, 0, ctx);
+  const end = ctx.instructs.length;
+  patchJump(leftDone, end, ctx);
+  patchJump(rightDone, end, ctx);
+  return true;
+}
+
 // Resolve an `if` condition to a register/immediate comparison plus the
 // conditional-jump opcode taken when that comparison is false.
 export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerContext, evalExpr: Exprter, index = -1)
@@ -100,6 +145,10 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
       const operator = operatorText(table, index);
+      if (operator === "&&" || operator === "||") {
+        if (!astBooleanValue(R_R10, table, index, ctx, evalExpr)) return undefined;
+        return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+      }
       const comparison = operator === "==" || operator === "===" ? CmpOp.Eq :
         operator === "!=" || operator === "!==" ? CmpOp.Ne : undefined;
       if (comparison !== undefined &&
