@@ -15,7 +15,7 @@ import {
 } from "./eval";
 import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import type { IterationValue } from "./iteration";
-import { switchStatement } from "./switch";
+import { switchStatement, switchStatementTable } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
 import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
@@ -574,7 +574,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     }
 
     case SyntaxKind.SwitchStatement:
-      switchStatement(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
+      if ((node as AstTable).source) {
+        switchStatementTable(index, node as AstTable, (child, childTable, childCtx) => visit(child, childTable, childCtx), ctx);
+      } else {
+        switchStatement(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
+      }
       return;
 
     case SyntaxKind.ExpressionStatement: {
