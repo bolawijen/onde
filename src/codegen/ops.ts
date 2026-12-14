@@ -38,41 +38,34 @@ export function swapCmp(op: CmpOp): CmpOp {
 // ─── bootstrap adapter: ts.SyntaxKind -> internal op ─────────────────────
 // Bootstrap only. When the in-house parser replaces `typescript`, this file is
 // the only thing that has to be rewritten.
-const CMP_OP: { [kind: number]: CmpOp } = {
-  [SyntaxKind.LessThanToken]: CmpOp.Lt,
-  [SyntaxKind.LessThanEqualsToken]: CmpOp.Le,
-  [SyntaxKind.GreaterThanToken]: CmpOp.Gt,
-  [SyntaxKind.GreaterThanEqualsToken]: CmpOp.Ge,
-  [SyntaxKind.EqualsEqualsToken]: CmpOp.Eq,
-  [SyntaxKind.EqualsEqualsEqualsToken]: CmpOp.Eq,
-  [SyntaxKind.ExclamationEqualsToken]: CmpOp.Ne,
-  [SyntaxKind.ExclamationEqualsEqualsToken]: CmpOp.Ne,
-};
+export function swapCmp(op: CmpOp): CmpOp {
+  return SWAP_CMP[op];
+}
 
 export function cmpOpOf(kind: ts.SyntaxKind): CmpOp | undefined {
-  return CMP_OP[kind];
+  if (kind === SyntaxKind.LessThanToken) return CmpOp.Lt;
+  if (kind === SyntaxKind.LessThanEqualsToken) return CmpOp.Le;
+  if (kind === SyntaxKind.GreaterThanToken) return CmpOp.Gt;
+  if (kind === SyntaxKind.GreaterThanEqualsToken) return CmpOp.Ge;
+  if (kind === SyntaxKind.EqualsEqualsToken || kind === SyntaxKind.EqualsEqualsEqualsToken) return CmpOp.Eq;
+  if (kind === SyntaxKind.ExclamationEqualsToken || kind === SyntaxKind.ExclamationEqualsEqualsToken) return CmpOp.Ne;
+  return undefined;
 }
-
-const BIN_OP: { [kind: number]: BinOp } = {
-  [SyntaxKind.PlusToken]: BinOp.Add,
-  [SyntaxKind.MinusToken]: BinOp.Sub,
-  [SyntaxKind.AsteriskToken]: BinOp.Mul,
-  [SyntaxKind.SlashToken]: BinOp.Div,
-  [SyntaxKind.PercentToken]: BinOp.Mod,
-};
 
 export function binOpOf(kind: ts.SyntaxKind): BinOp | undefined {
-  return BIN_OP[kind];
+  if (kind === SyntaxKind.PlusToken) return BinOp.Add;
+  if (kind === SyntaxKind.MinusToken) return BinOp.Sub;
+  if (kind === SyntaxKind.AsteriskToken) return BinOp.Mul;
+  if (kind === SyntaxKind.SlashToken) return BinOp.Div;
+  if (kind === SyntaxKind.PercentToken) return BinOp.Mod;
+  return undefined;
 }
 
-const COMPOUND_OP: { [kind: number]: BinOp } = {
-  [SyntaxKind.PlusEqualsToken]: BinOp.Add,
-  [SyntaxKind.MinusEqualsToken]: BinOp.Sub,
-  [SyntaxKind.AsteriskEqualsToken]: BinOp.Mul,
-  [SyntaxKind.SlashEqualsToken]: BinOp.Div,
-  [SyntaxKind.PercentEqualsToken]: BinOp.Mod,
-};
-
 export function compoundOpOf(kind: ts.SyntaxKind): BinOp | undefined {
-  return COMPOUND_OP[kind];
+  if (kind === SyntaxKind.PlusEqualsToken) return BinOp.Add;
+  if (kind === SyntaxKind.MinusEqualsToken) return BinOp.Sub;
+  if (kind === SyntaxKind.AsteriskEqualsToken) return BinOp.Mul;
+  if (kind === SyntaxKind.SlashEqualsToken) return BinOp.Div;
+  if (kind === SyntaxKind.PercentEqualsToken) return BinOp.Mod;
+  return undefined;
 }
