@@ -273,6 +273,34 @@ test("native linker resolves function calls through a local namespace import", (
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
+
+test("native linker resolves exported constants through a local namespace import", () => {
+  const ctx = link(
+    'import * as math from "./math"; let result = math.VALUE;',
+    [{ specifier: "./math", source: "export const VALUE = 42;" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual(
+    expect.arrayContaining([0xb8, 42, 0, 0, 0]),
+  );
+});
+
+test("native linked dependency reads constants through its namespace import", () => {
+  const ctx = link(
+    'import { read } from "./reader"; let result = read();',
+    [
+      { specifier: "./reader", source: 'import * as math from "./math"; export function read() { return math.VALUE; }' },
+      { specifier: "./math", source: "export const VALUE = 42;" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual(
+    expect.arrayContaining([0xb8, 42, 0, 0, 0]),
+  );
+});
+
 test("native linked dependency resolves calls through its local namespace import", () => {
   const ctx = link(
     'import { run } from "./runner"; let result = run();',
