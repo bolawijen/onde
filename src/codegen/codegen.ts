@@ -13,7 +13,8 @@ import {
   R_RAX, declareVariables, assignment, expr, step,
   evalCall, resolveCondition,
 } from "./eval";
-import { bindIteration, IterationValue, loopVarName, resolveKeys, resolveValues } from "./iteration";
+import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
+import type { IterationValue } from "./iteration";
 import { switchStatement } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
 import type { AstTable } from "../parser/ast";
