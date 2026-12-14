@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
+import { readInternText } from "../../src/name";
 
 test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   const source = parseTypeScriptSource(
@@ -54,6 +55,7 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
 
   generateModules(entry, [], ctx, "cli.ts");
 
+  expect(ctx.imports.map((id) => readInternText(id, ctx))).toContain("openSync");
   expect(ctx.warnings).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
