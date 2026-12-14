@@ -240,18 +240,18 @@ export function nativeUserCall(
   return true;
 }
 
-function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: CompilerContext, expr: Exprter): void {
+function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
   const kind = arg.kind;
   if (kind === SyntaxKind.StringLiteral) {
-    writeArg(list, index, ARG_STRING, writeIntern((arg as ts.StringLiteral).text, ctx), ctx);
+    writeArg(list, index, ARG_STRING, writeIntern((arg).text, ctx), ctx);
     return;
   }
   if (kind === SyntaxKind.NumericLiteral) {
-    writeArg(list, index, ARG_NUMBER, Number((arg as ts.NumericLiteral).text), ctx);
+    writeArg(list, index, ARG_NUMBER, Number((arg).text), ctx);
     return;
   }
   if (kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    writeArg(list, index, ARG_STRING, writeIntern((arg as ts.NoSubstitutionTemplateLiteral).text, ctx), ctx);
+    writeArg(list, index, ARG_STRING, writeIntern((arg).text, ctx), ctx);
     return;
   }
   if (kind === SyntaxKind.ElementAccessExpression) {
@@ -261,18 +261,18 @@ function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: Comp
     return;
   }
   if (kind === SyntaxKind.ArrayLiteralExpression) {
-    const elements = (arg as ts.ArrayLiteralExpression).elements;
+    const elements = (arg).elements;
     const childList = writeArgList(elements.length, ctx);
     for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
     writeArg(list, index, ARG_LIST, childList, ctx);
     return;
   }
   if (kind === SyntaxKind.AwaitExpression) {
-    const awaited = (arg as ts.AwaitExpression).expression;
+    const awaited = (arg).expression;
     if (awaited.kind === SyntaxKind.PropertyAccessExpression) {
-      const access = awaited as ts.PropertyAccessExpression;
+      const access = awaited;
       if (access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "exited" && access.expression.kind === SyntaxKind.Identifier) {
-        const reg = readNameArg(identifierText(access.expression as ts.Identifier), ctx);
+        const reg = readNameArg(identifierText(access.expression), ctx);
         if (reg !== undefined) {
           writeArg(list, index, ARG_REGISTER, reg, ctx);
           return;
@@ -288,7 +288,7 @@ function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: Comp
     return;
   }
   if (kind === SyntaxKind.Identifier) {
-    const name = identifierText(arg as ts.Identifier);
+    const name = identifierText(arg);
     if (name === "NaN" || name === "Infinity") {
       writeArg(list, index, ARG_NUMBER, name === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
       return;
@@ -314,13 +314,13 @@ function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: Comp
     return;
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = arg as ts.PrefixUnaryExpression;
+    const unary = arg;
     if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
-      writeArg(list, index, ARG_NUMBER, -Number((unary.operand as ts.NumericLiteral).text), ctx);
+      writeArg(list, index, ARG_NUMBER, -Number((unary.operand).text), ctx);
     return;
   }
   if (kind === SyntaxKind.TypeOfExpression) {
-    const type = typeofExpression((arg as ts.TypeOfExpression).expression, ctx);
+    const type = typeofExpression((arg).expression, ctx);
     if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
     return;
   }
