@@ -103,52 +103,53 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const dependency of dependencies)
     moduleExports.set(dependency.specifier, exportedNames(dependency.ast));
 
+  const importInfo = (source: AstTable, node: number) => {
+    let spec = "";
+    let namespace: string | undefined;
+    const bindings: { imported: string; local: string }[] = [];
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+      const kind = source.kinds[child];
+      if (kind === SyntaxKind.StringLiteral) {
+        const value = readUtf8(source.source, source.starts[child], nodeLength(source, child));
+        spec = value.slice(1, -1);
+      } else if (kind === SyntaxKind.NamespaceImport) {
+        const local = source.firstChildren[child];
+        if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+      } else if (kind === SyntaxKind.ImportSpecifier) {
+        const imported = source.firstChildren[child];
+        if (imported === -1) continue;
+        const local = source.nextSiblings[imported];
+        bindings.push({
+          imported: readUtf8(source.source, source.starts[imported], nodeLength(source, imported)),
+          local: local === -1
+            ? readUtf8(source.source, source.starts[imported], nodeLength(source, imported))
+            : readUtf8(source.source, source.starts[local], nodeLength(source, local)),
+        });
+      }
+    }
+    return { spec, namespace, bindings };
+  };
   const checkImports = (source: AstTable): boolean => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
-      if (readUtf8(source.source, source.starts[node], nodeLength(source, node)).startsWith("import type ")) continue;
-      let spec = "";
-      let namedBindings = false;
-      const names: string[] = [];
-      let hasNamespace = false;
-      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-        const kind = source.kinds[child];
-        const text = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-        if (kind === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
-        else if (kind === SyntaxKind.ImportSpecifier) {
-          if (text.startsWith("*")) {
-            hasNamespace = true;
-            continue;
-          }
-          // The linker validates the exported name, while codegen's native
-          // import lowering binds the local alias used by call sites.
-          const alias = text.indexOf(" as ");
-          names.push((alias < 0 ? text : text.slice(0, alias)).trim());
-        }
-      }
-      if (hasNamespace) {
-        if (!moduleExports.has(spec) && !ctx.modules.some((module) => module.specifier === spec)) {
-          ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${spec}"`);
+      const info = importInfo(source, node);
+      if (info.namespace) {
+        if (!moduleExports.has(info.spec) && !ctx.modules.some((module) => module.specifier === info.spec)) {
+          ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
           return false;
         }
-        if (moduleExports.has(spec)) continue;
+        if (moduleExports.has(info.spec)) continue;
       }
-      if (names.length === 0) continue;
-      const declarationText = readUtf8(source.source, source.starts[node], nodeLength(source, node));
-      namedBindings = declarationText.slice(0, declarationText.indexOf(spec)).includes("{");
-      if (!namedBindings) {
-        ctx.warnings.push(`linked imports support named bindings only at byte ${source.starts[node]}`);
-        return false;
-      }
-      const exports = moduleExports.get(spec);
+      if (info.bindings.length === 0) continue;
+      const exports = moduleExports.get(info.spec);
       if (!exports) {
-        if (ctx.modules.some((module) => module.specifier === spec)) continue;
-        ctx.warnings.push(`native selfhost cannot resolve linked module "${spec}"`);
+        if (ctx.modules.some((module) => module.specifier === info.spec)) continue;
+        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}"`);
         return false;
       }
-      for (const name of names) {
-        if (!exports.has(name)) {
-          ctx.warnings.push(`linked module "${spec}" does not export function "${name}"`);
+      for (const binding of info.bindings) {
+        if (!exports.has(binding.imported)) {
+          ctx.warnings.push(`linked module "${info.spec}" does not export function "${binding.imported}"`);
           return false;
         }
       }
@@ -174,36 +175,19 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const source of sources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
-      let spec = "";
-      const imports: { imported: string; local: string }[] = [];
-      let namespace: string | undefined;
-      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-        const raw = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-        if (source.kinds[child] === SyntaxKind.StringLiteral) spec = raw.slice(1, -1);
-        else if (source.kinds[child] === SyntaxKind.ImportSpecifier) {
-          if (raw.startsWith("*")) {
-            const alias = raw.match(/^\*\s+as\s+(.+)$/);
-            if (alias) namespace = alias[1].trim();
-            continue;
-          }
-          const alias = raw.indexOf(" as ");
-          const imported = (alias < 0 ? raw : raw.slice(0, alias)).trim();
-          const local = (alias < 0 ? raw : raw.slice(alias + 4)).trim();
-          imports.push({ imported, local });
-        }
-      }
-      const dependency = dependencies.find((item) => item.specifier === spec);
+      const info = importInfo(source, node);
+      const dependency = dependencies.find((item) => item.specifier === info.spec);
       if (!dependency) continue;
-      if (namespace) {
-        const exports = moduleExports.get(spec) ?? new Set<string>();
+      if (info.namespace) {
+        const exports = moduleExports.get(info.spec) ?? new Set<string>();
         const members: Record<string, number> = {};
         for (const member of exports) {
           const target = funcIndex(member, ctx);
           if (target !== -1) members[member] = target;
         }
-        ctx.namespaceImports[writeIntern(namespace, ctx)] = members;
+        ctx.namespaceImports[writeIntern(info.namespace, ctx)] = members;
       }
-      for (const binding of imports) {
+      for (const binding of info.bindings) {
         const importedId = readIntern(binding.imported, ctx);
         const target = ctx.funcNames.indexOf(importedId);
         if (target === -1) continue;
@@ -243,25 +227,16 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const source of sources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
-      let spec = "";
-      let namespace: string | undefined;
-      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-        const raw = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-        if (source.kinds[child] === SyntaxKind.StringLiteral) spec = raw.slice(1, -1);
-        else if (source.kinds[child] === SyntaxKind.ImportSpecifier && raw.startsWith("*")) {
-          const alias = raw.match(/^\*\s+as\s+(.+)$/);
-          if (alias) namespace = alias[1].trim();
-        }
-      }
-      if (!namespace) continue;
-      const exports = moduleExports.get(spec) ?? new Set<string>();
+      const info = importInfo(source, node);
+      if (!info.namespace) continue;
+      const exports = moduleExports.get(info.spec) ?? new Set<string>();
       const constants: Record<string, number> = {};
       for (const member of exports) {
         if (funcIndex(member, ctx) !== -1) continue;
         const id = readIntern(member, ctx);
         if (id !== -1 && readNameId(id, ctx) !== undefined) constants[member] = id;
       }
-      ctx.namespaceConstants[writeIntern(namespace, ctx)] = constants;
+      ctx.namespaceConstants[writeIntern(info.namespace, ctx)] = constants;
     }
   }
   visitTopLevel(entry, false);
