@@ -132,25 +132,51 @@ test("native linker resolves a named import of an exported numeric constant", ()
   );
 });
 
-test("native linker rejects exported constants with non-literal initializers", () => {
-  const ctx = link("let result = VALUE;", [
+test("native linker accepts exported constants with expression initializers", () => {
+  const ctx = link('import { VALUE } from "./values"; let result = VALUE;', [
     { specifier: "./values", source: "export const VALUE = 40 + 2;" },
   ]);
 
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native linker lets a linked function read private module constants", () => {
+  const ctx = link('import { readValue } from "./state"; let result = readValue();', [
+    { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native linker rejects mutable module state that functions could not persist", () => {
+  const ctx = link('import { bump } from "./state"; let result = bump();', [
+    { specifier: "./state", source: "let n = 1; export function bump() { n = n + 1; return n; }" },
+  ]);
+
   expect(ctx.warnings).toEqual([
-    'linked module "./values" has unsupported top-level state at byte 7',
+    'linked module "./state" has mutable top-level state at byte 0',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker rejects dependency modules with top-level runtime state", () => {
-  const ctx = link("let result = readValue();", [
-    { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
+test("native linker rejects top-level state declared in two modules", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./a", source: "const x = 1;" },
+    { specifier: "./b", source: "const x = 2;" },
   ]);
 
-  expect(ctx.warnings).toEqual([
-    'linked module "./state" has unsupported top-level state at byte 0',
+  expect(ctx.warnings).toEqual(['linked modules declare top-level state "x" more than once']);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker rejects top-level statements that are not declarations", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./side", source: "console.log(1);" },
   ]);
+
+  expect(ctx.warnings).toEqual(['linked module "./side" has unsupported top-level state at byte 0']);
   expect(ctx.instructs.length).toBe(0);
 });
 

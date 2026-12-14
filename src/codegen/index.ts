@@ -49,6 +49,7 @@ export function generate(ast: AstTable, ctx) {
 // module storage model and are rejected here instead of being flattened.
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
   const specs: string[] = [];
+  const stateNames = new Set<string>();
   for (const dependency of dependencies) {
     if (specs.includes(dependency.specifier)) {
       ctx.warnings.push(`duplicate linked module specifier "${dependency.specifier}"`);
@@ -66,13 +67,33 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const name = declaration === -1 ? -1 : dependency.ast.firstChildren[declaration];
         const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
         const text = readUtf8(dependency.ast.source, dependency.ast.starts[node], nodeLength(dependency.ast, node));
-        if (!isExported || !text.startsWith("const ") || declaration === -1 ||
+        // Module state is a single `const` binding with an initializer. Whether
+        // the initializer itself can be lowered is decided by the ordinary
+        // variable lowering, which reports its own warning.
+        //
+        // `let`/`var` are rejected: variables live in r12-r15 and every
+        // function restores the caller's registers on return, so a write made
+        // inside a function would be silently lost. They need real module
+        // storage, not register slots.
+        const isConst = text.startsWith("const ");
+        if (text.startsWith("let ") || text.startsWith("var ")) {
+          ctx.warnings.push(`linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
+          return ctx;
+        }
+        if (!isConst || declaration === -1 ||
             dependency.ast.nextSiblings[declaration] !== -1 || name === -1 ||
-            dependency.ast.kinds[name] !== SyntaxKind.Identifier || initializer === -1 ||
-            dependency.ast.kinds[initializer] !== SyntaxKind.NumericLiteral) {
+            dependency.ast.kinds[name] !== SyntaxKind.Identifier || initializer === -1) {
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return ctx;
         }
+        // Linked modules share one flat name table, so two bindings with the
+        // same name would silently alias each other.
+        const stateName = readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
+        if (stateNames.has(stateName)) {
+          ctx.warnings.push(`linked modules declare top-level state "${stateName}" more than once`);
+          return ctx;
+        }
+        stateNames.add(stateName);
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
           kind !== SyntaxKind.InterfaceDeclaration && kind !== SyntaxKind.TypeAliasDeclaration) {
         ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
