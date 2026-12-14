@@ -355,8 +355,7 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
   return false;
 }
 
-function astArgvIndex(table: AstTable, index: number): number | undefined {
-  if (table.kinds[index] !== SyntaxKind.ElementAccessExpression) return undefined;
+function astArgvArgument(table: AstTable, index: number): number | undefined {
   const base = table.firstChildren[index];
   const argument = table.nextSiblings[base];
   if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression || table.kinds[argument] !== SyntaxKind.NumericLiteral)
@@ -364,6 +363,13 @@ function astArgvIndex(table: AstTable, index: number): number | undefined {
   const object = table.firstChildren[base];
   const property = table.nextSiblings[object];
   if (astText(table, object) !== "Bun" || astText(table, property) !== "argv") return undefined;
+  return argument;
+}
+
+function astArgvIndex(table: AstTable, index: number): number | undefined {
+  if (table.kinds[index] !== SyntaxKind.ElementAccessExpression) return undefined;
+  const argument = astArgvArgument(table, index);
+  if (argument === undefined) return undefined;
   const value = Number(astText(table, argument));
   return Number.isSafeInteger(value) && value >= 2 ? value : undefined;
 }
