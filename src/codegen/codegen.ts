@@ -279,14 +279,17 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
             if (!condition || whenTrue === -1 || whenFalse === -1) return;
             cmp(condition.left, condition.right, ctx);
             const otherwise = jccFalse(condition.jcc, ctx);
-            const trueLayout = materializeObjectLiteral(R_RAX, table, whenTrue, ctx, (dest, ast, value, context) =>
-              expr(dest, ast, context, value), returnLayout);
-            if (trueLayout === undefined) return;
+            const emitBranch = (branch: number): boolean => {
+              if (table.kinds[branch] === SyntaxKind.ObjectLiteralExpression) {
+                return materializeObjectLiteral(R_RAX, table, branch, ctx, (dest, ast, value, context) =>
+                  expr(dest, ast, context, value), returnLayout) !== undefined;
+              }
+              return expr(R_RAX, table, ctx, branch);
+            };
+            if (!emitBranch(whenTrue)) return;
             const done = jmp(ctx);
             patchJump(otherwise, ctx.instructs.length, ctx);
-            const falseLayout = materializeObjectLiteral(R_RAX, table, whenFalse, ctx, (dest, ast, value, context) =>
-              expr(dest, ast, context, value), returnLayout);
-            if (falseLayout === undefined) return;
+            if (!emitBranch(whenFalse)) return;
             patchJump(done, ctx.instructs.length, ctx);
           } else if (!expr(R_RAX, table, ctx, expression)) return;
         }
