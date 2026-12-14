@@ -83,7 +83,8 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
 export function readArgCount(list: number, ctx: CompilerContext): number | undefined {
   if (!Number.isSafeInteger(list) || list < 0 || list >= ctx.callArgStarts.length || list >= ctx.callArgCounts.length)
     return undefined;
-  const start = ctx.callArgStarts[list], count = ctx.callArgCounts[list];
+  const start = ctx.callArgStarts[list];
+  const count = ctx.callArgCounts[list];
   if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(count) || count < 0 ||
       start + count > ctx.argKinds.length || (start + count) * 4 > ctx.argVals.length)
     return undefined;
