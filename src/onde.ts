@@ -59,7 +59,8 @@ try {
       parseSelfhostModule,
     );
     codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
-  } else {
+  }
+  if (!selfhost || !useNative) {
     const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
     codegen.generate(parsed, context);
   }
