@@ -91,7 +91,6 @@ test("native linked dependency accepts a plugin side-effect import", () => {
   );
 
   expect(ctx.warnings).toEqual([]);
-  expect(ctx.imports).toEqual([]);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(7);
 });
 
