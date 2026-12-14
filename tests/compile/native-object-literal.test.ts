@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { readIntern } from "../../src/name";
-import { objectLayoutForName, objectPropertySlot, PROP_NUMBER } from "../../src/codegen/tables";
+import { objectLayoutForName, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 
 test("native object literals allocate runtime storage and bind their layout", () => {
   const ctx = compile("let point = { x: 7 }; if (point.x == 7) { let value = 3; }");
@@ -26,8 +26,20 @@ test("native object literals materialize nested object layouts", () => {
   const childSlot = objectPropertySlot(childLayout, "x", ctx);
 
   expect(ctx.warnings).toEqual([]);
-  expect(ctx.objectPropValueTypes[parentSlot]).toBe(3);
+  expect(ctx.objectPropValueTypes[parentSlot]).toBe(PROP_OBJECT);
   expect(childLayout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[childSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[childSlot]).toBe(7);
+});
+
+
+test("native functions return object literals and propagate their layout to variables", () => {
+  const ctx = compile("function createContext() { return { value: 42 }; } let context = createContext(); if (context.value == 42) { let result = 1; }");
+  const layout = objectLayoutForName("context", ctx);
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(layout).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[slot]).toBe(42);
 });
