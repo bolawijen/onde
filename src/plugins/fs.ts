@@ -2,7 +2,7 @@ import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
 import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
-import { NAME_VAR_REGS, utf8ByteLength } from "../name";
+import { isNameVarRegister, utf8ByteLength } from "../name";
 import { patchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
 import { movReg } from "../codegen/control-flow";
 import { readNameId } from "../name";
@@ -48,7 +48,7 @@ function validFd(args: number, index: number, ctx: CompilerContext): boolean {
   const kind = readArgKind(args, index, ctx);
   if (kind === ARG_REGISTER) {
     const value = readArgValue(args, index, ctx);
-    return value !== undefined && NAME_VAR_REGS.includes(value);
+    return value !== undefined && isNameVarRegister(value);
   }
   if (kind !== ARG_NUMBER) return false;
   const fd = readArgNumber(args, index, ctx)!;
@@ -58,7 +58,7 @@ function validFd(args: number, index: number, ctx: CompilerContext): boolean {
 function resolveFd(argList: number, argIndex: number, ctx: CompilerContext): void {
   const kind = readArgKind(argList, argIndex, ctx);
   const val = readArgValue(argList, argIndex, ctx);
-  if (kind === ARG_REGISTER && val !== undefined && NAME_VAR_REGS.includes(val)) {
+  if (kind === ARG_REGISTER && val !== undefined && isNameVarRegister(val)) {
     movReg(7, val, ctx);
   } else if (kind === ARG_NUMBER) {
     // immediate fd (e.g. 1 for stdout, 2 for stderr)
@@ -73,7 +73,7 @@ export function openSync(args: number, ctx: CompilerContext): number | undefined
   const path = readArgString(args, 0, ctx);
   const pathKind = readArgKind(args, 0, ctx);
   const pathReg = pathKind === ARG_CSTRING_REGISTER ? readArgValue(args, 0, ctx) : undefined;
-  if (path === undefined && (pathReg === undefined || !NAME_VAR_REGS.includes(pathReg)))
+  if (path === undefined && (pathReg === undefined || !isNameVarRegister(pathReg)))
     throw new TypeError("openSync path must be a compile-time string or argv string variable");
   if (path !== undefined && path.includes("\0")) throw new TypeError("openSync path cannot contain a null byte");
   const count = readArgCount(args, ctx);
