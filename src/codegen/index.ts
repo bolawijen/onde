@@ -105,6 +105,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   const checkImports = (source: AstTable): boolean => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
+      if (readUtf8(source.source, source.starts[node], nodeLength(source, node)).startsWith("import type ")) continue;
       let spec = "";
       let namedBindings = false;
       const names: string[] = [];
