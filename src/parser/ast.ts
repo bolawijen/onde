@@ -30,6 +30,7 @@ export const NodeKind = {
   ExpressionStatement: SyntaxKind.ExpressionStatement,
   ImportDeclaration: SyntaxKind.ImportDeclaration,
   ImportBinding: SyntaxKind.ImportSpecifier,
+  NamespaceImport: SyntaxKind.NamespaceImport,
   PropertyAccessExpression: SyntaxKind.PropertyAccessExpression,
   ElementAccessExpression: SyntaxKind.ElementAccessExpression,
   CallExpression: SyntaxKind.CallExpression,
