@@ -130,15 +130,17 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     return { spec, namespace, bindings };
   };
   const checkImports = (source: AstTable): boolean => {
+    const namespaces = new Map<string, { spec: string; exports: Set<string> }>();
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
       if (info.namespace) {
-        if (!moduleExports.has(info.spec) && !ctx.modules.some((module) => module.specifier === info.spec)) {
+        const exports = moduleExports.get(info.spec);
+        if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
           ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
           return false;
         }
-        if (moduleExports.has(info.spec)) continue;
+        if (exports) namespaces.set(info.namespace, { spec: info.spec, exports });
       }
       if (info.bindings.length === 0) continue;
       const exports = moduleExports.get(info.spec);
@@ -152,6 +154,19 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           ctx.warnings.push(`linked module "${info.spec}" does not export function "${binding.imported}"`);
           return false;
         }
+      }
+    }
+    for (let node = 0; node < source.kinds.length; node++) {
+      if (source.kinds[node] !== SyntaxKind.PropertyAccessExpression) continue;
+      const receiver = source.firstChildren[node];
+      const property = receiver === -1 ? -1 : source.nextSiblings[receiver];
+      if (receiver === -1 || property === -1 || source.kinds[receiver] !== SyntaxKind.Identifier) continue;
+      const namespace = namespaces.get(readUtf8(source.source, source.starts[receiver], nodeLength(source, receiver)));
+      if (!namespace) continue;
+      const member = readUtf8(source.source, source.starts[property], nodeLength(source, property));
+      if (!namespace.exports.has(member)) {
+        ctx.warnings.push(`linked module "${namespace.spec}" does not export namespace member "${member}"`);
+        return false;
       }
     }
     return true;
