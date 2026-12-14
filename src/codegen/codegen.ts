@@ -20,8 +20,6 @@ import { AstTable, nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 
-type UpstreamNode = ts.Node & { kinds?: number[] };
-
 function nativeImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[]; namespace?: string } {
   let spec = "";
   let namespace: string | undefined;
@@ -181,16 +179,15 @@ function children(index: number, nodes: readonly (ts.Node | number)[] | ts.Block
     nodes = (nodes as ts.Block).statements;
   }
   for (let stmt of nodes) {
-    let kind
+    let kind: number;
     if (typeof stmt === "number") {
       kind = source.kinds[stmt];
-      index = stmt
-      stmt = source
+      index = stmt;
+      stmt = source;
     } else {
-      const indexedStmt = stmt as UpstreamNode;
-      indexedStmt.kinds ??= [indexedStmt.kind];
-      indexedStmt.kinds[index] ??= indexedStmt.kind;
-      kind = indexedStmt.kinds[index]
+      // Keep TypeScript nodes ordinary. A synthetic kinds array makes visit()
+      // classify them as AstTable and read missing SoA columns from the node.
+      kind = stmt.kind;
     }
 
     if (kind !== SyntaxKind.FunctionDeclaration) visit(index, stmt, ctx);
