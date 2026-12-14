@@ -127,7 +127,7 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
     if (i === -1) {
       if (ctx.localNames.length >= NAME_VAR_REGS.length) {
         const name = readInternText(id, ctx) ?? String(id);
-        throw new RangeError(`cannot allocate variable \"${name}\": only six variable registers (r12-r15, rbx, rbp) are supported`);
+        throw new RangeError(`cannot allocate local variable \"${name}\": six registers exhausted; locals=[${ctx.localNames.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
       }
       i = ctx.localNames.length;
       ctx.localNames.push(id);
@@ -139,7 +139,7 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
   if (i === -1) {
     if (ctx.vars.length >= NAME_VAR_REGS.length) {
       const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate variable \"${name}\": only six variable registers (r12-r15, rbx, rbp) are supported`);
+      throw new RangeError(`cannot allocate global variable \"${name}\": six registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
     }
     i = ctx.vars.length;
     ctx.vars.push(id);
