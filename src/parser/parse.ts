@@ -361,7 +361,7 @@ export function parse(source: Bytes): AstTable {
     const kind = tokens.kinds[token];
     if (kind !== SyntaxKind.NumericLiteral && kind !== SyntaxKind.StringLiteral &&
         kind !== SyntaxKind.NoSubstitutionTemplateLiteral && kind !== SyntaxKind.TemplateHead &&
-        kind !== SyntaxKind.Identifier && kind !== SyntaxKind.TrueKeyword &&
+        kind !== SyntaxKind.Identifier && kind !== SyntaxKind.TypeKeyword && kind !== SyntaxKind.TrueKeyword &&
         kind !== SyntaxKind.FalseKeyword && kind !== SyntaxKind.NullKeyword)
       throw new SyntaxError(`expected literal or identifier at byte ${tokens.starts[token]}`);
     let node: number;
@@ -373,7 +373,7 @@ export function parse(source: Bytes): AstTable {
         ? appendNode(ast, SyntaxKind.NoSubstitutionTemplateLiteral, -1, start, length)
         : parseTemplateExpression(start, length, marker);
     } else {
-      const nodeKind = kind;
+      const nodeKind = kind === SyntaxKind.TypeKeyword ? SyntaxKind.Identifier : kind;
       node = appendNode(ast, nodeKind, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
     }
     token++;
