@@ -1,4 +1,4 @@
-import { CompilerContext } from "../codegen/context";
+import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
 import { exitProcess, exitProcessReg } from "../codegen/syscall";
 import { ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
