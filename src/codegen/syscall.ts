@@ -1,4 +1,4 @@
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { movReg } from "./control-flow";
 
 export const SYS_READ          = 0x00;
