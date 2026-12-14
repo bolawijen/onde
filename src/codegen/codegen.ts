@@ -116,26 +116,14 @@ function emitNativeThrow(message: string, ctx: CompilerContext): void {
   exitProcess(ctx, 1);
 }
 
-function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
-  const declaration = table.firstChildren[index];
-  if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
-  const variable = table.firstChildren[declaration];
-  const nameNode = variable === -1 ? -1 : table.firstChildren[variable];
-  const iterable = table.nextSiblings[declaration];
-  const body = iterable === -1 ? -1 : table.nextSiblings[iterable];
-  if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier || iterable === -1 || body === -1)
-    return undefined;
-
+function nativeForOfName(table: AstTable, nameNode: number): string {
   let name = "";
   for (let i = table.starts[nameNode]; i < table.starts[nameNode] + nodeLength(table, nameNode); i++)
     name += String.fromCharCode(table.source.getUint8(i));
+  return name;
+}
 
-  if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
-    return { name, body, values: [...value].map((str) => ({ str })) };
-  }
-  if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
-
+function nativeForOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContext): IterationValue[] | undefined {
   const values: IterationValue[] = [];
   for (let element = table.firstChildren[iterable]; element !== -1; element = table.nextSiblings[element]) {
     const kind = table.kinds[element];
@@ -154,7 +142,26 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
       values.push({ reg });
     } else return undefined;
   }
-  return { name, body, values };
+  return values;
+}
+
+function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
+  const declaration = table.firstChildren[index];
+  if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
+  const nameNode = table.firstChildren[table.firstChildren[declaration]];
+  const iterable = table.nextSiblings[declaration];
+  if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier || iterable === -1 ||
+      table.nextSiblings[iterable] === -1) return undefined;
+  const name = nativeForOfName(table, nameNode);
+  const body = table.nextSiblings[iterable];
+
+  if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
+    return { name, body, values: [...value].map((str) => ({ str })) };
+  }
+  if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
+  const values = nativeForOfArrayValues(table, iterable, ctx);
+  return values === undefined ? undefined : { name, body, values };
 }
 
 
