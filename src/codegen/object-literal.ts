@@ -66,47 +66,62 @@ function literalProperties(table: AstTable, index: number): LiteralProperty[] | 
   return properties;
 }
 
+function validateObjectLayout(
+  table: AstTable, properties: LiteralProperty[], ctx: CompilerContext, layoutOverride: number,
+): boolean {
+  const state: any = { start: ctx.objectPropStarts[layoutOverride], i: 0 };
+  if (ctx.objectPropCounts[layoutOverride] !== properties.length) return false;
+  for (; state.i < properties.length; state.i++) {
+    state.slot = state.start + state.i;
+    state.property = properties[state.i];
+    if (ctx.objectPropNames[state.slot] !== writeIntern(state.property.name, ctx) ||
+        ctx.objectPropValueTypes[state.slot] !== state.property.type) return false;
+    if (state.property.value?.node !== undefined) {
+      state.childLayout = ctx.objectPropObjectIds[state.slot];
+      if (state.childLayout < 0 ||
+          registerObjectLiteral(table, state.property.value.node, ctx, state.childLayout) === undefined) return false;
+    } else if (state.property.value?.instanceCapacity !== undefined &&
+        ctx.objectPropObjectIds[state.slot] < 0) return false;
+  }
+  return true;
+}
+
+function populateObjectLayout(
+  table: AstTable, properties: LiteralProperty[], ctx: CompilerContext, layout: number, layoutOverride: number,
+): boolean {
+  const state: any = { start: ctx.objectPropStarts[layout], i: 0 };
+  for (; state.i < properties.length; state.i++) {
+    state.property = properties[state.i];
+    state.slot = state.start + state.i;
+    ctx.objectPropValueTypes[state.slot] = state.property.type;
+    if (state.property.type === PROP_NUMBER || state.property.type === PROP_BOOLEAN) {
+      ctx.objectPropValues[state.slot] = state.property.value;
+    } else if (state.property.type === PROP_STRING) {
+      ctx.objectPropValues[state.slot] = writeIntern(state.property.value, ctx);
+    } else if (state.property.value?.node !== undefined) {
+      state.existingChild = layoutOverride >= 0 ? ctx.objectPropObjectIds[state.slot] : -1;
+      state.childLayout = registerObjectLiteral(table, state.property.value.node, ctx, state.existingChild);
+      if (state.childLayout === undefined) return false;
+      ctx.objectPropObjectIds[state.slot] = state.childLayout;
+    } else if (state.property.value?.instanceCapacity !== undefined) {
+      state.childLayout = ensureByteInstanceLayout(
+        ctx, layoutOverride >= 0 ? ctx.objectPropObjectIds[state.slot] : -1,
+      );
+      if (state.childLayout === undefined) return false;
+      ctx.objectPropObjectIds[state.slot] = state.childLayout;
+    }
+  }
+  return true;
+}
+
 export function registerObjectLiteral(table: AstTable, index: number, ctx: CompilerContext, layoutOverride = -1): number | undefined {
   const properties = literalProperties(table, index);
   if (!properties) return undefined;
-
-  if (layoutOverride >= 0) {
-    if (ctx.objectPropCounts[layoutOverride] !== properties.length) return undefined;
-    for (let i = 0; i < properties.length; i++) {
-      const slot = ctx.objectPropStarts[layoutOverride] + i;
-      const property = properties[i];
-      if (ctx.objectPropNames[slot] !== writeIntern(property.name, ctx) ||
-          ctx.objectPropValueTypes[slot] !== property.type) return undefined;
-      if (property.value?.node !== undefined) {
-        const childLayout = ctx.objectPropObjectIds[slot];
-        if (childLayout < 0 ||
-            registerObjectLiteral(table, property.value.node, ctx, childLayout) === undefined) return undefined;
-      } else if (property.value?.instanceCapacity !== undefined && ctx.objectPropObjectIds[slot] < 0) return undefined;
-    }
-  }
-  const layout = layoutOverride >= 0 ? layoutOverride : createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
-  for (let i = 0; i < properties.length; i++) {
-    const property = properties[i];
-    const slot = ctx.objectPropStarts[layout] + i;
-    ctx.objectPropValueTypes[slot] = property.type;
-    if (property.type === PROP_NUMBER || property.type === PROP_BOOLEAN) {
-      ctx.objectPropValues[slot] = property.value;
-    } else if (property.type === PROP_STRING) {
-      ctx.objectPropValues[slot] = writeIntern(property.value, ctx);
-    } else if (property.value?.node !== undefined) {
-      const existingChild = layoutOverride >= 0 ? ctx.objectPropObjectIds[slot] : -1;
-      const childLayout = registerObjectLiteral(table, property.value.node, ctx, existingChild);
-      if (childLayout === undefined) return undefined;
-      ctx.objectPropObjectIds[slot] = childLayout;
-    } else if (property.value?.instanceCapacity !== undefined) {
-      const childLayout = ensureByteInstanceLayout(
-        ctx, layoutOverride >= 0 ? ctx.objectPropObjectIds[slot] : -1,
-      );
-      if (childLayout === undefined) return undefined;
-      ctx.objectPropObjectIds[slot] = childLayout;
-    }
-  }
-  return layout;
+  if (layoutOverride >= 0 && !validateObjectLayout(table, properties, ctx, layoutOverride)) return undefined;
+  const layout = layoutOverride >= 0
+    ? layoutOverride
+    : createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
+  return populateObjectLayout(table, properties, ctx, layout, layoutOverride) ? layout : undefined;
 }
 
 
