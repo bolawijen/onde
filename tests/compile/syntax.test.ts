@@ -28,6 +28,17 @@ test("function overload signatures do not consume the implementation body", () =
   })).toEqual([false, false, true]);
 });
 
+test("if statements accept a single return statement body", () => {
+  const ast = parseBuffer(new TextEncoder().encode("function read(value: string) { if (value) return value; }"));
+  const branch = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.IfStatement);
+
+  expect(branch).toBeDefined();
+  const body = ast.firstChildren[branch!];
+  const statement = ast.nextSiblings[body];
+  expect(ast.kinds[statement]).toBe(SyntaxKind.ReturnStatement);
+});
+
 test("new expressions retain their constructor call and arguments in the AST", () => {
   const ast = parseBuffer(new TextEncoder().encode("const value = new Bytes(32);"));
   const expression = Array.from({ length: ast.nodeCount }, (_, index) => index)
