@@ -1,5 +1,6 @@
 import type { CompilerContext } from "./context";
 import { movReg } from "./control-flow";
+import { isNameVarRegister } from "../name";
 
 export const SYS_READ          = 0x00;
 export const SYS_WRITE         = 0x01;
@@ -53,13 +54,11 @@ export function exitProcess(ctx: CompilerContext, code = 0): void {
 }
 
 export function exitProcessReg(reg: number, ctx: CompilerContext): void {
-  if (!Number.isInteger(reg) || reg < 12 || reg > 15)
-    throw new RangeError(`process exit register must be r12-r15: ${reg}`);
-  ctx.instructs.push(
-    0xb8, SYS_EXIT, 0, 0, 0,
-    0x44, 0x89, 0xe7 + ((reg - 12) << 3), // mov edi, r12d-r15d
-    0x0f, 0x05,
-  );
+  if (!Number.isInteger(reg) || !isNameVarRegister(reg))
+    throw new RangeError(`process exit register must be a variable register: ${reg}`);
+  ctx.instructs.push(0xb8, SYS_EXIT, 0, 0, 0);
+  movReg(7, reg, ctx);
+  ctx.instructs.push(0x0f, 0x05);
 }
 
 // Anonymous mmap of `size` zero-filled bytes; the base address comes back in
