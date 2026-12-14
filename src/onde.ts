@@ -36,6 +36,8 @@ try {
     for (const warning of context.warnings) console.warn(warning);
   const message = error instanceof Error ? error.message : String(error);
   console.error(`Compile error: ${message}`);
+  if (error instanceof Error && error.stack)
+    console.error(error.stack.split("\n").slice(1).join("\n"));
 
   if (process.env.NODE_ENV !== 'test')
     process.exit(1);
