@@ -568,6 +568,16 @@ test("module resolver resolves extensionless paths relative to the importing fil
   )).toBe("/workspace/src/math.ts");
 });
 
+test("module resolver maps JavaScript import extensions to TypeScript sources", () => {
+  const existing = new Set(["/workspace/src/math.ts", "/workspace/src/view.tsx"]);
+  const exists = (candidate: string) => existing.has(candidate);
+
+  expect(resolveModulePath("/workspace/src/main.ts", "./math.js", exists))
+    .toBe("/workspace/src/math.ts");
+  expect(resolveModulePath("/workspace/src/main.ts", "./view.jsx", exists))
+    .toBe("/workspace/src/view.tsx");
+});
+
 test("module resolver resolves directory index modules", () => {
   const existing = new Set(["/workspace/src/shared/index.ts"]);
   expect(resolveModulePath(
