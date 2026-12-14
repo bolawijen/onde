@@ -193,6 +193,24 @@ test("native linker rejects top-level statements that are not declarations", () 
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("native linker erases the compiler AST column enum", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./ast", source: "export enum AstColumn { source = 0, kinds = 2 }" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native linker rejects unsupported runtime enums", () => {
+  const ctx = link("let result = 1;", [
+    { specifier: "./values", source: "export enum Values { One = 1 }" },
+  ]);
+
+  expect(ctx.warnings).toEqual(['linked module "./values" has unsupported top-level enum "Values" at byte 0']);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("native linker rejects duplicate module specifiers", () => {
   const source = "export function value() { return 1; }";
   const ctx = link("let result = value();", [
