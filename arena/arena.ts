@@ -131,22 +131,22 @@ async function runHyperfine(targets: BenchTarget[]): Promise<Map<string, Timings
   }
 
   const proc = Bun.spawn(hfArgs, { stdout: "inherit", stderr: "inherit" });
-  await proc.exited;
+  const exitCode = await proc.exited;
+  if (exitCode !== 0) throw new Error(`hyperfine exited with code ${exitCode}`);
+  if (!existsSync(jsonOut)) throw new Error("hyperfine did not produce benchmark results");
 
   const results = new Map<string, Timings>();
-  if (existsSync(jsonOut)) {
-    const raw = JSON.parse(await Bun.file(jsonOut).text());
-    for (let i = 0; i < targets.length; i++) {
-      const res = raw.results[i];
-      if (res) {
-        results.set(targets[i].name, {
-          mean: res.mean * 1000,
-          min: res.min * 1000,
-          max: res.max * 1000,
-          median: res.median * 1000,
-          stddev: res.stddev * 1000,
-        });
-      }
+  const raw = JSON.parse(await Bun.file(jsonOut).text());
+  for (let i = 0; i < targets.length; i++) {
+    const res = raw.results[i];
+    if (res) {
+      results.set(targets[i].name, {
+        mean: res.mean * 1000,
+        min: res.min * 1000,
+        max: res.max * 1000,
+        median: res.median * 1000,
+        stddev: res.stddev * 1000,
+      });
     }
   }
   return results;
@@ -219,8 +219,12 @@ async function runArena(testCasePath: string) {
     stdout: "pipe",
     stderr: "inherit",
   });
-  await compileProc.exited;
-  const elfSize = existsSync(elfPath) ? statSync(elfPath).size : 0;
+  const compileExitCode = await compileProc.exited;
+  if (compileExitCode !== 0)
+    throw new Error(`onde compiler exited with code ${compileExitCode}`);
+  if (!existsSync(elfPath))
+    throw new Error(`onde compiler did not produce output: ${elfPath}`);
+  const elfSize = statSync(elfPath).size;
   console.log(`  ✓ onde native ELF: ${sizeStr(elfSize)}`);
 
   const bunAotPath = join(binDir, `${caseName}.bun-aot.elf`);
