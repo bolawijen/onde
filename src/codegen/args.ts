@@ -1,4 +1,4 @@
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { readInternText } from "../name";
 import { Bytes } from "../bytes";
 
