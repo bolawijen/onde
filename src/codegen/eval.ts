@@ -26,7 +26,6 @@ import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, bufferLoad, bufferStore } from "./array";
-import { emitStringChar } from "./string";
 import { materializeObjectLiteral } from "./object-literal";
 import type { AstTable } from "../parser/ast";
 import { nodeLength, operatorText } from "../parser/ast";
