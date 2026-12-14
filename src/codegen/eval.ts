@@ -63,6 +63,15 @@ function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext
 }
 
 // Evaluate `expr` and leave its value in register `dest`.
+function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: number, ctx: CompilerContext): number {
+  if (paramIndex < 0) return -1;
+  let argument = table.nextSiblings[callee];
+  for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
+  if (argument === -1 || table.kinds[argument] !== SyntaxKind.Identifier) return -1;
+  const nameId = readIntern(astText(table, argument), ctx);
+  return nameId < 0 ? -1 : (ctx.objectLayouts[nameId] ?? -1);
+}
+
 function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
   const callee = table.firstChildren[call];
   if (callee === -1) return -1;
@@ -80,15 +89,8 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
     }
   }
   if (fi < 0) return -1;
-  const known = ctx.funcReturnLayouts[fi] ?? -1;
-  if (known >= 0) return known;
-  const paramIndex = ctx.funcReturnParamIndices[fi] ?? -1;
-  if (paramIndex < 0) return -1;
-  let argument = table.nextSiblings[callee];
-  for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
-  if (argument === -1 || table.kinds[argument] !== SyntaxKind.Identifier) return -1;
-  const nameId = readIntern(astText(table, argument), ctx);
-  return nameId < 0 ? -1 : (ctx.objectLayouts[nameId] ?? -1);
+  if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
+  return objectReturnParamLayout(table, callee, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
 }
 
 function nativeBinOp(operator: string): BinOp | undefined {
