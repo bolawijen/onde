@@ -21,7 +21,7 @@ import {
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned,
   bufferSize, numericLiteral, objectPropertyOffset,
 } from "./tables";
-import { ARG_REGS, funcIndex, readNameArg, recordCall } from "./functions";
+import { ARG_REG_COUNT, argRegister, funcIndex, readNameArg, recordCall } from "./functions";
 import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
@@ -242,13 +242,13 @@ export function nativeUserCall(
 
   let count = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
-  if (count > ARG_REGS.length) {
+  if (count > ARG_REG_COUNT) {
     ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!expr(ARG_REGS[argIndex], table, arg)) {
+    if (!expr(argRegister(argIndex), table, arg)) {
       ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
       return false;
     }
@@ -518,13 +518,13 @@ function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, 
 // near `call rel32` (patched later), result in rax.
 function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
   const args = callExpr.arguments;
-  if (args.length > ARG_REGS.length) {
-    warnUnsupported(callExpr, `functions support at most ${ARG_REGS.length} arguments`, ctx);
+  if (args.length > ARG_REG_COUNT) {
+    warnUnsupported(callExpr, `functions support at most ${ARG_REG_COUNT} arguments`, ctx);
     return undefined;
   }
 
   for (let i = 0; i < args.length; i++) {
-    if (!lowerArg(ARG_REGS[i], args[i], ctx, expr)) {
+    if (!lowerArg(argRegister(i), args[i], ctx, expr)) {
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
     }
