@@ -29,7 +29,7 @@ function nativeImport(index: number, table: AstTable): { spec: string; bindings:
     if (table.kinds[child] === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
     else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
       if (text.startsWith("*")) {
-        const alias = text.match(/^\\*\\s+as\\s+(.+)$/);
+        const alias = text.slice(1).trim().match(/^as\s+(.+)$/);
         if (alias) namespace = alias[1].trim();
       } else {
         const alias = text.indexOf(" as ");
