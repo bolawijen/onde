@@ -272,17 +272,6 @@ export function formatNodeError(
 }
 
 /** Error whose `.message` is already the pretty diagnostic. */
-export class LoweringError extends Error {
-  readonly node: number;
-  readonly pretty: string;
-  constructor(node: number, pretty: string) {
-    super(pretty);
-    this.name = "LoweringError";
-    this.node = node;
-    this.pretty = pretty;
-  }
-}
-
 /**
  * Drop-in replacement for:
  *   throw new Error(`native IfStatement condition at byte ${start} is not lowered`)
@@ -294,7 +283,7 @@ export function notLowered(
   t: AstTable,
   node: number,
   o: { what: string; backend?: string; file?: string; kindNames?: KindNames; notes?: string[]; color?: boolean },
-): LoweringError {
+): Error {
   const backend = o.backend ?? "native";
   const kind = kindName(o.kindNames, t.kinds[node]);
   const pretty = formatNodeError(t, node, {
@@ -305,5 +294,5 @@ export function notLowered(
     notes: o.notes,
     color: o.color,
   });
-  return new LoweringError(node, pretty);
+  return new Error(pretty);
 }
