@@ -6,7 +6,7 @@ import { readArgCount, readArgString } from "./args";
 import { readIntern, writeIntern } from "../name";
 import { readNameId } from "../name";
 import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump } from "./control-flow";
-import { CmpOp } from "./ops";
+import type { CmpOp } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
 
 const R10 = 10;
