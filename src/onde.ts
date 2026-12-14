@@ -79,7 +79,9 @@ try {
       readSelfhostModule,
       parseSelfhostModule,
     );
-    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
+    // The bootstrap parser is provided by Bun/TypeScript, not linked into the
+    // generated compiler. Keep this intentional external import out of linker validation.
+    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports, ["./parser/typescript"]);
   }
   if (!selfhost) {
     const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
