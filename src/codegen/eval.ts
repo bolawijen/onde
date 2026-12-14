@@ -56,6 +56,10 @@ import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, evalCa
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 
+function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
+  return floatValue(expression, ctx, expr, lowerCall);
+}
+
 // Evaluate `expr` and leave its value in register `dest`.
 function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
   const callee = table.firstChildren[call];
@@ -849,7 +853,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   if (plain !== undefined && plain !== BIN_MOD &&
       (ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
-    if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, expr, lowerCall)) return false;
+    if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, evaluateFloatExpression)) return false;
     ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = 1;
     return true;
   }
