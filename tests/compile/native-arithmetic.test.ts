@@ -35,6 +35,20 @@ test("native if conditions read nested Bytes lengths in safe-integer expressions
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("native if conditions lower negated safe-integer checks and chained overflow guards", () => {
+  const ctx = compile(`
+    const ELF_CODE_OFFSET = 64;
+    let context = { instructs: new Bytes(32), internPool: new Bytes(32) };
+    if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + context.internPool.length) ||
+        ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0xffffffff ||
+        0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0x1_0000_0000)
+      throw new RangeError("compiled image exceeds the ELF/imm32 address range");
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native if comparisons keep signed 32-bit immediate boundaries", () => {
   for (const source of [
     "let value = 0; if (value >= -2147483648) {}",
