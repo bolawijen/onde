@@ -97,6 +97,8 @@ export type CompilerContext = {
 
   // Native named imports resolved from the in-memory function-module linker.
   localModuleSpecs: string[],
+  localModuleImportTables: AstTable[],
+  localModuleImportSpecs: string[],
   localImportNames: number[],
   namespaceImportIds: number[],
   namespaceImportStarts: number[],
@@ -207,6 +209,8 @@ export function createContext(): CompilerContext {
     pluginErrors: [],
     deferPluginErrors: false,
     localModuleSpecs: [],
+    localModuleImportTables: [],
+    localModuleImportSpecs: [],
     localImportNames: [],
     namespaceImportIds: [],
     namespaceImportStarts: [],
