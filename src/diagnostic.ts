@@ -3,6 +3,7 @@ import { syntaxKindName } from "./parser/syntax";
 import type { CompilerContext } from "./codegen/context";
 import { nodeLength } from "./parser/ast";
 import type { AstTable } from "./parser/ast";
+import { decodeUtf8 } from "./name";
 // import { Bytes } from "./bytes";
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
@@ -68,7 +69,6 @@ export interface DiagnosticOptions {
   maxWidth?: number;
 }
 
-const decoder = new TextDecoder("utf-8");
 const TAB = "    ";
 
 function srcSlice(src: any, start: number, end: number): Uint8Array {
@@ -77,6 +77,11 @@ function srcSlice(src: any, start: number, end: number): Uint8Array {
   const u = new Uint8Array(len);
   for (let i = 0; i < len; i++) u[i] = src.getUint8 ? src.getUint8(start + i) : src[start + i];
   return u;
+}
+
+function decodeDiagnosticSlice(src: any, start: number, end: number): string {
+  const bytes = srcSlice(src, start, end);
+  return decodeUtf8(bytes, 0, bytes.length);
 }
 
 function lineStarts(src: any): number[] {
@@ -119,7 +124,7 @@ export function locate(src: Bytes, byte: number): { line: number; column: number
   const b = clamp(byte, 0, src.length);
   const starts = lineStarts(src);
   const line = lineOf(starts, b);
-  const prefix = decoder.decode(srcSlice(src, starts[line], b));
+  const prefix = decodeDiagnosticSlice(src, starts[line], b);
   return { line: line + 1, column: [...prefix].length + 1 };
 }
 
@@ -146,15 +151,15 @@ export function formatDiagnostic(
 
   // Highlighted line geometry (display columns, tabs expanded).
   const hl = lineBounds(src, starts, startLine);
-  const prefix = decoder.decode(srcSlice(src, hl.s, startByte));
+  const prefix = decodeDiagnosticSlice(src, hl.s, startByte);
   const caretCol = expandTabs(prefix).length;
   const inLineEnd = Math.min(endByte, hl.e);
-  const spanText = decoder.decode(srcSlice(src, startByte, Math.max(startByte, inLineEnd)));
+  const spanText = decodeDiagnosticSlice(src, startByte, Math.max(startByte, inLineEnd));
   const caretWidth = Math.max(1, expandTabs(spanText).length);
 
   // Clip very long lines around the caret so minified code stays readable.
   let shift = 0;
-  const widest = expandTabs(decoder.decode(srcSlice(src, hl.s, hl.e))).length;
+  const widest = expandTabs(decodeDiagnosticSlice(src, hl.s, hl.e)).length;
   if (widest > maxWidth) {
     shift = clamp(caretCol - 40, 0, widest - maxWidth);
   }
@@ -181,7 +186,7 @@ export function formatDiagnostic(
 
   for (let i = first; i <= last; i++) {
     const b = lineBounds(src, starts, i);
-    const text = expandTabs(decoder.decode(srcSlice(src, b.s, b.e)));
+    const text = expandTabs(decodeDiagnosticSlice(src, b.s, b.e));
     const num = String(i + 1).padStart(gutterWidth);
     lines.push(`${blue(num + " |")} ${clip(text)}`);
 
