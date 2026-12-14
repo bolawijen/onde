@@ -111,8 +111,8 @@ function lineBounds(src: Bytes, starts: number[], line: number): { s: number; e:
   return { s, e };
 }
 
-const expandTabs = (text: string): string => text.replace(/\t/g, TAB);
-const clamp = (n: number, lo: number, hi: number): number => Math.min(Math.max(n, lo), hi);
+function expandTabs(text: string): string { return text.replace(/\t/g, TAB); }
+function clamp(n: number, lo: number, hi: number): number { return Math.min(Math.max(n, lo), hi); }
 
 function defaultColor(): boolean {
   const p = (globalThis as any).process;
