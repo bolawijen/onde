@@ -222,7 +222,12 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const localId = writeIntern(binding.local, ctx);
         if (localId === importedId || ctx.funcNames.includes(localId)) continue;
         ctx.funcNames.push(localId);
-        ctx.funcParams.push(ctx.funcParams[target]);
+        const paramStart = ctx.funcParamStarts[target];
+        const paramCount = ctx.funcParamCounts[target];
+        ctx.funcParamStarts.push(ctx.funcParamNames.length);
+        ctx.funcParamCounts.push(paramCount);
+        for (let i = 0; i < paramCount; i++)
+          ctx.funcParamNames.push(ctx.funcParamNames[paramStart + i]);
         ctx.funcStmts.push(ctx.funcStmts[target]);
         ctx.funcSources.push(ctx.funcSources[target]);
         ctx.funcOffsets.push(-1);
