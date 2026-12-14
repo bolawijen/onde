@@ -55,6 +55,22 @@ function astText(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
 }
 
+function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
+  const callee = table.firstChildren[call];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return -1;
+  const fi = funcIndex(astText(table, callee), ctx);
+  if (fi < 0) return -1;
+  const known = ctx.funcReturnLayouts[fi] ?? -1;
+  if (known >= 0) return known;
+  const paramIndex = ctx.funcReturnParamIndices[fi] ?? -1;
+  if (paramIndex < 0) return -1;
+  let argument = table.nextSiblings[callee];
+  for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
+  if (argument === -1 || table.kinds[argument] !== SyntaxKind.Identifier) return -1;
+  const nameId = readIntern(astText(table, argument), ctx);
+  return nameId < 0 ? -1 : (ctx.objectLayouts[nameId] ?? -1);
+}
+
 function nativeBinOp(operator: string): BinOp | undefined {
   switch (operator) {
     case "+": return BinOp.Add;
@@ -536,8 +552,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           } else if (table.kinds[current] === SyntaxKind.CallExpression) {
             const callee = table.firstChildren[current];
             if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier) {
-              const fi = funcIndex(astText(table, callee), ctx);
-              layout = fi < 0 ? -1 : (ctx.funcReturnLayouts[fi] ?? -1);
+              layout = objectReturnLayout(table, current, ctx);
               if (layout >= 0) {
                 base = dest === R_R10 ? R_R11 : R_R10;
                 if (!nativeUserCall(base, table, current, ctx, (target, ast, argument) =>
@@ -980,8 +995,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       if (table && table.kinds[initializer] === SyntaxKind.CallExpression) {
         const callee = table.firstChildren[initializer];
         if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier) {
-          const fi = funcIndex(astText(table, callee), ctx);
-          const layout = fi < 0 ? -1 : (ctx.funcReturnLayouts[fi] ?? -1);
+          const layout = objectReturnLayout(table, initializer, ctx);
           if (layout >= 0) ctx.objectLayouts[nameId] = layout;
         }
       }
