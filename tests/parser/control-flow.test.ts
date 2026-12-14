@@ -107,8 +107,10 @@ test("rejects malformed omitted for clauses", () => {
 
 
 test("parses continue statements with and without semicolons", () => {
-  const ast = parse(toBytes("{ continue; continue }"));
-  const block = ast.firstChildren[0];
+  const ast = parse(toBytes("if (true) { continue; continue }"));
+  const conditional = ast.firstChildren[0];
+  const condition = ast.firstChildren[conditional];
+  const block = ast.nextSiblings[condition];
   const first = ast.firstChildren[block];
   const second = ast.nextSiblings[first];
   expect(ast.kinds[first]).toBe(SyntaxKind.ContinueStatement);
