@@ -24,3 +24,33 @@ test("uses a line break as a variable statement terminator", () => {
   expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
   expect(nodeLength(ast, first)).toBe(20);
 });
+
+
+test("parses generic type aliases with nested object and intersection types", () => {
+  const source = "type OptimizedBytes<T> = Record<number, T> & { push(value: T): void; length: number };";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.TypeAliasDeclaration);
+  const name = ast.firstChildren[declaration];
+  expect(ast.kinds[name]).toBe(SyntaxKind.Identifier);
+  expect(source.slice(ast.starts[name], ast.starts[name] + nodeLength(ast, name))).toBe("OptimizedBytes");
+  expect(nodeLength(ast, declaration)).toBe(source.length);
+});
+
+test("parses exported type aliases before runtime declarations", () => {
+  const ast = parse(toBytes("export type ByteView = Uint8Array; const size = 4;"));
+  const exported = ast.firstChildren[0];
+  const variable = ast.nextSiblings[exported];
+  expect(ast.kinds[exported]).toBe(SyntaxKind.TypeAliasDeclaration);
+  expect(ast.kinds[variable]).toBe(SyntaxKind.VariableStatement);
+});
+
+test("rejects type aliases without a name or assignment", () => {
+  expect(() => parse(toBytes("type = number;"))).toThrow(/type alias name/);
+  expect(() => parse(toBytes("type Value number;"))).toThrow(/expected '='/);
+});
+
+test("rejects incomplete nested type aliases", () => {
+  expect(() => parse(toBytes("type Value = Record<string, number;"))).toThrow(/incomplete type alias/);
+  expect(() => parse(toBytes("type Value = ;"))).toThrow(/incomplete type alias/);
+});
