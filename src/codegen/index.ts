@@ -6,7 +6,7 @@ import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, nodeLength } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, nodeLength, operatorText } from "../parser/ast";
 
 export type LinkedSource = {
   specifier: string;
@@ -346,6 +346,52 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // different local name (for example, { original as alias }).
   const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
   const materializedConstants = new Map<AstTable, Set<number>>();
+  // Fold numeric constant expressions into the constant table so module
+  // flags and masks do not consume persistent variable registers.
+  const numericConstant = (source: AstTable, index: number): number | undefined => {
+    const kind = source.kinds[index];
+    if (kind === SyntaxKind.NumericLiteral) {
+      const value = Number(readUtf8(source.source, source.starts[index], nodeLength(source, index)).replace(/_/g, ""));
+      return Number.isFinite(value) ? value : undefined;
+    }
+    if (kind === SyntaxKind.Identifier) {
+      const id = readIntern(readUtf8(source.source, source.starts[index], nodeLength(source, index)), ctx);
+      return readNumericConstant(id, ctx);
+    }
+    if (kind === SyntaxKind.ParenthesizedExpression)
+      return numericConstant(source, source.firstChildren[index]);
+    if (kind === SyntaxKind.PrefixUnaryExpression) {
+      const value = numericConstant(source, source.firstChildren[index]);
+      if (value === undefined) return undefined;
+      const operator = operatorText(source, index);
+      if (operator === "+") return value;
+      if (operator === "-") return -value;
+      if (operator === "~") return ~value;
+      return undefined;
+    }
+    if (kind === SyntaxKind.BinaryExpression) {
+      const left = source.firstChildren[index];
+      const right = source.nextSiblings[left];
+      const a = numericConstant(source, left);
+      const b = numericConstant(source, right);
+      if (a === undefined || b === undefined) return undefined;
+      switch (operatorText(source, index)) {
+        case "+": return a + b;
+        case "-": return a - b;
+        case "*": return a * b;
+        case "/": return a / b;
+        case "%": return a % b;
+        case "|": return a | b;
+        case "&": return a & b;
+        case "^": return a ^ b;
+        case "<<": return a << b;
+        case ">>": return a >> b;
+        case ">>>": return a >>> b;
+        default: return undefined;
+      }
+    }
+    return undefined;
+  };
   // Numeric module constants live in the constant table, not the six
   // callee-saved variable registers. This keeps private constants independent
   // of the number of linked modules.
@@ -358,10 +404,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       const initializer = name === -1 ? -1 : source.nextSiblings[name];
       if (declaration === -1 || source.nextSiblings[declaration] !== -1 ||
           name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
-      const initializerKind = source.kinds[initializer];
-      if (initializerKind !== SyntaxKind.NumericLiteral && initializerKind !== SyntaxKind.PrefixUnaryExpression) continue;
-      const value = Number(readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer)).replace(/_/g, ""));
-      if (!Number.isFinite(value)) continue;
+      const value = numericConstant(source, initializer);
+      if (value === undefined) continue;
       const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
       const existing = ctx.constantIds.indexOf(id);
       if (existing === -1) {
