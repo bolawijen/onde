@@ -56,7 +56,19 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     specs.push(dependency.specifier);
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
       const kind = dependency.ast.kinds[node];
-      if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
+      if (kind === SyntaxKind.VariableStatement) {
+        const declaration = dependency.ast.firstChildren[node];
+        const name = declaration === -1 ? -1 : dependency.ast.firstChildren[declaration];
+        const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
+        const text = readUtf8(dependency.ast.source, dependency.ast.starts[node], nodeLength(dependency.ast, node));
+        if (!text.startsWith("const ") || declaration === -1 ||
+            dependency.ast.nextSiblings[declaration] !== -1 || name === -1 ||
+            dependency.ast.kinds[name] !== SyntaxKind.Identifier || initializer === -1 ||
+            dependency.ast.kinds[initializer] !== SyntaxKind.NumericLiteral) {
+          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          return ctx;
+        }
+      } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
           kind !== SyntaxKind.InterfaceDeclaration && kind !== SyntaxKind.TypeAliasDeclaration) {
         ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
         return ctx;
@@ -66,15 +78,17 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
 
   const bySpecifier = new Map<string, AstTable>();
   for (const dependency of dependencies) bySpecifier.set(dependency.specifier, dependency.ast);
-  const exportedFunctions = (source: AstTable): Set<string> => {
+  const exportedNames = (source: AstTable): Set<string> => {
     const names = new Set<string>();
     const tokens = lex(source.source).tokens;
     let token = 0;
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-      if (source.kinds[node] !== SyntaxKind.FunctionDeclaration) continue;
+      const kind = source.kinds[node];
+      if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement) continue;
       while (token < tokens.kinds.length && tokens.starts[token] < source.starts[node]) token++;
       if (token === 0 || tokens.kinds[token - 1] !== SyntaxKind.ExportKeyword) continue;
-      const name = source.firstChildren[node];
+      const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
+      const name = declaration === -1 ? -1 : source.firstChildren[declaration];
       if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
         names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
     }
@@ -82,7 +96,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   };
   const moduleExports = new Map<string, Set<string>>();
   for (const dependency of dependencies)
-    moduleExports.set(dependency.specifier, exportedFunctions(dependency.ast));
+    moduleExports.set(dependency.specifier, exportedNames(dependency.ast));
 
   const checkImports = (source: AstTable): boolean => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
@@ -120,7 +134,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       }
       for (const name of names) {
         if (!exports.has(name)) {
-          ctx.warnings.push(`linked module "${spec}" does not export function "${name}"`);
+          ctx.warnings.push(`linked module "${spec}" does not export "${name}"`);
           return false;
         }
       }
@@ -184,7 +198,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
       if (kind === SyntaxKind.FunctionDeclaration) continue;
-      if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
+      if (importsOnly && kind !== SyntaxKind.ImportDeclaration && kind !== SyntaxKind.VariableStatement) continue;
       visit(node, source, ctx);
     }
   };
