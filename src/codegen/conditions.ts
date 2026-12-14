@@ -179,7 +179,9 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
           if (Number.isSafeInteger(value) && value >= -0x80000000 && value <= 0x7fffffff) {
             return {imm: value}
           }
-          break;
+          // x86 cmp-immediate sign-extends imm32. Larger safe integers must
+          // be materialized in a scratch register instead of being rejected.
+          return evalExpr(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
         case SyntaxKind.identifier:
           const name =readUtf8(table.source, table.starts[operand], nodeLength(table, operand))
           const reg = readNameId(readIntern(name, ctx), ctx)
