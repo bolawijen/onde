@@ -434,31 +434,25 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
 // Does this expression contain a call anywhere in its subtree? Arguments that
 // do are rejected: a nested call would clobber the argument registers set so far.
 function containsCall(node: ts.Node): boolean {
-  let found = false;
-  const visit = (n: ts.Node): void => {
-    if (found) return;
-    if (n.kind === SyntaxKind.CallExpression) { found = true; return; }
-    n.forEachChild(visit);
-  };
-  node.forEachChild(visit);
-  return found;
+  if (node.kind === SyntaxKind.CallExpression) return true;
+  const children = node.getChildren();
+  for (let i = 0; i < children.length; i++)
+    if (containsCall(children[i])) return true;
+  return false;
 }
 
 // Does this expression contain a division or modulo anywhere in its subtree?
 // Both lower to `idiv`, which reads the implicit rdx:rax dividend and so
 // clobbers rax (and rdx) as a side effect.
 export function containsDivMod(node: ts.Node): boolean {
-  let found = false;
-  const visit = (n: ts.Node): void => {
-    if (found) return;
-    if (n.kind === SyntaxKind.BinaryExpression) {
-      const op = binOpOf((n).operatorToken.kind);
-      if (op === BinOp.Div || op === BinOp.Mod) { found = true; return; }
-    }
-    n.forEachChild(visit);
-  };
-  visit(node);
-  return found;
+  if (node.kind === SyntaxKind.BinaryExpression) {
+    const op = binOpOf((node).operatorToken.kind);
+    if (op === BinOp.Div || op === BinOp.Mod) return true;
+  }
+  const children = node.getChildren();
+  for (let i = 0; i < children.length; i++)
+    if (containsDivMod(children[i])) return true;
+  return false;
 }
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
@@ -522,11 +516,11 @@ function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
   const callee = callExpr.expression;
   const values = (callee.expression).elements;
   const argIndex = bunArgIndex(callExpr.arguments[0]);
-  if (argIndex === undefined || values.some((value) =>
-      value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral))
-    return undefined;
+  if (argIndex === undefined) return undefined;
   for (const value of values) {
-    if ((value | ts.NoSubstitutionTemplateLiteral).text.includes("\0")) return undefined;
+    if (value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral)
+      return undefined;
+    if (value.text.includes("\0")) return undefined;
   }
 
   bunArg(R_R10, argIndex, ctx);
@@ -534,7 +528,7 @@ function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): 
   let missJumps: number[] = [];
 
   for (const value of values) {
-    const text = (value | ts.NoSubstitutionTemplateLiteral).text;
+    const text = value.text;
     const id = writeIntern(text, ctx);
     const start = ctx.internStarts[id];
     const length = ctx.internLengths[id];
