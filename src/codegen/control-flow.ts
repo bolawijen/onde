@@ -427,7 +427,7 @@ function pushU32Bits(ins: Bytes, value: number): void {
 
 function toUintN(value: number, width: number): number {
   if (!Number.isFinite(value)) return 0;
-  const modulus = 2 ** width;
+  const modulus = width === 32 ? 0x100000000 : width === 16 ? 0x10000 : 0x100;
   const truncated = Math.trunc(value) % modulus;
   return truncated < 0 ? truncated + modulus : truncated;
 }
