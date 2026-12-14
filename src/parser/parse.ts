@@ -889,6 +889,36 @@ export function parse(source: Bytes): AstTable {
       tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - start);
   };
 
+  const skipTypeAnnotation = (): void => {
+    const start = token;
+    let angle = 0, square = 0, brace = 0, paren = 0;
+    while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
+      const kind = tokens.kinds[token];
+      if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
+          kind === SyntaxKind.EqualsToken) break;
+      if (kind === SyntaxKind.LessThanToken) angle++;
+      else if (kind === SyntaxKind.GreaterThanToken) {
+        if (angle === 0) throw new SyntaxError("unexpected '>' in type annotation at byte " + tokens.starts[token]);
+        angle--;
+      } else if (kind === SyntaxKind.OpenBracketToken) square++;
+      else if (kind === SyntaxKind.CloseBracketToken) {
+        if (square === 0) throw new SyntaxError("unexpected ']' in type annotation at byte " + tokens.starts[token]);
+        square--;
+      } else if (kind === SyntaxKind.OpenBraceToken) brace++;
+      else if (kind === SyntaxKind.CloseBraceToken) {
+        if (brace === 0) throw new SyntaxError("unexpected '}' in type annotation at byte " + tokens.starts[token]);
+        brace--;
+      } else if (kind === SyntaxKind.OpenParenToken) paren++;
+      else if (kind === SyntaxKind.CloseParenToken) {
+        if (paren === 0) throw new SyntaxError("unexpected ')' in type annotation at byte " + tokens.starts[token]);
+        paren--;
+      }
+      token++;
+    }
+    if (token === start || angle !== 0 || square !== 0 || brace !== 0 || paren !== 0)
+      throw new SyntaxError("incomplete type annotation at byte " + tokens.starts[token]);
+  };
+
   const parseStatement = (parent: number): void => {
     const statementStart = tokens.starts[token];
     if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
@@ -1002,6 +1032,10 @@ export function parse(source: Bytes): AstTable {
       const declaration = appendNode(ast, SyntaxKind.VariableDeclaration, statement, tokens.starts[token], 0);
       appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
       token++;
+      if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+        token++;
+        skipTypeAnnotation();
+      }
       if (tokens.kinds[token] !== SyntaxKind.EqualsToken)
         throw new SyntaxError(`expected '=' at byte ${tokens.starts[token]}`);
       token++;
