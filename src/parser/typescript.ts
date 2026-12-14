@@ -17,8 +17,12 @@ function synthetic(kind: number, node: ts.Node, children: NormalizedChild[] = []
 }
 
 function parserKind(kind: number): number {
-  const name = ts.SyntaxKind[kind] as unknown as string;
-  return (SyntaxKind as Record<string, number>)[name] ?? kind;
+  const kinds = SyntaxKind as Record<string, number>;
+  const upstream = ts.SyntaxKind as unknown as Record<string, number>;
+  for (const name of Object.keys(kinds))
+    if (upstream[name] === kind) return kinds[name];
+  const name = (ts.SyntaxKind as unknown as Record<number, string>)[kind];
+  return kinds[name] ?? kind;
 }
 
 function normalizedChildren(node: ts.Node): NormalizedChild[] {
