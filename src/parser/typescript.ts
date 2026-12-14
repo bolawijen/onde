@@ -12,6 +12,10 @@ export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: strin
   return parse(fileOrSource);
 }
 
+export function identifierText(identifier: ts.Identifier): string {
+  return ts.unescapeLeadingUnderscores(identifier.escapedText);
+}
+
 function isCompilerSource(input: string): boolean {
   const normalized = input.replaceAll("\\", "/");
   return normalized === "src/onde.ts" || normalized.endsWith("/src/onde.ts");
