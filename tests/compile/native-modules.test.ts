@@ -190,6 +190,16 @@ test("native linker folds imported bitwise numeric constants without global regi
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(3);
 });
 
+test("native linker skips unreferenced exported object constants", () => {
+  const ctx = link('import { read } from "./ops"; let result = read();', [
+    { specifier: "./ops", source: "export const CmpOp = { Lt: 0, Gt: 1 }; export function read() { return 1; }" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.vars).toHaveLength(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native linker lets a linked function read private module constants", () => {
   const ctx = link('import { readValue } from "./state"; let result = readValue();', [
     { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
