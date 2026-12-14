@@ -43,6 +43,14 @@ function literalProperties(table: AstTable, index: number): LiteralProperty[] | 
       const number = Number(readUtf8(table.source, table.starts[value], nodeLength(table, value)));
       if (Number.isNaN(number)) return undefined;
       properties.push({ name: nameText, type: PROP_NUMBER, value: number });
+    } else if (kind === SyntaxKind.PrefixUnaryExpression) {
+      const operand = table.firstChildren[value];
+      if (operand < 0 || table.kinds[operand] !== SyntaxKind.NumericLiteral) return undefined;
+      const number = -Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)));
+      if (!Number.isSafeInteger(number)) return undefined;
+      properties.push({ name: nameText, type: PROP_NUMBER, value: number });
+    } else if (kind === SyntaxKind.NullKeyword) {
+      properties.push({ name: nameText, type: PROP_UNKNOWN, value: 0 });
     } else if (kind === SyntaxKind.StringLiteral) {
       const str = readUtf8(table.source, table.starts[value], nodeLength(table, value)).slice(1, -1);
       properties.push({ name: nameText, type: PROP_STRING, value: str });
@@ -155,6 +163,17 @@ export function materializeObjectLiteral(
         movImm(scratch, number, ctx);
         storeElem(dest, offset, scratch, 8, ctx);
       }
+    } else if (kind === SyntaxKind.PrefixUnaryExpression) {
+      const operand = table.firstChildren[value];
+      if (operand < 0 || table.kinds[operand] !== SyntaxKind.NumericLiteral) return undefined;
+      const number = -Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)));
+      if (!Number.isSafeInteger(number)) return undefined;
+      ctx.objectPropValueTypes[slot] = PROP_NUMBER;
+      ctx.objectPropValues[slot] = number;
+      storeElemImm(dest, offset, number, 8, ctx);
+    } else if (kind === SyntaxKind.NullKeyword) {
+      ctx.objectPropValueTypes[slot] = PROP_UNKNOWN;
+      storeElemImm(dest, offset, 0, 8, ctx);
     } else if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
       const raw = readUtf8(table.source, table.starts[value], nodeLength(table, value));
       const string = raw.slice(1, -1);
