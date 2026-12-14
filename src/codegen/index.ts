@@ -162,10 +162,10 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         const exported = (flags & AST_FLAG_EXPORTED) !== 0;
         const previousState = stateNames.get(stateName);
         if (previousState !== undefined) {
-          // Private numeric constants with the same literal value can share
-          // one flat binding. Exported names remain module-scoped and cannot
-          // be merged, even when their current values happen to match.
-          if (!exported && !previousState.exported &&
+          // Numeric constants with the same literal value can share one flat
+          // binding when at most one declaration is exported. Two exports with
+          // the same name remain ambiguous even when their values match.
+          if (!(exported && previousState.exported) &&
               numericValue !== undefined && previousState.numericValue === numericValue) continue;
           ctx.warnings.push(
             `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
