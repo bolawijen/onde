@@ -12,9 +12,9 @@ import {
   PROP_BOOLEAN, PROP_FUNCTION, PROP_UNDEFINED, PROP_UNKNOWN,
 } from "./tables";
 
-const RAX = 0;
-const R10 = 10;
-const R11 = 11;
+const OBJECT_RAX = 0;
+const OBJECT_R10 = 10;
+const OBJECT_R11 = 11;
 const MAX_ACCESS_DEPTH = 256;
 const MAX_NESTING_DEPTH = 64;
 
@@ -53,8 +53,8 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
     }
   }
   for (let i = 0; i < slots.length - 1; i++) {
-    loadElem(RAX, base, (slots[i] - ctx.objectPropStarts[parentLayouts[i]]) * 8, 8, false, ctx);
-    base = RAX;
+    loadElem(OBJECT_RAX, base, (slots[i] - ctx.objectPropStarts[parentLayouts[i]]) * 8, 8, false, ctx);
+    base = OBJECT_RAX;
   }
   const parentLayout = parentLayouts[parentLayouts.length - 1];
   return { base, offset: (slots[slots.length - 1] - ctx.objectPropStarts[parentLayout]) * 8, slot: slots[slots.length - 1] };
@@ -96,8 +96,8 @@ export function initializeObject(
       storeElemImm(base, offset, imm, 8, ctx);
     } else if (string !== null) {
       ctx.objectPropValueTypes[slot] = PROP_STRING;
-      stringAddr(RAX, string, ctx);
-      storeElem(base, offset, RAX, 8, ctx);
+      stringAddr(OBJECT_RAX, string, ctx);
+      storeElem(base, offset, OBJECT_RAX, 8, ctx);
     } else if (value.kind === SyntaxKind.ObjectLiteralExpression) {
       const children = objectAssignments(value as ts.ObjectLiteralExpression);
       if (!children) return false;
@@ -105,7 +105,7 @@ export function initializeObject(
       const childLayout = createObjectLayout(childNames, ctx);
       ctx.objectPropValueTypes[slot] = PROP_OBJECT;
       ctx.objectPropObjectIds[slot] = childLayout;
-      const childBase = base === R10 ? R11 : R10;
+      const childBase = base === OBJECT_R10 ? OBJECT_R11 : OBJECT_R10;
       pushReg(base, ctx);
       mmap(Math.max(8, childNames.length * 8), childBase, ctx);
       popReg(base, ctx);
@@ -114,9 +114,9 @@ export function initializeObject(
       const ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression, depth + 1);
       popReg(base, ctx);
       if (!ok) return false;
-    } else if (expr(RAX, value, ctx)) {
+    } else if (expr(OBJECT_RAX, value, ctx)) {
       ctx.objectPropValueTypes[slot] = objectPropType(value, ctx, typeofExpression);
-      storeElem(base, offset, RAX, 8, ctx);
+      storeElem(base, offset, OBJECT_RAX, 8, ctx);
     }
   }
   return true;
@@ -141,9 +141,9 @@ export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, c
   else {
     ctx.objectPropValues[access.slot] = undefined;
     pushReg(access.base, ctx);
-    if (!evalExpr(R11, expr, ctx)) { popReg(access.base, ctx); return false; }
-    popReg(R10, ctx);
-    storeElem(R10, access.offset, R11, 8, ctx);
+    if (!evalExpr(OBJECT_R11, expr, ctx)) { popReg(access.base, ctx); return false; }
+    popReg(OBJECT_R10, ctx);
+    storeElem(OBJECT_R10, access.offset, OBJECT_R11, 8, ctx);
   }
   ctx.objectPropObjectIds[access.slot] = -1;
   ctx.objectPropValueTypes[access.slot] = objectPropType(expr, ctx, typeofExpression);
