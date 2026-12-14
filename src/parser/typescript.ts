@@ -12,8 +12,13 @@ type NormalizedChild = ts.Node | {
   synthetic?: boolean;
 };
 
+function nodeStart(node: ts.Node): number {
+  const api = ts as unknown as { getTokenPosOfNode?: (node: ts.Node) => number };
+  return api.getTokenPosOfNode ? api.getTokenPosOfNode(node) : node.pos;
+}
+
 function synthetic(kind: number, node: ts.Node, children: NormalizedChild[] = []): NormalizedChild {
-  return { kind, start: node.getStart(), end: node.getEnd(), children, synthetic: true };
+  return { kind, start: nodeStart(node), end: node.end, children, synthetic: true };
 }
 
 function parserKind(kind: number): number {
@@ -83,7 +88,7 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
   }
   if (kind === ts.SyntaxKind.ForStatement) {
     const loop = node as ts.ForStatement;
-    const pos = loop.getStart();
+    const pos = nodeStart(loop);
     const omitted = (): NormalizedChild => ({
       kind: SyntaxKind.OmittedExpression,
       start: pos,
@@ -98,7 +103,7 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
     ];
   }
   const children: ts.Node[] = [];
-  node.forEachChild((child) => { children.push(child); });
+  ts.forEachChild(node, (child) => { children.push(child); });
   return children.filter((child) =>
     child.kind !== ts.SyntaxKind.TypeReference &&
     child.kind !== ts.SyntaxKind.TypeLiteral &&
