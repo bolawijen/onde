@@ -1,8 +1,152 @@
 import * as ts from "../../lib/typescript.js";
-// import { Bytes } from "../bytes";
-import { AstTable } from "./ast";
+import { AstTable, appendNode, createAstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
+import { SyntaxKind } from "./syntax";
+
+type NormalizedChild = ts.Node | { kind: number; start: number; end: number };
+
+function normalizedChildren(node: ts.Node): NormalizedChild[] {
+  const kind = node.kind;
+  if (kind === ts.SyntaxKind.SourceFile)
+    return [...(node as ts.SourceFile).statements];
+  if (kind === ts.SyntaxKind.VariableStatement)
+    return [...(node as ts.VariableStatement).declarationList.declarations];
+  if (kind === ts.SyntaxKind.VariableDeclaration) {
+    const declaration = node as ts.VariableDeclaration;
+    return [declaration.name, ...(declaration.initializer ? [declaration.initializer] : [])];
+  }
+  if (kind === ts.SyntaxKind.FunctionDeclaration) {
+    const fn = node as ts.FunctionDeclaration;
+    return [
+      ...(fn.name ? [fn.name] : []),
+      ...fn.parameters.map((parameter) => parameter.name),
+      ...(fn.body ? [fn.body] : []),
+    ];
+  }
+  if (kind === ts.SyntaxKind.ImportDeclaration) {
+    const declaration = node as ts.ImportDeclaration;
+    const result: NormalizedChild[] = [];
+    const clause = declaration.importClause;
+    if (clause && !clause.isTypeOnly) {
+      if (clause.name) result.push({
+        kind: SyntaxKind.ImportSpecifier,
+        start: clause.name.getStart(),
+        end: clause.name.getEnd(),
+      }, clause.name);
+      if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
+        const binding = clause.namedBindings;
+        result.push({
+          kind: SyntaxKind.NamespaceImport,
+          start: binding.getStart(),
+          end: binding.getEnd(),
+        }, binding.name);
+      } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+        for (const element of clause.namedBindings.elements) {
+          const imported = element.propertyName ?? element.name;
+          result.push({
+            kind: SyntaxKind.ImportSpecifier,
+            start: element.getStart(),
+            end: element.getEnd(),
+          }, imported);
+          if (element.propertyName) result.push(element.name);
+        }
+      }
+    }
+    result.push(declaration.moduleSpecifier);
+    return result;
+  }
+  if (kind === ts.SyntaxKind.ExportDeclaration) {
+    const declaration = node as ts.ExportDeclaration;
+    const result: NormalizedChild[] = [];
+    if (declaration.exportClause && ts.isNamedExports(declaration.exportClause)) {
+      const named = declaration.exportClause;
+      result.push({
+        kind: ts.SyntaxKind.NamedExports,
+        start: named.getStart(),
+        end: named.getEnd(),
+      });
+      for (const element of named.elements) {
+        const imported = element.propertyName ?? element.name;
+        result.push({
+          kind: ts.SyntaxKind.ExportSpecifier,
+          start: element.getStart(),
+          end: element.getEnd(),
+        }, imported);
+        if (element.propertyName) result.push(element.name);
+      }
+    }
+    if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);
+    return result;
+  }
+  if (kind === ts.SyntaxKind.ForStatement) {
+    const loop = node as ts.ForStatement;
+    const pos = loop.getStart();
+    return [
+      loop.initializer ?? { kind: SyntaxKind.OmittedExpression, start: pos, end: pos },
+      loop.condition ?? { kind: SyntaxKind.OmittedExpression, start: pos, end: pos },
+      loop.incrementor ?? { kind: SyntaxKind.OmittedExpression, start: pos, end: pos },
+      loop.statement,
+    ];
+  }
+  const children: ts.Node[] = [];
+  node.forEachChild((child) => { children.push(child); });
+  return children.filter((child) =>
+    child.kind !== ts.SyntaxKind.TypeReference &&
+    child.kind !== ts.SyntaxKind.TypeLiteral &&
+    child.kind !== ts.SyntaxKind.TypeParameter &&
+    child.kind !== ts.SyntaxKind.TypePredicate &&
+    child.kind !== ts.SyntaxKind.TypeQuery &&
+    child.kind !== ts.SyntaxKind.TypeOperator &&
+    child.kind !== ts.SyntaxKind.TypeAssertionExpression &&
+    child.kind !== ts.SyntaxKind.AsExpression &&
+    child.kind !== ts.SyntaxKind.SatisfiesExpression &&
+    child.kind !== ts.SyntaxKind.Decorator &&
+    child.kind !== ts.SyntaxKind.ExportKeyword &&
+    child.kind !== ts.SyntaxKind.DefaultKeyword &&
+    child.kind !== ts.SyntaxKind.ConstKeyword &&
+    child.kind !== ts.SyntaxKind.LetKeyword &&
+    child.kind !== ts.SyntaxKind.VarKeyword);
+}
+
+export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
+  const text = sourceFile.text;
+  const bytes = new Bytes(text.length);
+  bytes.writeUtf8(text);
+  const table = createAstTable(bytes);
+  const byteOffsets = new Uint32Array(text.length + 1);
+  let byteOffset = 0;
+  for (let i = 0; i < text.length; i++) {
+    byteOffsets[i] = byteOffset;
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        byteOffsets[i + 1] = byteOffset;
+        byteOffset += 4;
+        i++;
+        continue;
+      }
+    }
+    byteOffset += code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+  }
+  byteOffsets[text.length] = byteOffset;
+
+  const add = (node: NormalizedChild, parent: number): void => {
+    const isSynthetic = !("getStart" in node);
+    const start = isSynthetic ? node.start : node.getStart(sourceFile);
+    const end = isSynthetic ? node.end : node.getEnd();
+    const kind = node.kind;
+    const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
+      (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
+    if (!isSynthetic) {
+      for (const child of normalizedChildren(node)) add(child, index);
+    }
+  };
+
+  add(sourceFile, -1);
+  return table;
+}
 
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
   if (typeof fileOrSource === "string")
