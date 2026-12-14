@@ -38,9 +38,6 @@ export function swapCmp(op: CmpOp): CmpOp {
 // ─── bootstrap adapter: ts.SyntaxKind -> internal op ─────────────────────
 // Bootstrap only. When the in-house parser replaces `typescript`, this file is
 // the only thing that has to be rewritten.
-export function swapCmp(op: CmpOp): CmpOp {
-  return SWAP_CMP[op];
-}
 
 export function cmpOpOf(kind: ts.SyntaxKind): CmpOp | undefined {
   if (kind === SyntaxKind.LessThanToken) return CmpOp.Lt;
