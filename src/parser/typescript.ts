@@ -86,6 +86,10 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const declaration = node as ts.VariableDeclaration;
     return [declaration.name, ...(declaration.initializer ? [declaration.initializer] : [])];
   }
+  if (kind === ts.SyntaxKind.BinaryExpression) {
+    const expression = node as ts.BinaryExpression;
+    return [expression.left, expression.right];
+  }
   if (kind === ts.SyntaxKind.FunctionDeclaration) {
     const fn = node as ts.FunctionDeclaration;
     return [
