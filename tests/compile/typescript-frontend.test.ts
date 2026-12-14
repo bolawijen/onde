@@ -130,3 +130,12 @@ test("TypeScript frontend preserves type-only declaration kinds", () => {
   expect(source.kinds[first]).toBe(SyntaxKind.InterfaceDeclaration);
   expect(source.kinds[second]).toBe(SyntaxKind.TypeAliasDeclaration);
 });
+
+test("TypeScript frontend omits type-only module edges", () => {
+  const source = typeScriptAstTable(parseTypeScriptSource(
+    "entry.ts",
+    'import type { CompilerContext } from "./context";\\nexport type { CompilerContext } from "./context";',
+  ) as import("typescript").SourceFile);
+
+  expect(moduleImports(source)).toEqual([]);
+});
