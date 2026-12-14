@@ -1,13 +1,53 @@
-// Build the compiler with the current native compiler without overwriting it.
-// Run this via `bun run selfhost`; keep orchestration outside src/onde.ts so
-// it is not part of the program that must itself be lowered.
+// Verify a complete native self-host bootstrap without overwriting the
+// checked-in bootstrap compiler. A successful compiler exit is not enough:
+// every generated stage must produce a runnable executable.
 declare const Bun: {
   spawn(command: string[], options: { stdio: string[] }): { exited: Promise<number> };
   nanoseconds(): number;
+  file(path: string): { exists(): Promise<boolean> };
 };
 declare const process: { exit(code: number): never };
 
-const proc = Bun.spawn(["./bin/onde", "./src/onde.ts", "-o", "./bin/onde-stage2-" + Bun.nanoseconds()], {
-  stdio: ["inherit", "inherit", "inherit"],
-});
-process.exit(await proc.exited);
+async function run(label: string, command: string[]): Promise<void> {
+  const proc = Bun.spawn(command, { stdio: ["inherit", "inherit", "inherit"] });
+  const code = await proc.exited;
+  if (code !== 0) throw new Error(`${label} failed with exit code ${code}`);
+}
+
+async function requireArtifact(path: string): Promise<void> {
+  if (!(await Bun.file(path).exists()))
+    throw new Error(`compiler reported success but did not create ${path}`);
+}
+
+async function selfhost(): Promise<void> {
+  const suffix = Bun.nanoseconds().toString();
+  const stage2 = `/tmp/onde-selfhost-${suffix}-stage2`;
+  const stage2Smoke = `/tmp/onde-selfhost-${suffix}-stage2-smoke`;
+  const stage3 = `/tmp/onde-selfhost-${suffix}-stage3`;
+  const stage3Smoke = `/tmp/onde-selfhost-${suffix}-stage3-smoke`;
+
+  // The checked-in ./bin/onde is the Bun-compiled bootstrap compiler.
+  await run("bootstrap compiling Onde", ["./bin/onde", "./src/onde.ts", "-o", stage2]);
+  await requireArtifact(stage2);
+
+  // Stage 2 must compile and run an ordinary program before it is trusted.
+  await run("stage 2 compiling smoke test", [stage2, "./tests/hi.ts", "-o", stage2Smoke]);
+  await requireArtifact(stage2Smoke);
+  await run("stage 2 smoke executable", [stage2Smoke]);
+
+  // Stage 2 must also compile the compiler again. Stage 3 must be executable
+  // and retain the ability to compile and run the same smoke program.
+  await run("stage 2 compiling Onde", [stage2, "./src/onde.ts", "-o", stage3]);
+  await requireArtifact(stage3);
+  await run("stage 3 compiling smoke test", [stage3, "./tests/hi.ts", "-o", stage3Smoke]);
+  await requireArtifact(stage3Smoke);
+  await run("stage 3 smoke executable", [stage3Smoke]);
+}
+
+try {
+  await selfhost();
+  console.log("native self-host passed: bootstrap -> stage 2 -> stage 3");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
