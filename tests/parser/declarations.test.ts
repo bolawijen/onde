@@ -54,3 +54,21 @@ test("rejects incomplete nested type aliases", () => {
   expect(() => parse(toBytes("type Value = Record<string, number;"))).toThrow(/incomplete type alias/);
   expect(() => parse(toBytes("type Value = ;"))).toThrow(/incomplete type alias/);
 });
+
+
+test("parses exported class declarations as one top-level AST node", () => {
+  const source = "export class Bytes { length = 0; constructor(size: number) { this.length = size; } } const done = 1;";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.ClassDeclaration);
+  const name = ast.firstChildren[declaration];
+  expect(source.slice(ast.starts[name], ast.starts[name] + nodeLength(ast, name))).toBe("Bytes");
+  expect(nodeLength(ast, declaration)).toBe(source.indexOf(" const done"));
+  expect(ast.kinds[ast.nextSiblings[declaration]]).toBe(SyntaxKind.VariableStatement);
+});
+
+test("rejects class declarations without a name or body", () => {
+  expect(() => parse(toBytes("class { }"))).toThrow(/class name/);
+  expect(() => parse(toBytes("class Bytes"))).toThrow(/class body/);
+  expect(() => parse(toBytes("class Bytes { method() {"))).toThrow(/unterminated class body/);
+});
