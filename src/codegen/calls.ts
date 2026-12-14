@@ -17,10 +17,11 @@ import {
 import type { Operand } from "./control-flow";
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
-  allocArray, allocBlob, allocObject, allocTypedArray, blobCall, dataAddr, stringAddr,
+  allocArray, allocBlob, allocObject, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned,
   bufferSize, numericLiteral, objectPropertyOffset,
 } from "./tables";
+import { allocTypedArray } from "./bytes";
 import { ARG_REG_COUNT, argRegister, funcIndex, readNameArg, recordCall } from "./functions";
 import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
