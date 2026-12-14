@@ -4,6 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { writeIntern } from "../name";
 import type { CompilerContext } from "./context";
+import { ensureByteInstanceLayout } from "./bytes";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, stringAddr } from "./tables";
 import { mmap } from "./syscall";
 import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow";
@@ -111,23 +112,10 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
       if (childLayout === undefined) return undefined;
       ctx.objectPropObjectIds[slot] = childLayout;
     } else if (property.value?.instanceCapacity !== undefined) {
-      const bufferName = writeIntern("buffer", ctx);
-      const lengthName = writeIntern("length", ctx);
-      let childLayout = layoutOverride >= 0 ? ctx.objectPropObjectIds[slot] : -1;
-      if (childLayout >= 0) {
-        const childStart = ctx.objectPropStarts[childLayout];
-        if (ctx.objectPropCounts[childLayout] !== 2 ||
-            ctx.objectPropNames[childStart] !== bufferName ||
-            ctx.objectPropNames[childStart + 1] !== lengthName ||
-            ctx.objectPropValueTypes[childStart] !== PROP_OBJECT ||
-            ctx.objectPropValueTypes[childStart + 1] !== PROP_NUMBER) return undefined;
-      } else {
-        childLayout = createObjectLayout([bufferName, lengthName], ctx);
-        const childStart = ctx.objectPropStarts[childLayout];
-        ctx.objectPropValueTypes[childStart] = PROP_OBJECT;
-        ctx.objectPropValueTypes[childStart + 1] = PROP_NUMBER;
-        ctx.objectPropValues[childStart + 1] = 0;
-      }
+      const childLayout = ensureByteInstanceLayout(
+        ctx, layoutOverride >= 0 ? ctx.objectPropObjectIds[slot] : -1,
+      );
+      if (childLayout === undefined) return undefined;
       ctx.objectPropObjectIds[slot] = childLayout;
     }
   }
@@ -211,15 +199,9 @@ export function materializeObjectLiteral(
     } else if (kind === SyntaxKind.NewExpression) {
       const capacity = instanceCapacity(table, value);
       if (capacity === undefined) return undefined;
-      let childLayout = ctx.objectPropObjectIds[slot] ?? -1;
-      if (childLayout < 0) {
-        childLayout = createObjectLayout([writeIntern("buffer", ctx), writeIntern("length", ctx)], ctx);
-        ctx.objectPropObjectIds[slot] = childLayout;
-        const childStart = ctx.objectPropStarts[childLayout];
-        ctx.objectPropValueTypes[childStart] = PROP_OBJECT;
-        ctx.objectPropValueTypes[childStart + 1] = PROP_NUMBER;
-        ctx.objectPropValues[childStart + 1] = 0;
-      }
+      const childLayout = ensureByteInstanceLayout(ctx, ctx.objectPropObjectIds[slot] ?? -1);
+      if (childLayout === undefined) return undefined;
+      ctx.objectPropObjectIds[slot] = childLayout;
       pushReg(dest, ctx);
       mmap(16, scratch, ctx);
       mmap(Math.max(1, capacity), dest, ctx);
