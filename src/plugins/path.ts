@@ -1,4 +1,4 @@
-import { CompilerContext } from "../codegen/context";
+import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
 import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, readArgCount, readArgKind, readArgValue } from "../codegen/args";
 import { bunArg } from "../codegen/calls";
