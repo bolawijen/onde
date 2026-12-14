@@ -14,15 +14,19 @@ export function resolveModulePath(
 
   const base = path.resolve(path.dirname(importerPath), specifier);
   const extension = path.extname(base);
-  const candidates = extension
-    ? [base]
-    : [
-        base + ".ts",
-        base + ".tsx",
-        path.join(base, "index.ts"),
-        path.join(base, "index.tsx"),
-        base,
-      ];
+  const candidates = extension === ".js"
+    ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
+    : extension === ".jsx"
+      ? [base.slice(0, -4) + ".tsx", base]
+      : extension
+        ? [base]
+        : [
+            base + ".ts",
+            base + ".tsx",
+            path.join(base, "index.ts"),
+            path.join(base, "index.tsx"),
+            base,
+          ];
 
   for (const candidate of candidates) {
     const canonical = path.resolve(candidate);
