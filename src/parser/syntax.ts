@@ -139,6 +139,7 @@ export enum SyntaxKind {
   ImportDeclaration = 273,
   DefaultClause = 298,
   CatchClause = 300,
+  NamespaceImport = 275,
   ImportSpecifier = 277,
   PropertyAssignment = 304,
   ShorthandPropertyAssignment = 305,
