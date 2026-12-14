@@ -160,6 +160,13 @@ function importSpecifierEnd(table: AstTable, start: number): number {
   return at;
 }
 
+function childrenEnd(table: AstTable, node: number, start: number): number {
+  let end = start;
+  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+    end = Math.max(end, nodeEnd(table, child));
+  return end;
+}
+
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
   if (table.building) return table.ends[node];
@@ -180,10 +187,7 @@ export function nodeEnd(table: AstTable, node: number): number {
 
   if (kind === SyntaxKind.ImportSpecifier) return importSpecifierEnd(table, start);
 
-  let end = start;
-  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
-    end = Math.max(end, nodeEnd(table, child));
-  }
+  const end = childrenEnd(table, node, start);
 
   const open = kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.CallExpression ? 0x28 :
     kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression ? 0x5b :
