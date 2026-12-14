@@ -68,6 +68,18 @@ export function bufferSize(id: number, ctx: CompilerContext): number { return ct
 export function bufferSigned(id: number, ctx: CompilerContext): boolean { return ctx.bufferSigned[id] === 1; }
 export function bufferLength(id: number, ctx: CompilerContext): number { return ctx.bufferLengths[id]; }
 
+// Fold a literal (or negated literal) to a number.
+export function numericLiteral(expr: ts.Expression | undefined): number | undefined {
+  if (!expr) return undefined;
+  if (expr.kind === SyntaxKind.NumericLiteral) return Number((expr as ts.NumericLiteral).text);
+  if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
+    const ue = expr as ts.PrefixUnaryExpression;
+    if (ue.operator === SyntaxKind.MinusToken && ue.operand.kind === SyntaxKind.NumericLiteral)
+      return -Number((ue.operand as ts.NumericLiteral).text);
+  }
+  return undefined;
+}
+
 // `let values = [..]` uses the same indexed-memory representation as typed
 // arrays, with one 64-bit slot per element.
 export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
