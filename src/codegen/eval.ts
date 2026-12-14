@@ -939,8 +939,9 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       nativeConditionalString = whenTrue !== -1 && whenFalse !== -1 &&
         isNativeString(whenTrue) && isNativeString(whenFalse);
     }
-    if (nativeConditionalString || kind === SyntaxKind.BinaryExpression &&
-        astArgvIndex(table, table.firstChildren[initializer]) !== undefined)
+    if (nativeConditionalString ||
+        (kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.BinaryExpression) &&
+          astArgvIndex(table, initializer) !== undefined)
       ctx.runtimeStringVars[nameId] = 1;
     expr(reg, table, ctx, initializer);
     if (kind === SyntaxKind.CallExpression) {
