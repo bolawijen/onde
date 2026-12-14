@@ -776,6 +776,18 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     }
     const nameId = writeIntern(name, ctx);
     const kind = table.kinds[initializer];
+    if (kind === SyntaxKind.ObjectLiteralExpression) {
+      const reg = writeNameId(nameId, ctx);
+      if (reg === undefined) return;
+      const layout = materializeObjectLiteral(reg, table, initializer, ctx, (valueDest, ast, valueIndex, context) =>
+        evalExpression(valueDest, ast, context, valueIndex));
+      if (layout === undefined) {
+        ctx.warnings.push(`native object literal at byte ${table.starts[initializer]} is not lowered`);
+        return;
+      }
+      ctx.objectLayouts[nameId] = layout;
+      return;
+    }
     if (kind === SyntaxKind.StringLiteral) {
       writeU32(ctx.stringVals, nameId, writeIntern(astText(table, initializer).slice(1, -1), ctx) + 1);
       return;
