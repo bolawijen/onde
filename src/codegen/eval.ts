@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
-import { CompilerContext } from "./context";
+import { CompilerContext, namespaceConstant } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
@@ -515,7 +515,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (table.kinds[obj] === SyntaxKind.Identifier) {
           const namespaceId = readIntern(astText(table, obj), ctx);
           const member = astText(table, prop);
-          const constantId = namespaceId === -1 ? undefined : ctx.namespaceConstants[namespaceId]?.[member];
+          const memberId = readIntern(member, ctx);
+          const constantId = namespaceId === -1 || memberId === -1
+            ? undefined
+            : namespaceConstant(namespaceId, memberId, ctx);
           const constantReg = constantId === undefined ? undefined : readNameId(constantId, ctx);
           if (constantReg !== undefined) {
             movReg(dest, constantReg, ctx);
@@ -584,7 +587,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       const pa = expr as ts.PropertyAccessExpression;
       if (pa.expression.kind === SyntaxKind.Identifier) {
         const namespaceId = readIntern((pa.expression as ts.Identifier).text, ctx);
-        const constantId = namespaceId === -1 ? undefined : ctx.namespaceConstants[namespaceId]?.[pa.name.text];
+        const memberId = readIntern(pa.name.text, ctx);
+        const constantId = namespaceId === -1 || memberId === -1
+          ? undefined
+          : namespaceConstant(namespaceId, memberId, ctx);
         const constantReg = constantId === undefined ? undefined : readNameId(constantId, ctx);
         if (constantReg !== undefined) {
           movReg(dest, constantReg, ctx);
