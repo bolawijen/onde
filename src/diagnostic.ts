@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { syntaxKindName } from "./parser/syntax";
-import { CompilerContext } from "./codegen/context";
+import type { CompilerContext } from "./codegen/context";
 import { AstTable, nodeLength } from "./parser/ast";
 // import { Bytes } from "./bytes";
 
