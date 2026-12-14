@@ -14,7 +14,8 @@ import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./codege
 import { nativeCall } from "./codegen/calls";
 import { emitSwitch } from "./codegen/switch";
 import { notLowered, warnUnsupported } from "./diagnostic";
-import { AstTable, nodeLength } from "./parser/ast";
+import { nodeLength } from "./parser/ast";
+import type { AstTable } from "./parser/ast";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 
