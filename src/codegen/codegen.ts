@@ -283,9 +283,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const table = node as AstTable;
       const isNative = table.source !== undefined;
       const native = isNative ? nativeImport(index, table) : undefined;
-      // Type-only imports disappear before runtime and must not require a
-      // plugin module or become dependencies of the emitted program.
-      if (imp.importClause?.isTypeOnly) return;
+      // The native AST stores source spans rather than TypeScript's importClause.
+      // Erase explicit type-only imports before plugin or module resolution.
+      if (imp.importClause?.isTypeOnly ||
+          (isNative && readUtf8(table.source, table.starts[index], nodeLength(table, index)).startsWith("import type "))) return;
       const spec = native?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
 
       // These imports are compile-time dependencies of the self-hosting
