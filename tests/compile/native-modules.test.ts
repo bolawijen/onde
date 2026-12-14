@@ -3,6 +3,7 @@ import { generate, generateModules, moduleImports, resolveLinkedSource } from ".
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
+import { loadModuleGraph } from "../../src/codegen/module-graph";
 
 function link(entry: string, dependencies: { specifier: string; source: string }[]) {
   const ctx = createContext();
@@ -459,6 +460,46 @@ test("native linker lowers identical relative imports against each owning source
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+
+test("module graph loads transitive dependencies once and preserves cyclic import edges", async () => {
+  const sources: Record<string, string> = {
+    "/src/a.ts": 'import "./shared";',
+    "/src/b.ts": 'import "./shared";',
+    "/src/shared.ts": 'import "./entry";',
+  };
+  const resolutions: Record<string, string> = {
+    "/src/entry.ts:./a": "/src/a.ts",
+    "/src/entry.ts:./b": "/src/b.ts",
+    "/src/a.ts:./shared": "/src/shared.ts",
+    "/src/b.ts:./shared": "/src/shared.ts",
+    "/src/shared.ts:./entry": "/src/entry.ts",
+  };
+  const reads: string[] = [];
+  const graph = await loadModuleGraph(
+    "/src/entry.ts",
+    parse('import "./a"; import "./b";'),
+    moduleImports,
+    async (importer, specifier) => resolutions[importer + ":" + specifier],
+    async (sourceId) => {
+      reads.push(sourceId);
+      return sources[sourceId];
+    },
+    (_sourceId, source) => parse(source),
+  );
+
+  expect(graph.modules.map((module) => module.sourceId)).toEqual([
+    "/src/a.ts",
+    "/src/shared.ts",
+    "/src/b.ts",
+  ]);
+  expect(graph.imports).toHaveLength(5);
+  expect(reads.filter((sourceId) => sourceId === "/src/shared.ts")).toHaveLength(1);
+  expect(graph.imports).toContainEqual({
+    importerId: "/src/shared.ts",
+    specifier: "./entry",
+    sourceId: "/src/entry.ts",
+  });
+});
 
 test("module import edges allow one module to be shared by multiple importers", () => {
   const shared = { specifier: "./shared", sourceId: "/src/shared.ts", ast: parse("export function value() { return 1; }") };
