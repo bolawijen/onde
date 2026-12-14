@@ -10,8 +10,9 @@ export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: strin
   return parse(fileOrSource);
 }
 
-export function identifierText(identifier: ts.Identifier): string {
-  return ts.unescapeLeadingUnderscores(identifier.escapedText);
+export function identifierText(identifier: { escapedText: string }): string {
+  const text = identifier.escapedText;
+  return text.startsWith("__") && !text.startsWith("___") ? text.slice(1) : text;
 }
 
 function isCompilerSource(input: string): boolean {
