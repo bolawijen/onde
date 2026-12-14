@@ -8,7 +8,37 @@ import { SyntaxKind } from "../parser/syntax";
 import { AstTable, nodeLength } from "../parser/ast";
 import { lex } from "../parser/lexer";
 
-export type LinkedSource = { specifier: string; ast: AstTable };
+export type LinkedSource = {
+  specifier: string;
+  ast: AstTable;
+  /** Canonical identity of this source file. */
+  sourceId?: string;
+  /** Canonical identity of the file containing this import. */
+  importerId?: string;
+};
+
+/**
+ * Resolve an import in its owning source, not in a process-wide specifier
+ * namespace. The fallback preserves the compact in-memory linker API used by
+ * tests and callers that have no filesystem identities.
+ */
+export function resolveLinkedSource(
+  sourceId: string | undefined,
+  specifier: string,
+  dependencies: LinkedSource[],
+): LinkedSource | undefined {
+  if (sourceId !== undefined) {
+    const matches = dependencies.filter(
+      (dependency) => dependency.importerId === sourceId && dependency.specifier === specifier,
+    );
+    if (matches.length > 1) return undefined;
+    if (matches.length === 1) return matches[0];
+  }
+  const legacy = dependencies.filter(
+    (dependency) => dependency.importerId === undefined && dependency.specifier === specifier,
+  );
+  return legacy.length === 1 ? legacy[0] : undefined;
+}
 
 export function moduleImports(source: AstTable): string[] {
   const specifiers: string[] = [];
@@ -61,11 +91,17 @@ export function generate(ast: AstTable, ctx) {
 // Link named imports between native source tables when every dependency has
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
-export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
+export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string): CompilerContext {
   const specs: string[] = [];
   const stateNames = new Set<string>();
   for (const dependency of dependencies) {
-    if (specs.includes(dependency.specifier)) {
+    if (dependency.sourceId !== undefined) {
+      if (sourceIds.has(dependency.sourceId)) {
+        ctx.warnings.push(`duplicate linked module identity "${dependency.sourceId}"`);
+        return ctx;
+      }
+      sourceIds.add(dependency.sourceId);
+    } else if (specs.includes(dependency.specifier)) {
       ctx.warnings.push(`duplicate linked module specifier "${dependency.specifier}"`);
       return ctx;
     }
@@ -116,8 +152,6 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     }
   }
 
-  const bySpecifier = new Map<string, AstTable>();
-  for (const dependency of dependencies) bySpecifier.set(dependency.specifier, dependency.ast);
   const exportedNames = (source: AstTable): Set<string> => {
     const names = new Set<string>();
     const tokens = lex(source.source).tokens;
@@ -134,9 +168,19 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     }
     return names;
   };
-  const moduleExports = new Map<string, Set<string>>();
+  const moduleExports = new Map<LinkedSource, Set<string>>();
   for (const dependency of dependencies)
-    moduleExports.set(dependency.specifier, exportedNames(dependency.ast));
+    moduleExports.set(dependency, exportedNames(dependency.ast));
+  const sourceIdFor = (source: AstTable): string | undefined => {
+    if (source === entry) return entryId;
+    return dependencies.find((dependency) => dependency.ast === source)?.sourceId;
+  };
+  const linkedDependency = (source: AstTable, specifier: string): LinkedSource | undefined =>
+    resolveLinkedSource(sourceIdFor(source), specifier, dependencies);
+  const exportsFor = (source: AstTable, specifier: string): Set<string> | undefined => {
+    const dependency = linkedDependency(source, specifier);
+    return dependency ? moduleExports.get(dependency) : undefined;
+  };
 
   const importInfo = (source: AstTable, node: number) => {
     let spec = "";
@@ -170,7 +214,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
       if (info.namespace) {
-        const exports = moduleExports.get(info.spec);
+        const exports = exportsFor(source, info.spec);
         if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
           ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
           return false;
@@ -234,10 +278,10 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      const dependency = dependencies.find((item) => item.specifier === info.spec);
+      const dependency = linkedDependency(source, info.spec);
       if (!dependency) continue;
       if (info.namespace) {
-        const exports = moduleExports.get(info.spec) ?? new Set<string>();
+        const exports = exportsFor(source, info.spec) ?? new Set<string>();
         ctx.namespaceImportIds.push(writeIntern(info.namespace, ctx));
         ctx.namespaceImportStarts.push(ctx.namespaceImportMemberIds.length);
         let count = 0;
