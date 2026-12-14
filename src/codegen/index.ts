@@ -245,25 +245,26 @@ function exportedNames(source: AstTable): Set<string> {
   return names;
 }
 
+function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
+  if (source === entry) return entryId;
+  return dependencies.find((dependency) => dependency.ast === source)?.sourceId;
+}
+
+function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
+  return resolveLinkedSource(sourceIdFor(source, entry, entryId, dependencies), specifier, dependencies, imports);
+}
+
+function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
+  const dependency = linkedDependency(source, specifier, entry, entryId, dependencies, imports);
+  return dependency ? exportedNames(dependency.ast) : undefined;
+}
+
 // Link named imports between native source tables when every dependency has
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   if (!validateLinkedDependencies(dependencies, ctx)) return ctx;
 
-  const moduleExports = new Map<LinkedSource, Set<string>>();
-  for (const dependency of dependencies)
-    moduleExports.set(dependency, exportedNames(dependency.ast));
-  const sourceIdFor = (source: AstTable): string | undefined => {
-    if (source === entry) return entryId;
-    return dependencies.find((dependency) => dependency.ast === source)?.sourceId;
-  };
-  const linkedDependency = (source: AstTable, specifier: string): LinkedSource | undefined =>
-    resolveLinkedSource(sourceIdFor(source), specifier, dependencies, imports);
-  const exportsFor = (source: AstTable, specifier: string): Set<string> | undefined => {
-    const dependency = linkedDependency(source, specifier);
-    return dependency ? moduleExports.get(dependency) : undefined;
-  };
 
   const importInfo = (source: AstTable, node: number) => {
     let spec = "";
@@ -298,7 +299,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       const info = importInfo(source, node);
       if (ctx.ignoredImports.includes(info.spec)) continue;
       if (info.namespace) {
-        const exports = exportsFor(source, info.spec);
+        const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports);
         if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
           ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
           return false;
@@ -309,7 +310,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       const exports = exportsFor(source, info.spec);
       if (!exports) {
         if (ctx.modules.some((module) => module.specifier === info.spec)) continue;
-        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source) ?? "<entry>"}"`);
+        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, entryId, dependencies) ?? "<entry>"}"`);
         return false;
       }
       for (const binding of info.bindings) {
@@ -343,7 +344,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      if (!linkedDependency(source, info.spec)) continue;
+      if (!linkedDependency(source, info.spec, entry, entryId, dependencies, imports)) continue;
       ctx.localModuleImportTables.push(source);
       ctx.localModuleImportSpecs.push(info.spec);
     }
