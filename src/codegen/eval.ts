@@ -27,7 +27,8 @@ import { objectAccess, objectAssignments, initializeObject, allocateObject, stor
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { emitStringChar } from "./string";
 import { materializeObjectLiteral } from "./object-literal";
-import { AstTable, nodeLength, operatorText } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
+import { nodeLength, operatorText } from "../parser/ast";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
