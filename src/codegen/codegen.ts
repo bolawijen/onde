@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { isModule } from "../plugin";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
