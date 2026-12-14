@@ -1,4 +1,4 @@
-import { readIntern, readInternText, readNameId, readUtf8, writeIntern } from "../name";
+import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, writeIntern } from "../name";
 import { funcIndex } from "./functions";
 import { visit } from "./codegen";
 import type { CompilerContext } from "./context";
@@ -345,6 +345,33 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // call-site lookup name-based while allowing an imported function to have a
   // different local name (for example, { original as alias }).
   const sources = [entry, ...dependencies.map((dependency) => dependency.ast)];
+  // Numeric module constants live in the constant table, not the six
+  // callee-saved variable registers. This keeps private constants independent
+  // of the number of linked modules.
+  for (const source of sources) {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.VariableStatement ||
+          (source.flags[node] & AST_FLAG_CONST) === 0) continue;
+      const declaration = source.firstChildren[node];
+      const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+      const initializer = name === -1 ? -1 : source.nextSiblings[name];
+      if (declaration === -1 || source.nextSiblings[declaration] !== -1 ||
+          name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
+      const initializerKind = source.kinds[initializer];
+      if (initializerKind !== SyntaxKind.NumericLiteral && initializerKind !== SyntaxKind.PrefixUnaryExpression) continue;
+      const value = Number(readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer)).replace(/_/g, ""));
+      if (!Number.isFinite(value)) continue;
+      const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
+      const existing = ctx.constantIds.indexOf(id);
+      if (existing === -1) {
+        ctx.constantIds.push(id);
+        ctx.constantValues.push(value);
+      } else ctx.constantValues[existing] = value;
+      let nodes = materializedConstants.get(source);
+      if (!nodes) materializedConstants.set(source, nodes = new Set<number>());
+      nodes.add(node);
+    }
+  }
   ctx.namespaceImportIds.length = 0;
   ctx.namespaceImportStarts.length = 0;
   ctx.namespaceImportCounts.length = 0;
@@ -377,9 +404,17 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       }
       for (const binding of info.bindings) {
         const importedId = readIntern(binding.imported, ctx);
+        const localId = writeIntern(binding.local, ctx);
+        const constant = readNumericConstant(importedId, ctx);
+        if (constant !== undefined) {
+          if (localId !== importedId) {
+            ctx.constantIds.push(localId);
+            ctx.constantValues.push(constant);
+          }
+          continue;
+        }
         const target = ctx.funcNames.indexOf(importedId);
         if (target === -1) continue;
-        const localId = writeIntern(binding.local, ctx);
         if (localId === importedId || ctx.funcNames.includes(localId)) continue;
         ctx.funcNames.push(localId);
         const paramStart = ctx.funcParamStarts[target];
@@ -408,11 +443,13 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     }
   }
 
+  const materializedConstants = new Map<AstTable, Set<number>>();
   const visitTopLevel = (source: AstTable, importsOnly: boolean): void => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
       if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ExportAssignment || kind === SyntaxKind.ClassDeclaration) continue;
       if (kind === SyntaxKind.ImportDeclaration && ignoredImports.includes(importInfo(source, node).spec)) continue;
+      if (kind === SyntaxKind.VariableStatement && materializedConstants.get(source)?.has(node)) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       visit(node, source, ctx);
     }
@@ -421,7 +458,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   // may reference them. Only the validated single numeric const form reaches here.
   for (const dependency of dependencies) {
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node])
-      if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement) visit(node, dependency.ast, ctx);
+      if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement &&
+          !materializedConstants.get(dependency.ast)?.has(node)) visit(node, dependency.ast, ctx);
   }
   // Namespace constants share the same register-backed storage as named imports.
   for (const source of sources) {
@@ -436,7 +474,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       for (const member of exports) {
         if (funcIndex(member, ctx) !== -1) continue;
         const id = readIntern(member, ctx);
-        if (id === -1 || readNameId(id, ctx) === undefined) continue;
+        if (id === -1 || (readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined)) continue;
         ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));
         ctx.namespaceConstantValueIds.push(id);
         count++;
@@ -450,7 +488,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const id of ctx.localImportNames) {
     const name = readInternText(id, ctx);
     if (name === "Bytes") continue;
-    if (!ctx.funcNames.includes(id) && readNameId(id, ctx) === undefined) {
+    if (!ctx.funcNames.includes(id) && readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined) {
       ctx.warnings.push(`native linked import "${name}" is not a linked function or constant`);
     }
   }
