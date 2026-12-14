@@ -250,6 +250,13 @@ export function functionBlobs(
     patchJump(ctx.callOperands[i], ctx.funcOffsets[ctx.callFuncs[i]], ctx);
 }
 
+function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
+  for (let i = 0; i < ctx.funcParamCounts[fi]; i++) {
+    const reg = writeNameId(ctx.funcParamNames[ctx.funcParamStarts[fi] + i], ctx);
+    if (reg !== undefined) movReg(reg, argRegister(i), ctx);
+  }
+}
+
 //  one function as a code blob:
 //   push all six variable registers            ; frame: keep the caller's variable slots
 //   mov <slot>, <arg reg>    ; bind parameters
@@ -266,12 +273,7 @@ function emitFunction(
 
   ctx.localNames = [];
   ctx.activeFunction = fi;
-  const paramStart = ctx.funcParamStarts[fi];
-  const paramCount = ctx.funcParamCounts[fi];
-  for (let i = 0; i < paramCount; i++) {
-    const reg = writeNameId(ctx.funcParamNames[paramStart + i], ctx);
-    if (reg !== undefined) movReg(reg, argRegister(i), ctx);
-  }
+  bindFunctionParameters(fi, ctx);
 
   const returns: number[] = [];
   ctx.returnJumps = returns;
