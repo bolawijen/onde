@@ -37,7 +37,7 @@ try {
       parsed as AstTable,
       codegen.moduleImports,
       (importerId, specifier) => codegen.resolveModulePath(importerId, specifier, existsSync),
-      async (sourceId) => await Bun.file(sourceId).text(),
+      (sourceId) => Bun.file(sourceId).text(),
       (sourceId, source) => parseCompilerSource(path.basename(sourceId), source, true) as AstTable,
     );
     codegen.generateModules(parsed as AstTable, graph.modules, context, entryId, graph.imports);
