@@ -46,11 +46,19 @@ function literalProperties(table: AstTable, index: number): LiteralProperty[] | 
   return properties;
 }
 
-export function registerObjectLiteral(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
+export function registerObjectLiteral(table: AstTable, index: number, ctx: CompilerContext, layoutOverride = -1): number | undefined {
   const properties = literalProperties(table, index);
   if (!properties) return undefined;
 
-  const layout = createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
+  if (layoutOverride >= 0) {
+    const start = ctx.objectPropStarts[layoutOverride];
+    if (ctx.objectPropCounts[layoutOverride] !== properties.length) return undefined;
+    for (let i = 0; i < properties.length; i++) {
+      if (ctx.objectPropNames[start + i] !== writeIntern(properties[i].name, ctx) ||
+          ctx.objectPropValueTypes[start + i] !== properties[i].type) return undefined;
+    }
+  }
+  const layout = layoutOverride >= 0 ? layoutOverride : createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
   const start = ctx.objectPropStarts[layout];
   for (let i = 0; i < properties.length; i++) {
     const property = properties[i];
