@@ -49,7 +49,7 @@ function parserKind(kind: number): number {
   return kinds[name] ?? kind;
 }
 
-function normalizedChildren(node: ts.Node): NormalizedChild[] {
+function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   const kind = node.kind;
   if (kind === ts.SyntaxKind.SourceFile)
     return [...(node as ts.SourceFile).statements];
@@ -170,7 +170,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const end = node.end;
     const index = appendNode(table, isSynthetic ? node.kind : parserKind(node.kind), parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
-    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node);
+    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
     for (const child of children) add(child, index);
   };
 
