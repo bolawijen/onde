@@ -36,8 +36,35 @@ function sourceNodeStart(text: string, start: number, end: number): number {
   return at;
 }
 
-function synthetic(kind: number, node: ts.Node, text: string, children: NormalizedChild[] = []): NormalizedChild {
-  return { kind, start: sourceNodeStart(text, node.pos, node.end), end: node.end, children, synthetic: true };
+function declarationStart(text: string, start: number, end: number): number {
+  let at = sourceNodeStart(text, start, end);
+  for (;;) {
+    let length = 0;
+    for (const modifier of ["export", "default", "declare", "async"]) {
+      if (text.slice(at, at + modifier.length) === modifier &&
+          !/[\\w$]/.test(text[at + modifier.length] ?? "")) {
+        length = modifier.length;
+        break;
+      }
+    }
+    if (length === 0) return at;
+    at = sourceNodeStart(text, at + length, end);
+  }
+}
+
+function synthetic(
+  kind: number,
+  node: ts.Node,
+  text: string,
+  children: NormalizedChild[] = [],
+): NormalizedChild {
+  return {
+    kind,
+    start: sourceNodeStart(text, node.pos, node.end),
+    end: node.end,
+    children,
+    synthetic: true,
+  };
 }
 
 function parserKind(kind: number): number {
@@ -72,7 +99,8 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const result: NormalizedChild[] = [];
     const clause = declaration.importClause;
     if (clause && !clause.isTypeOnly) {
-      if (clause.name) result.push(synthetic(SyntaxKind.ImportSpecifier, clause.name, text, [clause.name]));
+      if (clause.name)
+        result.push(synthetic(SyntaxKind.ImportSpecifier, clause.name, text, [clause.name]));
       if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
         result.push(synthetic(SyntaxKind.NamespaceImport, clause.namedBindings, text, [clause.namedBindings.name]));
       } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
@@ -114,8 +142,11 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
       end: pos,
       synthetic: true,
     });
+    const initializer = loop.initializer && ts.isVariableDeclarationList(loop.initializer)
+      ? synthetic(SyntaxKind.VariableStatement, loop.initializer, text, [...loop.initializer.declarations])
+      : loop.initializer ?? omitted();
     return [
-      loop.initializer ?? omitted(),
+      initializer,
       loop.condition ?? omitted(),
       loop.incrementor ?? omitted(),
       loop.statement,
@@ -166,9 +197,13 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
 
   const add = (node: NormalizedChild, parent: number): void => {
     const isSynthetic = "synthetic" in node && node.synthetic === true;
-    const start = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
+    const rawStart = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
     const end = node.end;
-    const index = appendNode(table, isSynthetic ? node.kind : parserKind(node.kind), parent, byteOffsets[start] ?? 0,
+    const isDeclaration = !isSynthetic &&
+      (node.kind === ts.SyntaxKind.FunctionDeclaration || node.kind === ts.SyntaxKind.VariableStatement);
+    const start = isDeclaration ? declarationStart(text, rawStart, end) : rawStart;
+    const kind = isSynthetic ? node.kind : parserKind(node.kind);
+    const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
     const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
     for (const child of children) add(child, index);
@@ -177,6 +212,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   add(sourceFile, -1);
   return table;
 }
+
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
   if (typeof fileOrSource === "string")
     return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
