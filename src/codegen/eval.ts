@@ -54,7 +54,7 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
 
 import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
-import { resolveConditionImpl, resolveOperand } from "./conditions";
+import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -498,7 +498,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const conditionIndex = table.firstChildren[index];
         const whenTrue = table.nextSiblings[conditionIndex];
         const whenFalse = table.nextSiblings[whenTrue];
-        const condition = resolveCondition(table, ctx, conditionIndex);
+        const condition = resolveConditionAst(table, ctx, conditionIndex);
         if (!condition) return false;
         cmp(condition.left, condition.right, ctx);
         const otherwise = jccFalse(condition.jcc, ctx);
@@ -510,7 +510,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         return true;
       }
       const conditional = expr as ts.ConditionalExpression;
-      const condition = resolveCondition(conditional.condition, ctx);
+      const condition = resolveConditionAst(conditional.condition, ctx);
       if (!condition) return false;
       cmp(condition.left, condition.right, ctx);
       const otherwise = jccFalse(condition.jcc, ctx);
@@ -1097,6 +1097,6 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): num
   return lowerCall(callExpr, ctx, expr);
 }
 
-export function resolveCondition(conditionExpr: ts.Expression | AstTable, ctx: CompilerContext, index = -1) {
+export function resolveConditionAst(conditionExpr: ts.Expression | AstTable, ctx: CompilerContext, index = -1) {
   return resolveConditionImpl(conditionExpr, ctx, index);
 }
