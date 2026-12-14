@@ -47,8 +47,7 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
 }
 
 export function writeArg(list: number, index: number, kind: number, value: number, ctx: CompilerContext): void {
-  const count = readArgCount(list, ctx);
-  if (count === undefined || !Number.isSafeInteger(index) || index < 0 || index >= count)
+  if (!Number.isSafeInteger(index) || index < 0 || index >= (readArgCount(list, ctx) ?? -1))
     throw new RangeError(`argument index out of range: list=${list}, index=${index}`);
   if (kind !== ARG_NUMBER && kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST &&
       kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER)
