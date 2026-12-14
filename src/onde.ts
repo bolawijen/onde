@@ -48,9 +48,10 @@ if (process.env.NODE_ENV !== "test")
 exitProcess(context);
 // ELF32-sized header fields and absolute imm32 data relocations must never
 // silently wrap. Reject the image before opening/truncating the output file.
-if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + context.internPool.length) ||
-    ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0xffffffff ||
-    0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0x1_0000_0000)
+const imageSize = ELF_CODE_OFFSET + context.instructs.length + context.internPool.length;
+if (imageSize > 0xffffffff)
+  throw new RangeError("compiled image exceeds the ELF/imm32 address range");
+if (0x400000 + imageSize > 0x1_0000_0000)
   throw new RangeError("compiled image exceeds the ELF/imm32 address range");
 validatePatches(context, 0x400000 + ELF_CODE_OFFSET + context.instructs.length);
 
