@@ -175,7 +175,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           readUtf8(dependency.ast.source, dependency.ast.starts[callee], nodeLength(dependency.ast, callee));
         if (expression === -1 || dependency.ast.kinds[expression] !== SyntaxKind.CallExpression ||
             callee === -1 || dependency.ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
-          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level expression at byte ${dependency.ast.starts[node]}`);
+          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return ctx;
         }
       } else if (kind === SyntaxKind.ClassDeclaration) {
