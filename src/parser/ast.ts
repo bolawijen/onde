@@ -106,6 +106,45 @@ function classDeclarationEnd(table: AstTable, start: number): number {
   return table.source.length;
 }
 
+type TypeAliasScanState = {
+  angle: number;
+  square: number;
+  brace: number;
+  paren: number;
+  quote: number;
+};
+
+function scanTypeAliasByte(table: AstTable, at: number, state: TypeAliasScanState): number {
+  const byte = table.source.getUint8(at);
+  if (state.quote !== 0) {
+    if (byte === 0x5c) return 2;
+    if (byte === state.quote) state.quote = 0;
+    return 0;
+  }
+  if (byte === 0x22 || byte === 0x27 || byte === 0x60) { state.quote = byte; return 0; }
+  if (byte === 0x3b && state.angle === 0 && state.square === 0 &&
+      state.brace === 0 && state.paren === 0) return 1;
+  if (byte === 0x3c) state.angle++;
+  else if (byte === 0x3e && state.angle > 0) state.angle--;
+  else if (byte === 0x5b) state.square++;
+  else if (byte === 0x5d && state.square > 0) state.square--;
+  else if (byte === 0x7b) state.brace++;
+  else if (byte === 0x7d && state.brace > 0) state.brace--;
+  else if (byte === 0x28) state.paren++;
+  else if (byte === 0x29 && state.paren > 0) state.paren--;
+  return 0;
+}
+
+function typeAliasEnd(table: AstTable, start: number): number {
+  const state: TypeAliasScanState = { angle: 0, square: 0, brace: 0, paren: 0, quote: 0 };
+  for (let at = start; at < table.source.length; at++) {
+    const step = scanTypeAliasByte(table, at, state);
+    if (step === 1) return at + 1;
+    if (step === 2) at++;
+  }
+  return table.source.length;
+}
+
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
   if (table.building) return table.ends[node];
@@ -122,29 +161,7 @@ export function nodeEnd(table: AstTable, node: number): number {
 
   if (kind === SyntaxKind.ClassDeclaration) return classDeclarationEnd(table, start);
 
-  if (kind === SyntaxKind.TypeAliasDeclaration) {
-    let angle = 0, square = 0, brace = 0, paren = 0;
-    let quote = 0;
-    for (let at = start; at < table.source.length; at++) {
-      const byte = table.source.getUint8(at);
-      if (quote !== 0) {
-        if (byte === 0x5c) at++;
-        else if (byte === quote) quote = 0;
-        continue;
-      }
-      if (byte === 0x22 || byte === 0x27 || byte === 0x60) { quote = byte; continue; }
-      if (byte === 0x3b && angle === 0 && square === 0 && brace === 0 && paren === 0) return at + 1;
-      if (byte === 0x3c) angle++;
-      else if (byte === 0x3e && angle > 0) angle--;
-      else if (byte === 0x5b) square++;
-      else if (byte === 0x5d && square > 0) square--;
-      else if (byte === 0x7b) brace++;
-      else if (byte === 0x7d && brace > 0) brace--;
-      else if (byte === 0x28) paren++;
-      else if (byte === 0x29 && paren > 0) paren--;
-    }
-    return table.source.length;
-  }
+  if (kind === SyntaxKind.TypeAliasDeclaration) return typeAliasEnd(table, start);
 
   if (kind === SyntaxKind.ImportSpecifier) {
     let at = start;
