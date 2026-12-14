@@ -14,6 +14,15 @@ function resolveSelfhostModule(importerId, specifier) {
   return codegen.resolveModulePath(importerId, specifier, existsSync);
 }
 
+function selfhostModuleImports(source) {
+  const imports = codegen.moduleImports(source);
+  const result = [];
+  for (let i = 0; i < imports.length; i++) {
+    if (imports[i] !== "./parser/typescript") result.push(imports[i]);
+  }
+  return result;
+}
+
 function readSelfhostModule(sourceId) {
   return readFileSync(sourceId, "utf8");
 }
@@ -58,7 +67,7 @@ try {
     const graph = await codegen.loadModuleGraph(
       entryId,
       parsed,
-      codegen.moduleImports,
+      selfhostModuleImports,
       resolveSelfhostModule,
       readSelfhostModule,
       parseSelfhostModule,
