@@ -145,6 +145,21 @@ function typeAliasEnd(table: AstTable, start: number): number {
   return table.source.length;
 }
 
+function importSpecifierEnd(table: AstTable, start: number): number {
+  let at = start;
+  while (at < table.source.length) {
+    const byte = table.source.getUint8(at);
+    if (byte === 0x2c || byte === 0x7d || byte === 0x22 || byte === 0x27) break;
+    if (byte === 0x20 && at + 6 <= table.source.length &&
+        table.source.getUint8(at + 1) === 0x66 &&
+        table.source.getUint8(at + 2) === 0x72 && table.source.getUint8(at + 3) === 0x6f &&
+        table.source.getUint8(at + 4) === 0x6d && isSpace(table.source.getUint8(at + 5))) break;
+    at++;
+  }
+  while (at > start && isSpace(table.source.getUint8(at - 1))) at--;
+  return at;
+}
+
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
   if (table.building) return table.ends[node];
@@ -163,20 +178,7 @@ export function nodeEnd(table: AstTable, node: number): number {
 
   if (kind === SyntaxKind.TypeAliasDeclaration) return typeAliasEnd(table, start);
 
-  if (kind === SyntaxKind.ImportSpecifier) {
-    let at = start;
-    while (at < table.source.length) {
-      const byte = table.source.getUint8(at);
-      if (byte === 0x2c || byte === 0x7d || byte === 0x22 || byte === 0x27) break;
-      if (byte === 0x20 && at + 6 <= table.source.length &&
-          table.source.getUint8(at + 1) === 0x66 &&
-          table.source.getUint8(at + 2) === 0x72 && table.source.getUint8(at + 3) === 0x6f &&
-          table.source.getUint8(at + 4) === 0x6d && isSpace(table.source.getUint8(at + 5))) break;
-      at++;
-    }
-    while (at > start && isSpace(table.source.getUint8(at - 1))) at--;
-    return at;
-  }
+  if (kind === SyntaxKind.ImportSpecifier) return importSpecifierEnd(table, start);
 
   let end = start;
   let hasChildren = false;
