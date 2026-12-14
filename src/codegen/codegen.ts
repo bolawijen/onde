@@ -329,7 +329,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
            (spec === "./plugins/index" && native.bindings.length === 0))) return;
 
       const specModule = isModule(spec, ctx);
-      const localModule = isNative && ctx.localModuleSpecs.includes(spec);
+      const localModule = isNative && ctx.localModuleImportTables.some(
+        (source, i) => source === table && ctx.localModuleImportSpecs[i] === spec,
+      );
       if (!specModule && !localModule) {
         if (isNative) ctx.warnings.push(`native selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
