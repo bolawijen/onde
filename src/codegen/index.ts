@@ -100,8 +100,9 @@ export function generate(ast: AstTable, ctx) {
   if (kinds) {
     if (kinds.length) visit(0, ast, ctx);
   } else {
-    const upstream = ast as UpstreamNode;
-    upstream.kinds = [upstream.kind];
+    // Keep TypeScript nodes intact. A synthetic kinds property makes the
+    // visitor mistake the SourceFile for an AstTable and read SoA fields
+    // from an upstream node.
     visit(0, ast, ctx);
   }
 
