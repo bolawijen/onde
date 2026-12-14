@@ -246,6 +246,7 @@ export function createContext(): CompilerContext {
     namespaceConstantValueIds: [],
 
     modules: [],
+    ignoredImports: [],
   }
 }
 
