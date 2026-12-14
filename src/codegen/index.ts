@@ -382,7 +382,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     const references = identifierCounts.get(text) ?? 0;
     // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
     // the compiler imports their types only and lowers through scalar IDs.
-    if ((text === "CmpOp" || text === "BinOp") && references <= 2) return true;
+    if (text === "CmpOp" || text === "BinOp") return true;
     return references <= 1;
   };
   const materializedConstants = new Map<AstTable, Set<number>>();
