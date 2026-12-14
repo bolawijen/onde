@@ -1,7 +1,7 @@
 import { SyntaxKind } from "../parser/syntax";
 import { AstTable, lastChild, nodeLength } from "../parser/ast";
 import { readIntern, readUtf8 } from "../name";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { PROP_OBJECT } from "./tables";
 
 export function resolvePropertyAccess(
