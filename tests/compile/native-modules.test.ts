@@ -70,7 +70,7 @@ test("native linker resolves aliased named function imports", () => {
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.callOperands).toHaveLength(1);
-  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.callFuncs).toEqual([1]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
