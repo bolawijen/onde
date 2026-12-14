@@ -557,6 +557,12 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const constantId = namespaceId === -1 || memberId === -1
             ? undefined
             : namespaceConstant(namespaceId, memberId, ctx);
+          const constantValue = constantId === undefined ? undefined : readNumericConstant(constantId, ctx);
+          if (constantValue !== undefined) {
+            if (Number.isSafeInteger(constantValue)) movImm(dest, constantValue, ctx);
+            else movFloatImm(dest, constantValue, ctx);
+            return true;
+          }
           const constantReg = constantId === undefined ? undefined : readNameId(constantId, ctx);
           if (constantReg !== undefined) {
             movReg(dest, constantReg, ctx);
@@ -630,6 +636,12 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const constantId = namespaceId === -1 || memberId === -1
           ? undefined
           : namespaceConstant(namespaceId, memberId, ctx);
+        const constantValue = constantId === undefined ? undefined : readNumericConstant(constantId, ctx);
+        if (constantValue !== undefined) {
+          if (Number.isSafeInteger(constantValue)) movImm(dest, constantValue, ctx);
+          else movFloatImm(dest, constantValue, ctx);
+          return true;
+        }
         const constantReg = constantId === undefined ? undefined : readNameId(constantId, ctx);
         if (constantReg !== undefined) {
           movReg(dest, constantReg, ctx);
