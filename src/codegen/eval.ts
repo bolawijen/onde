@@ -27,6 +27,7 @@ import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { materializeObjectLiteral } from "./object-literal";
+import { stringChar } from "./string";
 import type { AstTable } from "../parser/ast";
 import { nodeLength, operatorText } from "../parser/ast";
 
