@@ -41,7 +41,7 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
     if (i !== -1) return nameVarRegister(i);
   }
   const i = ctx.identifiers.indexOf(id);
-  return i !== -1 ? 12 + i : undefined;
+  return i !== -1 ? nameVarRegister(i) : undefined;
 }
 
 // Index of a top-level function by name, or -1 when it is not one.
