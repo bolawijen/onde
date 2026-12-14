@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { CompilerContext } from "./context";
+import { CompilerContext, namespaceFunction } from "./context";
 import { readIntern, writeIntern } from "../name";
 import {
   ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
@@ -224,8 +224,8 @@ export function nativeUserCall(
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
     const namespaceId = readIntern(astText(table, receiver), ctx);
-    const namespace = namespaceId === -1 ? undefined : ctx.namespaceImports[namespaceId];
-    fi = namespace?.[astText(table, property)] ?? -1;
+    const memberId = readIntern(astText(table, property), ctx);
+    fi = namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
   } else return false;
   if (fi === -1) return false;
 
@@ -695,8 +695,10 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr
       const mod = (pa.expression as ts.Identifier).text;
       const method = pa.name.text;
       const namespaceId = readIntern(mod, ctx);
-      const namespace = namespaceId === -1 ? undefined : ctx.namespaceImports[namespaceId];
-      const linkedFunction = namespace?.[method];
+      const memberId = readIntern(method, ctx);
+      const linkedFunction = namespaceId === -1 || memberId === -1
+        ? undefined
+        : namespaceFunction(namespaceId, memberId, ctx);
       if (linkedFunction !== undefined) return evalUserCall(callExpr, linkedFunction, ctx, expr);
       const member = resolveMember(mod, method, ctx);
       if (!member) {
