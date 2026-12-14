@@ -18,7 +18,7 @@ import { registerObjectLiteral } from "./object-literal";
 // All function/call state lives in CompilerContext as flat parallel arrays
 // indexed by function id, so there is one home for the record and no module
 // level mutable globals.
-const VAR_REGS = [12, 13, 14, 15];
+const FUNCTION_VAR_REGS = [12, 13, 14, 15];
 export const ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
 
 export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
@@ -88,7 +88,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         params.push(writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx));
         child = table.nextSiblings[child];
       }
-      if (params.length > VAR_REGS.length) {
+      if (params.length > FUNCTION_VAR_REGS.length) {
         ctx.warnings.push(`native function at byte ${table.starts[si]} has too many parameters`);
         continue;
       }
@@ -194,9 +194,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     }
 
     const params: number[] = [];
-    let supported = fn.parameters.length <= VAR_REGS.length;
+    let supported = fn.parameters.length <= FUNCTION_VAR_REGS.length;
     if (!supported)
-      warnUnsupported(fn, `functions support at most ${VAR_REGS.length} parameters`, ctx);
+      warnUnsupported(fn, `functions support at most ${FUNCTION_VAR_REGS.length} parameters`, ctx);
     for (const param of fn.parameters) {
       if (param.name.kind !== SyntaxKind.Identifier || param.initializer || param.dotDotDotToken) {
         supported = false;
@@ -249,7 +249,7 @@ function emitFunction(
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
 
-  for (const reg of VAR_REGS) pushReg(reg, ctx);
+  for (const reg of FUNCTION_VAR_REGS) pushReg(reg, ctx);
 
   ctx.localNames = [];
   ctx.activeFunction = fi;
@@ -275,7 +275,7 @@ function emitFunction(
   ctx.localNames = null;
 
   const epilogue = ctx.instructs.length;
-  for (let i = VAR_REGS.length - 1; i >= 0; i--) popReg(VAR_REGS[i], ctx);
+  for (let i = FUNCTION_VAR_REGS.length - 1; i >= 0; i--) popReg(FUNCTION_VAR_REGS[i], ctx);
   ret(ctx);
 
   for (const operand of returns) patchJump(operand, epilogue, ctx);
