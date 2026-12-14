@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
 import { readInternText } from "../../src/name";
+import { readNameArg } from "../../src/codegen/functions";
 
 test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   const source = parseTypeScriptSource(
@@ -56,7 +57,7 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
   generateModules(entry, [], ctx, "cli.ts");
   console.log("PLUGIN DEBUG", ctx.modules.map((module) => [module.specifier, Object.keys(module.members)]), ctx.imports.map((id) => [readInternText(id, ctx), typeof ctx.builtins[id]]));
   const outId = ctx.internStarts.findIndex((_start, id) => readInternText(id, ctx) === "out");
-  console.log("CODEGEN DEBUG", outId, ctx.runtimeStringVars[outId], ctx.vars.map((id) => readInternText(id, ctx)), ctx.imports.map((id) => readInternText(id, ctx)), ctx.modules.map((module) => module.specifier), typeof ctx.builtins[ctx.imports[0]], ctx.warnings);
+  console.log("CODEGEN DEBUG", outId, ctx.runtimeStringVars[outId], ctx.vars.map((id) => readInternText(id, ctx)), ctx.identifiers.map((id) => readInternText(id, ctx)), readNameArg("out", ctx), ctx.imports.map((id) => readInternText(id, ctx)), typeof ctx.builtins[ctx.imports[0]], ctx.warnings);
 
   expect(ctx.imports.map((id) => readInternText(id, ctx))).toContain("openSync");
   expect(ctx.warnings).toEqual([]);
