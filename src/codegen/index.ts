@@ -117,7 +117,7 @@ export function generate(ast: AstTable, ctx) {
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   const specs: string[] = [];
   const sourceIds = new Set<string>();
-  const stateNames = new Set<string>();
+  const stateNames = new Map<string, string>();
   for (const dependency of dependencies) {
     if (dependency.sourceId !== undefined) {
       if (sourceIds.has(dependency.sourceId)) {
@@ -163,11 +163,14 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         // Linked modules share one flat name table, so two bindings with the
         // same name would silently alias each other.
         const stateName = readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
-        if (stateNames.has(stateName)) {
-          ctx.warnings.push(`linked modules declare top-level state "${stateName}" more than once`);
+        const previousState = stateNames.get(stateName);
+        if (previousState !== undefined) {
+          ctx.warnings.push(
+            `linked modules declare top-level state "${stateName}" in both "${previousState}" and "${dependency.specifier}"`,
+          );
           return ctx;
         }
-        stateNames.add(stateName);
+        stateNames.set(stateName, dependency.specifier);
       } else if (kind === SyntaxKind.ExpressionStatement) {
         const expression = dependency.ast.firstChildren[node];
         const callee = expression === -1 ? -1 : dependency.ast.firstChildren[expression];
