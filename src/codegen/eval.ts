@@ -11,7 +11,7 @@ import {
   movFloatImm, floatNeg, storeElem, storeElemImm,
   subImm, subReg, patchJump,
 } from "./control-flow";
-import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
+import { BinOp, CmpOp, BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, allocTypedArray, allocTypedArrayByName, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
@@ -86,11 +86,11 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
 
 function nativeBinOp(operator: string): BinOp | undefined {
   switch (operator) {
-    case "+": return BinOp.Add;
-    case "-": return BinOp.Sub;
-    case "*": return BinOp.Mul;
-    case "/": return BinOp.Div;
-    case "%": return BinOp.Mod;
+    case "+": return BIN_ADD;
+    case "-": return BIN_SUB;
+    case "*": return BIN_MUL;
+    case "/": return BIN_DIV;
+    case "%": return BIN_MOD;
     default: return undefined;
   }
 }
@@ -217,10 +217,10 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   const scratch = dest === R_R10 ? R_R11 : R_R10;
   movImm(scratch, Number.MAX_SAFE_INTEGER, ctx);
   cmp({ reg: dest }, { reg: scratch }, ctx);
-  const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
+  const tooHigh = jccFalse(cmpJccFalse(CMP_LE), ctx);
   movImm(scratch, Number.MIN_SAFE_INTEGER, ctx);
   cmp({ reg: dest }, { reg: scratch }, ctx);
-  const tooLow = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  const tooLow = jccFalse(cmpJccFalse(CMP_GE), ctx);
   movImm(dest, 1, ctx);
   const done = jmp(ctx);
   const invalid = ctx.instructs.length;
@@ -241,7 +241,7 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
     if (reg !== undefined) value = { reg };
   }
 
-  if (op === BinOp.Div || op === BinOp.Mod) {
+  if (op === BIN_DIV || op === BIN_MOD) {
     const scratch = dest === R_R10 ? R_R11 : R_R10;
     let divisor: number;
     if (value && "reg" in value) divisor = value.reg;
@@ -256,7 +256,7 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
       movReg(scratch, divisor, ctx);
       divisor = scratch;
     }
-    divMod(dest, dest, divisor, op === BinOp.Mod, ctx);
+    divMod(dest, dest, divisor, op === BIN_MOD, ctx);
     return true;
   }
 
@@ -276,13 +276,13 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
   }
 
   switch (op) {
-    case BinOp.Add:
+    case BIN_ADD:
       if ("imm" in rhs) addImm(dest, rhs.imm, ctx); else addReg(dest, rhs.reg, ctx);
       return true;
-    case BinOp.Sub:
+    case BIN_SUB:
       if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
       return true;
-    case BinOp.Mul:
+    case BIN_MUL:
       if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
       return true;
   }
@@ -313,11 +313,11 @@ function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, 
   for (let i = 0; i < value.length; i++) {
     loadByte(R_R11, R_R10, i, ctx);
     cmp({ reg: R_R11 }, { imm: value.charCodeAt(i) }, ctx);
-    mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   }
   loadByte(R_R11, R_R10, value.length, ctx);
   cmp({ reg: R_R11 }, { imm: 0 }, ctx);
-  mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+  mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   movImm(dest, 1, ctx);
   const done = jmp(ctx);
   for (const mismatch of mismatches) patchJump(mismatch, ctx.instructs.length, ctx);
@@ -456,7 +456,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           return exprImpl(dest, table, ctx, left);
         if (!exprImpl(dest, table, ctx, left)) return false;
         cmp({ reg: dest }, { imm: 0 }, ctx);
-        const fallback = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+        const fallback = jccFalse(cmpJccFalse(CMP_NE), ctx);
         const done = jmp(ctx);
         patchJump(fallback, ctx.instructs.length, ctx);
         if (!exprImpl(dest, table, ctx, right)) return false;
@@ -475,7 +475,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (leftNullish === false) return evalExpression(dest, be.left, ctx);
         if (!evalExpression(dest, be.left, ctx)) return false;
         cmp({ reg: dest }, { imm: 0 }, ctx);
-        const useFallback = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+        const useFallback = jccFalse(cmpJccFalse(CMP_NE), ctx);
         const done = jmp(ctx);
         patchJump(useFallback, ctx.instructs.length, ctx);
         if (!evalExpression(dest, be.right, ctx)) return false;
@@ -744,7 +744,7 @@ function resolveRhs(expr: ts.Expression, dest: number, ctx: CompilerContext): Op
 // Apply `dest = dest <op> rhs` for a binary arithmetic operator.
 function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerContext): boolean {
   // Division/modulo need the divisor in a register (not an immediate).
-  if (op === BinOp.Div || op === BinOp.Mod) {
+  if (op === BIN_DIV || op === BIN_MOD) {
     let divisor: number;
     const simple = resolveOperand(rhsExpr, ctx);
     if (simple && "reg" in simple) divisor = simple.reg;
@@ -752,7 +752,7 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
     else if (expr(R_R10, rhsExpr, ctx)) divisor = R_R10;
     else return false;
 
-    divMod(dest, dest, divisor, op === BinOp.Mod, ctx);
+    divMod(dest, dest, divisor, op === BIN_MOD, ctx);
     return true;
   }
 
@@ -760,15 +760,15 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
   if (!rhs) return false;
 
   switch (op) {
-    case BinOp.Add:
+    case BIN_ADD:
       if ("imm" in rhs) addImm(dest, rhs.imm, ctx); else addReg(dest, rhs.reg, ctx);
       return true;
 
-    case BinOp.Sub:
+    case BIN_SUB:
       if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
       return true;
 
-    case BinOp.Mul:
+    case BIN_MUL:
       if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
       return true;
   }
@@ -845,9 +845,9 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
 
   const plain = compoundOpOf(op);
-  if (plain !== undefined && plain !== BinOp.Mod &&
+  if (plain !== undefined && plain !== BIN_MOD &&
       (ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] === 1 || isFloatExpression(be.right, ctx))) {
-    const floatOp = plain === BinOp.Add ? "add" : plain === BinOp.Sub ? "sub" : plain === BinOp.Mul ? "mul" : "div";
+    const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
     if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, expr, lowerCall)) return false;
     ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = 1;
     return true;
