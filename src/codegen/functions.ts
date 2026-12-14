@@ -95,14 +95,25 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       let returnParamIndex = -1;
       const body = child;
       const localLayouts = new Map<number, number>();
+      const localParamIndices = new Map<number, number>();
       const scanLocals = (node: number): void => {
         if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
           const name = table.firstChildren[node];
           const initializer = name === -1 ? -1 : table.nextSiblings[name];
-          if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier &&
-              table.kinds[initializer] === SyntaxKind.ObjectLiteralExpression) {
-            const layout = registerObjectLiteral(table, initializer, ctx);
-            if (layout !== undefined) localLayouts.set(writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx), layout);
+          if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier) {
+            const localId = writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx);
+            if (table.kinds[initializer] === SyntaxKind.ObjectLiteralExpression) {
+              const layout = registerObjectLiteral(table, initializer, ctx);
+              if (layout !== undefined) localLayouts.set(localId, layout);
+            } else if (table.kinds[initializer] === SyntaxKind.Identifier) {
+              const sourceId = writeIntern(readUtf8(table.source, table.starts[initializer], nodeLength(table, initializer)), ctx);
+              const layout = localLayouts.get(sourceId);
+              if (layout !== undefined) localLayouts.set(localId, layout);
+              else {
+                const paramIndex = localParamIndices.get(sourceId) ?? params.indexOf(sourceId);
+                if (paramIndex >= 0) localParamIndices.set(localId, paramIndex);
+              }
+            }
           }
         }
         for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scanLocals(nested);
@@ -115,7 +126,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
           } else if (value !== -1 && table.kinds[value] === SyntaxKind.Identifier) {
             const id = writeIntern(readUtf8(table.source, table.starts[value], nodeLength(table, value)), ctx);
             returnLayout = localLayouts.get(id) ?? -1;
-            if (returnLayout < 0) returnParamIndex = params.indexOf(id);
+            if (returnLayout < 0) returnParamIndex = localParamIndices.get(id) ?? params.indexOf(id);
           }
         }
         for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scanReturns(nested);
