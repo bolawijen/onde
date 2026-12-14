@@ -147,6 +147,8 @@ export const SyntaxKind = {
   Constructor: 177,
   ThisKeyword: 110,
   ClassDeclaration: 264,
+  EnumDeclaration: 267,
+  EnumMember: 307,
   VariableDeclarationList: 262,
   InterfaceDeclaration: 265,
   TypeAliasDeclaration: 266,
