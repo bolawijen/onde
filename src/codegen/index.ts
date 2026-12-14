@@ -222,7 +222,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         if (exports) namespaces.set(info.namespace, { spec: info.spec, exports });
       }
       if (info.bindings.length === 0) continue;
-      const exports = moduleExports.get(info.spec);
+      const exports = exportsFor(source, info.spec);
       if (!exports) {
         if (ctx.modules.some((module) => module.specifier === info.spec)) continue;
         ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}"`);
@@ -343,7 +343,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
       if (!info.namespace) continue;
-      const exports = moduleExports.get(info.spec) ?? new Set<string>();
+      const exports = exportsFor(source, info.spec) ?? new Set<string>();
       ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
       ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
       let count = 0;
