@@ -7,17 +7,16 @@ export type Operand = { reg: number } | { imm: number };
 
 // Near conditional jump (0f 8x) taken when the comparison is *false*.
 // Keyed on the internal CmpOp, so this file stays parser-agnostic.
-const CMP_JCC_FALSE: { [op: number]: number } = {
-  [CmpOp.Lt]: 0x8d, // jge
-  [CmpOp.Le]: 0x8f, // jg
-  [CmpOp.Gt]: 0x8e, // jle
-  [CmpOp.Ge]: 0x8c, // jl
-  [CmpOp.Eq]: 0x85, // jne
-  [CmpOp.Ne]: 0x84, // je
-};
-
 export function cmpJccFalse(op: CmpOp): number {
-  return CMP_JCC_FALSE[op];
+  switch (op) {
+    case CmpOp.Lt: return 0x8d; // jge
+    case CmpOp.Le: return 0x8f; // jg
+    case CmpOp.Gt: return 0x8e; // jle
+    case CmpOp.Ge: return 0x8c; // jl
+    case CmpOp.Eq: return 0x85; // jne
+    case CmpOp.Ne: return 0x84; // je
+  }
+  throw new RangeError("unknown comparison operation: " + op);
 }
 
 // ─── cmp ─────────────────────────────────────────────────────────────────
