@@ -110,3 +110,15 @@ test("native functions preserve parameter object layouts through local aliases",
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[slot]).toBe(7);
 });
+
+
+test("native functions return conditional object literals with one shared layout", () => {
+  const ctx = compile("function createContext(flag) { return flag ? { value: 42 } : { value: 7 }; } let context = createContext(true); if (context.value == 42) { let result = 1; }");
+  const layout = objectLayoutForName("context", ctx);
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
+  expect(layout).toBe(ctx.funcReturnLayouts[0]);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+});
