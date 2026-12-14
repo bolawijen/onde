@@ -8,6 +8,34 @@ test("native arithmetic lowers register addition", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("native if comparisons materialize wide positive and negative integer operands", () => {
+  for (const source of [
+    "let value = 0; if (value < 4294967296) {}",
+    "let value = 0; if (4294967296 > value) {}",
+    "let value = 0; if (value > -2147483649) {}",
+    "let value = 0; if (-2147483649 < value) {}",
+    "let value = 0; if (value <= 9007199254740991) {}",
+    "let value = 0; if (value >= -9007199254740991) {}",
+  ]) {
+    const ctx = compile(source);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+  }
+});
+
+test("native if comparisons keep signed 32-bit immediate boundaries", () => {
+  for (const source of [
+    "let value = 0; if (value >= -2147483648) {}",
+    "let value = 0; if (value <= 2147483647) {}",
+  ]) {
+    const ctx = compile(source);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+  }
+});
+
 test("native arithmetic rejects string concatenation instead of adding pointers", () => {
   for (const source of [
     'let result = "left" + "right";',
