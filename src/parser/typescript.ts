@@ -1,5 +1,5 @@
 import * as ts from "../../lib/typescript.js";
-import { AstTable, appendNode, createAstTable } from "./ast";
+import { AstFlags, AstTable, appendNode, createAstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
@@ -210,6 +210,17 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const kind = isSynthetic ? node.kind : parserKind(node.kind);
     const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
+    if (!isSynthetic) {
+      const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
+      if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
+        table.flags[index] |= AstFlags.Exported;
+      if (node.kind === ts.SyntaxKind.VariableStatement) {
+        const declarationFlags = (node as ts.VariableStatement).declarationList.flags;
+        if (declarationFlags & ts.NodeFlags.Const) table.flags[index] |= AstFlags.Const;
+        else if (declarationFlags & ts.NodeFlags.Let) table.flags[index] |= AstFlags.Let;
+        else table.flags[index] |= AstFlags.Var;
+      }
+    }
     const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
     for (const child of children) add(child, index);
   };
