@@ -177,8 +177,16 @@ export function materializeObjectLiteral(
       storeElem(dest, offset, scratch, 8, ctx);
     } else if (kind === SyntaxKind.NewExpression) {
       const capacity = bytesCapacity(table, value);
-      const childLayout = ctx.objectPropObjectIds[slot] ?? -1;
-      if (capacity === undefined || childLayout < 0) return undefined;
+      if (capacity === undefined) return undefined;
+      let childLayout = ctx.objectPropObjectIds[slot] ?? -1;
+      if (childLayout < 0) {
+        childLayout = createObjectLayout([writeIntern("buffer", ctx), writeIntern("length", ctx)], ctx);
+        ctx.objectPropObjectIds[slot] = childLayout;
+        const childStart = ctx.objectPropStarts[childLayout];
+        ctx.objectPropValueTypes[childStart] = PROP_OBJECT;
+        ctx.objectPropValueTypes[childStart + 1] = PROP_NUMBER;
+        ctx.objectPropValues[childStart + 1] = 0;
+      }
       pushReg(dest, ctx);
       mmap(16, scratch, ctx);
       mmap(Math.max(1, capacity), dest, ctx);
