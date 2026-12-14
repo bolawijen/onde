@@ -93,6 +93,7 @@ export function generate(ast: AstTable, ctx) {
 // module storage model and are rejected here instead of being flattened.
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string): CompilerContext {
   const specs: string[] = [];
+  const sourceIds = new Set<string>();
   const stateNames = new Set<string>();
   for (const dependency of dependencies) {
     if (dependency.sourceId !== undefined) {
