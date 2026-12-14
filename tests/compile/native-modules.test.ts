@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
+import { resolveModulePath } from "../../src/codegen/module-resolver";
 
 function link(entry: string, dependencies: { specifier: string; source: string }[]) {
   const ctx = createContext();
@@ -456,4 +457,44 @@ test("native linker lowers identical relative imports against each owning source
   expect(ctx.warnings).toEqual([]);
   expect(ctx.callFuncs).toEqual(expect.arrayContaining([0, 1, 2]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+
+test("module resolver resolves extensionless paths relative to the importing file", () => {
+  const existing = new Set(["/workspace/src/math.ts"]);
+  expect(resolveModulePath(
+    "/workspace/src/main.ts",
+    "./math",
+    (candidate) => existing.has(candidate),
+  )).toBe("/workspace/src/math.ts");
+});
+
+test("module resolver resolves directory index modules", () => {
+  const existing = new Set(["/workspace/src/shared/index.ts"]);
+  expect(resolveModulePath(
+    "/workspace/src/main.ts",
+    "./shared",
+    (candidate) => existing.has(candidate),
+  )).toBe("/workspace/src/shared/index.ts");
+});
+
+test("module resolver keeps identical specifiers scoped to their importer", () => {
+  const existing = new Set([
+    "/workspace/src/a/shared.ts",
+    "/workspace/src/b/shared.ts",
+  ]);
+  const exists = (candidate: string) => existing.has(candidate);
+
+  expect(resolveModulePath("/workspace/src/a/main.ts", "./shared", exists))
+    .toBe("/workspace/src/a/shared.ts");
+  expect(resolveModulePath("/workspace/src/b/main.ts", "./shared", exists))
+    .toBe("/workspace/src/b/shared.ts");
+});
+
+test("module resolver leaves bare specifiers for plugin resolution", () => {
+  expect(resolveModulePath(
+    "/workspace/src/main.ts",
+    "console",
+    () => true,
+  )).toBeUndefined();
 });
