@@ -246,15 +246,20 @@ function nativeIntegerIdentifierExpression(table: AstTable, index: number, ctx: 
   return id >= 0 && ctx.integerVars[id] === 1;
 }
 
-function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function nativeIsSafeIntegerArgument(table: AstTable, index: number): number | undefined {
   const callee = table.firstChildren[index];
-  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return undefined;
   const receiver = table.firstChildren[callee];
+  if (receiver === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
+      astText(table, receiver) !== "Number") return undefined;
   const property = table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astText(table, receiver) !== "Number" || astText(table, property) !== "isSafeInteger") return false;
+  if (property === -1 || astText(table, property) !== "isSafeInteger") return undefined;
+  return table.nextSiblings[callee];
+}
 
-  const argument = table.nextSiblings[callee];
+function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const argument = nativeIsSafeIntegerArgument(table, index);
+  if (argument === undefined) return false;
   const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument, ctx);
   if (value !== undefined) {
     movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
