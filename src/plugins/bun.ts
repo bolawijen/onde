@@ -1,4 +1,4 @@
-import { CompilerContext } from "../codegen/context";
+import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
 import { mmap, SYS_CLOCK_GETTIME, SYS_EXECVE } from "../codegen/syscall";
 import { ARG_LIST, ARG_NUMBER, readArgCount, readArgKind, readArgNumber, readArgString, readArgValue } from "../codegen/args";
