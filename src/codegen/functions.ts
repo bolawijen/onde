@@ -294,7 +294,7 @@ function emitFunctionBody(
 
 function finishFunction(ctx: CompilerContext): void {
   const epilogue = ctx.instructs.length;
-  for (let i = NAME_VAR_COUNT - 1; i >= 0; i--) popReg(nameVarRegister(i), ctx);
+  popFunctionRegisters(ctx);
   ret(ctx);
   const returns = ctx.returnJumps;
   ctx.returnJumps = null;
@@ -304,6 +304,14 @@ function finishFunction(ctx: CompilerContext): void {
   }
 }
 
+function pushFunctionRegisters(ctx: CompilerContext): void {
+  for (let i = 0; i < NAME_VAR_COUNT; i++) pushReg(nameVarRegister(i), ctx);
+}
+
+function popFunctionRegisters(ctx: CompilerContext): void {
+  for (let i = NAME_VAR_COUNT - 1; i >= 0; i--) popReg(nameVarRegister(i), ctx);
+}
+
 function emitFunction(
   index: number,
   sf: ts.SourceFile, fi: number,
@@ -311,7 +319,7 @@ function emitFunction(
   ctx: CompilerContext,
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
-  for (let i = 0; i < NAME_VAR_COUNT; i++) pushReg(nameVarRegister(i), ctx);
+  pushFunctionRegisters(ctx);
   ctx.localNames = [];
   ctx.activeFunction = fi;
   bindFunctionParameters(fi, ctx);
