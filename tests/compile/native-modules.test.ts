@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { generate, generateModules, moduleImports } from "../../src/codegen";
+import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 
@@ -413,4 +413,14 @@ test("native module graph reads dependency specifiers from import AST nodes", ()
   `);
 
   expect(moduleImports(ast)).toEqual(["./named", "./namespace", "./side-effect"]);
+});
+
+
+test("native module resolution scopes identical specifiers to their importer", () => {
+  const fromA = { specifier: "./shared", importerId: "/src/a.ts", sourceId: "/src/shared-a.ts", ast: parse("export function fromA() { return 1; }") };
+  const fromB = { specifier: "./shared", importerId: "/src/b.ts", sourceId: "/src/shared-b.ts", ast: parse("export function fromB() { return 2; }") };
+
+  expect(resolveLinkedSource("/src/a.ts", "./shared", [fromA, fromB])).toBe(fromA);
+  expect(resolveLinkedSource("/src/b.ts", "./shared", [fromA, fromB])).toBe(fromB);
+  expect(resolveLinkedSource("/src/c.ts", "./shared", [fromA, fromB])).toBeUndefined();
 });
