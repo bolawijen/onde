@@ -3,7 +3,7 @@ import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { namespaceConstant, namespaceFunction } from "./context";
 import type { CompilerContext } from "./context";
-import { readIntern, writeIntern } from "../name";
+import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
   cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
@@ -28,6 +28,7 @@ import { objectAccess, objectAssignments, initializeObject, allocateObject, stor
 import { initializeArray, bufferLoad, bufferStore } from "./array";
 import { materializeObjectLiteral } from "./object-literal";
 import { stringChar } from "./string";
+import { AST_FLAG_CONST } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
@@ -429,7 +430,14 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         movImm(dest, 0, ctx);
         return true;
       }
-      const reg = readNameId(readIntern(name, ctx), ctx);
+      const nameId = readIntern(name, ctx);
+      const constant = readNumericConstant(nameId, ctx);
+      if (constant !== undefined) {
+        if (Number.isSafeInteger(constant)) movImm(dest, constant, ctx);
+        else movFloatImm(dest, constant, ctx);
+        return true;
+      }
+      const reg = readNameId(nameId, ctx);
       if (reg === undefined) return false;
       if (reg !== dest) movReg(dest, reg, ctx);
       return true;
@@ -875,6 +883,15 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     }
     const nameId = writeIntern(name, ctx);
     const kind = table.kinds[initializer];
+    if ((table.flags[index] & AST_FLAG_CONST) !== 0 && kind === SyntaxKind.NumericLiteral) {
+      const value = Number(astText(table, initializer));
+      const constantIndex = ctx.constantIds.indexOf(nameId);
+      if (constantIndex === -1) {
+        ctx.constantIds.push(nameId);
+        ctx.constantValues.push(value);
+      }
+      return;
+    }
     if (kind === SyntaxKind.ObjectLiteralExpression) {
       const reg = writeNameId(nameId, ctx);
       if (reg === undefined) return;
