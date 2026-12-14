@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext, namespaceConstant, namespaceFunction } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeU32 } from "./args";
@@ -37,7 +38,7 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
     return literalNullishness((expr as ts.ParenthesizedExpression).expression);
   if (expr.kind === SyntaxKind.NullKeyword) return true;
-  if (expr.kind === SyntaxKind.Identifier && (expr as ts.Identifier).text === "undefined") return true;
+  if (expr.kind === SyntaxKind.Identifier && identifierText(expr as ts.Identifier) === "undefined") return true;
   if ([
     SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral,
     SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.ArrayLiteralExpression,
@@ -418,7 +419,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.Identifier: {
-      const name = table ? astText(table, index) : (expr as ts.Identifier).text;
+      const name = table ? astText(table, index) : identifierText(expr as ts.Identifier);
       if (name === "undefined") {
         movImm(dest, 0, ctx);
         return true;
@@ -606,8 +607,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       }
       const pa = expr as ts.PropertyAccessExpression;
       if (pa.expression.kind === SyntaxKind.Identifier) {
-        const namespaceId = readIntern((pa.expression as ts.Identifier).text, ctx);
-        const memberId = readIntern(pa.name.text, ctx);
+        const namespaceId = readIntern(identifierText(pa.expression as ts.Identifier), ctx);
+        const memberId = readIntern(identifierText(pa.name), ctx);
         const constantId = namespaceId === -1 || memberId === -1
           ? undefined
           : namespaceConstant(namespaceId, memberId, ctx);
@@ -623,10 +624,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         return true;
       }
       if (pa.expression.kind === SyntaxKind.Identifier) {
-        const blob = getBlob((pa.expression as ts.Identifier).text, ctx);
+        const blob = getBlob(identifierText(pa.expression as ts.Identifier), ctx);
         if (blob !== -1) {
-          if (pa.name.text === "size") { movImm(dest, blobLength(blob, ctx), ctx); return true; }
-          if (pa.name.text === "type") {
+          if (identifierText(pa.name) === "size") { movImm(dest, blobLength(blob, ctx), ctx); return true; }
+          if (identifierText(pa.name) === "type") {
             // Accommodated only when a type was given; otherwise a no-op zero.
             const type = blobType(blob, ctx);
             if (type >= 0) dataAddr(dest, type, ctx);
@@ -635,9 +636,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           }
         }
       }
-      if (pa.name.text === "length") {
+      if (identifierText(pa.name) === "length") {
         if (pa.expression.kind === SyntaxKind.Identifier) {
-          const buf = getBuffer((pa.expression as ts.Identifier).text, ctx);
+          const buf = getBuffer(identifierText(pa.expression as ts.Identifier), ctx);
           if (buf !== -1) { movImm(dest, bufferLength(buf, ctx), ctx); return true; }
         }
         const str = evalString(pa.expression, ctx);
@@ -688,7 +689,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         return true;
       }
       if (ea.expression.kind === SyntaxKind.Identifier) {
-        const name = (ea.expression as ts.Identifier).text;
+        const name = identifierText(ea.expression as ts.Identifier);
         const buf = getBuffer(name, ctx);
         if (buf !== -1) return bufferLoad(dest, name, ea.argumentExpression, buf, ctx);
       }
@@ -820,8 +821,9 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     const ea = be.left as ts.ElementAccessExpression;
     if (ea.expression.kind !== SyntaxKind.Identifier) return false;
     if (be.operatorToken.kind !== SyntaxKind.EqualsToken) return false;
-    const buf = getBuffer((ea.expression as ts.Identifier).text, ctx);
-    return buf !== -1 && bufferStore((ea.expression as ts.Identifier).text, ea.argumentExpression, be.right, buf, ctx, expr);
+    const name = identifierText(ea.expression as ts.Identifier);
+    const buf = getBuffer(name, ctx);
+    return buf !== -1 && bufferStore(name, ea.argumentExpression, be.right, buf, ctx, expr);
   }
 
   if (be.left.kind === SyntaxKind.PropertyAccessExpression) {
@@ -832,22 +834,22 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
-  const dest = readNameId(readIntern((be.left as ts.Identifier).text, ctx), ctx);
+  const dest = readNameId(readIntern(identifierText(be.left as ts.Identifier), ctx), ctx);
   if (dest === undefined) return false;
 
   const op = be.operatorToken.kind;
   if (op === SyntaxKind.EqualsToken) {
     if (!expr(dest, be.right, ctx)) return false;
-    ctx.floatVars[readIntern((be.left as ts.Identifier).text, ctx)] = isFloatExpression(be.right, ctx) ? 1 : 0;
+    ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = isFloatExpression(be.right, ctx) ? 1 : 0;
     return true;
   }
 
   const plain = compoundOpOf(op);
   if (plain !== undefined && plain !== BinOp.Mod &&
-      (ctx.floatVars[readIntern((be.left as ts.Identifier).text, ctx)] === 1 || isFloatExpression(be.right, ctx))) {
+      (ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BinOp.Add ? "add" : plain === BinOp.Sub ? "sub" : plain === BinOp.Mul ? "mul" : "div";
     if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, expr, lowerCall)) return false;
-    ctx.floatVars[readIntern((be.left as ts.Identifier).text, ctx)] = 1;
+    ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = 1;
     return true;
   }
   return plain !== undefined ? applyOp(dest, plain, be.right, ctx) : false;
@@ -952,7 +954,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       warnUnsupported(decl, "destructured variable declarations are not supported", ctx);
       continue;
     }
-    const name = (decl.name as ts.Identifier).text;
+    const name = identifierText(decl.name as ts.Identifier);
     if (!decl.initializer) {
       warnUnsupported(decl, `uninitialized variable \"${name}\" is not implemented`, ctx);
       continue;
@@ -1001,9 +1003,9 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
 
     const runtimeBasename = decl.initializer.kind === SyntaxKind.CallExpression &&
       (decl.initializer as ts.CallExpression).expression.kind === SyntaxKind.PropertyAccessExpression &&
-      ((decl.initializer as ts.CallExpression).expression as ts.PropertyAccessExpression).name.text === "basename" &&
+      identifierText(((decl.initializer as ts.CallExpression).expression as ts.PropertyAccessExpression).name) === "basename" &&
       ((decl.initializer as ts.CallExpression).expression as ts.PropertyAccessExpression).expression.kind === SyntaxKind.Identifier &&
-      (((decl.initializer as ts.CallExpression).expression as ts.PropertyAccessExpression).expression as ts.Identifier).text === "path" &&
+      identifierText(((decl.initializer as ts.CallExpression).expression as ts.PropertyAccessExpression).expression as ts.Identifier) === "path" &&
       (decl.initializer as ts.CallExpression).arguments.length === 1 &&
       bunArgIndex((decl.initializer as ts.CallExpression).arguments[0]) !== undefined;
     if (runtimeBasename || bunArgIndex(decl.initializer) !== undefined ||
@@ -1064,7 +1066,7 @@ export function step(expr: ts.Expression | AstTable, ctx: CompilerContext, index
         warnUnsupported(expr, "this increment/decrement form is not supported", ctx);
         return;
       }
-      const reg = readNameId(readIntern((ue.operand as ts.Identifier).text, ctx), ctx);
+      const reg = readNameId(readIntern(identifierText(ue.operand as ts.Identifier), ctx), ctx);
       if (reg === undefined) {
         warnUnsupported(expr, "increment/decrement target is not a registered variable", ctx);
         return;

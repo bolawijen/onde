@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { AstTable, nodeLength, operatorText } from "../parser/ast";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
@@ -72,7 +73,7 @@ export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Opera
   if (expr.kind === SyntaxKind.NumericLiteral)
     return { imm: Number((expr as ts.NumericLiteral).text) };
   if (expr.kind === SyntaxKind.Identifier) {
-    const reg = readNameId(readIntern((expr as ts.Identifier).text, ctx), ctx);
+    const reg = readNameId(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
     return reg !== undefined ? { reg } : undefined;
   }
   return undefined;
@@ -264,10 +265,10 @@ function isMissingObjectProperty(expr: ts.Expression, ctx: CompilerContext): boo
   if (expr.kind !== SyntaxKind.PropertyAccessExpression) return false;
   const access = expr as ts.PropertyAccessExpression;
   if (access.expression.kind !== SyntaxKind.Identifier) return false;
-  const name = (access.expression as ts.Identifier).text;
+  const name = identifierText(access.expression as ts.Identifier);
   const id = readIntern(name, ctx);
   return id !== -1 && ctx.objectLayouts[id] !== undefined &&
-    objectPropertyOffset(name, access.name.text, ctx) === -1;
+    objectPropertyOffset(name, identifierText(access.name), ctx) === -1;
 }
 
 // Materialize a condition as 0 or 1. Logical operators branch around the

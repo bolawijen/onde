@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext } from "./context";
 import { readIntern } from "../name";
 import { readNameId } from "../name";
@@ -20,7 +21,7 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
   if (expr.kind === SyntaxKind.NumericLiteral)
     return !Number.isSafeInteger(Number((expr as ts.NumericLiteral).text));
   if (expr.kind === SyntaxKind.Identifier) {
-    const id = readIntern((expr as ts.Identifier).text, ctx);
+    const id = readIntern(identifierText(expr as ts.Identifier), ctx);
     return id !== -1 && ctx.floatVars[id] === 1;
   }
   if (expr.kind === SyntaxKind.CallExpression) {
@@ -28,7 +29,7 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
     if (call.expression.kind !== SyntaxKind.PropertyAccessExpression) return false;
     const access = call.expression as ts.PropertyAccessExpression;
     return access.expression.kind === SyntaxKind.Identifier &&
-      (access.expression as ts.Identifier).text === "Math" && access.name.text === "max";
+      identifierText(access.expression as ts.Identifier) === "Math" && identifierText(access.name) === "max";
   }
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expr as ts.PrefixUnaryExpression;
@@ -61,10 +62,10 @@ export function floatValue(
     return true;
   }
   if (expr.kind === SyntaxKind.Identifier) {
-    const constant = (expr as ts.Identifier).text;
+    const constant = identifierText(expr as ts.Identifier);
     if (constant === "NaN") { movFloatImm(RAX, Number.NaN, ctx); return true; }
     if (constant === "Infinity") { movFloatImm(RAX, Number.POSITIVE_INFINITY, ctx); return true; }
-    const nameId = readIntern((expr as ts.Identifier).text, ctx);
+    const nameId = readIntern(identifierText(expr as ts.Identifier), ctx);
     const reg = readNameId(nameId, ctx);
     if (reg === undefined) return false;
     if (ctx.floatVars[nameId] === 1) movReg(RAX, reg, ctx);

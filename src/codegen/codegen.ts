@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { isModule } from "../plugin";
@@ -367,7 +368,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         }
       } else if (bindings) {
         for (const elem of bindings) {
-          const namedImport = elem.name.text
+          const namedImport = identifierText(elem.name)
           ctx.imports.push(readIntern(namedImport, ctx))
         }
       }

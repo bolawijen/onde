@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/typescript";
 import { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { readNameId } from "../name";
@@ -27,13 +28,13 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
   // console.log('[object access]', ctx, node)
 
   while (node.kind === SyntaxKind.PropertyAccessExpression) {
-    properties.unshift((node as ts.PropertyAccessExpression).name.text);
+    properties.unshift(identifierText((node as ts.PropertyAccessExpression).name));
     if (properties.length > MAX_ACCESS_DEPTH)
       throw new RangeError(`object property access exceeds maximum depth ${MAX_ACCESS_DEPTH}`);
     node = (node as ts.PropertyAccessExpression).expression;
   }
   if (node.kind !== SyntaxKind.Identifier || properties.length === 0) return undefined;
-  const root = (node as ts.Identifier).text;
+  const root = identifierText(node as ts.Identifier);
   let layout = objectLayoutForName(root, ctx);
   let base = readNameId(readIntern(root, ctx), ctx);
   if (layout < 0 || base === undefined) return undefined;
@@ -100,7 +101,7 @@ export function initializeObject(
     } else if (value.kind === SyntaxKind.ObjectLiteralExpression) {
       const children = objectAssignments(value as ts.ObjectLiteralExpression);
       if (!children) return false;
-      const childNames = children.map((property) => writeIntern((property.name as ts.Identifier).text, ctx));
+      const childNames = children.map((property) => writeIntern(identifierText(property.name as ts.Identifier), ctx));
       const childLayout = createObjectLayout(childNames, ctx);
       ctx.objectPropValueTypes[slot] = PROP_OBJECT;
       ctx.objectPropObjectIds[slot] = childLayout;
@@ -122,7 +123,7 @@ export function initializeObject(
 }
 
 export function allocateObject(name: string, properties: ts.PropertyAssignment[], ctx: CompilerContext): { base: number; layout: number } | undefined {
-  const propertyIds = properties.map((property) => writeIntern((property.name as ts.Identifier).text, ctx));
+  const propertyIds = properties.map((property) => writeIntern(identifierText(property.name as ts.Identifier), ctx));
   const layout = ctx.objectPropStarts.length;
   const base = allocObject(name, propertyIds, ctx);
   if (base === undefined) return undefined;
