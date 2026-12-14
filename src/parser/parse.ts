@@ -949,6 +949,9 @@ export function parse(source: Bytes): AstTable {
   const parseContinue = (parent: number): void => {
     const start = tokens.starts[token++];
     const statement = appendNode(ast, SyntaxKind.ContinueStatement, parent, start, tokenLength(tokens, tokenLengths, token - 1));
+    if (isIdentifierName(tokens.kinds[token]) && !hasLineBreak(source,
+      tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1), tokens.starts[token]))
+      throw new SyntaxError("continue labels are not supported at byte " + tokens.starts[token]);
     if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
       setNodeLength(ast, statement, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - start);
       token++;
