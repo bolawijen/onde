@@ -16,7 +16,8 @@ import {
 import { bindIteration, IterationValue, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import { switchStatement } from "./switch";
 import { notLowered, warnUnsupported } from "../diagnostic";
-import { AstTable, nodeLength } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
+import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 
