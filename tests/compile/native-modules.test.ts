@@ -92,7 +92,7 @@ test("native linker rejects exported constants with non-literal initializers", (
   ]);
 
   expect(ctx.warnings).toEqual([
-    'linked module "./values" has unsupported top-level state at byte 0',
+    'linked module "./values" has unsupported top-level state at byte 7',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
