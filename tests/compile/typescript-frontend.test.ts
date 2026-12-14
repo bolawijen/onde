@@ -66,8 +66,14 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
 test("TypeScript frontend keeps class declarations as top-level class nodes", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(
     "bytes.ts",
-    "export class Bytes { constructor() {} }",
+    "export class Bytes { buffer: Uint8Array; length = 0; constructor() {} push(value: number) {} }",
   ) as import("typescript").SourceFile);
   const classNode = source.firstChildren[0];
   expect(source.kinds[classNode]).toBe(SyntaxKind.ClassDeclaration);
+  const members: number[] = [];
+  for (let child = source.firstChildren[classNode]; child !== -1; child = source.nextSiblings[child])
+    members.push(source.kinds[child]);
+  expect(members).toContain(SyntaxKind.PropertyDeclaration);
+  expect(members).toContain(SyntaxKind.Constructor);
+  expect(members).toContain(SyntaxKind.MethodDeclaration);
 });
