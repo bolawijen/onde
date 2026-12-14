@@ -1,5 +1,6 @@
 // import { Bytes } from "../bytes";
-import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AstTable, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import type { AstTable } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
