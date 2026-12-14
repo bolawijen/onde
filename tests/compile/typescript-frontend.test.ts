@@ -53,6 +53,7 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
     'import { openSync } from "fs";\nconst out = Bun.argv[4];\nopenSync(out, "w");',
   ) as import("typescript").SourceFile);
 
+  console.log("IMPORT DEBUG", entry.nodeCount, Array.from(entry.kinds.slice(0, entry.nodeCount)), Array.from(entry.starts.slice(0, entry.nodeCount)), Array.from(entry.firstChildren.slice(0, entry.nodeCount)), Array.from(entry.nextSiblings.slice(0, entry.nodeCount)));
   generateModules(entry, [], ctx, "cli.ts");
 
   expect(ctx.imports.map((id) => readInternText(id, ctx))).toContain("openSync");
