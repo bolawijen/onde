@@ -180,6 +180,16 @@ test("native linker accepts exported constants with expression initializers", ()
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("native linker folds imported bitwise numeric constants without global registers", () => {
+  const ctx = link('import { MASK } from "./flags"; let result = MASK;', [
+    { specifier: "./flags", source: "const READ = 1; const WRITE = 2; export const MASK = READ | WRITE;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.vars).toHaveLength(1);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(3);
+});
+
 test("native linker lets a linked function read private module constants", () => {
   const ctx = link('import { readValue } from "./state"; let result = readValue();', [
     { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
