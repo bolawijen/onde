@@ -55,6 +55,8 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
 
   console.log("IMPORT DEBUG", entry.nodeCount, Array.from(entry.kinds.slice(0, entry.nodeCount)), Array.from(entry.starts.slice(0, entry.nodeCount)), Array.from(entry.firstChildren.slice(0, entry.nodeCount)), Array.from(entry.nextSiblings.slice(0, entry.nodeCount)));
   generateModules(entry, [], ctx, "cli.ts");
+  const outId = ctx.internStarts.findIndex((_start, id) => readInternText(id, ctx) === "out");
+  console.log("CODEGEN DEBUG", outId, ctx.runtimeStringVars[outId], ctx.vars.map((id) => readInternText(id, ctx)), ctx.imports.map((id) => readInternText(id, ctx)), ctx.warnings);
 
   expect(ctx.imports.map((id) => readInternText(id, ctx))).toContain("openSync");
   expect(ctx.warnings).toEqual([]);
