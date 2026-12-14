@@ -180,6 +180,20 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     let token = 0;
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
+      if (kind === SyntaxKind.ExportDeclaration) {
+        for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+          if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
+          for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
+            if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
+            const imported = source.firstChildren[specifier];
+            if (imported === -1) continue;
+            const alias = source.nextSiblings[imported];
+            const exported = alias === -1 ? imported : alias;
+            names.add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)));
+          }
+        }
+        continue;
+      }
       if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement) continue;
       while (token < tokens.kinds.length && tokens.starts[token] < source.starts[node]) token++;
       if (token === 0 || tokens.kinds[token - 1] !== SyntaxKind.ExportKeyword) continue;
