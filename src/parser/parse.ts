@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { addAstFlags, appendNode, attachChild, AstFlags, AstTable, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AstTable, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
@@ -1073,7 +1073,7 @@ export function parse(source: Bytes): AstTable {
         return;
       }
       parseStatement(parent);
-      if (ast.nodeCount > exportedNode) addAstFlags(ast, exportedNode, AstFlags.Exported);
+      if (ast.nodeCount > exportedNode) addAstFlags(ast, exportedNode, AST_FLAG_EXPORTED);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.ClassKeyword) {
@@ -1127,8 +1127,8 @@ export function parse(source: Bytes): AstTable {
       if (!isIdentifierName(tokens.kinds[token]))
         throw new SyntaxError(`expected variable name at byte ${tokens.starts[token]}`);
       const statement = appendNode(ast, SyntaxKind.VariableStatement, parent, statementStart, 0);
-      addAstFlags(ast, statement, declarationKind === SyntaxKind.ConstKeyword ? AstFlags.Const :
-        declarationKind === SyntaxKind.LetKeyword ? AstFlags.Let : AstFlags.Var);
+      addAstFlags(ast, statement, declarationKind === SyntaxKind.ConstKeyword ? AST_FLAG_CONST :
+        declarationKind === SyntaxKind.LetKeyword ? AST_FLAG_LET : AST_FLAG_VAR);
       const declaration = appendNode(ast, SyntaxKind.VariableDeclaration, statement, tokens.starts[token], 0);
       appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
       token++;
