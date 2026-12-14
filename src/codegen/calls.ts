@@ -177,7 +177,10 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   const args = writeArgList(count, ctx);
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeNativeArg(args, argIndex, table, arg, ctx)) return false;
+    if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
+      ctx.warnings.push(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
+      return false;
+    }
     argIndex++;
   }
 
