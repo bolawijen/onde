@@ -1,6 +1,7 @@
 import path from "path";
 import { parseCompilerSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
-import { openSync, closeSync, chmodSync, writeSync } from "fs";
+import { openSync, closeSync, chmodSync, writeSync, existsSync } from "fs";
+import type { AstTable } from "./parser/ast";
 import "./plugins/index";
 import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
@@ -29,7 +30,20 @@ try {
   if (selfhost) context.deferPluginErrors = true;
   const useNative = usesNativeParser(Bun.argv);
   const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
-  codegen.generate(parsed, context);
+  if (selfhost && useNative) {
+    const entryId = path.resolve(sourcePath);
+    const graph = await codegen.loadModuleGraph(
+      entryId,
+      parsed as AstTable,
+      codegen.moduleImports,
+      (importerId, specifier) => codegen.resolveModulePath(importerId, specifier, existsSync),
+      async (sourceId) => await Bun.file(sourceId).text(),
+      (sourceId, source) => parseCompilerSource(path.basename(sourceId), source, true) as AstTable,
+    );
+    codegen.generateModules(parsed as AstTable, graph.modules, context, entryId, graph.imports);
+  } else {
+    codegen.generate(parsed, context);
+  }
   if (selfhost) assertNoUnsupported(context);
 } catch (error) {
   if (process.env.NODE_ENV !== "test")
