@@ -16,10 +16,11 @@ import type { Operand } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
-  allocArray, allocBlob, allocTypedArray, allocTypedArrayByName, blobCall, dataAddr, stringAddr,
+  allocArray, allocBlob, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
   objectPropertySlot, PROP_OBJECT,
 } from "./tables";
+import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { funcIndex } from "./functions";
 import { readNameId, writeNameId } from "../name";
 import { warnUnsupported } from "../diagnostic";
