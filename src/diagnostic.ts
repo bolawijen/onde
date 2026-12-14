@@ -128,82 +128,101 @@ export function locate(src: Bytes, byte: number): { line: number; column: number
   return { line: line + 1, column: [...prefix].length + 1 };
 }
 
+function paintText(color: boolean, code: string, text: string): string {
+  return color ? `\\x1b[${code}m${text}\\x1b[0m` : text;
+}
+
+function severityText(color: boolean, severity: string, text: string): string {
+  return paintText(color, severity === "error" ? "1;31" : "1;33", text);
+}
+
+function blueText(color: boolean, text: string): string {
+  return paintText(color, "1;34", text);
+}
+
+function boldText(color: boolean, text: string): string {
+  return paintText(color, "1", text);
+}
+
+function dimText(color: boolean, text: string): string {
+  return paintText(color, "2", text);
+}
+
+function clipDiagnosticText(text: string, shift: number, maxWidth: number): string {
+  if (shift === 0 && text.length <= maxWidth) return text;
+  if (text.length <= shift) return "";
+  const cut = text.slice(shift, shift + maxWidth);
+  return (shift > 0 ? "…" : "") + cut + (shift + maxWidth < text.length ? "…" : "");
+}
+
+function appendDiagnosticSourceLine(lines: string[], src: Bytes, state: any, index: number): void {
+  const lineState: any = {};
+  lineState.bounds = lineBounds(src, state.starts, index);
+  lineState.text = expandTabs(decodeDiagnosticSlice(src, lineState.bounds.s, lineState.bounds.e));
+  lineState.number = String(index + 1).padStart(state.gutterWidth);
+  lines.push(`${blueText(state.color, lineState.number + " |")} ${clipDiagnosticText(lineState.text, state.shift, state.maxWidth)}`);
+}
+
+function appendDiagnosticUnderline(lines: string[], state: any): void {
+  const mark: any = {};
+  mark.more = state.endLine > state.startLine
+    ? ` (+${state.endLine - state.startLine} more line${state.endLine - state.startLine > 1 ? "s" : ""})`
+    : "";
+  mark.label = (state.label ?? "") + mark.more;
+  mark.underline = "^".repeat(Math.min(state.caretWidth, state.maxWidth));
+  mark.indent = " ".repeat(Math.max(0, state.caretCol - state.shift) + state.ellipsisOffset);
+  lines.push(`${state.pad} ${blueText(state.color, "|")} ${mark.indent}${severityText(state.color, state.severity, mark.underline)}${mark.label ? " " + severityText(state.color, state.severity, mark.label) : ""}`);
+}
+
+function appendDiagnosticNotes(lines: string[], notes: string[] | undefined, state: any): void {
+  for (const note of notes ?? [])
+    lines.push(`${state.pad} ${blueText(state.color, "=")} ${boldText(state.color, "note")}:${" "}${dimText(state.color, note)}`);
+}
+
 export function formatDiagnostic(
   src: Bytes,
   span: { start: number; length: number },
   opts: DiagnosticOptions,
 ): string {
-  const color = opts.color ?? defaultColor();
-  const sev = opts.severity ?? "error";
-  const paint = (code: string, s: string) => (color ? `\x1b[${code}m${s}\x1b[0m` : s);
-  const sevPaint = (s: string) => paint(sev === "error" ? "1;31" : "1;33", s);
-  const blue = (s: string) => paint("1;34", s);
-  const bold = (s: string) => paint("1", s);
-  const dim = (s: string) => paint("2", s);
-
-  const starts = lineStarts(src);
-  const startByte = clamp(span.start, 0, src.length);
-  const endByte = clamp(startByte + Math.max(span.length, 1), startByte, src.length);
-  const startLine = lineOf(starts, startByte);
-  const endLine = lineOf(starts, Math.max(startByte, endByte - 1));
-  const ctx = opts.context ?? 1;
-  const maxWidth = opts.maxWidth ?? 120;
-
-  // Highlighted line geometry (display columns, tabs expanded).
-  const hl = lineBounds(src, starts, startLine);
-  const prefix = decodeDiagnosticSlice(src, hl.s, startByte);
-  const caretCol = expandTabs(prefix).length;
-  const inLineEnd = Math.min(endByte, hl.e);
-  const spanText = decodeDiagnosticSlice(src, startByte, Math.max(startByte, inLineEnd));
-  const caretWidth = Math.max(1, expandTabs(spanText).length);
-
-  // Clip very long lines around the caret so minified code stays readable.
-  let shift = 0;
-  const widest = expandTabs(decodeDiagnosticSlice(src, hl.s, hl.e)).length;
-  if (widest > maxWidth) {
-    shift = clamp(caretCol - 40, 0, widest - maxWidth);
-  }
-  const clip = (text: string): string => {
-    if (shift === 0 && text.length <= maxWidth) return text;
-    if (text.length <= shift) return "";
-    const cut = text.slice(shift, shift + maxWidth);
-    return (shift > 0 ? "…" : "") + cut + (shift + maxWidth < text.length ? "…" : "");
-  };
-  const ellipsisOffset = shift > 0 ? 1 : 0;
-
-  const first = Math.max(0, startLine - ctx);
-  const last = Math.min(starts.length - 1, startLine + ctx);
-  const gutterWidth = String(last + 1).length;
-  const pad = " ".repeat(gutterWidth);
+  const state: any = {};
+  state.color = opts.color ?? defaultColor();
+  state.severity = opts.severity ?? "error";
+  state.starts = lineStarts(src);
+  state.startByte = clamp(span.start, 0, src.length);
+  state.endByte = clamp(state.startByte + Math.max(span.length, 1), state.startByte, src.length);
+  state.startLine = lineOf(state.starts, state.startByte);
+  state.endLine = lineOf(state.starts, Math.max(state.startByte, state.endByte - 1));
+  state.context = opts.context ?? 1;
+  state.maxWidth = opts.maxWidth ?? 120;
+  state.hl = lineBounds(src, state.starts, state.startLine);
+  state.prefix = decodeDiagnosticSlice(src, state.hl.s, state.startByte);
+  state.caretCol = expandTabs(state.prefix).length;
+  state.spanText = decodeDiagnosticSlice(src, state.startByte, Math.max(state.startByte, Math.min(state.endByte, state.hl.e)));
+  state.caretWidth = Math.max(1, expandTabs(state.spanText).length);
+  state.shift = 0;
+  state.widest = expandTabs(decodeDiagnosticSlice(src, state.hl.s, state.hl.e)).length;
+  if (state.widest > state.maxWidth)
+    state.shift = clamp(state.caretCol - 40, 0, state.widest - state.maxWidth);
+  state.ellipsisOffset = state.shift > 0 ? 1 : 0;
+  state.first = Math.max(0, state.startLine - state.context);
+  state.last = Math.min(state.starts.length - 1, state.startLine + state.context);
+  state.gutterWidth = String(state.last + 1).length;
+  state.pad = " ".repeat(state.gutterWidth);
+  state.where = opts.file ? `${opts.file}:` : "";
+  state.location = locate(src, state.startByte);
+  state.label = opts.label ?? "";
 
   const lines: string[] = [];
-  const where = opts.file ? `${opts.file}:` : "";
-  const { line, column } = locate(src, startByte);
-
-  lines.push(`${sevPaint(sev)}${bold(": " + opts.message)}`);
-  lines.push(`${pad}${blue("-->")} ${where}${line}:${column}`);
-  lines.push(`${pad} ${blue("|")}`);
-
-  for (let i = first; i <= last; i++) {
-    const b = lineBounds(src, starts, i);
-    const text = expandTabs(decodeDiagnosticSlice(src, b.s, b.e));
-    const num = String(i + 1).padStart(gutterWidth);
-    lines.push(`${blue(num + " |")} ${clip(text)}`);
-
-    if (i === startLine) {
-      const more = endLine > startLine ? ` (+${endLine - startLine} more line${endLine - startLine > 1 ? "s" : ""})` : "";
-      const label = (opts.label ?? "") + more;
-      const underline = "^".repeat(Math.min(caretWidth, maxWidth));
-      const indent = " ".repeat(Math.max(0, caretCol - shift) + ellipsisOffset);
-      lines.push(`${pad} ${blue("|")} ${indent}${sevPaint(underline)}${label ? " " + sevPaint(label) : ""}`);
-    }
+  lines.push(`${severityText(state.color, state.severity, state.severity)}${boldText(state.color, ": " + opts.message)}`);
+  lines.push(`${state.pad}${blueText(state.color, "-->")} ${state.where}${state.location.line}:${state.location.column}`);
+  lines.push(`${state.pad} ${blueText(state.color, "|")}`);
+  for (let i = state.first; i <= state.last; i++) {
+    appendDiagnosticSourceLine(lines, src, state, i);
+    if (i === state.startLine) appendDiagnosticUnderline(lines, state);
   }
-
-  lines.push(`${pad} ${blue("|")}`);
-  for (const note of opts.notes ?? []) {
-    lines.push(`${pad} ${blue("=")} ${bold("note")}: ${dim(note)}`);
-  }
-  return lines.join("\n");
+  lines.push(`${state.pad} ${blueText(state.color, "|")}`);
+  appendDiagnosticNotes(lines, opts.notes, state);
+  return lines.join("\\n");
 }
 
 // ---------------------------------------------------------------------------
