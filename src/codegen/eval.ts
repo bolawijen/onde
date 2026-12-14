@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
-import { identifierText } from "../parser/typescript";
+import { identifierText } from "../parser/identifier";
 import { CompilerContext, namespaceConstant, namespaceFunction } from "./context";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import { writeU32 } from "./args";
