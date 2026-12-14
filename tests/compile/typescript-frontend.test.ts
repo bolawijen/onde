@@ -25,7 +25,7 @@ test("TypeScript frontend tables preserve imports and link exported functions", 
     "export function double(value: number) { return value * 2; }",
   ) as import("typescript").SourceFile);
 
-  expect(moduleImports(entry)).toEqual(["./math"]);
+  console.log("TS TABLE DEBUG", entry.nodeCount, Array.from(entry.kinds.slice(0, entry.nodeCount)), Array.from(entry.firstChildren.slice(0, entry.nodeCount)), Array.from(entry.nextSiblings.slice(0, entry.nodeCount)));\n  expect(moduleImports(entry)).toEqual(["./math"]);
   const ctx = generateModules(entry, [{ specifier: "./math", ast: dependency }], createContext());
   expect(ctx.warnings).toEqual([]);
   expect(ctx.callFuncs).toEqual([1]);
