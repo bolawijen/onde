@@ -168,6 +168,14 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           return ctx;
         }
         stateNames.add(stateName);
+      } else if (kind === SyntaxKind.ClassDeclaration) {
+        const name = dependency.ast.firstChildren[node];
+        const className = name === -1 ? "" :
+          readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
+        if (className !== "Bytes") {
+          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
+          return ctx;
+        }
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
           kind !== SyntaxKind.ExportDeclaration && kind !== SyntaxKind.InterfaceDeclaration &&
           kind !== SyntaxKind.TypeAliasDeclaration) {
@@ -197,7 +205,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         }
         continue;
       }
-      if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement) continue;
+      if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
       while (token < tokens.kinds.length && tokens.starts[token] < source.starts[node]) token++;
       if (token === 0 || tokens.kinds[token - 1] !== SyntaxKind.ExportKeyword) continue;
       const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
@@ -376,7 +384,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   const visitTopLevel = (source: AstTable, importsOnly: boolean): void => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
-      if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration) continue;
+      if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ClassDeclaration) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       visit(node, source, ctx);
     }
@@ -412,8 +420,10 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   for (const dependency of dependencies) visitTopLevel(dependency.ast, true);
 
   for (const id of ctx.localImportNames) {
+    const name = readInternText(id, ctx);
+    if (name === "Bytes") continue;
     if (!ctx.funcNames.includes(id) && readNameId(id, ctx) === undefined) {
-      ctx.warnings.push(`native linked import "${readInternText(id, ctx)}" is not a linked function or constant`);
+      ctx.warnings.push(`native linked import "${name}" is not a linked function or constant`);
     }
   }
   functionBlobs(0, entry, (index, source, state) => visit(index, source, state), ctx);
