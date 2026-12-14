@@ -91,10 +91,10 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
         operatorText(table, index) === "!") {
       const condition = resolveCondition(table, ctx, evalExpr, table.firstChildren[index]);
       if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
-      // Calls and other value-producing expressions can be tested directly
-      // for truthiness when their operand cannot be reduced to a comparison.
-      if (!evalExpr(R_R10, table, ctx, index)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) };
+      // If the operand is a value expression rather than a comparison,
+      // evaluate it and invert its truthiness test (do not evaluate `!` itself).
+      if (!evalExpr(R_R10, table, ctx, table.firstChildren[index])) return undefined;
+      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CmpOp.Ne) ^ 1 };
     }
     if (kind === SyntaxKind.BinaryExpression) {
       const left = table.firstChildren[index];
