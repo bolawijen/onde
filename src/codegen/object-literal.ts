@@ -77,7 +77,7 @@ type NativeEval = (dest: number, table: AstTable, index: number, ctx: CompilerCo
 // register receives the runtime object pointer; layouts remain compile-time
 // metadata only.
 export function materializeObjectLiteral(
-  dest: number, table: AstTable, index: number, ctx: CompilerContext, evalValue: NativeEval,
+  dest: number, table: AstTable, index: number, ctx: CompilerContext, evalValue: NativeEval, layoutOverride = -1,
 ): number | undefined {
   if (table.kinds[index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
 
