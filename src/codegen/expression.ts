@@ -3,7 +3,7 @@ import type { CompilerContext } from "./context";
 import { registerObjectLiteral } from "./object-literal";
 import { expr, assignment } from "./eval";
 import { nativeCall, nativeUserCall } from "./calls";
-import { AstTable } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import type * as ts from "typescript";
 
 const EXPRESSION_R_RAX = 0;
