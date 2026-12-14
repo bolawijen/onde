@@ -211,13 +211,37 @@ export function parse(source: Bytes): AstTable {
     const isNew = tokens.kinds[token] === SyntaxKind.NewKeyword;
     const isPrefix = tokens.kinds[token] === SyntaxKind.ExclamationToken || tokens.kinds[token] === SyntaxKind.PlusToken ||
       tokens.kinds[token] === SyntaxKind.MinusToken;
-    if (isAwait || isTypeOf || isNew || isPrefix) {
+    if (isNew) {
+      const start = tokens.starts[token++];
+      const callee = parseAtom();
+      let target = callee;
+      if (tokens.kinds[token] === SyntaxKind.OpenParenToken) {
+        const call = appendNode(ast, SyntaxKind.CallExpression, -1, ast.starts[callee], 0);
+        attachChild(ast, call, callee);
+        token++;
+        while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
+          attachChild(ast, call, parseBinary(1));
+          if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
+          else break;
+        }
+        if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
+          throw new SyntaxError(`expected ')' at byte ${tokens.starts[token]}`);
+        const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
+        setNodeLength(ast, call, end - ast.starts[call]);
+        target = call;
+      }
+      const end = ast.starts[target] + nodeLength(ast, target);
+      const expression = appendNode(ast, SyntaxKind.NewExpression, -1, start, end - start);
+      attachChild(ast, expression, target);
+      return expression;
+    }
+    if (isAwait || isTypeOf || isPrefix) {
       const start = tokens.starts[token++];
       const operand = parseAtom();
       const end = ast.starts[operand] + nodeLength(ast, operand);
       const unary = appendNode(ast,
         isAwait ? SyntaxKind.AwaitExpression : isTypeOf ? SyntaxKind.TypeOfExpression :
-          isNew ? SyntaxKind.NewExpression : SyntaxKind.PrefixUnaryExpression,
+          SyntaxKind.PrefixUnaryExpression,
         -1, start, end - start);
       attachChild(ast, unary, operand);
       return unary;
