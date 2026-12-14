@@ -885,6 +885,14 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
         astArgvIndex(table, table.firstChildren[initializer]) !== undefined)
       ctx.runtimeStringVars[nameId] = 1;
     expr(reg, table, ctx, initializer);
+    if (kind === SyntaxKind.CallExpression) {
+      const callee = table.firstChildren[initializer];
+      if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier) {
+        const fi = funcIndex(astText(table, callee), ctx);
+        const layout = fi < 0 ? -1 : (ctx.funcReturnLayouts[fi] ?? -1);
+        if (layout >= 0) ctx.objectLayouts[nameId] = layout;
+      }
+    }
     return;
   }
   for (const decl of list.declarations) {
