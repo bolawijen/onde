@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { CompilerContext } from "./context";
+import type { CompilerContext } from "./context";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
 import { expr } from "./eval";
 
