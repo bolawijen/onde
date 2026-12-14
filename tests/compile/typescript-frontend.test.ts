@@ -18,6 +18,17 @@ test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("TypeScript frontend ignores explicitly external bootstrap imports", () => {
+  const entry = typeScriptAstTable(parseTypeScriptSource(
+    "entry.ts",
+    'import { parseTypeScriptSource } from "./parser/typescript";\nlet result = 1;',
+  ) as import("typescript").SourceFile);
+  const ctx = generateModules(entry, [], createContext(), "entry.ts", [], ["./parser/typescript"]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("TypeScript frontend tables preserve imports and link exported functions", () => {
   const entry = typeScriptAstTable(parseTypeScriptSource(
     "entry.ts",
