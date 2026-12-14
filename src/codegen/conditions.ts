@@ -11,9 +11,9 @@ import { CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from
 import { stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset } from "./tables";
 import { expr as lowerExpression } from "./eval";
 
-const R_R10 = 10;
-const R_R11 = 11;
-const R_RAX = 0;
+const CONDITION_R10 = 10;
+const CONDITION_R11 = 11;
+const CONDITION_RAX = 0;
 
 function nativeNodeEnv(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
@@ -46,17 +46,17 @@ function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContex
   );
   const scan = ctx.instructs.length;
   ctx.instructs.push(0x4d, 0x8b, 0x1a); // mov r11, [r10]
-  cmp({ reg: R_R11 }, { imm: 0 }, ctx);
+  cmp({ reg: CONDITION_R11 }, { imm: 0 }, ctx);
   const noMoreEntries = jccFalse(cmpJccFalse(CMP_NE), ctx);
-  movReg(9, R_R11, ctx);
+  movReg(9, CONDITION_R11, ctx);
 
   const mismatch: number[] = [];
   for (let i = 0; i <= expected.length; i++) {
-    loadByte(R_R11, 9, i, ctx);
-    cmp({ reg: R_R11 }, { imm: i === expected.length ? 0 : expected.charCodeAt(i) }, ctx);
+    loadByte(CONDITION_R11, 9, i, ctx);
+    cmp({ reg: CONDITION_R11 }, { imm: i === expected.length ? 0 : expected.charCodeAt(i) }, ctx);
     mismatch.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   }
-  movImm(R_RAX, 1, ctx);
+  movImm(CONDITION_RAX, 1, ctx);
   const found = jmp(ctx);
   const nextEntry = ctx.instructs.length;
   for (const jump of mismatch) patchJump(jump, nextEntry, ctx);
@@ -65,7 +65,7 @@ function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContex
 
   const notFound = ctx.instructs.length;
   patchJump(noMoreEntries, notFound, ctx);
-  movImm(R_RAX, 0, ctx);
+  movImm(CONDITION_RAX, 0, ctx);
   patchJump(found, ctx.instructs.length, ctx);
   return true;
 }
@@ -140,28 +140,28 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
       // If the operand is a value expression rather than a comparison,
       // evaluate it and invert its truthiness test (do not evaluate `!` itself).
-      if (!lowerExpression(R_R10, table, ctx, table.firstChildren[index])) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) ^ 1 };
+      if (!lowerExpression(CONDITION_R10, table, ctx, table.firstChildren[index])) return undefined;
+      return { left: { reg: CONDITION_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) ^ 1 };
     }
     if (kind === SyntaxKind.BinaryExpression) {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
       const operator = operatorText(table, index);
       if (operator === "&&" || operator === "||") {
-        if (!astBooleanValue(R_R10, table, index, ctx)) return undefined;
-        return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+        if (!astBooleanValue(CONDITION_R10, table, index, ctx)) return undefined;
+        return { left: { reg: CONDITION_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
       }
       const comparison = operator === "==" || operator === "===" ? CMP_EQ :
         operator === "!=" || operator === "!==" ? CMP_NE : undefined;
       if (comparison !== undefined &&
           (nativeNodeEnv(table, left) && emitNodeEnvEquals(table, right, ctx) ||
            nativeNodeEnv(table, right) && emitNodeEnvEquals(table, left, ctx)))
-        return { left: { reg: R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
+        return { left: { reg: CONDITION_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
     }
     // console.debug({kind:syntaxKindName(kind)})
     if (kind !== SyntaxKind.BinaryExpression) {
-      if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+      if (!lowerExpression(CONDITION_R10, table, ctx, index)) return undefined;
+      return { left: { reg: CONDITION_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
     const leftId = table.firstChildren[index];
     const rightId = table.nextSiblings[leftId];
@@ -169,8 +169,8 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const op = ({ "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
       "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE } as Record<string, CmpOp>)[operator];
     if (op === undefined) {
-      if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+      if (!lowerExpression(CONDITION_R10, table, ctx, index)) return undefined;
+      return { left: { reg: CONDITION_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
 
     const indexedOperand = (operand: number, scratch: number): Operand | undefined => {
@@ -203,9 +203,9 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
         return undefined;
       return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
     };
-    let left = indexedOperand(leftId, R_R10);
-    let right = indexedOperand(rightId, R_R11);
-    // console.debug({operator,op,left,R_R10,right,R_R11,
+    let left = indexedOperand(leftId, CONDITION_R10);
+    let right = indexedOperand(rightId, CONDITION_R11);
+    // console.debug({operator,op,left,CONDITION_R10,right,CONDITION_R11,
     //   kindleft:syntaxKindName(table.kinds[leftId]), kind_rgt:syntaxKindName(table.kinds[rightId])});
     if (!left || !right) return undefined;
     if ("imm" in left && "reg" in right) {
@@ -220,14 +220,14 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const logical = expr as ts.BinaryExpression;
     if (logical.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken ||
         logical.operatorToken.kind === SyntaxKind.BarBarToken) {
-      if (!booleanValue(R_R10, expr, ctx)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+      if (!booleanValue(CONDITION_R10, expr, ctx)) return undefined;
+      return { left: { reg: CONDITION_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
   }
 
   if (expr.kind !== SyntaxKind.BinaryExpression) {
-    if (!lowerExpression(R_R10, expr, ctx)) return undefined;
-    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+    if (!lowerExpression(CONDITION_R10, expr, ctx)) return undefined;
+    return { left: { reg: CONDITION_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   const be = expr as ts.BinaryExpression;
 
@@ -241,8 +241,8 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     // An absent object property reads as undefined. Against a number every
     // comparison is false except loose/strict inequality; materialize that
     // boolean so the branch can be lowered without a misleading warning.
-    movImm(R_R10, op === CMP_NE ? 1 : 0, ctx);
-    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+    movImm(CONDITION_R10, op === CMP_NE ? 1 : 0, ctx);
+    return { left: { reg: CONDITION_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
 
   let left = resolveOperand(be.left, ctx);
@@ -250,8 +250,8 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
 
   // A `buf[i]` / `"abc"[i]` read has no register of its own; fold a constant-index
   // element read into a scratch register so it can still take part in a compare.
-  if (!left && materializeComparisonSide(be.left, R_R10, ctx, expr)) left = { reg: R_R10 };
-  if (!right && materializeComparisonSide(be.right, R_R11, ctx, expr)) right = { reg: R_R11 };
+  if (!left && materializeComparisonSide(be.left, CONDITION_R10, ctx, expr)) left = { reg: CONDITION_R10 };
+  if (!right && materializeComparisonSide(be.right, CONDITION_R11, ctx, expr)) right = { reg: CONDITION_R11 };
   if (!left || !right) return undefined;
 
   // `cmp` needs the register on the left; swapping operands flips the operator.
