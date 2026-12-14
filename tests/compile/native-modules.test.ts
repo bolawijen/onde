@@ -274,6 +274,30 @@ test("native linker resolves function calls through a local namespace import", (
 });
 
 
+test("native linker rejects a namespace read of a non-exported member", () => {
+  const ctx = link(
+    'import * as math from "./math"; let result = math.SECRET;',
+    [{ specifier: "./math", source: "export const VALUE = 42;" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./math" does not export namespace member "SECRET"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("native linker rejects a namespace call of a non-exported member", () => {
+  const ctx = link(
+    'import * as math from "./math"; let result = math.SECRET();',
+    [{ specifier: "./math", source: "export function VALUE() { return 42; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./math" does not export namespace member "SECRET"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("native linker resolves exported constants through a local namespace import", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math.VALUE;',
