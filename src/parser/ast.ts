@@ -85,6 +85,27 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   return id;
 }
 
+function classDeclarationEnd(table: AstTable, start: number): number {
+  let depth = 0;
+  let quote = 0;
+  let opened = false;
+  for (let at = start; at < table.source.length; at++) {
+    if (quote !== 0) {
+      if (table.source.getUint8(at) === 0x5c) at++;
+      else if (table.source.getUint8(at) === quote) quote = 0;
+      continue;
+    }
+    if (table.source.getUint8(at) === 0x22 || table.source.getUint8(at) === 0x27 ||
+        table.source.getUint8(at) === 0x60) {
+      quote = table.source.getUint8(at);
+      continue;
+    }
+    if (table.source.getUint8(at) === 0x7b) { depth++; opened = true; }
+    else if (table.source.getUint8(at) === 0x7d && opened && --depth === 0) return at + 1;
+  }
+  return table.source.length;
+}
+
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
   if (table.building) return table.ends[node];
@@ -99,22 +120,7 @@ export function nodeEnd(table: AstTable, node: number): number {
       (kind >= SyntaxKind.CaseKeyword && kind <= SyntaxKind.OfKeyword))
     return start + lexicalLength(table.source, start, kind);
 
-  if (kind === SyntaxKind.ClassDeclaration) {
-    let depth = 0, quote = 0;
-    let opened = false;
-    for (let at = start; at < table.source.length; at++) {
-      const byte = table.source.getUint8(at);
-      if (quote !== 0) {
-        if (byte === 0x5c) at++;
-        else if (byte === quote) quote = 0;
-        continue;
-      }
-      if (byte === 0x22 || byte === 0x27 || byte === 0x60) { quote = byte; continue; }
-      if (byte === 0x7b) { depth++; opened = true; }
-      else if (byte === 0x7d && opened && --depth === 0) return at + 1;
-    }
-    return table.source.length;
-  }
+  if (kind === SyntaxKind.ClassDeclaration) return classDeclarationEnd(table, start);
 
   if (kind === SyntaxKind.TypeAliasDeclaration) {
     let angle = 0, square = 0, brace = 0, paren = 0;
