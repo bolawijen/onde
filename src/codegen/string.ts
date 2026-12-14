@@ -9,8 +9,8 @@ import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteInd
 import { CmpOp } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
 
-const STRING_R10 = 10;
-const STRING_R11 = 11;
+const R10 = 10;
+const R11 = 11;
 
 // Concatenate compile-time strings without allocating a runtime stack buffer.
 export function concat(args: number, ctx: CompilerContext): number {
@@ -34,10 +34,10 @@ export function stringChar(dest: number, value: string, indexExpr: ts.Expression
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
   const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined || dest === STRING_R10 || dest === STRING_R11) return false;
-  stringAddr(STRING_R11, value, ctx);
-  movReg(STRING_R10, ireg, ctx);
-  loadByteIndexed(dest, STRING_R11, STRING_R10, ctx);
+  if (ireg === undefined || dest === R10 || dest === R11) return false;
+  stringAddr(R11, value, ctx);
+  movReg(R10, ireg, ctx);
+  loadByteIndexed(dest, R11, R10, ctx);
   return true;
 }
 
@@ -51,10 +51,10 @@ export function char(dest: number, value: string, indexExpr: ts.Expression, ctx:
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
   const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined || dest === STRING_R10 || dest === STRING_R11) return false;
-  stringAddr(STRING_R11, value, ctx);
-  movReg(STRING_R10, ireg, ctx);
-  loadByteIndexed(dest, STRING_R11, STRING_R10, ctx);
+  if (ireg === undefined || dest === R10 || dest === R11) return false;
+  stringAddr(R11, value, ctx);
+  movReg(R10, ireg, ctx);
+  loadByteIndexed(dest, R11, R10, ctx);
   return true;
 }
 
@@ -96,24 +96,24 @@ export function cStringIncludes(dest: number, base: number, needle: string, ctx:
 
   cmp({ reg: base }, { imm: 0 }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movImm(STRING_R10, 0, ctx);
+  movImm(R10, 0, ctx);
   const scan = ctx.instructs.length;
-  loadByteIndexed(STRING_R11, base, STRING_R10, ctx);
-  cmp({ reg: STRING_R11 }, { imm: 0 }, ctx);
+  loadByteIndexed(R11, base, R10, ctx);
+  cmp({ reg: R11 }, { imm: 0 }, ctx);
   const endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movReg(STRING_R11, STRING_R10, ctx);
+  movReg(R11, R10, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < needleLength; i++) {
-    cmpByteIndexedImm(base, STRING_R11, ctx.internPool.getUint8(needleStart + i), ctx);
+    cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(needleStart + i), ctx);
     mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
-    addImm(STRING_R11, 1, ctx);
+    addImm(R11, 1, ctx);
   }
   movImm(dest, 1, ctx);
   const found = jmp(ctx);
 
   const nextCandidate = ctx.instructs.length;
   for (const mismatch of mismatches) patchJump(mismatch, nextCandidate, ctx);
-  addImm(STRING_R10, 1, ctx);
+  addImm(R10, 1, ctx);
   const scanBack = jmp(ctx);
   patchJump(scanBack, scan, ctx);
 
@@ -141,25 +141,25 @@ export function cStringEndsWith(dest: number, base: number, suffix: string, ctx:
 
   cmp({ reg: base }, { imm: 0 }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movImm(STRING_R10, 0, ctx);
+  movImm(R10, 0, ctx);
   const scan = ctx.instructs.length;
-  loadByteIndexed(STRING_R11, base, STRING_R10, ctx);
-  cmp({ reg: STRING_R11 }, { imm: 0 }, ctx);
+  loadByteIndexed(R11, base, R10, ctx);
+  cmp({ reg: R11 }, { imm: 0 }, ctx);
   const scanDone = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  addImm(STRING_R10, 1, ctx);
+  addImm(R10, 1, ctx);
   const scanBack = jmp(ctx);
   patchJump(scanBack, scan, ctx);
   patchJump(scanDone, ctx.instructs.length, ctx);
 
-  cmp({ reg: STRING_R10 }, { imm: suffixLength }, ctx);
+  cmp({ reg: R10 }, { imm: suffixLength }, ctx);
   const tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
-  addImm(STRING_R10, -suffixLength, ctx);
+  addImm(R10, -suffixLength, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < suffixLength; i++) {
-    loadByteIndexed(STRING_R11, base, STRING_R10, ctx);
-    cmp({ reg: STRING_R11 }, { imm: ctx.internPool.getUint8(suffixStart + i) }, ctx);
+    loadByteIndexed(R11, base, R10, ctx);
+    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(suffixStart + i) }, ctx);
     mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
-    addImm(STRING_R10, 1, ctx);
+    addImm(R10, 1, ctx);
   }
 
   movImm(dest, 1, ctx);
