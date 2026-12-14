@@ -206,43 +206,51 @@ export function blobType(id: number, ctx: CompilerContext): number { return ctx.
 
 // `new Blob([...strings][, { type }])` -> intern the bytes; bind the pointer to
 // `name`. Parts must fold to compile-time strings.
-export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
-  const callee = newExpr.expression;
-  if (callee.kind !== SyntaxKind.Identifier || identifierText(callee as ts.Identifier) !== "Blob") return false;
-
-  const args = newExpr.arguments;
-  let data = "";
-  const parts = args?.[0];
-  if (parts) {
-    if (parts.kind !== SyntaxKind.ArrayLiteralExpression) return false;
-    for (const el of (parts as ts.ArrayLiteralExpression).elements) {
-      const s = evalString(el, ctx);
-      if (s === null) return false;
-      data += s;
+function blobParts(newExpr: ts.NewExpression, ctx: CompilerContext): string | null {
+  const state: any = { callee: newExpr.expression, args: newExpr.arguments, data: "" };
+  if (state.callee.kind !== SyntaxKind.Identifier ||
+      identifierText(state.callee as ts.Identifier) !== "Blob") return null;
+  state.parts = state.args?.[0];
+  if (state.parts) {
+    if (state.parts.kind !== SyntaxKind.ArrayLiteralExpression) return null;
+    for (const el of (state.parts as ts.ArrayLiteralExpression).elements) {
+      state.value = evalString(el, ctx);
+      if (state.value === null) return null;
+      state.data += state.value;
     }
   }
+  return state.data;
+}
 
-  let type = -1;
-  const opts = args?.[1];
-  if (opts && opts.kind === SyntaxKind.ObjectLiteralExpression) {
-    for (const prop of (opts as ts.ObjectLiteralExpression).properties) {
-      if (prop.kind !== SyntaxKind.PropertyAssignment) continue;
-      const propertyName = prop.name.kind === SyntaxKind.Identifier
-        ? identifierText(prop.name as ts.Identifier)
-        : prop.name.kind === SyntaxKind.StringLiteral ? (prop.name as ts.StringLiteral).text : undefined;
-      if (propertyName !== "type") continue;
-      const s = evalString((prop as ts.PropertyAssignment).initializer, ctx);
-      if (s !== null) type = internBytes(s, ctx);
+function blobMimeType(newExpr: ts.NewExpression, ctx: CompilerContext): number {
+  const state: any = { args: newExpr.arguments, type: -1 };
+  state.opts = state.args?.[1];
+  if (state.opts && state.opts.kind === SyntaxKind.ObjectLiteralExpression) {
+    for (state.prop of (state.opts as ts.ObjectLiteralExpression).properties) {
+      if (state.prop.kind !== SyntaxKind.PropertyAssignment) continue;
+      state.name = state.prop.name.kind === SyntaxKind.Identifier
+        ? identifierText(state.prop.name as ts.Identifier)
+        : state.prop.name.kind === SyntaxKind.StringLiteral
+          ? (state.prop.name as ts.StringLiteral).text : undefined;
+      if (state.name !== "type") continue;
+      state.value = evalString((state.prop as ts.PropertyAssignment).initializer, ctx);
+      if (state.value !== null) state.type = internBytes(state.value, ctx);
       break;
     }
   }
+  return state.type;
+}
 
-  const reg = writeNameId(writeIntern(name, ctx), ctx);
-  if (reg === undefined) return false;
-
-  const offset = internBytes(data, ctx);
-  dataAddr(reg, offset, ctx);
-  setBlob(name, data.length, offset, type, ctx);
+export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
+  const state: any = {};
+  state.data = blobParts(newExpr, ctx);
+  if (state.data === null) return false;
+  state.type = blobMimeType(newExpr, ctx);
+  state.reg = writeNameId(writeIntern(name, ctx), ctx);
+  if (state.reg === undefined) return false;
+  state.offset = internBytes(state.data, ctx);
+  dataAddr(state.reg, state.offset, ctx);
+  setBlob(name, state.data.length, state.offset, state.type, ctx);
   return true;
 }
 
