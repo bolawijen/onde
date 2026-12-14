@@ -4,29 +4,12 @@ import type { AstTable } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { writeIntern } from "../name";
 import type { CompilerContext } from "./context";
-import { ensureByteInstanceLayout } from "./bytes";
+import { byteInstanceCapacity, ensureByteInstanceLayout } from "./bytes";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, stringAddr } from "./tables";
 import { mmap } from "./syscall";
 import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow";
 
 type LiteralProperty = { name: string; type: number; value: any };
-
-function instanceCapacity(table: AstTable, index: number): number | undefined {
-  if (table.kinds[index] !== SyntaxKind.NewExpression) return undefined;
-  const call = table.firstChildren[index];
-  const callee = call === -1 ? -1 : table.firstChildren[call];
-  const argument = callee === -1 ? -1 : table.nextSiblings[callee];
-  if (call === -1 || table.kinds[call] !== SyntaxKind.CallExpression || callee === -1 ||
-      table.kinds[callee] !== SyntaxKind.Identifier ||
-      astName(table, callee) !== "Bytes" && astName(table, callee) !== "Uint8Array" ||
-      argument === -1 || table.kinds[argument] !== SyntaxKind.NumericLiteral || table.nextSiblings[argument] !== -1) return undefined;
-  const capacity = Number(readUtf8(table.source, table.starts[argument], nodeLength(table, argument)));
-  return Number.isSafeInteger(capacity) && capacity >= 0 ? capacity : undefined;
-}
-
-function astName(table: AstTable, index: number): string {
-  return readUtf8(table.source, table.starts[index], nodeLength(table, index));
-}
 
 function literalProperties(table: AstTable, index: number): LiteralProperty[] | undefined {
   if (table.kinds[index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
@@ -66,7 +49,7 @@ function literalProperties(table: AstTable, index: number): LiteralProperty[] | 
       if (!literalProperties(table, value)) return undefined;
       properties.push({ name: nameText, type: PROP_OBJECT, value: { node: value } });
     } else if (kind === SyntaxKind.NewExpression) {
-      const capacity = instanceCapacity(table, value);
+      const capacity = byteInstanceCapacity(table, value);
       if (capacity === undefined) return undefined;
       properties.push({ name: nameText, type: PROP_OBJECT, value: { instanceCapacity: capacity } });
     } else {
@@ -197,7 +180,7 @@ export function materializeObjectLiteral(
       ctx.objectPropObjectIds[slot] = childLayout;
       storeElem(dest, offset, scratch, 8, ctx);
     } else if (kind === SyntaxKind.NewExpression) {
-      const capacity = instanceCapacity(table, value);
+      const capacity = byteInstanceCapacity(table, value);
       if (capacity === undefined) return undefined;
       const childLayout = ensureByteInstanceLayout(ctx, ctx.objectPropObjectIds[slot] ?? -1);
       if (childLayout === undefined) return undefined;
