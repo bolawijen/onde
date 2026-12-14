@@ -5,8 +5,7 @@ import { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { SyntaxKind } from "../parser/syntax";
-import { AstTable, nodeLength } from "../parser/ast";
-import { lex } from "../parser/lexer";
+import { AstFlags, AstTable, nodeLength } from "../parser/ast";
 
 export type LinkedSource = {
   specifier: string;
@@ -130,27 +129,22 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       return ctx;
     }
     specs.push(dependency.specifier);
-    const tokens = lex(dependency.ast.source).tokens;
-    let token = 0;
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
       const kind = dependency.ast.kinds[node];
-      while (token < tokens.kinds.length && tokens.starts[token] < dependency.ast.starts[node]) token++;
-      const isExported = token > 0 && tokens.kinds[token - 1] === SyntaxKind.ExportKeyword;
+      const isExported = (dependency.ast.flags[node] & AstFlags.Exported) !== 0;
       if (kind === SyntaxKind.VariableStatement) {
         const declaration = dependency.ast.firstChildren[node];
         const name = declaration === -1 ? -1 : dependency.ast.firstChildren[declaration];
         const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
-        const text = readUtf8(dependency.ast.source, dependency.ast.starts[node], nodeLength(dependency.ast, node));
-        // Module state is a single `const` binding with an initializer. Whether
+        // Module state is a single const binding with an initializer. Whether
         // the initializer itself can be lowered is decided by the ordinary
         // variable lowering, which reports its own warning.
         //
-        // `let`/`var` are rejected: variables live in r12-r15 and every
-        // function restores the caller's registers on return, so a write made
-        // inside a function would be silently lost. They need real module
-        // storage, not register slots.
-        const isConst = text.startsWith("const ");
-        if (text.startsWith("let ") || text.startsWith("var ")) {
+        // let/var are rejected: variables live in r12-r15 and every function
+        // restores the caller's registers on return, so writes would be lost.
+        const flags = dependency.ast.flags[node];
+        const isConst = (flags & AstFlags.Const) !== 0;
+        if ((flags & (AstFlags.Let | AstFlags.Var)) !== 0) {
           ctx.warnings.push(`linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
           return ctx;
         }
@@ -208,8 +202,6 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
 
   const exportedNames = (source: AstTable): Set<string> => {
     const names = new Set<string>();
-    const tokens = lex(source.source).tokens;
-    let token = 0;
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
       if (kind === SyntaxKind.ExportDeclaration) {
@@ -227,8 +219,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         continue;
       }
       if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
-      while (token < tokens.kinds.length && tokens.starts[token] < source.starts[node]) token++;
-      if (token === 0 || tokens.kinds[token - 1] !== SyntaxKind.ExportKeyword) continue;
+      if ((source.flags[node] & AstFlags.Exported) === 0) continue;
       const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
       const name = declaration === -1 ? -1 : source.firstChildren[declaration];
       if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
