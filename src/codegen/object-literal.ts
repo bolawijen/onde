@@ -92,7 +92,6 @@ export function materializeObjectLiteral(
 
   const layout = createObjectLayout(entries.map(entry => writeIntern(entry.name, ctx)), ctx);
   mmap(Math.max(8, entries.length * 8), dest, ctx);
-  ctx.objectLayouts[writeIntern(entries.length ? entries[0].name : "", ctx)] ??= -1;
 
   const scratch = dest === 10 ? 11 : 10;
   for (let i = 0; i < entries.length; i++) {
@@ -132,7 +131,10 @@ export function materializeObjectLiteral(
       ctx.objectPropObjectIds[slot] = childLayout;
       storeElem(dest, offset, scratch, 8, ctx);
     } else {
-      if (!evalValue(scratch, table, value, ctx)) return undefined;
+      pushReg(dest, ctx);
+      const evaluated = evalValue(scratch, table, value, ctx);
+      popReg(dest, ctx);
+      if (!evaluated) return undefined;
       ctx.objectPropValueTypes[slot] = kind === SyntaxKind.ArrayLiteralExpression ? PROP_OBJECT : PROP_UNKNOWN;
       storeElem(dest, offset, scratch, 8, ctx);
     }
