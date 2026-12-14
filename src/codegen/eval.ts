@@ -134,7 +134,8 @@ function nativeConstantNumber(table: AstTable, index: number): number | undefine
     const name = astText(table, index);
     if (name === "undefined" || name === "NaN") return Number.NaN;
     if (name === "Infinity") return Number.POSITIVE_INFINITY;
-    return undefined;
+    const constant = readNumericConstant(readIntern(name, ctx), ctx);
+    return constant;
   }
   if (kind === SyntaxKind.ParenthesizedExpression)
     return nativeConstantNumber(table, table.firstChildren[index]);
