@@ -253,6 +253,17 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   if (!checkImports(entry) || dependencies.some((dependency) => !checkImports(dependency.ast))) return ctx;
 
   ctx.localModuleSpecs = specs;
+  ctx.localModuleImportTables.length = 0;
+  ctx.localModuleImportSpecs.length = 0;
+  for (const source of [entry, ...dependencies.map((dependency) => dependency.ast)]) {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
+      const info = importInfo(source, node);
+      if (!linkedDependency(source, info.spec)) continue;
+      ctx.localModuleImportTables.push(source);
+      ctx.localModuleImportSpecs.push(info.spec);
+    }
+  }
   ctx.localImportNames.length = 0;
   registerPluginFunctions(ctx);
   resetTables(ctx);
