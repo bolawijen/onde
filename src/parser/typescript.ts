@@ -81,7 +81,16 @@ function parserKind(kind: number): number {
 function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   const kind = node.kind;
   if (kind === ts.SyntaxKind.SourceFile)
-    return [...(node as ts.SourceFile).statements];
+    return [...(node as ts.SourceFile).statements].filter((statement) => {
+      if (ts.isImportDeclaration(statement)) return !statement.importClause?.isTypeOnly;
+      if (ts.isExportDeclaration(statement)) {
+        if (statement.isTypeOnly) return false;
+        const clause = statement.exportClause;
+        return !(clause && ts.isNamedExports(clause) && clause.elements.length > 0 &&
+          clause.elements.every((element) => element.isTypeOnly));
+      }
+      return true;
+    });
   if (kind === ts.SyntaxKind.VariableStatement)
     return [...(node as ts.VariableStatement).declarationList.declarations];
   if (kind === ts.SyntaxKind.VariableDeclaration) {
