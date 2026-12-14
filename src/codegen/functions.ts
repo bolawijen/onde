@@ -64,6 +64,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcSources.length = 0;
     ctx.funcOffsets.length = 0;
     ctx.funcReturnLayouts.length = 0;
+    ctx.funcReturnParamIndices.length = 0;
     ctx.callOperands.length = 0;
     ctx.callFuncs.length = 0;
   }
@@ -91,18 +92,40 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcSources.push(sf);
       ctx.funcOffsets.push(-1);
       let returnLayout = -1;
+      let returnParamIndex = -1;
       const body = child;
-      const scan = (node: number): void => {
-        if (table.kinds[node] === SyntaxKind.ReturnStatement) {
-          const value = table.firstChildren[node];
-          if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression && returnLayout < 0) {
-            returnLayout = registerObjectLiteral(table, value, ctx) ?? -1;
+      const localLayouts = new Map<number, number>();
+      const scanLocals = (node: number): void => {
+        if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
+          const name = table.firstChildren[node];
+          const initializer = name === -1 ? -1 : table.nextSiblings[name];
+          if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier &&
+              table.kinds[initializer] === SyntaxKind.ObjectLiteralExpression) {
+            const layout = registerObjectLiteral(table, initializer, ctx);
+            if (layout !== undefined) localLayouts.set(writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx), layout);
           }
         }
-        for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scan(nested);
+        for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scanLocals(nested);
       };
-      if (body !== -1) scan(body);
+      const scanReturns = (node: number): void => {
+        if (table.kinds[node] === SyntaxKind.ReturnStatement && returnLayout < 0 && returnParamIndex < 0) {
+          const value = table.firstChildren[node];
+          if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression) {
+            returnLayout = registerObjectLiteral(table, value, ctx) ?? -1;
+          } else if (value !== -1 && table.kinds[value] === SyntaxKind.Identifier) {
+            const id = writeIntern(readUtf8(table.source, table.starts[value], nodeLength(table, value)), ctx);
+            returnLayout = localLayouts.get(id) ?? -1;
+            if (returnLayout < 0) returnParamIndex = params.indexOf(id);
+          }
+        }
+        for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scanReturns(nested);
+      };
+      if (body !== -1) {
+        scanLocals(body);
+        scanReturns(body);
+      }
       ctx.funcReturnLayouts.push(returnLayout);
+      ctx.funcReturnParamIndices.push(returnParamIndex);
     }
     return;
   }
@@ -136,6 +159,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcSources.push(sf);
     ctx.funcOffsets.push(-1);
     ctx.funcReturnLayouts.push(-1);
+    ctx.funcReturnParamIndices.push(-1);
   }
 }
 
