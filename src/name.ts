@@ -113,7 +113,7 @@ export function readInternText(id: number, ctx: CompilerContext): string | undef
 }
 
 
-export const VAR_REGS = [12, 13, 14, 15, 3, 5];
+export export const NAME_VAR_REGS = [12, 13, 14, 15, 3, 5];
 export const NAME_ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
 
 export function writeName(name: string, ctx: CompilerContext): number | undefined {
@@ -125,19 +125,19 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
   if (ctx.localNames) {
     let i = ctx.localNames.indexOf(id);
     if (i === -1) {
-      if (ctx.localNames.length >= VAR_REGS.length) {
+      if (ctx.localNames.length >= NAME_VAR_REGS.length) {
         const name = readInternText(id, ctx) ?? String(id);
         throw new RangeError(`cannot allocate variable \"${name}\": only six variable registers (r12-r15, rbx, rbp) are supported`);
       }
       i = ctx.localNames.length;
       ctx.localNames.push(id);
     }
-    return VAR_REGS[i];
+    return NAME_VAR_REGS[i];
   }
 
   let i = ctx.vars.indexOf(id);
   if (i === -1) {
-    if (ctx.vars.length >= VAR_REGS.length) {
+    if (ctx.vars.length >= NAME_VAR_REGS.length) {
       const name = readInternText(id, ctx) ?? String(id);
       throw new RangeError(`cannot allocate variable \"${name}\": only six variable registers (r12-r15, rbx, rbp) are supported`);
     }
@@ -145,15 +145,15 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
     ctx.vars.push(id);
     ctx.identifiers.push(id);
   }
-  return VAR_REGS[i];
+  return NAME_VAR_REGS[i];
 }
 
 export function readNameId(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
     const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return VAR_REGS[i];
+    if (i !== -1) return NAME_VAR_REGS[i];
   }
   const i = ctx.vars.indexOf(id);
-  return i !== -1 ? 12 + i : undefined;
+  return i !== -1 ? NAME_VAR_REGS[i] : undefined;
 }
