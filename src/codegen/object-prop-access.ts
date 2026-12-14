@@ -1,5 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AstTable, lastChild, nodeLength } from "../parser/ast";
+import { lastChild, nodeLength } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import { readIntern, readUtf8 } from "../name";
 import type { CompilerContext } from "./context";
 import { PROP_OBJECT } from "./tables";
