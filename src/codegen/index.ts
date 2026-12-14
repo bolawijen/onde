@@ -198,10 +198,16 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       const kind = source.kinds[node];
       if (kind === SyntaxKind.FunctionDeclaration) continue;
-      if (importsOnly && kind !== SyntaxKind.ImportDeclaration && kind !== SyntaxKind.VariableStatement) continue;
+      if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       visit(node, source, ctx);
     }
   };
+  // Materialise dependency constants before compiling entry expressions that
+  // may reference them. Only the validated single numeric const form reaches here.
+  for (const dependency of dependencies) {
+    for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node])
+      if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement) visit(node, dependency.ast, ctx);
+  }
   visitTopLevel(entry, false);
   for (const dependency of dependencies) visitTopLevel(dependency.ast, true);
 
