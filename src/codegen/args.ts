@@ -1,5 +1,5 @@
 import type { CompilerContext } from "./context";
-import { readInternText } from "../name";
+import { isNameVarRegister, readInternText } from "../name";
 import { Bytes } from "../bytes";
 
 export const ARG_UNSUPPORTED = 0;
@@ -63,7 +63,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
     throw new RangeError(`byte buffer argument id out of range: ${value}`);
   if (kind === ARG_ARGV_INDEX && (!Number.isInteger(value) || value < 2))
     throw new RangeError(`Bun.argv index out of range: ${value}`);
-  if ((kind === ARG_REGISTER || kind === ARG_FLOAT_REGISTER || kind === ARG_CSTRING_REGISTER) && (value < 12 || value > 15))
+  if ((kind === ARG_REGISTER || kind === ARG_FLOAT_REGISTER || kind === ARG_CSTRING_REGISTER) && !isNameVarRegister(value))
     throw new RangeError(`register argument out of range: ${value}`);
   if (kind === ARG_LIST && readArgCount(value, ctx) === undefined)
     throw new RangeError(`argument list id out of range: ${value}`);
