@@ -299,6 +299,26 @@ test("native linker resolves function calls through a local namespace import", (
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
+test("native namespace calls retain exported function return metadata", () => {
+  const objectResult = link(
+    'import * as factory from "./factory"; let result = factory.make();',
+    [{ specifier: "./factory", source: "export function make() { return { value: 42 }; }" }],
+  );
+
+  expect(objectResult.warnings).toEqual([]);
+  expect(objectResult.callFuncs).toEqual([0]);
+  expect(objectResult.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
+
+  const parameterResult = link(
+    'import * as identity from "./identity"; let result = identity.echo(42);',
+    [{ specifier: "./identity", source: "export function echo(value) { return value; }" }],
+  );
+
+  expect(parameterResult.warnings).toEqual([]);
+  expect(parameterResult.callFuncs).toEqual([0]);
+  expect(parameterResult.funcReturnParamIndices[0]).toBe(0);
+});
+
 
 test("native linker rejects a namespace read of a non-exported member", () => {
   const ctx = link(
