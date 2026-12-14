@@ -4,6 +4,11 @@ import { AstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
 
+export function identifierText(identifier: { escapedText: string }): string {
+  const text = identifier.escapedText;
+  return text.startsWith("__") && !text.startsWith("___") ? text.slice(1) : text;
+}
+
 export function parseTypeScriptSource(fileName: string, text: string): ts.SourceFile;
 export function parseTypeScriptSource(source: Bytes): AstTable;
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
