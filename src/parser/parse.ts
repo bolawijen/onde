@@ -449,6 +449,22 @@ export function parse(source: Bytes): AstTable {
     setNodeLength(ast, branch, end - start);
   };
 
+  const parseWhile = (parent: number): void => {
+    const start = tokens.starts[token++];
+    const loop = appendNode(ast, SyntaxKind.WhileStatement, parent, start, 0);
+    if (tokens.kinds[token] !== SyntaxKind.OpenParenToken)
+      throw new SyntaxError(`expected '(' after while at byte ${tokens.starts[token]}`);
+    token++;
+    const condition = parseBinary(1);
+    attachChild(ast, loop, condition);
+    if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
+      throw new SyntaxError(`expected ')' after while condition at byte ${tokens.starts[token]}`);
+    token++;
+    parseStatement(loop);
+    const body = lastChild(ast, loop);
+    setNodeLength(ast, loop, ast.starts[body] + nodeLength(ast, body) - start);
+  };
+
   const parseFor = (parent: number): void => {
     const start = tokens.starts[token++];
     const loop = appendNode(ast, SyntaxKind.ForStatement, parent, start, 0);
@@ -1053,6 +1069,10 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.IfKeyword) {
       parseIf(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.WhileKeyword) {
+      parseWhile(parent);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.ForKeyword) {
