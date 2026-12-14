@@ -12,29 +12,30 @@ test("stores a side-effect import as a source span", () => {
 
 test("stores named import bindings", () => {
   const ast = parse('import { openSync, closeSync } from "fs";');
-  expect(Array.from(ast.kinds)).toEqual([
-    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier,
-    SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
+  expect(Array.from(ast.kinds.slice(0, ast.nodeCount))).toEqual([
+    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.Identifier,
+    SyntaxKind.ImportSpecifier, SyntaxKind.Identifier, SyntaxKind.StringLiteral,
   ]);
-  expect(Array.from(ast.starts.slice(2))).toEqual([9, 19, 36]);
-  expect(Array.from({ length: ast.nodeCount - 2 }, (_, i) => nodeLength(ast, i + 2))).toEqual([8, 9, 4]);
+  expect(Array.from(ast.starts.slice(2, ast.nodeCount))).toEqual([9, 9, 19, 19, 36]);
+  expect(Array.from({ length: ast.nodeCount - 2 }, (_, i) => nodeLength(ast, i + 2))).toEqual([8, 8, 9, 9, 4]);
 });
 
 test("stores a default import binding", () => {
   const ast = parse('import path from "path";');
   expect(Array.from(ast.kinds)).toEqual([
-    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
+    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.Identifier, SyntaxKind.StringLiteral,
   ]);
-  expect(Array.from(ast.starts.slice(2))).toEqual([7, 17]);
+  expect(Array.from(ast.starts.slice(2, ast.nodeCount))).toEqual([7, 7, 17]);
 });
 
 test("stores a namespace import binding", () => {
   const ast = parse('import * as internals from "./internals";');
   expect(Array.from(ast.kinds)).toEqual([
-    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.StringLiteral,
+    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.NamespaceImport, SyntaxKind.Identifier, SyntaxKind.StringLiteral,
   ]);
   expect(ast.starts[2]).toBe(7);
   expect(nodeLength(ast, 2)).toBe(14);
+  expect(ast.starts[3]).toBe(12);
 });
 
 test("links import bindings to their module string", () => {
