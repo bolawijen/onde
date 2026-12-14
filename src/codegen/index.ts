@@ -112,9 +112,8 @@ export function generate(ast: AstTable, ctx) {
 }
 
 function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
+  ctx.localModuleSpecs.length = 0;
   const sourceIds = new Set<string>();
-  const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
-
   const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
   for (const dependency of dependencies) {
     if (dependency.sourceId !== undefined) {
@@ -328,7 +327,6 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   };
   if (!checkImports(entry) || dependencies.some((dependency) => !checkImports(dependency.ast))) return ctx;
 
-  ctx.localModuleSpecs.length = ctx.localModuleSpecs.length;
   ctx.localModuleImportTables.length = 0;
   ctx.localModuleImportSpecs.length = 0;
   for (const source of [entry, ...dependencies.map((dependency) => dependency.ast)]) {
