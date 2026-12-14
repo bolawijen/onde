@@ -241,101 +241,90 @@ export function nativeUserCall(
 }
 
 function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: CompilerContext, expr: Exprter): void {
-  switch (arg.kind) {
-    case SyntaxKind.StringLiteral:
-      writeArg(list, index, ARG_STRING, writeIntern((arg as ts.StringLiteral).text, ctx), ctx);
-      return;
-    case SyntaxKind.NumericLiteral:
-      writeArg(list, index, ARG_NUMBER, Number((arg as ts.NumericLiteral).text), ctx);
-      return;
-
-    case SyntaxKind.NoSubstitutionTemplateLiteral:
-      writeArg(list, index, ARG_STRING, writeIntern((arg as ts.NoSubstitutionTemplateLiteral).text, ctx), ctx);
-      return;
-
-    case SyntaxKind.ElementAccessExpression: {
-      const argvIndex = bunArgIndex(arg);
-      if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
-      else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
-      return;
-    }
-
-    case SyntaxKind.ArrayLiteralExpression: {
-      const elements = (arg as ts.ArrayLiteralExpression).elements;
-      const childList = writeArgList(elements.length, ctx);
-      for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
-      writeArg(list, index, ARG_LIST, childList, ctx);
-      return;
-    }
-
-    case SyntaxKind.AwaitExpression: {
-      const awaited = (arg as ts.AwaitExpression).expression;
-      if (awaited.kind === SyntaxKind.PropertyAccessExpression) {
-        const access = awaited as ts.PropertyAccessExpression;
-        if (access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "exited" && access.expression.kind === SyntaxKind.Identifier) {
-          const reg = readNameArg(identifierText(access.expression as ts.Identifier), ctx);
-          if (reg !== undefined) {
-            writeArg(list, index, ARG_REGISTER, reg, ctx);
-            return;
-          }
+  const kind = arg.kind;
+  if (kind === SyntaxKind.StringLiteral) {
+    writeArg(list, index, ARG_STRING, writeIntern((arg as ts.StringLiteral).text, ctx), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.NumericLiteral) {
+    writeArg(list, index, ARG_NUMBER, Number((arg as ts.NumericLiteral).text), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    writeArg(list, index, ARG_STRING, writeIntern((arg as ts.NoSubstitutionTemplateLiteral).text, ctx), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.ElementAccessExpression) {
+    const argvIndex = bunArgIndex(arg);
+    if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
+    else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
+    return;
+  }
+  if (kind === SyntaxKind.ArrayLiteralExpression) {
+    const elements = (arg as ts.ArrayLiteralExpression).elements;
+    const childList = writeArgList(elements.length, ctx);
+    for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
+    writeArg(list, index, ARG_LIST, childList, ctx);
+    return;
+  }
+  if (kind === SyntaxKind.AwaitExpression) {
+    const awaited = (arg as ts.AwaitExpression).expression;
+    if (awaited.kind === SyntaxKind.PropertyAccessExpression) {
+      const access = awaited as ts.PropertyAccessExpression;
+      if (access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "exited" && access.expression.kind === SyntaxKind.Identifier) {
+        const reg = readNameArg(identifierText(access.expression as ts.Identifier), ctx);
+        if (reg !== undefined) {
+          writeArg(list, index, ARG_REGISTER, reg, ctx);
+          return;
         }
       }
-      warnUnsupported(arg, "awaited process exit must refer to a spawned process", ctx);
-      return;
     }
-
-    case SyntaxKind.BinaryExpression:
-    case SyntaxKind.TemplateExpression: {
-      const str = evalString(arg, ctx);
-      if (str !== null) {
-        writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
-      }
-      return;
-    }
-
-    case SyntaxKind.Identifier: {
-      const name = identifierText(arg as ts.Identifier);
-      if (name === "NaN" || name === "Infinity") {
-        writeArg(list, index, ARG_NUMBER, name === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
-        return;
-      }
-      const nameId = readIntern(name, ctx);
-      const byteBuffer = getBuffer(name, ctx);
-      if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
-        writeArg(list, index, ARG_BYTE_BUFFER, byteBuffer, ctx);
-        return;
-      }
-      if (nameId !== -1 && ctx.runtimeStringVars[nameId]) {
-        const reg = readNameArg(name, ctx);
-        if (reg !== undefined) writeArg(list, index, ARG_CSTRING_REGISTER, reg, ctx);
-        return;
-      }
-      const storedId = nameId === -1 ? undefined : readU32(ctx.stringVals, nameId);
-      if (storedId !== undefined && storedId !== 0) {
-        writeArg(list, index, ARG_STRING, storedId - 1, ctx);
-        return;
-      }
-      const reg = readNameArg(name, ctx);
-      if (reg !== undefined) writeArg(list, index, ctx.floatVars[nameId] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
-      return;
-    }
-
-    case SyntaxKind.PrefixUnaryExpression: {
-      const unary = arg as ts.PrefixUnaryExpression;
-      if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
-        writeArg(list, index, ARG_NUMBER, -Number((unary.operand as ts.NumericLiteral).text), ctx);
-      return;
-    }
-
-    case SyntaxKind.TypeOfExpression: {
-      const type = typeofExpression((arg as ts.TypeOfExpression).expression, ctx);
-      if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
-      return;
-    }
-    default:
-      warnUnsupported(arg, "call argument form is not supported", ctx);
-      return;
+    warnUnsupported(arg, "awaited process exit must refer to a spawned process", ctx);
+    return;
   }
+  if (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.TemplateExpression) {
+    const str = evalString(arg, ctx);
+    if (str !== null) writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.Identifier) {
+    const name = identifierText(arg as ts.Identifier);
+    if (name === "NaN" || name === "Infinity") {
+      writeArg(list, index, ARG_NUMBER, name === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
+      return;
+    }
+    const nameId = readIntern(name, ctx);
+    const byteBuffer = getBuffer(name, ctx);
+    if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
+      writeArg(list, index, ARG_BYTE_BUFFER, byteBuffer, ctx);
+      return;
+    }
+    if (nameId !== -1 && ctx.runtimeStringVars[nameId]) {
+      const reg = readNameArg(name, ctx);
+      if (reg !== undefined) writeArg(list, index, ARG_CSTRING_REGISTER, reg, ctx);
+      return;
+    }
+    const storedId = nameId === -1 ? undefined : readU32(ctx.stringVals, nameId);
+    if (storedId !== undefined && storedId !== 0) {
+      writeArg(list, index, ARG_STRING, storedId - 1, ctx);
+      return;
+    }
+    const reg = readNameArg(name, ctx);
+    if (reg !== undefined) writeArg(list, index, ctx.floatVars[nameId] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+    return;
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = arg as ts.PrefixUnaryExpression;
+    if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
+      writeArg(list, index, ARG_NUMBER, -Number((unary.operand as ts.NumericLiteral).text), ctx);
+    return;
+  }
+  if (kind === SyntaxKind.TypeOfExpression) {
+    const type = typeofExpression((arg as ts.TypeOfExpression).expression, ctx);
+    if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
+    return;
+  }
+  warnUnsupported(arg, "call argument form is not supported", ctx);
 }
 
 // This compiler lowers a deliberately small, statically known subset. For
