@@ -9,8 +9,8 @@ import { Operand, cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, mov
 import type { CmpOp } from "./ops";
 import { CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from "./ops";
 import { stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset } from "./tables";
+import { expr as lowerExpression } from "./eval";
 
-type Exprter = (dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
 const R_R10 = 10;
 const R_R11 = 11;
 const R_RAX = 0;
@@ -82,17 +82,17 @@ export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Opera
 
 // Materialize an AST-table logical condition as 0 or 1 while preserving
 // short-circuit evaluation. This is needed by compound conditions in selfhost.
-function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext, evalExpr: Exprter): boolean {
+function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const leftIndex = table.firstChildren[index];
   const rightIndex = table.nextSiblings[leftIndex];
   const operator = operatorText(table, index);
-  const left = resolveCondition(table, ctx, evalExpr, leftIndex);
+  const left = resolveCondition(table, ctx, leftIndex);
   if (!left) return false;
   cmp(left.left, left.right, ctx);
 
   if (operator === "&&") {
     const leftFalse = jccFalse(left.jcc, ctx);
-    const right = resolveCondition(table, ctx, evalExpr, rightIndex);
+    const right = resolveCondition(table, ctx, rightIndex);
     if (!right) return false;
     cmp(right.left, right.right, ctx);
     const rightFalse = jccFalse(right.jcc, ctx);
@@ -111,7 +111,7 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
   movImm(dest, 1, ctx);
   const leftDone = jmp(ctx);
   patchJump(testRight, ctx.instructs.length, ctx);
-  const right = resolveCondition(table, ctx, evalExpr, rightIndex);
+  const right = resolveCondition(table, ctx, rightIndex);
   if (!right) return false;
   cmp(right.left, right.right, ctx);
   const rightFalse = jccFalse(right.jcc, ctx);
@@ -127,7 +127,7 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
 
 // Resolve an `if` condition to a register/immediate comparison plus the
 // conditional-jump opcode taken when that comparison is false.
-export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerContext, evalExpr: Exprter, index = -1)
+export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1)
   : { left: Operand; right: Operand; jcc: number } | undefined {
   if (index >= 0) {
     const table = expr as AstTable;
@@ -136,11 +136,11 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const kind = table.kinds[index];
     if (kind === SyntaxKind.PrefixUnaryExpression &&
         operatorText(table, index) === "!") {
-      const condition = resolveCondition(table, ctx, evalExpr, table.firstChildren[index]);
+      const condition = resolveCondition(table, ctx, table.firstChildren[index]);
       if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
       // If the operand is a value expression rather than a comparison,
       // evaluate it and invert its truthiness test (do not evaluate `!` itself).
-      if (!evalExpr(R_R10, table, ctx, table.firstChildren[index])) return undefined;
+      if (!lowerExpression(R_R10, table, ctx, table.firstChildren[index])) return undefined;
       return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) ^ 1 };
     }
     if (kind === SyntaxKind.BinaryExpression) {
@@ -148,7 +148,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       const right = table.nextSiblings[left];
       const operator = operatorText(table, index);
       if (operator === "&&" || operator === "||") {
-        if (!astBooleanValue(R_R10, table, index, ctx, evalExpr)) return undefined;
+        if (!astBooleanValue(R_R10, table, index, ctx)) return undefined;
         return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
       }
       const comparison = operator === "==" || operator === "===" ? CMP_EQ :
@@ -160,7 +160,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     }
     // console.debug({kind:syntaxKindName(kind)})
     if (kind !== SyntaxKind.BinaryExpression) {
-      if (!evalExpr(R_R10, table, ctx, index)) return undefined;
+      if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
       return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
     const leftId = table.firstChildren[index];
@@ -169,7 +169,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const op = ({ "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
       "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE } as Record<string, CmpOp>)[operator];
     if (op === undefined) {
-      if (!evalExpr(R_R10, table, ctx, index)) return undefined;
+      if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
       return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
 
@@ -182,13 +182,13 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
           }
           // x86 cmp-immediate sign-extends imm32. Larger safe integers must
           // be materialized in a scratch register instead of being rejected.
-          return evalExpr(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
+          return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
         case SyntaxKind.identifier:
           const name =readUtf8(table.source, table.starts[operand], nodeLength(table, operand))
           const reg = readNameId(readIntern(name, ctx), ctx)
           if (reg !== undefined) return {reg}
         default:
-          return evalExpr(scratch, table, ctx, operand) ? {reg:scratch}:undefined
+          return lowerExpression(scratch, table, ctx, operand) ? {reg:scratch}:undefined
       }
       // if (table.kinds[operand] === SyntaxKind.NumericLiteral)
       //   return { imm: Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand))) };
@@ -201,7 +201,7 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.ParenthesizedExpression &&
           kind !== SyntaxKind.BinaryExpression)
         return undefined;
-      return evalExpr(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
+      return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
     };
     let left = indexedOperand(leftId, R_R10);
     let right = indexedOperand(rightId, R_R11);
@@ -220,13 +220,13 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     const logical = expr as ts.BinaryExpression;
     if (logical.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken ||
         logical.operatorToken.kind === SyntaxKind.BarBarToken) {
-      if (!booleanValue(R_R10, expr, ctx, evalExpr)) return undefined;
+      if (!booleanValue(R_R10, expr, ctx)) return undefined;
       return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
     }
   }
 
   if (expr.kind !== SyntaxKind.BinaryExpression) {
-    if (!evalExpr(R_R10, expr, ctx)) return undefined;
+    if (!lowerExpression(R_R10, expr, ctx)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   const be = expr as ts.BinaryExpression;
@@ -276,17 +276,17 @@ function isMissingObjectProperty(expr: ts.Expression, ctx: CompilerContext): boo
 
 // Materialize a condition as 0 or 1. Logical operators branch around the
 // right operand so calls and other side effects obey JavaScript short-circuiting.
-function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext, evalExpr: Exprter): boolean {
+function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): boolean {
   if (expr.kind === SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
     const operator = binary.operatorToken.kind;
     if (operator === SyntaxKind.AmpersandAmpersandToken) {
-      const left = resolveCondition(binary.left, ctx, evalExpr);
+      const left = resolveCondition(binary.left, ctx);
       if (!left) return false;
       cmp(left.left, left.right, ctx);
       const leftFalse = jccFalse(left.jcc, ctx);
 
-      const right = resolveCondition(binary.right, ctx, evalExpr);
+      const right = resolveCondition(binary.right, ctx);
       if (!right) return false;
       cmp(right.left, right.right, ctx);
       const rightFalse = jccFalse(right.jcc, ctx);
@@ -303,7 +303,7 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext, e
     }
 
     if (operator === SyntaxKind.BarBarToken) {
-      const left = resolveCondition(binary.left, ctx, evalExpr);
+      const left = resolveCondition(binary.left, ctx);
       if (!left) return false;
       cmp(left.left, left.right, ctx);
       const testRight = jccFalse(left.jcc, ctx);
@@ -311,7 +311,7 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext, e
       const leftDone = jmp(ctx);
       patchJump(testRight, ctx.instructs.length, ctx);
 
-      const right = resolveCondition(binary.right, ctx, evalExpr);
+      const right = resolveCondition(binary.right, ctx);
       if (!right) return false;
       cmp(right.left, right.right, ctx);
       const rightFalse = jccFalse(right.jcc, ctx);
@@ -327,7 +327,7 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext, e
     }
   }
 
-  const condition = resolveCondition(expr, ctx, evalExpr);
+  const condition = resolveCondition(expr, ctx);
   if (!condition) return false;
   cmp(condition.left, condition.right, ctx);
   const falseJump = jccFalse(condition.jcc, ctx);
@@ -341,8 +341,8 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext, e
 
 // Materialise a constant-index element read into `reg` for use as a comparison
 // operand. Restricted to literal indices so the two sides never share a scratch.
-function materializeComparisonSide(expr: ts.Expression, reg: number, ctx: CompilerContext, evalExpr: Exprter): boolean {
+function materializeComparisonSide(expr: ts.Expression, reg: number, ctx: CompilerContext): boolean {
   if (expr.kind === SyntaxKind.ElementAccessExpression || expr.kind === SyntaxKind.PropertyAccessExpression)
-    return evalExpr(reg, expr, ctx);
+    return lowerExpression(reg, expr, ctx);
   return false;
 }
