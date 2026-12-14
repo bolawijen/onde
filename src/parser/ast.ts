@@ -59,6 +59,13 @@ export enum AstColumn {
   starts = 7,
 }
 
+export enum AstFlags {
+  Exported = 1,
+  Const = 2,
+  Let = 4,
+  Var = 8,
+}
+
 export type AstTable = {
   source: Bytes;
   nodeCount: number;
@@ -66,6 +73,7 @@ export type AstTable = {
   firstChildren: Int32Array;
   nextSiblings: Int32Array;
   starts: Uint32Array;
+  flags: Uint8Array;
 }
 
 type Builder = { tails: Int32Array; owners: Int32Array; ends: Uint32Array };
@@ -85,6 +93,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.firstChildren = grow(table.firstChildren, capacity);
   table.nextSiblings = grow(table.nextSiblings, capacity);
   table.starts = grow(table.starts, capacity);
+  table.flags = grow(table.flags, capacity);
   const builder = builders.get(table)!;
   builder.tails = grow(builder.tails, capacity);
   builder.owners = grow(builder.owners, capacity);
@@ -99,6 +108,7 @@ export function createAstTable(source: Bytes): AstTable {
     firstChildren: new Int32Array(16).fill(-1),
     nextSiblings: new Int32Array(16).fill(-1),
     starts: new Uint32Array(16),
+    flags: new Uint8Array(16),
   };
   builders.set(table, {
     tails: new Int32Array(16).fill(-1),
@@ -108,6 +118,10 @@ export function createAstTable(source: Bytes): AstTable {
   return table;
 }
 
+export function addAstFlags(table: AstTable, node: number, flags: number): void {
+  table.flags[node] |= flags;
+}
+
 export function appendNode(table: AstTable, kind: number, parent: number, start: number, length: number): number {
   const id = table.nodeCount++;
   ensureCapacity(table, table.nodeCount);
@@ -115,6 +129,7 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.firstChildren[id] = -1;
   table.nextSiblings[id] = -1;
   table.starts[id] = start;
+  table.flags[id] = 0;
   builders.get(table)!.ends[id] = start + length;
   if (parent >= 0) attachChild(table, parent, id);
   return id;
