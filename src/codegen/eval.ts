@@ -174,6 +174,13 @@ function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerCo
     return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
       nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
   }
+  if (kind === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[index];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    // A property named length is numeric; expression lowering still decides
+    // whether the particular receiver can be read.
+    return property !== -1 && astText(table, property) === "length";
+  }
   return false;
 }
 
