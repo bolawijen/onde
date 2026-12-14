@@ -2,6 +2,10 @@ import type { AstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
 
+export function identifierText(identifier) {
+  return identifier.escapedText;
+}
+
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): AstTable {
   if (typeof fileOrSource === "string") {
     const sourceText = text || "";
