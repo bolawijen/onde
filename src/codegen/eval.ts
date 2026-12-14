@@ -1093,7 +1093,7 @@ export function step(expr: ts.Expression | AstTable, ctx: CompilerContext, index
   }
 }
 
-export function evalCallExpression(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
+export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
   return lowerCall(callExpr, ctx, expr);
 }
 
