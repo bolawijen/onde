@@ -4,7 +4,16 @@ import { parse } from "./parse";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
 
-type NormalizedChild = ts.Node | { kind: number; start: number; end: number };
+type NormalizedChild = ts.Node | {
+  kind: number;
+  start: number;
+  end: number;
+  children?: NormalizedChild[];
+};
+
+function synthetic(kind: number, node: ts.Node, children: NormalizedChild[] = []): NormalizedChild {
+  return { kind, start: node.getStart(), end: node.getEnd(), children };
+}
 
 function normalizedChildren(node: ts.Node): NormalizedChild[] {
   const kind = node.kind;
@@ -29,27 +38,16 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
     const result: NormalizedChild[] = [];
     const clause = declaration.importClause;
     if (clause && !clause.isTypeOnly) {
-      if (clause.name) result.push({
-        kind: SyntaxKind.ImportSpecifier,
-        start: clause.name.getStart(),
-        end: clause.name.getEnd(),
-      }, clause.name);
+      if (clause.name) result.push(synthetic(SyntaxKind.ImportSpecifier, clause.name, [clause.name]));
       if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
-        const binding = clause.namedBindings;
-        result.push({
-          kind: SyntaxKind.NamespaceImport,
-          start: binding.getStart(),
-          end: binding.getEnd(),
-        }, binding.name);
+        result.push(synthetic(SyntaxKind.NamespaceImport, clause.namedBindings, [clause.namedBindings.name]));
       } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
         for (const element of clause.namedBindings.elements) {
           const imported = element.propertyName ?? element.name;
-          result.push({
-            kind: SyntaxKind.ImportSpecifier,
-            start: element.getStart(),
-            end: element.getEnd(),
-          }, imported);
-          if (element.propertyName) result.push(element.name);
+          result.push(synthetic(SyntaxKind.ImportSpecifier, element, [
+            imported,
+            ...(element.propertyName ? [element.name] : []),
+          ]));
         }
       }
     }
@@ -61,20 +59,14 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
     const result: NormalizedChild[] = [];
     if (declaration.exportClause && ts.isNamedExports(declaration.exportClause)) {
       const named = declaration.exportClause;
-      result.push({
-        kind: ts.SyntaxKind.NamedExports,
-        start: named.getStart(),
-        end: named.getEnd(),
-      });
-      for (const element of named.elements) {
+      const specifiers = named.elements.map((element) => {
         const imported = element.propertyName ?? element.name;
-        result.push({
-          kind: ts.SyntaxKind.ExportSpecifier,
-          start: element.getStart(),
-          end: element.getEnd(),
-        }, imported);
-        if (element.propertyName) result.push(element.name);
-      }
+        return synthetic(SyntaxKind.ExportSpecifier, element, [
+          imported,
+          ...(element.propertyName ? [element.name] : []),
+        ]);
+      });
+      result.push(synthetic(ts.SyntaxKind.NamedExports, named, specifiers));
     }
     if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);
     return result;
@@ -136,18 +128,15 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const isSynthetic = !("getStart" in node);
     const start = isSynthetic ? node.start : node.getStart(sourceFile);
     const end = isSynthetic ? node.end : node.getEnd();
-    const kind = node.kind;
-    const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
+    const index = appendNode(table, node.kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
-    if (!isSynthetic) {
-      for (const child of normalizedChildren(node)) add(child, index);
-    }
+    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node);
+    for (const child of children) add(child, index);
   };
 
   add(sourceFile, -1);
   return table;
 }
-
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
   if (typeof fileOrSource === "string")
     return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
