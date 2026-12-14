@@ -20,20 +20,20 @@ import { visitExpressionStatement } from "./expression";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 
-function nativeImport(index: number, table: AstTable): { spec: string; names: string[] } {
+function nativeImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[] } {
   let spec = "";
-  const names: string[] = [];
+  const bindings: { imported: string; local: string }[] = [];
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
-    let text = "";
-    for (let i = table.starts[child]; i < table.starts[child] + nodeLength(table, child); i++)
-      text += String.fromCharCode(table.source.getUint8(i));
+    const text = readUtf8(table.source, table.starts[child], nodeLength(table, child));
     if (table.kinds[child] === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
     else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
       const alias = text.indexOf(" as ");
-      names.push((alias < 0 ? text : text.slice(alias + 4)).trim());
+      const imported = (alias < 0 ? text : text.slice(0, alias)).trim();
+      const local = (alias < 0 ? text : text.slice(alias + 4)).trim();
+      bindings.push({ imported, local });
     }
   }
-  return { spec, names };
+  return { spec, bindings };
 }
 
 function nativeThrowMessage(table: AstTable, index: number): string | undefined {
@@ -305,10 +305,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (!bindings && imp.importClause && !imp.importClause.name)
         warnUnsupported(node, "only named plugin imports are supported", ctx);
       if (native) {
-        for (const name of native.names) {
-          const id = writeIntern(name, ctx);
-          ctx.imports.push(id);
-          if (localModule) ctx.localImportNames.push(id);
+        for (const binding of native.bindings) {
+          const importedId = readIntern(binding.imported, ctx);
+          const localId = writeIntern(binding.local, ctx);
+          ctx.imports.push(localId);
+          if (localModule) {
+            ctx.localImportNames.push(localId);
+          } else if (specModule && importedId !== -1) {
+            const builtin = ctx.builtins[importedId];
+            if (builtin) ctx.builtins[localId] = builtin;
+          }
         }
       } else if (bindings) {
         for (const elem of bindings) {
