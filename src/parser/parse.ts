@@ -130,6 +130,10 @@ export function parse(source: Bytes): AstTable {
     }
   };
 
+  const parseSuffix = (initial: number): number => {
+    return parseSuffix(node);
+  };
+
   const parseAtom = (): number => {
     if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
       const start = tokens.starts[token++];
@@ -204,7 +208,7 @@ export function parse(source: Bytes): AstTable {
       const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
       const grouped = appendNode(ast, SyntaxKind.ParenthesizedExpression, -1, start, end - start);
       attachChild(ast, grouped, expression);
-      return grouped;
+      return parseSuffix(grouped);
     }
     const isAwait = tokens.kinds[token] === SyntaxKind.AwaitKeyword;
     const isTypeOf = tokens.kinds[token] === SyntaxKind.TypeOfKeyword;
