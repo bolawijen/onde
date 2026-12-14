@@ -1,8 +1,6 @@
 import path from "path";
 import { parseCompilerSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
-import { parse } from "./parser/parse";
-import { Bytes } from "./bytes";
-import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
+import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import "./plugins/index";
 import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
@@ -10,29 +8,6 @@ import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
-
-function resolveSelfhostModule(importerId, specifier) {
-  return codegen.resolveModulePath(importerId, specifier, existsSync);
-}
-
-function readSelfhostModule(sourceId) {
-  return readFileSync(sourceId, "utf8");
-}
-
-function parseSelfhostText(source) {
-  const bytes = new Bytes(source.length);
-  bytes.writeUtf8(source);
-  return parse(bytes);
-}
-
-function parseSelfhostModule(sourceId, source) {
-  try {
-    return parseSelfhostText(source);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new SyntaxError(`failed to parse linked module "${sourceId}": ${message}`);
-  }
-}
 
 const inline = Bun.argv[2] === "-e";
 const out = inline ? Bun.argv[5] : Bun.argv[4];
@@ -53,31 +28,14 @@ try {
   const selfhost = isSelfhostBuildInvocation(Bun.argv);
   if (selfhost) context.deferPluginErrors = true;
   const useNative = usesNativeParser(Bun.argv);
-  if (selfhost && useNative) {
-    const entryId = path.resolve(sourcePath);
-    const parsed = parseSelfhostText(sourceText);
-    const graph = await codegen.loadModuleGraph(
-      entryId,
-      parsed,
-      codegen.moduleImports,
-      resolveSelfhostModule,
-      readSelfhostModule,
-      parseSelfhostModule,
-    );
-    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
-  }
-  if (!selfhost || !useNative) {
-    const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
-    codegen.generate(parsed, context);
-  }
+  const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
+  codegen.generate(parsed, context);
   if (selfhost) assertNoUnsupported(context);
 } catch (error) {
   if (process.env.NODE_ENV !== "test")
     for (const warning of context.warnings) console.warn(warning);
   const message = error instanceof Error ? error.message : String(error);
   console.error(`Compile error: ${message}`);
-  if (error instanceof Error && error.stack)
-    console.error(error.stack.split("\n").slice(1).join("\n"));
 
   if (process.env.NODE_ENV !== 'test')
     process.exit(1);
