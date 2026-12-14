@@ -41,7 +41,7 @@ try {
       (_sourceId, source) =>
         parseCompilerSource(path.basename(_sourceId), source, true),
     );
-    codegen.generateModules(parsed as AstTable, graph.modules, context, entryId, graph.imports);
+    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
   } else {
     codegen.generate(parsed, context);
   }
