@@ -48,8 +48,8 @@ function parseSelfhostModule(sourceId, source) {
   }
 }
 
-const inline = Bun.argv[2] === "-e";
-const out = inline ? Bun.argv[5] : Bun.argv[4];
+function isInlineInvocation(): boolean { return Bun.argv[2] === "-e"; }
+const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
 if (!out) throw new Error("output path required; pass -o <path>");
 
 if (process.env.NODE_ENV !== 'test')
@@ -59,11 +59,11 @@ if (process.env.NODE_ENV !== 'test')
 const context = codegen.createContext()
 context.modules = loadModules()
 try {
-  const sourcePath = inline ? "inline.ts" : Bun.argv[2];
-  if (inline)
+  const sourcePath = isInlineInvocation() ? "inline.ts" : Bun.argv[2];
+  if (isInlineInvocation())
     if (Bun.argv[3] === undefined)
       throw new TypeError("onde -e requires source text");
-  const sourceText = inline ? Bun.argv[3] : await Bun.file(sourcePath).text();
+  const sourceText = isInlineInvocation() ? Bun.argv[3] : await Bun.file(sourcePath).text();
   const selfhost = isSelfhostBuildInvocation(Bun.argv);
   if (selfhost) context.deferPluginErrors = true;
   const useNative = usesNativeParser(Bun.argv);
