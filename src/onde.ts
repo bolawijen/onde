@@ -18,7 +18,7 @@ function selfhostModuleImports(source) {
   const imports = codegen.moduleImports(source);
   const result = [];
   for (let i = 0; i < imports.length; i++) {
-    if (imports[i] !== "./parser/typescript") result.push(imports[i]);
+    if (imports[i] !== "./parser/typescript" && imports[i] !== "./plugins/index") result.push(imports[i]);
   }
   return result;
 }
