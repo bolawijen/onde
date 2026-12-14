@@ -15,6 +15,11 @@ function synthetic(kind: number, node: ts.Node, children: NormalizedChild[] = []
   return { kind, start: node.getStart(), end: node.getEnd(), children };
 }
 
+function parserKind(kind: number): number {
+  const name = ts.SyntaxKind[kind] as unknown as string;
+  return (SyntaxKind as Record<string, number>)[name] ?? kind;
+}
+
 function normalizedChildren(node: ts.Node): NormalizedChild[] {
   const kind = node.kind;
   if (kind === ts.SyntaxKind.SourceFile)
@@ -66,7 +71,7 @@ function normalizedChildren(node: ts.Node): NormalizedChild[] {
           ...(element.propertyName ? [element.name] : []),
         ]);
       });
-      result.push(synthetic(ts.SyntaxKind.NamedExports, named, specifiers));
+      result.push(synthetic(SyntaxKind.NamedExports, named, specifiers));
     }
     if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);
     return result;
@@ -128,7 +133,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const isSynthetic = !("getStart" in node);
     const start = isSynthetic ? node.start : node.getStart(sourceFile);
     const end = isSynthetic ? node.end : node.getEnd();
-    const index = appendNode(table, node.kind, parent, byteOffsets[start] ?? 0,
+    const index = appendNode(table, isSynthetic ? node.kind : parserKind(node.kind), parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
     const children = isSynthetic ? node.children ?? [] : normalizedChildren(node);
     for (const child of children) add(child, index);
