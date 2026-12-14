@@ -1,6 +1,6 @@
 import path from "path";
 import { parseCompilerSource, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
-import { openSync, closeSync, chmodSync, writeSync, existsSync } from "fs";
+import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import "./plugins/index";
 import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
@@ -8,18 +8,6 @@ import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
-
-function resolveModule(importerId, specifier) {
-  return codegen.resolveModulePath(importerId, specifier, existsSync);
-}
-
-function readModule(sourceId) {
-  return Bun.file(sourceId).text();
-}
-
-function parseModule(sourceId, source) {
-  return parseCompilerSource(path.basename(sourceId), source, true);
-}
 
 const inline = Bun.argv[2] === "-e";
 const out = inline ? Bun.argv[5] : Bun.argv[4];
@@ -41,20 +29,7 @@ try {
   if (selfhost) context.deferPluginErrors = true;
   const useNative = usesNativeParser(Bun.argv);
   const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
-  if (useNative && !selfhost && !inline) {
-    const entryId = path.resolve(sourcePath);
-    const graph = await codegen.loadModuleGraph(
-      entryId,
-      parsed,
-      codegen.moduleImports,
-      resolveModule,
-      readModule,
-      parseModule,
-    );
-    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
-  } else {
-    codegen.generate(parsed, context);
-  }
+  codegen.generate(parsed, context);
   if (selfhost) assertNoUnsupported(context);
 } catch (error) {
   if (process.env.NODE_ENV !== "test")
