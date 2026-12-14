@@ -158,7 +158,10 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[callee];
     const property = table.nextSiblings[receiver];
-    if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+    if (table.kinds[receiver] !== SyntaxKind.Identifier) {
+      ctx.warnings.push(`plugin call receiver at byte ${table.starts[receiver]} is not an identifier`);
+      return false;
+    }
     name = `${astText(table, receiver)}.${astText(table, property)}`;
     const namespaceId = readIntern(name, ctx);
     member = namespaceId !== -1 && ctx.imports.includes(namespaceId)
@@ -167,10 +170,19 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   } else if (table.kinds[callee] === SyntaxKind.Identifier) {
     name = astText(table, callee);
     const id = readIntern(name, ctx);
-    if (id === -1 || !ctx.imports.includes(id)) return false;
+    if (id === -1 || !ctx.imports.includes(id)) {
+      ctx.warnings.push(`plugin function "${name}" is not registered as an import`);
+      return false;
+    }
     member = ctx.builtins[id] as ((args: number, ctx: CompilerContext) => any) | undefined;
-  } else return false;
-  if (!member) return false;
+  } else {
+    ctx.warnings.push(`plugin call callee at byte ${table.starts[callee]} (kind ${table.kinds[callee]}) is not supported`);
+    return false;
+  }
+  if (!member) {
+    ctx.warnings.push(`plugin function "${name}" has no registered emitter`);
+    return false;
+  }
 
   let count = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
