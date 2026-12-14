@@ -11,6 +11,7 @@ export const CMP_GT = 2;
 export const CMP_GE = 3;
 export const CMP_EQ = 4;
 export const CMP_NE = 5;
+export const CmpOp = { Lt: CMP_LT, Le: CMP_LE, Gt: CMP_GT, Ge: CMP_GE, Eq: CMP_EQ, Ne: CMP_NE };
 
 export type BinOp = number;
 export const BIN_ADD = 0;
@@ -18,6 +19,7 @@ export const BIN_SUB = 1;
 export const BIN_MUL = 2;
 export const BIN_DIV = 3;
 export const BIN_MOD = 4;
+export const BinOp = { Add: BIN_ADD, Sub: BIN_SUB, Mul: BIN_MUL, Div: BIN_DIV, Mod: BIN_MOD };
 
 // Comparison operators with their operands swapped: `a < b` ⇔ `b > a`.
 const SWAP_CMP: CmpOp[] = [
