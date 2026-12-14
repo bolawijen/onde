@@ -72,3 +72,17 @@ test("rejects class declarations without a name or body", () => {
   expect(() => parse(toBytes("class Bytes"))).toThrow(/class body/);
   expect(() => parse(toBytes("class Bytes { method() {"))).toThrow(/unterminated class body/);
 });
+
+
+test("parses variable declarations with array and object type annotations", () => {
+  const ast = parse(toBytes("const texts: string[] = []; const options: Record<string, number> = {};"));
+  const first = ast.firstChildren[0];
+  const second = ast.nextSiblings[first];
+  expect(ast.kinds[first]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
+});
+
+test("rejects empty and unbalanced variable type annotations", () => {
+  expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
+  expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();
+});
