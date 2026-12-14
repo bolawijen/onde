@@ -260,6 +260,34 @@ function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryI
     : undefined;
 }
 
+function importBinding(source: AstTable, child: number): { imported: string; local: string } {
+  const imported = source.firstChildren[child];
+  const local = source.nextSiblings[imported];
+  return {
+    imported: readUtf8(source.source, source.starts[imported], nodeLength(source, imported)),
+    local: local === -1
+      ? readUtf8(source.source, source.starts[imported], nodeLength(source, imported))
+      : readUtf8(source.source, source.starts[local], nodeLength(source, local)),
+  };
+}
+
+function importInfo(source: AstTable, node: number): { spec: string; namespace: string | undefined; bindings: { imported: string; local: string }[] } {
+  let spec = "";
+  let namespace: string | undefined;
+  const bindings: { imported: string; local: string }[] = [];
+  for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+    if (source.kinds[child] === SyntaxKind.StringLiteral) {
+      spec = readUtf8(source.source, source.starts[child], nodeLength(source, child)).slice(1, -1);
+    } else if (source.kinds[child] === SyntaxKind.NamespaceImport) {
+      const local = source.firstChildren[child];
+      if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+    } else if (source.kinds[child] === SyntaxKind.ImportSpecifier) {
+      bindings.push(importBinding(source, child));
+    }
+  }
+  return { spec, namespace, bindings };
+}
+
 // Link named imports between native source tables when every dependency has
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
@@ -267,32 +295,6 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   if (!validateLinkedDependencies(dependencies, ctx)) return ctx;
 
 
-  const importInfo = (source: AstTable, node: number) => {
-    let spec = "";
-    let namespace: string | undefined;
-    const bindings: { imported: string; local: string }[] = [];
-    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-      const kind = source.kinds[child];
-      if (kind === SyntaxKind.StringLiteral) {
-        const value = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-        spec = value.slice(1, -1);
-      } else if (kind === SyntaxKind.NamespaceImport) {
-        const local = source.firstChildren[child];
-        if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));
-      } else if (kind === SyntaxKind.ImportSpecifier) {
-        const imported = source.firstChildren[child];
-        if (imported === -1) continue;
-        const local = source.nextSiblings[imported];
-        bindings.push({
-          imported: readUtf8(source.source, source.starts[imported], nodeLength(source, imported)),
-          local: local === -1
-            ? readUtf8(source.source, source.starts[imported], nodeLength(source, imported))
-            : readUtf8(source.source, source.starts[local], nodeLength(source, local)),
-        });
-      }
-    }
-    return { spec, namespace, bindings };
-  };
   const checkImports = (source: AstTable): boolean => {
     const namespaces = new Map<string, { spec: string; exports: Set<string> }>();
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
