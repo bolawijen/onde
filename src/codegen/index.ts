@@ -381,8 +381,7 @@ function eraseTypeIdentifiers(source: AstTable, node: number, ctx: CompilerConte
 function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContext): boolean {
   if (source.kinds[node] !== SyntaxKind.VariableStatement ||
       (source.flags[node] & AST_FLAG_CONST) === 0) return false;
-  const declaration = source.firstChildren[node];
-  const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+  const name = source.firstChildren[source.firstChildren[node]];
   if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
   const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
   // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
