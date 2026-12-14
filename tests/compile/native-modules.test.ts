@@ -194,6 +194,45 @@ test("native import binds an aliased plugin function to its local name", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
+test("native import lowers a plugin namespace and member call", () => {
+  const ctx = createContext();
+  ctx.modules = [{
+    specifier: "probe",
+    loader: "object",
+    members: {
+      ping: (_args, state) => { state.instructs.push(0x90); },
+    },
+  }];
+
+  generate(parse('import * as api from "probe"; api.ping();'), ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
+});
+
+test("native linked dependency lowers a plugin namespace import", () => {
+  const ctx = createContext();
+  ctx.modules = [{
+    specifier: "probe",
+    loader: "object",
+    members: {
+      ping: (_args, state) => { state.instructs.push(0x90); },
+    },
+  }];
+
+  generateModules(
+    parse('import { run } from "./runner"; run();'),
+    [{
+      specifier: "./runner",
+      ast: parse('import * as api from "probe"; export function run() { api.ping(); }'),
+    }],
+    ctx,
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
+});
+
 test("native side-effect import accepts a registered plugin module without bindings", () => {
   const ctx = createContext();
   ctx.modules = [{
