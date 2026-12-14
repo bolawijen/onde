@@ -13,13 +13,12 @@ import { registerObjectLiteral } from "./object-literal";
 // ─── functions ───────────────────────────────────────────────────────────
 // User-defined functions are emitted as their own code blobs after the main
 // body; every call is a near `call rel32` patched once all blobs have a
-// position. Registers r12-r15 are the variable slots, so a function saves and
+// position. Registers r12-r15, rbx, and rbp are the variable slots, so a function saves and
 // restores them (its own prologue/epilogue) to keep the caller's values alive.
 //
 // All function/call state lives in CompilerContext as flat parallel arrays
 // indexed by function id, so there is one home for the record and no module
 // level mutable globals.
-const FUNCTION_VAR_REGS = [12, 13, 14, 15, 3, 5];
 export const ARG_REGS = [7, 6, 2, 1, 8, 9]; // rdi, rsi, rdx, rcx, r8, r9
 
 export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
@@ -27,7 +26,7 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
   if (id === -1) return undefined;
   if (ctx.localNames) {
     const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return FUNCTION_VAR_REGS[i];
+    if (i !== -1) return NAME_VAR_REGS[i];
   }
   const i = ctx.identifiers.indexOf(id);
   return i !== -1 ? 12 + i : undefined;
@@ -89,9 +88,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         params.push(writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx));
         child = table.nextSiblings[child];
       }
-      if (params.length > FUNCTION_VAR_REGS.length) {
+      if (params.length > NAME_VAR_REGS.length) {
         const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
-        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${FUNCTION_VAR_REGS.length}`);
+        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${NAME_VAR_REGS.length}`);
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
@@ -196,9 +195,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     }
 
     const params: number[] = [];
-    let supported = fn.parameters.length <= FUNCTION_VAR_REGS.length;
+    let supported = fn.parameters.length <= NAME_VAR_REGS.length;
     if (!supported)
-      warnUnsupported(fn, `functions support at most ${FUNCTION_VAR_REGS.length} parameters`, ctx);
+      warnUnsupported(fn, `functions support at most ${NAME_VAR_REGS.length} parameters`, ctx);
     for (const param of fn.parameters) {
       if (param.name.kind !== SyntaxKind.Identifier || param.initializer || param.dotDotDotToken) {
         supported = false;
@@ -240,10 +239,10 @@ export function functionBlobs(
 }
 
 //  one function as a code blob:
-//   push r12..r15            ; frame: keep the caller's variable slots
+//   push all six variable registers            ; frame: keep the caller's variable slots
 //   mov <slot>, <arg reg>    ; bind parameters
 //   <body>
-//   pop r15..r12             ; epilogue (all `return`s jump here)
+//   pop all six variable registers             ; epilogue (all `return`s jump here)
 //   ret
 function emitFunction(
   index: number,
@@ -251,7 +250,7 @@ function emitFunction(
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
 
-  for (const reg of FUNCTION_VAR_REGS) pushReg(reg, ctx);
+  for (const reg of NAME_VAR_REGS) pushReg(reg, ctx);
 
   ctx.localNames = [];
   ctx.activeFunction = fi;
@@ -277,7 +276,7 @@ function emitFunction(
   ctx.localNames = null;
 
   const epilogue = ctx.instructs.length;
-  for (let i = FUNCTION_VAR_REGS.length - 1; i >= 0; i--) popReg(FUNCTION_VAR_REGS[i], ctx);
+  for (let i = NAME_VAR_REGS.length - 1; i >= 0; i--) popReg(NAME_VAR_REGS[i], ctx);
   ret(ctx);
 
   for (const operand of returns) patchJump(operand, epilogue, ctx);
