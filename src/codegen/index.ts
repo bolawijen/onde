@@ -138,7 +138,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       }
       for (const name of names) {
         if (!exports.has(name)) {
-          ctx.warnings.push(`linked module "${spec}" does not export "${name}"`);
+          ctx.warnings.push(`linked module "${spec}" does not export function "${name}"`);
           return false;
         }
       }
