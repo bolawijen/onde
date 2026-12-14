@@ -115,8 +115,11 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         if (kind === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
         else if (kind === SyntaxKind.ImportSpecifier) {
           if (text.startsWith("*")) {
-            ctx.warnings.push(`linked namespace imports are not supported at byte ${source.starts[node]}`);
-            return false;
+            if (!ctx.modules.some((module) => module.specifier === spec)) {
+              ctx.warnings.push(`linked namespace imports currently require a registered plugin module at byte ${source.starts[node]}`);
+              return false;
+            }
+            continue;
           }
           // The linker validates the exported name, while codegen's native
           // import lowering binds the local alias used by call sites.
