@@ -86,3 +86,19 @@ test("rejects empty and unbalanced variable type annotations", () => {
   expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
   expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();
 });
+
+
+test("parses typed function parameters with default initializers", () => {
+  const ast = parse(toBytes("function process(ctx: Context, code: number = 0) {}"));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.FunctionDeclaration);
+  const name = ast.firstChildren[declaration];
+  const firstParameter = ast.nextSiblings[name];
+  const secondParameter = ast.nextSiblings[firstParameter];
+  expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Identifier);
+});
+
+test("rejects incomplete default parameter initializers", () => {
+  expect(() => parse(toBytes("function process(code: number = ) {}"))).toThrow();
+});
