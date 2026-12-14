@@ -43,3 +43,12 @@ test("native functions return object literals and propagate their layout to vari
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[slot]).toBe(42);
 });
+
+
+test("native property access lowers directly from an object-returning call", () => {
+  const ctx = compile("function createContext() { return { value: 42 }; } if (createContext().value == 42) { let result = 1; }");
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
