@@ -1,5 +1,5 @@
 import * as ts from "../../lib/typescript.js";
-import { AstFlags, AstTable, appendNode, createAstTable } from "./ast";
+import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AstTable, appendNode, createAstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
@@ -213,12 +213,12 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     if (!isSynthetic) {
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
       if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
-        table.flags[index] |= AstFlags.Exported;
+        table.flags[index] |= AST_FLAG_EXPORTED;
       if (node.kind === ts.SyntaxKind.VariableStatement) {
         const declarationFlags = (node as ts.VariableStatement).declarationList.flags;
-        if (declarationFlags & ts.NodeFlags.Const) table.flags[index] |= AstFlags.Const;
-        else if (declarationFlags & ts.NodeFlags.Let) table.flags[index] |= AstFlags.Let;
-        else table.flags[index] |= AstFlags.Var;
+        if (declarationFlags & ts.NodeFlags.Const) table.flags[index] |= AST_FLAG_CONST;
+        else if (declarationFlags & ts.NodeFlags.Let) table.flags[index] |= AST_FLAG_LET;
+        else table.flags[index] |= AST_FLAG_VAR;
       }
     }
     const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
