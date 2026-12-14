@@ -130,6 +130,7 @@ export const SyntaxKind = {
   VariableDeclaration: 261,
   ExpressionStatement: 245,
   IfStatement: 246,
+  WhileStatement: 248,
   ForStatement: 249,
   ForInStatement: 250,
   ForOfStatement: 251,
