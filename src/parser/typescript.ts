@@ -9,7 +9,7 @@ type NormalizedChild = ts.Node | {
   start: number;
   end: number;
   children?: NormalizedChild[];
-  synthetic?: boolean;
+  __ondeSynthetic?: true;
 };
 
 function sourceNodeStart(text: string, start: number, end: number): number {
@@ -63,7 +63,7 @@ function synthetic(
     start: sourceNodeStart(text, node.pos, node.end),
     end: node.end,
     children,
-    synthetic: true,
+    __ondeSynthetic: true,
   };
 }
 
@@ -144,7 +144,7 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
       kind: SyntaxKind.OmittedExpression,
       start: pos,
       end: pos,
-      synthetic: true,
+      __ondeSynthetic: true,
     });
     const initializer = loop.initializer && ts.isVariableDeclarationList(loop.initializer)
       ? synthetic(SyntaxKind.VariableStatement, loop.initializer, text, [...loop.initializer.declarations])
@@ -200,7 +200,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   byteOffsets[text.length] = byteOffset;
 
   const add = (node: NormalizedChild, parent: number): void => {
-    const isSynthetic = "synthetic" in node && node.synthetic === true;
+    const isSynthetic = "__ondeSynthetic" in node && node.__ondeSynthetic === true;
     const rawStart = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
     const end = node.end;
     const isDeclaration = !isSynthetic &&
