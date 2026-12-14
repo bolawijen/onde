@@ -54,7 +54,7 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
 
 import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
-import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
+import { resolveConditionImpl, resolveOperand } from "./conditions";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
