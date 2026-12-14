@@ -140,7 +140,9 @@ export function materializeObjectLiteral(
       storeElemImm(dest, offset, boolean, 8, ctx);
     } else if (kind === SyntaxKind.ObjectLiteralExpression) {
       pushReg(dest, ctx);
-      const childLayout = materializeObjectLiteral(scratch, table, value, ctx, evalValue);
+      const childLayout = materializeObjectLiteral(
+        scratch, table, value, ctx, evalValue, ctx.objectPropObjectIds[slot] ?? -1,
+      );
       popReg(dest, ctx);
       if (childLayout === undefined) return undefined;
       ctx.objectPropValueTypes[slot] = PROP_OBJECT;
