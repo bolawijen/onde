@@ -37,6 +37,7 @@ function nativeImport(index: number, table: AstTable): { spec: string; bindings:
         const local = (alias < 0 ? text : text.slice(alias + 4)).trim();
         bindings.push({ imported, local });
       }
+    }
   }
   return { spec, bindings, namespace };
 }
