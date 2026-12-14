@@ -178,6 +178,14 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return ctx;
         }
+      } else if (kind === SyntaxKind.EnumDeclaration) {
+        const name = dependency.ast.firstChildren[node];
+        const enumName = name === -1 ? "" :
+          readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
+        if (enumName !== "AstColumn") {
+          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
+          return ctx;
+        }
       } else if (kind === SyntaxKind.ClassDeclaration) {
         const name = dependency.ast.firstChildren[node];
         const className = name === -1 ? "" :
