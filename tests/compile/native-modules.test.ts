@@ -461,6 +461,24 @@ test("native linker lowers identical relative imports against each owning source
 });
 
 
+test("module graph deduplicates repeated imports from the same source", async () => {
+  const graph = await loadModuleGraph(
+    "/src/entry.ts",
+    parse('import { first } from "./shared"; import { second } from "./shared";'),
+    moduleImports,
+    async () => "/src/shared.ts",
+    async () => "export function first() { return 1; } export function second() { return 2; }",
+    (_sourceId, source) => parse(source),
+  );
+
+  expect(graph.modules).toHaveLength(1);
+  expect(graph.imports).toEqual([{
+    importerId: "/src/entry.ts",
+    specifier: "./shared",
+    sourceId: "/src/shared.ts",
+  }]);
+});
+
 test("module graph loads transitive dependencies once and preserves cyclic import edges", async () => {
   const sources: Record<string, string> = {
     "/src/a.ts": 'import "./shared";',
