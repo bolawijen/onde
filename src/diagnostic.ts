@@ -251,24 +251,6 @@ export function findNodeAt(t: AstTable, byte: number): number {
   return best;
 }
 
-function ancestryPath(t: AstTable, node: number): number[] {
-  const nodes = [0];
-  const children = [t.firstChildren[0]];
-  while (nodes.length && nodes[nodes.length - 1] !== node) {
-    const top = nodes.length - 1;
-    const child = children[top];
-    if (child === -1) {
-      nodes.pop();
-      children.pop();
-      continue;
-    }
-    children[top] = t.nextSiblings[child];
-    nodes.push(child);
-    children.push(t.firstChildren[child]);
-  }
-  return nodes;
-}
-
 /** "IfStatement > BlockStatement > FunctionDeclaration" (innermost first). */
 function ancestryPath(t: AstTable, node: number): number[] {
   const walk: any = { nodes: [0], children: [t.firstChildren[0]], path: [0] };
