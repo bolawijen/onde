@@ -327,27 +327,25 @@ function rex4(w: boolean, r: boolean, x: boolean, b: boolean): number {
 
 // [base + disp] element load into a 64-bit register.
 export function loadElem(dest: number, base: number, disp: number, size: number, signed: boolean, ctx: CompilerContext): void {
-  const ins = ctx.instructs;
   if (size === 8) {
-    ins.push(rex4(true, dest >= 8, false, base >= 8), 0x8b);
+    ctx.instructs.push(rex4(true, dest >= 8, false, base >= 8), 0x8b);
   } else if (size === 4) {
-    if (signed) ins.push(rex4(true, dest >= 8, false, base >= 8), 0x63);   // movsxd
-    else ins.push(rex4(false, dest >= 8, false, base >= 8), 0x8b);         // mov r32
+    if (signed) ctx.instructs.push(rex4(true, dest >= 8, false, base >= 8), 0x63);   // movsxd
+    else ctx.instructs.push(rex4(false, dest >= 8, false, base >= 8), 0x8b);         // mov r32
   } else {
-    const op = size === 1 ? (signed ? 0xbe : 0xb6) : (signed ? 0xbf : 0xb7);
     // Signed sub-word loads need REX.W so movsx sign-extends to all 64 bits.
-    ins.push(rex4(signed, dest >= 8, false, base >= 8), 0x0f, op);
+    ctx.instructs.push(rex4(signed, dest >= 8, false, base >= 8), 0x0f,
+      size === 1 ? (signed ? 0xbe : 0xb6) : (signed ? 0xbf : 0xb7));
   }
   pushMemOperand(dest, base, disp, ctx);
 }
 
 // [base + disp] element store, copying the low `size` bytes of `src`.
 export function storeElem(base: number, disp: number, src: number, size: number, ctx: CompilerContext): void {
-  const ins = ctx.instructs;
-  if (size === 8) ins.push(rex4(true, src >= 8, false, base >= 8), 0x89);
-  else if (size === 4) ins.push(rex4(false, src >= 8, false, base >= 8), 0x89);
-  else if (size === 2) ins.push(0x66, rex4(false, src >= 8, false, base >= 8), 0x89);
-  else ins.push(rex4(false, src >= 8, false, base >= 8), 0x88);
+  if (size === 8) ctx.instructs.push(rex4(true, src >= 8, false, base >= 8), 0x89);
+  else if (size === 4) ctx.instructs.push(rex4(false, src >= 8, false, base >= 8), 0x89);
+  else if (size === 2) ctx.instructs.push(0x66, rex4(false, src >= 8, false, base >= 8), 0x89);
+  else ctx.instructs.push(rex4(false, src >= 8, false, base >= 8), 0x88);
   pushMemOperand(src, base, disp, ctx);
 }
 
@@ -356,9 +354,9 @@ export function storeElemImm(base: number, disp: number, imm: number, size: numb
   const ins = ctx.instructs;
   if (size === 8) {
     if (Number.isSafeInteger(imm) && imm >= -0x80000000 && imm <= 0x7fffffff) {
-      ins.push(rex4(true, false, false, base >= 8), 0xc7);
+      ctx.instructs.push(rex4(true, false, false, base >= 8), 0xc7);
       pushMemOperand(0, base, disp, ctx);
-      pushImm32(ins, imm);
+      pushImm32(ctx.instructs, imm);
     } else {
       // x86 has no mov-r/m64, imm64 encoding. load the whole safe integer into
       // a scratch register, then store it, so array/object data is not narrowed.
@@ -366,46 +364,42 @@ export function storeElemImm(base: number, disp: number, imm: number, size: numb
       storeElem(base, disp, 0, size, ctx);
     }
   } else if (size === 4) {
-    ins.push(rex4(false, false, false, base >= 8), 0xc7);
+    ctx.instructs.push(rex4(false, false, false, base >= 8), 0xc7);
     pushMemOperand(0, base, disp, ctx);
-    pushU32Bits(ins, imm); // typed-array width conversion is intentionally modulo 2^32
+    pushU32Bits(ctx.instructs, imm); // typed-array width conversion is intentionally modulo 2^32
   } else if (size === 2) {
-    ins.push(0x66, rex4(false, false, false, base >= 8), 0xc7);
+    ctx.instructs.push(0x66, rex4(false, false, false, base >= 8), 0xc7);
     pushMemOperand(0, base, disp, ctx);
     const bits = toUintN(imm, 16);
-    ins.push(bits & 0xff, (bits >>> 8) & 0xff);
+    ctx.instructs.push(bits & 0xff, (bits >>> 8) & 0xff);
   } else if (size === 1) {
-    ins.push(rex4(false, false, false, base >= 8), 0xc6);
+    ctx.instructs.push(rex4(false, false, false, base >= 8), 0xc6);
     pushMemOperand(0, base, disp, ctx);
-    ins.push(toUintN(imm, 8)); // typed-array width conversion is intentionally modulo 2^8
+    ctx.instructs.push(toUintN(imm, 8)); // typed-array width conversion is intentionally modulo 2^8
   } else throw new RangeError(`unsupported element width: ${size}`);
 }
 
 // [base + index * size] element load (runtime index).
 export function loadElemIndexed(dest: number, base: number, index: number, size: number, signed: boolean, ctx: CompilerContext): void {
-  const ins = ctx.instructs;
-  const scaleBits = size === 8 ? 3 : size === 4 ? 2 : size === 2 ? 1 : 0;
-  if (size === 8) ins.push(rex4(true, dest >= 8, index >= 8, base >= 8), 0x8b);
+  if (size === 8) ctx.instructs.push(rex4(true, dest >= 8, index >= 8, base >= 8), 0x8b);
   else if (size === 4) {
-    if (signed) ins.push(rex4(true, dest >= 8, index >= 8, base >= 8), 0x63);
-    else ins.push(rex4(false, dest >= 8, index >= 8, base >= 8), 0x8b);
+    if (signed) ctx.instructs.push(rex4(true, dest >= 8, index >= 8, base >= 8), 0x63);
+    else ctx.instructs.push(rex4(false, dest >= 8, index >= 8, base >= 8), 0x8b);
   } else {
-    const op = size === 1 ? (signed ? 0xbe : 0xb6) : (signed ? 0xbf : 0xb7);
     // Signed sub-word loads need REX.W so movsx sign-extends to all 64 bits.
-    ins.push(rex4(signed, dest >= 8, index >= 8, base >= 8), 0x0f, op);
+    ctx.instructs.push(rex4(signed, dest >= 8, index >= 8, base >= 8), 0x0f,
+      size === 1 ? (signed ? 0xbe : 0xb6) : (signed ? 0xbf : 0xb7));
   }
-  pushSibOperand(dest, base, index, scaleBits, ctx);
+  pushSibOperand(dest, base, index, size === 8 ? 3 : size === 4 ? 2 : size === 2 ? 1 : 0, ctx);
 }
 
 // [base + index * size] element store (runtime index).
 export function storeElemIndexed(base: number, index: number, src: number, size: number, ctx: CompilerContext): void {
-  const ins = ctx.instructs;
-  const scaleBits = size === 8 ? 3 : size === 4 ? 2 : size === 2 ? 1 : 0;
-  if (size === 8) ins.push(rex4(true, src >= 8, index >= 8, base >= 8), 0x89);
-  else if (size === 4) ins.push(rex4(false, src >= 8, index >= 8, base >= 8), 0x89);
-  else if (size === 2) ins.push(0x66, rex4(false, src >= 8, index >= 8, base >= 8), 0x89);
-  else ins.push(rex4(false, src >= 8, index >= 8, base >= 8), 0x88);
-  pushSibOperand(src, base, index, scaleBits, ctx);
+  if (size === 8) ctx.instructs.push(rex4(true, src >= 8, index >= 8, base >= 8), 0x89);
+  else if (size === 4) ctx.instructs.push(rex4(false, src >= 8, index >= 8, base >= 8), 0x89);
+  else if (size === 2) ctx.instructs.push(0x66, rex4(false, src >= 8, index >= 8, base >= 8), 0x89);
+  else ctx.instructs.push(rex4(false, src >= 8, index >= 8, base >= 8), 0x88);
+  pushSibOperand(src, base, index, size === 8 ? 3 : size === 4 ? 2 : size === 2 ? 1 : 0, ctx);
 }
 
 function pushImm32(ins: Bytes, imm: number): void {
