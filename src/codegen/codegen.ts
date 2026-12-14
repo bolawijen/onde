@@ -126,16 +126,15 @@ function nativeForOfName(table: AstTable, nameNode: number): string {
 function nativeForOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContext): IterationValue[] | undefined {
   const values: IterationValue[] = [];
   for (let element = table.firstChildren[iterable]; element !== -1; element = table.nextSiblings[element]) {
-    const kind = table.kinds[element];
-    if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    if (table.kinds[element] === SyntaxKind.StringLiteral || table.kinds[element] === SyntaxKind.NoSubstitutionTemplateLiteral) {
       values.push({ str: readUtf8(table.source, table.starts[element], nodeLength(table, element)).slice(1, -1) });
-    } else if (kind === SyntaxKind.NumericLiteral) {
+    } else if (table.kinds[element] === SyntaxKind.NumericLiteral) {
       const value = Number(readUtf8(table.source, table.starts[element], nodeLength(table, element)));
       if (!Number.isFinite(value)) return undefined;
       values.push({ imm: value });
-    } else if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) {
-      values.push({ imm: kind === SyntaxKind.TrueKeyword ? 1 : 0 });
-    } else if (kind === SyntaxKind.Identifier) {
+    } else if (table.kinds[element] === SyntaxKind.TrueKeyword || table.kinds[element] === SyntaxKind.FalseKeyword) {
+      values.push({ imm: table.kinds[element] === SyntaxKind.TrueKeyword ? 1 : 0 });
+    } else if (table.kinds[element] === SyntaxKind.Identifier) {
       const id = readIntern(readUtf8(table.source, table.starts[element], nodeLength(table, element)), ctx);
       const reg = readNameId(id, ctx);
       if (reg === undefined) return undefined;
