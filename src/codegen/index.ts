@@ -316,15 +316,15 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         if (exports) namespaces.set(info.namespace, { spec: info.spec, exports });
       }
       if (info.bindings.length === 0) continue;
-      const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports);
+      const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
       if (!exports) {
         if (ctx.modules.some((module) => module.specifier === info.spec)) continue;
-        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, entryId, dependencies) ?? "<entry>"}"`);
+        ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
         return false;
       }
       for (const binding of info.bindings) {
         if (!exports.has(binding.imported)) {
-          const importer = sourceIdFor(source, entry, entryId, dependencies) ?? "<entry>";
+          const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
           ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export function "${binding.imported}"`);
           return false;
         }
@@ -495,10 +495,10 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      const dependency = linkedDependency(source, info.spec, entry, entryId, dependencies, imports);
+      const dependency = linkedDependency(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
       if (!dependency) continue;
       if (info.namespace) {
-        const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports) ?? new Set<string>();
+        const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) ?? new Set<string>();
         ctx.namespaceImportIds.push(writeIntern(info.namespace, ctx));
         ctx.namespaceImportStarts.push(ctx.namespaceImportMemberIds.length);
         let count = 0;
@@ -577,7 +577,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
       if (!info.namespace) continue;
-      const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports) ?? new Set<string>();
+      const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) ?? new Set<string>();
       ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
       ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
       let count = 0;
