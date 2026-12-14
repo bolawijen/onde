@@ -139,8 +139,9 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
     for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
     const childList = writeArgList(count, ctx);
     let i = 0;
-    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el], i++) {
+    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
       if (!writeNativeArg(childList, i, table, el, ctx)) return false;
+      i++;
     }
     writeArg(list, argIndex, ARG_LIST, childList, ctx);
     return true;
