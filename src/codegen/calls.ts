@@ -170,7 +170,10 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
     const property = table.nextSiblings[receiver];
     if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
     name = `${astText(table, receiver)}.${astText(table, property)}`;
-    member = resolveMember(astText(table, receiver), astText(table, property), ctx);
+    const namespaceId = readIntern(name, ctx);
+    member = namespaceId !== -1 && ctx.imports.includes(namespaceId)
+      ? ctx.builtins[namespaceId] as ((args: number, ctx: CompilerContext) => any) | undefined
+      : resolveMember(astText(table, receiver), astText(table, property), ctx);
   } else if (table.kinds[callee] === SyntaxKind.Identifier) {
     name = astText(table, callee);
     const id = readIntern(name, ctx);
