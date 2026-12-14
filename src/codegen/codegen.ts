@@ -28,14 +28,15 @@ function nativeImport(index: number, table: AstTable): { spec: string; bindings:
     const text = readUtf8(table.source, table.starts[child], nodeLength(table, child));
     if (table.kinds[child] === SyntaxKind.StringLiteral) spec = text.slice(1, -1);
     else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
-      const alias = text.indexOf(" as ");
-      const imported = (alias < 0 ? text : text.slice(0, alias)).trim();
-      const local = (alias < 0 ? text : text.slice(alias + 4)).trim();
-      bindings.push({ imported, local });
-    } else if (table.kinds[child] === 275) {
-      const alias = text.match(/^\\*\\s+as\\s+(.+)$/);
-      if (alias) namespace = alias[1].trim();
-    }
+      if (text.startsWith("*")) {
+        const alias = text.match(/^\\*\\s+as\\s+(.+)$/);
+        if (alias) namespace = alias[1].trim();
+      } else {
+        const alias = text.indexOf(" as ");
+        const imported = (alias < 0 ? text : text.slice(0, alias)).trim();
+        const local = (alias < 0 ? text : text.slice(alias + 4)).trim();
+        bindings.push({ imported, local });
+      }
   }
   return { spec, bindings, namespace };
 }
