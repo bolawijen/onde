@@ -307,7 +307,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
         if (exports) namespaces.set(info.namespace, { spec: info.spec, exports });
       }
       if (info.bindings.length === 0) continue;
-      const exports = exportsFor(source, info.spec);
+      const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports);
       if (!exports) {
         if (ctx.modules.some((module) => module.specifier === info.spec)) continue;
         ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, entryId, dependencies) ?? "<entry>"}"`);
@@ -315,7 +315,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       }
       for (const binding of info.bindings) {
         if (!exports.has(binding.imported)) {
-          const importer = sourceIdFor(source) ?? "<entry>";
+          const importer = sourceIdFor(source, entry, entryId, dependencies) ?? "<entry>";
           ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export function "${binding.imported}"`);
           return false;
         }
@@ -486,10 +486,10 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      const dependency = linkedDependency(source, info.spec);
+      const dependency = linkedDependency(source, info.spec, entry, entryId, dependencies, imports);
       if (!dependency) continue;
       if (info.namespace) {
-        const exports = exportsFor(source, info.spec) ?? new Set<string>();
+        const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports) ?? new Set<string>();
         ctx.namespaceImportIds.push(writeIntern(info.namespace, ctx));
         ctx.namespaceImportStarts.push(ctx.namespaceImportMemberIds.length);
         let count = 0;
@@ -536,8 +536,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
     const previous = ctx.funcNames.indexOf(ctx.funcNames[i]);
     if (previous !== i) {
       const name = readInternText(ctx.funcNames[i], ctx);
-      const firstSource = sourceIdFor(ctx.funcSources[previous] as AstTable) ?? "<entry>";
-      const secondSource = sourceIdFor(ctx.funcSources[i] as AstTable) ?? "<entry>";
+      const firstSource = sourceIdFor(ctx.funcSources[previous] as AstTable, entry, entryId, dependencies) ?? "<entry>";
+      const secondSource = sourceIdFor(ctx.funcSources[i] as AstTable, entry, entryId, dependencies) ?? "<entry>";
       ctx.warnings.push(`linked modules declare function "${name}" in both "${firstSource}" and "${secondSource}"`);
       return ctx;
     }
@@ -568,7 +568,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
       if (!info.namespace) continue;
-      const exports = exportsFor(source, info.spec) ?? new Set<string>();
+      const exports = exportsFor(source, info.spec, entry, entryId, dependencies, imports) ?? new Set<string>();
       ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
       ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
       let count = 0;
