@@ -74,3 +74,11 @@ test("while statements retain condition and body", () => {
   expect(ast.kinds[condition]).toBe(SyntaxKind.BinaryExpression);
   expect(ast.kinds[body]).toBe(SyntaxKind.ExpressionStatement);
 });
+
+test("contextual type keyword can be used as an expression identifier", () => {
+  const ast = parseBuffer(new TextEncoder().encode("const type = 1; const result = type === 1;"));
+  const identifiers = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .filter((index) => ast.kinds[index] === SyntaxKind.Identifier);
+
+  expect(identifiers.length).toBeGreaterThanOrEqual(3);
+});
