@@ -66,3 +66,35 @@ test("native functions preserve nested object layouts on returned literals", () 
   expect(ctx.objectPropValueTypes[childSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[childSlot]).toBe(7);
 });
+
+
+test("native functions return object variables with their precomputed layout", () => {
+  const ctx = compile("function createContext() { let value = { x: 7 }; return value; } let context = createContext(); if (context.x == 7) { let result = 1; }");
+  const layout = objectLayoutForName("context", ctx);
+  const slot = objectPropertySlot(layout, "x", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[slot]).toBe(7);
+});
+
+test("native functions propagate object layouts from returned parameters", () => {
+  const ctx = compile("function identity(value) { return value; } let point = { x: 7 }; let copy = identity(point); if (copy.x == 7) { let result = 1; }");
+  const layout = objectLayoutForName("copy", ctx);
+  const slot = objectPropertySlot(layout, "x", ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnParamIndices[0]).toBe(0);
+  expect(layout).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[slot]).toBe(7);
+});
+
+test("native direct property access propagates object layout through returned parameters", () => {
+  const ctx = compile("function identity(value) { return value; } let point = { x: 7 }; if (identity(point).x == 7) { let result = 1; }");
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcReturnParamIndices[0]).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
