@@ -1,5 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AstTable, nodeLength } from "../parser/ast";
+import { nodeLength } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { writeIntern } from "../name";
 import type { CompilerContext } from "./context";
