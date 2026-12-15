@@ -12,8 +12,8 @@ test("local and spill slots occupy disjoint rbp-relative ranges", () => {
     localSlots: 3,
     spillSlots: 2,
     slotCount: 5,
-    frameSize: 96,
-    stackAllocationSize: 56,
+    frameSize: 80,
+    stackAllocationSize: 40,
   });
   expect([0, 1, 2].map((slot) => localFrameOffset(frame, slot))).toEqual([-48, -56, -64]);
   expect([0, 1].map((slot) => spillFrameSlotOffset(frame, slot))).toEqual([-72, -80]);
