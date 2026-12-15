@@ -1,4 +1,5 @@
 import type * as ts from "typescript";
+import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import { addImm, addReg, divMod, imulImm, imulReg, movImm, popReg, pushReg, subImm, subReg } from "./control-flow";
@@ -17,9 +18,9 @@ function resolveRightOperand(
   expression: ts.Expression, dest: number, ctx: CompilerContext,
   evaluate: ExpressionEvaluator, resolveOperand: OperandResolver, containsDivMod: DivisionScanner,
 ): Operand | undefined {
-  if (expression.kind === ts.SyntaxKind.PrefixUnaryExpression) {
+  if (expression.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expression as ts.PrefixUnaryExpression;
-    if (unary.operator === ts.SyntaxKind.MinusToken && unary.operand.kind === ts.SyntaxKind.NumericLiteral)
+    if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
       return { imm: -Number((unary.operand as ts.NumericLiteral).text) };
   }
 
@@ -27,7 +28,7 @@ function resolveRightOperand(
   if (simple) return simple;
 
   const scratch = dest === R_RAX ? R_R11 : R_RAX;
-  if (expression.kind === ts.SyntaxKind.BinaryExpression || expression.kind === ts.SyntaxKind.ParenthesizedExpression) {
+  if (expression.kind === SyntaxKind.BinaryExpression || expression.kind === SyntaxKind.ParenthesizedExpression) {
     const guarded = containsDivMod(expression) && (dest === R_RAX || dest === R_R10 || dest === R_R11);
     if (guarded) pushReg(dest, ctx);
     const ok = evaluate(scratch, expression, ctx);
