@@ -1113,7 +1113,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
           storeElem(reg, i * 8, 0, 8, ctx);
         } else if (elKind === SyntaxKind.Identifier) {
           const elName = astText(list, el);
-          const elReg = readNameId(readIntern(elName, ctx), ctx);
+          const elReg = nameValueRegister(readIntern(elName, ctx), RAX, ctx);
           if (elReg !== undefined) storeElem(reg, i * 8, elReg, 8, ctx);
         }
       }
