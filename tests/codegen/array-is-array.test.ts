@@ -209,3 +209,14 @@ test("Array.isArray accepts a valid zero-length array", () => {
   expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
     .toEqual([0xb8, 1, 0, 0, 0]);
 });
+
+test("Array.isArray rejects array literals with corrupted child offsets", () => {
+  const ctx = createContext();
+  const child = writeArgList(0, ctx);
+  const args = writeArgList(1, ctx);
+  writeArg(args, 0, ARG_LIST, child, ctx);
+  ctx.callArgStarts[child] = Number.NaN;
+
+  expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+  expect(ctx.instructs.length).toBe(0);
+});
