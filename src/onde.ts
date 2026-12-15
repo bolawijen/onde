@@ -58,8 +58,11 @@ if (process.env.NODE_ENV !== 'test')
 // ─── Parse ───────────────────────────────────────────────────────────────
 const context = codegen.createContext()
 context.modules = loadModules()
-const sourcePath = isInlineInvocation() ? "inline.ts" : Bun.argv[2];
-const sourceText = isInlineInvocation() ? Bun.argv[3] : await Bun.file(sourcePath).text();
+let sourcePath = Bun.argv[2];
+if (isInlineInvocation()) sourcePath = "inline.ts";
+let sourceText: string;
+if (isInlineInvocation()) sourceText = Bun.argv[3];
+else sourceText = await Bun.file(sourcePath).text();
 const selfhost = isSelfhostBuildInvocation(Bun.argv);
 if (selfhost) context.deferPluginErrors = true;
 const useNative = usesNativeParser(Bun.argv);
