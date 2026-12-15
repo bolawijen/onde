@@ -453,31 +453,27 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
   if (kind === SyntaxKind.VoidExpression) return "undefined";
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.BinaryExpression) {
-    const be = expr;
-    const operator = be.operatorToken.kind;
-    if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.EqualsEqualsEqualsToken ||
-        operator === SyntaxKind.ExclamationEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken ||
-        operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
-        operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken ||
-        operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
+    const be = expr as ts.BinaryExpression;
+    if (be.operatorToken.kind === SyntaxKind.EqualsEqualsToken || be.operatorToken.kind === SyntaxKind.EqualsEqualsEqualsToken ||
+        be.operatorToken.kind === SyntaxKind.ExclamationEqualsToken || be.operatorToken.kind === SyntaxKind.ExclamationEqualsEqualsToken ||
+        be.operatorToken.kind === SyntaxKind.LessThanToken || be.operatorToken.kind === SyntaxKind.LessThanEqualsToken ||
+        be.operatorToken.kind === SyntaxKind.GreaterThanToken || be.operatorToken.kind === SyntaxKind.GreaterThanEqualsToken ||
+        be.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken || be.operatorToken.kind === SyntaxKind.BarBarToken)
       return "boolean";
     return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
       (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
       ? "string" : "number";
   }
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const ue = expr;
-    return ue.operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
-  }
+  if (kind === SyntaxKind.PrefixUnaryExpression)
+    return (expr as ts.PrefixUnaryExpression).operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
   if (kind === SyntaxKind.Identifier) {
-    const name = identifierText(expr);
-    if (name === "undefined") return "undefined";
-    if (name === "NaN" || name === "Infinity") return "number";
-    if (name === "console" || name === "process" || name === "Bun") return "object";
-    const id = readIntern(name, ctx);
+    const id = readIntern(identifierText(expr), ctx);
+    if (identifierText(expr) === "undefined") return "undefined";
+    if (identifierText(expr) === "NaN" || identifierText(expr) === "Infinity") return "number";
+    if (identifierText(expr) === "console" || identifierText(expr) === "process" || identifierText(expr) === "Bun") return "object";
     if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
       return "string";
-    if (funcIndex(name, ctx) !== -1) return "function";
+    if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
     if (readNameId(id, ctx) !== undefined) return "number";
