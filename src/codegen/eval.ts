@@ -43,8 +43,7 @@ import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
-import { assignTableIdentifierValue, applyTableCompound } from "./eval-assignment";
-import { assignTableElement } from "./eval-buffer-assignment";
+import { assignTableAssignment, assignTableIdentifierValue, applyTableCompound } from "./eval-assignment";
 import { tablePropertyAccess, expressionPropertyAccess } from "./eval-property-access";
 import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
@@ -340,15 +339,6 @@ function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx:
   return expr(dest, expression, ctx, index);
 }
 
-
-function assignTableAssignment(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const left = table.firstChildren[index];
-  const right = table.nextSiblings[left];
-  if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
-    return assignTableElement(table, left, right, ctx, expr);
-  if (table.kinds[left] !== SyntaxKind.Identifier) return false;
-  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, { evaluate: expr, applyCompound: applyTableCompound, setInteger: setIntegerVariable, isInteger: isIntegerExpression });
-}
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
