@@ -55,6 +55,7 @@ import { lowerUnaryExpression } from "./eval-unary";
 import { lowerConditionalExpression } from "./eval-conditional";
 import { lowerTypeofExpression } from "./eval-typeof";
 import { lowerStringLiteral } from "./eval-literals";
+import { lowerNumericLiteral } from "./eval-literals";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -79,12 +80,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.NoSubstitutionTemplateLiteral:
       return lowerStringLiteral(dest, expr, ctx, index);
     case SyntaxKind.NumericLiteral:
-      {
-        const value = Number(table ? astText(table, index) : (expr as ts.NumericLiteral).text);
-        if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
-        else movFloatImm(dest, value, ctx);
-      }
-      return true;
+      return lowerNumericLiteral(dest, expr, ctx, index);
 
     case SyntaxKind.TrueKeyword:
       movImm(dest, 1, ctx);
