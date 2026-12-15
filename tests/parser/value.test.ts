@@ -71,6 +71,18 @@ test("rejects a conditional expression without its colon", () => {
     .toThrow(/expected ':' in conditional expression/);
 });
 
+test("parses generic type arguments on constructor calls", () => {
+  for (const source of ["new Set<string>();", "new Map<string, Set<number>>();"]) {
+    const ast = parse(toBytes(source));
+    expect(ast.kinds).toContain(SyntaxKind.NewExpression);
+    expect(nodeLength(ast, ast.firstChildren[0])).toBe(source.length);
+  }
+});
+
+test("rejects incomplete constructor type arguments", () => {
+  expect(() => parse(toBytes("new Set<string();"))).toThrow(/expected '>'/);
+});
+
 test("parses other scalar values in array and object literals", () => {
   const array = parse(toBytes('(["text", true, false, null, undefined, -1244, +121, 1.5, 1_200]);'));
   const object = parse(toBytes('({ text: "text", yes: true, no: false, nil: null, missing: undefined, negative: -1244, positive: +121, ratio: 1.5, count: 1_200 });'));

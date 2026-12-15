@@ -409,6 +409,21 @@ export function parse(source: Bytes): AstTable {
       const start = tokens.starts[token++];
       const callee = parseAtom();
       let target = callee;
+      if (tokens.kinds[token] === SyntaxKind.LessThanToken) {
+        let angle = 0;
+        do {
+          const kind = tokens.kinds[token];
+          if (kind === SyntaxKind.LessThanToken) angle++;
+          else if (kind === SyntaxKind.GreaterThanToken) angle--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken) angle -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) angle -= 3;
+          if (kind === SyntaxKind.EndOfFileToken)
+            throw new SyntaxError(`expected '>' in constructor type arguments at byte ${tokens.starts[token]}`);
+          token++;
+        } while (angle > 0);
+        if (angle < 0)
+          throw new SyntaxError(`unexpected '>' in constructor type arguments at byte ${tokens.starts[token - 1]}`);
+      }
       if (tokens.kinds[token] === SyntaxKind.OpenParenToken) {
         const call = appendNode(ast, SyntaxKind.CallExpression, -1, ast.starts[callee], 0);
         attachChild(ast, call, callee);
