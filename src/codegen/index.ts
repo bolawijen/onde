@@ -35,14 +35,20 @@ export function resolveLinkedSource(
   imports?: LinkedImport[],
 ): LinkedSource | undefined {
   if (sourceId !== undefined && imports !== undefined) {
-    const matches = imports.filter(
-      (entry) => entry.importerId === sourceId && entry.specifier === specifier,
-    );
-    if (matches.length > 1) return undefined;
-    if (matches.length === 1) {
-      const target = dependencies.filter((dependency) => dependency.sourceId === matches[0].sourceId);
-      return target.length === 1 ? target[0] : undefined;
-    }
+    if (imports.filter((entry) => entry.importerId === sourceId && entry.specifier === specifier).length > 1)
+      return undefined;
+    if (imports.filter((entry) => entry.importerId === sourceId && entry.specifier === specifier).length === 1)
+      return dependencies.filter((dependency) =>
+        dependency.sourceId === imports.find((entry) =>
+          entry.importerId === sourceId && entry.specifier === specifier,
+        )!.sourceId,
+      ).length === 1
+        ? dependencies.find((dependency) =>
+            dependency.sourceId === imports.find((entry) =>
+              entry.importerId === sourceId && entry.specifier === specifier,
+            )!.sourceId,
+          )
+        : undefined;
   }
   if (sourceId !== undefined) {
     const matches = dependencies.filter(
