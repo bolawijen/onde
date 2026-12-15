@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
+import { createSourceFile, ScriptTarget } from "typescript";
+import { containsDivMod } from "../../src/codegen/calls";
 
 test("native arithmetic lowers register addition", () => {
   const ctx = compile("let left = 7; let right = 5; let result = left + right;");
@@ -101,4 +103,27 @@ test("native arithmetic handles wide immediates, grouped expressions, and divisi
     expect(ctx.warnings).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
+});
+
+
+test("call lowering scans structural AST children for nested div/mod operations", () => {
+  const nested = createSourceFile(
+    "nested.ts",
+    "const value = left + (right / divisor);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const initializer = (nested.statements[0] as import("typescript").VariableStatement)
+    .declarationList.declarations[0].initializer!;
+  expect(containsDivMod(initializer)).toBe(true);
+
+  const plain = createSourceFile(
+    "plain.ts",
+    "const value = left + (right * factor);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const plainInitializer = (plain.statements[0] as import("typescript").VariableStatement)
+    .declarationList.declarations[0].initializer!;
+  expect(containsDivMod(plainInitializer)).toBe(false);
 });
