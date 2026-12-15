@@ -110,7 +110,7 @@ function writeIdentifierArrayArg(list: number, argIndex: number, id: number, ctx
   return true;
 }
 
-function writeNativeIdentifierBuffer(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+function writeIdentifierBufferArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
   const buffer = getBuffer(text, ctx);
   if (buffer === -1) return false;
   const size = bufferSize(buffer, ctx);
@@ -150,7 +150,7 @@ function writeNativeIdentifierArg(list: number, argIndex: number, text: string, 
   if (writeIdentifierConstantArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierArrayArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierObjectArg(list, argIndex, id, ctx)) return true;
-  if (writeNativeIdentifierBuffer(list, argIndex, text, ctx)) return true;
+  if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
   if (writeNativeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
   if (writeNativeIdentifierString(list, argIndex, id, ctx)) return true;
   return writeNativeIdentifierRegister(list, argIndex, text, id, ctx);
