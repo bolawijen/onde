@@ -268,3 +268,14 @@ test("Array.isArray rejects non-safe child argument counts", () => {
     expect(ctx.instructs.length).toBe(0);
   }
 });
+
+test("Array.isArray rejects array literals with an invalid child list id", () => {
+  const ctx = createContext();
+  const child = writeArgList(0, ctx);
+  const args = writeArgList(1, ctx);
+  writeArg(args, 0, ARG_LIST, child, ctx);
+  ctx.argVals.setUint32(ctx.callArgStarts[args] * 4, 0xffffffff, true);
+
+  expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+  expect(ctx.instructs.length).toBe(0);
+});
