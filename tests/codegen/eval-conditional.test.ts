@@ -95,13 +95,13 @@ test("nested conditional expressions patch inner jumps within the outer branches
   const nested = ast.nextSiblings[ast.firstChildren[index]];
   expect(ast.kinds[nested]).toBe(SyntaxKind.ConditionalExpression);
 
-  const callbacks = {
-    resolveCondition: (_expression: unknown, _context: typeof ctx, childIndex?: number) => ({
+  const callbacks: Parameters<typeof conditionalExpression>[4] = {
+    resolveCondition: (_expression, _context, childIndex) => ({
       left: { reg: childIndex === ast.firstChildren[index] ? 10 : 11 },
       right: { imm: 0 },
       jcc: 0x84,
     }),
-    evaluate: (dest: number, expression: unknown, context: typeof ctx, childIndex?: number): boolean => {
+    evaluate: (dest, _expression, context, childIndex): boolean => {
       if (childIndex !== undefined && ast.kinds[childIndex] === SyntaxKind.ConditionalExpression)
         return conditionalExpression(dest, ast, context, childIndex, callbacks);
       context.instructs.push(0x90);
