@@ -255,7 +255,10 @@ export function nativeConstantNumber(table: AstTable, index: number, ctx: Compil
 
 function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean): void {
   if (nameId >= ctx.integerVars.length) {
-    const next = new Uint8Array(Math.max(nameId + 1, Math.max(16, ctx.integerVars.length * 2)));
+    let nextLength = ctx.integerVars.length * 2;
+    if (nextLength < 16) nextLength = 16;
+    if (nextLength < nameId + 1) nextLength = nameId + 1;
+    const next = new Uint8Array(nextLength);
     next.set(ctx.integerVars);
     ctx.integerVars = next;
   }
