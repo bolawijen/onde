@@ -64,7 +64,6 @@ test("table property assignments reuse nested object layout offsets", () => {
     state.nested.value += 3;
   `);
 
-  const { readIntern } = await import("../../src/name");
   const stateId = readIntern("state", ctx);
   const layout = ctx.objectLayouts[stateId];
   const valueSlot = objectPropertySlot(layout, "value", ctx);
