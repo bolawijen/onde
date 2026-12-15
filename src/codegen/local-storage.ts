@@ -1,7 +1,8 @@
 import type { CompilerContext } from "./context";
 import type { NameLocation } from "../name";
 import { addImm, load, movReg, popReg, pushReg, store, subImm } from "./control-flow";
-import { localFrameOffset, type FunctionFrameLayout } from "./frame-layout";
+import { localFrameOffset } from "./frame-layout";
+import type { FunctionFrameLayout } from "./frame-layout";
 
 const FRAME_POINTER = 5;
 const STACK_POINTER = 4;
