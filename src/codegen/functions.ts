@@ -119,6 +119,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       const localParamIndices = new Map<number, number>();
       let localSlotCount = 0;
       const scanLocals = (node: number): void => {
+        localSlotCount++;
         if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
           const name = table.firstChildren[node];
           const initializer = name === -1 ? -1 : table.nextSiblings[name];
@@ -192,22 +193,11 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         scanLocals(body);
         scanReturns(body);
 
-        // Count descendants through the finalized owner column. The compact
-        // AST can reparent nodes while parsing, so a source-span or sibling walk
-        // is not a reliable frame-capacity prepass. Every descendant contributes
-        // one conservative slot; lowering therefore cannot allocate past frame.
-        for (let node = 0; node < table.nodeCount; node++) {
-          let owner = table.owners[node];
-          while (owner !== -1 && owner !== body) owner = table.owners[owner];
-          if (owner === body) localSlotCount++;
-        }
       }
       ctx.funcLocalCounts.push(localSlotCount);
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
-    console.log("COLLECT-FUNCTIONS-DEBUG", table.nodeCount, ctx.funcNames.length,
-      ctx.funcParamCounts.length, ctx.funcLocalCounts.length, ctx.funcSources.length);
     return;
   }
 
@@ -245,8 +235,6 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcReturnLayouts.push(-1);
     ctx.funcReturnParamIndices.push(-1);
   }
-  console.log("COLLECT-FUNCTIONS-TS-DEBUG", ctx.funcNames.length,
-    ctx.funcParamCounts.length, ctx.funcLocalCounts.length, ctx.funcSources.length);
 }
 
 // Lay out the function blobs after the main body and patch the calls. The body
@@ -338,13 +326,6 @@ function compileFunction(
   ctx.localNames = [];
   ctx.localNameScopes = [];
   ctx.activeFunction = fi;
-  if (functionLocalSlotCapacity(sf, fi, ctx) === 0) {
-    const table = sf as unknown as AstTable;
-    console.log("FRAME-CAPACITY-DEBUG", fi, ctx.funcNames[fi], ctx.funcParamCounts[fi],
-      ctx.funcLocalCounts[fi], ctx.funcNames.length, ctx.funcParamCounts.length,
-      ctx.funcLocalCounts.length, ctx.funcSources.length,
-      table.source ? table.nodeCount : "typescript");
-  }
   ctx.functionFrame = createFunctionFrameLayout(
     ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx),
     0,
