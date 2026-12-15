@@ -995,6 +995,10 @@ export function parse(source: Bytes): AstTable {
   };
 
   const parseStatement = (parent: number): void => {
+    if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
+      parseBlock(parent);
+      return;
+    }
     const statementStart = tokens.starts[token];
     if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
       const exportedNode = ast.nodeCount;
