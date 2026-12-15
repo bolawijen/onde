@@ -1284,6 +1284,40 @@ export function parse(source: Bytes): AstTable {
       tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - start);
   };
 
+  const parseInterfaceDeclaration = (parent: number): void => {
+    const start = tokens.starts[token++];
+    if (!isIdentifierName(tokens.kinds[token]))
+      throw new SyntaxError(`expected interface name at byte ${tokens.starts[token]}`);
+    const declaration = appendNode(ast, SyntaxKind.InterfaceDeclaration, parent, start, 0);
+    appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+    token++;
+    let angle = 0, paren = 0, square = 0;
+    while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken &&
+        tokens.kinds[token] !== SyntaxKind.OpenBraceToken) {
+      const kind = tokens.kinds[token];
+      if (kind === SyntaxKind.LessThanToken) angle++;
+      else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+      else if (kind === SyntaxKind.OpenParenToken) paren++;
+      else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
+      else if (kind === SyntaxKind.OpenBracketToken) square++;
+      else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
+      token++;
+    }
+    if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
+      throw new SyntaxError(`expected interface body at byte ${tokens.starts[token]}`);
+    let depth = 0;
+    do {
+      const kind = tokens.kinds[token];
+      if (kind === SyntaxKind.OpenBraceToken) depth++;
+      else if (kind === SyntaxKind.CloseBraceToken) depth--;
+      token++;
+      if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+        throw new SyntaxError(`unterminated interface body at byte ${start}`);
+    } while (depth > 0);
+    setNodeLength(ast, declaration,
+      tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - start);
+  };
+
   const parseEnumDeclaration = (parent: number): void => {
     const start = tokens.starts[token++];
     if (!isIdentifierName(tokens.kinds[token]))
@@ -1465,6 +1499,10 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.ClassKeyword) {
       parseClassDeclaration(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.InterfaceKeyword) {
+      parseInterfaceDeclaration(parent);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.EnumKeyword) {

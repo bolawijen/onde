@@ -94,6 +94,7 @@ export const SyntaxKind = {
   VarKeyword: 115,
   WhileKeyword: 117,
   LetKeyword: 121,
+  InterfaceKeyword: 120,
   AsKeyword: 130,
   AsyncKeyword: 134,
   AwaitKeyword: 135,

@@ -151,6 +151,19 @@ test("rejects incomplete object binding declarations", () => {
   expect(() => parse(toBytes("const { line = position;"))).toThrow(/expected ',' in binding pattern/);
 });
 
+test("parses exported generic interfaces as syntax-only declarations", () => {
+  const source = "export interface Location<T> extends Base<T> { value: T; nested: { ready: boolean } }";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.InterfaceDeclaration);
+  expect(nodeLength(ast, declaration)).toBe(source.length - "export ".length);
+});
+
+test("rejects interfaces without a name or body", () => {
+  expect(() => parse(toBytes("interface { value: number }"))).toThrow(/interface name/);
+  expect(() => parse(toBytes("interface Location"))).toThrow(/interface body/);
+});
+
 test("rejects empty and unbalanced variable type annotations", () => {
   expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
   expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();
