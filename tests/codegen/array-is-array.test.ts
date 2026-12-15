@@ -186,3 +186,17 @@ test("Array.isArray classifies only the first argument", () => {
   expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
     .toEqual([0xb8, 0, 0, 0, 0]);
 });
+
+test("Array.isArray accepts a valid zero-length array", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.arrayVars[3] = 1;
+  ctx.bufferSizes[3] = 8;
+  ctx.bufferLengths[3] = 0;
+
+  writeArg(args, 0, ARG_ARRAY, 3, ctx);
+  isArray(args, ctx);
+
+  expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
+    .toEqual([0xb8, 1, 0, 0, 0]);
+});
