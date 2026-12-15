@@ -808,7 +808,7 @@ export function containsDivMod(node: ts.Node): boolean {
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
 // anything we cannot materialise into a single register.
-function lowerIdentifierArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
+function identifierArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
   const constant = readNumericConstant(readIntern(identifierText(expression), ctx), ctx);
   if (constant !== undefined) {
     if (Number.isSafeInteger(constant)) movImm(reg, constant, ctx);
@@ -821,25 +821,25 @@ function lowerIdentifierArg(reg: number, expression: ts.Expression, ctx: Compile
   return true;
 }
 
-function lowerBunArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
+function bunArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
   const index = bunArgIndex(expression);
   if (index === undefined) return false;
   bunArg(reg, index, ctx);
   return true;
 }
 
-function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
+function callArgument(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
   const kind = expression.kind;
   if (kind === SyntaxKind.NumericLiteral) {
     movImm(reg, Number((expression).text), ctx);
     return true;
   }
   if (kind === SyntaxKind.Identifier)
-    return lowerIdentifierArg(reg, expression, ctx);
+    return identifierArg(reg, expression, ctx);
   if (kind === SyntaxKind.ElementAccessExpression)
-    return lowerBunArg(reg, expression, ctx);
+    return bunArg(reg, expression, ctx);
   if (kind === SyntaxKind.ParenthesizedExpression)
-    return lowerArg(reg, (expression).expression, ctx, expr);
+    return callArgument(reg, (expression).expression, ctx, expr);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     if ((expression as ts.PrefixUnaryExpression).operator !== SyntaxKind.MinusToken ||
         (expression as ts.PrefixUnaryExpression).operand.kind !== SyntaxKind.NumericLiteral)
@@ -861,7 +861,7 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
   }
 
   for (let i = 0; i < args.length; i++) {
-    if (!lowerArg(argRegister(i), args[i], ctx, expr)) {
+    if (!callArgument(argRegister(i), args[i], ctx, expr)) {
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
     }
