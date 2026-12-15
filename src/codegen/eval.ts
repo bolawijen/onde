@@ -738,8 +738,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const prop = table.nextSiblings[obj];
         if (table.kinds[obj] === SyntaxKind.Identifier) {
           const namespaceId = readIntern(astText(table, obj), ctx);
-          const member = astText(table, prop);
-          const memberId = readIntern(member, ctx);
+          const memberId = readIntern(astText(table, prop), ctx);
           const constantId = namespaceId === -1 || memberId === -1
             ? undefined
             : namespaceConstant(namespaceId, memberId, ctx);
