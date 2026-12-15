@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
-import { readLocalNameSlot, writeLocalNameSlot, writeIntern } from "../../../src/name";
+import { readLocalNameSlot, writeLocalNameSlot, writeGlobalNameRegister, readGlobalNameRegister, writeIntern } from "../../../src/name";
 import { loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
 import {
   createFunctionFrameLayout,
@@ -63,4 +63,21 @@ test("local slot access emits rbp-relative loads and stores", () => {
 
   expect(Array.from(loadContext.instructs.buffer.slice(0, loadContext.instructs.length))).toEqual([0x48, 0x8b, 0x45, 0xd0]);
   expect(Array.from(storeContext.instructs.buffer.slice(0, storeContext.instructs.length))).toEqual([0x48, 0x89, 0x4d, 0xd0]);
+});
+
+test("global register bindings and local slot identities use separate storage", () => {
+  const ctx = createContext();
+  const globalId = writeIntern("globalValue", ctx);
+  const globalRegister = writeGlobalNameRegister(globalId, ctx);
+
+  ctx.localNames = [];
+  const localId = writeIntern("localValue", ctx);
+  expect(writeLocalNameSlot(localId, ctx)).toBe(0);
+
+  expect(readGlobalNameRegister(globalId, ctx)).toBe(globalRegister);
+  expect(readGlobalNameRegister(localId, ctx)).toBeUndefined();
+  expect(readLocalNameSlot(globalId, ctx)).toBeUndefined();
+  expect(readLocalNameSlot(localId, ctx)).toBe(0);
+  expect(ctx.vars).toEqual([globalId]);
+  expect(ctx.localNames).toEqual([localId]);
 });
