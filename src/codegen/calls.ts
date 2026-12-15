@@ -616,43 +616,56 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
 // Lower the self-host CLI's small `['build', 'compile'].includes(Bun.argv[n])`
 // check without allocating an array object. This intentionally accepts only
 // literal strings and one argv operand so all bytes and branches are known.
-function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
-  if (callExpr.arguments.length !== 1) return undefined;
-  const callee = callExpr.expression;
-  const values = (callee.expression).elements;
-  const argIndex = bunArgIndex(callExpr.arguments[0]);
-  if (argIndex === undefined) return undefined;
+function isSupportedArgvStringValues(values: any[]): boolean {
   for (const value of values) {
     if (value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral)
-      return undefined;
-    if (value.text.includes("\0")) return undefined;
+      return false;
+    if (value.text.includes("\0")) return false;
   }
+  return true;
+}
 
-  bunArg(CALL_R_R10, argIndex, ctx);
-  const foundJumps: number[] = [];
-  let missJumps: number[] = [];
-
-  for (const value of values) {
-    const text = value.text;
-    const id = writeIntern(text, ctx);
-    const start = ctx.internStarts[id];
-    const length = ctx.internLengths[id];
-    for (let i = 0; i <= length; i++) {
-      const expected = i === length ? 0 : ctx.internPool.getUint8(start + i);
-      loadByte(CALL_R_R11, CALL_R_R10, i, ctx);
-      cmp({ reg: CALL_R_R11 }, { imm: expected }, ctx);
-      missJumps.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
-    }
-    movImm(CALL_CALL_R_RAX, 1, ctx);
-    foundJumps.push(jmp(ctx));
-    const nextValue = ctx.instructs.length;
-    for (const jump of missJumps) patchJump(jump, nextValue, ctx);
-    missJumps = [];
+function emitArgvStringComparison(value: any, ctx: CompilerContext): number[] {
+  const id = writeIntern(value.text, ctx);
+  const missJumps: number[] = [];
+  for (let i = 0; i <= ctx.internLengths[id]; i++) {
+    loadByte(CALL_R_R11, CALL_R_R10, i, ctx);
+    cmp({ reg: CALL_R_R11 }, {
+      imm: i === ctx.internLengths[id] ? 0 : ctx.internPool.getUint8(ctx.internStarts[id] + i),
+    }, ctx);
+    missJumps.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
   }
+  return missJumps;
+}
 
+function patchArgvStringMisses(missJumps: number[], ctx: CompilerContext): void {
+  const nextValue = ctx.instructs.length;
+  for (const jump of missJumps) patchJump(jump, nextValue, ctx);
+}
+
+function emitArgvStringIncludesFallback(foundJumps: number[], ctx: CompilerContext): void {
   movImm(CALL_CALL_R_RAX, 0, ctx);
   const done = ctx.instructs.length;
   for (const jump of foundJumps) patchJump(jump, done, ctx);
+}
+
+function emitArgvStringIncludesValues(values: any[], ctx: CompilerContext): void {
+  const foundJumps: number[] = [];
+  for (const value of values) {
+    patchArgvStringMisses(emitArgvStringComparison(value, ctx), ctx);
+    movImm(CALL_CALL_R_RAX, 1, ctx);
+    foundJumps.push(jmp(ctx));
+  }
+  emitArgvStringIncludesFallback(foundJumps, ctx);
+}
+
+function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
+  if (callExpr.arguments.length !== 1) return undefined;
+  const values = ((callExpr.expression as ts.PropertyAccessExpression).expression as ts.ArrayLiteralExpression).elements;
+  const argIndex = bunArgIndex(callExpr.arguments[0]);
+  if (argIndex === undefined || !isSupportedArgvStringValues(values)) return undefined;
+  bunArg(CALL_R_R10, argIndex, ctx);
+  emitArgvStringIncludesValues(values, ctx);
   return CALL_CALL_R_RAX;
 }
 
