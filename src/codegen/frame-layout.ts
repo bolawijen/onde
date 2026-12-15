@@ -31,17 +31,21 @@ export function createFunctionFrameLayout(
   assertSlotCount(localSlots, "local");
   assertSlotCount(spillSlots, "spill");
   const slotCount = localSlots + spillSlots;
-  const totalSlots = FUNCTION_SAVED_REGISTER_SLOTS + slotCount;
-  if (!Number.isSafeInteger(totalSlots) || totalSlots > Math.floor(Number.MAX_SAFE_INTEGER / 8))
+  if (!Number.isSafeInteger(FUNCTION_SAVED_REGISTER_SLOTS + slotCount) ||
+      FUNCTION_SAVED_REGISTER_SLOTS + slotCount > Math.floor(Number.MAX_SAFE_INTEGER / 8))
     throw new RangeError("function frame is too large");
 
   // Function entry has rsp % 16 == 8. push rbp aligns it; saving five
   // callee-saved registers moves it back to 8. The remaining allocation must
   // therefore be 8 mod 16 so rsp is aligned before every call.
-  const rawSize = totalSlots * 8;
-  const frameSize = Math.ceil(rawSize / 16) * 16;
-  const stackAllocationSize = frameSize - FUNCTION_SAVED_REGISTER_SLOTS * 8;
-  return { localSlots, spillSlots, slotCount, frameSize, stackAllocationSize };
+  const frameSize = Math.ceil((FUNCTION_SAVED_REGISTER_SLOTS + slotCount) * 8 / 16) * 16;
+  return {
+    localSlots,
+    spillSlots,
+    slotCount,
+    frameSize,
+    stackAllocationSize: frameSize - FUNCTION_SAVED_REGISTER_SLOTS * 8,
+  };
 }
 
 /** Return the negative rbp-relative displacement for a zero-based frame slot. */
