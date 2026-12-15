@@ -256,25 +256,6 @@ export function identifierText(identifier: { escapedText: string }): string {
   return text.startsWith("__") && !text.startsWith("___") ? text.slice(1) : text;
 }
 
-function isCompilerSource(input: string): boolean {
-  const normalized = input.replaceAll("\\", "/");
-  return normalized === "src/onde.ts" || normalized.endsWith("/src/onde.ts");
-}
-
-// The checked-in bin/onde launcher and Bun-launched TypeScript scripts are
-// the bootstrap compiler: they keep using the TypeScript frontend. Generated
-// compiler executables use Onde's parser for every input.
-export function usesNativeParser(argv: readonly string[]): boolean {
-  const launcher = (argv[1] ?? "").replaceAll("\\", "/");
-  const runningBootstrap = launcher.endsWith(".ts") ||
-    launcher === "bin/onde" || launcher.endsWith("/bin/onde");
-  return !runningBootstrap;
-}
-
-export function isSelfhostBuildInvocation(argv: readonly string[]): boolean {
-  return isCompilerSource(argv[2] ?? "");
-}
-
 export function parseCompilerSource(
   fileName: string,
   text: string,
