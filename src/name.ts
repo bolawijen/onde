@@ -223,10 +223,29 @@ export function readGlobalNameRegister(id: number, ctx: CompilerContext): number
   return index === -1 ? undefined : nameVarRegister(index);
 }
 
+/** Allocate an addressable eight-byte data slot for a global binding. */
+export function writeGlobalNameOffset(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  const existing = ctx.globalNameIds.indexOf(id);
+  if (existing !== -1) return ctx.globalOffsets[existing];
+  const offset = ctx.internPool.length;
+  ctx.internPool.push(new Uint8Array(8));
+  ctx.globalNameIds.push(id);
+  ctx.globalOffsets.push(offset);
+  return offset;
+}
+
+/** Resolve an existing addressable global slot without allocating it. */
+export function readGlobalNameOffset(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  const index = ctx.globalNameIds.indexOf(id);
+  return index === -1 ? undefined : ctx.globalOffsets[index];
+}
+
 /** A binding's storage identity, independent of the register used to access it. */
 export type NameLocation =
   | { kind: "local"; slot: number }
-  | { kind: "global"; register: number };
+  | { kind: "global"; offset: number };
 
 /** Allocate a binding and return its canonical storage location. */
 export function writeNameLocation(id: number, ctx: CompilerContext): NameLocation | undefined {
@@ -235,8 +254,8 @@ export function writeNameLocation(id: number, ctx: CompilerContext): NameLocatio
     const slot = writeLocalNameSlot(id, ctx);
     return slot === undefined ? undefined : { kind: "local", slot };
   }
-  const register = writeGlobalNameRegister(id, ctx);
-  return register === undefined ? undefined : { kind: "global", register };
+  const offset = writeGlobalNameOffset(id, ctx);
+  return offset === undefined ? undefined : { kind: "global", offset };
 }
 
 /** Resolve an existing binding without changing its storage identity. */
@@ -246,8 +265,8 @@ export function readNameLocation(id: number, ctx: CompilerContext): NameLocation
     const slot = readLocalNameSlot(id, ctx);
     if (slot !== undefined) return { kind: "local", slot };
   }
-  const register = readGlobalNameRegister(id, ctx);
-  return register === undefined ? undefined : { kind: "global", register };
+  const offset = readGlobalNameOffset(id, ctx);
+  return offset === undefined ? undefined : { kind: "global", offset };
 }
 
 /** Compatibility adapter for existing expression emitters. */
