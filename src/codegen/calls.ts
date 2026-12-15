@@ -821,7 +821,7 @@ function identifierArg(reg: number, expression: ts.Expression, ctx: CompilerCont
   return true;
 }
 
-function bunArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
+function bunArgFromExpression(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
   const index = bunArgIndex(expression);
   if (index === undefined) return false;
   bunArg(reg, index, ctx);
@@ -837,7 +837,7 @@ function callArgument(reg: number, expression: ts.Expression, ctx: CompilerConte
   if (kind === SyntaxKind.Identifier)
     return identifierArg(reg, expression, ctx);
   if (kind === SyntaxKind.ElementAccessExpression)
-    return bunArg(reg, expression, ctx);
+    return bunArgFromExpression(reg, expression, ctx);
   if (kind === SyntaxKind.ParenthesizedExpression)
     return callArgument(reg, (expression).expression, ctx, expr);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
