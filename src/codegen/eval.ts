@@ -199,6 +199,16 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return true;
     }
 
+    case SyntaxKind.Identifier: {
+      const name = table
+        ? astText(table, index)
+        : identifierText(expr as ts.Identifier);
+      const value = nameValueRegister(readIntern(name, ctx), dest, ctx);
+      if (value === undefined) return false;
+      if (value !== dest) movReg(dest, value, ctx);
+      return true;
+    }
+
     case SyntaxKind.PropertyAccessExpression:
       return table
         ? tablePropertyAccess(dest, table, index, ctx, evalExpression)
