@@ -2,22 +2,14 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
+import { readIntern, writeIntern } from "../name";
 import { writeU32 } from "./args";
-import {
-  cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadElemIndexed,
-  movImm, movReg, neg,
-  movFloatImm, floatNeg, storeElem, storeElemImm, storeElemIndexed,
-  patchJump,
-} from "./control-flow";
-import type { BinOp, CmpOp } from "./ops";
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
-import {
-  allocArray, allocBlob, blobCall, dataAddr, stringAddr,
-  evalString, bufferSize, bufferSigned, internBytes,
-} from "./tables";
+import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
+
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
+import { allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
-import { loadNameLocation, storeNameLocation } from "./local-storage";
+import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
@@ -28,7 +20,7 @@ import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
-import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
+import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, typeofExpression, containsDivMod } from "./calls";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
@@ -37,12 +29,12 @@ import { applyBinaryOperation } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
-import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
-import { argvIndex, stringLiteralValue } from "./eval-strings";
+import { literalNullishness, isStringValue, isBooleanConditionSupported } from "./eval-predicates";
+import { argvIndex } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
-import { assignTableAssignment, assignTableIdentifierValue, applyTableCompound } from "./eval-assignment";
+import { assignTableAssignment, applyTableCompound } from "./eval-assignment";
 import { tablePropertyAccess, expressionPropertyAccess } from "./eval-property-access";
 import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
