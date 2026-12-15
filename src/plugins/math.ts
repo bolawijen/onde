@@ -30,6 +30,26 @@ function loadNumber(list: number, index: number, xmm: number, ctx: CompilerConte
   else cvtsi2sd(xmm, reg, ctx);
 }
 
+function normalizeMaxPositiveZero(ctx: CompilerContext): void {
+  // JS Math.max chooses +0 when its result compares equal to zero.
+  ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
+  ucomisd(XMM0, XMM1, ctx);
+  ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
+  const nonzeroOperand = ctx.instructs.length - 4;
+  movQRegFromXmm(REG_R10, XMM0, ctx);
+  ctx.instructs.push(0x49, 0x0f, 0xba, 0xf2, 0x3f); // btr r10, 63
+  movQXmmFromReg(XMM0, REG_R10, ctx);
+  patchJump(nonzeroOperand, ctx.instructs.length, ctx);
+}
+
+function emitMaxNaNHandler(unordered: number[], ctx: CompilerContext): void {
+  const done = jmp(ctx);
+  for (const operand of unordered) patchJump(operand, ctx.instructs.length, ctx);
+  movFloatImm(REG_R10, Number.NaN, ctx);
+  movQXmmFromReg(XMM0, REG_R10, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+}
+
 // Scalar binary64 Math.max. Values cross the compiler's GPR value slots as
 // IEEE-754 bits and the actual maximum is computed by SSE2 instructions.
 export function max(args: number, ctx: CompilerContext): number {
@@ -50,21 +70,8 @@ export function max(args: number, ctx: CompilerContext): number {
     maxSd(XMM0, XMM1, ctx);
   }
 
-  // JS Math.max chooses +0 when its result compares equal to zero.
-  ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
-  ucomisd(XMM0, XMM1, ctx);
-  ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
-  const nonzeroOperand = ctx.instructs.length - 4;
-  movQRegFromXmm(REG_R10, XMM0, ctx);
-  ctx.instructs.push(0x49, 0x0f, 0xba, 0xf2, 0x3f); // btr r10, 63
-  movQXmmFromReg(XMM0, REG_R10, ctx);
-  patchJump(nonzeroOperand, ctx.instructs.length, ctx);
-
-  const done = jmp(ctx);
-  for (const operand of unordered) patchJump(operand, ctx.instructs.length, ctx);
-  movFloatImm(REG_R10, Number.NaN, ctx);
-  movQXmmFromReg(XMM0, REG_R10, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
+  normalizeMaxPositiveZero(ctx);
+  emitMaxNaNHandler(unordered, ctx);
 
   movQRegFromXmm(REG_RAX, XMM0, ctx);
   return REG_RAX;
@@ -98,21 +105,8 @@ export function maxExpressions(
     maxSd(XMM0, XMM1, ctx);
   }
 
-  ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
-  ucomisd(XMM0, XMM1, ctx);
-  ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
-  const nonzeroOperand = ctx.instructs.length - 4;
-  movQRegFromXmm(REG_R10, XMM0, ctx);
-  ctx.instructs.push(0x49, 0x0f, 0xba, 0xf2, 0x3f); // btr r10, 63
-  movQXmmFromReg(XMM0, REG_R10, ctx);
-  patchJump(nonzeroOperand, ctx.instructs.length, ctx);
-
-  const done = jmp(ctx);
-  const nanLabel = ctx.instructs.length;
-  for (const operand of unordered) patchJump(operand, nanLabel, ctx);
-  movFloatImm(REG_R10, Number.NaN, ctx);
-  movQXmmFromReg(XMM0, REG_R10, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
+  normalizeMaxPositiveZero(ctx);
+  emitMaxNaNHandler(unordered, ctx);
   movQRegFromXmm(REG_RAX, XMM0, ctx);
   return REG_RAX;
 }
