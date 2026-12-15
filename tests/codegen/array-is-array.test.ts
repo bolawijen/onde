@@ -348,3 +348,17 @@ test("Array.isArray rejects truncated argument-list metadata tables", () => {
     expect(ctx.instructs.length).toBe(0);
   }
 });
+
+test("Array.isArray rejects array literals with truncated child metadata tables", () => {
+  for (const table of ["starts", "counts"] as const) {
+    const ctx = createContext();
+    const child = writeArgList(0, ctx);
+    const args = writeArgList(1, ctx);
+    writeArg(args, 0, ARG_LIST, child, ctx);
+    if (table === "starts") ctx.callArgStarts.length = child;
+    else ctx.callArgCounts.length = child;
+
+    expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
