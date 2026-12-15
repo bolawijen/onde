@@ -227,23 +227,23 @@ function buildSourceCallArguments(table: AstTable, callee: number, ctx: Compiler
 type SourceCallEmitter = (args: number, ctx: CompilerContext) => any;
 type SourceCallResolution = { name: string; member: SourceCallEmitter | undefined };
 
-function resolveSourceCall(table: AstTable, callee: number, ctx: CompilerContext): SourceCallResolution | undefined {
-  if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[callee];
-    if (table.kinds[receiver] !== SyntaxKind.Identifier) {
-      ctx.warnings.push(`plugin call receiver at byte ${table.starts[receiver]} is not an identifier`);
+function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerContext): SourceCallResolution | undefined {
+  if (sourceTable.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = sourceTable.firstChildren[callee];
+    if (sourceTable.kinds[receiver] !== SyntaxKind.Identifier) {
+      ctx.warnings.push(`plugin call receiver at byte ${sourceTable.starts[receiver]} is not an identifier`);
       return undefined;
     }
-    const property = table.nextSiblings[receiver];
-    if (resolveNamespaceFunction(table, receiver, property, ctx) !== -1) return undefined;
-    const name = `${astText(table, receiver)}.${astText(table, property)}`;
+    const property = sourceTable.nextSiblings[receiver];
+    if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
+    const name = `${astText(sourceTable, receiver)}.${astText(sourceTable, property)}`;
     const member = ctx.imports.includes(readIntern(name, ctx))
       ? ctx.builtins[readIntern(name, ctx)] as SourceCallEmitter | undefined
-      : resolveMember(astText(table, receiver), astText(table, property), ctx);
+      : resolveMember(astText(sourceTable, receiver), astText(sourceTable, property), ctx);
     return { name, member };
   }
-  if (table.kinds[callee] === SyntaxKind.Identifier) {
-    const name = astText(table, callee);
+  if (sourceTable.kinds[callee] === SyntaxKind.Identifier) {
+    const name = astText(sourceTable, callee);
     if (funcIndex(name, ctx) !== -1) return undefined;
     const id = readIntern(name, ctx);
     if (id === -1 || !ctx.imports.includes(id)) {
@@ -252,7 +252,7 @@ function resolveSourceCall(table: AstTable, callee: number, ctx: CompilerContext
     }
     return { name, member: ctx.builtins[id] as SourceCallEmitter | undefined };
   }
-  ctx.warnings.push(`plugin call callee at byte ${table.starts[callee]} (kind ${table.kinds[callee]}) is not supported`);
+  ctx.warnings.push(`plugin call callee at byte ${sourceTable.starts[callee]} (kind ${sourceTable.kinds[callee]}) is not supported`);
   return undefined;
 }
 
