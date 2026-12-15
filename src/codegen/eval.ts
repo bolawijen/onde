@@ -1071,11 +1071,15 @@ function arrayElementTail(list: AstTable, element: number): number {
 function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
     let nameNode = list.firstChildren[list.firstChildren[index]];
     nameNode = list.nextSiblings[nameNode];
+    const nameId = writeIntern(astText(list, list.firstChildren[list.firstChildren[index]]), ctx);
     if (nameNode === -1) {
-      ctx.warnings.push(`native uninitialized variable ${astText(list, list.firstChildren[list.firstChildren[index]])} at byte ${list.starts[list.firstChildren[index]]} is not lowered`);
+      const reg = variableDestination(nameId, ctx);
+      if (reg !== undefined) {
+        movImm(reg, 0, ctx);
+        commitVariableDestination(nameId, reg, ctx);
+      }
       return;
     }
-    const nameId = writeIntern(astText(list, list.firstChildren[list.firstChildren[index]]), ctx);
     if ((list.flags[index] & AST_FLAG_CONST) !== 0 && (list.flags[index] & AST_FLAG_EXPORTED) === 0 &&
         list.kinds[nameNode] === SyntaxKind.NumericLiteral) {
       const value = Number(astText(list, nameNode));
