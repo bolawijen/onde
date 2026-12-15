@@ -23,7 +23,7 @@ import {
 } from "./tables";
 import { allocTypedArray } from "./bytes";
 import { ARG_REG_COUNT, argRegister, funcIndex, readNameArg, recordCall } from "./functions";
-import { readNameId, writeNameId } from "../name";
+import { readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
@@ -71,7 +71,7 @@ export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContex
       return "string";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
-    if (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined) return "number";
+    if (readNameLocation(id, ctx) !== undefined) return "number";
   }
   return undefined;
 }
@@ -494,7 +494,7 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
-    if (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined) return "number";
+    if (readNameLocation(id, ctx) !== undefined) return "number";
     return "undefined";
   }
   if (kind === SyntaxKind.CallExpression) return "number";
@@ -604,14 +604,9 @@ function lowerIdentifierArg(reg: number, expression: ts.Expression, ctx: Compile
     else movFloatImm(reg, constant, ctx);
     return true;
   }
-  const src = readNameId(readIntern(identifierText(expression), ctx), ctx);
-  if (src !== undefined) {
-    if (src !== reg) movReg(reg, src, ctx);
-    return true;
-  }
   const location = readNameLocation(readIntern(identifierText(expression), ctx), ctx);
-  if (location?.kind !== "global") return false;
-  loadNameLocation(reg, location, undefined, ctx);
+  if (!location) return false;
+  loadNameLocation(reg, location, ctx.functionFrame ?? undefined, ctx);
   return true;
 }
 
