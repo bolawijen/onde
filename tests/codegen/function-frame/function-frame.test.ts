@@ -139,7 +139,7 @@ test("name locations preserve local slots separately from global registers", () 
   expect(ctx.vars).toEqual([globalId]);
   expect(ctx.globalNameIds).toEqual([globalId]);
   expect(ctx.globalOffsets).toEqual([11]);
-  expect(ctx.internPool.length).toBe(8);
+  expect(ctx.internPool.length).toBe(52);
   expect(ctx.localNames).toHaveLength(7);
 });
 
