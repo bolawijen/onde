@@ -965,13 +965,12 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
-  const nameId = readIntern(identifierText(be.left as ts.Identifier), ctx);
-  const location = readNameLocation(nameId, ctx);
+  const location = readNameLocation(readIntern(identifierText(be.left as ts.Identifier), ctx), ctx);
   // Global bindings already have a stable storage location. Keep the legacy
   // local-register path until function frames are wired into compileFunction.
   const dest = location?.kind === "global"
     ? location.register
-    : readNameId(nameId, ctx);
+    : readNameId(readIntern(identifierText(be.left as ts.Identifier), ctx), ctx);
   if (dest === undefined) return false;
 
   const op = be.operatorToken.kind;
