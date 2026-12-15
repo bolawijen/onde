@@ -33,22 +33,22 @@ function assignBufferValue(
     return true;
   }
 
-  // The target can be a scratch register holding a local buffer pointer.
-  // Preserve it across both expression evaluations before emitting the indexed store.
+  // JavaScript evaluates the index before the assigned value. Keep both the
+  // buffer base and computed index live while lowering the value expression.
   pushReg(target.register, ctx);
+  if (!evaluate(R_R10, table, ctx, arg)) {
+    popReg(target.register, ctx);
+    return false;
+  }
+  pushReg(R_R10, ctx);
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
     movImm(R_RAX, Number(astText(table, right)), ctx);
   } else if (!evaluate(R_RAX, table, ctx, right)) {
+    popReg(R_R10, ctx);
     popReg(target.register, ctx);
     return false;
   }
-  pushReg(R_RAX, ctx);
-  if (!evaluate(R_R10, table, ctx, arg)) {
-    popReg(R_RAX, ctx);
-    popReg(target.register, ctx);
-    return false;
-  }
-  popReg(R_RAX, ctx);
+  popReg(R_R10, ctx);
   popReg(target.register, ctx);
   storeElemIndexed(target.register, R_R10, R_RAX, target.size, ctx);
   return true;
