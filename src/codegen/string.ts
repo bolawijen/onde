@@ -81,13 +81,21 @@ export function stringIncludes(dest: number, valueExpr: ts.Expression, needleExp
 // index advances by one byte; the needle comparisons are emitted inline.
 export function cStringIncludes(dest: number, base: number, needle: string, ctx: CompilerContext): boolean {
   if (needle.includes("\0")) return false;
-  const id = writeIntern(needle, ctx);
-  if (ctx.internLengths[id] === undefined || ctx.internStarts[id] === undefined || ctx.internLengths[id] > 0x7fffffff) return false;
+  if (ctx.internLengths[writeIntern(needle, ctx)] === undefined) return false;
+  if (ctx.internLengths[writeIntern(needle, ctx)] > 0x7fffffff) return false;
+  return cStringIncludesInterned(dest, base, writeIntern(needle, ctx), ctx);
+}
+
+function cStringIncludesInterned(dest: number, base: number, id: number, ctx: CompilerContext): boolean {
+  if (ctx.internStarts[id] === undefined) return false;
   if (ctx.internLengths[id] === 0) {
     movImm(dest, 1, ctx);
     return true;
   }
+  return cStringIncludesScan(dest, base, ctx.internLengths[id], ctx.internStarts[id], ctx);
+}
 
+function cStringIncludesScan(dest: number, base: number, length: number, start: number, ctx: CompilerContext): boolean {
   cmp({ reg: base }, { imm: 0 }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   movImm(R10, 0, ctx);
@@ -97,20 +105,17 @@ export function cStringIncludes(dest: number, base: number, needle: string, ctx:
   const endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   movReg(R11, R10, ctx);
   const mismatches: number[] = [];
-  for (let i = 0; i < ctx.internLengths[id]; i++) {
-    cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(ctx.internStarts[id] + i), ctx);
+  for (let i = 0; i < length; i++) {
+    cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(start + i), ctx);
     mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     addImm(R11, 1, ctx);
   }
   movImm(dest, 1, ctx);
   const found = jmp(ctx);
-
   const nextCandidate = ctx.instructs.length;
-  for (const mismatch of mismatches) patchJump(mismatch, nextCandidate, ctx);
+  for (let i = 0; i < mismatches.length; i++) patchJump(mismatches[i], nextCandidate, ctx);
   addImm(R10, 1, ctx);
-  const scanBack = jmp(ctx);
-  patchJump(scanBack, scan, ctx);
-
+  patchJump(jmp(ctx), scan, ctx);
   const noMatch = ctx.instructs.length;
   patchJump(missing, noMatch, ctx);
   patchJump(endOfString, noMatch, ctx);
