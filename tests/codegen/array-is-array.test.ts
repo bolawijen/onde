@@ -45,6 +45,6 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
 test("Array.isArray rejects an unclassified runtime pointer", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
-  writeArg(args, 0, ARG_REGISTER, 0, ctx);
+  writeArg(args, 0, ARG_REGISTER, 3, ctx);
   expect(() => isArray(args, ctx)).toThrow("cannot classify an unknown runtime value");
 });
