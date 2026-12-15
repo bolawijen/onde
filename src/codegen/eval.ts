@@ -35,7 +35,7 @@ import { resolveCondition as resolveConditionImpl, resolveOperand } from "./cond
 import { containsDivMod } from "./calls";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
 import { applyBinaryOperation } from "./eval-arithmetic";
-import { lowerSafeIntegerCheck } from "./eval-safe-integer";
+import { safeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
 import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
@@ -189,7 +189,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.CallExpression: {
       if (table)
-        return lowerSafeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
+        return safeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
           nativeUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
           nativeCall(dest, table, index, ctx);
       const result = lowerCall(expr as ts.CallExpression, ctx, evalExpression);
