@@ -134,11 +134,11 @@ function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
 }
 
 export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: number, ctx: CompilerContext, expr: expr): boolean {
+  // Validate before resolving the base: loading a local array base may emit code.
+  if (!canLowerBufferIndex(indexExpr, ctx)) return false;
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
   buf = bufferSize(buf, ctx);
-  // Validate the complete index shape before emitting either the index or RHS.
-  if (!canLowerBufferIndex(indexExpr, ctx)) return false;
   if (numericLiteral(indexExpr) !== undefined) {
     const slot = numericLiteral(indexExpr) as number;
     const literalValue = numericLiteral(valueExpr);
