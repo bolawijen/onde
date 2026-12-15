@@ -41,3 +41,14 @@ export function lowerNumericLiteral(
   else movFloatImm(dest, value, ctx);
   return true;
 }
+
+export function lowerBooleanLiteral(
+  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
+): boolean {
+  const kind = index >= 0
+    ? (expression as AstTable).kinds[index]
+    : (expression as ts.Expression).kind;
+  if (kind !== SyntaxKind.TrueKeyword && kind !== SyntaxKind.FalseKeyword) return false;
+  movImm(dest, kind === SyntaxKind.TrueKeyword ? 1 : 0, ctx);
+  return true;
+}
