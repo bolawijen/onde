@@ -140,14 +140,30 @@ function writeIdentifierStringArg(list: number, argIndex: number, id: number, ct
 
 function writeIdentifierRegisterArg(
   list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
+  savedRegisters: number[],
 ): boolean {
   const reg = readNameArg(text, ctx);
-  if (reg === undefined) return false;
-  writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+  if (reg !== undefined) {
+    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+    return true;
+  }
+  const location = readNameLocation(id, ctx);
+  if (!location || savedRegisters.length >= NAME_VAR_COUNT - 1) return false;
+  if (location.kind === "global" && location.register !== undefined) {
+    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, location.register, ctx);
+    return true;
+  }
+  const scratch = nameVarRegister(savedRegisters.length);
+  pushReg(scratch, ctx);
+  savedRegisters.push(scratch);
+  loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
+  writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, scratch, ctx);
   return true;
 }
 
-function writeIdentifierArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+function writeIdentifierArg(
+  list: number, argIndex: number, text: string, ctx: CompilerContext, savedRegisters: number[],
+): boolean {
   const id = readIntern(text, ctx);
   if (writeIdentifierConstantArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierArrayArg(list, argIndex, id, ctx)) return true;
@@ -155,7 +171,7 @@ function writeIdentifierArg(list: number, argIndex: number, text: string, ctx: C
   if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
   if (writeIdentifierRuntimeStringArg(list, argIndex, text, id, ctx)) return true;
   if (writeIdentifierStringArg(list, argIndex, id, ctx)) return true;
-  return writeIdentifierRegisterArg(list, argIndex, text, id, ctx);
+  return writeIdentifierRegisterArg(list, argIndex, text, id, ctx, savedRegisters);
 }
 
 function siblingCount(table: AstTable, node: number): number {
@@ -229,7 +245,7 @@ function writeSourceArg(
   }
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
-  if (table.kinds[index] === SyntaxKind.ConditionalExpression && savedRegisters.length < ARG_REG_COUNT) {
+  if (table.kinds[index] === SyntaxKind.ConditionalExpression && savedRegisters.length < NAME_VAR_COUNT - 1) {
     const register = nameVarRegister(savedRegisters.length);
     pushReg(register, ctx);
     savedRegisters.push(register);
