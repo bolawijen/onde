@@ -208,6 +208,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       const name = table
         ? astText(table, index)
         : identifierText(expr as ts.Identifier);
+      if (name === "undefined") {
+        movImm(dest, 0, ctx);
+        return true;
+      }
       const value = nameValueRegister(readIntern(name, ctx), dest, ctx);
       if (value === undefined) return false;
       if (value !== dest) movReg(dest, value, ctx);
