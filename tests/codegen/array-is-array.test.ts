@@ -322,6 +322,20 @@ test("Array.isArray rejects argument lists with truncated backing capacity", () 
   }
 });
 
+test("Array.isArray rejects backing capacity one byte short of argument storage", () => {
+  for (const storage of ["kinds", "values"] as const) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    if (storage === "kinds")
+      ctx.argKinds.buffer = new Uint8Array(ctx.argKinds.length - 1);
+    else
+      ctx.argVals.buffer = new Uint8Array(ctx.argVals.length - 1);
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
 test("Array.isArray rejects argument lists with missing count metadata", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
