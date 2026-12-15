@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
 import { readLocalNameSlot, writeLocalNameSlot, writeIntern } from "../../../src/name";
+import { loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
 import {
   createFunctionFrameLayout,
   localFrameOffset,
@@ -50,4 +51,16 @@ test("local stack-slot identity is independent of the physical register limit", 
   expect(ctx.localNames).toHaveLength(7);
   expect(readLocalNameSlot(writeIntern("eta", ctx), ctx)).toBe(6);
   expect(readLocalNameSlot(writeIntern("missing", ctx), ctx)).toBeUndefined();
+});
+
+test("local slot access emits rbp-relative loads and stores", () => {
+  const frame = createFunctionFrameLayout(2, 0);
+  const loadContext = createContext();
+  const storeContext = createContext();
+
+  loadLocalSlot(0, 0, frame, loadContext);
+  storeLocalSlot(0, 1, frame, storeContext);
+
+  expect([...loadContext.instructs]).toEqual([0x48, 0x8b, 0x45, 0xd0]);
+  expect([...storeContext.instructs]).toEqual([0x48, 0x89, 0x4d, 0xd0]);
 });
