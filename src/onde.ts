@@ -62,7 +62,7 @@ let sourcePath = Bun.argv[2];
 if (isInlineInvocation()) sourcePath = "inline.ts";
 let sourceText: string;
 if (isInlineInvocation()) sourceText = Bun.argv[3];
-else sourceText = await Bun.file(sourcePath).text();
+else sourceText = readFileSync(sourcePath, "utf8");
 const selfhost = isSelfhostBuildInvocation(Bun.argv);
 if (selfhost) context.deferPluginErrors = true;
 const useNative = usesNativeParser(Bun.argv);
@@ -70,7 +70,7 @@ selfhostUseNative = useNative;
 if (selfhost) {
   const entryId = path.resolve(sourcePath);
   const parsed = parseSelfhostText(sourceText, useNative);
-  const graph = await codegen.loadModuleGraph({
+  const graph = codegen.loadModuleGraph({
     entryId,
     entry: parsed,
     getImports: selfhostModuleImports,
