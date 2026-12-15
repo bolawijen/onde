@@ -273,7 +273,7 @@ function buildSourceCallArguments(
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
     if (!writeSourceArg(args, argIndex, table, arg, ctx, savedRegisters, evaluate)) {
       for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
-      throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
+      throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}, text "${astText(table, arg)}") cannot be lowered`);
     }
     argIndex++;
   }
