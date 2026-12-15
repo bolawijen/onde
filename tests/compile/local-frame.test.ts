@@ -15,7 +15,7 @@ function includesBytes(bytes: Uint8Array, needle: number[]): boolean {
   return false;
 }
 
-test("native functions store more than six scalar locals in rbp stack slots", () => {
+test("functions store more than six scalar locals in rbp stack slots", () => {
   const ctx = compile(`
     function many() {
       let a = 1;
@@ -40,7 +40,7 @@ test("native functions store more than six scalar locals in rbp stack slots", ()
   expect(includesBytes(bytes.subarray(entry), [0x48, 0x89, 0x4d]));
 });
 
-test("native function local stack slots remain distinct across nested shadowing", () => {
+test("function local stack slots remain distinct across nested shadowing", () => {
   const ctx = compile(`
     function shadow(value) {
       let result = value;
@@ -61,7 +61,7 @@ test("native function local stack slots remain distinct across nested shadowing"
   expect(includesBytes(bytes.subarray(entry), [0x48, 0x8b, 0x45]));
 });
 
-test("native function frame capacity covers one hundred local bindings", () => {
+test("function frame capacity covers one hundred local bindings", () => {
   const declarations = Array.from({ length: 100 }, (_, index) =>
     `let value${index} = ${index};`
   ).join("\n");
@@ -80,7 +80,7 @@ test("native function frame capacity covers one hundred local bindings", () => {
   expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
 });
 
-test("native function aggregate pointers are stored in local frame slots", () => {
+test("function aggregate pointers are stored in local frame slots", () => {
   const ctx = compile(`
     function aggregate() {
       let values = [3, 4];
