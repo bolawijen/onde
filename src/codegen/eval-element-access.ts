@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { readIntern, readNameLocation, readNumericConstant } from "../name";
+import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { addReg, bitwiseReg, divMod, imulReg, loadElem, loadElemIndexed, movImm, movReg, neg, popReg, pushReg, subReg } from "./control-flow";
@@ -68,7 +68,8 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
       const id = readIntern(identifierText(expression as ts.Identifier), ctx);
       const constant = readNumericConstant(id, ctx);
       if (constant !== undefined) return Number.isSafeInteger(constant);
-      return id >= 0 && !ctx.floatVars[id] && readNameLocation(id, ctx) !== undefined;
+      return id >= 0 && !ctx.floatVars[id] &&
+        (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
     }
     case SyntaxKind.ParenthesizedExpression:
       return canLowerElementIndex((expression as ts.ParenthesizedExpression).expression, ctx);
@@ -100,7 +101,11 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
       const id = readIntern(identifierText(expression as ts.Identifier), ctx);
       const constant = readNumericConstant(id, ctx);
       if (constant !== undefined) movImm(dest, constant, ctx);
-      else loadNameLocation(dest, readNameLocation(id, ctx)!, ctx.functionFrame ?? undefined, ctx);
+      else {
+        const location = readNameLocation(id, ctx);
+        if (location) loadNameLocation(dest, location, ctx.functionFrame ?? undefined, ctx);
+        else movReg(dest, readNameId(id, ctx)!, ctx);
+      }
       return;
     }
     case SyntaxKind.ParenthesizedExpression:
