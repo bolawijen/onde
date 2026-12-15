@@ -230,6 +230,7 @@ export function parse(source: Bytes): AstTable {
       }
       if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
         token++;
+        const typeStart = token;
         let angle = 0, square = 0, brace = 0, paren = 0;
         while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
           const kind = tokens.kinds[token];
@@ -249,6 +250,10 @@ export function parse(source: Bytes): AstTable {
           else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
           token++;
         }
+        if (token === typeStart)
+          throw new SyntaxError(`expected type after 'as' at byte ${tokens.starts[token]}`);
+        setNodeLength(ast, expression,
+          tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - ast.starts[expression]);
         continue;
       }
       return expression;
@@ -282,7 +287,7 @@ export function parse(source: Bytes): AstTable {
         throw new SyntaxError(`expected ']' at byte ${tokens.starts[token]}`);
       const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
       setNodeLength(ast, literal, end - start);
-      return literal;
+      return parseSuffix(literal);
     }
 
     if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
@@ -352,7 +357,7 @@ export function parse(source: Bytes): AstTable {
         throw new SyntaxError(`expected '}' at byte ${tokens.starts[token]}`);
       const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
       setNodeLength(ast, literal, end - start);
-      return literal;
+      return parseSuffix(literal);
     }
 
     if (tokens.kinds[token] === SyntaxKind.OpenParenToken) {

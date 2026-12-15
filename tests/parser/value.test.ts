@@ -59,6 +59,20 @@ test("parses numeric values in an object literal", () => {
   expect(values).toEqual(["0b101010", "0o755", "42", "0x2a"]);
 });
 
+test("parses type assertions after array and object literals", () => {
+  for (const [source, kind] of [
+    ["const values = [1, 2] as const;", SyntaxKind.ArrayLiteralExpression],
+    ["const record = { ready: true } as const;", SyntaxKind.ObjectLiteralExpression],
+  ] as const) {
+    const ast = parse(toBytes(source));
+    expect(ast.kinds).toContain(kind);
+  }
+});
+
+test("rejects a type assertion without a type", () => {
+  expect(() => parse(toBytes("const values = [] as;"))).toThrow(/expected type after 'as'/);
+});
+
 test("parses type assertions in both arms of a conditional expression", () => {
   const source = "const value = ready ? (candidate as Result) : (fallback as Result);";
   const ast = parse(toBytes(source));
