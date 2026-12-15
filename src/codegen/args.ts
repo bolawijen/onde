@@ -61,6 +61,8 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
   const end = ctx.argKinds.length + count;
   if (!Number.isSafeInteger(end) || !Number.isSafeInteger(end * 4))
     throw new RangeError("argument-list capacity out of range");
+  if (ctx.argVals.length !== ctx.argKinds.length * 4)
+    throw new RangeError("argument-list byte storage is misaligned");
   const id = ctx.callArgStarts.length;
   ctx.callArgStarts.push(ctx.argKinds.length);
   ctx.callArgCounts.push(count);

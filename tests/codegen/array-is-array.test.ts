@@ -605,3 +605,16 @@ test("Array.isArray rejects mismatched argument-list metadata table lengths", ()
     expect(ctx.instructs.length).toBe(0);
   }
 });
+
+
+test("argument-list writer rejects misaligned payload storage before mutation", () => {
+  const ctx = createContext();
+  ctx.argVals.length = 3;
+
+  expect(() => writeArgList(1, ctx))
+    .toThrow("argument-list byte storage is misaligned");
+  expect(ctx.callArgStarts).toEqual([]);
+  expect(ctx.callArgCounts).toEqual([]);
+  expect(ctx.argKinds.length).toBe(0);
+  expect(ctx.argVals.length).toBe(3);
+});
