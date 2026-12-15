@@ -1,12 +1,11 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
-  cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
+  cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadElemIndexed,
   movImm, movReg, neg,
   movFloatImm, floatNeg, storeElem, storeElemImm, storeElemIndexed,
   patchJump,
@@ -15,7 +14,7 @@ import type { BinOp, CmpOp } from "./ops";
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, blobCall, dataAddr, stringAddr,
-  evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
+  evalString, bufferSize, bufferSigned, numericLiteral, internBytes,
 } from "./tables";
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
@@ -24,7 +23,6 @@ import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, bufferLoad } from "./array";
 import { materializeObjectLiteral } from "./object-literal";
-import { stringChar } from "./string";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
@@ -48,7 +46,7 @@ import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableIdentifierValue } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
-import { tablePropertyAccess } from "./eval-property-access";
+import { tablePropertyAccess, expressionPropertyAccess } from "./eval-property-access";
 import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
 import { compareArgvString } from "./eval-argv";
@@ -324,55 +322,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return true;
     }
 
-    case SyntaxKind.PropertyAccessExpression: {
-      if (table) return tablePropertyAccess(dest, table, index, ctx, evalExpression);
-      const pa = expr as ts.PropertyAccessExpression;
-      if (pa.expression.kind === SyntaxKind.Identifier) {
-        const namespaceId = readIntern(identifierText(pa.expression as ts.Identifier), ctx);
-        const memberId = readIntern(identifierText(pa.name), ctx);
-        const constantId = namespaceId === -1 || memberId === -1
-          ? undefined
-          : namespaceConstant(namespaceId, memberId, ctx);
-        const constantValue = constantId === undefined ? undefined : readNumericConstant(constantId, ctx);
-        if (constantValue !== undefined) {
-          if (Number.isSafeInteger(constantValue)) movImm(dest, constantValue, ctx);
-          else movFloatImm(dest, constantValue, ctx);
-          return true;
-        }
-        const constantReg = constantId === undefined ? undefined : nameValueRegister(constantId, dest, ctx);
-        if (constantReg !== undefined) {
-          movReg(dest, constantReg, ctx);
-          return true;
-        }
-      }
-      const access = objectAccess(pa, ctx);
-      if (access) {
-        loadElem(dest, access.base, access.offset, 8, false, ctx);
-        return true;
-      }
-      if (pa.expression.kind === SyntaxKind.Identifier) {
-        const blob = getBlob(identifierText(pa.expression as ts.Identifier), ctx);
-        if (blob !== -1) {
-          if (identifierText(pa.name) === "size") { movImm(dest, blobLength(blob, ctx), ctx); return true; }
-          if (identifierText(pa.name) === "type") {
-            // Accommodated only when a type was given; otherwise a no-op zero.
-            const type = blobType(blob, ctx);
-            if (type >= 0) dataAddr(dest, type, ctx);
-            else movImm(dest, 0, ctx);
-            return true;
-          }
-        }
-      }
-      if (identifierText(pa.name) === "length") {
-        if (pa.expression.kind === SyntaxKind.Identifier) {
-          const buf = getBuffer(identifierText(pa.expression as ts.Identifier), ctx);
-          if (buf !== -1) { movImm(dest, bufferLength(buf, ctx), ctx); return true; }
-        }
-        const str = evalString(pa.expression, ctx);
-        if (str !== null) { movImm(dest, [...str].length, ctx); return true; }
-      }
-      return false;
-    }
+    case SyntaxKind.PropertyAccessExpression:
+      return table
+        ? tablePropertyAccess(dest, table, index, ctx, evalExpression)
+        : expressionPropertyAccess(dest, expr as ts.PropertyAccessExpression, ctx);
 
     case SyntaxKind.ElementAccessExpression: {
       if (table) return tableElementAccess(dest, table, index, ctx, evalExpression);
