@@ -211,13 +211,13 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   byteOffsets[text.length] = byteOffset;
 
   const add = (node: NormalizedChild, parent: number): void => {
-    const isSynthetic = "__ondeSynthetic" in node && node.__ondeSynthetic === true;
-    if (!isSynthetic && (node.kind === ts.SyntaxKind.AsExpression ||
+    if (node.kind === ts.SyntaxKind.AsExpression ||
         node.kind === ts.SyntaxKind.TypeAssertionExpression ||
-        node.kind === ts.SyntaxKind.SatisfiesExpression)) {
+        node.kind === ts.SyntaxKind.SatisfiesExpression) {
       add((node as ts.Node & { expression: ts.Expression }).expression, parent);
       return;
     }
+    const isSynthetic = "__ondeSynthetic" in node && node.__ondeSynthetic === true;
     const rawStart = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
     const end = node.end;
     const isDeclaration = !isSynthetic &&
