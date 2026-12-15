@@ -237,7 +237,7 @@ function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext
 
 function invokeNativeMember(
   table: AstTable, callee: number, ctx: CompilerContext,
-  resolved: { name: string; member: ((args: unknown[], ctx: CompilerContext) => number | void) | undefined },
+  resolved: any,
 ): void {
   try {
     ctx.nativeCallResult = resolved.member!(buildNativeCallArguments(table, callee, ctx), ctx);
