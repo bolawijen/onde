@@ -382,10 +382,15 @@ function astStringLiteralValue(table: AstTable, index: number): string | undefin
   return literal.slice(1, -1);
 }
 
-function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
-  if (dest === R_R10 || dest === R_R11) return false;
-  const value = astStringLiteralValue(table, literalIndex);
-  if (value === undefined) return false;
+function finishArgvStringEquals(dest: number, mismatches: number[], ctx: CompilerContext): void {
+  movImm(dest, 1, ctx);
+  const done = jmp(ctx);
+  for (const mismatch of mismatches) patchJump(mismatch, ctx.instructs.length, ctx);
+  movImm(dest, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+}
+
+function emitArgvStringComparison(dest: number, argvIndex: number, value: string, ctx: CompilerContext): void {
   bunArg(R_R10, argvIndex, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < value.length; i++) {
@@ -396,11 +401,14 @@ function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, 
   loadByte(R_R11, R_R10, value.length, ctx);
   cmp({ reg: R_R11 }, { imm: 0 }, ctx);
   mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
-  movImm(dest, 1, ctx);
-  const done = jmp(ctx);
-  for (const mismatch of mismatches) patchJump(mismatch, ctx.instructs.length, ctx);
-  movImm(dest, 0, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
+  finishArgvStringEquals(dest, mismatches, ctx);
+}
+
+function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
+  if (dest === R_R10 || dest === R_R11) return false;
+  const value = astStringLiteralValue(table, literalIndex);
+  if (value === undefined) return false;
+  emitArgvStringComparison(dest, argvIndex, value, ctx);
   return true;
 }
 
