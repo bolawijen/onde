@@ -97,7 +97,7 @@ function renderReport(results: CaseResult[], generatedAt: Date): string {
 
 const caseFiles = (await readdir(casesDir))
   .filter((file) => file.endsWith(".ts"))
-  .sort();
+  .sort((a, b) => a === "hello.ts" ? -1 : b === "hello.ts" ? 1 : a.localeCompare(b));
 if (caseFiles.length === 0) throw new Error(`No Arena TypeScript cases found in ${casesDir}`);
 
 await mkdir(binDir, { recursive: true });
