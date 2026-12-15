@@ -327,6 +327,60 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   return true;
 }
 
+function lowerNativeDivision(
+  dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext, value: Operand | undefined,
+): boolean {
+  if (!value || "imm" in value) {
+    if (value) movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
+    else if (!evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right)) return false;
+    value = { reg: dest === R_R10 ? R_R11 : R_R10 };
+  } else if (value.reg === R_RAX || value.reg === 2) {
+    movReg(dest === R_R10 ? R_R11 : R_R10, value.reg, ctx);
+    value = { reg: dest === R_R10 ? R_R11 : R_R10 };
+  }
+  if ("imm" in value) return false;
+  divMod(dest, dest, value.reg, op === BIN_MOD, ctx);
+  return true;
+}
+
+function lowerNativeArithmetic(
+  dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext, value: Operand | undefined,
+): boolean {
+  if (value && "reg" in value) {
+    switch (op) {
+      case BIN_ADD: addReg(dest, value.reg, ctx); return true;
+      case BIN_SUB: subReg(dest, value.reg, ctx); return true;
+      case BIN_MUL: imulReg(dest, value.reg, ctx); return true;
+    }
+  }
+  if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff) {
+    switch (op) {
+      case BIN_ADD: addImm(dest, value.imm, ctx); return true;
+      case BIN_SUB: subImm(dest, value.imm, ctx); return true;
+      case BIN_MUL: imulImm(dest, value.imm, ctx); return true;
+    }
+  }
+
+  if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+    pushReg(dest, ctx);
+  if (value && "imm" in value)
+    movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
+  else if (!evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right)) {
+    if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+      popReg(dest, ctx);
+    return false;
+  }
+  if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+    popReg(dest, ctx);
+
+  switch (op) {
+    case BIN_ADD: addReg(dest, dest === R_R10 ? R_R11 : R_R10, ctx); return true;
+    case BIN_SUB: subReg(dest, dest === R_R10 ? R_R11 : R_R10, ctx); return true;
+    case BIN_MUL: imulReg(dest, dest === R_R10 ? R_R11 : R_R10, ctx); return true;
+  }
+  return false;
+}
+
 function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext): boolean {
   let value: Operand | undefined;
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
@@ -342,52 +396,9 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
     }
   }
 
-  if (op === BIN_DIV || op === BIN_MOD) {
-    const scratch = dest === R_R10 ? R_R11 : R_R10;
-    let divisor: number;
-    if (value && "reg" in value) divisor = value.reg;
-    else if (value && "imm" in value) {
-      movImm(scratch, value.imm, ctx);
-      divisor = scratch;
-    } else {
-      if (!evalExpression(scratch, table, ctx, right)) return false;
-      divisor = scratch;
-    }
-    if (divisor === R_RAX || divisor === 2) {
-      movReg(scratch, divisor, ctx);
-      divisor = scratch;
-    }
-    divMod(dest, dest, divisor, op === BIN_MOD, ctx);
-    return true;
-  }
-
-  let rhs: Operand;
-  if (value && "reg" in value) rhs = value;
-  else if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff) rhs = value;
-  else {
-    const scratch = dest === R_R10 ? R_R11 : R_R10;
-    const guarded = nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11);
-    if (guarded) pushReg(dest, ctx);
-    const ok = value && "imm" in value
-      ? (movImm(scratch, value.imm, ctx), true)
-      : evalExpression(scratch, table, ctx, right);
-    if (guarded) popReg(dest, ctx);
-    if (!ok) return false;
-    rhs = { reg: scratch };
-  }
-
-  switch (op) {
-    case BIN_ADD:
-      if ("imm" in rhs) addImm(dest, rhs.imm, ctx); else addReg(dest, rhs.reg, ctx);
-      return true;
-    case BIN_SUB:
-      if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
-      return true;
-    case BIN_MUL:
-      if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
-      return true;
-  }
-  return false;
+  return op === BIN_DIV || op === BIN_MOD
+    ? lowerNativeDivision(dest, op, table, right, ctx, value)
+    : lowerNativeArithmetic(dest, op, table, right, ctx, value);
 }
 
 function astArgvArgument(table: AstTable, index: number): number | undefined {
