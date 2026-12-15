@@ -116,7 +116,10 @@ export function tableObjectAccess(
 ): { base: number; offset: number; slot: number } | undefined {
   const properties: string[] = [];
   let root = index;
-  while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+  while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
+         table.kinds[root] === SyntaxKind.AsExpression ||
+         table.kinds[root] === SyntaxKind.NonNullExpression ||
+         table.kinds[root] === SyntaxKind.SatisfiesExpression) {
     root = table.firstChildren[root];
     if (root === -1) return undefined;
   }
@@ -126,7 +129,10 @@ export function tableObjectAccess(
     if (receiver === -1 || property === -1) return undefined;
     properties.unshift(astText(table, property));
     root = receiver;
-    while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+    while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
+           table.kinds[root] === SyntaxKind.AsExpression ||
+           table.kinds[root] === SyntaxKind.NonNullExpression ||
+           table.kinds[root] === SyntaxKind.SatisfiesExpression) {
       root = table.firstChildren[root];
       if (root === -1) return undefined;
     }
