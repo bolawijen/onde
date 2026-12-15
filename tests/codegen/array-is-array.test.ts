@@ -327,3 +327,12 @@ test("Array.isArray rejects argument lists with missing start metadata", () => {
   expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects argument-list offsets beyond available slots", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.callArgStarts[args] = ctx.argKinds.length + 1;
+
+  expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+  expect(ctx.instructs.length).toBe(0);
+});
