@@ -119,8 +119,8 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       const localParamIndices = new Map<number, number>();
       let localSlotCount = 0;
       const scanLocals = (node: number): void => {
+        localSlotCount++;
         if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
-          localSlotCount++;
           const name = table.firstChildren[node];
           const initializer = name === -1 ? -1 : table.nextSiblings[name];
           if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier) {
@@ -193,7 +193,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         scanLocals(body);
         scanReturns(body);
       }
-      ctx.funcLocalCounts.push(body === -1 ? 0 : nodeLength(table, body));
+      ctx.funcLocalCounts.push(localSlotCount);
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
