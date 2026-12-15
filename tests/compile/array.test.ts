@@ -26,17 +26,17 @@ test("array literal: allocates eight bytes per element", () => {
 
 test("array read: fixed index emits a 64-bit load", () => {
   const ctx = compile(`let values = [7, 12]; let first = values[0];`);
-  expect(findBytes(ctx.instructs, [0x4d, 0x8b, 0x2c, 0x24])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0x4d, 0x8b, 0x28])).toBeGreaterThanOrEqual(0);
 });
 
 test("array write: fixed index emits a 64-bit immediate store", () => {
   const ctx = compile(`let values = [1, 2]; values[1] = 9;`);
-  expect(findBytes(ctx.instructs, [0x49, 0xc7, 0x44, 0x24, 0x08, 0x09, 0, 0, 0])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0x49, 0xc7, 0x40, 0x08, 0x09, 0, 0, 0])).toBeGreaterThanOrEqual(0);
 });
 
 test("array indexed access: variable index uses the scaled slot address", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1; let selected = values[index];`);
-  expect(findBytes(ctx.instructs, [0x4f, 0x8b, 0x34, 0xd4])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0x4f, 0x8b, 0x34, 0xd0])).toBeGreaterThanOrEqual(0);
 });
 
 test("array indexed access: computed index lowers to a scaled slot address", () => {
