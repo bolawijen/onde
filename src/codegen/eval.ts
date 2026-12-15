@@ -79,6 +79,7 @@ import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerC
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { binOpFromOperator } from "./eval-operators";
+import { applyBinaryOperation } from "./eval-arithmetic";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
 import { needsRaxSave } from "./eval-analysis";
@@ -188,139 +189,6 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   return true;
 }
 
-function lowerNativeDivision(
-  dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext, value: Operand | undefined,
-): boolean {
-  if (!value || "imm" in value) {
-    if (value) movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
-    else if (!evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right)) return false;
-    value = { reg: dest === R_R10 ? R_R11 : R_R10 };
-  } else if (value.reg === R_RAX || value.reg === 2) {
-    movReg(dest === R_R10 ? R_R11 : R_R10, value.reg, ctx);
-    value = { reg: dest === R_R10 ? R_R11 : R_R10 };
-  }
-  if ("imm" in value) return false;
-  divMod(dest, dest, value.reg, op === BIN_MOD, ctx);
-  return true;
-}
-
-function lowerNativeArithmetic(
-  dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext, value: Operand | undefined,
-): boolean {
-  if (value && "reg" in value) {
-    switch (op) {
-      case BIN_ADD: addReg(dest, value.reg, ctx); return true;
-      case BIN_SUB: subReg(dest, value.reg, ctx); return true;
-      case BIN_MUL: imulReg(dest, value.reg, ctx); return true;
-    }
-  }
-  if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff) {
-    switch (op) {
-      case BIN_ADD: addImm(dest, value.imm, ctx); return true;
-      case BIN_SUB: subImm(dest, value.imm, ctx); return true;
-      case BIN_MUL: imulImm(dest, value.imm, ctx); return true;
-    }
-  }
-
-  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
-    pushReg(dest, ctx);
-  if (value && "imm" in value)
-    movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
-  else if (!evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right)) {
-    if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
-      popReg(dest, ctx);
-    return false;
-  }
-  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
-    popReg(dest, ctx);
-
-  switch (op) {
-    case BIN_ADD: addReg(dest, dest === R_R10 ? R_R11 : R_R10, ctx); return true;
-    case BIN_SUB: subReg(dest, dest === R_R10 ? R_R11 : R_R10, ctx); return true;
-    case BIN_MUL: imulReg(dest, dest === R_R10 ? R_R11 : R_R10, ctx); return true;
-  }
-  return false;
-}
-
-function resolveNativeOperand(table: AstTable, right: number, dest: number, ctx: CompilerContext): Operand | undefined {
-  if (table.kinds[right] === SyntaxKind.NumericLiteral &&
-      Number.isSafeInteger(Number(astText(table, right).replace(/_/g, ""))))
-    return { imm: Number(astText(table, right).replace(/_/g, "")) };
-  if (table.kinds[right] === SyntaxKind.Identifier) {
-    const constant = readNumericConstant(readIntern(astText(table, right), ctx), ctx);
-    if (constant !== undefined && Number.isSafeInteger(constant)) return { imm: constant };
-    const reg = nameValueRegister(readIntern(astText(table, right), ctx),
-      dest === R_R10 ? R_R11 : R_R10, ctx);
-    if (reg !== undefined) return { reg };
-  }
-  return undefined;
-}
-
-function evaluateNativeRight(
-  dest: number, table: AstTable, right: number, ctx: CompilerContext, value: Operand | undefined,
-): boolean {
-  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
-    pushReg(dest, ctx);
-  if (value && "imm" in value) movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
-  else if (!evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right)) {
-    if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
-      popReg(dest, ctx);
-    return false;
-  }
-  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
-    popReg(dest, ctx);
-  return true;
-}
-
-function loadNativeDivisor(
-  dest: number, table: AstTable, right: number, ctx: CompilerContext, value: Operand | undefined,
-): boolean {
-  if (value && "reg" in value) {
-    movReg(dest === R_R10 ? R_R11 : R_R10, value.reg, ctx);
-    return true;
-  }
-  if (value && "imm" in value) {
-    movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
-    return true;
-  }
-  return evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right);
-}
-
-function applyNativeDivMod(dest: number, isMod: boolean, ctx: CompilerContext): void {
-  divMod(dest, dest, dest === R_R10 ? R_R11 : R_R10, isMod, ctx);
-}
-
-function applyNativeRegisterOp(dest: number, op: BinOp, reg: number, ctx: CompilerContext): boolean {
-  switch (op) {
-    case BIN_ADD: addReg(dest, reg, ctx); return true;
-    case BIN_SUB: subReg(dest, reg, ctx); return true;
-    case BIN_MUL: imulReg(dest, reg, ctx); return true;
-  }
-  return false;
-}
-
-function applyNativeImmediateOp(dest: number, op: BinOp, imm: number, ctx: CompilerContext): boolean {
-  switch (op) {
-    case BIN_ADD: addImm(dest, imm, ctx); return true;
-    case BIN_SUB: subImm(dest, imm, ctx); return true;
-    case BIN_MUL: imulImm(dest, imm, ctx); return true;
-  }
-  return false;
-}
-
-function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext): boolean {
-  const value = resolveNativeOperand(table, right, dest, ctx);
-  if (op === BIN_DIV || op === BIN_MOD) {
-    if (!loadNativeDivisor(dest, table, right, ctx, value)) return false;
-    applyNativeDivMod(dest, op === BIN_MOD, ctx);
-    return true;
-  }
-  if (value && "reg" in value) return applyNativeRegisterOp(dest, op, value.reg, ctx);
-  if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff)
-    return applyNativeImmediateOp(dest, op, value.imm, ctx);
-  if (!evaluateNativeRight(dest, table, right, ctx, value)) return false;
-  return applyNativeRegisterOp(dest, op, dest === R_R10 ? R_R11 : R_R10, ctx);
-}
 
 
 function finishArgvStringEquals(dest: number, mismatches: number[], ctx: CompilerContext): void {
@@ -522,7 +390,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (op === undefined || operator === "+" &&
               (isStringValue(table, left, ctx) || isStringValue(table, right, ctx))) return false;
           if (!exprImpl(dest, table, ctx, left)) return false;
-          return applyNativeOp(dest, op, table, right, ctx);
+          return applyBinaryOperation(dest, op, table, right, ctx, evalExpression, needsRaxSave, nameValueRegister);
         }
         if (table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
           return exprImpl(dest, table, ctx, right);
@@ -884,7 +752,7 @@ function applyTableCompound(
   dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
 ): boolean {
   const op = binOpFromOperator(operator.slice(0, -1));
-  return op !== undefined && applyNativeOp(dest, op, table, right, ctx);
+  return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evalExpression, needsRaxSave, nameValueRegister);
 }
 
 function assignTableIdentifierValue(
