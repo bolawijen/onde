@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readUtf8, writeIntern } from "../name";
+import { readIntern, readUtf8, writeIntern, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
 import { patchImm32 } from "./patch";
@@ -179,9 +179,11 @@ function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: Compi
     visit(index, stmt as AstTable, ctx);
     return;
   }
-  if (stmt.kind === SyntaxKind.Block)
+  if (stmt.kind === SyntaxKind.Block) {
+    if (inFunction(ctx)) pushLocalNameScope(ctx);
     for (const s of (stmt as ts.Block).statements) visit(index, s, ctx);
-  else
+    if (inFunction(ctx)) popLocalNameScope(ctx);
+  } else
     visit(index, stmt, ctx);
 }
 
@@ -269,7 +271,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       return;
 
     case SyntaxKind.Block:
+      if (inFunction(ctx)) pushLocalNameScope(ctx);
       children(index, node as ts.Block | AstTable, node as ts.SourceFile | AstTable, ctx);
+      if (inFunction(ctx)) popLocalNameScope(ctx);
       return;
 
     case SyntaxKind.ReturnStatement: {
