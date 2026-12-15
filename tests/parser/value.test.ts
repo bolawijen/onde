@@ -138,6 +138,12 @@ test("lexes regular expressions without confusing division", () => {
   expect(division.kinds).not.toContain(SyntaxKind.RegularExpressionLiteral);
 });
 
+test("lexes a regular expression after a prefix negation", () => {
+  const ast = parse(toBytes("const valid = !/^[\\da-f]+$/.test(text);"));
+  expect(ast.kinds).toContain(SyntaxKind.RegularExpressionLiteral);
+  expect(ast.kinds).toContain(SyntaxKind.PrefixUnaryExpression);
+});
+
 test("rejects an unterminated regular expression", () => {
   expect(() => parse(toBytes("const pattern = /unterminated;")))
     .toThrow(/unterminated regular expression/);

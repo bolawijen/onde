@@ -113,7 +113,8 @@ function regexCanFollow(kind: number): boolean {
     SyntaxKind.PercentEqualsToken, SyntaxKind.QuestionToken, SyntaxKind.BarBarToken,
     SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarToken, SyntaxKind.AmpersandToken,
     SyntaxKind.CaretToken, SyntaxKind.ReturnKeyword, SyntaxKind.ThrowKeyword,
-    SyntaxKind.CaseKeyword, SyntaxKind.EqualsGreaterThanToken].includes(kind);
+    SyntaxKind.CaseKeyword, SyntaxKind.EqualsGreaterThanToken,
+    SyntaxKind.ExclamationToken, SyntaxKind.TildeToken].includes(kind);
 }
 
 function operatorToken(source: Bytes, start: number): number {
