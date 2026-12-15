@@ -243,7 +243,7 @@ export function functionBlobs(
   // Main body ends here: skip over the function blobs, then lay them out.
   const over = jmp(ctx);
   for (let i = 0; i < ctx.funcNames.length; i++)
-    emitFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
+    compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
   patchJump(over, ctx.instructs.length, ctx);
 
   for (let i = 0; i < ctx.callOperands.length; i++)
@@ -282,7 +282,7 @@ function walkTypeScriptFunctionBody(
   walkStatement(index, fn.body!, ctx);
 }
 
-function emitFunctionBody(
+function walkFunctionBody(
   index: number, sf: ts.SourceFile, fi: number,
   walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
   ctx: CompilerContext,
@@ -312,7 +312,7 @@ function popFunctionRegisters(ctx: CompilerContext): void {
   for (let i = NAME_VAR_COUNT - 1; i >= 0; i--) popReg(nameVarRegister(i), ctx);
 }
 
-function emitFunction(
+function compileFunction(
   index: number,
   sf: ts.SourceFile, fi: number,
   walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
@@ -324,6 +324,6 @@ function emitFunction(
   ctx.activeFunction = fi;
   bindFunctionParameters(fi, ctx);
   ctx.returnJumps = [];
-  emitFunctionBody(index, sf, fi, walkStatement, ctx);
+  walkFunctionBody(index, sf, fi, walkStatement, ctx);
   finishFunction(ctx);
 }
