@@ -98,7 +98,7 @@ function writeIdentifierConstantArg(list: number, argIndex: number, id: number, 
   return true;
 }
 
-function writeNativeIdentifierObject(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+function writeIdentifierObjectArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
   if (id < 0 || ctx.objectLayouts[id] === undefined) return false;
   writeArg(list, argIndex, ARG_OBJECT, id, ctx);
   return true;
@@ -149,7 +149,7 @@ function writeNativeIdentifierArg(list: number, argIndex: number, text: string, 
   const id = readIntern(text, ctx);
   if (writeIdentifierConstantArg(list, argIndex, id, ctx)) return true;
   if (writeNativeIdentifierArray(list, argIndex, id, ctx)) return true;
-  if (writeNativeIdentifierObject(list, argIndex, id, ctx)) return true;
+  if (writeIdentifierObjectArg(list, argIndex, id, ctx)) return true;
   if (writeNativeIdentifierBuffer(list, argIndex, text, ctx)) return true;
   if (writeNativeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
   if (writeNativeIdentifierString(list, argIndex, id, ctx)) return true;
