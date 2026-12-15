@@ -225,7 +225,7 @@ async function runArena(testCasePath: string) {
   if (!existsSync(elfPath))
     throw new Error(`onde compiler did not produce output: ${elfPath}`);
   const elfSize = statSync(elfPath).size;
-  console.log(`  ✓ onde native ELF: ${sizeStr(elfSize)}`);
+  console.log(`  ✓ onde: ${sizeStr(elfSize)}`);
 
   const bunAotPath = join(binDir, `${caseName}.bun-aot.elf`);
   const bunAotSize = elfSize > 0
@@ -246,7 +246,7 @@ async function runArena(testCasePath: string) {
 
   // 2. Assemble targets
   const targets: BenchTarget[] = [
-    { name: "onde (native ELF)", cmd: [elfDisplay], size: elfSize },
+    { name: "onde", cmd: [elfDisplay], size: elfSize },
   ];
   if (bunAotSize > 0) targets.push({ name: `bun --aot`, cmd: [toDisplayPath(bunAotPath)], size: bunAotSize });
   if (bunCcSize > 0) targets.push({ name: `bun --compile`, cmd: [toDisplayPath(bunCcPath)], size: bunCcSize });
