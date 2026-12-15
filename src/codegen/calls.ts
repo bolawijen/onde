@@ -75,85 +75,119 @@ export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContex
   return undefined;
 }
 
+function writeNativeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const type = nativeTypeof(table, table.firstChildren[index], ctx);
+  if (type === undefined) return false;
+  writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
+  return true;
+}
+
+function writeNativeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+  const value = Number(text);
+  if (!Number.isFinite(value)) return false;
+  writeArg(list, argIndex, ARG_NUMBER, value, ctx);
+  return true;
+}
+
+function writeNativeIdentifierConstant(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+  const constant = readNumericConstant(id, ctx);
+  if (constant === undefined) return false;
+  writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
+  return true;
+}
+
+function writeNativeIdentifierBuffer(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+  const byteBuffer = getBuffer(text, ctx);
+  if (byteBuffer === -1 || bufferSize(byteBuffer, ctx) !== 1) return false;
+  writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
+  return true;
+}
+
+function writeNativeIdentifierRuntimeString(
+  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
+): boolean {
+  if (id === -1 || !ctx.runtimeStringVars[id]) return false;
+  const reg = readNameArg(text, ctx);
+  if (reg === undefined) return false;
+  writeArg(list, argIndex, ARG_CSTRING_REGISTER, reg, ctx);
+  return true;
+}
+
+function writeNativeIdentifierString(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+  const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
+  if (stored === undefined || stored === 0) return false;
+  writeArg(list, argIndex, ARG_STRING, stored - 1, ctx);
+  return true;
+}
+
+function writeNativeIdentifierRegister(
+  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
+): boolean {
+  const reg = readNameArg(text, ctx);
+  if (reg === undefined) return false;
+  writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+  return true;
+}
+
+function writeNativeIdentifierArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+  const id = readIntern(text, ctx);
+  if (writeNativeIdentifierConstant(list, argIndex, id, ctx)) return true;
+  if (writeNativeIdentifierBuffer(list, argIndex, text, ctx)) return true;
+  if (writeNativeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
+  if (writeNativeIdentifierString(list, argIndex, id, ctx)) return true;
+  return writeNativeIdentifierRegister(list, argIndex, text, id, ctx);
+}
+
+function nativeArgvIndex(table: AstTable, index: number): number | undefined {
+  const base = table.firstChildren[index];
+  if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
+      astText(table, table.firstChildren[base]) !== "Bun" ||
+      astText(table, table.nextSiblings[table.firstChildren[base]]) !== "argv" ||
+      table.kinds[table.nextSiblings[base]] !== SyntaxKind.NumericLiteral) return undefined;
+  const argvIndex = Number(astText(table, table.nextSiblings[base]));
+  return Number.isSafeInteger(argvIndex) && argvIndex >= 2 ? argvIndex : undefined;
+}
+
+function countNativeArrayElements(table: AstTable, index: number): number {
+  let count = 0;
+  for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
+  return count;
+}
+
+function writeNativeArrayElements(childList: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  let i = 0;
+  for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
+    if (!writeNativeArg(childList, i, table, el, ctx)) return false;
+    i++;
+  }
+  return true;
+}
+
+function writeNativeArrayArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const childList = writeArgList(countNativeArrayElements(table, index), ctx);
+  if (!writeNativeArrayElements(childList, table, index, ctx)) return false;
+  writeArg(list, argIndex, ARG_LIST, childList, ctx);
+  return true;
+}
+
 function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[index];
-  const text = astText(table, index);
-  if (kind === SyntaxKind.TypeOfExpression) {
-    const type = nativeTypeof(table, table.firstChildren[index], ctx);
-    if (type === undefined) return false;
-    writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
-    return true;
-  }
+  if (kind === SyntaxKind.TypeOfExpression) return writeNativeTypeofArg(list, argIndex, table, index, ctx);
   if (kind === SyntaxKind.StringLiteral) {
-    writeArg(list, argIndex, ARG_STRING, writeIntern(text.slice(1, -1), ctx), ctx);
+    writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
   }
-  if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number(text);
-    if (!Number.isFinite(value)) return false;
-    writeArg(list, argIndex, ARG_NUMBER, value, ctx);
-    return true;
-  }
-  if (kind === SyntaxKind.Identifier) {
-    if (text === "NaN" || text === "Infinity") {
-      writeArg(list, argIndex, ARG_NUMBER, text === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
-      return true;
-    }
-    const id = readIntern(text, ctx);
-    const constant = readNumericConstant(id, ctx);
-    if (constant !== undefined) {
-      writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
-      return true;
-    }
-    const byteBuffer = getBuffer(text, ctx);
-    if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
-      writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
-      return true;
-    }
-    if (id !== -1 && ctx.runtimeStringVars[id]) {
-      const reg = readNameArg(text, ctx);
-      if (reg === undefined) return false;
-      writeArg(list, argIndex, ARG_CSTRING_REGISTER, reg, ctx);
-      return true;
-    }
-    const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
-    if (stored !== undefined && stored !== 0) {
-      writeArg(list, argIndex, ARG_STRING, stored - 1, ctx);
-      return true;
-    }
-    const reg = readNameArg(text, ctx);
-    if (reg === undefined) return false;
-    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
-    return true;
-  }
+  if (kind === SyntaxKind.NumericLiteral) return writeNativeNumberArg(list, argIndex, astText(table, index), ctx);
+  if (kind === SyntaxKind.Identifier) return writeNativeIdentifierArg(list, argIndex, astText(table, index), ctx);
   if (kind === SyntaxKind.ElementAccessExpression) {
-    const base = table.firstChildren[index];
-    const arg = table.nextSiblings[base];
-    const object = table.firstChildren[base];
-    const property = table.nextSiblings[object];
-    if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
-        astText(table, object) !== "Bun" || astText(table, property) !== "argv" ||
-        table.kinds[arg] !== SyntaxKind.NumericLiteral) return false;
-    const argvIndex = Number(astText(table, arg));
-    if (!Number.isSafeInteger(argvIndex) || argvIndex < 2) return false;
+    const argvIndex = nativeArgvIndex(table, index);
+    if (argvIndex === undefined) return false;
     writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
     return true;
   }
-  if (kind === SyntaxKind.ArrayLiteralExpression) {
-    let count = 0;
-    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
-    const childList = writeArgList(count, ctx);
-    let i = 0;
-    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
-      if (!writeNativeArg(childList, i, table, el, ctx)) return false;
-      i++;
-    }
-    writeArg(list, argIndex, ARG_LIST, childList, ctx);
-    return true;
-  }
+  if (kind === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
   return false;
 }
-
 // Lower a native AST call through the same registered plugin emitters as the
 // TypeScript frontend. The call's callee and arguments stay as row indexes.
 export function nativeCall(dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false): boolean {
