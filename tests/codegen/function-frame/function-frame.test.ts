@@ -61,6 +61,6 @@ test("local slot access emits rbp-relative loads and stores", () => {
   loadLocalSlot(0, 0, frame, loadContext);
   storeLocalSlot(0, 1, frame, storeContext);
 
-  expect([...loadContext.instructs]).toEqual([0x48, 0x8b, 0x45, 0xd0]);
-  expect([...storeContext.instructs]).toEqual([0x48, 0x89, 0x4d, 0xd0]);
+  expect(Array.from(loadContext.instructs.buffer.slice(0, loadContext.instructs.length))).toEqual([0x48, 0x8b, 0x45, 0xd0]);
+  expect(Array.from(storeContext.instructs.buffer.slice(0, storeContext.instructs.length))).toEqual([0x48, 0x89, 0x4d, 0xd0]);
 });
