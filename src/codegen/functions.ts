@@ -334,6 +334,13 @@ function compileFunction(
   pushLocalNameScope(ctx);
   bindFunctionParameters(fi, ctx);
   ctx.returnJumps = [];
+  const warningStart = ctx.warnings.length;
   walkFunctionBody(index, sf, fi, walkStatement, ctx);
+  if (ctx.deferPluginErrors) {
+    const nameId = ctx.funcNames[fi];
+    const name = readUtf8(ctx.internPool, ctx.internStarts[nameId], ctx.internLengths[nameId]);
+    for (let warning = warningStart; warning < ctx.warnings.length; warning++)
+      ctx.warnings[warning] = `function ${name}: ${ctx.warnings[warning]}`;
+  }
   finishFunction(ctx);
 }
