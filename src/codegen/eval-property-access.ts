@@ -11,6 +11,8 @@ import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
 import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, objectPropertySlot, PROP_OBJECT } from "./tables";
 import { nameValueRegister } from "./eval-storage";
+import { objectReturnLayout } from "./eval-object-layout";
+import { sourceUserCall } from "./calls";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
@@ -52,15 +54,8 @@ export function tablePropertyAccess(
   }
 
   return false;
-        const nextBase = base === 10 ? 11 : 10;
-        loadElem(nextBase, base, offset, 8, false, ctx);
-        base = nextBase;
-        layout = childLayout;
-      }
-    }
-  }
-  return false;
 }
+
 
 
 export function expressionPropertyAccess(
