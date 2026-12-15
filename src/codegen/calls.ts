@@ -129,7 +129,7 @@ function writeIdentifierRuntimeString(
   return true;
 }
 
-function writeIdentifierString(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+function writeIdentifierStringArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
   const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
   if (stored === undefined || stored === 0) return false;
   writeArg(list, argIndex, ARG_STRING, stored - 1, ctx);
@@ -152,7 +152,7 @@ function writeIdentifierArg(list: number, argIndex: number, text: string, ctx: C
   if (writeIdentifierObjectArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
   if (writeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
-  if (writeIdentifierString(list, argIndex, id, ctx)) return true;
+  if (writeIdentifierStringArg(list, argIndex, id, ctx)) return true;
   return writeIdentifierRegister(list, argIndex, text, id, ctx);
 }
 
