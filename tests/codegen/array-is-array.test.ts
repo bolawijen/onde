@@ -5,6 +5,7 @@ import {
   writeArg, writeArgList,
 } from "../../src/codegen/args";
 import { isArray } from "../../src/plugins/array";
+import { writeIntern } from "../../src/name";
 
 test("Array.isArray emits true only for known array arguments", () => {
   const ctx = createContext();
@@ -25,11 +26,11 @@ test("Array.isArray emits true only for known array arguments", () => {
 
 test("Array.isArray emits false for known non-array arguments and no arguments", () => {
   for (const [kind, value] of [
-    [ARG_NUMBER, 42], [ARG_STRING, 1], [ARG_BYTE_BUFFER, 1], [ARG_OBJECT, 2],
+    [ARG_NUMBER, 42], [ARG_STRING, 0], [ARG_BYTE_BUFFER, 1], [ARG_OBJECT, 2],
   ]) {
     const ctx = createContext();
     const args = writeArgList(1, ctx);
-    writeArg(args, 0, kind, value, ctx);
+    if (kind === ARG_STRING) value = writeIntern("text", ctx);\n    if (kind === ARG_BYTE_BUFFER) { ctx.bufferSizes[value] = 1; ctx.bufferLengths[value] = 1; }\n    writeArg(args, 0, kind, value, ctx);
     isArray(args, ctx);
     expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
       .toEqual([0xb8, 0, 0, 0, 0]);
