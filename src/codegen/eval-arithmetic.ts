@@ -2,7 +2,7 @@ import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD } from "./ops";
 import type { BinOp } from "./ops";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
-import { readIntern, readNumericConstant } from "../name";
+import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
@@ -12,14 +12,12 @@ import {
 import { astText } from "./ast-text";
 import { needsRaxSave } from "./eval-analysis";
 import { loadNameLocation } from "./local-storage";
-import { readNameLocation } from "../name";
 
 const RAX = 0;
 const R10 = 10;
 const R11 = 11;
 
 type ExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
-type SaveAnalysis = (table: AstTable, index: number) => boolean;
 
 function loadDivisionOperand(
   dest: number, table: AstTable, right: number, ctx: CompilerContext,
