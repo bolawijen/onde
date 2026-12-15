@@ -4,7 +4,7 @@ import { bunArg, bunArgIndex, callExpression, containsCall, containsDivMod, eval
 import { createContext } from "../../../src/codegen/context";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
-import { ARG_REGISTER, readArgKind, readArgNumber } from "../../../src/codegen/args";
+import { ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
 import { readIntern, writeIntern } from "../../../src/name";
@@ -395,7 +395,7 @@ test("source call typeof arguments classify void, function, delete, and nested t
       loader: "object",
       members: {
         accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
-          expect(readArgKind(args, 0, context)).toBe(4);
+          expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgNumber(args, 0, context);
         },
       },
