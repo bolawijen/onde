@@ -50,6 +50,7 @@ import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
 import { lowerLoopStep } from "./eval-step";
+import { binOpFromOperator } from "./eval-operators";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
