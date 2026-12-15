@@ -5,6 +5,10 @@ import { movPatch } from "./patch";
 import { localFrameOffset } from "./frame-layout";
 import type { FunctionFrameLayout } from "./frame-layout";
 
+type NameLocation =
+  | { kind: "local"; slot: number }
+  | { kind: "global"; offset: number; register?: number };
+
 const FRAME_POINTER = 5;
 const STACK_POINTER = 4;
 const SAVED_REGISTERS = [3, 12, 13, 14, 15] as const;
