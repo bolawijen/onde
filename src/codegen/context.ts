@@ -39,6 +39,7 @@ export type CompilerContext = {
   booleanVars: number[];
   integerVars: Uint8Array;
   bufferSizes: number[];
+  arrayVars: number[];
   bufferSigned: number[];
   bufferLengths: number[];
   objectPropStarts: number[];
@@ -178,6 +179,7 @@ export function createContext(): CompilerContext {
     booleanVars: [],
     integerVars: new Uint8Array(0),
     bufferSizes: [],
+    arrayVars: [],
     bufferSigned: [],
     bufferLengths: [],
     objectPropStarts: [],
