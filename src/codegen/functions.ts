@@ -4,9 +4,10 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { NAME_VAR_COUNT, nameVarRegister, readIntern, readLocalNameSlot, readUtf8, writeIntern, pushLocalNameScope } from "../name";
-import { writeNameId } from "../name";
-import { jmp, movReg, popReg, pushReg, ret, patchJump } from "./control-flow";
+import { NAME_VAR_COUNT, readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
+import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
+import { createFunctionFrameLayout } from "./frame-layout";
+import { jmp, movReg, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 
@@ -36,12 +37,10 @@ export function argRegister(index: number): number {
 export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
   const id = readIntern(val, ctx);
   if (id === -1) return undefined;
-  if (ctx.localNames) {
-    const slot = readLocalNameSlot(id, ctx);
-    if (slot !== undefined && slot < NAME_VAR_COUNT) return nameVarRegister(slot);
-  }
+  if (ctx.localNames) return undefined;
   const i = ctx.identifiers.indexOf(id);
-  return i !== -1 ? nameVarRegister(i) : undefined;
+  if (i < 0 || i >= NAME_VAR_COUNT) return undefined;
+  return [12, 13, 14, 15, 3, 5][i];
 }
 
 // Index of a top-level function by name, or -1 when it is not one.
@@ -252,8 +251,8 @@ export function functionBlobs(
 
 function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
   for (let i = 0; i < ctx.funcParamCounts[fi]; i++) {
-    const reg = writeNameId(ctx.funcParamNames[ctx.funcParamStarts[fi] + i], ctx);
-    if (reg !== undefined) movReg(reg, argRegister(i), ctx);
+    const location = writeNameLocation(ctx.funcParamNames[ctx.funcParamStarts[fi] + i], ctx);
+    if (location !== undefined) storeNameLocation(location, argRegister(i), ctx.functionFrame ?? undefined, ctx);
   }
 }
 
@@ -294,23 +293,42 @@ function walkFunctionBody(
 
 function finishFunction(ctx: CompilerContext): void {
   const epilogue = ctx.instructs.length;
-  popFunctionRegisters(ctx);
+  if (ctx.functionFrame) compileFunctionFrameEpilogue(ctx.functionFrame, ctx);
   ret(ctx);
   const returns = ctx.returnJumps;
   ctx.returnJumps = null;
   ctx.localNames = null;
   ctx.localNameScopes = [];
+  ctx.functionFrame = null;
+  ctx.activeFunction = -1;
   if (returns) {
     for (const operand of returns) patchJump(operand, epilogue, ctx);
   }
 }
 
-function pushFunctionRegisters(ctx: CompilerContext): void {
-  for (let i = 0; i < NAME_VAR_COUNT; i++) pushReg(nameVarRegister(i), ctx);
-}
-
-function popFunctionRegisters(ctx: CompilerContext): void {
-  for (let i = NAME_VAR_COUNT - 1; i >= 0; i--) popReg(nameVarRegister(i), ctx);
+function countFunctionLocalDeclarations(sf: ts.SourceFile, fi: number, ctx: CompilerContext): number {
+  const table = sf as unknown as AstTable;
+  if (table.source) {
+    const statement = ctx.funcStmts[fi];
+    let body = table.firstChildren[statement];
+    while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
+    if (body === -1) return 0;
+    let count = 0;
+    const visit = (node: number): void => {
+      if (table.kinds[node] === SyntaxKind.VariableDeclaration) count++;
+      for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) visit(child);
+    };
+    visit(body);
+    return count;
+  }
+  const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
+  let count = 0;
+  const visit = (node: ts.Node): void => {
+    if (node.kind === SyntaxKind.VariableDeclaration) count++;
+    node.forEachChild(visit);
+  };
+  if (fn.body) visit(fn.body);
+  return count;
 }
 
 function compileFunction(
@@ -320,11 +338,15 @@ function compileFunction(
   ctx: CompilerContext,
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
-  pushFunctionRegisters(ctx);
   ctx.localNames = [];
   ctx.localNameScopes = [];
-  pushLocalNameScope(ctx);
   ctx.activeFunction = fi;
+  ctx.functionFrame = createFunctionFrameLayout(
+    ctx.funcParamCounts[fi] + countFunctionLocalDeclarations(sf, fi, ctx),
+    0,
+  );
+  compileFunctionFramePrologue(ctx.functionFrame, ctx);
+  pushLocalNameScope(ctx);
   bindFunctionParameters(fi, ctx);
   ctx.returnJumps = [];
   walkFunctionBody(index, sf, fi, walkStatement, ctx);
