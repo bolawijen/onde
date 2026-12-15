@@ -3,7 +3,7 @@ import { parseCompilerSource, parseTypeScriptSource, typeScriptAstTable, isSelfh
 import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
 import "./plugins/index";
-import { ELF_CODE_OFFSET, writeHeader } from "./codegen/elf.ts";
+import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
 import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
@@ -105,27 +105,29 @@ if (process.env.NODE_ENV !== "test")
 
 // ─── Data ────────────────────────────────────────────────────────────────
 exitProcess(context);
-// ELF32-sized header fields and absolute imm32 data relocations must never
-// silently wrap. Reject the image before opening/truncating the output file.
-if (ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0xffffffff)
+// Keep code RX and place interned/runtime data in a separate RW, NX segment.
+const codeFileSize = ELF_CODE_OFFSET + context.instructs.length;
+const dataFileOffset = alignElfDataOffset(codeFileSize);
+const fileSize = dataFileOffset + context.internPool.length;
+if (fileSize > 0xffffffff || ELF_BASE_ADDRESS + fileSize > 0x1_0000_0000)
   throw new RangeError("compiled image exceeds the ELF/imm32 address range");
-if (0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.internPool.length > 0x1_0000_0000)
-  throw new RangeError("compiled image exceeds the ELF/imm32 address range");
-validatePatches(context, 0x400000 + ELF_CODE_OFFSET + context.instructs.length);
+validatePatches(context, ELF_BASE_ADDRESS + dataFileOffset);
 
 let fd = 0;
 for (fd = 0; fd < context.patchOffsets.length; fd++) {
-  context.instructs.buffer[context.patchOffsets[fd]]     = (0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 1] = ((0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) >> 8) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 2] = ((0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) >> 16) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 3] = ((0x400000 + ELF_CODE_OFFSET + context.instructs.length + context.patchIndexes[fd]) >> 24) & 0xff;
+  const address = ELF_BASE_ADDRESS + dataFileOffset + context.patchIndexes[fd];
+  context.instructs.buffer[context.patchOffsets[fd]] = address & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 1] = (address >>> 8) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 2] = (address >>> 16) & 0xff;
+  context.instructs.buffer[context.patchOffsets[fd] + 3] = (address >>> 24) & 0xff;
 }
 
 // ─── ELF ─────────────────────────────────────────────────────────────────
 fd = openSync(out, "w");
-writeHeader(fd, ELF_CODE_OFFSET + context.instructs.length + context.internPool.length)
-
+writeHeader(fd, codeFileSize, dataFileOffset, context.internPool.length);
 writeSync(fd, context.instructs.buffer.subarray(0, context.instructs.length));
+if (dataFileOffset > codeFileSize)
+  writeSync(fd, new Uint8Array(dataFileOffset - codeFileSize));
 writeSync(fd, context.internPool.buffer.subarray(0, context.internPool.length));
 closeSync(fd);
 chmodSync(out, 0o755);
