@@ -11,9 +11,29 @@ const values = [10, 20, 30];
 total += values[1];
 
 const answer = add(20, 22);
+let order = 0;
+function nextIndex() {
+  order = order * 10 + 1;
+  return 0;
+}
+function nextValue() {
+  order = order * 10 + 2;
+  return 99;
+}
+const assigned = [0];
+assigned[nextIndex()] = nextValue();
+
 if (answer === 42) {
   if (total === 26) {
-    console.log("self-host runtime passed");
+    if (order === 12) {
+      if (assigned[0] === 99) {
+        console.log("self-host runtime passed");
+      } else {
+        console.log("self-host indexed value failed");
+      }
+    } else {
+      console.log("self-host assignment order failed");
+    }
   } else {
     console.log("self-host loop failed");
   }
