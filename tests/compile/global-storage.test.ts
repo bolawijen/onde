@@ -81,3 +81,19 @@ test("function mutations read and write module globals through data slots", () =
   expect(ctx.globalOffsets).toHaveLength(2);
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[0]);
 });
+
+test("functions do not use rbp's module-global cache while rbp is the frame pointer", () => {
+  const declarations = Array.from({ length: 6 }, (_value, index) => `let global${index} = ${index};`).join("\n");
+  const ctx = compile(`
+    ${declarations}
+    function update() {
+      global5 += 1;
+      return global5;
+    }
+    let result = update();
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  const globalOffset = ctx.globalOffsets[5];
+  expect(ctx.patchIndexes.filter((offset) => offset === globalOffset).length).toBeGreaterThanOrEqual(2);
+});
