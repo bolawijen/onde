@@ -10,7 +10,7 @@ import {
   imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
   movImm, movReg, neg, popReg, pushReg,
   movFloatImm, floatNeg, storeElem, storeElemImm, storeElemIndexed,
-  subImm, subReg, patchJump, andReg, orReg, xorReg, andImm, orImm, xorImm,
+  subImm, subReg, patchJump, andReg, orReg, xorReg, andImm, orImm, xorImm, notReg,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
@@ -213,6 +213,7 @@ function nativeConstantPrefix(table: AstTable, index: number, ctx: CompilerConte
   if (value === undefined) return undefined;
   if (operator === "+") return value;
   if (operator === "-") return -value;
+  if (operator === "~") return ~value;
   return undefined;
 }
 
@@ -270,7 +271,7 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
 
 function nativeIntegerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-") &&
+  return (operator === "+" || operator === "-" || operator === "~") &&
     nativeIntegerExpression(table, table.firstChildren[index], ctx);
 }
 
@@ -620,9 +621,12 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.PrefixUnaryExpression: {
       if (table) {
         const operand = table.firstChildren[index];
-        const isMinus = operatorText(table, index) === "-";
-        if (isMinus && table.kinds[operand] === SyntaxKind.NumericLiteral) {
-          const value = -Number(astText(table, operand));
+        const operator = operatorText(table, index);
+        const isMinus = operator === "-";
+        const isBitwiseNot = operator === "~";
+        if ((isMinus || isBitwiseNot) && table.kinds[operand] === SyntaxKind.NumericLiteral) {
+          const literal = Number(astText(table, operand));
+          const value = isBitwiseNot ? ~literal : -literal;
           if (Number.isSafeInteger(value)) {
             movImm(dest, value, ctx);
             return true;
@@ -633,6 +637,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         }
         if (evalExpression(dest, table, ctx, operand)) {
           if (isMinus) neg(dest, ctx);
+          else if (isBitwiseNot) notReg(dest, ctx);
           return true;
         }
         return false;
