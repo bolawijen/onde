@@ -103,36 +103,38 @@ if (process.env.NODE_ENV !== "test")
   for (const warning of context.warnings) console.warn(warning);
 
 
-// ─── Data ────────────────────────────────────────────────────────────────
-exitProcess(context);
-// Keep code RX and place interned/runtime data in a separate RW, NX segment.
-if (alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.internPool.length > 0xffffffff ||
-    ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.internPool.length > 0x1_0000_0000)
-  throw new RangeError("compiled image exceeds the ELF/imm32 address range");
-validatePatches(context, ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length));
+function writeOndeElfImage(context, out): void {
+  // Keep code RX and place interned/runtime data in a separate RW, NX segment.
+  if (alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.internPool.length > 0xffffffff ||
+      ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.internPool.length > 0x1_0000_0000)
+    throw new RangeError("compiled image exceeds the ELF/imm32 address range");
+  validatePatches(context, ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length));
 
-let fd = 0;
-for (fd = 0; fd < context.patchOffsets.length; fd++) {
-  context.instructs.buffer[context.patchOffsets[fd]] =
-    (ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.patchIndexes[fd]) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 1] =
-    ((ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.patchIndexes[fd]) >>> 8) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 2] =
-    ((ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.patchIndexes[fd]) >>> 16) & 0xff;
-  context.instructs.buffer[context.patchOffsets[fd] + 3] =
-    ((ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.patchIndexes[fd]) >>> 24) & 0xff;
+  for (let patchIndex = 0; patchIndex < context.patchOffsets.length; patchIndex++) {
+    const address = ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) +
+      context.patchIndexes[patchIndex];
+    context.instructs.buffer[context.patchOffsets[patchIndex]] = address & 0xff;
+    context.instructs.buffer[context.patchOffsets[patchIndex] + 1] = (address >>> 8) & 0xff;
+    context.instructs.buffer[context.patchOffsets[patchIndex] + 2] = (address >>> 16) & 0xff;
+    context.instructs.buffer[context.patchOffsets[patchIndex] + 3] = (address >>> 24) & 0xff;
+  }
+
+  const fd = openSync(out, "w");
+  writeHeader(fd, ELF_CODE_OFFSET + context.instructs.length,
+    alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length), context.internPool.length);
+  writeSync(fd, context.instructs.buffer.subarray(0, context.instructs.length));
+  if (alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) > ELF_CODE_OFFSET + context.instructs.length)
+    writeSync(fd, new Uint8Array(alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) -
+      (ELF_CODE_OFFSET + context.instructs.length)));
+  writeSync(fd, context.internPool.buffer.subarray(0, context.internPool.length));
+  closeSync(fd);
+  chmodSync(out, 0o755);
 }
 
-// ─── ELF ─────────────────────────────────────────────────────────────────
-fd = openSync(out, "w");
-writeHeader(fd, ELF_CODE_OFFSET + context.instructs.length,
-  alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length), context.internPool.length);
-writeSync(fd, context.instructs.buffer.subarray(0, context.instructs.length));
-if (alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) > ELF_CODE_OFFSET + context.instructs.length)
-  writeSync(fd, new Uint8Array(alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) -
-    (ELF_CODE_OFFSET + context.instructs.length)));
-writeSync(fd, context.internPool.buffer.subarray(0, context.internPool.length));
-closeSync(fd);
+// ─── Data ────────────────────────────────────────────────────────────────
+exitProcess(context);
+writeOndeElfImage(context, out);
+
 chmodSync(out, 0o755);
 
 if (process.env.NODE_ENV !== 'test')
