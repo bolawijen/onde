@@ -65,6 +65,19 @@ export function assignTableAssignment(
   if (table.kinds[left] === SyntaxKind.PropertyAccessExpression) {
     const access = tableObjectAccess(table, left, ctx);
     if (!access) return false;
+    const kind = table.kinds[right];
+    // Resolve layout metadata before emitting the assignment so unsupported
+    // object shapes cannot leave a partially-lowered property store behind.
+    let assignedLayout = -1;
+    if (operator === "=" && kind === SyntaxKind.ObjectLiteralExpression) {
+      const layout = registerObjectLiteral(table, right, ctx);
+      if (layout === undefined) return false;
+      assignedLayout = layout;
+    } else if (operator === "=" &&
+        (kind === SyntaxKind.Identifier || kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.CallExpression)) {
+      assignedLayout = objectValueLayout(table, right, ctx);
+    }
+
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
     // restored to r10 for the final store.
@@ -78,21 +91,11 @@ export function assignTableAssignment(
     popReg(10, ctx);
     storeElem(10, access.offset, 11, 8, ctx);
     ctx.objectPropValues[access.slot] = undefined;
-    const kind = table.kinds[right];
-    if (kind === SyntaxKind.ObjectLiteralExpression) {
-      const layout = registerObjectLiteral(table, right, ctx);
-      if (layout === undefined) return false;
-      ctx.objectPropObjectIds[access.slot] = layout;
-      ctx.objectPropValueTypes[access.slot] = PROP_OBJECT;
-    } else {
-      const sourceLayout = kind === SyntaxKind.Identifier || kind === SyntaxKind.PropertyAccessExpression
-        ? objectValueLayout(table, right, ctx) : -1;
-      ctx.objectPropObjectIds[access.slot] = sourceLayout;
-      ctx.objectPropValueTypes[access.slot] = sourceLayout >= 0 ? PROP_OBJECT
-        : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
-        : kind === SyntaxKind.StringLiteral ? PROP_STRING
-        : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
-    }
+    ctx.objectPropObjectIds[access.slot] = assignedLayout;
+    ctx.objectPropValueTypes[access.slot] = assignedLayout >= 0 ? PROP_OBJECT
+      : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
+      : kind === SyntaxKind.StringLiteral ? PROP_STRING
+      : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
     return true;
   }
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
