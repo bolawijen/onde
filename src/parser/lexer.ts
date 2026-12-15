@@ -37,9 +37,10 @@ Object.assign(kindByText, {
   "||=": SyntaxKind.BarBarEqualsToken, "&&=": SyntaxKind.AmpersandAmpersandEqualsToken,
   "??=": SyntaxKind.QuestionQuestionEqualsToken,
   "{": SyntaxKind.OpenBraceToken, "}": SyntaxKind.CloseBraceToken,
+  "break": SyntaxKind.BreakKeyword, "case": SyntaxKind.CaseKeyword,
   "default": SyntaxKind.DefaultKeyword, "export": SyntaxKind.ExportKeyword,
   "false": SyntaxKind.FalseKeyword, "null": SyntaxKind.NullKeyword,
-  "return": SyntaxKind.ReturnKeyword,
+  "return": SyntaxKind.ReturnKeyword, "switch": SyntaxKind.SwitchKeyword,
   "true": SyntaxKind.TrueKeyword, "catch": SyntaxKind.CatchKeyword, "class": SyntaxKind.ClassKeyword,
   "const": SyntaxKind.ConstKeyword, "continue": SyntaxKind.ContinueKeyword,
   "else": SyntaxKind.ElseKeyword, "for": SyntaxKind.ForKeyword,
@@ -55,7 +56,7 @@ Object.assign(kindByText, {
 });
 const keywordEntriesByLength = new Map<number, [string, number][]>();
 for (const [text, kind] of Object.entries(kindByText)) {
-  if (kind < SyntaxKind.CaseKeyword || kind > SyntaxKind.OfKeyword) continue;
+  if (kind < SyntaxKind.BreakKeyword || kind > SyntaxKind.OfKeyword) continue;
   const entries = keywordEntriesByLength.get(text.length) ?? [];
   entries.push([text, kind]);
   keywordEntriesByLength.set(text.length, entries);

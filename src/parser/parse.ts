@@ -746,6 +746,85 @@ export function parse(source: Bytes): AstTable {
     }
   };
 
+  const parseBreak = (parent: number): void => {
+    const start = tokens.starts[token++];
+    const statement = appendNode(ast, SyntaxKind.BreakStatement, parent, start, 0);
+    const keywordEnd = start + tokenLength(tokens, tokenLengths, token - 1);
+    if (isIdentifierName(tokens.kinds[token]) &&
+        !hasLineBreak(source, keywordEnd, tokens.starts[token]))
+      throw new SyntaxError(`labeled break is not supported at byte ${tokens.starts[token]}`);
+    if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
+      setNodeLength(ast, statement, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - start);
+      token++;
+    } else if (tokens.kinds[token] === SyntaxKind.EndOfFileToken ||
+        tokens.kinds[token] === SyntaxKind.CloseBraceToken ||
+        hasLineBreak(source, keywordEnd, tokens.starts[token])) {
+      setNodeLength(ast, statement, keywordEnd - start);
+    } else {
+      throw new SyntaxError(`expected ';' after break at byte ${tokens.starts[token]}`);
+    }
+  };
+
+  const parseSwitch = (parent: number): void => {
+    const start = tokens.starts[token++];
+    const statement = appendNode(ast, SyntaxKind.SwitchStatement, parent, start, 0);
+    if (tokens.kinds[token] !== SyntaxKind.OpenParenToken)
+      throw new SyntaxError(`expected '(' after switch at byte ${tokens.starts[token]}`);
+    token++;
+    const expression = parseBinary(1);
+    attachChild(ast, statement, expression);
+    if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
+      throw new SyntaxError(`expected ')' after switch expression at byte ${tokens.starts[token]}`);
+    token++;
+    if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
+      throw new SyntaxError(`expected '{' after switch expression at byte ${tokens.starts[token]}`);
+    token++;
+
+    let hasDefault = false;
+    while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
+      if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+        throw new SyntaxError(`expected '}' after switch clauses at byte ${tokens.starts[token]}`);
+      const clauseStart = tokens.starts[token];
+      let clause: number;
+      if (tokens.kinds[token] === SyntaxKind.CaseKeyword) {
+        clause = appendNode(ast, SyntaxKind.CaseClause, statement, clauseStart, 0);
+        token++;
+        if (tokens.kinds[token] === SyntaxKind.ColonToken)
+          throw new SyntaxError(`expected case expression at byte ${tokens.starts[token]}`);
+        const caseExpression = parseBinary(1);
+        attachChild(ast, clause, caseExpression);
+        if (tokens.kinds[token] !== SyntaxKind.ColonToken)
+          throw new SyntaxError(`expected ':' after case expression at byte ${tokens.starts[token]}`);
+        token++;
+      } else if (tokens.kinds[token] === SyntaxKind.DefaultKeyword) {
+        if (hasDefault)
+          throw new SyntaxError(`duplicate default clause at byte ${clauseStart}`);
+        hasDefault = true;
+        clause = appendNode(ast, SyntaxKind.DefaultClause, statement, clauseStart, 0);
+        token++;
+        if (tokens.kinds[token] !== SyntaxKind.ColonToken)
+          throw new SyntaxError(`expected ':' after default at byte ${tokens.starts[token]}`);
+        token++;
+      } else {
+        throw new SyntaxError(`expected 'case' or 'default' in switch at byte ${tokens.starts[token]}`);
+      }
+
+      while (tokens.kinds[token] !== SyntaxKind.CaseKeyword &&
+          tokens.kinds[token] !== SyntaxKind.DefaultKeyword &&
+          tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
+        if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+          throw new SyntaxError(`expected '}' after switch clauses at byte ${tokens.starts[token]}`);
+        parseStatement(clause);
+      }
+      const end = tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1);
+      setNodeLength(ast, clause, end - clauseStart);
+    }
+
+    const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
+    setNodeLength(ast, statement, end - start);
+    token++;
+  };
+
   const parseReturn = (parent: number): void => {
     const start = tokens.starts[token++];
     const statement = appendNode(ast, SyntaxKind.ReturnStatement, parent, start, 0);
@@ -1102,6 +1181,10 @@ export function parse(source: Bytes): AstTable {
       parseIf(parent);
       return;
     }
+    if (tokens.kinds[token] === SyntaxKind.SwitchKeyword) {
+      parseSwitch(parent);
+      return;
+    }
     if (tokens.kinds[token] === SyntaxKind.WhileKeyword) {
       parseWhile(parent);
       return;
@@ -1124,6 +1207,10 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.ReturnKeyword) {
       parseReturn(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.BreakKeyword) {
+      parseBreak(parent);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.ConstKeyword || tokens.kinds[token] === SyntaxKind.LetKeyword ||

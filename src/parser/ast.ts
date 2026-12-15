@@ -203,6 +203,17 @@ function nodeDelimitedEnd(table: AstTable, node: number, kind: number, start: nu
   return matching === -1 ? -1 : matching + 1;
 }
 
+function switchStatementEnd(table: AstTable, start: number): number {
+  const opening = findFirstByte(table.source, start, table.source.length, 0x28);
+  if (opening === -1) return -1;
+  const closing = matchingDelimiter(table.source, opening, 0x28, 0x29);
+  if (closing === -1) return -1;
+  const body = findFirstByte(table.source, closing + 1, table.source.length, 0x7b);
+  if (body === -1) return -1;
+  const end = matchingDelimiter(table.source, body, 0x7b, 0x7d);
+  return end === -1 ? -1 : end + 1;
+}
+
 function extendStatementEnd(table: AstTable, kind: number, end: number): number {
   if (kind === SyntaxKind.VariableStatement || kind === SyntaxKind.ExpressionStatement ||
       kind === SyntaxKind.ThrowStatement || kind === SyntaxKind.ImportDeclaration) {
@@ -235,6 +246,7 @@ export function nodeEnd(table: AstTable, node: number): number {
     return start + lexicalLength(table.source, start, kind);
 
   if (kind === SyntaxKind.ClassDeclaration) return classDeclarationEnd(table, start);
+  if (kind === SyntaxKind.SwitchStatement) return switchStatementEnd(table, start);
   if (kind === SyntaxKind.TypeAliasDeclaration) return typeAliasEnd(table, start);
   if (kind === SyntaxKind.ImportSpecifier) return importSpecifierEnd(table, start);
 
