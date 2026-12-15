@@ -40,6 +40,8 @@ import { operatorText } from "../parser/ast";
 export const R_RAX = 0;
 const R_R10 = 10;
 const R_R11 = 11;
+const R_R10 = 10;
+const R_R11 = 11;
 
 
 
