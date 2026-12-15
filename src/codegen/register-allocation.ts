@@ -162,7 +162,7 @@ function validateRegisterPool(registers: readonly number[]): void {
   }
 }
 
-/** Linear scan with deterministic farthest-end eviction and unique spill slots. */
+/** Linear scan with stable whole-interval homes and unique spill slots. */
 export function allocateLinearScan(
   intervals: Iterable<LiveInterval>,
   physicalRegisters: readonly number[] = SYSV_CALLEE_SAVED_ALLOCATABLE,
