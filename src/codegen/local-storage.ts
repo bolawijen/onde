@@ -1,6 +1,40 @@
 import type { CompilerContext } from "./context";
-import { load, store } from "./control-flow";
+import { addImm, load, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { localFrameOffset, type FunctionFrameLayout } from "./frame-layout";
+
+const FRAME_POINTER = 5;
+const STACK_POINTER = 4;
+const SAVED_REGISTERS = [3, 12, 13, 14, 15] as const;
+
+/**
+ * Emit the canonical x86-64 function prologue.
+ *
+ * rbp is established before saving the five remaining callee-saved registers,
+ * so local slot zero is always [rbp - 48]. The frame allocation is patched in
+ * from the completed local/spill layout by the caller.
+ */
+export function emitFunctionFramePrologue(
+  frame: FunctionFrameLayout,
+  ctx: CompilerContext,
+): void {
+  pushReg(FRAME_POINTER, ctx);
+  movReg(FRAME_POINTER, STACK_POINTER, ctx);
+  for (const register of SAVED_REGISTERS) pushReg(register, ctx);
+  if (frame.stackAllocationSize > 0)
+    subImm(STACK_POINTER, frame.stackAllocationSize, ctx);
+}
+
+/** Restore the stack and callee-saved registers in the exact reverse order. */
+export function emitFunctionFrameEpilogue(
+  frame: FunctionFrameLayout,
+  ctx: CompilerContext,
+): void {
+  if (frame.stackAllocationSize > 0)
+    addImm(STACK_POINTER, frame.stackAllocationSize, ctx);
+  for (let i = SAVED_REGISTERS.length - 1; i >= 0; i--)
+    popReg(SAVED_REGISTERS[i], ctx);
+  popReg(FRAME_POINTER, ctx);
+}
 
 /** Load a function-local stack slot into a general-purpose register. */
 export function loadLocalSlot(
@@ -9,7 +43,7 @@ export function loadLocalSlot(
   frame: FunctionFrameLayout,
   ctx: CompilerContext,
 ): void {
-  load(destination, 5, localFrameOffset(frame, slot), ctx);
+  load(destination, FRAME_POINTER, localFrameOffset(frame, slot), ctx);
 }
 
 /** Store a general-purpose register into a function-local stack slot. */
@@ -19,5 +53,5 @@ export function storeLocalSlot(
   frame: FunctionFrameLayout,
   ctx: CompilerContext,
 ): void {
-  store(5, localFrameOffset(frame, slot), source, ctx);
+  store(FRAME_POINTER, localFrameOffset(frame, slot), source, ctx);
 }
