@@ -88,6 +88,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.FalseKeyword:
       return booleanLiteral(dest, expr, ctx, index);
 
+    case SyntaxKind.NullKeyword:
+      movImm(dest, 0, ctx);
+      return true;
+
     case SyntaxKind.ArrayLiteralExpression:
       return true;
 
