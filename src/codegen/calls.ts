@@ -315,7 +315,7 @@ function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx:
   return cStringStartsWith(dest, base, prefix, ctx);
 }
 
-function nativeConditionalJump(opcode: number, ctx: CompilerContext): number {
+function conditionalJump(opcode: number, ctx: CompilerContext): number {
   ctx.instructs.push(0x0f, opcode, 0, 0, 0, 0);
   return ctx.instructs.length - 4;
 }
@@ -429,8 +429,8 @@ function numberPredicate(
     emitFloatToInteger(integerRegister, 0, ctx);
     cvtsi2sd(1, integerRegister, ctx);
     ucomisd(0, 1, ctx);
-    const unordered = nativeConditionalJump(0x8a, ctx);
-    const fractional = nativeConditionalJump(0x85, ctx);
+    const unordered = conditionalJump(0x8a, ctx);
+    const fractional = conditionalJump(0x85, ctx);
     movImm(dest, 1, ctx);
     const doneSmall = jmp(ctx);
     const large = ctx.instructs.length;
@@ -456,8 +456,8 @@ function numberPredicate(
   emitFloatToInteger(integerRegister, 0, ctx);
   cvtsi2sd(1, integerRegister, ctx);
   ucomisd(0, 1, ctx);
-  const unordered = nativeConditionalJump(0x8a, ctx);
-  const fractional = nativeConditionalJump(0x85, ctx);
+  const unordered = conditionalJump(0x8a, ctx);
+  const fractional = conditionalJump(0x85, ctx);
   movImm(valueRegister, Number.MAX_SAFE_INTEGER, ctx);
   cmp({ reg: integerRegister }, { reg: valueRegister }, ctx);
   const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
