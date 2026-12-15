@@ -143,6 +143,28 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
 });
 
 
+test("function call arguments lower unary plus numeric literals", () => {
+  const file = createSourceFile("positive-unary-function-call.ts", "target(+1_000);", ScriptTarget.Latest, true);
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(1);
+
+  expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
+  expect(ctx.warnings).toEqual([]);
+  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
+    [...(() => {
+      const plain = createContext();
+      plain.funcParamCounts.push(1);
+      const plainFile = createSourceFile("plain-function-call.ts", "target(1_000);", ScriptTarget.Latest, true);
+      const plainCall = (plainFile.statements[0] as import("typescript").ExpressionStatement)
+        .expression as import("typescript").CallExpression;
+      evalUserCall(plainCall, 0, plain, () => false);
+      return plain.instructs.buffer.subarray(0, plain.instructs.length);
+    })()],
+  );
+});
+
 test("function call arguments parse numeric separators in positive and negative literals", () => {
   const compile = (source: string) => {
     const file = createSourceFile("numeric-call.ts", source, ScriptTarget.Latest, true);
