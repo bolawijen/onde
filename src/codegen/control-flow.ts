@@ -157,10 +157,6 @@ export function maxSd(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xf2, rex4(false, dest >= 8, false, src >= 8), 0x0f, 0x5f, modrmRR(src, dest));
 }
 
-// minsd xmmDest, xmmSrc.
-export function minSd(dest: number, src: number, ctx: CompilerContext): void {
-  ctx.instructs.push(0xf2, rex4(false, dest >= 8, false, src >= 8), 0x0f, 0x5d, modrmRR(src, dest));
-}
 
 export function floatBinary(op: "add" | "sub" | "mul" | "div", dest: number, src: number, ctx: CompilerContext): void {
   const opcode = op === "add" ? 0x58 : op === "sub" ? 0x5c : op === "mul" ? 0x59 : 0x5e;
