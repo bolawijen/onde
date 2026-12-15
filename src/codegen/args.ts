@@ -47,6 +47,9 @@ export function readU32(bytes: CompilerContext["argVals"], index: number): numbe
 
 export function writeArgList(count: number, ctx: CompilerContext): number {
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`argument count out of range: ${count}`);
+  if (!Array.isArray(ctx.callArgStarts) || !Array.isArray(ctx.callArgCounts) ||
+      ctx.callArgStarts.length !== ctx.callArgCounts.length)
+    throw new RangeError("invalid argument-list metadata storage");
   const id = ctx.callArgStarts.length;
   ctx.callArgStarts.push(ctx.argKinds.length);
   ctx.callArgCounts.push(count);

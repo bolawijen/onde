@@ -482,3 +482,26 @@ test("Array.isArray rejects non-array argument metadata storage", () => {
     expect(ctx.instructs.length).toBe(0);
   }
 });
+
+
+test("argument-list writer rejects invalid metadata tables before mutation", () => {
+  for (const table of ["starts", "counts"] as const) {
+    const ctx = createContext();
+    if (table === "starts")
+      ctx.callArgStarts = Object.assign({ length: 0 }, {}) as unknown as number[];
+    else
+      ctx.callArgCounts = Object.assign({ length: 0 }, {}) as unknown as number[];
+
+    expect(() => writeArgList(1, ctx)).toThrow("invalid argument-list metadata storage");
+    expect(ctx.argKinds.length).toBe(0);
+    expect(ctx.argVals.length).toBe(0);
+  }
+
+  const ctx = createContext();
+  ctx.callArgStarts.push(0);
+  expect(() => writeArgList(1, ctx)).toThrow("invalid argument-list metadata storage");
+  expect(ctx.callArgStarts).toEqual([0]);
+  expect(ctx.callArgCounts).toEqual([]);
+  expect(ctx.argKinds.length).toBe(0);
+  expect(ctx.argVals.length).toBe(0);
+});
