@@ -189,6 +189,14 @@ test("parses generic function declarations", () => {
   expect(nodeLength(ast, declaration)).toBe(source.length);
 });
 
+test("parses async function declarations", () => {
+  const source = "async function resolve<T>(value: T): Promise<T> { return value; }";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.FunctionDeclaration);
+  expect(nodeLength(ast, declaration)).toBe(source.length);
+});
+
 test("rejects incomplete generic function parameters", () => {
   expect(() => parse(toBytes("function grow<T(value: T) { return value; }")))
     .toThrow(/expected '>' in function type parameters/);

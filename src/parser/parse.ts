@@ -1153,8 +1153,12 @@ export function parse(source: Bytes): AstTable {
     }
   };
 
-  const parseFunctionDeclaration = (parent: number): void => {
-    const start = tokens.starts[token++];
+  const parseFunctionDeclaration = (parent: number, isAsync = false): void => {
+    const start = tokens.starts[token];
+    if (isAsync) token++;
+    if (tokens.kinds[token] !== SyntaxKind.FunctionKeyword)
+      throw new SyntaxError(`expected function keyword at byte ${tokens.starts[token]}`);
+    token++;
     const declaration = appendNode(ast, SyntaxKind.FunctionDeclaration, parent, start, 0);
     if (!isIdentifierName(tokens.kinds[token]))
       throw new SyntaxError(`expected function name at byte ${tokens.starts[token]}`);
@@ -1588,6 +1592,10 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.FunctionKeyword) {
       parseFunctionDeclaration(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.AsyncKeyword && tokens.kinds[token + 1] === SyntaxKind.FunctionKeyword) {
+      parseFunctionDeclaration(parent, true);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.ImportKeyword) {
