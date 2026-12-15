@@ -197,6 +197,8 @@ export function createContext(): CompilerContext {
 
     identifiers: [],
     vars: [],
+    globalNameIds: [],
+    globalOffsets: [],
     constantIds: [],
     constantValues: [],
     imports: [],
