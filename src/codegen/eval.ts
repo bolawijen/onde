@@ -53,7 +53,7 @@ import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { unaryExpression } from "./eval-unary";
 import { conditionalExpression } from "./eval-conditional";
-import { lowerTypeofExpression } from "./eval-typeof";
+import { typeofValue } from "./eval-typeof";
 import { stringLiteral } from "./eval-literals";
 import { numericLiteral } from "./eval-literals";
 import { booleanLiteral } from "./eval-literals";
@@ -76,7 +76,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
   const kind = table ? table.kinds[index] : (expr as ts.Expression).kind;
   switch (kind) {
     case SyntaxKind.TypeOfExpression:
-      return lowerTypeofExpression(dest, expr, ctx, index);
+      return typeofValue(dest, expr, ctx, index);
     case SyntaxKind.StringLiteral:
     case SyntaxKind.NoSubstitutionTemplateLiteral:
       return stringLiteral(dest, expr, ctx, index);
