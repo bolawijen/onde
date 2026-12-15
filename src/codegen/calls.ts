@@ -237,8 +237,11 @@ function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext
 
 // Lower a native AST call through the same registered plugin emitters as the
 // TypeScript frontend. The call's callee and arguments stay as row indexes.
-export function nativeCall(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const resolved = resolveNativeCall(table, table.firstChildren[index], ctx);
+export function nativeCall(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
+): boolean {
+  const callee = table.firstChildren[index];
+  const resolved = resolveNativeCall(table, callee, ctx);
   if (!resolved) return false;
   if (!resolved.member) {
     ctx.warnings.push(`plugin function "${resolved.name}" has no registered emitter`);
@@ -246,62 +249,14 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   }
 
   try {
-    const result = resolved.member(buildNativeCallArguments(table, table.firstChildren[index], ctx), ctx);
+    const result = resolved.member(buildNativeCallArguments(table, callee, ctx), ctx);
     if (typeof result === "number" && result !== dest) movReg(dest, result, ctx);
-    return typeof result === "number";
+    return typeof result === "number" || statement;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     ctx.warnings.push(`native API ${resolved.name}() could not be lowered: ${reason}`);
     if (ctx.deferPluginErrors) {
       ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
-      return false;
-    }
-    throw error;
-  }
-}
-
-export function nativeCall(dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false): boolean {
-  const callee = table.firstChildren[index];
-  let member: ((args: number, ctx: CompilerContext) => any) | undefined;
-  let name: string;
-  if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[callee];
-    const property = table.nextSiblings[receiver];
-    if (table.kinds[receiver] !== SyntaxKind.Identifier) {
-      ctx.warnings.push(`plugin call receiver at byte ${table.starts[receiver]} is not an identifier`);
-      return false;
-    }
-    name = `${astText(table, receiver)}.${astText(table, property)}`;
-    const namespaceId = readIntern(name, ctx);
-    member = namespaceId !== -1 && ctx.imports.includes(namespaceId)
-      ? ctx.builtins[namespaceId] as ((args: number, ctx: CompilerContext) => any) | undefined
-      : resolveMember(astText(table, receiver), astText(table, property), ctx);
-  } else if (table.kinds[callee] === SyntaxKind.Identifier) {
-    name = astText(table, callee);
-    const id = readIntern(name, ctx);
-    if (id === -1 || !ctx.imports.includes(id)) {
-      ctx.warnings.push(`plugin function "${name}" is not registered as an import`);
-      return false;
-    }
-    member = ctx.builtins[id] as ((args: number, ctx: CompilerContext) => any) | undefined;
-  } else {
-    ctx.warnings.push(`plugin call callee at byte ${table.starts[callee]} (kind ${table.kinds[callee]}) is not supported`);
-    return false;
-  }
-  if (!member) {
-    ctx.warnings.push(`plugin function "${name}" has no registered emitter`);
-    return false;
-  }
-
-  try {
-    const result = member(buildNativeCallArguments(table, callee, ctx), ctx);
-    if (typeof result === "number" && result !== dest) movReg(dest, result, ctx);
-    return typeof result === "number" || statement;
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    ctx.warnings.push(`native API ${name}() could not be lowered: ${reason}`);
-    if (ctx.deferPluginErrors) {
-      ctx.pluginErrors.push(`${name}: ${reason}`);
       return false;
     }
     throw error;
