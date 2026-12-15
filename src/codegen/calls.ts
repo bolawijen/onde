@@ -136,7 +136,7 @@ function writeIdentifierStringArg(list: number, argIndex: number, id: number, ct
   return true;
 }
 
-function writeIdentifierRegister(
+function writeIdentifierRegisterArg(
   list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
 ): boolean {
   const reg = readNameArg(text, ctx);
@@ -153,7 +153,7 @@ function writeIdentifierArg(list: number, argIndex: number, text: string, ctx: C
   if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
   if (writeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
   if (writeIdentifierStringArg(list, argIndex, id, ctx)) return true;
-  return writeIdentifierRegister(list, argIndex, text, id, ctx);
+  return writeIdentifierRegisterArg(list, argIndex, text, id, ctx);
 }
 
 function siblingCount(table: AstTable, node: number): number {
