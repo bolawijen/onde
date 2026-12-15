@@ -279,3 +279,14 @@ test("Array.isArray rejects array literals with an invalid child list id", () =>
   expect(() => isArray(args, ctx)).toThrow("invalid array literal");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects array literals with missing child count metadata", () => {
+  const ctx = createContext();
+  const child = writeArgList(0, ctx);
+  const args = writeArgList(1, ctx);
+  writeArg(args, 0, ARG_LIST, child, ctx);
+  ctx.callArgCounts[child] = undefined as unknown as number;
+
+  expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+  expect(ctx.instructs.length).toBe(0);
+});
