@@ -735,7 +735,7 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
     return;
   }
   if (kind === SyntaxKind.NumericLiteral) {
-    writeArg(list, index, ARG_NUMBER, Number((arg).text), ctx);
+    writeArg(list, index, ARG_NUMBER, Number((arg).text.replaceAll("_", "")), ctx);
     return;
   }
   if (kind === SyntaxKind.NoSubstitutionTemplateLiteral) {

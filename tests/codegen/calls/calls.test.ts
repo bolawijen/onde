@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { bunArg, bunArgIndex, containsCall, containsDivMod, evalUserCall } from "../../../src/codegen/calls";
+import { bunArg, bunArgIndex, callExpression, containsCall, containsDivMod, evalUserCall } from "../../../src/codegen/calls";
 import { createContext } from "../../../src/codegen/context";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { ARG_REGISTER, readArgKind, readArgNumber } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { movImm } from "../../../src/codegen/control-flow";
+import { readIntern, writeIntern } from "../../../src/name";
 
 test("Bun argument access exports and recognizes supported argv indexes", () => {
   const valid = createSourceFile("valid.ts", "Bun.argv[2];", ScriptTarget.Latest, true)
@@ -178,6 +179,34 @@ test("source plugin call arguments parse numeric separators", () => {
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
+    expect(ctx.warnings).toEqual([]);
+    return argumentValue;
+  };
+
+  expect(compile("1_000")).toBe(1000);
+  expect(compile("1_000")).toBe(compile("1000"));
+});
+
+
+test("imported TypeScript call arguments parse numeric separators", () => {
+  const compile = (literal: string) => {
+    const file = createSourceFile(
+      "numeric-import-call.ts",
+      `accept(${literal});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const call = (file.statements[0] as import("typescript").ExpressionStatement)
+      .expression as import("typescript").CallExpression;
+    const ctx = createContext();
+    const id = writeIntern("accept", ctx);
+    ctx.imports.push(id);
+    let argumentValue: number | undefined;
+    ctx.builtins[id] = (args: number, context: import("../../../src/codegen/context").CompilerContext) => {
+      argumentValue = readArgNumber(args, 0, context);
+      return undefined;
+    };
+    expect(callExpression(call, ctx, () => false)).toBeUndefined();
     expect(ctx.warnings).toEqual([]);
     return argumentValue;
   };
