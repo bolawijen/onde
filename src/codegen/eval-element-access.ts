@@ -59,7 +59,7 @@ function indexScratch(dest: number): number {
   return 10;
 }
 
-function canLowerIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
+export function canLowerElementIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
   if (!expression) return false;
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
@@ -71,11 +71,11 @@ function canLowerIndex(expression: ts.Expression | undefined, ctx: CompilerConte
       return id >= 0 && !ctx.floatVars[id] && readNameLocation(id, ctx) !== undefined;
     }
     case SyntaxKind.ParenthesizedExpression:
-      return canLowerIndex((expression as ts.ParenthesizedExpression).expression, ctx);
+      return canLowerElementIndex((expression as ts.ParenthesizedExpression).expression, ctx);
     case SyntaxKind.PrefixUnaryExpression: {
       const unary = expression as ts.PrefixUnaryExpression;
       return (unary.operator === SyntaxKind.PlusToken || unary.operator === SyntaxKind.MinusToken) &&
-        canLowerIndex(unary.operand, ctx);
+        canLowerElementIndex(unary.operand, ctx);
     }
     case SyntaxKind.BinaryExpression: {
       const binary = expression as ts.BinaryExpression;
@@ -84,14 +84,14 @@ function canLowerIndex(expression: ts.Expression | undefined, ctx: CompilerConte
         operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken ||
         operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
         operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
-        canLowerIndex(binary.left, ctx) && canLowerIndex(binary.right, ctx);
+        canLowerElementIndex(binary.left, ctx) && canLowerElementIndex(binary.right, ctx);
     }
     default:
       return false;
   }
 }
 
-function lowerIndex(dest: number, expression: ts.Expression, ctx: CompilerContext): void {
+export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: CompilerContext): void {
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
       movImm(dest, Number((expression as ts.NumericLiteral).text), ctx);
@@ -104,11 +104,11 @@ function lowerIndex(dest: number, expression: ts.Expression, ctx: CompilerContex
       return;
     }
     case SyntaxKind.ParenthesizedExpression:
-      lowerIndex(dest, (expression as ts.ParenthesizedExpression).expression, ctx);
+      lowerElementIndex(dest, (expression as ts.ParenthesizedExpression).expression, ctx);
       return;
     case SyntaxKind.PrefixUnaryExpression: {
       const unary = expression as ts.PrefixUnaryExpression;
-      lowerIndex(dest, unary.operand, ctx);
+      lowerElementIndex(dest, unary.operand, ctx);
       if (unary.operator === SyntaxKind.MinusToken) neg(dest, ctx);
       return;
     }
@@ -116,7 +116,7 @@ function lowerIndex(dest: number, expression: ts.Expression, ctx: CompilerContex
       const binary = expression as ts.BinaryExpression;
       const scratch = indexScratch(dest);
       pushReg(dest, ctx);
-      lowerIndex(scratch, binary.right, ctx);
+      lowerElementIndex(scratch, binary.right, ctx);
       popReg(dest, ctx);
       if (binary.operatorToken.kind === SyntaxKind.PlusToken) addReg(dest, scratch, ctx);
       else if (binary.operatorToken.kind === SyntaxKind.MinusToken) subReg(dest, scratch, ctx);
@@ -140,13 +140,13 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
   if (expression.expression.kind === SyntaxKind.Identifier) {
     const name = identifierText(expression.expression as ts.Identifier);
     const buffer = getBuffer(name, ctx);
-    if (buffer !== -1 && canLowerIndex(expression.argumentExpression, ctx)) {
+    if (buffer !== -1 && canLowerElementIndex(expression.argumentExpression, ctx)) {
       const base = nameValueRegister(buffer, 8, ctx);
       if (base === undefined) return false;
       const indexReg = [10, 11, 8].find((reg) => reg !== dest && reg !== base);
       if (indexReg === undefined) return false;
       pushReg(base, ctx);
-      lowerIndex(indexReg, expression.argumentExpression!, ctx);
+      lowerElementIndex(indexReg, expression.argumentExpression!, ctx);
       popReg(base, ctx);
       loadElemIndexed(dest, base, indexReg, bufferSize(buffer, ctx), bufferSigned(buffer, ctx), ctx);
       return true;

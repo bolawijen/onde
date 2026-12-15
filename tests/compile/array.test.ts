@@ -227,3 +227,14 @@ test("ElementAccessExpression: lowers bitwise computed TypeScript AST indexes", 
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("ElementAccessExpression assignment: lowers bitwise indexes through the shared index path", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[(index | 1) & 3] = 9;", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(true);
+  expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});

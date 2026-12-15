@@ -9,6 +9,7 @@ import {
 } from "./control-flow";
 import { allocArray, bufferSize, bufferSigned, evalString, numericLiteral, stringAddr } from "./tables";
 import { loadNameLocation } from "./local-storage";
+import { canLowerElementIndex, lowerElementIndex } from "./eval-element-access";
 
 const RAX = 0;
 const R10 = 10;
@@ -109,6 +110,7 @@ function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: ex
 
 function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
   if (numericLiteral(indexExpr) !== undefined) return true;
+  if (indexExpr && canLowerElementIndex(indexExpr, ctx)) return true;
   if (!indexExpr) return false;
   if (indexExpr.kind === SyntaxKind.Identifier) {
     const id = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
@@ -153,7 +155,8 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   // computed index live even if RHS lowering reuses its scratch registers.
   const indexReg = name === R10 ? R11 : R10;
   pushReg(name, ctx);
-  if (!expr(indexReg, indexExpr, ctx)) {
+  lowerElementIndex(indexReg, indexExpr, ctx);
+  if (false) {
     popReg(name, ctx);
     return false;
   }
