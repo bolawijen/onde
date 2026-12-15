@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
+import { readIntern } from "../../src/name";
 
 test("conditional object returns reuse the nested Bytes layout", () => {
   const ctx = compile("function createContext(flag) { return flag ? { bytes: new Bytes(8) } : { bytes: new Bytes(16) }; }");
@@ -36,7 +37,6 @@ test("object-returning parameter calls preserve nested argument layouts", async 
   const { parse } = await import("../harness");
   const { objectReturnLayout } = await import("../../src/codegen/eval-object-layout");
   const { SyntaxKind } = await import("../../src/parser/syntax");
-  const { readIntern } = await import("../../src/name");
   const source = `
     function identity(value) { return value; }
     const state = { nested: { value: 42 } };
