@@ -39,15 +39,15 @@ export function conditionalExpression(
   if (index >= 0) {
     const table = expression as AstTable;
     const conditionIndex = table.firstChildren[index];
+    if (conditionIndex < 0) return false;
     let whenTrue = table.nextSiblings[conditionIndex];
-    if (whenTrue >= 0 && table.kinds[whenTrue] === SyntaxKind.QuestionToken) {
+    if (whenTrue >= 0 && table.kinds[whenTrue] === SyntaxKind.QuestionToken)
       whenTrue = table.nextSiblings[whenTrue];
-    }
-    let whenFalse = whenTrue >= 0 ? table.nextSiblings[whenTrue] : -1;
-    if (whenFalse >= 0 && table.kinds[whenFalse] === SyntaxKind.ColonToken) {
+    if (whenTrue < 0) return false;
+    let whenFalse = table.nextSiblings[whenTrue];
+    if (whenFalse >= 0 && table.kinds[whenFalse] === SyntaxKind.ColonToken)
       whenFalse = table.nextSiblings[whenFalse];
-    }
-    if (whenTrue < 0 || whenFalse < 0) return false;
+    if (whenFalse < 0 || table.nextSiblings[whenFalse] !== -1) return false;
     const condition = callbacks.resolveCondition(table, ctx, conditionIndex);
     if (!condition) return false;
     return emitConditionalBranches(
