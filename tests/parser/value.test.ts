@@ -110,6 +110,17 @@ test("rejects an unterminated regular expression", () => {
     .toThrow(/unterminated regular expression/);
 });
 
+test("parses bitwise-not as a prefix operator", () => {
+  const ast = parse(toBytes("const mask = ~flags;"));
+  const expression = ast.kinds.indexOf(SyntaxKind.PrefixUnaryExpression);
+  expect(expression).toBeGreaterThanOrEqual(0);
+  expect(operatorText(ast, expression)).toBe("~");
+});
+
+test("rejects bitwise-not without an operand", () => {
+  expect(() => parse(toBytes("const mask = ~;"))).toThrow(/expected literal or identifier/);
+});
+
 test("parses other scalar values in array and object literals", () => {
   const array = parse(toBytes('(["text", true, false, null, undefined, -1244, +121, 1.5, 1_200]);'));
   const object = parse(toBytes('({ text: "text", yes: true, no: false, nil: null, missing: undefined, negative: -1244, positive: +121, ratio: 1.5, count: 1_200 });'));

@@ -431,7 +431,7 @@ export function parse(source: Bytes): AstTable {
     const isNew = tokens.kinds[token] === SyntaxKind.NewKeyword;
     const isPrefix = tokens.kinds[token] === SyntaxKind.ExclamationToken || tokens.kinds[token] === SyntaxKind.PlusToken ||
       tokens.kinds[token] === SyntaxKind.MinusToken || tokens.kinds[token] === SyntaxKind.PlusPlusToken ||
-      tokens.kinds[token] === SyntaxKind.MinusMinusToken;
+      tokens.kinds[token] === SyntaxKind.MinusMinusToken || tokens.kinds[token] === SyntaxKind.TildeToken;
     if (isNew) {
       const start = tokens.starts[token++];
       const callee = parseAtom();
