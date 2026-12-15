@@ -125,7 +125,7 @@ test("name locations preserve local slots separately from global registers", () 
   const ctx = createContext();
   const globalId = writeIntern("globalValue", ctx);
   const global = writeNameLocation(globalId, ctx);
-  expect(global).toEqual({ kind: "global", register: 12 });
+  expect(global).toEqual({ kind: "global", offset: 0 });
 
   ctx.localNames = [];
   const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
@@ -135,8 +135,11 @@ test("name locations preserve local slots separately from global registers", () 
     expect(readNameLocation(id, ctx)).toEqual({ kind: "local", slot: i });
   }
 
-  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", register: 12 });
-  expect(ctx.vars).toEqual([globalId]);
+  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", offset: 0 });
+  expect(ctx.vars).toEqual([]);
+  expect(ctx.globalNameIds).toEqual([globalId]);
+  expect(ctx.globalOffsets).toEqual([0]);
+  expect(ctx.internPool.length).toBe(8);
   expect(ctx.localNames).toHaveLength(7);
 });
 
@@ -155,10 +158,16 @@ test("canonical name locations load and store through their actual storage", () 
 
   const globalLoad = createContext();
   const globalStore = createContext();
-  loadNameLocation(0, { kind: "global", register: 12 }, undefined, globalLoad);
-  storeNameLocation({ kind: "global", register: 13 }, 0, undefined, globalStore);
-  expect(Array.from(globalLoad.instructs.buffer.slice(0, globalLoad.instructs.length))).toEqual([0x4c, 0x89, 0xe0]);
-  expect(Array.from(globalStore.instructs.buffer.slice(0, globalStore.instructs.length))).toEqual([0x49, 0x89, 0xc5]);
+  loadNameLocation(0, { kind: "global", offset: 16 }, undefined, globalLoad);
+  storeNameLocation({ kind: "global", offset: 24 }, 0, undefined, globalStore);
+  expect(Array.from(globalLoad.instructs.buffer.slice(0, globalLoad.instructs.length))).toEqual([
+    0x41, 0xba, 0, 0, 0, 0, 0x49, 0x8b, 0x02,
+  ]);
+  expect(Array.from(globalStore.instructs.buffer.slice(0, globalStore.instructs.length))).toEqual([
+    0x41, 0xba, 0, 0, 0, 0, 0x49, 0x89, 0x02,
+  ]);
+  expect(globalLoad.patchIndexes).toEqual([16]);
+  expect(globalStore.patchIndexes).toEqual([24]);
   expect(() => loadNameLocation(0, { kind: "local", slot: 0 }, undefined, createContext()))
     .toThrow("local name load requires an active function frame");
 });
