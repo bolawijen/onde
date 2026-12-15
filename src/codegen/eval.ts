@@ -73,18 +73,7 @@ function nameValueRegister(nameId: number, scratch: number, ctx: CompilerContext
   return undefined;
 }
 
-function literalNullishness(expr: ts.Expression): boolean | undefined {
-  if (expr.kind === SyntaxKind.ParenthesizedExpression)
-    return literalNullishness((expr as ts.ParenthesizedExpression).expression);
-  if (expr.kind === SyntaxKind.NullKeyword) return true;
-  if (expr.kind === SyntaxKind.Identifier && identifierText(expr as ts.Identifier) === "undefined") return true;
-  if ([
-    SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral,
-    SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.ArrayLiteralExpression,
-    SyntaxKind.ObjectLiteralExpression, SyntaxKind.FunctionExpression, SyntaxKind.ArrowFunction,
-  ].includes(expr.kind)) return false;
-  return undefined;
-}
+
 
 import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
@@ -93,6 +82,7 @@ import { binOpFromOperator } from "./eval-operators";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
 import { needsRaxSave } from "./eval-analysis";
+import { literalNullishness } from "./eval-predicates";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
