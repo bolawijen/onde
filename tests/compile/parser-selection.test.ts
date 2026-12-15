@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { usesNativeParser } from "../../src/parser/typescript";
+import { usesNativeParser } from "../../src/parser/selfhost-mode";
 
 test("Bun bootstrap launcher keeps the TypeScript frontend", () => {
   expect(usesNativeParser(["bun", "./src/codegen/selfhost.ts", "./src/onde.ts", "-o", "/tmp/stage2"])).toBe(false);
