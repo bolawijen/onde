@@ -125,7 +125,8 @@ function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
     const operator = indexExpr.operatorToken.kind;
     return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
       operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken ||
-      operator === SyntaxKind.PercentToken) &&
+      operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
+      operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
       canLowerBufferIndex(indexExpr.left, ctx) && canLowerBufferIndex(indexExpr.right, ctx);
   }
   return false;

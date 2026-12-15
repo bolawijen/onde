@@ -217,3 +217,16 @@ test("ElementAccessExpression assignment: accepts division and remainder indexes
     (dest, expression, context) => expr(dest, expression, context))).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("ElementAccessExpression: lowers bitwise computed array indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; let selected = values[(index & 3) ^ 1];`);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
+});
+
+test("ElementAccessExpression assignment: accepts bitwise computed indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; values[(index | 1) & 3] = 9;`);
+  expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
+});

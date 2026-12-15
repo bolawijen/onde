@@ -208,6 +208,12 @@ export function imulReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, dest >= 8, src >= 8), 0x0f, 0xaf, modrmRR(src, dest));
 }
 
+// Integer bitwise operations used by computed array indexes.
+export function bitwiseReg(op: "and" | "or" | "xor", dest: number, src: number, ctx: CompilerContext): void {
+  const opcode = op === "and" ? 0x21 : op === "or" ? 0x09 : 0x31;
+  ctx.instructs.push(rex(true, src >= 8, dest >= 8), opcode, modrmRR(dest, src));
+}
+
 // imul r64, r/m64, imm32 -> REX.W 69 /r id
 export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
   assertSigned32(imm, "multiply immediate");
