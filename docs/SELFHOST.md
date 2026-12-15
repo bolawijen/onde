@@ -55,8 +55,8 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `2c329fb5ed51f9340deb6f6ebd1d3bf87d56af12` (Actions run
-`49497041674`):
+For commit `a166110480703dd0d08a261497ebc8eb0a10a333` (Actions run
+`49497772936`):
 
 - Unit tests: **passed**.
 - Parser tests: **passed**.
@@ -69,12 +69,12 @@ For commit `2c329fb5ed51f9340deb6f6ebd1d3bf87d56af12` (Actions run
 The current failure is:
 
 ```text
-Error: selfhost lowering reached 2960 unsupported construct(s)
+Error: selfhost lowering reached 2956 unsupported construct(s)
 ```
 
-The latest diagnostic groups include 591 binary-expression events,
+The latest diagnostic groups include 590 binary-expression events,
 342 property-access events, 335 unsupported `if` conditions, 296 native-call
-events, 262 element-access events, 208 call-expression events, 193
+events, 262 element-access events, 207 call-expression events, 193
 plugin-call receiver events, and 112 conditional-expression events. Other
 groups include 42 throw statements, 42 for-loop conditions, 35 `for...of`
 statements, 26 `while` statements, and 20 object-literal expressions.
@@ -84,15 +84,16 @@ categories can overlap when a parent and its children both fail.
 Remaining missing plugin emitters include `Number.isSafeInteger` (7),
 `lines.push` (6), `Array.isArray` (3), `source.getUint8` (3),
 `ins.push` (2), `dependencies.filter` (2), and single-event gaps such as
-`Math.trunc`, `Math.min`, `path.resolve`, and `path.extname`.
-The ELF writer no longer needs `Math.ceil` or `Math.floor`: page alignment
-uses integer remainder arithmetic, and the high-word division is safe because
-the validated ELF values are nonnegative. A missing-emitter diagnostic does
-not prove that a call's arguments or runtime contract are otherwise
-lowerable; inspect those before adding an emitter.
+`path.resolve` and `path.extname`. The compiler no longer relies on
+`Math.ceil`, `Math.floor`, `Math.trunc`, or `Math.min` in the checked
+source paths: alignment, integer truncation, interval bounds, and diagnostic
+clamping use direct arithmetic or comparisons instead. A missing-emitter
+diagnostic does not prove that a call's arguments or runtime contract are
+otherwise lowerable; inspect those before adding an emitter.
 
-The frame-layout alignment, boolean-expression preflight, and ELF arithmetic
-changes remain in place. The latest total is **2960**; the self-host gate is
+The frame-layout alignment, boolean-expression preflight, ELF arithmetic, and
+small missing-builtin removals remain in place. The latest total is **2956**,
+four fewer than the previous verified 2960 checkpoint. The self-host gate is
 still red, so this is not a completed bootstrap checkpoint. Keep runtime
 semantic tests alongside every new positive lowering test.
 
