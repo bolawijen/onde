@@ -85,11 +85,11 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
 // arrays, with one 64-bit slot per element.
 export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
   const id = writeIntern(name, ctx);
-  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
-  const reg = location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
+  const location = writeNameLocation(id, ctx);
+  const reg = location?.kind === "global" ? location.register ?? 8 : location ? 10 : undefined;
   if (reg === undefined) return undefined;
   mmap(Math.max(8, len * 8), reg, ctx);
-  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+  if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
   registerBuffer(name, 8, false, len, ctx);
   return reg;
 }
@@ -129,13 +129,13 @@ export function createObjectLayout(propertyNames: number[], ctx: CompilerContext
 
 function objectRegister(name: string, ctx: CompilerContext): number | undefined {
   const id = writeIntern(name, ctx);
-  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
-  return location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
+  const location = writeNameLocation(id, ctx);
+  return location?.kind === "global" ? location.register ?? 8 : location ? 10 : undefined;
 }
 
 function commitObjectRegister(name: string, reg: number, ctx: CompilerContext): void {
   const location = readNameLocation(writeIntern(name, ctx), ctx);
-  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+  if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
 }
 
 export function allocObject(name: string, propertyNames: number[], ctx: CompilerContext): number | undefined {
@@ -262,12 +262,12 @@ export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: Compiler
   if (state.data === null) return false;
   state.type = blobMimeType(newExpr, ctx);
   state.id = writeIntern(name, ctx);
-  state.location = ctx.localNames ? undefined : writeNameLocation(state.id, ctx);
-  state.reg = state.location?.kind === "global" ? state.location.register ?? 8 : writeNameId(state.id, ctx);
+  state.location = writeNameLocation(state.id, ctx);
+  state.reg = state.location?.kind === "global" ? state.location.register ?? 8 : state.location ? 10 : undefined;
   if (state.reg === undefined) return false;
   state.offset = internBytes(state.data, ctx);
   dataAddr(state.reg, state.offset, ctx);
-  if (state.location?.kind === "global") storeNameLocation(state.location, state.reg, undefined, ctx);
+  if (state.location) storeNameLocation(state.location, state.reg, ctx.functionFrame ?? undefined, ctx);
   setBlob(name, state.data.length, state.offset, state.type, ctx);
   return true;
 }
@@ -281,10 +281,10 @@ export function blobCall(name: string, method: string, ctx: CompilerContext): nu
     case "Bytes": {
       const id = readIntern(name, ctx);
       const location = readNameLocation(id, ctx);
-      if (location?.kind === "global") {
-        if (location.register !== undefined) return location.register;
-        loadNameLocation(8, location, undefined, ctx);
-        return 8;
+      if (location?.kind === "global" && location.register !== undefined) return location.register;
+      if (location) {
+        loadNameLocation(10, location, ctx.functionFrame ?? undefined, ctx);
+        return 10;
       }
       return readNameId(id, ctx);
     }
