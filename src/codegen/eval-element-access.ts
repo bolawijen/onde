@@ -1,11 +1,15 @@
+import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { loadElem, loadElemIndexed, movReg } from "./control-flow";
-import { bunArg } from "./calls";
-import { getBuffer, bufferSize, bufferSigned } from "./tables";
+import { bunArg, bunArgIndex } from "./calls";
+import { getBuffer, bufferSize, bufferSigned, evalString } from "./tables";
+import { bufferLoad } from "./array";
+import { stringChar } from "./string";
 import { nameValueRegister } from "./eval-storage";
 import { argvIndex } from "./eval-strings";
 
@@ -46,4 +50,21 @@ export function tableElementAccess(
   else if (!evaluate(idx, table, ctx, arg)) return false;
   loadElemIndexed(dest, reg, idx, size, signed, ctx);
   return true;
+}
+
+export function expressionElementAccess(dest: number, expression: ts.ElementAccessExpression, ctx: CompilerContext): boolean {
+  const argumentIndex = bunArgIndex(expression);
+  if (argumentIndex !== undefined) {
+    bunArg(dest, argumentIndex, ctx);
+    return true;
+  }
+
+  if (expression.expression.kind === SyntaxKind.Identifier) {
+    const name = identifierText(expression.expression as ts.Identifier);
+    const buffer = getBuffer(name, ctx);
+    if (buffer !== -1) return bufferLoad(dest, name, expression.argumentExpression, buffer, ctx);
+  }
+
+  const value = evalString(expression.expression, ctx);
+  return value !== null && stringChar(dest, value, expression.argumentExpression, ctx);
 }
