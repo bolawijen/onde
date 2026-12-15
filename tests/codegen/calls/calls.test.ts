@@ -271,6 +271,26 @@ test("imported TypeScript call arguments warn on unsupported unary expressions",
   }
 });
 
+test("imported call arguments warn when string expressions are not statically evaluable", () => {
+  const file = createSourceFile(
+    "dynamic-string-import-call.ts",
+    "accept(value + dynamic());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  const id = writeIntern("accept", ctx);
+  ctx.imports.push(id);
+  ctx.builtins[id] = () => undefined;
+
+  callExpression(call, ctx, () => false);
+
+  expect(ctx.warnings).toHaveLength(1);
+  expect(ctx.warnings[0]).toContain("call argument string expressions must be statically evaluable");
+});
+
 test("imported call typeof arguments classify nested typeof expressions as strings", () => {
   const file = createSourceFile(
     "nested-typeof-import-call.ts",

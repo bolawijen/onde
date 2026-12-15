@@ -686,7 +686,11 @@ function writeAwaitedProcessExitArg(list: number, index: number, arg: any, ctx: 
 
 function writeCallStaticStringArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
   const str = evalString(arg, ctx);
-  if (str !== null) writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
+  if (str === null) {
+    warnUnsupported(arg, "call argument string expressions must be statically evaluable", ctx);
+    return;
+  }
+  writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
 }
 
 function writeCallIdentifierArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
