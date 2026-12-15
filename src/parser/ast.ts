@@ -298,7 +298,7 @@ function tokenBetween(source: Bytes, from: number, to: number): string {
     if (byte === 0x2f && source.getUint8(at + 1) === 0x2a) {
       at += 2;
       while (at + 1 < to && !(source.getUint8(at) === 0x2a && source.getUint8(at + 1) === 0x2f)) at++;
-      at = Math.min(to, at + 2);
+      at += 2;
       continue;
     }
     break;
