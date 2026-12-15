@@ -333,6 +333,63 @@ export function parse(source: Bytes): AstTable {
     }
 
     if (tokens.kinds[token] === SyntaxKind.OpenParenToken) {
+      let depth = 0;
+      let closing = -1;
+      for (let lookahead = token; lookahead < tokens.kinds.length; lookahead++) {
+        if (tokens.kinds[lookahead] === SyntaxKind.OpenParenToken) depth++;
+        else if (tokens.kinds[lookahead] === SyntaxKind.CloseParenToken && --depth === 0) {
+          closing = lookahead;
+          break;
+        }
+      }
+      if (closing !== -1 && tokens.kinds[closing + 1] === SyntaxKind.EqualsGreaterThanToken) {
+        const start = tokens.starts[token++];
+        const arrow = appendNode(ast, SyntaxKind.ArrowFunction, -1, start, 0);
+        while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
+          if (!isIdentifierName(tokens.kinds[token]))
+            throw new SyntaxError(`expected arrow parameter at byte ${tokens.starts[token]}`);
+          const parameterStart = tokens.starts[token];
+          const parameter = appendNode(ast, SyntaxKind.Parameter, arrow, parameterStart, 0);
+          appendNode(ast, SyntaxKind.Identifier, parameter, parameterStart,
+            tokenLength(tokens, tokenLengths, token));
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.QuestionToken) token++;
+          if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+            token++;
+            let angle = 0, square = 0, brace = 0, paren = 0;
+            while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
+              const kind = tokens.kinds[token];
+              if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
+                  (kind === SyntaxKind.CommaToken || kind === SyntaxKind.CloseParenToken)) break;
+              if (kind === SyntaxKind.LessThanToken) angle++;
+              else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+              else if (kind === SyntaxKind.OpenBracketToken) square++;
+              else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
+              else if (kind === SyntaxKind.OpenBraceToken) brace++;
+              else if (kind === SyntaxKind.CloseBraceToken && brace > 0) brace--;
+              else if (kind === SyntaxKind.OpenParenToken) paren++;
+              else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
+              token++;
+            }
+          }
+          if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
+          else break;
+        }
+        if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
+          throw new SyntaxError(`expected ')' after arrow parameters at byte ${tokens.starts[token]}`);
+        token++;
+        if (tokens.kinds[token] !== SyntaxKind.EqualsGreaterThanToken)
+          throw new SyntaxError(`expected '=>' after arrow parameters at byte ${tokens.starts[token]}`);
+        token++;
+        let body: number;
+        if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) body = parseBlock(arrow);
+        else {
+          body = parseBinary(1);
+          attachChild(ast, arrow, body);
+        }
+        setNodeLength(ast, arrow, ast.starts[body] + nodeLength(ast, body) - start);
+        return arrow;
+      }
       const start = tokens.starts[token++];
       const expression = parseBinary(1);
       if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
@@ -402,6 +459,21 @@ export function parse(source: Bytes): AstTable {
       node = appendNode(ast, nodeKind, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
     }
     token++;
+    if (kind === SyntaxKind.Identifier && tokens.kinds[token] === SyntaxKind.EqualsGreaterThanToken) {
+      const start = ast.starts[node];
+      const arrow = appendNode(ast, SyntaxKind.ArrowFunction, -1, start, 0);
+      const parameter = appendNode(ast, SyntaxKind.Parameter, arrow, start, nodeLength(ast, node));
+      attachChild(ast, parameter, node);
+      token++;
+      let body: number;
+      if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) body = parseBlock(arrow);
+      else {
+        body = parseBinary(1);
+        attachChild(ast, arrow, body);
+      }
+      setNodeLength(ast, arrow, ast.starts[body] + nodeLength(ast, body) - start);
+      return arrow;
+    }
     return parseSuffix(node);
   };
 
