@@ -174,6 +174,13 @@ function writeNativeArrayArg(list: number, argIndex: number, table: AstTable, in
   return true;
 }
 
+function writeNativeArgv(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const argvIndex = nativeArgvIndex(table, index);
+  if (argvIndex === undefined) return false;
+  writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
+  return true;
+}
+
 function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeNativeTypeofArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.StringLiteral) {
@@ -182,12 +189,7 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
   }
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNativeNumberArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.Identifier) return writeNativeIdentifierArg(list, argIndex, astText(table, index), ctx);
-  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) {
-    const argvIndex = nativeArgvIndex(table, index);
-    if (argvIndex === undefined) return false;
-    writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
-    return true;
-  }
+  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeNativeArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
   return false;
 }
