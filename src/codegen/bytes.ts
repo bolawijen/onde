@@ -3,7 +3,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
-import { writeIntern, writeNameId, writeNameLocation } from "../name";
+import { readNameLocation, writeIntern, writeNameId, writeNameLocation } from "../name";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -85,6 +85,19 @@ export function allocTypedArray(name: string, newExpr: ts.NewExpression, ctx: Co
   return allocTypedArrayByName(name, typeName, count, ctx);
 }
 
+// Allocate the binding separately so the AST-table lowering function keeps
+// its temporary count bounded while global values remain addressable.
+function typedArrayRegister(name: string, ctx: CompilerContext): number | undefined {
+  const id = writeIntern(name, ctx);
+  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
+  return location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
+}
+
+function commitTypedArrayRegister(name: string, reg: number, ctx: CompilerContext): void {
+  const location = readNameLocation(writeIntern(name, ctx), ctx);
+  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+}
+
 // Native AST-table counterpart to allocTypedArray. The allocator is shared
 // across parser paths so buffer metadata cannot diverge.
 export function allocTypedArrayByName(name: string, typeName: string, count: number, ctx: CompilerContext): boolean {
@@ -92,13 +105,10 @@ export function allocTypedArrayByName(name: string, typeName: string, count: num
   if (size === 0 || !Number.isSafeInteger(count) || count < 0 || count * size > 0x7ffff000)
     return false;
 
-  const id = writeIntern(name, ctx);
-  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
-  const reg = location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
+  const reg = typedArrayRegister(name, ctx);
   if (reg === undefined) return false;
-
   mmap(Math.max(1, count * size), reg, ctx);
-  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+  commitTypedArrayRegister(name, reg, ctx);
   registerBuffer(name, size, typedArraySigned(typeName), count, ctx);
   return true;
 }
