@@ -926,7 +926,12 @@ function assignTableBufferElementValue(
     storeElemImm(reg, Number(astText(table, arg)) * size, Number(astText(table, right)), size, ctx);
     return true;
   }
-  if (!expr(0, table, ctx, right)) return false;
+  pushReg(reg, ctx);
+  if (!expr(0, table, ctx, right)) {
+    popReg(reg, ctx);
+    return false;
+  }
+  popReg(reg, ctx);
   storeElem(reg, Number(astText(table, arg)) * size, 0, size, ctx);
   return true;
 }
