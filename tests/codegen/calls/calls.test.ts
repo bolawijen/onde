@@ -205,6 +205,29 @@ test("function calls preserve five ABI arguments across a nested sixth argument"
 });
 
 
+
+test("function calls restore earlier argument registers when a later argument fails", () => {
+  const file = createSourceFile(
+    "failed-nested-function-argument.ts",
+    "target(7, unsupported());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(2);
+
+  const result = evalUserCall(call, 0, ctx, () => false);
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+
+  expect(result).toBeUndefined();
+  expect(ctx.callFuncs).toEqual([]);
+  expect(ctx.warnings).toHaveLength(1);
+  expect(bytes).toContain(0x57); // push rdi before lowering the second argument
+  expect(bytes).toContain(0x5f); // pop rdi even when the second argument fails
+});
+
 test("function calls reject invalid argument counts before lowering any argument", () => {
   const cases = [
     { source: "target(1, 2);", parameterCount: 1 },
