@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
 import { readLocalNameSlot, writeLocalNameSlot, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../src/name";
-import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
+import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadNameLocation, storeNameLocation } from "../../../src/codegen/local-storage";
 import {
   createFunctionFrameLayout,
   localFrameOffset,
@@ -119,4 +119,27 @@ test("name locations preserve local slots separately from global registers", () 
   expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", register: 12 });
   expect(ctx.vars).toEqual([globalId]);
   expect(ctx.localNames).toHaveLength(7);
+});
+
+test("canonical name locations load and store through their actual storage", () => {
+  const frame = createFunctionFrameLayout(2, 0);
+  const localLoad = createContext();
+  const localStore = createContext();
+  loadNameLocation(0, { kind: "local", slot: 1 }, frame, localLoad);
+  storeNameLocation({ kind: "local", slot: 0 }, 1, frame, localStore);
+  expect(Array.from(localLoad.instructs.buffer.slice(0, localLoad.instructs.length))).toEqual([
+    0x48, 0x8b, 0x45, 0xc8,
+  ]);
+  expect(Array.from(localStore.instructs.buffer.slice(0, localStore.instructs.length))).toEqual([
+    0x48, 0x89, 0x4d, 0xd0,
+  ]);
+
+  const globalLoad = createContext();
+  const globalStore = createContext();
+  loadNameLocation(0, { kind: "global", register: 12 }, undefined, globalLoad);
+  storeNameLocation({ kind: "global", register: 13 }, 0, undefined, globalStore);
+  expect(Array.from(globalLoad.instructs.buffer.slice(0, globalLoad.instructs.length))).toEqual([0x4c, 0x89, 0xe0]);
+  expect(Array.from(globalStore.instructs.buffer.slice(0, globalStore.instructs.length))).toEqual([0x49, 0x89, 0xc5]);
+  expect(() => loadNameLocation(0, { kind: "local", slot: 0 }, undefined, createContext()))
+    .toThrow("local name load requires an active function frame");
 });
