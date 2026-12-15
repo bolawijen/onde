@@ -71,6 +71,9 @@ test("table property assignments reuse nested object layout offsets", async () =
     const holder = { child: { value: 30 } };
     state.nested = holder.child;
     state.nested.value = 31;
+    function identity(value) { return value; }
+    state.nested = identity(holder.child);
+    state.nested.value = 32;
   `);
 
   const stateId = readIntern("state", ctx);
