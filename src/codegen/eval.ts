@@ -108,23 +108,29 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
     : (ctx.objectLayouts[readIntern(astText(table, argument), ctx)] ?? -1);
 }
 
+function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
+  const namespaceId = readIntern(astText(table, table.firstChildren[callee]), ctx);
+  const memberId = readIntern(astText(table, table.nextSiblings[table.firstChildren[callee]]), ctx);
+  if (namespaceId < 0 || memberId < 0) return -1;
+  return namespaceFunction(namespaceId, memberId, ctx) ??
+    funcIndex(astText(table, table.nextSiblings[table.firstChildren[callee]]), ctx);
+}
+
 function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
+  const callee = table.firstChildren[call];
+  if (callee === -1) return -1;
   let fi = -1;
-  if (table.kinds[table.firstChildren[call]] === SyntaxKind.Identifier) {
-    fi = funcIndex(astText(table, table.firstChildren[call]), ctx);
-  } else if (table.kinds[table.firstChildren[call]] === SyntaxKind.PropertyAccessExpression &&
-      table.firstChildren[table.firstChildren[call]] !== -1 &&
-      table.nextSiblings[table.firstChildren[table.firstChildren[call]]] !== -1 &&
-      table.kinds[table.firstChildren[table.firstChildren[call]]] === SyntaxKind.Identifier) {
-    fi = namespaceFunction(
-      readIntern(astText(table, table.firstChildren[table.firstChildren[call]]), ctx),
-      readIntern(astText(table, table.nextSiblings[table.firstChildren[table.firstChildren[call]]]), ctx),
-      ctx,
-    ) ?? funcIndex(astText(table, table.nextSiblings[table.firstChildren[table.firstChildren[call]]]), ctx);
+  if (table.kinds[callee] === SyntaxKind.Identifier) {
+    fi = funcIndex(astText(table, callee), ctx);
+  } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[callee];
+    if (receiver !== -1 && table.nextSiblings[receiver] !== -1 &&
+        table.kinds[receiver] === SyntaxKind.Identifier)
+      fi = objectReturnMember(table, callee, ctx);
   }
   if (fi < 0) return -1;
   if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
-  return objectReturnParamLayout(table, table.firstChildren[call], ctx.funcReturnParamIndices[fi] ?? -1, ctx);
+  return objectReturnParamLayout(table, callee, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
 }
 
 function nativeBinOp(operator: string): BinOp | undefined {
