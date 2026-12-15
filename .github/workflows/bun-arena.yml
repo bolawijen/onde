@@ -31,5 +31,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes hyperfine
 
-      - name: Run Arena benchmarks
-        run: bun run arena
+      - name: Run all Arena benchmarks
+        run: bun run arena:all
+
+      - name: Add report to workflow summary
+        if: always()
+        run: |
+          if [ -f arena/bin/arena-report.md ]; then
+            cat arena/bin/arena-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Markdown report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-report
+          path: arena/bin/arena-report.md
+          if-no-files-found: warn

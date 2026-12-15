@@ -22,6 +22,7 @@
         "test:codegen": "bun test --preload ./tests/preload.ts tests/codegen",
         "selfhost": "bun ./src/codegen/selfhost.ts",
         "arena": "bun arena/arena.ts",
+        "arena:all": "bun arena/run-all.ts",
         "bench": "bun arena/arena.ts"
     },
     "onde": { "plugins": ["console", "process", "fs", "path", "bun", "math"] }
