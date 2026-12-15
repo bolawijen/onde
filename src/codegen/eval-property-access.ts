@@ -11,8 +11,6 @@ import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
 import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, objectPropertySlot, PROP_OBJECT } from "./tables";
 import { nameValueRegister } from "./eval-storage";
-import { objectReturnLayout } from "./eval-object-layout";
-import { sourceUserCall } from "./calls";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
@@ -53,46 +51,7 @@ export function tablePropertyAccess(
     return true;
   }
 
-  const properties: string[] = [];
-  let current = index;
-  while (table.kinds[current] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[current];
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    if (receiver === -1 || property === -1) return false;
-    properties.unshift(astText(table, property));
-    current = receiver;
-  }
-  if (properties.length > 0) {
-    let layout = -1;
-    let base: number | undefined;
-    if (table.kinds[current] === SyntaxKind.Identifier) {
-      const rootId = readIntern(astText(table, current), ctx);
-      layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
-      base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
-    } else if (table.kinds[current] === SyntaxKind.CallExpression) {
-      const callee = table.firstChildren[current];
-      if (callee !== -1 && (table.kinds[callee] === SyntaxKind.Identifier ||
-          table.kinds[callee] === SyntaxKind.PropertyAccessExpression)) {
-        layout = objectReturnLayout(table, current, ctx);
-        if (layout >= 0) {
-          base = dest === 10 ? 11 : 10;
-          if (!sourceUserCall(base, table, current, ctx, (target, ast, argument) =>
-            evaluate(target, ast, ctx, argument))) return false;
-        }
-      }
-    }
-    if (layout >= 0 && base !== undefined) {
-      for (let i = 0; i < properties.length; i++) {
-        const slot = objectPropertySlot(layout, properties[i], ctx);
-        if (slot < 0) return false;
-        const offset = (slot - ctx.objectPropStarts[layout]) * 8;
-        if (i === properties.length - 1) {
-          loadElem(dest, base, offset, 8, false, ctx);
-          return true;
-        }
-        const childLayout = ctx.objectPropObjectIds[slot];
-        if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || childLayout === undefined || childLayout < 0)
-          return false;
+  return false;
         const nextBase = base === 10 ? 11 : 10;
         loadElem(nextBase, base, offset, 8, false, ctx);
         base = nextBase;
