@@ -169,6 +169,16 @@ export function allocateLinearScan(
 ): RegisterAllocation {
   validateRegisterPool(physicalRegisters);
   const ordered = [...intervals].sort((a, b) => a.start - b.start || a.end - b.end || a.value - b.value);
+  const seenValues = new Set<number>();
+  for (const interval of ordered) {
+    if (!Number.isSafeInteger(interval.value) || interval.value < 0 ||
+        !Number.isSafeInteger(interval.start) || !Number.isSafeInteger(interval.end) ||
+        interval.start < 0 || interval.end < interval.start)
+      throw new RangeError(`invalid live interval for virtual register ${interval.value}`);
+    if (seenValues.has(interval.value))
+      throw new RangeError(`duplicate live interval for virtual register ${interval.value}`);
+    seenValues.add(interval.value);
+  }
   const registers = new Map<number, number>();
   const spillSlots = new Map<number, number>();
   const active: LiveInterval[] = [];
@@ -179,11 +189,6 @@ export function allocateLinearScan(
   };
 
   for (const current of ordered) {
-    if (!Number.isSafeInteger(current.value) || current.value < 0 ||
-        !Number.isSafeInteger(current.start) || !Number.isSafeInteger(current.end) ||
-        current.start < 0 || current.end < current.start)
-      throw new RangeError(`invalid live interval for virtual register ${current.value}`);
-
     for (let i = active.length - 1; i >= 0; i--) {
       if (active[i].end < current.start) active.splice(i, 1);
     }
