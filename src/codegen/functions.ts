@@ -193,13 +193,13 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         scanLocals(body);
         scanReturns(body);
       }
-      const bodyEnd = table.starts[bodyNode] + nodeLength(table, bodyNode);
+      const functionEnd = table.starts[si] + nodeLength(table, si);
       let frameSlotCapacity = 0;
       for (let node = 0; node < table.kinds.length; node++) {
         const start = table.starts[node];
-        if (start >= table.starts[bodyNode] && start < bodyEnd) frameSlotCapacity++;
+        if (start >= table.starts[si] && start < functionEnd) frameSlotCapacity++;
       }
-      ctx.funcLocalCounts.push(localSlotCount);
+      ctx.funcLocalCounts.push(frameSlotCapacity);
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
