@@ -718,8 +718,12 @@ function writeCallIdentifierArg(list: number, index: number, arg: any, ctx: Comp
     return;
   }
   reg = readNameArg(identifierText(arg), ctx);
-  if (reg !== undefined) writeArg(list, index,
-    ctx.floatVars[readIntern(identifierText(arg), ctx)] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+  if (reg !== undefined) {
+    writeArg(list, index,
+      ctx.floatVars[readIntern(identifierText(arg), ctx)] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+    return;
+  }
+  warnUnsupported(arg, `call argument identifier "${identifierText(arg)}" is not a known value`, ctx);
 }
 
 function writeCallPrefixUnaryArg(list: number, index: number, arg: any, ctx: CompilerContext): void {

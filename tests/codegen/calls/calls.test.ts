@@ -293,6 +293,26 @@ test("imported TypeScript call arguments warn on unsupported unary expressions",
   }
 });
 
+test("imported call arguments warn on unresolved identifiers", () => {
+  const file = createSourceFile(
+    "unknown-identifier-import-call.ts",
+    "accept(missingValue);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  const id = writeIntern("accept", ctx);
+  ctx.imports.push(id);
+  ctx.builtins[id] = () => undefined;
+
+  callExpression(call, ctx, () => false);
+
+  expect(ctx.warnings).toHaveLength(1);
+  expect(ctx.warnings[0]).toContain('call argument identifier "missingValue" is not a known value');
+});
+
 test("imported call arguments warn when string expressions are not statically evaluable", () => {
   const file = createSourceFile(
     "dynamic-string-import-call.ts",
