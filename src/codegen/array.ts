@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation } from "../name";
-import { readNameId } from "../name";
+import { readNameLocation } from "../name";
 import {
   loadElem, loadElemIndexed, movReg, storeElem, storeElemImm,
   storeElemIndexed,
@@ -18,8 +18,8 @@ type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean
 
 function arrayBaseRegister(name: string, base: number, ctx: CompilerContext): number {
   const location = readNameLocation(readIntern(name, ctx), ctx);
-  if (location?.kind === "global" && location.register === undefined) {
-    loadNameLocation(8, location, undefined, ctx);
+  if (location?.kind === "local" || location?.kind === "global" && location.register === undefined) {
+    loadNameLocation(8, location, ctx.functionFrame ?? undefined, ctx);
     return 8;
   }
   return base;
@@ -53,22 +53,22 @@ export function initializeArray(name: string, elements: readonly ts.Expression[]
 
 function bufferBaseRegister(name: string, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(readIntern(name, ctx), ctx);
-  if (location?.kind === "global") {
-    if (location.register !== undefined) return location.register;
-    loadNameLocation(8, location, undefined, ctx);
+  if (location?.kind === "global" && location.register !== undefined) return location.register;
+  if (location) {
+    loadNameLocation(8, location, ctx.functionFrame ?? undefined, ctx);
     return 8;
   }
-  return readNameId(readIntern(name, ctx), ctx);
+  return undefined;
 }
 
 function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | undefined {
   const id = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
   const location = readNameLocation(id, ctx);
-  if (location?.kind === "global") {
-    loadNameLocation(R10, location, undefined, ctx);
+  if (location) {
+    loadNameLocation(R10, location, ctx.functionFrame ?? undefined, ctx);
     return R10;
   }
-  return readNameId(id, ctx);
+  return undefined;
 }
 
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
@@ -97,12 +97,10 @@ function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: ex
   if (valueExpr.kind === SyntaxKind.Identifier) {
     const id = readIntern(identifierText(valueExpr as ts.Identifier), ctx);
     const location = readNameLocation(id, ctx);
-    if (location?.kind === "global") {
-      loadNameLocation(RAX, location, undefined, ctx);
+    if (location) {
+      loadNameLocation(RAX, location, ctx.functionFrame ?? undefined, ctx);
       return RAX;
     }
-    const reg = readNameId(id, ctx);
-    if (reg !== undefined) return reg;
   }
   return expr(RAX, valueExpr, ctx) ? RAX : undefined;
 }
