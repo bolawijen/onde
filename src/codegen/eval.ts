@@ -891,14 +891,15 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
                 const slot = Number(astText(table, arg));
                 loadElem(dest, reg, slot * size, size, signed, ctx);
                 return true;
-              } else if (table.kinds[arg] === SyntaxKind.Identifier) {
-                const idxReg = nameValueRegister(readIntern(astText(table, arg), ctx), R_R10, ctx);
-                if (idxReg !== undefined) {
-                  const idx = dest === 10 ? 11 : 10;
-                  movReg(idx, idxReg, ctx);
-                  loadElemIndexed(dest, reg, idx, size, signed, ctx);
-                  return true;
-                }
+              } else {
+                const idx = dest === R_R10 ? R_R11 : R_R10;
+                const idxReg = table.kinds[arg] === SyntaxKind.Identifier
+                  ? nameValueRegister(readIntern(astText(table, arg), ctx), idx, ctx)
+                  : undefined;
+                if (idxReg !== undefined) movReg(idx, idxReg, ctx);
+                else if (!exprImpl(idx, table, ctx, arg)) return false;
+                loadElemIndexed(dest, reg, idx, size, signed, ctx);
+                return true;
               }
             }
           }
