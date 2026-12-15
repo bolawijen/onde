@@ -138,33 +138,53 @@ export function writeName(name: string, ctx: CompilerContext): number | undefine
   const id = writeIntern(name, ctx)
 }
 
-/**
- * Allocate a stable, unbounded function-local stack-slot index.
- * This identity is separate from the legacy physical-register mapping.
- */
+/** Begin a lexical scope for function-local bindings. */
+export function pushLocalNameScope(ctx: CompilerContext): void {
+  if (!ctx.localNames)
+    throw new Error("local name scopes can only be used while emitting a function");
+  ctx.localNameScopes.push({ nameIds: [], slots: [] });
+}
+
+/** Leave the current lexical scope while keeping allocated frame slots stable. */
+export function popLocalNameScope(ctx: CompilerContext): void {
+  if (!ctx.localNames || ctx.localNameScopes.length === 0)
+    throw new Error("no active local name scope");
+  ctx.localNameScopes.pop();
+}
+
+/** Allocate a stable stack slot for a binding in the current lexical scope. */
 export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (!ctx.localNames)
     throw new Error("local stack slots can only be allocated while emitting a function");
-  let slot = ctx.localNames.indexOf(id);
-  if (slot === -1) {
-    slot = ctx.localNames.length;
-    ctx.localNames.push(id);
-  }
+  if (ctx.localNameScopes.length === 0) pushLocalNameScope(ctx);
+  const scope = ctx.localNameScopes[ctx.localNameScopes.length - 1];
+  const existing = scope.nameIds.indexOf(id);
+  if (existing !== -1) return scope.slots[existing];
+  const slot = ctx.localNames.length;
+  ctx.localNames.push(id);
+  scope.nameIds.push(id);
+  scope.slots.push(slot);
   return slot;
 }
 
-/** Look up an allocated local stack slot without creating one. */
+/** Resolve the nearest visible local binding without creating a new slot. */
 export function readLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0 || !ctx.localNames) return undefined;
-  const slot = ctx.localNames.indexOf(id);
-  return slot === -1 ? undefined : slot;
+  for (let i = ctx.localNameScopes.length - 1; i >= 0; i--) {
+    const scope = ctx.localNameScopes[i];
+    const binding = scope.nameIds.lastIndexOf(id);
+    if (binding !== -1) return scope.slots[binding];
+  }
+  // Compatibility for direct API users that predate explicit scope setup.
+  if (ctx.localNameScopes.length === 0) {
+    const slot = ctx.localNames.indexOf(id);
+    return slot === -1 ? undefined : slot;
+  }
+  return undefined;
 }
 
-/** Allocate or look up a legacy register-backed local binding.
- * The slot identity remains unbounded; this adapter exists only while the
- * emitter is being migrated to frame-backed local storage.
- */
+/** Allocate or look up a legacy register-backed local binding. */
 export function writeLocalNameRegister(id: number, ctx: CompilerContext): number | undefined {
   const slot = writeLocalNameSlot(id, ctx);
   if (slot === undefined) return undefined;
