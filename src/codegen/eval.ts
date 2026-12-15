@@ -54,6 +54,12 @@ function commitVariableDestination(nameId: number, source: number, ctx: Compiler
   if (location?.kind === "global") storeNameLocation(location, source, undefined, ctx);
 }
 
+function loadVariableDestination(nameId: number, destination: number, ctx: CompilerContext): void {
+  if (ctx.localNames) return;
+  const location = readNameLocation(nameId, ctx);
+  if (location?.kind === "global") loadNameLocation(destination, location, undefined, ctx);
+}
+
 function nameValueRegister(nameId: number, scratch: number, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(nameId, ctx);
   if (location?.kind === "global") {
@@ -994,32 +1000,28 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
   const nameId = readIntern(identifierText(be.left as ts.Identifier), ctx);
-  const location = readNameLocation(nameId, ctx);
-  const globalLocation = location?.kind === "global" ? location : undefined;
-  // Global bindings use a data slot; locals stay on the legacy register path
-  // until function-frame prologue/epilogue integration is complete.
-  const dest = globalLocation ? R_R10 : readNameId(nameId, ctx);
+  const dest = variableDestination(nameId, ctx);
   if (dest === undefined) return false;
 
   if (be.operatorToken.kind === SyntaxKind.EqualsToken) {
     if (!expr(dest, be.right, ctx)) return false;
-    if (globalLocation) storeNameLocation(globalLocation, dest, undefined, ctx);
+    commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = isFloatExpression(be.right, ctx) ? 1 : 0;
     return true;
   }
 
-  if (globalLocation) loadNameLocation(dest, globalLocation, undefined, ctx);
+  loadVariableDestination(nameId, dest, ctx);
   const plain = compoundOpOf(be.operatorToken.kind);
   if (plain !== undefined && plain !== BIN_MOD &&
       (ctx.floatVars[nameId] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
     if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, evaluateFloatExpression)) return false;
-    if (globalLocation) storeNameLocation(globalLocation, dest, undefined, ctx);
+    commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = 1;
     return true;
   }
   if (plain === undefined || !applyOp(dest, plain, be.right, ctx)) return false;
-  if (globalLocation) storeNameLocation(globalLocation, dest, undefined, ctx);
+  commitVariableDestination(nameId, dest, ctx);
   return true;
 }
 
