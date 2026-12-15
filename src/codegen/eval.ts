@@ -49,7 +49,7 @@ import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableIdentifierValue } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
-import { argvStringEquals as emitArgvStringEquals } from "./eval-argv";
+import { compareArgvString } from "./eval-argv";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -81,7 +81,7 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
 
 function argvStringEquals(dest: number, table: AstTable, argIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
   const value = stringLiteralValue(table, literalIndex);
-  return value !== undefined && emitArgvStringEquals(dest, argIndex, value, ctx);
+  return value !== undefined && compareArgvString(dest, argIndex, value, ctx);
 }
 
 
@@ -533,7 +533,7 @@ function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx:
 }
 
 function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerContext): boolean {
-  return applyExpressionBinaryOperation(dest, op, rhsExpr, ctx, evalExpression, resolveOperand, containsDivMod);
+  return applyExpressionBinaryOperation(dest, op, rhsExpr, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod });
 }
 
 
@@ -552,7 +552,7 @@ function assignTableAssignment(table: AstTable, index: number, ctx: CompilerCont
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
     return assignTableElement(table, left, right, ctx, expr);
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
-  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, expr, applyTableCompound, setIntegerVar, isIntegerExpression);
+  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, { evaluate: expr, applyCompound: applyTableCompound, setInteger: setIntegerVar, isInteger: isIntegerExpression });
 }
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
