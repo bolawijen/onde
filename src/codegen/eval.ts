@@ -6,15 +6,13 @@ import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
-  cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
-  imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
-  movImm, movReg, neg, popReg, pushReg,
+  cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
+  movImm, movReg, neg,
   movFloatImm, floatNeg, storeElem, storeElemImm, storeElemIndexed,
-  subImm, subReg, patchJump,
+  patchJump,
 } from "./control-flow";
-import type { Operand } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
@@ -34,9 +32,11 @@ import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister } from "./eval-storage";
 import { tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
-import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
+import { bunArgIndex, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
+import { containsDivMod } from "./calls";
+import { applyExpressionBinaryOperation } from "./eval-expression-arithmetic";
 import { binOpFromOperator } from "./eval-operators";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { lowerSafeIntegerCheck } from "./eval-safe-integer";
@@ -532,75 +532,9 @@ function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx:
   return expr(dest, expression, ctx, index);
 }
 
-// Resolve the right-hand side of an operator to an operand, materialising a
-// computed sub-expression into a scratch register (never `dest` itself).
-function resolveRhs(expr: ts.Expression, dest: number, ctx: CompilerContext): Operand | undefined {
-  if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
-    const ue = expr as ts.PrefixUnaryExpression;
-    if (ue.operator === SyntaxKind.MinusToken && ue.operand.kind === SyntaxKind.NumericLiteral)
-      return { imm: -Number((ue.operand as ts.NumericLiteral).text) };
-  }
-
-  const simple = resolveOperand(expr, ctx);
-  if (simple) return simple;
-
-  const scratch = dest === R_RAX ? R_R11 : R_RAX;
-  if (expr.kind === SyntaxKind.BinaryExpression || expr.kind === SyntaxKind.ParenthesizedExpression) {
-    // `dest` holds the left-hand partial. A div/mod buried in the right-hand
-    // side clobbers rax and can spill into the scratch set, so when `dest` is
-    // itself a scratch register park it on the stack for the duration.
-    const guarded = containsDivMod(expr) && (dest === R_RAX || dest === R_R10 || dest === R_R11);
-    if (guarded) pushReg(dest, ctx);
-    const ok = evalExpression(scratch, expr, ctx);
-    if (guarded) popReg(dest, ctx);
-    if (ok) return { reg: scratch };
-  }
-
-  return undefined;
-}
-
-function applyDivision(dest: number, rhsExpr: ts.Expression, modulo: boolean, ctx: CompilerContext): boolean {
-  const simple = resolveOperand(rhsExpr, ctx);
-  if (simple && "reg" in simple) {
-    divMod(dest, dest, simple.reg, modulo, ctx);
-    return true;
-  }
-  if (simple && "imm" in simple) {
-    movImm(dest === R_R10 ? R_R11 : R_R10, simple.imm, ctx);
-    divMod(dest, dest, dest === R_R10 ? R_R11 : R_R10, modulo, ctx);
-    return true;
-  }
-  if (!expr(dest === R_R10 ? R_R11 : R_R10, rhsExpr, ctx)) return false;
-  divMod(dest, dest, dest === R_R10 ? R_R11 : R_R10, modulo, ctx);
-  return true;
-}
-
-// Apply `dest = dest <op> rhs` for a binary arithmetic operator.
 function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerContext): boolean {
-  if (op === BIN_DIV || op === BIN_MOD)
-    return applyDivision(dest, rhsExpr, op === BIN_MOD, ctx);
-
-  const rhs = resolveRhs(rhsExpr, dest, ctx);
-  if (!rhs) return false;
-
-  switch (op) {
-    case BIN_ADD:
-      if ("imm" in rhs) addImm(dest, rhs.imm, ctx); else addReg(dest, rhs.reg, ctx);
-      return true;
-    case BIN_SUB:
-      if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
-      return true;
-    case BIN_MUL:
-      if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
-      return true;
-  }
-  return false;
+  return applyExpressionBinaryOperation(dest, op, rhsExpr, ctx, evalExpression, resolveOperand, containsDivMod);
 }
-
-
-
-
-
 
 
 function applyTableCompound(
