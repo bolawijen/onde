@@ -981,6 +981,33 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 }
 
 // Emit register allocation / initialization for a variable declaration list.
+function isNativeStringValue(list: AstTable, value: number): boolean {
+  while (list.kinds[value] === SyntaxKind.ParenthesizedExpression)
+    value = list.firstChildren[value];
+  return astArgvIndex(list, value) !== undefined || list.kinds[value] === SyntaxKind.StringLiteral ||
+    list.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
+}
+
+function isConditionalRuntimeString(list: AstTable, node: number): boolean {
+  if (list.kinds[node] !== SyntaxKind.ConditionalExpression) return false;
+  const condition = list.firstChildren[node];
+  const whenTrue = list.nextSiblings[condition];
+  const whenFalse = list.nextSiblings[whenTrue];
+  return whenTrue !== -1 && whenFalse !== -1 &&
+    isNativeStringValue(list, whenTrue) && isNativeStringValue(list, whenFalse);
+}
+
+function isArgvRuntimeString(list: AstTable, node: number): boolean {
+  if (list.kinds[node] === SyntaxKind.ElementAccessExpression)
+    return astArgvIndex(list, node) !== undefined;
+  return list.kinds[node] === SyntaxKind.BinaryExpression &&
+    astArgvIndex(list, list.firstChildren[node]) !== undefined;
+}
+
+function isRuntimeStringExpression(list: AstTable, node: number): boolean {
+  return isConditionalRuntimeString(list, node) || isArgvRuntimeString(list, node);
+}
+
 function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
     let nameNode = list.firstChildren[list.firstChildren[index]];
     nameNode = list.nextSiblings[nameNode];
@@ -1053,26 +1080,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     const reg = writeNameId(nameId, ctx);
     if (reg === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
-    let nativeConditionalString = false;
-    if (list.kinds[nameNode] === SyntaxKind.ConditionalExpression) {
-      const condition = list.firstChildren[nameNode];
-      const whenTrue = list.nextSiblings[condition];
-      const whenFalse = list.nextSiblings[whenTrue];
-      const isNativeString = (value: number): boolean => {
-        while (list.kinds[value] === SyntaxKind.ParenthesizedExpression)
-          value = list.firstChildren[value];
-        return astArgvIndex(list, value) !== undefined || list.kinds[value] === SyntaxKind.StringLiteral ||
-          list.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
-      };
-      nativeConditionalString = whenTrue !== -1 && whenFalse !== -1 &&
-        isNativeString(whenTrue) && isNativeString(whenFalse);
-    }
-    const argvString = list.kinds[nameNode] === SyntaxKind.ElementAccessExpression
-      ? astArgvIndex(list, nameNode) !== undefined
-      : list.kinds[nameNode] === SyntaxKind.BinaryExpression &&
-        astArgvIndex(list, list.firstChildren[nameNode]) !== undefined;
-    if (nativeConditionalString || argvString)
-      ctx.runtimeStringVars[nameId] = 1;
+    if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     expr(reg, list, ctx, nameNode);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
       const layout = objectReturnLayout(list, nameNode, ctx);
