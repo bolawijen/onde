@@ -119,7 +119,7 @@ function writeIdentifierBufferArg(list: number, argIndex: number, text: string, 
   return true;
 }
 
-function writeIdentifierRuntimeString(
+function writeIdentifierRuntimeStringArg(
   list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
 ): boolean {
   if (id === -1 || !ctx.runtimeStringVars[id]) return false;
@@ -151,7 +151,7 @@ function writeIdentifierArg(list: number, argIndex: number, text: string, ctx: C
   if (writeIdentifierArrayArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierObjectArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
-  if (writeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
+  if (writeIdentifierRuntimeStringArg(list, argIndex, text, id, ctx)) return true;
   if (writeIdentifierStringArg(list, argIndex, id, ctx)) return true;
   return writeIdentifierRegisterArg(list, argIndex, text, id, ctx);
 }
