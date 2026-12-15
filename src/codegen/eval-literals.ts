@@ -30,3 +30,14 @@ export function lowerStringLiteral(
   }
   return false;
 }
+export function lowerNumericLiteral(
+  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
+): boolean {
+  const text = index >= 0
+    ? astText(expression as AstTable, index)
+    : (expression as ts.NumericLiteral).text;
+  const value = Number(text);
+  if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
+  else movFloatImm(dest, value, ctx);
+  return true;
+}
