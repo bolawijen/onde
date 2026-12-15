@@ -49,11 +49,11 @@ export class Bytes {
   push(...args: (number | number[] | Uint8Array)[]): void {
     for (const arg of args) {
       if (typeof arg === "number") {
-        this.grow(this.length + 1);
+        Bytes.prototype.grow.call(this, this.length + 1);
         this.buffer[this.length++] = arg;
       } else {
         const required = this.length + arg.length;
-        this.grow(required);
+        Bytes.prototype.grow.call(this, required);
         this.buffer.set(arg, this.length);
         this.length = required;
       }

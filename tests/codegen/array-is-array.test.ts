@@ -746,3 +746,16 @@ test("argument-list writer bypasses overridden byte-storage push methods", () =>
   expect(ctx.argVals.length).toBe(4);
   expect(readArgValue(0, 0, ctx)).toBe(0);
 });
+
+
+test("argument-list writer bypasses overridden byte-storage growth methods", () => {
+  const ctx = createContext();
+  const rejectGrowth = () => { throw new Error("overridden grow"); };
+  (ctx.argKinds as unknown as { grow: () => void }).grow = rejectGrowth;
+  (ctx.argVals as unknown as { grow: () => void }).grow = rejectGrowth;
+
+  expect(() => writeArgList(1, ctx)).not.toThrow();
+  expect(ctx.argKinds.length).toBe(1);
+  expect(ctx.argVals.length).toBe(4);
+  expect(readArgValue(0, 0, ctx)).toBe(0);
+});
