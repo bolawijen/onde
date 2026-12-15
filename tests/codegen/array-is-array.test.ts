@@ -231,3 +231,14 @@ test("Array.isArray rejects array literals whose child list exceeds available sl
   expect(() => isArray(args, ctx)).toThrow("invalid array literal");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects array literals with child offsets beyond argument storage", () => {
+  const ctx = createContext();
+  const child = writeArgList(0, ctx);
+  const args = writeArgList(1, ctx);
+  writeArg(args, 0, ARG_LIST, child, ctx);
+  ctx.callArgStarts[child] = ctx.argKinds.length + 1;
+
+  expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+  expect(ctx.instructs.length).toBe(0);
+});
