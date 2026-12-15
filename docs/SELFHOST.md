@@ -10,12 +10,15 @@ rebuild itself successfully.
 self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
-The latest checked CI checkpoint while updating this document is
+The latest completed failing CI checkpoint inspected for this document is
 `feat/native-compiler` at `f1b3b561d70065afb277ddffa0f29c9a63c0153c`
 (2026-12-15; Actions run `49506871095`). The run fails in compile tests
 before codegen tests, bootstrap executable creation, or self-host validation.
-The current first blocker is the failing `Array.isArray` binding-classification
-test; there is no fresh self-host diagnostic count for this revision.
+After that checkpoint, the branch advanced to
+`101f5a87af1ca1c81f99f1ccc0e1d853f89aef9e`; its CI run
+`49507228313` was still in progress when this document was updated. Until
+that run completes, the f1b3b56 test result remains the latest completed
+verification, not a verified result for the current branch head.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -58,7 +61,7 @@ It does **not** prove that the self-host compiler works.
 ## Latest verified CI checkpoint
 
 For commit `f1b3b561d70065afb277ddffa0f29c9a63c0153c` (Actions run
-`49506871095`):
+`49506871095`; latest completed failing run at the time of this update):
 
 - Unit tests: **passed**.
 - Parser tests: **passed**.
