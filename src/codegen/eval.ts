@@ -54,20 +54,6 @@ export const R_RAX = 0;
 const R_R10 = 10;
 const R_R11 = 11;
 
-import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
-import { nativeTypeof, typeofExpression } from "./calls";
-import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
-import { binOpFromOperator } from "./eval-operators";
-import { applyBinaryOperation } from "./eval-arithmetic";
-import { lowerSafeIntegerCheck } from "./eval-safe-integer";
-import { constantNumber } from "./eval-constants";
-import { isIntegerExpression } from "./eval-integers";
-import { needsRaxSave } from "./eval-analysis";
-import { literalNullishness } from "./eval-predicates";
-import { argvIndex, stringLiteralValue } from "./eval-strings";
-import { isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
-import { objectReturnLayout } from "./eval-object-layout";
-
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
 }
@@ -288,7 +274,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (op === undefined || operator === "+" &&
               (isStringValue(table, left, ctx) || isStringValue(table, right, ctx))) return false;
           if (!exprImpl(dest, table, ctx, left)) return false;
-          return applyBinaryOperation(dest, op, table, right, ctx, evalExpression, needsRaxSave, nameValueRegister);
+          return applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
         }
         if (table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
           return exprImpl(dest, table, ctx, right);
@@ -641,7 +627,7 @@ function applyTableCompound(
   dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
 ): boolean {
   const op = binOpFromOperator(operator.slice(0, -1));
-  return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evalExpression, needsRaxSave, nameValueRegister);
+  return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
 }
 
 function assignTableIdentifierValue(
