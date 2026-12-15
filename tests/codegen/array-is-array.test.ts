@@ -658,6 +658,28 @@ test("argument-list writer rejects invalid metadata tables before mutation", () 
 });
 
 
+test("argument-list writer rejects inherited metadata setters before mutation", () => {
+  for (const table of ["starts", "counts"] as const) {
+    const ctx = createContext();
+    let setterCalls = 0;
+    const prototype = Object.create(Array.prototype);
+    Object.defineProperty(prototype, "0", {
+      configurable: true,
+      set() { setterCalls++; },
+    });
+    if (table === "starts") Object.setPrototypeOf(ctx.callArgStarts, prototype);
+    else Object.setPrototypeOf(ctx.callArgCounts, prototype);
+
+    expect(() => writeArgList(1, ctx)).toThrow("invalid argument-list metadata storage");
+    expect(setterCalls).toBe(0);
+    expect(ctx.callArgStarts).toEqual([]);
+    expect(ctx.callArgCounts).toEqual([]);
+    expect(ctx.argKinds.length).toBe(0);
+    expect(ctx.argVals.length).toBe(0);
+  }
+});
+
+
 test("argument-list writer validates byte storage before changing metadata", () => {
   for (const storage of ["kinds", "values"] as const) {
     const ctx = createContext();

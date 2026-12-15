@@ -48,6 +48,19 @@ export function readU32(bytes: CompilerContext["argVals"], index: number): numbe
     (bytes.getUint8(offset + 2) << 16) | (bytes.getUint8(offset + 3) << 24)) >>> 0;
 }
 
+function assertArrayAppendable(array: unknown[], label: string): void {
+  const length = array.length;
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(array, "length");
+  let prototype = Object.getPrototypeOf(array);
+  while (prototype !== null && !Object.prototype.hasOwnProperty.call(prototype, length))
+    prototype = Object.getPrototypeOf(prototype);
+  const inherited = prototype === null ? undefined : Object.getOwnPropertyDescriptor(prototype, length);
+  if (lengthDescriptor?.writable !== true ||
+      !Object.isExtensible(array) ||
+      inherited !== undefined && (!("value" in inherited) || inherited.writable !== true))
+    throw new RangeError(`invalid ${label} storage`);
+}
+
 export function writeArgList(count: number, ctx: CompilerContext): number {
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`argument count out of range: ${count}`);
   if (!Array.isArray(ctx.callArgStarts) || !Array.isArray(ctx.callArgCounts) ||
@@ -64,8 +77,10 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
   if (ctx.argVals.length !== ctx.argKinds.length * 4)
     throw new RangeError("argument-list byte storage is misaligned");
   const id = ctx.callArgStarts.length;
-  ctx.callArgStarts.push(ctx.argKinds.length);
-  ctx.callArgCounts.push(count);
+  assertArrayAppendable(ctx.callArgStarts, "argument-list metadata");
+  assertArrayAppendable(ctx.callArgCounts, "argument-list metadata");
+  Array.prototype.push.call(ctx.callArgStarts, ctx.argKinds.length);
+  Array.prototype.push.call(ctx.callArgCounts, count);
   for (let i = 0; i < count; i++) {
     ctx.argKinds.push(ARG_UNSUPPORTED);
     writeU32(ctx.argVals, ctx.argKinds.length - 1, 0);
