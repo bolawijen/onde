@@ -89,7 +89,7 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
 import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
-import { nativeBinOp } from "./eval-operators";
+import { binOpFromOperator } from "./eval-operators";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -711,7 +711,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           return true;
         }
         if (operator !== "??") {
-          const op = nativeBinOp(operator);
+          const op = binOpFromOperator(operator);
           if (op === undefined || operator === "+" &&
               (nativeStringValue(table, left, ctx) || nativeStringValue(table, right, ctx))) return false;
           if (!exprImpl(dest, table, ctx, left)) return false;
@@ -1076,7 +1076,7 @@ function storeTableName(table: AstTable, left: number, source: number, ctx: Comp
 function applyTableCompound(
   dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
 ): boolean {
-  const op = nativeBinOp(operator.slice(0, -1));
+  const op = binOpFromOperator(operator.slice(0, -1));
   return op !== undefined && applyNativeOp(dest, op, table, right, ctx);
 }
 
