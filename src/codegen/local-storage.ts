@@ -104,7 +104,7 @@ export function storeNameLocation(
       : "<module>";
     const allocated = ctx.localNames?.map((id) => readInternText(id, ctx) ?? String(id)).join(", ") ?? "";
     throw new RangeError(
-      `local slot ${location.slot} exceeds frame capacity ${activeFrame.localSlots} in function "${functionName}"; allocated=[${allocated}]`,
+      `local slot ${location.slot} exceeds frame capacity ${activeFrame.localSlots} in function "${functionName}" (params=${ctx.funcParamCounts[ctx.activeFunction] ?? 0}, scanned=${ctx.funcLocalCounts[ctx.activeFunction] ?? 0}); allocated=[${allocated}]`,
     );
   }
   storeLocalSlot(location.slot, source, activeFrame, ctx);
