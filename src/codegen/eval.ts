@@ -227,9 +227,7 @@ export function expr(dest: number, expr: ts.Expression | AstTable, ctx: Compiler
   return supported;
 }
 
-function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
-  return expr(dest, expression, ctx, index);
-}
+const evalExpression = expr;
 
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
