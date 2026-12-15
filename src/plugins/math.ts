@@ -14,8 +14,7 @@ const XMM1 = 1;
 const MAX_ARGS = 64;
 
 function loadNumber(list: number, index: number, xmm: number, ctx: CompilerContext): void {
-  const kind = readArgKind(list, index, ctx);
-  if (kind === ARG_NUMBER) {
+  if (readArgKind(list, index, ctx) === ARG_NUMBER) {
     const value = readArgNumber(list, index, ctx);
     if (value === undefined) throw new TypeError(`Math.max argument ${index} must be a number`);
     movFloatImm(REG_R10, value, ctx);
@@ -23,11 +22,11 @@ function loadNumber(list: number, index: number, xmm: number, ctx: CompilerConte
     return;
   }
 
-  const reg = kind === ARG_REGISTER || kind === ARG_FLOAT_REGISTER
+  const reg = readArgKind(list, index, ctx) === ARG_REGISTER || readArgKind(list, index, ctx) === ARG_FLOAT_REGISTER
     ? readArgValue(list, index, ctx) : undefined;
   if (reg === undefined || !isNameVarRegister(reg))
     throw new TypeError(`Math.max argument ${index} must be a number or numeric variable`);
-  if (kind === ARG_FLOAT_REGISTER) movQXmmFromReg(xmm, reg, ctx);
+  if (readArgKind(list, index, ctx) === ARG_FLOAT_REGISTER) movQXmmFromReg(xmm, reg, ctx);
   else cvtsi2sd(xmm, reg, ctx);
 }
 
