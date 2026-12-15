@@ -56,6 +56,7 @@ import { lowerConditionalExpression } from "./eval-conditional";
 import { lowerTypeofExpression } from "./eval-typeof";
 import { lowerStringLiteral } from "./eval-literals";
 import { lowerNumericLiteral } from "./eval-literals";
+import { lowerBooleanLiteral } from "./eval-literals";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -83,12 +84,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return lowerNumericLiteral(dest, expr, ctx, index);
 
     case SyntaxKind.TrueKeyword:
-      movImm(dest, 1, ctx);
-      return true;
-
     case SyntaxKind.FalseKeyword:
-      movImm(dest, 0, ctx);
-      return true;
+      return lowerBooleanLiteral(dest, expr, ctx, index);
 
     case SyntaxKind.ArrayLiteralExpression:
       return true;
