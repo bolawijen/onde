@@ -49,7 +49,7 @@ import { tableElementAccess, expressionElementAccess } from "./eval-element-acce
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
-import { lowerLoopStep } from "./eval-step";
+import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { lowerUnaryExpression } from "./eval-unary";
 import { lowerConditionalExpression } from "./eval-conditional";
@@ -449,7 +449,7 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
 
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
 export function step(expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1): void {
-  lowerLoopStep(expression, ctx, index, {
+  loopStep(expression, ctx, index, {
     assignment: (node, context, nodeIndex) => assignment(node, context, nodeIndex),
     updateName: updateNameByOne,
     updateProperty: (node, increment, context) => updateObjectPropertyByOne(node, increment, context),
