@@ -5,7 +5,7 @@ import type { CompilerContext } from "./context";
 import { tableTypeof, typeofExpression } from "./calls";
 import { stringAddr } from "./tables";
 
-export function lowerTypeofExpression(
+export function typeofValue(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
   const table = index >= 0 ? expression as AstTable : undefined;
