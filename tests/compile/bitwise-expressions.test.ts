@@ -37,3 +37,16 @@ test("bitwise integer expressions can be used by safe-integer checks", () => {
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("native bitwise operations use JavaScript 32-bit integer conversion", () => {
+  const ctx = compile(`
+    let wide = 4294967297;
+    let masked = wide & 3;
+    let combined = wide | 8;
+    let toggled = wide ^ 15;
+    let inverted = ~wide;
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
