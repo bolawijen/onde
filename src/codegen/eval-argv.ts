@@ -2,6 +2,8 @@ import type { CompilerContext } from "./context";
 import { cmpJccFalse, cmp, jccFalse, jmp, loadByte, movImm, patchJump } from "./control-flow";
 import { CMP_EQ } from "./ops";
 import { bunArg } from "./calls";
+import type { AstTable } from "../parser/ast";
+import { stringLiteralValue } from "./eval-strings";
 
 const R_R10 = 10;
 const R_R11 = 11;
@@ -28,4 +30,9 @@ export function compareArgvString(dest: number, argvIndex: number, value: string
   mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   finishArgvStringEquals(dest, mismatches, ctx);
   return true;
+}
+
+export function argvStringEquals(dest: number, table: AstTable, argIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
+  const value = stringLiteralValue(table, literalIndex);
+  return value !== undefined && compareArgvString(dest, argIndex, value, ctx);
 }
