@@ -580,6 +580,9 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       const name = readInternText(ctx.funcNames[i], ctx);
       const firstSource = sourceIdFor(ctx.funcSources[previous] as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
       const secondSource = sourceIdFor(ctx.funcSources[i] as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
+      // Multiple import edges may expose the same source identity. The first
+      // function-table entry remains canonical; do not reject that duplicate.
+      if (firstSource === secondSource) continue;
       ctx.warnings.push(`linked modules declare function "${name}" in both "${firstSource}" and "${secondSource}"`);
       return ctx;
     }
