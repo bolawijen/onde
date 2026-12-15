@@ -46,7 +46,7 @@ export function initializeArray(name: string, elements: readonly ts.Expression[]
   const base = allocArray(name, elements.length, ctx);
   if (base === undefined) return false;
   for (let i = 0; i < elements.length; i++)
-    storeArrayElement(name, base, i, elements[i], ctx, expr);
+    if (!storeArrayElement(name, base, i, elements[i], ctx, expr)) return false;
   return true;
 }
 
