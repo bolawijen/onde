@@ -68,6 +68,15 @@ test("Bytes.push rejects unsafe logical length arithmetic before mutation", () =
   expect(bytes.buffer.length).toBe(0);
 });
 
+test("Bytes.setUint64 rejects non-bigint values before growing", () => {
+  for (const value of [1, "1", null, undefined] as unknown[]) {
+    const bytes = new Bytes();
+    expect(() => bytes.setUint64(value as bigint)).toThrow(RangeError);
+    expect(bytes.length).toBe(0);
+    expect(bytes.buffer.length).toBe(0);
+  }
+});
+
 test("Bytes integer writers reject unsafe logical lengths before mutation", () => {
   const writers = [
     (bytes: Bytes) => bytes.setUint8(1),

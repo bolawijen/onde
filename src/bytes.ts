@@ -116,7 +116,7 @@ export class Bytes {
   }
 
   setUint64(value: bigint): void {
-    if (value < 0n || value > 0xffffffffffffffffn) {
+    if (typeof value !== "bigint" || value < 0n || value > 0xffffffffffffffffn) {
       throw new RangeError(`invalid uint64: ${value}`);
     }
 
