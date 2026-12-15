@@ -22,7 +22,6 @@ import {
 } from "./tables";
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { funcIndex } from "./functions";
-import { readNameId, writeNameId } from "../name";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
@@ -43,37 +42,35 @@ const R_R10 = 10;
 const R_R11 = 11;
 
 function variableDestination(nameId: number, ctx: CompilerContext): number | undefined {
-  if (ctx.localNames) return writeNameId(nameId, ctx);
   const location = writeNameLocation(nameId, ctx);
+  if (location?.kind === "local") return R_R10;
   return location?.kind === "global" ? location.register ?? R_R10 : undefined;
 }
 
 function assignmentDestination(nameId: number, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(nameId, ctx);
   if (location?.kind === "global") return location.register ?? R_R10;
-  return location?.kind === "local" ? readNameId(nameId, ctx) : variableDestination(nameId, ctx);
+  return location?.kind === "local" ? R_R10 : variableDestination(nameId, ctx);
 }
 
 function commitVariableDestination(nameId: number, source: number, ctx: CompilerContext): void {
-  if (ctx.localNames) return;
   const location = readNameLocation(nameId, ctx);
-  if (location?.kind === "global") storeNameLocation(location, source, undefined, ctx);
+  if (location) storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
 }
 
 function loadVariableDestination(nameId: number, destination: number, ctx: CompilerContext): void {
-  if (ctx.localNames) return;
   const location = readNameLocation(nameId, ctx);
-  if (location?.kind === "global") loadNameLocation(destination, location, undefined, ctx);
+  if (location) loadNameLocation(destination, location, ctx.functionFrame ?? undefined, ctx);
 }
 
 function nameValueRegister(nameId: number, scratch: number, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(nameId, ctx);
-  if (location?.kind === "global") {
-    if (location.register !== undefined) return location.register;
-    loadNameLocation(scratch, location, undefined, ctx);
+  if (location?.kind === "global" && location.register !== undefined) return location.register;
+  if (location) {
+    loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
     return scratch;
   }
-  return readNameId(nameId, ctx);
+  return undefined;
 }
 
 function literalNullishness(expr: ts.Expression): boolean | undefined {
@@ -628,14 +625,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         return true;
       }
       const location = readNameLocation(nameId, ctx);
-      if (location?.kind === "global") {
-        loadNameLocation(dest, location, undefined, ctx);
+      if (location) {
+        loadNameLocation(dest, location, ctx.functionFrame ?? undefined, ctx);
         return true;
       }
-      const reg = readNameId(nameId, ctx);
-      if (reg === undefined) return false;
-      if (reg !== dest) movReg(dest, reg, ctx);
-      return true;
+      return false;
     }
 
     case SyntaxKind.PostfixUnaryExpression:
@@ -1010,17 +1004,17 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
 
 function tableNameDestination(table: AstTable, left: number, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
-  return location?.kind === "global" ? R_R10 : readNameId(readIntern(astText(table, left), ctx), ctx);
+  return location ? R_R10 : undefined;
 }
 
 function loadTableName(table: AstTable, left: number, destination: number, ctx: CompilerContext): void {
   const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
-  if (location?.kind === "global") loadNameLocation(destination, location, undefined, ctx);
+  if (location) loadNameLocation(destination, location, ctx.functionFrame ?? undefined, ctx);
 }
 
 function storeTableName(table: AstTable, left: number, source: number, ctx: CompilerContext): void {
   const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
-  if (location?.kind === "global") storeNameLocation(location, source, undefined, ctx);
+  if (location) storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
 }
 
 function applyTableCompound(
@@ -1353,13 +1347,14 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
 
 function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContext): boolean {
   const location = readNameLocation(nameId, ctx);
-  const global = location?.kind === "global" ? location : undefined;
-  const reg = global ? R_R10 : readNameId(nameId, ctx);
-  if (reg === undefined) return false;
-  if (global) loadNameLocation(reg, global, undefined, ctx);
+  if (!location) return false;
+  const reg = location.kind === "global" && location.register !== undefined ? location.register : R_R10;
+  if (location.kind === "global" && location.register !== undefined) {
+    // The cached global register already contains the current value.
+  } else loadNameLocation(reg, location, ctx.functionFrame ?? undefined, ctx);
   if (increment) addImm(reg, 1, ctx);
   else subImm(reg, 1, ctx);
-  if (global) storeNameLocation(global, reg, undefined, ctx);
+  storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
   return true;
 }
 
