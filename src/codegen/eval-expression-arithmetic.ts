@@ -13,6 +13,7 @@ const R_R11 = 11;
 type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
 type OperandResolver = (expression: ts.Expression, ctx: CompilerContext) => Operand | undefined;
 type DivisionScanner = (node: ts.Node) => boolean;
+type ArithmeticCallbacks = { evaluate: ExpressionEvaluator; resolveOperand: OperandResolver; containsDivMod: DivisionScanner };
 
 function resolveRightOperand(
   expression: ts.Expression, dest: number, ctx: CompilerContext,
@@ -56,13 +57,12 @@ function applyDivision(
 }
 
 export function applyExpressionBinaryOperation(
-  dest: number, op: BinOp, right: ts.Expression, ctx: CompilerContext,
-  evaluate: ExpressionEvaluator, resolveOperand: OperandResolver, containsDivMod: DivisionScanner,
+  dest: number, op: BinOp, right: ts.Expression, ctx: CompilerContext, callbacks: ArithmeticCallbacks,
 ): boolean {
   if (op === BIN_DIV || op === BIN_MOD)
-    return applyDivision(dest, right, op === BIN_MOD, ctx, evaluate, resolveOperand);
+    return applyDivision(dest, right, op === BIN_MOD, ctx, callbacks.evaluate, callbacks.resolveOperand);
 
-  const rhs = resolveRightOperand(right, dest, ctx, evaluate, resolveOperand, containsDivMod);
+  const rhs = resolveRightOperand(right, dest, ctx, callbacks.evaluate, callbacks.resolveOperand, callbacks.containsDivMod);
   if (!rhs) return false;
 
   switch (op) {
