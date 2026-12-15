@@ -73,8 +73,18 @@ function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContex
     funcIndex(astText(table, table.nextSiblings[receiver]), ctx);
 }
 
+function unwrapCallCallee(table: AstTable, node: number): number {
+  while (node !== -1 && (
+    table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+    table.kinds[node] === SyntaxKind.AsExpression ||
+    table.kinds[node] === SyntaxKind.NonNullExpression ||
+    table.kinds[node] === SyntaxKind.SatisfiesExpression
+  )) node = table.firstChildren[node];
+  return node;
+}
+
 export function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
-  const callee = table.firstChildren[call];
+  const callee = unwrapCallCallee(table, table.firstChildren[call]);
   if (callee === -1) return -1;
   let fi = -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) {
