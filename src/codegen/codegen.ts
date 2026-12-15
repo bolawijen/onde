@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readUtf8, writeIntern } from "../name";
+import { readIntern, readUtf8, writeIntern, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
 import { patchImm32 } from "./patch";
@@ -107,7 +107,7 @@ function decodeStringLiteral(text: string): string | undefined {
   return result;
 }
 
-function emitNativeThrow(message: string, ctx: CompilerContext): void {
+function lowerNativeThrow(message: string, ctx: CompilerContext): void {
   const length = ctx.internPool.writeUtf8(message + "\n");
   const offset = ctx.internPool.length - length;
   ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0, 0xbf, 2, 0, 0, 0, 0xbe);
@@ -179,9 +179,11 @@ function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: Compi
     visit(index, stmt as AstTable, ctx);
     return;
   }
-  if (stmt.kind === SyntaxKind.Block)
+  if (stmt.kind === SyntaxKind.Block) {
+    if (inFunction(ctx)) pushLocalNameScope(ctx);
     for (const s of (stmt as ts.Block).statements) visit(index, s, ctx);
-  else
+    if (inFunction(ctx)) popLocalNameScope(ctx);
+  } else
     visit(index, stmt, ctx);
 }
 
@@ -269,7 +271,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       return;
 
     case SyntaxKind.Block:
+      if (inFunction(ctx)) pushLocalNameScope(ctx);
       children(index, node as ts.Block | AstTable, node as ts.SourceFile | AstTable, ctx);
+      if (inFunction(ctx)) popLocalNameScope(ctx);
       return;
 
     case SyntaxKind.ReturnStatement: {
@@ -323,7 +327,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (message === undefined)
         ctx.warnings.push(`native ThrowStatement at byte ${table.starts[index]} is not lowered`);
       else
-        emitNativeThrow(message, ctx);
+        lowerNativeThrow(message, ctx);
       return;
     }
 

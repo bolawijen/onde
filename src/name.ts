@@ -138,60 +138,132 @@ export function writeName(name: string, ctx: CompilerContext): number | undefine
   const id = writeIntern(name, ctx)
 }
 
-/**
- * Allocate a stable, unbounded function-local stack-slot index.
- * This identity is separate from the legacy physical-register mapping.
- */
+/** Begin a lexical scope for function-local bindings. */
+export function pushLocalNameScope(ctx: CompilerContext): void {
+  if (!ctx.localNames)
+    throw new Error("local name scopes can only be used while emitting a function");
+  ctx.localNameScopes.push({ nameIds: [], slots: [] });
+}
+
+/** Leave the current lexical scope while keeping allocated frame slots stable. */
+export function popLocalNameScope(ctx: CompilerContext): void {
+  if (!ctx.localNames || ctx.localNameScopes.length === 0)
+    throw new Error("no active local name scope");
+  ctx.localNameScopes.pop();
+}
+
+/** Allocate a stable stack slot for a binding in the current lexical scope. */
 export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (!ctx.localNames)
     throw new Error("local stack slots can only be allocated while emitting a function");
-  let slot = ctx.localNames.indexOf(id);
-  if (slot === -1) {
-    slot = ctx.localNames.length;
-    ctx.localNames.push(id);
-  }
+  if (ctx.localNameScopes.length === 0) pushLocalNameScope(ctx);
+  const scope = ctx.localNameScopes[ctx.localNameScopes.length - 1];
+  const existing = scope.nameIds.indexOf(id);
+  if (existing !== -1) return scope.slots[existing];
+  const slot = ctx.localNames.length;
+  ctx.localNames.push(id);
+  scope.nameIds.push(id);
+  scope.slots.push(slot);
   return slot;
 }
 
-/** Look up an allocated local stack slot without creating one. */
+/** Resolve the nearest visible local binding without creating a new slot. */
 export function readLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0 || !ctx.localNames) return undefined;
-  const slot = ctx.localNames.indexOf(id);
-  return slot === -1 ? undefined : slot;
+  for (let i = ctx.localNameScopes.length - 1; i >= 0; i--) {
+    const scope = ctx.localNameScopes[i];
+    const binding = scope.nameIds.lastIndexOf(id);
+    if (binding !== -1) return scope.slots[binding];
+  }
+  // Compatibility for direct API users that predate explicit scope setup.
+  if (ctx.localNameScopes.length === 0) {
+    const slot = ctx.localNames.indexOf(id);
+    return slot === -1 ? undefined : slot;
+  }
+  return undefined;
 }
 
-export function writeNameId(id: number, ctx: CompilerContext): number | undefined {
-  if (id < 0) return undefined;
-  if (ctx.localNames) {
-    const slot = writeLocalNameSlot(id, ctx)!;
-    if (slot >= NAME_VAR_COUNT) {
-      const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate local variable "${name}": six registers exhausted; locals=[${ctx.localNames.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
-    }
-    return nameVarRegister(slot);
+/** Allocate or look up a legacy register-backed local binding. */
+export function writeLocalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  const slot = writeLocalNameSlot(id, ctx);
+  if (slot === undefined) return undefined;
+  if (slot >= NAME_VAR_COUNT) {
+    const name = readInternText(id, ctx) ?? String(id);
+    throw new RangeError(`cannot allocate local variable "${name}": legacy register-backed locals exhausted; locals=[${ctx.localNames!.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
   }
+  return nameVarRegister(slot);
+}
 
-  let i = ctx.vars.indexOf(id);
-  if (i === -1) {
+/** Resolve a local through the temporary register-backed compatibility path. */
+export function readLocalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  const slot = readLocalNameSlot(id, ctx);
+  return slot !== undefined && slot < NAME_VAR_COUNT ? nameVarRegister(slot) : undefined;
+}
+
+/** Global bindings retain their own table and never consume local stack slots. */
+export function writeGlobalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  let index = ctx.vars.indexOf(id);
+  if (index === -1) {
     if (ctx.vars.length >= NAME_VAR_COUNT) {
       const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate global variable "${name}": six registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
+      throw new RangeError(`cannot allocate global variable "${name}": legacy global registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
     }
-    i = ctx.vars.length;
+    index = ctx.vars.length;
     ctx.vars.push(id);
     ctx.identifiers.push(id);
   }
-  return nameVarRegister(i);
+  return nameVarRegister(index);
 }
-export function readNameId(id: number, ctx: CompilerContext): number | undefined {
+
+export function readGlobalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  const index = ctx.vars.indexOf(id);
+  return index === -1 ? undefined : nameVarRegister(index);
+}
+
+/** A binding's storage identity, independent of the register used to access it. */
+export type NameLocation =
+  | { kind: "local"; slot: number }
+  | { kind: "global"; register: number };
+
+/** Allocate a binding and return its canonical storage location. */
+export function writeNameLocation(id: number, ctx: CompilerContext): NameLocation | undefined {
+  if (id < 0) return undefined;
+  if (ctx.localNames) {
+    const slot = writeLocalNameSlot(id, ctx);
+    return slot === undefined ? undefined : { kind: "local", slot };
+  }
+  const register = writeGlobalNameRegister(id, ctx);
+  return register === undefined ? undefined : { kind: "global", register };
+}
+
+/** Resolve an existing binding without changing its storage identity. */
+export function readNameLocation(id: number, ctx: CompilerContext): NameLocation | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
     const slot = readLocalNameSlot(id, ctx);
-    if (slot !== undefined) return nameVarRegister(slot);
+    if (slot !== undefined) return { kind: "local", slot };
   }
-  const i = ctx.vars.indexOf(id);
-  return i !== -1 ? nameVarRegister(i) : undefined;
+  const register = readGlobalNameRegister(id, ctx);
+  return register === undefined ? undefined : { kind: "global", register };
+}
+
+/** Compatibility adapter for existing expression emitters. */
+export function writeNameId(id: number, ctx: CompilerContext): number | undefined {
+  return ctx.localNames
+    ? writeLocalNameRegister(id, ctx)
+    : writeGlobalNameRegister(id, ctx);
+}
+
+export function readNameId(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  if (ctx.localNames) {
+    const local = readLocalNameRegister(id, ctx);
+    if (local !== undefined) return local;
+  }
+  return readGlobalNameRegister(id, ctx);
 }
 
 

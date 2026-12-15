@@ -4,7 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { NAME_VAR_COUNT, nameVarRegister, readIntern, readUtf8, writeIntern } from "../name";
+import { NAME_VAR_COUNT, nameVarRegister, readIntern, readLocalNameSlot, readUtf8, writeIntern, pushLocalNameScope } from "../name";
 import { writeNameId } from "../name";
 import { jmp, movReg, popReg, pushReg, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
@@ -37,8 +37,8 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
   const id = readIntern(val, ctx);
   if (id === -1) return undefined;
   if (ctx.localNames) {
-    const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return nameVarRegister(i);
+    const slot = readLocalNameSlot(id, ctx);
+    if (slot !== undefined && slot < NAME_VAR_COUNT) return nameVarRegister(slot);
   }
   const i = ctx.identifiers.indexOf(id);
   return i !== -1 ? nameVarRegister(i) : undefined;
@@ -243,7 +243,7 @@ export function functionBlobs(
   // Main body ends here: skip over the function blobs, then lay them out.
   const over = jmp(ctx);
   for (let i = 0; i < ctx.funcNames.length; i++)
-    emitFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
+    compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
   patchJump(over, ctx.instructs.length, ctx);
 
   for (let i = 0; i < ctx.callOperands.length; i++)
@@ -282,7 +282,7 @@ function walkTypeScriptFunctionBody(
   walkStatement(index, fn.body!, ctx);
 }
 
-function emitFunctionBody(
+function walkFunctionBody(
   index: number, sf: ts.SourceFile, fi: number,
   walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
   ctx: CompilerContext,
@@ -299,6 +299,7 @@ function finishFunction(ctx: CompilerContext): void {
   const returns = ctx.returnJumps;
   ctx.returnJumps = null;
   ctx.localNames = null;
+  ctx.localNameScopes = [];
   if (returns) {
     for (const operand of returns) patchJump(operand, epilogue, ctx);
   }
@@ -312,7 +313,7 @@ function popFunctionRegisters(ctx: CompilerContext): void {
   for (let i = NAME_VAR_COUNT - 1; i >= 0; i--) popReg(nameVarRegister(i), ctx);
 }
 
-function emitFunction(
+function compileFunction(
   index: number,
   sf: ts.SourceFile, fi: number,
   walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
@@ -321,9 +322,11 @@ function emitFunction(
   ctx.funcOffsets[fi] = ctx.instructs.length;
   pushFunctionRegisters(ctx);
   ctx.localNames = [];
+  ctx.localNameScopes = [];
+  pushLocalNameScope(ctx);
   ctx.activeFunction = fi;
   bindFunctionParameters(fi, ctx);
   ctx.returnJumps = [];
-  emitFunctionBody(index, sf, fi, walkStatement, ctx);
+  walkFunctionBody(index, sf, fi, walkStatement, ctx);
   finishFunction(ctx);
 }

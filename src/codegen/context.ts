@@ -98,6 +98,7 @@ export type CompilerContext = {
 
   // Transient per-function scratch: non-null only while a body is emitted.
   localNames: number[] | null,
+  localNameScopes: { nameIds: number[]; slots: number[] }[],
   returnJumps: number[] | null,
 
   // Packed global compile-time flags: a bitset over the FLAG_* bit masks below.
@@ -226,6 +227,7 @@ export function createContext(): CompilerContext {
     switchNodes: [],
 
     localNames: null,
+    localNameScopes: [],
     returnJumps: null,
 
     flags: 0,

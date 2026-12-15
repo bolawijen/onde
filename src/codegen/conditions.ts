@@ -33,7 +33,7 @@ function nativeNodeEnv(table: AstTable, index: number): boolean {
 
 // Compare process.env.NODE_ENV with a literal at native process entry. Linux
 // places envp after argv and its null terminator on the initial stack.
-function emitNodeEnvEquals(table: AstTable, literal: number, ctx: CompilerContext): boolean {
+function compareNodeEnv(table: AstTable, literal: number, ctx: CompilerContext): boolean {
   if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return false;
   const raw = readUtf8(table.source, table.starts[literal], nodeLength(table, literal));
   if (raw.length < 2 || raw[0] !== "'" && raw[0] !== '"' || raw[raw.length - 1] !== raw[0]) return false;
@@ -156,8 +156,8 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
       const comparison = operator === "==" || operator === "===" ? CMP_EQ :
         operator === "!=" || operator === "!==" ? CMP_NE : undefined;
       if (comparison !== undefined &&
-          (nativeNodeEnv(table, left) && emitNodeEnvEquals(table, right, ctx) ||
-           nativeNodeEnv(table, right) && emitNodeEnvEquals(table, left, ctx)))
+          (nativeNodeEnv(table, left) && compareNodeEnv(table, right, ctx) ||
+           nativeNodeEnv(table, right) && compareNodeEnv(table, left, ctx)))
         return { left: { reg: CONDITION_R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
     }
     // console.debug({kind:syntaxKindName(kind)})

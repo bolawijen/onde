@@ -275,7 +275,7 @@ function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContex
 // Lower calls to functions declared in the current native AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.
-function emitUserCallArguments(
+function lowerUserCallArguments(
   table: AstTable,
   arg: number,
   ctx: CompilerContext,
@@ -284,7 +284,7 @@ function emitUserCallArguments(
 ): boolean {
   return arg === -1 || (
     expr(argRegister(argIndex), table, arg) &&
-    emitUserCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1)
+    lowerUserCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1)
   );
 }
 
@@ -300,7 +300,7 @@ export function nativeUserCall(
     ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
-  if (!emitUserCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
+  if (!lowerUserCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
     ctx.warnings.push(`native function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
   }

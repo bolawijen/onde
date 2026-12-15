@@ -120,7 +120,7 @@ function beginCStringSearch(base: number, ctx: CompilerContext): CStringSearchSt
   };
 }
 
-function emitCStringNeedleChecks(
+function checkCStringNeedle(
   base: number, length: number, start: number, state: CStringSearchState, ctx: CompilerContext,
 ): void {
   for (let i = 0; i < length; i++) {
@@ -152,7 +152,7 @@ function cStringIncludesScan(dest: number, base: number, length: number, start: 
   cmp({ reg: R11 }, { imm: 0 }, ctx);
   state.endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   movReg(R11, R10, ctx);
-  emitCStringNeedleChecks(base, length, start, state, ctx);
+  checkCStringNeedle(base, length, start, state, ctx);
   movImm(dest, 1, ctx);
   state.found = jmp(ctx);
   finishCStringSearch(dest, state, ctx);
@@ -190,7 +190,7 @@ function beginCStringSuffixScan(base: number, state: CStringSuffixState, ctx: Co
   state.scan = ctx.instructs.length;
 }
 
-function emitCStringSuffixChecks(base: number, state: CStringSuffixState, ctx: CompilerContext): void {
+function checkCStringSuffix(base: number, state: CStringSuffixState, ctx: CompilerContext): void {
   for (let i = 0; i < state.length; i++) {
     loadByteIndexed(R11, base, R10, ctx);
     cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(state.start + i) }, ctx);
@@ -235,7 +235,7 @@ export function cStringEndsWith(dest: number, base: number, suffix: string, ctx:
   cmp({ reg: R10 }, { imm: state.length }, ctx);
   state.tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
   addImm(R10, -state.length, ctx);
-  emitCStringSuffixChecks(base, state, ctx);
+  checkCStringSuffix(base, state, ctx);
 
   movImm(dest, 1, ctx);
   state.done = jmp(ctx);

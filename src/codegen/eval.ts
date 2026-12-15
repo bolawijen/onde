@@ -3,7 +3,7 @@ import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { namespaceConstant, namespaceFunction } from "./context";
 import type { CompilerContext } from "./context";
-import { readIntern, readNumericConstant, writeIntern } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
   cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
@@ -23,6 +23,7 @@ import {
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { funcIndex } from "./functions";
 import { readNameId, writeNameId } from "../name";
+import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
@@ -271,7 +272,7 @@ function nativeSafeIntegerBound(dest: number, ctx: CompilerContext, limit: numbe
   return jccFalse(cmpJccFalse(condition), ctx);
 }
 
-function emitNativeSafeIntegerRange(dest: number, ctx: CompilerContext): void {
+function checkNativeSafeIntegerRange(dest: number, ctx: CompilerContext): void {
   const tooHigh = nativeSafeIntegerBound(dest, ctx, Number.MAX_SAFE_INTEGER, CMP_LE);
   const tooLow = nativeSafeIntegerBound(dest, ctx, Number.MIN_SAFE_INTEGER, CMP_GE);
   movImm(dest, 1, ctx);
@@ -288,7 +289,7 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   if (argument === undefined) return false;
   if (lowerNativeSafeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
   if (!nativeIntegerExpression(table, argument, ctx) || !evalExpression(dest, table, ctx, argument)) return false;
-  emitNativeSafeIntegerRange(dest, ctx);
+  checkNativeSafeIntegerRange(dest, ctx);
   return true;
 }
 
@@ -390,7 +391,7 @@ function finishArgvStringEquals(dest: number, mismatches: number[], ctx: Compile
   patchJump(done, ctx.instructs.length, ctx);
 }
 
-function emitArgvStringComparison(dest: number, argvIndex: number, value: string, ctx: CompilerContext): void {
+function compareArgvString(dest: number, argvIndex: number, value: string, ctx: CompilerContext): void {
   bunArg(R_R10, argvIndex, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < value.length; i++) {
@@ -404,11 +405,11 @@ function emitArgvStringComparison(dest: number, argvIndex: number, value: string
   finishArgvStringEquals(dest, mismatches, ctx);
 }
 
-function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
+function argvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
   if (dest === R_R10 || dest === R_R11) return false;
   const value = astStringLiteralValue(table, literalIndex);
   if (value === undefined) return false;
-  emitArgvStringComparison(dest, argvIndex, value, ctx);
+  compareArgvString(dest, argvIndex, value, ctx);
   return true;
 }
 
@@ -517,6 +518,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         else movFloatImm(dest, constant, ctx);
         return true;
       }
+      const location = readNameLocation(nameId, ctx);
+      if (location?.kind === "global") {
+        loadNameLocation(dest, location, undefined, ctx);
+        return true;
+      }
       const reg = readNameId(nameId, ctx);
       if (reg === undefined) return false;
       if (reg !== dest) movReg(dest, reg, ctx);
@@ -532,9 +538,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const leftArgv = astArgvIndex(table, left);
           const rightArgv = astArgvIndex(table, right);
           if (leftArgv !== undefined && table.kinds[right] === SyntaxKind.StringLiteral)
-            return emitArgvStringEquals(dest, table, leftArgv, right, ctx);
+            return argvStringEquals(dest, table, leftArgv, right, ctx);
           if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
-            return emitArgvStringEquals(dest, table, rightArgv, left, ctx);
+            return argvStringEquals(dest, table, rightArgv, left, ctx);
         }
         if (operator !== "??") {
           const op = nativeBinOp(operator);
@@ -959,7 +965,13 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
-  const dest = readNameId(readIntern(identifierText(be.left as ts.Identifier), ctx), ctx);
+  const nameId = readIntern(identifierText(be.left as ts.Identifier), ctx);
+  const location = readNameLocation(nameId, ctx);
+  // Global bindings already have a stable storage location. Keep the legacy
+  // local-register path until function frames are wired into compileFunction.
+  const dest = location?.kind === "global"
+    ? location.register
+    : readNameId(nameId, ctx);
   if (dest === undefined) return false;
 
   const op = be.operatorToken.kind;
