@@ -51,6 +51,7 @@ import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
 import { lowerLoopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
+import { lowerUnaryExpression } from "./eval-unary";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -116,102 +117,15 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         ? exprImpl(dest, table, ctx, table.firstChildren[index])
         : evalExpression(dest, (expr as ts.ParenthesizedExpression).expression, ctx);
 
-    case SyntaxKind.PrefixUnaryExpression: {
-      if (table) {
-        const operand = table.firstChildren[index];
-        const operator = operatorText(table, index);
-        if (operator === "++" || operator === "--") {
-          const increment = operator === "++";
-          if (table.kinds[operand] === SyntaxKind.Identifier)
-            return updateNameByOne(readIntern(astText(table, operand), ctx), increment, ctx);
-          if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
-            return updateTableObjectPropertyByOne(table, operand, increment, ctx);
-          return false;
-        }
-        if (operator !== "-") return false;
-        if (table.kinds[operand] === SyntaxKind.NumericLiteral) {
-          const value = -Number(astText(table, operand));
-          if (Number.isSafeInteger(value)) {
-            movImm(dest, value, ctx);
-            return true;
-          }
-          movFloatImm(dest, value, ctx);
-          return true;
-        }
-        if (evalExpression(dest, table, ctx, operand)) {
-          neg(dest, ctx);
-          return true;
-        }
-        return false;
-      }
-      const ue = expr as ts.PrefixUnaryExpression;
-      if (ue.operator === SyntaxKind.PlusPlusToken || ue.operator === SyntaxKind.MinusMinusToken) {
-        const increment = ue.operator === SyntaxKind.PlusPlusToken;
-        return ue.operand.kind === SyntaxKind.Identifier
-          ? updateNameByOne(readIntern(identifierText(ue.operand as ts.Identifier), ctx), increment, ctx)
-          : updateObjectPropertyByOne(ue.operand, increment, ctx);
-      }
-      if (ue.operator === SyntaxKind.MinusToken) {
-        const literal = ue.operand.kind === SyntaxKind.NumericLiteral
-          ? Number((ue.operand as ts.NumericLiteral).text) : undefined;
-        if (literal !== undefined && (!Number.isSafeInteger(literal) || Object.is(literal, 0))) {
-          movFloatImm(dest, literal, ctx);
-          floatNeg(dest, ctx);
-          return true;
-        }
-        if (isFloatExpression(ue.operand, ctx) && evalExpression(dest, ue.operand, ctx)) {
-          floatNeg(dest, ctx);
-          return true;
-        }
-        if (evalExpression(dest, ue.operand, ctx)) {
-          neg(dest, ctx);
-          return true;
-        }
-      }
-      return false;
-    }
-
-    case SyntaxKind.Identifier: {
-      const name = table ? astText(table, index) : identifierText(expr as ts.Identifier);
-      if (name === "undefined") {
-        movImm(dest, 0, ctx);
-        return true;
-      }
-      const nameId = readIntern(name, ctx);
-      const constant = readNumericConstant(nameId, ctx);
-      if (constant !== undefined) {
-        if (Number.isSafeInteger(constant)) movImm(dest, constant, ctx);
-        else movFloatImm(dest, constant, ctx);
-        return true;
-      }
-      const location = readNameLocation(nameId, ctx);
-      if (location) {
-        loadNameLocation(dest, location, ctx.functionFrame ?? undefined, ctx);
-        return true;
-      }
-      return false;
-    }
-
-    case SyntaxKind.PostfixUnaryExpression: {
-      if (!table) {
-        const unary = expr as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression;
-        if (unary.operator !== SyntaxKind.PlusPlusToken && unary.operator !== SyntaxKind.MinusMinusToken)
-          return false;
-        const increment = unary.operator === SyntaxKind.PlusPlusToken;
-        return unary.operand.kind === SyntaxKind.Identifier
-          ? updateNameByOne(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx)
-          : updateObjectPropertyByOne(unary.operand, increment, ctx);
-      }
-      const operand = table.firstChildren[index];
-      const operator = operatorText(table, index);
-      if (operator !== "++" && operator !== "--") return false;
-      const increment = operator === "++";
-      if (table.kinds[operand] === SyntaxKind.Identifier)
-        return updateNameByOne(readIntern(astText(table, operand), ctx), increment, ctx);
-      if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
-        return updateTableObjectPropertyByOne(table, operand, increment, ctx);
-      return false;
-    }
+    case SyntaxKind.PrefixUnaryExpression:
+    case SyntaxKind.PostfixUnaryExpression:
+      return lowerUnaryExpression(dest, expr, ctx, index, {
+        evaluate: evalExpression,
+        isFloat: isFloatExpression,
+        updateName: updateNameByOne,
+        updateProperty: updateObjectPropertyByOne,
+        updateTableProperty: updateTableObjectPropertyByOne,
+      });
 
     case SyntaxKind.BinaryExpression: {
       if (table) {
