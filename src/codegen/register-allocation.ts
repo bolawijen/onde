@@ -238,8 +238,5 @@ export function spillFrameOffset(slot: number, frameSize: number): number {
     throw new RangeError(`invalid spill slot: ${slot}`);
   if (!Number.isSafeInteger(frameSize) || frameSize < 0 || frameSize % 8 !== 0)
     throw new RangeError(`invalid spill frame size: ${frameSize}`);
-  const offset = -8 * (slot + 1);
-  if (-offset > frameSize)
-    throw new RangeError(`spill slot ${slot} exceeds frame size ${frameSize}`);
-  return offset;
+  return frameSlotOffset(slot, frameSize);
 }
