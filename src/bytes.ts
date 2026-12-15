@@ -126,7 +126,9 @@ export class Bytes {
 
   private assertReadable(offset: number, size: number): void {
     const end = offset + size;
-    if (!Number.isSafeInteger(offset) || offset < 0 ||
+    if (!Number.isSafeInteger(this.length) || this.length < 0 ||
+        !(this.buffer instanceof Uint8Array) || this.buffer.length < this.length ||
+        !Number.isSafeInteger(offset) || offset < 0 ||
         !Number.isSafeInteger(end) || end > this.length ||
         end > this.buffer.length)
       throw new RangeError("byte read exceeds logical buffer length");

@@ -81,6 +81,20 @@ test("Bytes growth rejects corrupted backing storage before mutation", () => {
   }
 });
 
+test("Bytes integer readers reject corrupted backing storage", () => {
+  const readers = [
+    (bytes: Bytes) => bytes.getUint8(0),
+    (bytes: Bytes) => bytes.getUint32(0),
+    (bytes: Bytes) => bytes.getUint64(0),
+  ];
+
+  for (const read of readers) {
+    const bytes = new Bytes(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8));
+    bytes.buffer = [1, 2, 3, 4, 5, 6, 7, 8] as unknown as Uint8Array;
+    expect(() => read(bytes)).toThrow(RangeError);
+  }
+});
+
 test("Bytes integer readers reject offsets outside the logical buffer", () => {
   const bytes = new Bytes(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8), 4);
 
