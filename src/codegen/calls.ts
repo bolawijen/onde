@@ -941,7 +941,7 @@ function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): numbe
   return undefined;
 }
 
-export function lowerCall(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
+export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const callee = callExpr.expression;
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
@@ -957,7 +957,7 @@ export function lowerCall(callExpr: ts.CallExpression, ctx: CompilerContext, exp
         if (typeofExpression(arg, ctx) !== "number")
           throw new TypeError("Math.max arguments must be numeric expressions");
       }
-      return maxExpressions(callExpr.arguments, ctx, expr, lowerCall);
+      return maxExpressions(callExpr.arguments, ctx, expr, callExpression);
     }
 
   }
