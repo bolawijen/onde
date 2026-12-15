@@ -8,6 +8,7 @@ import { binOpFromOperator } from "./eval-operators";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tableObjectAccess } from "./eval-property-access";
+import { objectValueLayout } from "./eval-object-layout";
 import { loadElem, popReg, pushReg, storeElem } from "./control-flow";
 import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
@@ -84,8 +85,11 @@ export function assignTableAssignment(
       ctx.objectPropObjectIds[access.slot] = layout;
       ctx.objectPropValueTypes[access.slot] = PROP_OBJECT;
     } else {
-      ctx.objectPropObjectIds[access.slot] = -1;
-      ctx.objectPropValueTypes[access.slot] = kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
+      const sourceLayout = kind === SyntaxKind.Identifier || kind === SyntaxKind.PropertyAccessExpression
+        ? objectValueLayout(table, right, ctx) : -1;
+      ctx.objectPropObjectIds[access.slot] = sourceLayout;
+      ctx.objectPropValueTypes[access.slot] = sourceLayout >= 0 ? PROP_OBJECT
+        : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
         : kind === SyntaxKind.StringLiteral ? PROP_STRING
         : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
     }
