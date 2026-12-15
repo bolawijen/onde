@@ -8,26 +8,30 @@ import { tableNameDestination, loadTableName, storeTableName } from "./eval-stor
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type CompoundAssignment = (dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext) => boolean;
 type IntegerAnalysis = (table: AstTable, index: number, ctx: CompilerContext) => boolean | undefined;
+type AssignmentCallbacks = {
+  evaluate: TableEvaluator;
+  applyCompound: CompoundAssignment;
+  setInteger: (ctx: CompilerContext, nameId: number, value: boolean | undefined) => void;
+  isInteger: IntegerAnalysis;
+};
 
 export function assignTableIdentifierValue(
   table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
-  evaluate: TableEvaluator, applyCompound: CompoundAssignment,
-  setInteger: (ctx: CompilerContext, nameId: number, value: boolean | undefined) => void,
-  isInteger: IntegerAnalysis,
+  callbacks: AssignmentCallbacks,
 ): boolean {
   const dest = tableNameDestination(table, left, ctx);
   if (dest === undefined) return false;
   if (operator === "=") {
-    if (!evaluate(dest, table, ctx, right)) return false;
+    if (!callbacks.evaluate(dest, table, ctx, right)) return false;
   } else {
     loadTableName(table, left, dest, ctx);
-    if (!applyCompound(dest, operator, table, right, ctx)) return false;
+    if (!callbacks.applyCompound(dest, operator, table, right, ctx)) return false;
   }
   storeTableName(table, left, dest, ctx);
   const nameId = readIntern(astText(table, left), ctx);
   ctx.floatVars[nameId] = 0;
   ctx.booleanVars[nameId] = table.kinds[right] === SyntaxKind.TrueKeyword ||
     table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
-  setInteger(ctx, nameId, operator === "=" ? isInteger(table, right, ctx) : undefined);
+  callbacks.setInteger(ctx, nameId, operator === "=" ? callbacks.isInteger(table, right, ctx) : undefined);
   return true;
 }
