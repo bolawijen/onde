@@ -161,37 +161,62 @@ export function readLocalNameSlot(id: number, ctx: CompilerContext): number | un
   return slot === -1 ? undefined : slot;
 }
 
-export function writeNameId(id: number, ctx: CompilerContext): number | undefined {
-  if (id < 0) return undefined;
-  if (ctx.localNames) {
-    const slot = writeLocalNameSlot(id, ctx)!;
-    if (slot >= NAME_VAR_COUNT) {
-      const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate local variable "${name}": six registers exhausted; locals=[${ctx.localNames.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
-    }
-    return nameVarRegister(slot);
+/** Allocate or look up a legacy register-backed local binding.
+ * The slot identity remains unbounded; this adapter exists only while the
+ * emitter is being migrated to frame-backed local storage.
+ */
+export function writeLocalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  const slot = writeLocalNameSlot(id, ctx);
+  if (slot === undefined) return undefined;
+  if (slot >= NAME_VAR_COUNT) {
+    const name = readInternText(id, ctx) ?? String(id);
+    throw new RangeError(`cannot allocate local variable "${name}": legacy register-backed locals exhausted; locals=[${ctx.localNames!.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
   }
+  return nameVarRegister(slot);
+}
 
-  let i = ctx.vars.indexOf(id);
-  if (i === -1) {
+/** Resolve a local through the temporary register-backed compatibility path. */
+export function readLocalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  const slot = readLocalNameSlot(id, ctx);
+  return slot !== undefined && slot < NAME_VAR_COUNT ? nameVarRegister(slot) : undefined;
+}
+
+/** Global bindings retain their own table and never consume local stack slots. */
+export function writeGlobalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  let index = ctx.vars.indexOf(id);
+  if (index === -1) {
     if (ctx.vars.length >= NAME_VAR_COUNT) {
       const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate global variable "${name}": six registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
+      throw new RangeError(`cannot allocate global variable "${name}": legacy global registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
     }
-    i = ctx.vars.length;
+    index = ctx.vars.length;
     ctx.vars.push(id);
     ctx.identifiers.push(id);
   }
-  return nameVarRegister(i);
+  return nameVarRegister(index);
 }
+
+export function readGlobalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  const index = ctx.vars.indexOf(id);
+  return index === -1 ? undefined : nameVarRegister(index);
+}
+
+/** Compatibility adapter for existing expression emitters. */
+export function writeNameId(id: number, ctx: CompilerContext): number | undefined {
+  return ctx.localNames
+    ? writeLocalNameRegister(id, ctx)
+    : writeGlobalNameRegister(id, ctx);
+}
+
 export function readNameId(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
-    const slot = readLocalNameSlot(id, ctx);
-    if (slot !== undefined) return nameVarRegister(slot);
+    const local = readLocalNameRegister(id, ctx);
+    if (local !== undefined) return local;
   }
-  const i = ctx.vars.indexOf(id);
-  return i !== -1 ? nameVarRegister(i) : undefined;
+  return readGlobalNameRegister(id, ctx);
 }
 
 
