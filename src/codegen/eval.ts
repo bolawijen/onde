@@ -43,7 +43,7 @@ import { lowerSafeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
 import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
-import { stringLiteralValue } from "./eval-strings";
+import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
