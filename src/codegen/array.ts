@@ -136,17 +136,16 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   buf = bufferSize(buf, ctx);
   // Validate the complete index shape before emitting either the index or RHS.
   if (!canLowerBufferIndex(indexExpr, ctx)) return false;
-  if (numericLiteral(indexExpr) !== undefined && numericLiteral(valueExpr) !== undefined) {
-    indexExpr = numericLiteral(indexExpr);
-    valueExpr = numericLiteral(valueExpr);
-    storeElemImm(name, indexExpr * buf, valueExpr, buf, ctx);
-    return true;
-  }
-  valueExpr = bufferStoreValueRegister(valueExpr, ctx, expr);
-  if (valueExpr === undefined) return false;
   if (numericLiteral(indexExpr) !== undefined) {
-    indexExpr = numericLiteral(indexExpr);
-    storeElem(name, indexExpr * buf, valueExpr, buf, ctx);
+    const slot = numericLiteral(indexExpr) as number;
+    const literalValue = numericLiteral(valueExpr);
+    if (literalValue !== undefined) {
+      storeElemImm(name, slot * buf, literalValue, buf, ctx);
+      return true;
+    }
+    const valueReg = bufferStoreValueRegister(valueExpr, ctx, expr);
+    if (valueReg === undefined) return false;
+    storeElem(name, slot * buf, valueReg, buf, ctx);
     return true;
   }
   // Preserve JavaScript's index-before-value evaluation order and keep the
