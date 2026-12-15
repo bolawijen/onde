@@ -45,6 +45,7 @@ import { isIntegerExpression } from "./eval-integers";
 import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
 import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { objectReturnLayout } from "./eval-object-layout";
+import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -976,33 +977,7 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
 
 
 
-function updateObjectPropertyByOne(expression: ts.Expression, increment: boolean, ctx: CompilerContext): boolean {
-  const access = objectAccess(expression, ctx);
-  if (!access) return false;
-  loadElem(R_R10, access.base, access.offset, 8, false, ctx);
-  if (increment) addImm(R_R10, 1, ctx);
-  else subImm(R_R10, 1, ctx);
-  storeElem(access.base, access.offset, R_R10, 8, ctx);
-  return true;
-}
 
-function updateTableObjectPropertyByOne(table: AstTable, index: number, increment: boolean, ctx: CompilerContext): boolean {
-  const receiver = table.firstChildren[index];
-  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
-  const rootId = readIntern(astText(table, receiver), ctx);
-  const layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
-  const base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
-  if (layout < 0 || base === undefined) return false;
-  const slot = objectPropertySlot(layout, astText(table, property), ctx);
-  if (slot < 0) return false;
-  const offset = (slot - ctx.objectPropStarts[layout]) * 8;
-  loadElem(R_RAX, base, offset, 8, false, ctx);
-  if (increment) addImm(R_RAX, 1, ctx);
-  else subImm(R_RAX, 1, ctx);
-  storeElem(base, offset, R_RAX, 8, ctx);
-  return true;
-}
 
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
 export function step(expr: any, ctx: CompilerContext, index = -1): void {
