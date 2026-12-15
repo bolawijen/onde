@@ -95,6 +95,18 @@ test("Array.isArray rejects stale array storage metadata", () => {
   expect(() => isArray(args, ctx)).toThrow("invalid array storage");
 });
 
+test("Array.isArray rejects array storage after its length metadata is cleared", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.arrayVars[3] = 1;
+  ctx.bufferSizes[3] = 8;
+  ctx.bufferLengths[3] = 2;
+  writeArg(args, 0, ARG_ARRAY, 3, ctx);
+  ctx.bufferLengths[3] = undefined;
+  expect(() => isArray(args, ctx)).toThrow("invalid array storage");
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("Array.isArray rejects an invalid argument-list id", () => {
   const ctx = createContext();
   expect(() => isArray(99, ctx)).toThrow("received an invalid argument list");
