@@ -2,6 +2,13 @@ name: Onde Arena
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/native-compiler]
+    paths:
+      - 'src/codegen/calls.ts'
+      - 'src/codegen/elf.ts'
+      - 'arena/**'
+      - 'tests/codegen/**'
 
 permissions:
   contents: read
