@@ -48,9 +48,13 @@ function throwMessage(table: AstTable, index: number): string | undefined {
   let value = table.firstChildren[index];
   if (value === -1) return undefined;
   if (table.kinds[value] === SyntaxKind.NewExpression) {
-    const call = table.firstChildren[value];
-    if (call === -1 || table.kinds[call] !== SyntaxKind.CallExpression) return undefined;
-    const callee = table.firstChildren[call];
+    // The handwritten parser stores a CallExpression beneath NewExpression,
+    // while the TypeScript adapter exposes the constructor and arguments as
+    // direct children. Accept both normalized layouts.
+    let callee = table.firstChildren[value];
+    if (callee === -1) return undefined;
+    if (table.kinds[callee] === SyntaxKind.CallExpression)
+      callee = table.firstChildren[callee];
     if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
     const name = readUtf8(table.source, table.starts[callee], nodeLength(table, callee));
     if (name !== "Error" && name !== "TypeError" && name !== "RangeError") return undefined;
