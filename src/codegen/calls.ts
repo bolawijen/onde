@@ -57,6 +57,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return "string";
   if (kind === SyntaxKind.NumericLiteral) return "number";
+  if (kind === SyntaxKind.BigIntLiteral) return "bigint";
+  if (kind === SyntaxKind.RegularExpressionLiteral) return "object";
   if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
   if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
       kind === SyntaxKind.ObjectLiteralExpression) return "object";
@@ -818,6 +820,8 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return "string";
   if (kind === SyntaxKind.NumericLiteral) return "number";
+  if (kind === SyntaxKind.BigIntLiteral) return "bigint";
+  if (kind === SyntaxKind.RegularExpressionLiteral) return "object";
   if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
   if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
       kind === SyntaxKind.ObjectLiteralExpression) return "object";
