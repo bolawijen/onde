@@ -50,6 +50,7 @@ import { tablePropertyAccess, expressionPropertyAccess } from "./eval-property-a
 import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
 import { compareArgvString } from "./eval-argv";
+import { arrayElementTotal } from "./eval-array";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -413,17 +414,6 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 }
 
 // Emit register allocation / initialization for a variable declaration list.
-function arrayElementTotal(list: AstTable, node: number): number {
-  const first = list.firstChildren[node];
-  return first === -1 ? 0 : arrayElementTail(list, first);
-}
-
-function arrayElementTail(list: AstTable, element: number): number {
-  let count = 0;
-  for (let current = element; current !== -1; current = list.nextSiblings[current]) count++;
-  return count;
-}
-
 function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
     let nameNode = list.firstChildren[list.firstChildren[index]];
     nameNode = list.nextSiblings[nameNode];
