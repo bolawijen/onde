@@ -358,6 +358,7 @@ function writeCallIdentifierArg(list: number, index: number, arg: any, ctx: Comp
       identifierText(arg) === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
     return;
   }
+  let reg: number | undefined;
   const byteBuffer = getBuffer(identifierText(arg), ctx);
   if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
     writeArg(list, index, ARG_BYTE_BUFFER, byteBuffer, ctx);
@@ -365,7 +366,7 @@ function writeCallIdentifierArg(list: number, index: number, arg: any, ctx: Comp
   }
   if (readIntern(identifierText(arg), ctx) !== -1 &&
       ctx.runtimeStringVars[readIntern(identifierText(arg), ctx)]) {
-    const reg = readNameArg(identifierText(arg), ctx);
+    reg = readNameArg(identifierText(arg), ctx);
     if (reg !== undefined) writeArg(list, index, ARG_CSTRING_REGISTER, reg, ctx);
     return;
   }
@@ -375,7 +376,7 @@ function writeCallIdentifierArg(list: number, index: number, arg: any, ctx: Comp
       (readU32(ctx.stringVals, readIntern(identifierText(arg), ctx)) as number) - 1, ctx);
     return;
   }
-  const reg = readNameArg(identifierText(arg), ctx);
+  reg = readNameArg(identifierText(arg), ctx);
   if (reg !== undefined) writeArg(list, index,
     ctx.floatVars[readIntern(identifierText(arg), ctx)] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
 }
