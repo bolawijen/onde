@@ -71,7 +71,7 @@ Pekerjaan:
 7. Pisahkan jumlah parameter fungsi dari jumlah register argumen ABI.
 8. Hapus batas enam local dari jalur produksi.
 
-**Catatan implementasi saat ini:** API global/local dan NameLocation sudah dipisahkan, tetapi global masih dipetakan ke enam register lama. CI self-host terbaru melewati kegagalan import tipe frame, lalu berhenti ketika global ketujuh (fd) dialokasikan. Karena itu global data storage perlu diselesaikan sebelum mengaktifkan frame local; pemisahan tabel global/local belum menghilangkan batas enam.
+**Catatan implementasi saat ini:** API global/local dan NameLocation sudah dipisahkan, tetapi global masih dipetakan ke enam register lama. CI self-host terbaru melewati kegagalan import tipe frame, lalu berhenti ketika global ketujuh (fd) dialokasikan. Karena itu global data storage perlu diselesaikan sebelum mengaktifkan frame local; pemisahan tabel global/local belum menghilangkan batas enam. ELF writer kini memetakan code sebagai RX dan data sebagai RW/NX pada PT_LOAD terpisah; alamat literal/relokasi diarahkan ke awal segmen data yang page-aligned. Slot global belum dialokasikan atau dimigrasikan ke segmen tersebut.
 
 **Exit criteria**
 - 7, 16, 100, dan lebih banyak local dapat dikompilasi dan dijalankan.
