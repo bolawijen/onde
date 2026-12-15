@@ -52,7 +52,7 @@ import { arrayElementTotal } from "./eval-array";
 import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { unaryExpression } from "./eval-unary";
-import { lowerConditionalExpression } from "./eval-conditional";
+import { conditionalExpression } from "./eval-conditional";
 import { lowerTypeofExpression } from "./eval-typeof";
 import { stringLiteral } from "./eval-literals";
 import { numericLiteral } from "./eval-literals";
@@ -182,7 +182,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.ConditionalExpression:
-      return lowerConditionalExpression(dest, expr, ctx, index, {
+      return conditionalExpression(dest, expr, ctx, index, {
         evaluate: evalExpression,
         resolveCondition: resolveConditionAst,
       });
