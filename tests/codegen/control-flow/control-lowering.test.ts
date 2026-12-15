@@ -1,0 +1,42 @@
+import { test, expect } from "bun:test";
+import { compile } from "../../harness";
+import * as ts from "../../../lib/typescript.js";
+import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { createContext } from "../../../src/codegen/context";
+import { generateModules } from "../../../src/codegen";
+
+function expectLowered(source: string) {
+  const ctx = compile(source);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+}
+
+test("arithmetic expressions lower", () => {
+  expectLowered("let a = 6; let b = 7; let c = a * b + 3;");
+});
+
+test("if branches lower", () => {
+  expectLowered("let value = 7; if (value > 3) value = 9; else value = 1;");
+});
+
+test("logical short-circuit conditions lower", () => {
+  expectLowered("let a = 1; let b = 2; if (a == 1 && b == 2) a = 3;");
+  expectLowered("let a = 0; if (a || true) a = 1;");
+});
+
+test("conditional expressions lower", () => {
+  expectLowered("const check = 1; const value = check === 1 ? 23 : 42;");
+});
+
+test("for loops lower", () => {
+  expectLowered("for (let i = 0; i < 3; i++) { let value = i; }");
+});
+
+test("switch clauses lower", () => {
+  const source = "let result = 0; switch (2) { case 1: result = 10; break; case 2: result = 20; default: result += 1; }";
+  const file = ts.createSourceFile("switch.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const ctx = createContext();
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});

@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   test:
-    name: Bun tests
+    name: Test suites
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,11 +25,20 @@ jobs:
       - name: Build compiler namespace for syntax tests
         run: bun build ./src/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js
 
-      - name: Run tests
-        run: bun test --preload ./tests/preload.ts tests/compile tests/parser
+      - name: Run unit tests
+        run: bun test --preload ./tests/preload.ts tests/unit
+
+      - name: Run parser tests
+        run: bun test --preload ./tests/preload.ts tests/parser
+
+      - name: Run compile tests
+        run: bun test --preload ./tests/preload.ts tests/compile
+
+      - name: Run codegen tests
+        run: bun test --preload ./tests/preload.ts tests/codegen
 
       - name: Make bootstrap executable
         run: chmod +x ./bin/onde
 
-      - name: Verify native self-host bootstrap
+      - name: Verify self-host bootstrap
         run: bun run selfhost

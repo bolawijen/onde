@@ -7,6 +7,8 @@
  * this result, the legacy direct-register path remains unchanged.
  */
 
+import { frameSlotOffset, FUNCTION_SAVED_REGISTER_SLOTS } from "./frame-layout";
+
 export type VirtualRegister = number;
 
 export type RegisterInstruction = {
@@ -199,10 +201,27 @@ export function allocateLinearScan(
     if (free !== undefined) {
       registers.set(current.value, free);
       active.push(current);
+      continue;
+    }
+
+    // Keep the shorter-lived value in a register when it ends before the
+    // active interval with the farthest end. The evicted value is assigned a
+    // single spill home for its entire interval, so this needs no split-range
+    // transitions: every use still has one stable location.
+    let farthestIndex = -1;
+    for (let i = 0; i < active.length; i++) {
+      if (farthestIndex === -1 || active[i].end > active[farthestIndex].end)
+        farthestIndex = i;
+    }
+    const farthest = farthestIndex < 0 ? undefined : active[farthestIndex];
+    if (farthest && farthest.end > current.end) {
+      const register = registers.get(farthest.value)!;
+      registers.delete(farthest.value);
+      spill(farthest);
+      active.splice(farthestIndex, 1);
+      registers.set(current.value, register);
+      active.push(current);
     } else {
-      // Do not evict an already-assigned interval until allocation supports
-      // split ranges and insertion of the corresponding store/reload pair.
-      // Spilling the complete current interval keeps every use in one home.
       spill(current);
     }
   }
@@ -216,13 +235,12 @@ export function allocateLinearScan(
 }
 
 /** Validate a stack-frame spill slot before encoding its rbp-relative address. */
-export function spillFrameOffset(slot: number, frameSize: number): number {
+export function spillFrameOffset(slot: number, frameSize: number, localSlots = 0): number {
   if (!Number.isSafeInteger(slot) || slot < 0)
     throw new RangeError(`invalid spill slot: ${slot}`);
-  if (!Number.isSafeInteger(frameSize) || frameSize < 0 || frameSize % 8 !== 0)
+  if (!Number.isSafeInteger(localSlots) || localSlots < 0)
+    throw new RangeError(`invalid local slot count: ${localSlots}`);
+  if (!Number.isSafeInteger(frameSize) || frameSize < 0 || frameSize % 16 !== 0)
     throw new RangeError(`invalid spill frame size: ${frameSize}`);
-  const offset = -8 * (slot + 1);
-  if (-offset > frameSize)
-    throw new RangeError(`spill slot ${slot} exceeds frame size ${frameSize}`);
-  return offset;
+  return frameSlotOffset(FUNCTION_SAVED_REGISTER_SLOTS + localSlots + slot, frameSize);
 }

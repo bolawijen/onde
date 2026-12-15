@@ -24,38 +24,34 @@ export function concat(args: number, ctx: CompilerContext): number {
   return 0;
 }
 
-export function stringChar(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
+function stringCharConstant(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
   const chars = [...value];
   const index = numericLiteral(indexExpr);
-  if (index !== undefined) {
-    if (index < 0 || index >= chars.length) return false;
-    movImm(dest, chars[index].codePointAt(0)!, ctx);
-    return true;
-  }
-  if (indexExpr.kind !== SyntaxKind.Identifier) return false;
+  if (index === undefined || index < 0 || index >= chars.length) return false;
+  movImm(dest, chars[index].codePointAt(0)!, ctx);
+  return true;
+}
+
+function stringCharIndexed(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
+  if (indexExpr.kind !== SyntaxKind.Identifier || dest === R10 || dest === R11) return false;
   const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined || dest === R10 || dest === R11) return false;
+  if (ireg === undefined) return false;
   stringAddr(R11, value, ctx);
   movReg(R10, ireg, ctx);
   loadByteIndexed(dest, R11, R10, ctx);
   return true;
 }
 
+export function stringChar(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
+  return numericLiteral(indexExpr) !== undefined
+    ? stringCharConstant(dest, value, indexExpr, ctx)
+    : stringCharIndexed(dest, value, indexExpr, ctx);
+}
+
 export function char(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
-  const chars = [...value];
-  const index = numericLiteral(indexExpr);
-  if (index !== undefined) {
-    if (index < 0 || index >= chars.length) return false;
-    movImm(dest, chars[index].codePointAt(0)!, ctx);
-    return true;
-  }
-  if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined || dest === R10 || dest === R11) return false;
-  stringAddr(R11, value, ctx);
-  movReg(R10, ireg, ctx);
-  loadByteIndexed(dest, R11, R10, ctx);
-  return true;
+  return numericLiteral(indexExpr) !== undefined
+    ? stringCharConstant(dest, value, indexExpr, ctx)
+    : stringCharIndexed(dest, value, indexExpr, ctx);
 }
 
 // Fold endsWith when both strings are available during compilation. This
@@ -85,91 +81,165 @@ export function stringIncludes(dest: number, valueExpr: ts.Expression, needleExp
 // index advances by one byte; the needle comparisons are emitted inline.
 export function cStringIncludes(dest: number, base: number, needle: string, ctx: CompilerContext): boolean {
   if (needle.includes("\0")) return false;
-  const id = writeIntern(needle, ctx);
-  const needleLength = ctx.internLengths[id];
-  const needleStart = ctx.internStarts[id];
-  if (needleLength === undefined || needleStart === undefined || needleLength > 0x7fffffff) return false;
-  if (needleLength === 0) {
+  if (ctx.internLengths[writeIntern(needle, ctx)] === undefined) return false;
+  if (ctx.internLengths[writeIntern(needle, ctx)] > 0x7fffffff) return false;
+  return cStringIncludesInterned(dest, base, writeIntern(needle, ctx), ctx);
+}
+
+function cStringIncludesInterned(dest: number, base: number, id: number, ctx: CompilerContext): boolean {
+  if (ctx.internStarts[id] === undefined) return false;
+  if (ctx.internLengths[id] === 0) {
     movImm(dest, 1, ctx);
     return true;
   }
+  return cStringIncludesScan(dest, base, ctx.internLengths[id], ctx.internStarts[id], ctx);
+}
 
+type CStringSearchState = {
+  missing: number;
+  scan: number;
+  endOfString: number;
+  mismatches: number[];
+  found: number;
+  nextCandidate: number;
+  noMatch: number;
+};
+
+function beginCStringSearch(base: number, ctx: CompilerContext): CStringSearchState {
   cmp({ reg: base }, { imm: 0 }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   movImm(R10, 0, ctx);
-  const scan = ctx.instructs.length;
-  loadByteIndexed(R11, base, R10, ctx);
-  cmp({ reg: R11 }, { imm: 0 }, ctx);
-  const endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movReg(R11, R10, ctx);
-  const mismatches: number[] = [];
-  for (let i = 0; i < needleLength; i++) {
-    cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(needleStart + i), ctx);
-    mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+  return {
+    missing,
+    scan: ctx.instructs.length,
+    endOfString: -1,
+    mismatches: [],
+    found: -1,
+    nextCandidate: -1,
+    noMatch: -1,
+  };
+}
+
+function emitCStringNeedleChecks(
+  base: number, length: number, start: number, state: CStringSearchState, ctx: CompilerContext,
+): void {
+  for (let i = 0; i < length; i++) {
+    cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(start + i), ctx);
+    state.mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     addImm(R11, 1, ctx);
   }
-  movImm(dest, 1, ctx);
-  const found = jmp(ctx);
+}
 
-  const nextCandidate = ctx.instructs.length;
-  for (const mismatch of mismatches) patchJump(mismatch, nextCandidate, ctx);
+function patchCStringMismatches(mismatches: number[], target: number, ctx: CompilerContext): void {
+  for (let i = 0; i < mismatches.length; i++) patchJump(mismatches[i], target, ctx);
+}
+
+function finishCStringSearch(dest: number, state: CStringSearchState, ctx: CompilerContext): void {
+  state.nextCandidate = ctx.instructs.length;
+  patchCStringMismatches(state.mismatches, state.nextCandidate, ctx);
   addImm(R10, 1, ctx);
-  const scanBack = jmp(ctx);
-  patchJump(scanBack, scan, ctx);
-
-  const noMatch = ctx.instructs.length;
-  patchJump(missing, noMatch, ctx);
-  patchJump(endOfString, noMatch, ctx);
+  patchJump(jmp(ctx), state.scan, ctx);
+  state.noMatch = ctx.instructs.length;
+  patchJump(state.missing, state.noMatch, ctx);
+  patchJump(state.endOfString, state.noMatch, ctx);
   movImm(dest, 0, ctx);
-  patchJump(found, ctx.instructs.length, ctx);
+  patchJump(state.found, ctx.instructs.length, ctx);
+}
+
+function cStringIncludesScan(dest: number, base: number, length: number, start: number, ctx: CompilerContext): boolean {
+  const state = beginCStringSearch(base, ctx);
+  loadByteIndexed(R11, base, R10, ctx);
+  cmp({ reg: R11 }, { imm: 0 }, ctx);
+  state.endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  movReg(R11, R10, ctx);
+  emitCStringNeedleChecks(base, length, start, state, ctx);
+  movImm(dest, 1, ctx);
+  state.found = jmp(ctx);
+  finishCStringSearch(dest, state, ctx);
   return true;
+}
+
+type CStringSuffixState = {
+  length: number;
+  start: number;
+  missing: number;
+  scan: number;
+  scanDone: number;
+  tooShort: number;
+  mismatches: number[];
+  done: number;
+  noMatch: number;
+};
+
+function internCStringSuffix(suffix: string, ctx: CompilerContext): CStringSuffixState | undefined {
+  if (suffix.includes("\0")) return undefined;
+  const id = writeIntern(suffix, ctx);
+  const length = ctx.internLengths[id];
+  const start = ctx.internStarts[id];
+  if (length === undefined || start === undefined || length > 0x7fffffff) return undefined;
+  return {
+    length, start, missing: -1, scan: -1, scanDone: -1,
+    tooShort: -1, mismatches: [], done: -1, noMatch: -1,
+  };
+}
+
+function beginCStringSuffixScan(base: number, state: CStringSuffixState, ctx: CompilerContext): void {
+  cmp({ reg: base }, { imm: 0 }, ctx);
+  state.missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  movImm(R10, 0, ctx);
+  state.scan = ctx.instructs.length;
+}
+
+function emitCStringSuffixChecks(base: number, state: CStringSuffixState, ctx: CompilerContext): void {
+  for (let i = 0; i < state.length; i++) {
+    loadByteIndexed(R11, base, R10, ctx);
+    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(state.start + i) }, ctx);
+    state.mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    addImm(R10, 1, ctx);
+  }
+}
+
+function patchCStringSuffixMismatches(state: CStringSuffixState, ctx: CompilerContext): void {
+  for (let i = 0; i < state.mismatches.length; i++)
+    patchJump(state.mismatches[i], state.noMatch, ctx);
+}
+
+function finishCStringSuffix(dest: number, state: CStringSuffixState, ctx: CompilerContext): void {
+  state.noMatch = ctx.instructs.length;
+  patchJump(state.missing, state.noMatch, ctx);
+  patchJump(state.tooShort, state.noMatch, ctx);
+  patchCStringSuffixMismatches(state, ctx);
+  movImm(dest, 0, ctx);
+  patchJump(state.done, ctx.instructs.length, ctx);
 }
 
 // Compare a runtime UTF-8 C string with a compile-time suffix. The receiver
 // stays in its existing register; r10 tracks the byte index and r11 holds each
 // loaded byte. No temporary string or heap allocation is needed.
 export function cStringEndsWith(dest: number, base: number, suffix: string, ctx: CompilerContext): boolean {
-  if (suffix.includes("\0")) return false;
-  const id = writeIntern(suffix, ctx);
-  const suffixLength = ctx.internLengths[id];
-  const suffixStart = ctx.internStarts[id];
-  if (suffixLength === undefined || suffixStart === undefined || suffixLength > 0x7fffffff) return false;
-  if (suffixLength === 0) {
+  const state = internCStringSuffix(suffix, ctx);
+  if (state === undefined) return false;
+  if (state.length === 0) {
     movImm(dest, 1, ctx);
     return true;
   }
 
-  cmp({ reg: base }, { imm: 0 }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movImm(R10, 0, ctx);
-  const scan = ctx.instructs.length;
+  beginCStringSuffixScan(base, state, ctx);
   loadByteIndexed(R11, base, R10, ctx);
   cmp({ reg: R11 }, { imm: 0 }, ctx);
-  const scanDone = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  state.scanDone = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   addImm(R10, 1, ctx);
-  const scanBack = jmp(ctx);
-  patchJump(scanBack, scan, ctx);
-  patchJump(scanDone, ctx.instructs.length, ctx);
+  patchJump(jmp(ctx), state.scan, ctx);
+  patchJump(state.scanDone, ctx.instructs.length, ctx);
 
-  cmp({ reg: R10 }, { imm: suffixLength }, ctx);
-  const tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
-  addImm(R10, -suffixLength, ctx);
-  const mismatches: number[] = [];
-  for (let i = 0; i < suffixLength; i++) {
-    loadByteIndexed(R11, base, R10, ctx);
-    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(suffixStart + i) }, ctx);
-    mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
-    addImm(R10, 1, ctx);
-  }
+  cmp({ reg: R10 }, { imm: state.length }, ctx);
+  state.tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  addImm(R10, -state.length, ctx);
+  emitCStringSuffixChecks(base, state, ctx);
 
   movImm(dest, 1, ctx);
-  const done = jmp(ctx);
-  const noMatch = ctx.instructs.length;
-  patchJump(missing, noMatch, ctx);
-  patchJump(tooShort, noMatch, ctx);
-  for (const mismatch of mismatches) patchJump(mismatch, noMatch, ctx);
-  movImm(dest, 0, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
+  state.done = jmp(ctx);
+  finishCStringSuffix(dest, state, ctx);
   return true;
 }
 

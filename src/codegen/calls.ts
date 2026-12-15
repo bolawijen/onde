@@ -75,83 +75,134 @@ export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContex
   return undefined;
 }
 
+function writeNativeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const type = nativeTypeof(table, table.firstChildren[index], ctx);
+  if (type === undefined) return false;
+  writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
+  return true;
+}
+
+function writeNativeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+  const value = Number(text);
+  if (!Number.isFinite(value)) return false;
+  writeArg(list, argIndex, ARG_NUMBER, value, ctx);
+  return true;
+}
+
+function writeNativeIdentifierConstant(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+  const constant = readNumericConstant(id, ctx);
+  if (constant === undefined) return false;
+  writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
+  return true;
+}
+
+function writeNativeIdentifierBuffer(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+  const byteBuffer = getBuffer(text, ctx);
+  if (byteBuffer === -1 || bufferSize(byteBuffer, ctx) !== 1) return false;
+  writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
+  return true;
+}
+
+function writeNativeIdentifierRuntimeString(
+  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
+): boolean {
+  if (id === -1 || !ctx.runtimeStringVars[id]) return false;
+  const reg = readNameArg(text, ctx);
+  if (reg === undefined) return false;
+  writeArg(list, argIndex, ARG_CSTRING_REGISTER, reg, ctx);
+  return true;
+}
+
+function writeNativeIdentifierString(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+  const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
+  if (stored === undefined || stored === 0) return false;
+  writeArg(list, argIndex, ARG_STRING, stored - 1, ctx);
+  return true;
+}
+
+function writeNativeIdentifierRegister(
+  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
+): boolean {
+  const reg = readNameArg(text, ctx);
+  if (reg === undefined) return false;
+  writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+  return true;
+}
+
+function writeNativeIdentifierArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+  const id = readIntern(text, ctx);
+  if (writeNativeIdentifierConstant(list, argIndex, id, ctx)) return true;
+  if (writeNativeIdentifierBuffer(list, argIndex, text, ctx)) return true;
+  if (writeNativeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
+  if (writeNativeIdentifierString(list, argIndex, id, ctx)) return true;
+  return writeNativeIdentifierRegister(list, argIndex, text, id, ctx);
+}
+
+function siblingCount(table: AstTable, node: number): number {
+  return node === -1 ? 0 : 1 + siblingCount(table, table.nextSiblings[node]);
+}
+
+function nativeArgvIndex(table: AstTable, index: number): number | undefined {
+  const base = table.firstChildren[index];
+  if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
+      astText(table, table.firstChildren[base]) !== "Bun" ||
+      astText(table, table.nextSiblings[table.firstChildren[base]]) !== "argv" ||
+      table.kinds[table.nextSiblings[base]] !== SyntaxKind.NumericLiteral) return undefined;
+  const argvIndex = Number(astText(table, table.nextSiblings[base]));
+  return Number.isSafeInteger(argvIndex) && argvIndex >= 2 ? argvIndex : undefined;
+}
+
+function countNativeArrayElements(table: AstTable, index: number): number {
+  let count = 0;
+  for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
+  return count;
+}
+
+function writeNativeArrayElements(childList: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  let i = 0;
+  for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
+    if (!writeNativeArg(childList, i, table, el, ctx)) return false;
+    i++;
+  }
+  return true;
+}
+
+function writeNativeArrayArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const childList = writeArgList(countNativeArrayElements(table, index), ctx);
+  if (!writeNativeArrayElements(childList, table, index, ctx)) return false;
+  writeArg(list, argIndex, ARG_LIST, childList, ctx);
+  return true;
+}
+
+function writeNativeArgv(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const argvIndex = nativeArgvIndex(table, index);
+  if (argvIndex === undefined) return false;
+  writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
+  return true;
+}
+
 function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const kind = table.kinds[index];
-  const text = astText(table, index);
-  if (kind === SyntaxKind.TypeOfExpression) {
-    const type = nativeTypeof(table, table.firstChildren[index], ctx);
-    if (type === undefined) return false;
-    writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
+  if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeNativeTypeofArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.StringLiteral) {
+    writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
   }
-  if (kind === SyntaxKind.StringLiteral) {
-    writeArg(list, argIndex, ARG_STRING, writeIntern(text.slice(1, -1), ctx), ctx);
-    return true;
-  }
-  if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number(text);
-    if (!Number.isFinite(value)) return false;
-    writeArg(list, argIndex, ARG_NUMBER, value, ctx);
-    return true;
-  }
-  if (kind === SyntaxKind.Identifier) {
-    if (text === "NaN" || text === "Infinity") {
-      writeArg(list, argIndex, ARG_NUMBER, text === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
-      return true;
-    }
-    const id = readIntern(text, ctx);
-    const constant = readNumericConstant(id, ctx);
-    if (constant !== undefined) {
-      writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
-      return true;
-    }
-    const byteBuffer = getBuffer(text, ctx);
-    if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
-      writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
-      return true;
-    }
-    if (id !== -1 && ctx.runtimeStringVars[id]) {
-      const reg = readNameArg(text, ctx);
-      if (reg === undefined) return false;
-      writeArg(list, argIndex, ARG_CSTRING_REGISTER, reg, ctx);
-      return true;
-    }
-    const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
-    if (stored !== undefined && stored !== 0) {
-      writeArg(list, argIndex, ARG_STRING, stored - 1, ctx);
-      return true;
-    }
-    const reg = readNameArg(text, ctx);
-    if (reg === undefined) return false;
-    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
-    return true;
-  }
-  if (kind === SyntaxKind.ElementAccessExpression) {
-    const base = table.firstChildren[index];
-    const arg = table.nextSiblings[base];
-    const object = table.firstChildren[base];
-    const property = table.nextSiblings[object];
-    if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
-        astText(table, object) !== "Bun" || astText(table, property) !== "argv" ||
-        table.kinds[arg] !== SyntaxKind.NumericLiteral) return false;
-    const argvIndex = Number(astText(table, arg));
-    if (!Number.isSafeInteger(argvIndex) || argvIndex < 2) return false;
-    writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
-    return true;
-  }
-  if (kind === SyntaxKind.ArrayLiteralExpression) {
-    let count = 0;
-    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
-    const childList = writeArgList(count, ctx);
-    let i = 0;
-    for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
-      if (!writeNativeArg(childList, i, table, el, ctx)) return false;
-      i++;
-    }
-    writeArg(list, argIndex, ARG_LIST, childList, ctx);
-    return true;
-  }
+  if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNativeNumberArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.Identifier) return writeNativeIdentifierArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeNativeArgv(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
   return false;
+}
+function buildNativeCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
+  const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
+  let argIndex = 0;
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
+    if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
+      throw new Error(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
+    }
+    argIndex++;
+  }
+  return args;
 }
 
 // Lower a native AST call through the same registered plugin emitters as the
@@ -189,20 +240,8 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
     return false;
   }
 
-  let count = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
-  const args = writeArgList(count, ctx);
-  let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
-      ctx.warnings.push(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
-      return false;
-    }
-    argIndex++;
-  }
-
   try {
-    const result = member(args, ctx);
+    const result = member(buildNativeCallArguments(table, callee, ctx), ctx);
     if (typeof result === "number" && result !== dest) movReg(dest, result, ctx);
     return typeof result === "number" || statement;
   } catch (error) {
@@ -216,9 +255,39 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   }
 }
 
+function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
+  const namespaceId = readIntern(astText(table, receiver), ctx);
+  const memberId = readIntern(astText(table, property), ctx);
+  return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
+}
+
+function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
+  const callee = table.firstChildren[index];
+  if (callee === -1) return -1;
+  if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndex(astText(table, callee), ctx);
+  if (table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return -1;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return -1;
+  return resolveNamespaceFunction(table, receiver, property, ctx);
+}
+
 // Lower calls to functions declared in the current native AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.
+function emitUserCallArguments(
+  table: AstTable,
+  arg: number,
+  ctx: CompilerContext,
+  expr: (dest: number, table: AstTable, index: number) => boolean,
+  argIndex: number,
+): boolean {
+  return arg === -1 || (
+    expr(argRegister(argIndex), table, arg) &&
+    emitUserCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1)
+  );
+}
+
 export function nativeUserCall(
   dest: number,
   table: AstTable,
@@ -226,38 +295,42 @@ export function nativeUserCall(
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, index: number) => boolean,
 ): boolean {
-  const callee = table.firstChildren[index];
-  if (callee === -1) return false;
-  let fi = -1;
-  if (table.kinds[callee] === SyntaxKind.Identifier) {
-    fi = funcIndex(astText(table, callee), ctx);
-  } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[callee];
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
-    const namespaceId = readIntern(astText(table, receiver), ctx);
-    const memberId = readIntern(astText(table, property), ctx);
-    fi = namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
-  } else return false;
-  if (fi === -1) return false;
-
-  let count = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
-  if (count > ARG_REG_COUNT) {
+  if (resolveUserFunction(table, index, ctx) === -1) return false;
+  if (siblingCount(table, table.nextSiblings[table.firstChildren[index]]) > ARG_REG_COUNT) {
     ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
-  let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!expr(argRegister(argIndex), table, arg)) {
-      ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
-      return false;
-    }
-    argIndex++;
+  if (!emitUserCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
+    ctx.warnings.push(`native function argument at byte ${table.starts[index]} cannot be lowered`);
+    return false;
   }
-  recordCall(call(ctx), fi, ctx);
+  recordCall(call(ctx), resolveUserFunction(table, index, ctx), ctx);
   if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
   return true;
+}
+
+function writeExprArgv(list: number, index: number, arg: any, ctx: CompilerContext): void {
+  const argvIndex = bunArgIndex(arg);
+  if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
+  else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
+}
+
+function writeExprArrayItems(
+  childList: number,
+  elements: any,
+  ctx: CompilerContext,
+  expr: Exprter,
+  index: number,
+): void {
+  if (index >= elements.length) return;
+  writeExprArg(childList, index, elements[index], ctx, expr);
+  writeExprArrayItems(childList, elements, ctx, expr, index + 1);
+}
+
+function writeExprArrayList(elements: any, ctx: CompilerContext, expr: Exprter): number {
+  const childList = writeArgList(elements.length, ctx);
+  writeExprArrayItems(childList, elements, ctx, expr, 0);
+  return childList;
 }
 
 function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
@@ -275,16 +348,11 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
     return;
   }
   if (kind === SyntaxKind.ElementAccessExpression) {
-    const argvIndex = bunArgIndex(arg);
-    if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
-    else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
+    writeExprArgv(list, index, arg, ctx);
     return;
   }
   if (kind === SyntaxKind.ArrayLiteralExpression) {
-    const elements = (arg).elements;
-    const childList = writeArgList(elements.length, ctx);
-    for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
-    writeArg(list, index, ARG_LIST, childList, ctx);
+    writeArg(list, index, ARG_LIST, writeExprArrayList((arg).elements, ctx, expr), ctx);
     return;
   }
   if (kind === SyntaxKind.AwaitExpression) {
@@ -451,14 +519,39 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
   return list;
 }
 
+// TypeScript AST nodes can be plain structural objects in the selfhost
+// frontend; getChildren() is not part of that representation. Walk only
+// enumerable syntax-node fields and skip semantic/back-reference fields.
+function visitNodeValue(value: unknown, visit: (child: ts.Node) => boolean): boolean {
+  if (value === null || typeof value !== "object") return false;
+  const child = value as { [key: string]: unknown; kind?: unknown; length?: unknown };
+  if (typeof child.kind === "number") return visit(value as ts.Node);
+  if (typeof child.length !== "number") return false;
+  for (let i = 0; i < (child.length as number); i++) {
+    const item = child[String(i)];
+    if (item !== null && typeof item === "object" &&
+        typeof (item as { kind?: unknown }).kind === "number" &&
+        visit(item as ts.Node)) return true;
+  }
+  return false;
+}
+
+function visitNodeChildren(node: ts.Node, visit: (child: ts.Node) => boolean): boolean {
+  const record = node as unknown as { [key: string]: unknown };
+  for (const key in record) {
+    if (key === "parent" || key === "symbol" || key === "locals" ||
+        key === "flowNode" || key === "emitNode" || key === "original" ||
+        key === "jsDocCache") continue;
+    if (visitNodeValue(record[key], visit)) return true;
+  }
+  return false;
+}
+
 // Does this expression contain a call anywhere in its subtree? Arguments that
 // do are rejected: a nested call would clobber the argument registers set so far.
 function containsCall(node: ts.Node): boolean {
   if (node.kind === SyntaxKind.CallExpression) return true;
-  const children = node.getChildren();
-  for (let i = 0; i < children.length; i++)
-    if (containsCall(children[i])) return true;
-  return false;
+  return visitNodeChildren(node, containsCall);
 }
 
 // Does this expression contain a division or modulo anywhere in its subtree?
@@ -469,10 +562,7 @@ export function containsDivMod(node: ts.Node): boolean {
     const op = binOpOf((node).operatorToken.kind);
     if (op === BinOp.Div || op === BinOp.Mod) return true;
   }
-  const children = node.getChildren();
-  for (let i = 0; i < children.length; i++)
-    if (containsDivMod(children[i])) return true;
-  return false;
+  return visitNodeChildren(node, containsDivMod);
 }
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for

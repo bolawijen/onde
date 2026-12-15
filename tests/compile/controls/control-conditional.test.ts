@@ -33,7 +33,7 @@
 // });
 
 // test("nullish coalescing: false is preserved", async () => {
-//   const src = `const value = false ?? true; if (value === 0) console.log("false");`;
+//   const src = `const value = false ?? true; if (value === false) console.log("false");`;
 //   const out = await compile(src);
 //   try {
 //     expect((await Bun.$`./${out}`.text()).trim()).toBe("false");

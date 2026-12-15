@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../src/codegen/context";
-import { collectFunctions } from "../../src/codegen/functions";
-import { readIntern, writeNameId } from "../../src/name";
-import { parse } from "../harness";
+import { createContext } from "../../../src/codegen/context";
+import { collectFunctions } from "../../../src/codegen/functions";
+import { readIntern, writeNameId } from "../../../src/name";
+import { parse } from "../../harness";
 
 test("function parameters use all six System V argument registers", () => {
   const ast = parse("function sum(a, b, c, d, e, f) { return a + b + c + d + e + f; }");
