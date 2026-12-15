@@ -58,6 +58,9 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
         !(bytes.buffer instanceof Uint8Array) || bytes.buffer.length < bytes.length)
       throw new RangeError("invalid argument-list byte storage");
   }
+  const end = ctx.argKinds.length + count;
+  if (!Number.isSafeInteger(end) || !Number.isSafeInteger(end * 4))
+    throw new RangeError("argument-list capacity out of range");
   const id = ctx.callArgStarts.length;
   ctx.callArgStarts.push(ctx.argKinds.length);
   ctx.callArgCounts.push(count);

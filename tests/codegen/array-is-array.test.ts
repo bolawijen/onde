@@ -545,6 +545,17 @@ test("Array.isArray rejects non-array argument metadata storage", () => {
 });
 
 
+test("argument-list writer rejects unsafe capacity arithmetic before mutation", () => {
+  const ctx = createContext();
+
+  expect(() => writeArgList(Number.MAX_SAFE_INTEGER, ctx))
+    .toThrow("argument-list capacity out of range");
+  expect(ctx.callArgStarts).toEqual([]);
+  expect(ctx.callArgCounts).toEqual([]);
+  expect(ctx.argKinds.length).toBe(0);
+  expect(ctx.argVals.length).toBe(0);
+});
+
 test("argument-list writer rejects invalid metadata tables before mutation", () => {
   for (const table of ["starts", "counts"] as const) {
     const ctx = createContext();
