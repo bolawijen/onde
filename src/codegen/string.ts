@@ -95,32 +95,67 @@ function cStringIncludesInterned(dest: number, base: number, id: number, ctx: Co
   return cStringIncludesScan(dest, base, ctx.internLengths[id], ctx.internStarts[id], ctx);
 }
 
-function cStringIncludesScan(dest: number, base: number, length: number, start: number, ctx: CompilerContext): boolean {
+type CStringSearchState = {
+  missing: number;
+  scan: number;
+  endOfString: number;
+  mismatches: number[];
+  found: number;
+  nextCandidate: number;
+  noMatch: number;
+};
+
+function beginCStringSearch(base: number, ctx: CompilerContext): CStringSearchState {
   cmp({ reg: base }, { imm: 0 }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   movImm(R10, 0, ctx);
-  const scan = ctx.instructs.length;
-  loadByteIndexed(R11, base, R10, ctx);
-  cmp({ reg: R11 }, { imm: 0 }, ctx);
-  const endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movReg(R11, R10, ctx);
-  const mismatches: number[] = [];
+  return {
+    missing,
+    scan: ctx.instructs.length,
+    endOfString: -1,
+    mismatches: [],
+    found: -1,
+    nextCandidate: -1,
+    noMatch: -1,
+  };
+}
+
+function emitCStringNeedleChecks(
+  base: number, length: number, start: number, state: CStringSearchState, ctx: CompilerContext,
+): void {
   for (let i = 0; i < length; i++) {
     cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(start + i), ctx);
-    mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    state.mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     addImm(R11, 1, ctx);
   }
-  movImm(dest, 1, ctx);
-  const found = jmp(ctx);
-  const nextCandidate = ctx.instructs.length;
-  for (let i = 0; i < mismatches.length; i++) patchJump(mismatches[i], nextCandidate, ctx);
+}
+
+function patchCStringMismatches(mismatches: number[], target: number, ctx: CompilerContext): void {
+  for (let i = 0; i < mismatches.length; i++) patchJump(mismatches[i], target, ctx);
+}
+
+function finishCStringSearch(dest: number, state: CStringSearchState, ctx: CompilerContext): void {
+  state.nextCandidate = ctx.instructs.length;
+  patchCStringMismatches(state.mismatches, state.nextCandidate, ctx);
   addImm(R10, 1, ctx);
-  patchJump(jmp(ctx), scan, ctx);
-  const noMatch = ctx.instructs.length;
-  patchJump(missing, noMatch, ctx);
-  patchJump(endOfString, noMatch, ctx);
+  patchJump(jmp(ctx), state.scan, ctx);
+  state.noMatch = ctx.instructs.length;
+  patchJump(state.missing, state.noMatch, ctx);
+  patchJump(state.endOfString, state.noMatch, ctx);
   movImm(dest, 0, ctx);
-  patchJump(found, ctx.instructs.length, ctx);
+  patchJump(state.found, ctx.instructs.length, ctx);
+}
+
+function cStringIncludesScan(dest: number, base: number, length: number, start: number, ctx: CompilerContext): boolean {
+  const state = beginCStringSearch(base, ctx);
+  loadByteIndexed(R11, base, R10, ctx);
+  cmp({ reg: R11 }, { imm: 0 }, ctx);
+  state.endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  movReg(R11, R10, ctx);
+  emitCStringNeedleChecks(base, length, start, state, ctx);
+  movImm(dest, 1, ctx);
+  state.found = jmp(ctx);
+  finishCStringSearch(dest, state, ctx);
   return true;
 }
 
