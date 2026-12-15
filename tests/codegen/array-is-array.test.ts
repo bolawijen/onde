@@ -468,3 +468,17 @@ test("u32 access rejects non-byte-array backing storage", () => {
   expect(() => writeU32(writeBytes, 0, 0xabcdef01)).toThrow("invalid backing storage");
   expect(writeBytes.length).toBe(4);
 });
+
+test("Array.isArray rejects non-array argument metadata storage", () => {
+  for (const table of ["starts", "counts"] as const) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    if (table === "starts")
+      ctx.callArgStarts = Object.assign({ length: 1 }, { 0: 0 }) as unknown as number[];
+    else
+      ctx.callArgCounts = Object.assign({ length: 1 }, { 0: 1 }) as unknown as number[];
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
