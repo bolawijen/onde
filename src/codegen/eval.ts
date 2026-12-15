@@ -889,42 +889,49 @@ function assignTableIdentifierValue(table: AstTable, left: number, right: number
   return true;
 }
 
+function assignTableBufferElementValue(
+  table: AstTable, arg: number, right: number, reg: number, size: number, ctx: CompilerContext,
+): boolean {
+  if (table.kinds[arg] !== SyntaxKind.NumericLiteral) return false;
+  const slot = Number(astText(table, arg));
+  if (table.kinds[right] === SyntaxKind.NumericLiteral) {
+    const val = Number(astText(table, right));
+    storeElemImm(reg, slot * size, val, size, ctx);
+    return true;
+  }
+  if (!expr(0, table, ctx, right)) return false;
+  storeElem(reg, slot * size, 0, size, ctx);
+  return true;
+}
+
+function assignTableBufferElement(table: AstTable, obj: number, arg: number, right: number, ctx: CompilerContext): boolean {
+  if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
+  const name = astText(table, obj);
+  const buf = getBuffer(name, ctx);
+  if (buf === -1) return false;
+  const size = bufferSize(buf, ctx);
+  const reg = readNameId(buf, ctx);
+  return reg !== undefined && assignTableBufferElementValue(table, arg, right, reg, size, ctx);
+}
+
+function assignTableElement(table: AstTable, left: number, right: number, ctx: CompilerContext): boolean {
+  const obj = table.firstChildren[left];
+  const arg = table.nextSiblings[obj];
+  return assignTableBufferElement(table, obj, arg, right, ctx);
+}
+
+function assignTableAssignment(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
+    return assignTableElement(table, left, right, ctx);
+  if (table.kinds[left] !== SyntaxKind.Identifier || operatorText(table, index) !== "=") return false;
+  return assignTableIdentifierValue(table, left, right, ctx);
+}
+
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
-  if (index >= 0) {
-    const table = be as AstTable;
-    const left = table.firstChildren[index];
-    const right = table.nextSiblings[left];
-    if (table.kinds[left] === SyntaxKind.ElementAccessExpression) {
-      const obj = table.firstChildren[left];
-      const arg = table.nextSiblings[obj];
-      if (table.kinds[obj] === SyntaxKind.Identifier) {
-        const name = astText(table, obj);
-        const buf = getBuffer(name, ctx);
-        if (buf !== -1) {
-          const size = bufferSize(buf, ctx);
-          const reg = readNameId(buf, ctx);
-          if (reg !== undefined) {
-            if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-              const slot = Number(astText(table, arg));
-              if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-                const val = Number(astText(table, right));
-                storeElemImm(reg, slot * size, val, size, ctx);
-                return true;
-              } else if (expr(0, table, ctx, right)) {
-                storeElem(reg, slot * size, 0, size, ctx);
-                return true;
-              }
-            }
-          }
-        }
-      }
-      return false;
-    }
-    if (table.kinds[left] !== SyntaxKind.Identifier ||
-        operatorText(table, index) !== "=") return false;
-    return assignTableIdentifierValue(table, left, right, ctx);
-  }
+  if (index >= 0) return assignTableAssignment(be as AstTable, index, ctx);
   be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression) {
     const ea = be.left as ts.ElementAccessExpression;
@@ -963,7 +970,6 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
   return plain !== undefined ? applyOp(dest, plain, be.right, ctx) : false;
 }
-
 
 // Emit register allocation / initialization for a variable declaration list.
 export function declareVariables(list: ts.VariableDeclarationList | AstTable, ctx: CompilerContext, index = -1): void {
