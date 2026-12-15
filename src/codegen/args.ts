@@ -175,6 +175,11 @@ export function readArgValue(list: number, index: number, ctx: CompilerContext):
   return readU32(ctx.argVals, slot);
 }
 
+export function readArgListSlot(list: number, index: number, ctx: CompilerContext): number | undefined {
+  const slot = argSlot(list, index, ctx);
+  return slot === undefined || ctx.argKinds.getUint8(slot) !== ARG_LIST ? undefined : slot;
+}
+
 export function readArgNumber(list: number, index: number, ctx: CompilerContext): number | undefined {
   const slot = argSlot(list, index, ctx);
   if (slot === undefined || ctx.argKinds.getUint8(slot) !== ARG_NUMBER ||

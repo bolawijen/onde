@@ -113,7 +113,7 @@ export type CompilerContext = {
   pluginErrors: string[],
   deferPluginErrors: boolean,
 
-  // Native named imports resolved from the in-memory function-module linker.
+  // Source named imports resolved from the in-memory function-module linker.
   localModuleSpecs: string[],
   localModuleImportTables: AstTable[],
   localModuleImportSpecs: string[],

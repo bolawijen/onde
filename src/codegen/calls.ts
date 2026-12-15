@@ -129,14 +129,14 @@ function writeIdentifierRuntimeString(
   return true;
 }
 
-function writeNativeIdentifierString(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+function writeIdentifierString(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
   const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
   if (stored === undefined || stored === 0) return false;
   writeArg(list, argIndex, ARG_STRING, stored - 1, ctx);
   return true;
 }
 
-function writeNativeIdentifierRegister(
+function writeIdentifierRegister(
   list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
 ): boolean {
   const reg = readNameArg(text, ctx);
@@ -145,15 +145,15 @@ function writeNativeIdentifierRegister(
   return true;
 }
 
-function writeNativeIdentifierArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+function writeIdentifierArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
   const id = readIntern(text, ctx);
   if (writeIdentifierConstantArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierArrayArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierObjectArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
   if (writeIdentifierRuntimeString(list, argIndex, text, id, ctx)) return true;
-  if (writeNativeIdentifierString(list, argIndex, id, ctx)) return true;
-  return writeNativeIdentifierRegister(list, argIndex, text, id, ctx);
+  if (writeIdentifierString(list, argIndex, id, ctx)) return true;
+  return writeIdentifierRegister(list, argIndex, text, id, ctx);
 }
 
 function siblingCount(table: AstTable, node: number): number {
@@ -170,52 +170,52 @@ function tableArgvIndex(table: AstTable, index: number): number | undefined {
   return Number.isSafeInteger(argvIndex) && argvIndex >= 2 ? argvIndex : undefined;
 }
 
-function countNativeArrayElements(table: AstTable, index: number): number {
+function countArrayElements(table: AstTable, index: number): number {
   let count = 0;
   for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
   return count;
 }
 
-function writeNativeArrayElements(childList: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function writeArrayElements(childList: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   let i = 0;
   for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
-    if (!writeNativeArg(childList, i, table, el, ctx)) return false;
+    if (!writeSourceArg(childList, i, table, el, ctx)) return false;
     i++;
   }
   return true;
 }
 
-function writeNativeArrayArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const childList = writeArgList(countNativeArrayElements(table, index), ctx);
-  if (!writeNativeArrayElements(childList, table, index, ctx)) return false;
+function writeArrayArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const childList = writeArgList(countArrayElements(table, index), ctx);
+  if (!writeArrayElements(childList, table, index, ctx)) return false;
   writeArg(list, argIndex, ARG_LIST, childList, ctx);
   return true;
 }
 
-function writeNativeArgv(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function writeSourceArgv(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const argvIndex = tableArgvIndex(table, index);
   if (argvIndex === undefined) return false;
   writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
   return true;
 }
 
-function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function writeSourceArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.StringLiteral) {
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
   }
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
-  if (table.kinds[index] === SyntaxKind.Identifier) return writeNativeIdentifierArg(list, argIndex, astText(table, index), ctx);
-  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeNativeArgv(list, argIndex, table, index, ctx);
-  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.Identifier) return writeIdentifierArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
   return false;
 }
-function buildNativeCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
+function buildSourceCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
   const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
+    if (!writeSourceArg(args, argIndex, table, arg, ctx)) {
       throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
     }
     argIndex++;
@@ -223,10 +223,10 @@ function buildNativeCallArguments(table: AstTable, callee: number, ctx: Compiler
   return args;
 }
 
-type NativeCallEmitter = (args: number, ctx: CompilerContext) => any;
-type NativeCallResolution = { name: string; member: NativeCallEmitter | undefined };
+type SourceCallEmitter = (args: number, ctx: CompilerContext) => any;
+type SourceCallResolution = { name: string; member: SourceCallEmitter | undefined };
 
-function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext): NativeCallResolution | undefined {
+function resolveSourceCall(table: AstTable, callee: number, ctx: CompilerContext): SourceCallResolution | undefined {
   if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[callee];
     if (table.kinds[receiver] !== SyntaxKind.Identifier) {
@@ -237,7 +237,7 @@ function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext
     if (resolveNamespaceFunction(table, receiver, property, ctx) !== -1) return undefined;
     const name = `${astText(table, receiver)}.${astText(table, property)}`;
     const member = ctx.imports.includes(readIntern(name, ctx))
-      ? ctx.builtins[readIntern(name, ctx)] as NativeCallEmitter | undefined
+      ? ctx.builtins[readIntern(name, ctx)] as SourceCallEmitter | undefined
       : resolveMember(astText(table, receiver), astText(table, property), ctx);
     return { name, member };
   }
@@ -249,18 +249,18 @@ function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext
       ctx.warnings.push(`plugin function "${name}" is not registered as an import`);
       return undefined;
     }
-    return { name, member: ctx.builtins[id] as NativeCallEmitter | undefined };
+    return { name, member: ctx.builtins[id] as SourceCallEmitter | undefined };
   }
   ctx.warnings.push(`plugin call callee at byte ${table.starts[callee]} (kind ${table.kinds[callee]}) is not supported`);
   return undefined;
 }
 
-function invokeNativeMember(
+function invokeSourceMember(
   table: AstTable, callee: number, ctx: CompilerContext,
   resolved: any,
 ): void {
   try {
-    ctx.sourceCallResult = resolved.member!(buildNativeCallArguments(table, callee, ctx), ctx);
+    ctx.sourceCallResult = resolved.member!(buildSourceCallArguments(table, callee, ctx), ctx);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     ctx.warnings.push(`source API ${resolved.name}() could not be lowered: ${reason}`);
@@ -272,14 +272,14 @@ function invokeNativeMember(
 function pluginCall(
   dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
 ): boolean {
-  const resolved = resolveNativeCall(table, callee, ctx);
+  const resolved = resolveSourceCall(table, callee, ctx);
   if (!resolved) return false;
   if (!resolved.member) {
     ctx.warnings.push(`plugin function "${resolved.name}" has no registered emitter`);
     return false;
   }
   ctx.sourceCallResult = undefined;
-  invokeNativeMember(table, callee, ctx, resolved);
+  invokeSourceMember(table, callee, ctx, resolved);
   if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
     movReg(dest, ctx.sourceCallResult, ctx);
   return typeof ctx.sourceCallResult === "number" || statement;

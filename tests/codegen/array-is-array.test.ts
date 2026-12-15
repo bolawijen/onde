@@ -275,7 +275,12 @@ test("Array.isArray rejects array literals with an invalid child list id", () =>
   const child = writeArgList(0, ctx);
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
-  ctx.argVals.setUint32(ctx.callArgStarts[args] * 4, 0xffffffff, true);
+  const offset = ctx.callArgStarts[args] * 4;
+  ctx.argVals.buffer[offset] = 0xff;
+  ctx.argVals.buffer[offset + 1] = 0xff;
+  ctx.argVals.buffer[offset + 2] = 0xff;
+  ctx.argVals.buffer[offset + 3] = 0xff;
+  ctx.callArgStarts[child] = -1;
 
   expect(() => isArray(args, ctx)).toThrow("invalid array literal");
   expect(ctx.instructs.length).toBe(0);
@@ -436,8 +441,8 @@ test("Array.isArray rejects array literals with truncated child metadata tables"
     const child = writeArgList(0, ctx);
     const args = writeArgList(1, ctx);
     writeArg(args, 0, ARG_LIST, child, ctx);
-    if (table === "starts") ctx.callArgStarts.length = child;
-    else ctx.callArgCounts.length = child;
+    if (table === "starts") ctx.callArgStarts[child] = Number.NaN;
+    else ctx.callArgCounts[child] = Number.NaN;
 
     expect(() => isArray(args, ctx)).toThrow("invalid array literal");
     expect(ctx.instructs.length).toBe(0);
@@ -530,6 +535,7 @@ test("u32 access rejects storage that is not a Bytes instance", () => {
 
 test("u32 access rejects an unsafe exclusive end offset", () => {
   const bytes = new Bytes(4);
+  bytes.push(0, 0, 0, 0);
   const index = Math.floor((Number.MAX_SAFE_INTEGER - 3) / 4);
 
   expect(readU32(bytes, index)).toBeUndefined();

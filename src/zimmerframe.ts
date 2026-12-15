@@ -173,8 +173,8 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
     case SyntaxKind.ImportDeclaration: {
       const imp = node as ts.ImportDeclaration;
       const table = node as AstTable;
-      const isNative = table.source !== undefined;
-      const source = isNative ? sourceImport(index, table) : undefined;
+      const isSourceTable = table.source !== undefined;
+      const source = isSourceTable ? sourceImport(index, table) : undefined;
       // Type-only imports disappear before runtime and must not require a
       // plugin module or become dependencies of the emitted program.
       if (imp.importClause?.isTypeOnly) return;
@@ -182,7 +182,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
 
       const specModule = isModule(spec, ctx)
       if (!specModule) {
-        if (isNative) ctx.warnings.push(`source selfhost cannot lower import from \"${spec}\"`);
+        if (isSourceTable) ctx.warnings.push(`source selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
         return;
       }

@@ -98,7 +98,7 @@ function commitTypedArrayRegister(name: string, reg: number, ctx: CompilerContex
   if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
 }
 
-// Native AST-table counterpart to allocTypedArray. The allocator is shared
+// Source AST-table counterpart to allocTypedArray. The allocator is shared
 // across parser paths so buffer metadata cannot diverge.
 export function allocTypedArrayByName(name: string, typeName: string, count: number, ctx: CompilerContext): boolean {
   const size = typedArraySize(typeName);

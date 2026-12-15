@@ -125,14 +125,14 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
 }
 
 
-type NativeEval = (dest: number, table: AstTable, index: number, ctx: CompilerContext) => boolean;
+type EvalSourceValue = (dest: number, table: AstTable, index: number, ctx: CompilerContext) => boolean;
 
 // Lower an AST-table object literal into the same mmap-backed representation
 // used by the legacy TypeScript-AST object initializer. The destination
 // register receives the runtime object pointer; layouts remain compile-time
 // metadata only.
 export function materializeObjectLiteral(
-  dest: number, table: AstTable, index: number, ctx: CompilerContext, evalValue: NativeEval, layoutOverride = -1,
+  dest: number, table: AstTable, index: number, ctx: CompilerContext, evalValue: EvalSourceValue, layoutOverride = -1,
 ): number | undefined {
   return materializeObjectLiteralState({ dest, table, index, ctx, evalValue, layoutOverride });
 }

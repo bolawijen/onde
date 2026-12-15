@@ -1,7 +1,7 @@
 import {
   ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER,
   ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT,
-  ARG_STRING, readArgCount, readArgKind, readArgValue,
+  ARG_STRING, readArgCount, readArgKind, readArgListSlot, readArgValue, readU32,
 } from "../codegen/args";
 import type { CompilerContext } from "../codegen/context";
 import { movImm } from "../codegen/control-flow";
@@ -22,7 +22,8 @@ export function isArray(args: number, ctx: CompilerContext): number {
 
   const kind = readArgKind(args, 0, ctx);
   if (kind === ARG_LIST) {
-    const value = readArgValue(args, 0, ctx);
+    const slot = readArgListSlot(args, 0, ctx);
+    const value = slot === undefined ? undefined : readU32(ctx.argVals, slot);
     if (value === undefined || readArgCount(value, ctx) === undefined)
       throw new TypeError("Array.isArray received an invalid array literal");
     movImm(RAX, 1, ctx);

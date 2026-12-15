@@ -107,7 +107,7 @@ function decodeStringLiteral(text: string): string | undefined {
   return result;
 }
 
-function lowerNativeThrow(message: string, ctx: CompilerContext): void {
+function lowerThrowMessage(message: string, ctx: CompilerContext): void {
   const length = ctx.internPool.writeUtf8(message + "\n");
   const offset = ctx.internPool.length - length;
   ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0, 0xbf, 2, 0, 0, 0, 0xbe);
@@ -356,15 +356,15 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (message === undefined)
         ctx.warnings.push(`source ThrowStatement at byte ${table.starts[index]} is not lowered`);
       else
-        lowerNativeThrow(message, ctx);
+        lowerThrowMessage(message, ctx);
       return;
     }
 
     case SyntaxKind.ImportDeclaration: {
       const imp = node as ts.ImportDeclaration;
       const table = node as AstTable;
-      const isNative = table.source !== undefined;
-      const source = isNative ? sourceImport(index, table) : undefined;
+      const isSourceTable = table.source !== undefined;
+      const source = isSourceTable ? sourceImport(index, table) : undefined;
       // Type-only imports are erased by the parser and never reach source codegen.
       if (imp.importClause?.isTypeOnly) return;
       const spec = source?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
@@ -372,16 +372,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       // These imports are compile-time dependencies of the self-hosting
       // compiler. Their modules are already loaded by the Bun bootstrap, so
       // the source compiler must not emit runtime import instructions for them.
-      if (isNative && ctx.deferPluginErrors &&
+      if (isSourceTable && ctx.deferPluginErrors &&
           (spec === "./parser/typescript" ||
            (spec === "./plugins/index" && source.bindings.length === 0))) return;
 
       const specModule = isModule(spec, ctx);
-      const localModule = isNative && ctx.localModuleImportTables.some(
+      const localModule = isSourceTable && ctx.localModuleImportTables.some(
         (source, i) => source === table && ctx.localModuleImportSpecs[i] === spec,
       );
       if (!specModule && !localModule) {
-        if (isNative) ctx.warnings.push(`source selfhost cannot lower import from \"${spec}\"`);
+        if (isSourceTable) ctx.warnings.push(`source selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
         return;
       }
