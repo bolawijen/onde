@@ -34,3 +34,8 @@ test("Bytes wrapper accepts zero and full logical lengths and remains growable",
   full.push(4);
   expect(Array.from(full.buffer.subarray(0, full.length))).toEqual([1, 2, 3, 4]);
 });
+
+test("Bytes wrapper rejects non-Uint8Array backing storage", () => {
+  for (const storage of [[], { 0: 1, length: 1 }, new DataView(new ArrayBuffer(1))])
+    expect(() => new Bytes(storage as unknown as Uint8Array)).toThrow(TypeError);
+});

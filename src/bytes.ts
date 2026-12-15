@@ -29,6 +29,9 @@ export class Bytes {
       return;
     }
 
+    if (!(initialSize instanceof Uint8Array))
+      throw new TypeError("wrapped byte storage must be a Uint8Array");
+
     const used = length ?? initialSize.length;
     if (!Number.isSafeInteger(used) || used < 0 || used > initialSize.length)
       throw new RangeError(`wrapped byte length must be between 0 and ${initialSize.length}: ${used}`);
