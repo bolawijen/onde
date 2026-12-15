@@ -10,11 +10,10 @@ rebuild itself successfully.
 self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
-The last recorded CI checkpoint in this document is
-`feat/native-compiler` at `3bab8dea18d0a49e30c7263bf2f4098b88191caa`
-(2026-12-15). This is a historical checkpoint, not a claim about the current
-branch head. Recheck CI and current diagnostics before treating any blocker
-below as still current.
+The latest checked CI checkpoint while updating this document is
+`feat/native-compiler` at `64dd231e406641da62a3c5e53911a952af7ca5e6`
+(2026-12-15; Actions run `49477462726`). Recheck the branch head and CI before
+treating these diagnostics as current.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -56,36 +55,53 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `3bab8dea18d0a49e30c7263bf2f4098b88191caa`:
+For commit `64dd231e406641da62a3c5e53911a952af7ca5e6`:
 
+- Dependency installation: passed.
 - Unit tests: passed.
 - Parser tests: passed.
 - Compile tests: passed.
 - Codegen tests: passed.
-- Bootstrap executable setup: passed.
-- `Verify self-host bootstrap`: **failed**.
+- `Verify self-host bootstrap`: **failed** before producing stage 2.
 
-The first fatal allocation error in the self-host log is:
+The failure is now the self-host lowering gate:
 
 ```text
-cannot allocate local variable "awaited":
-six registers exhausted;
-locals=[list, index, arg, ctx, expr, kind, awaited]
+Error: selfhost lowering reached 3133 unsupported construct(s)
 ```
 
-The failure occurs in `writeNameId` while `declareTableVariables`
-allocates locals. This confirms that the fixed six-register local allocator
-still blocks self-hosting; it is not a failure in the test-suite split.
+The latest log contains these diagnostic-event counts (not counts of unique
+source constructs or independent bugs):
 
-The same run also reports unresolved lowering for `IfStatement`,
-`ElementAccessExpression`, `ConditionalExpression`, binary expressions,
-and call arguments, plus unresolved plugin imports/emitters such as
-`siblingCount`, `emitUserCallArguments`, `writeExprArg`,
-`writeArgList`, `writeIntern`, and `writeArg`.
+| Diagnostic | Events |
+| --- | ---: |
+| BinaryExpression not lowered | 565 |
+| IfStatement condition not lowered | 358 |
+| PropertyAccessExpression not lowered | 326 |
+| CallExpression not lowered | 271 |
+| Expression-statement call not lowered | 262 |
+| ElementAccessExpression not lowered | 240 |
+| Plugin call receiver is not an identifier | 188 |
+| ConditionalExpression not lowered | 104 |
+| For-loop condition not lowered | 42 |
+| ForOfStatement not lowered | 35 |
+| WhileStatement not lowered | 24 |
+| ThrowStatement not lowered | 20 |
+| TryStatement not lowered | 5 |
 
-Treat these as diagnostic work areas, not a count of independent blockers:
-unsupported child expressions can cascade into parent diagnostics, and the
-register-allocation failure prevents a complete self-host build.
+Missing plugin emitters also include `Number.isSafeInteger`,
+`Number.isInteger`, `readUtf8`, `patchJump`, and `writeArg`.
+
+These are diagnostic events, not independent blockers. A failed child
+expression can cause a parent condition, statement, or call to fail as well.
+Prioritize leaf expression/lvalue lowering and imported-call resolution before
+using the aggregate count as a progress metric.
+
+The latest log does not report the earlier fatal six-register allocation
+error. That does **not** mean local storage is complete: the active function
+emitter still uses the legacy register-backed `writeNameId` path, while the
+stack-slot and frame APIs remain unintegrated. Re-test register pressure
+explicitly when migrating that path.
 
 ## Blockers, ordered by dependency
 
@@ -93,9 +109,11 @@ These are work areas, not a claim that there are exactly eight independent
 bugs. Re-scan the latest self-host diagnostics after each foundational fix.
 
 1. **Local/register storage**
-   - Latest fatal error: `writeNameId` rejects local `awaited` after six
-     locals (`list`, `index`, `arg`, `ctx`, `expr`, `kind`) have been
-     assigned legacy physical registers.
+   - The latest CI log no longer reports the previous fatal allocation
+     error, but the active emitter still routes local bindings through
+     `writeNameId` / `writeLocalNameRegister`, which rejects slots beyond
+     `NAME_VAR_COUNT` (six). This remains an architectural limit, not a
+     verified current CI failure.
    - Local-name identity now has an unbounded stack-slot index API
      (`writeLocalNameSlot` / `readLocalNameSlot`), and frame-backed
      rbp-relative load/store helpers exist. These are preparatory APIs only:
