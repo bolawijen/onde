@@ -245,7 +245,7 @@ export function readGlobalNameOffset(id: number, ctx: CompilerContext): number |
 /** A binding's storage identity, independent of the register used to access it. */
 export type NameLocation =
   | { kind: "local"; slot: number }
-  | { kind: "global"; offset: number };
+  | { kind: "global"; offset: number; register?: number };
 
 /** Allocate a binding and return its canonical storage location. */
 export function writeNameLocation(id: number, ctx: CompilerContext): NameLocation | undefined {
@@ -255,7 +255,10 @@ export function writeNameLocation(id: number, ctx: CompilerContext): NameLocatio
     return slot === undefined ? undefined : { kind: "local", slot };
   }
   const offset = writeGlobalNameOffset(id, ctx);
-  return offset === undefined ? undefined : { kind: "global", offset };
+  if (offset === undefined) return undefined;
+  const register = readGlobalNameRegister(id, ctx) ??
+    (ctx.vars.length < NAME_VAR_COUNT ? writeGlobalNameRegister(id, ctx) : undefined);
+  return { kind: "global", offset, register };
 }
 
 /** Resolve an existing binding without changing its storage identity. */
@@ -266,7 +269,11 @@ export function readNameLocation(id: number, ctx: CompilerContext): NameLocation
     if (slot !== undefined) return { kind: "local", slot };
   }
   const offset = readGlobalNameOffset(id, ctx);
-  return offset === undefined ? undefined : { kind: "global", offset };
+  return offset === undefined ? undefined : {
+    kind: "global",
+    offset,
+    register: readGlobalNameRegister(id, ctx),
+  };
 }
 
 /** Compatibility adapter for existing expression emitters. */
