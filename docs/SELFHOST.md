@@ -69,7 +69,7 @@ For commit `a166110480703dd0d08a261497ebc8eb0a10a333` (Actions run
 The current failure is:
 
 ```text
-Error: selfhost lowering reached 2956 unsupported construct(s)
+Error: selfhost lowering reached 2941 unsupported construct(s)
 ```
 
 The latest diagnostic groups include 590 binary-expression events,
@@ -81,8 +81,12 @@ statements, 26 `while` statements, and 20 object-literal expressions.
 These are diagnostic events, not unique constructs or independent bugs;
 categories can overlap when a parent and its children both fail.
 
-Remaining missing plugin emitters include `Number.isSafeInteger` (7),
-`lines.push` (6), `Array.isArray` (3), `source.getUint8` (3),
+Remaining missing plugin emitters include `Array.isArray` (3) and other collection,
+string, byte, and path operations. `Array.isArray` callsites are in `src/plugin.ts`
+and `src/zimmerframe.ts`; keep its implementation in a dedicated builtin/plugin
+module, not in `src/codegen/eval.ts` or any evaluator split module. Its runtime
+semantics must distinguish arrays from objects/AST nodes; do not substitute a
+`.length` or `instanceof` heuristic without a representation-level contract.
 `ins.push` (2), `dependencies.filter` (2), and single-event gaps such as
 `path.resolve` and `path.extname`. The compiler no longer relies on
 `Math.ceil`, `Math.floor`, `Math.trunc`, or `Math.min` in the checked
@@ -92,8 +96,8 @@ diagnostic does not prove that a call's arguments or runtime contract are
 otherwise lowerable; inspect those before adding an emitter.
 
 The frame-layout alignment, boolean-expression preflight, ELF arithmetic, and
-small missing-builtin removals remain in place. The latest total is **2956**,
-four fewer than the previous verified 2960 checkpoint. The self-host gate is
+small missing-builtin removals remain in place. The latest total is **2941**. This is a new verified diagnostic checkpoint; keep
+comparing only against the immediately preceding CI run, not older stale counts. The self-host gate is
 still red, so this is not a completed bootstrap checkpoint. Keep runtime
 semantic tests alongside every new positive lowering test.
 
