@@ -613,14 +613,14 @@ test("native linker lowers identical relative imports against each owning source
 
 
 test("module graph deduplicates repeated imports from the same source", async () => {
-  const graph = await loadModuleGraph(
-    "/src/entry.ts",
-    parse('import { first } from "./shared"; import { second } from "./shared";'),
-    moduleImports,
-    async () => "/src/shared.ts",
-    async () => "export function first() { return 1; } export function second() { return 2; }",
-    (_sourceId, source) => parse(source),
-  );
+  const graph = await loadModuleGraph({
+    entryId: "/src/entry.ts",
+    entry: parse('import { first } from "./shared"; import { second } from "./shared";'),
+    getImports: moduleImports,
+    resolve: async () => "/src/shared.ts",
+    readSource: async () => "export function first() { return 1; } export function second() { return 2; }",
+    parseSource: (_sourceId, source) => parse(source),
+  });
 
   expect(graph.modules).toHaveLength(1);
   expect(graph.imports).toEqual([{
@@ -644,17 +644,17 @@ test("module graph loads transitive dependencies once and preserves cyclic impor
     "/src/shared.ts:./entry": "/src/entry.ts",
   };
   const reads: string[] = [];
-  const graph = await loadModuleGraph(
-    "/src/entry.ts",
-    parse('import "./a"; import "./b";'),
-    moduleImports,
-    async (importer, specifier) => resolutions[importer + ":" + specifier],
-    async (sourceId) => {
+  const graph = await loadModuleGraph({
+    entryId: "/src/entry.ts",
+    entry: parse('import "./a"; import "./b";'),
+    getImports: moduleImports,
+    resolve: async (importer, specifier) => resolutions[importer + ":" + specifier],
+    readSource: async (sourceId) => {
       reads.push(sourceId);
       return sources[sourceId];
     },
-    (_sourceId, source) => parse(source),
-  );
+    parseSource: (_sourceId, source) => parse(source),
+  });
 
   expect(graph.modules.map((module) => module.sourceId)).toEqual([
     "/src/a.ts",
@@ -695,14 +695,14 @@ test("native linker consumes a recursive graph with a shared transitive module",
     "/src/b.ts:./shared": "/src/shared.ts",
   };
   const entry = parse('import { runA } from "./a"; import { runB } from "./b"; runA(); runB();');
-  const graph = await loadModuleGraph(
-    "/src/entry.ts",
+  const graph = await loadModuleGraph({
+    entryId: "/src/entry.ts",
     entry,
-    moduleImports,
-    async (importer, specifier) => resolutions[importer + ":" + specifier],
-    async (sourceId) => sources[sourceId],
-    (_sourceId, source) => parse(source),
-  );
+    getImports: moduleImports,
+    resolve: async (importer, specifier) => resolutions[importer + ":" + specifier],
+    readSource: async (sourceId) => sources[sourceId],
+    parseSource: (_sourceId, source) => parse(source),
+  });
   const ctx = generateModules(entry, graph.modules, createContext(), "/src/entry.ts", graph.imports);
 
   expect(ctx.warnings).toEqual([]);
