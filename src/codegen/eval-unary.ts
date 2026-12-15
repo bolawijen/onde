@@ -16,7 +16,7 @@ export interface UnaryExpressionCallbacks {
   updateTableProperty: (table: AstTable, index: number, increment: boolean, ctx: CompilerContext) => boolean;
 }
 
-export function lowerUnaryExpression(
+export function unaryExpression(
   dest: number,
   expression: ts.Expression | AstTable,
   ctx: CompilerContext,
