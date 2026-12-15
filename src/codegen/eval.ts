@@ -981,8 +981,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 }
 
 // Emit register allocation / initialization for a variable declaration list.
-export function declareVariables(list: any, ctx: CompilerContext, index = -1): void {
-  if (index >= 0) {
+function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
     let nameNode = list.firstChildren[list.firstChildren[index]];
     const name = astText(list, nameNode);
     nameNode = list.nextSiblings[nameNode];
@@ -1080,6 +1079,13 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
       const layout = objectReturnLayout(list, nameNode, ctx);
       if (layout >= 0) ctx.objectLayouts[nameId] = layout;
     }
+    return;
+
+}
+
+export function declareVariables(list: any, ctx: CompilerContext, index = -1): void {
+  if (index >= 0) {
+    declareTableVariables(list as AstTable, ctx, index);
     return;
   }
   for (const decl of list.declarations) {
