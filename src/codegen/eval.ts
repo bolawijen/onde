@@ -50,7 +50,7 @@ import { tableElementAccess, expressionElementAccess } from "./eval-element-acce
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
-import { lowerTableLoopStep } from "./eval-step";
+import { lowerLoopStep } from "./eval-step";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -567,41 +567,12 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
 
 
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
-export function step(expr: any, ctx: CompilerContext, index = -1): void {
-  if (index >= 0) {
-    lowerTableLoopStep(expr as AstTable, index, ctx, {
-      assignment: (table, context, node) => assignment(table, context, node),
-      updateName: updateNameByOne,
-    });
-    return;
-  }
-  expr = expr as ts.Expression;
-  switch (expr.kind) {
-    case SyntaxKind.PostfixUnaryExpression:
-    case SyntaxKind.PrefixUnaryExpression: {
-      const ue = expr as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression;
-      if (ue.operator !== SyntaxKind.PlusPlusToken && ue.operator !== SyntaxKind.MinusMinusToken) {
-        warnUnsupported(expr, "this increment/decrement form is not supported", ctx);
-        return;
-      }
-      const increment = ue.operator === SyntaxKind.PlusPlusToken;
-      const updated = ue.operand.kind === SyntaxKind.Identifier
-        ? updateNameByOne(readIntern(identifierText(ue.operand as ts.Identifier), ctx), increment, ctx)
-        : updateObjectPropertyByOne(ue.operand, increment, ctx);
-      if (!updated) {
-        warnUnsupported(expr, "increment/decrement target is not a registered variable", ctx);
-        return;
-      }
-      return;
-    }
-
-    case SyntaxKind.BinaryExpression:
-      if (!assignment(expr as ts.BinaryExpression, ctx))
-        warnUnsupported(expr, "loop increment assignment is not supported", ctx);
-      return;
-    default:
-      warnUnsupported(expr, "loop increment form is not supported", ctx);
-  }
+export function step(expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1): void {
+  lowerLoopStep(expression, ctx, index, {
+    assignment: (node, context, nodeIndex) => assignment(node, context, nodeIndex),
+    updateName: updateNameByOne,
+    updateProperty: (node, increment, context) => updateObjectPropertyByOne(node, increment, context),
+  });
 }
 
 export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
