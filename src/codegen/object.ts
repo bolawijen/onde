@@ -25,6 +25,10 @@ type ValueType = (expr: ts.Expression, ctx: CompilerContext) => string | undefin
 
 function objectAccessRoot(expr: ts.Expression, properties: string[]): string | undefined {
   let node: ts.Expression = expr;
+  while (node.kind === SyntaxKind.ParenthesizedExpression ||
+         node.kind === SyntaxKind.AsExpression ||
+         node.kind === SyntaxKind.NonNullExpression)
+    node = (node as ts.ParenthesizedExpression | ts.AsExpression | ts.NonNullExpression).expression;
   while (node.kind === SyntaxKind.PropertyAccessExpression) {
     properties.unshift(identifierText((node as ts.PropertyAccessExpression).name));
     if (properties.length > MAX_ACCESS_DEPTH)
