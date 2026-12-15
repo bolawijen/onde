@@ -1,0 +1,61 @@
+import { SyntaxKind } from "../parser/syntax";
+import type { AstTable } from "../parser/ast";
+import { operatorText } from "../parser/ast";
+import { readIntern } from "../name";
+import type { CompilerContext } from "./context";
+import { astText } from "./ast-text";
+import { constantNumber } from "./eval-constants";
+
+function integerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const operator = operatorText(table, index);
+  return (operator === "+" || operator === "-") &&
+    isIntegerExpression(table, table.firstChildren[index], ctx);
+}
+
+function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  const operator = operatorText(table, index);
+  return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
+    isIntegerExpression(table, left, ctx) && isIntegerExpression(table, right, ctx);
+}
+
+function integerPropertyExpression(table: AstTable, index: number): boolean {
+  const receiver = table.firstChildren[index];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  // A property named length is numeric; expression lowering still decides
+  // whether the particular receiver can be read.
+  return property !== -1 && astText(table, property) === "length";
+}
+
+function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  return integerConstantExpression(table, index, ctx) ||
+    integerKindExpression(table, index, ctx);
+}
+
+function integerConstantExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const constant = constantNumber(table, index, ctx);
+  return constant !== undefined && Number.isSafeInteger(constant);
+}
+
+function integerKindExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  switch (table.kinds[index]) {
+    case SyntaxKind.Identifier:
+      return integerIdentifierExpression(table, index, ctx);
+    case SyntaxKind.ParenthesizedExpression:
+      return isIntegerExpression(table, table.firstChildren[index], ctx);
+    case SyntaxKind.PrefixUnaryExpression:
+      return integerPrefixExpression(table, index, ctx);
+    case SyntaxKind.BinaryExpression:
+      return integerBinaryExpression(table, index, ctx);
+    case SyntaxKind.PropertyAccessExpression:
+      return integerPropertyExpression(table, index);
+    default:
+      return false;
+  }
+}
+
+function integerIdentifierExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const id = readIntern(astText(table, index), ctx);
+  return id >= 0 && ctx.integerVars[id] === 1;
+}
