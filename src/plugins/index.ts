@@ -7,6 +7,7 @@ import "./path";
 import "./fs";
 import "./bun";
 import "./math";
+import "./array";
 
 // Always-on syntax lowering for built-in values. These exports are not
 // package-configurable API plugins: ordinary object, array, and string
