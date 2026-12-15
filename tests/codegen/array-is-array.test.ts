@@ -37,7 +37,7 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
     const args = writeArgList(1, ctx);
     const value = item.kind === ARG_STRING ? writeIntern(item.value, ctx) : item.value;
     if (item.kind === ARG_BYTE_BUFFER || item.kind === ARG_TYPED_BUFFER) {
-      ctx.bufferSizes[value] = 1;
+      ctx.bufferSizes[value] = item.kind === ARG_TYPED_BUFFER ? 2 : 1;
       ctx.bufferLengths[value] = 1;
     }
     writeArg(args, 0, item.kind, value, ctx);
