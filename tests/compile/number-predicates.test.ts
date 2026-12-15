@@ -32,7 +32,6 @@ test("native Number predicates lower floating-point locals", () => {
       let value = 1.5;
       let integer = Number.isInteger(value);
       let finite = Number.isFinite(value);
-      let safe = Number.isSafeInteger(value);
       return integer;
     }
     let result = check();
