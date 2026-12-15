@@ -49,3 +49,23 @@ test("stores an indexed assignment expression", () => {
   expect(operatorText(ast, assignment).length).toBe(1);
 });
 
+test("parses bitwise and logical compound assignments", () => {
+  const ast = parse(toBytes("flags |= mask; ready &&= enabled; value ??= fallback;"));
+  const operators = Array.from(ast.kinds, (kind, node) => kind === SyntaxKind.BinaryExpression
+    ? operatorText(ast, node) : undefined).filter((operator) => operator !== undefined);
+  expect(operators).toEqual(["|=", "&&=", "??="]);
+});
+
+test("parses chained assignment from right to left", () => {
+  const ast = parse(toBytes("a |= b &= c;"));
+  const root = ast.firstChildren[ast.firstChildren[0]];
+  const right = ast.nextSiblings[ast.firstChildren[root]];
+  expect(operatorText(ast, root)).toBe("|=");
+  expect(ast.kinds[right]).toBe(SyntaxKind.BinaryExpression);
+  expect(operatorText(ast, right)).toBe("&=");
+});
+
+test("rejects a compound assignment without a value", () => {
+  expect(() => parse(toBytes("flags |= ;"))).toThrow(SyntaxError);
+});
+

@@ -22,9 +22,7 @@ function hasLineBreak(source: Bytes, start: number, end: number): boolean {
 
 function binaryPrecedence(tokens: TokenTable, token: number): number {
   if (tokens.kinds[token] === SyntaxKind.InstanceOfKeyword || tokens.kinds[token] === SyntaxKind.InKeyword) return 5;
-  if (tokens.kinds[token] === SyntaxKind.EqualsToken || tokens.kinds[token] === SyntaxKind.PlusEqualsToken ||
-      tokens.kinds[token] === SyntaxKind.MinusEqualsToken || tokens.kinds[token] === SyntaxKind.AsteriskEqualsToken ||
-      tokens.kinds[token] === SyntaxKind.SlashEqualsToken || tokens.kinds[token] === SyntaxKind.PercentEqualsToken) return 1;
+  if (isAssignmentOperator(tokens.kinds[token])) return 1;
   if (tokens.kinds[token] === SyntaxKind.BarBarToken || tokens.kinds[token] === SyntaxKind.QuestionQuestionToken) return 2;
   if (tokens.kinds[token] === SyntaxKind.AmpersandAmpersandToken) return 3;
   if (tokens.kinds[token] === SyntaxKind.BarToken) return 4;
@@ -40,6 +38,18 @@ function binaryPrecedence(tokens: TokenTable, token: number): number {
   if (tokens.kinds[token] === SyntaxKind.AsteriskToken || tokens.kinds[token] === SyntaxKind.SlashToken ||
       tokens.kinds[token] === SyntaxKind.PercentToken) return 11;
   return 0;
+}
+
+function isAssignmentOperator(kind: number): boolean {
+  return kind === SyntaxKind.EqualsToken || kind === SyntaxKind.PlusEqualsToken ||
+    kind === SyntaxKind.MinusEqualsToken || kind === SyntaxKind.AsteriskEqualsToken ||
+    kind === SyntaxKind.AsteriskAsteriskEqualsToken || kind === SyntaxKind.SlashEqualsToken ||
+    kind === SyntaxKind.PercentEqualsToken || kind === SyntaxKind.LessThanLessThanEqualsToken ||
+    kind === SyntaxKind.GreaterThanGreaterThanEqualsToken ||
+    kind === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken ||
+    kind === SyntaxKind.AmpersandEqualsToken || kind === SyntaxKind.BarEqualsToken ||
+    kind === SyntaxKind.BarBarEqualsToken || kind === SyntaxKind.AmpersandAmpersandEqualsToken ||
+    kind === SyntaxKind.QuestionQuestionEqualsToken;
 }
 
 // First native grammar slice: `const|let|var name = literalOrName;`.
@@ -554,7 +564,7 @@ export function parse(source: Bytes): AstTable {
       const precedence = binaryPrecedence(tokens, token);
       if (precedence < minimum) return left;
       token++;
-      const assignment = precedence === 1;
+      const assignment = isAssignmentOperator(tokens.kinds[token - 1]);
       const right = parseBinary(precedence + (assignment ? 0 : 1));
       const start = ast.starts[left];
       const end = ast.starts[right] + nodeLength(ast, right);
