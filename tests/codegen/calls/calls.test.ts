@@ -138,7 +138,7 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.warnings).toEqual([]);
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x57); // push rdi
-  expect([...ctx.instructs]).toContain(0x5f); // pop rdi
+  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x5f); // pop rdi
 });
 
 
@@ -150,7 +150,7 @@ test("function call arguments parse numeric separators in positive and negative 
     const ctx = createContext();
     ctx.funcParamCounts.push(1);
     expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-    return [...ctx.instructs];
+    return [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   };
 
   expect(compile("target(1_000);")).toEqual(compile("target(1000);"));
