@@ -54,6 +54,11 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
     .toEqual([0xb8, 0, 0, 0, 0]);
 });
 
+test("Array.isArray rejects an invalid argument-list id", () => {
+  const ctx = createContext();
+  expect(() => isArray(99, ctx)).toThrow("received an invalid argument list");
+});
+
 test("Array.isArray rejects an unclassified runtime pointer", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
