@@ -25,20 +25,29 @@ function arrayBaseRegister(name: string, base: number, ctx: CompilerContext): nu
   return base;
 }
 
+function storeArrayElement(
+  name: string, base: number, index: number, element: ts.Expression, ctx: CompilerContext, expr: expr,
+): boolean {
+  if (numericLiteral(element) !== undefined) {
+    storeElem(arrayBaseRegister(name, base, ctx), index * 8, numericLiteral(element) as number, 8, ctx);
+    return true;
+  }
+  if (evalString(element, ctx) !== null) {
+    stringAddr(RAX, evalString(element, ctx) as string, ctx);
+    storeElem(arrayBaseRegister(name, base, ctx), index * 8, RAX, 8, ctx);
+    return true;
+  }
+  if (!expr(RAX, element, ctx)) return false;
+  storeElem(arrayBaseRegister(name, base, ctx), index * 8, RAX, 8, ctx);
+  return true;
+}
+
 export function initializeArray(name: string, elements: readonly ts.Expression[], ctx: CompilerContext, expr: expr): boolean {
   if (elements.some((element) => element.kind === SyntaxKind.OmittedExpression)) return false;
   const base = allocArray(name, elements.length, ctx);
   if (base === undefined) return false;
-  for (let i = 0; i < elements.length; i++) {
-    const element = elements[i];
-    const imm = numericLiteral(element);
-    const string = evalString(element, ctx);
-    if (imm !== undefined) storeElem(arrayBaseRegister(name, base, ctx), i * 8, imm, 8, ctx);
-    else if (string !== null) {
-      stringAddr(RAX, string, ctx);
-      storeElem(arrayBaseRegister(name, base, ctx), i * 8, RAX, 8, ctx);
-    } else if (expr(RAX, element, ctx)) storeElem(arrayBaseRegister(name, base, ctx), i * 8, RAX, 8, ctx);
-  }
+  for (let i = 0; i < elements.length; i++)
+    storeArrayElement(name, base, i, elements[i], ctx, expr);
   return true;
 }
 
@@ -63,24 +72,23 @@ function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | und
 }
 
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
-  const base = bufferBaseRegister(name, ctx);
-  if (base === undefined) return false;
-  const signed = bufferSigned(buf, ctx);
+  name = bufferBaseRegister(name, ctx);
+  if (name === undefined) return false;
   buf = bufferSize(buf, ctx);
   if (numericLiteral(indexExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
-    loadElem(dest, base, indexExpr * buf, buf, signed, ctx);
+    loadElem(dest, name, indexExpr * buf, buf, bufferSigned(buf, ctx), ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
   indexExpr = bufferIndexRegister(indexExpr, ctx);
-  if (indexExpr === undefined || dest === base) return false;
+  if (indexExpr === undefined || dest === name) return false;
   if (dest === R10) {
     movReg(R11, indexExpr, ctx);
-    loadElemIndexed(dest, base, R11, buf, signed, ctx);
+    loadElemIndexed(dest, name, R11, buf, bufferSigned(buf, ctx), ctx);
   } else {
     movReg(R10, indexExpr, ctx);
-    loadElemIndexed(dest, base, R10, buf, signed, ctx);
+    loadElemIndexed(dest, name, R10, buf, bufferSigned(buf, ctx), ctx);
   }
   return true;
 }
@@ -100,20 +108,20 @@ function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: ex
 }
 
 export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: number, ctx: CompilerContext, expr: expr): boolean {
-  const base = bufferBaseRegister(name, ctx);
-  if (base === undefined) return false;
+  name = bufferBaseRegister(name, ctx);
+  if (name === undefined) return false;
   buf = bufferSize(buf, ctx);
   if (numericLiteral(indexExpr) !== undefined && numericLiteral(valueExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
     valueExpr = numericLiteral(valueExpr);
-    storeElemImm(base, indexExpr * buf, valueExpr, buf, ctx);
+    storeElemImm(name, indexExpr * buf, valueExpr, buf, ctx);
     return true;
   }
   valueExpr = bufferStoreValueRegister(valueExpr, ctx, expr);
   if (valueExpr === undefined) return false;
   if (numericLiteral(indexExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
-    storeElem(base, indexExpr * buf, valueExpr, buf, ctx);
+    storeElem(name, indexExpr * buf, valueExpr, buf, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
@@ -121,10 +129,10 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   if (indexExpr === undefined) return false;
   if (valueExpr === R10) {
     movReg(R11, indexExpr, ctx);
-    storeElemIndexed(base, R11, valueExpr, buf, ctx);
+    storeElemIndexed(name, R11, valueExpr, buf, ctx);
   } else {
     movReg(R10, indexExpr, ctx);
-    storeElemIndexed(base, R10, valueExpr, buf, ctx);
+    storeElemIndexed(name, R10, valueExpr, buf, ctx);
   }
   return true;
 }
