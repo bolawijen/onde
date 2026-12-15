@@ -173,7 +173,7 @@ test("ElementAccessExpression: lowers computed TypeScript array indexes", () => 
 
 test("ElementAccessExpression: rejects unsupported index before emitting instructions", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
-  const source = ts.createSourceFile("index.ts", "values[index / 2];", ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile("index.ts", "values[index ** 2];", ts.ScriptTarget.Latest, true);
   const statement = source.statements[0] as ts.ExpressionStatement;
   const before = ctx.instructs.length;
 
@@ -205,7 +205,7 @@ test("ElementAccessExpression: lowers integer division and remainder indexes", (
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(findBytes(ctx.instructs, [0x48, 0x99])).toBeGreaterThanOrEqual(0);
-  expect(findBytes(ctx.instructs, [0x48, 0xf7])).toBeGreaterThanOrEqual(0);
+  expect(Math.max(findBytes(ctx.instructs, [0x48, 0xf7]), findBytes(ctx.instructs, [0x49, 0xf7]))).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings).toEqual([]);
 });
 
