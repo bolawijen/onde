@@ -94,5 +94,13 @@ export function storeNameLocation(
   }
   const activeFrame = frame ?? ctx.functionFrame ?? undefined;
   if (!activeFrame) throw new Error("local name store requires an active function frame");
+  if (location.slot >= activeFrame.localSlots) {
+    const functionName = ctx.activeFunction >= 0
+      ? ctx.funcNames[ctx.activeFunction]
+      : -1;
+    throw new RangeError(
+      `local slot ${location.slot} exceeds frame capacity ${activeFrame.localSlots} in function ${functionName}; allocated=${ctx.localNames?.length ?? 0}`,
+    );
+  }
   storeLocalSlot(location.slot, source, activeFrame, ctx);
 }
