@@ -4,7 +4,6 @@ import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
-import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { dataAddr, loadElem, movImm, movFloatImm, movReg } from "./control-flow";
