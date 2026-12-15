@@ -1,10 +1,25 @@
+import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import { operatorText } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
+
+export function literalNullishness(expr: ts.Expression): boolean | undefined {
+  if (expr.kind === SyntaxKind.ParenthesizedExpression)
+    return literalNullishness((expr as ts.ParenthesizedExpression).expression);
+  if (expr.kind === SyntaxKind.NullKeyword) return true;
+  if (expr.kind === SyntaxKind.Identifier && identifierText(expr as ts.Identifier) === "undefined") return true;
+  if ([
+    SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral,
+    SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.ArrayLiteralExpression,
+    SyntaxKind.ObjectLiteralExpression, SyntaxKind.FunctionExpression, SyntaxKind.ArrowFunction,
+  ].includes(expr.kind)) return false;
+  return undefined;
+}
 
 export function isStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[index];
@@ -49,21 +64,4 @@ export function isBooleanConditionSupported(table: AstTable, index: number, ctx:
     return isBooleanOperandSupported(table, left, ctx) &&
       isBooleanOperandSupported(table, right, ctx);
   return false;
-}
-
-import type * as ts from "typescript";
-import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/identifier";
-
-export function literalNullishness(expr: ts.Expression): boolean | undefined {
-  if (expr.kind === SyntaxKind.ParenthesizedExpression)
-    return literalNullishness((expr as ts.ParenthesizedExpression).expression);
-  if (expr.kind === SyntaxKind.NullKeyword) return true;
-  if (expr.kind === SyntaxKind.Identifier && identifierText(expr as ts.Identifier) === "undefined") return true;
-  if ([
-    SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral,
-    SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.ArrayLiteralExpression,
-    SyntaxKind.ObjectLiteralExpression, SyntaxKind.FunctionExpression, SyntaxKind.ArrowFunction,
-  ].includes(expr.kind)) return false;
-  return undefined;
 }
