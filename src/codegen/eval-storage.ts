@@ -2,6 +2,8 @@ import { readNameLocation, writeNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 
+const R_R10 = 10;
+
 export function variableDestination(nameId: number, ctx: CompilerContext): number | undefined {
   const location = writeNameLocation(nameId, ctx);
   if (location?.kind === "local") return R_R10;
