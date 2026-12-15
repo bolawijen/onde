@@ -455,3 +455,16 @@ test("u32 access rejects invalid logical buffer lengths", () => {
   expect(() => writeU32(writeBytes, 0, 0xabcdef01)).toThrow("invalid logical length");
   expect(writeBytes.buffer[0]).toBe(0);
 });
+
+test("u32 access rejects non-byte-array backing storage", () => {
+  const readBytes = new Bytes(4);
+  readBytes.setUint32(0x12345678);
+  readBytes.buffer = [0x78, 0x56, 0x34, 0x12] as unknown as Uint8Array;
+  expect(readU32(readBytes, 0)).toBeUndefined();
+
+  const writeBytes = new Bytes(4);
+  writeBytes.setUint32(0x12345678);
+  writeBytes.buffer = [0, 0, 0, 0] as unknown as Uint8Array;
+  expect(() => writeU32(writeBytes, 0, 0xabcdef01)).toThrow("invalid backing storage");
+  expect(writeBytes.length).toBe(4);
+});
