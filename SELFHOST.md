@@ -11,7 +11,7 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The current branch checkpoint recorded here is
-`feat/native-compiler` at `430995c43d5880375b2651e46e76af9999c9e5fb`
+`feat/native-compiler` at `3bab8dea18d0a49e30c7263bf2f4098b88191caa`
 (2026-12-15). Recheck CI and the branch head before relying on this snapshot.
 
 ## Bootstrap compiler and smoke check
@@ -33,7 +33,7 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `430995c43d5880375b2651e46e76af9999c9e5fb`:
+For commit `3bab8dea18d0a49e30c7263bf2f4098b88191caa`:
 
 - Unit tests: passed.
 - Parser tests: passed.
@@ -47,7 +47,7 @@ The first fatal allocation error in the self-host log is:
 ```text
 cannot allocate local variable "awaited":
 six registers exhausted;
-locals=[list, index, arg, ctx, expr, kind]
+locals=[list, index, arg, ctx, expr, kind, awaited]
 ```
 
 The failure occurs in `writeNameId` while `declareTableVariables`
@@ -70,14 +70,30 @@ These are work areas, not a claim that there are exactly eight independent
 bugs. Re-scan the latest self-host diagnostics after each foundational fix.
 
 1. **Local/register storage**
-   - Current fatal error: allocation of `slot` with six locals already live
-     (`list`, `index`, `kind`, `value`, `ctx`, `count`).
-   - Specify virtual/local values, physical register capacity, lifetime reuse,
-     and spill-slot ownership.
-   - Keep spill storage separate from object layouts, byte buffers, and
-     instruction-buffer capacity.
-   - Add pressure tests, including nested scopes and calls, plus a negative
-     test for genuinely unsupported exhaustion if spilling is not yet present.
+   - Latest fatal error: `writeNameId` rejects local `awaited` after six
+     locals (`list`, `index`, `arg`, `ctx`, `expr`, `kind`) have been
+     assigned legacy physical registers.
+   - Local-name identity now has an unbounded stack-slot index API
+     (`writeLocalNameSlot` / `readLocalNameSlot`), and frame-backed
+     rbp-relative load/store helpers exist. These are preparatory APIs only:
+     the active emitter still calls the register-only `writeNameId` and
+     `readNameId` paths.
+   - The function frame layout reserves saved-register, local, and spill
+     ranges with ABI alignment, but its prologue/epilogue and local slots are
+     not yet wired into function emission. In particular, rbp is still used
+     by the legacy variable-register mapping and cannot yet become the frame
+     pointer.
+   - The standalone linear-scan allocator still consumes separately supplied
+     use/def records and CFG blocks; production lowering does not yet emit
+     virtual-register IR or consume allocation locations.
+   - Next dependency order: separate globals from function locals; introduce
+     location-aware local reads/writes and migrate mutation/call/array paths;
+     plan frame size before or patch it after body emission; wire prologue,
+     epilogue, spill reload/store and allocator results; then remove the
+     six-local limit. Keep ABI argument-register count separate from source
+     function arity.
+   - Add end-to-end pressure tests for 7, 8, 16, and 100 locals, including
+     nested scopes, mutation, calls, branches, and loops.
 
 2. **Cross-module symbol resolution and linking**
    - CI reports plugin functions that are not registered as imports, including
