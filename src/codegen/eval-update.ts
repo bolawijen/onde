@@ -1,10 +1,8 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
-import { SyntaxKind } from "../parser/syntax";
 import { addImm, loadElem, storeElem, subImm } from "./control-flow";
 import type { CompilerContext } from "./context";
 import { objectAccess } from "./object";
-import { nameValueRegister } from "./eval-storage";
 import { tableObjectAccess } from "./eval-property-access";
 
 const R_RAX = 0;
