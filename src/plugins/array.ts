@@ -8,7 +8,10 @@ const RAX = 0;
 // Array literals and bindings with known array storage retain their kind in
 // the call-argument table. Unknown runtime pointers are never guessed.
 export function isArray(args: number, ctx: CompilerContext): number {
-  if ((readArgCount(args, ctx) ?? 0) === 0) {
+  const count = readArgCount(args, ctx);
+  if (count === undefined)
+    throw new TypeError("Array.isArray received an invalid argument list");
+  if (count === 0) {
     movImm(RAX, 0, ctx);
     return RAX;
   }
