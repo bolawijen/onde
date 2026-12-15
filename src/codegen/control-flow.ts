@@ -247,6 +247,11 @@ export function neg(reg: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xc0 | (3 << 3) | (reg & 7));
 }
 
+// not r/m64 -> REX.W F7 /2.
+export function notReg(reg: number, ctx: CompilerContext): void {
+  ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xd0 | (reg & 7));
+}
+
 // Signed division: dest = lhs / divisor, or lhs % divisor when `mod`.
 // Uses the implicit rdx:rax dividend, so it clobbers rax and rdx.
 export function divMod(dest: number, lhs: number, divisor: number, mod: boolean, ctx: CompilerContext): void {
