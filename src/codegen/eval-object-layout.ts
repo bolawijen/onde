@@ -15,6 +15,8 @@ import { objectPropertySlot, PROP_OBJECT } from "./tables";
  * argument is a nested property (for example identity(state.options)).
  */
 export function objectValueLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
+  if (table.kinds[argument] === SyntaxKind.CallExpression)
+    return objectReturnLayout(table, argument, ctx);
   const properties: string[] = [];
   let root = argument;
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
