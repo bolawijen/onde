@@ -39,6 +39,8 @@ async function selfhost(): Promise<void> {
   const stage3Smoke = `/tmp/onde-selfhost-${suffix}-stage3-smoke`;
   const stage4 = `/tmp/onde-selfhost-${suffix}-stage4`;
   const stage4Smoke = `/tmp/onde-selfhost-${suffix}-stage4-smoke`;
+  const stage5 = `/tmp/onde-selfhost-${suffix}-stage5`;
+  const stage5Smoke = `/tmp/onde-selfhost-${suffix}-stage5-smoke`;
 
   // The checked-in ./bin/onde is the Bun-launched bootstrap compiler.
   await run("bootstrap compiling Onde", ["./bin/onde", "./src/onde.ts", "-o", stage2]);
@@ -64,11 +66,18 @@ async function selfhost(): Promise<void> {
   await run("stage 4 compiling smoke test", [stage4, "./tests/hi.ts", "-o", stage4Smoke]);
   await requireArtifact(stage4Smoke);
   await runSmoke("stage 4 smoke executable", [stage4Smoke]);
+
+  // Keep validating compiler-on-compiler output at the latest stage too.
+  await run("stage 4 compiling Onde", [stage4, "./src/onde.ts", "-o", stage5]);
+  await requireArtifact(stage5);
+  await run("stage 5 compiling smoke test", [stage5, "./tests/hi.ts", "-o", stage5Smoke]);
+  await requireArtifact(stage5Smoke);
+  await runSmoke("stage 5 smoke executable", [stage5Smoke]);
 }
 
 try {
   await selfhost();
-  console.log("source self-host passed: bootstrap -> stage 2 -> stage 3");
+  console.log("source self-host passed: bootstrap -> stage 2 -> stage 3 -> stage 4 -> stage 5");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
