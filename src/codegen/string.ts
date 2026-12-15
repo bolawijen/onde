@@ -159,49 +159,87 @@ function cStringIncludesScan(dest: number, base: number, length: number, start: 
   return true;
 }
 
+type CStringSuffixState = {
+  length: number;
+  start: number;
+  missing: number;
+  scan: number;
+  scanDone: number;
+  tooShort: number;
+  mismatches: number[];
+  done: number;
+  noMatch: number;
+};
+
+function internCStringSuffix(suffix: string, ctx: CompilerContext): CStringSuffixState | undefined {
+  if (suffix.includes("\0")) return undefined;
+  const id = writeIntern(suffix, ctx);
+  const length = ctx.internLengths[id];
+  const start = ctx.internStarts[id];
+  if (length === undefined || start === undefined || length > 0x7fffffff) return undefined;
+  return {
+    length, start, missing: -1, scan: -1, scanDone: -1,
+    tooShort: -1, mismatches: [], done: -1, noMatch: -1,
+  };
+}
+
+function beginCStringSuffixScan(base: number, state: CStringSuffixState, ctx: CompilerContext): void {
+  cmp({ reg: base }, { imm: 0 }, ctx);
+  state.missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  movImm(R10, 0, ctx);
+  state.scan = ctx.instructs.length;
+}
+
+function emitCStringSuffixChecks(base: number, state: CStringSuffixState, ctx: CompilerContext): void {
+  for (let i = 0; i < state.length; i++) {
+    loadByteIndexed(R11, base, R10, ctx);
+    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(state.start + i) }, ctx);
+    state.mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    addImm(R10, 1, ctx);
+  }
+}
+
+function patchCStringSuffixMismatches(state: CStringSuffixState, ctx: CompilerContext): void {
+  for (let i = 0; i < state.mismatches.length; i++)
+    patchJump(state.mismatches[i], state.noMatch, ctx);
+}
+
+function finishCStringSuffix(dest: number, state: CStringSuffixState, ctx: CompilerContext): void {
+  state.noMatch = ctx.instructs.length;
+  patchJump(state.missing, state.noMatch, ctx);
+  patchJump(state.tooShort, state.noMatch, ctx);
+  patchCStringSuffixMismatches(state, ctx);
+  movImm(dest, 0, ctx);
+  patchJump(state.done, ctx.instructs.length, ctx);
+}
+
 // Compare a runtime UTF-8 C string with a compile-time suffix. The receiver
 // stays in its existing register; r10 tracks the byte index and r11 holds each
 // loaded byte. No temporary string or heap allocation is needed.
 export function cStringEndsWith(dest: number, base: number, suffix: string, ctx: CompilerContext): boolean {
-  if (suffix.includes("\0")) return false;
-  const id = writeIntern(suffix, ctx);
-  if (ctx.internLengths[id] === undefined || ctx.internStarts[id] === undefined || ctx.internLengths[id] > 0x7fffffff) return false;
-  if (ctx.internLengths[id] === 0) {
+  const state = internCStringSuffix(suffix, ctx);
+  if (state === undefined) return false;
+  if (state.length === 0) {
     movImm(dest, 1, ctx);
     return true;
   }
 
-  cmp({ reg: base }, { imm: 0 }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movImm(R10, 0, ctx);
-  const scan = ctx.instructs.length;
+  beginCStringSuffixScan(base, state, ctx);
   loadByteIndexed(R11, base, R10, ctx);
   cmp({ reg: R11 }, { imm: 0 }, ctx);
-  const scanDone = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  state.scanDone = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   addImm(R10, 1, ctx);
-  const scanBack = jmp(ctx);
-  patchJump(scanBack, scan, ctx);
-  patchJump(scanDone, ctx.instructs.length, ctx);
+  patchJump(jmp(ctx), state.scan, ctx);
+  patchJump(state.scanDone, ctx.instructs.length, ctx);
 
-  cmp({ reg: R10 }, { imm: ctx.internLengths[id] }, ctx);
-  const tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
-  addImm(R10, -suffixLength, ctx);
-  const mismatches: number[] = [];
-  for (let i = 0; i < ctx.internLengths[id]; i++) {
-    loadByteIndexed(R11, base, R10, ctx);
-    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(ctx.internStarts[id] + i) }, ctx);
-    mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
-    addImm(R10, 1, ctx);
-  }
+  cmp({ reg: R10 }, { imm: state.length }, ctx);
+  state.tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  addImm(R10, -state.length, ctx);
+  emitCStringSuffixChecks(base, state, ctx);
 
   movImm(dest, 1, ctx);
-  const done = jmp(ctx);
-  const noMatch = ctx.instructs.length;
-  patchJump(missing, noMatch, ctx);
-  patchJump(tooShort, noMatch, ctx);
-  for (const mismatch of mismatches) patchJump(mismatch, noMatch, ctx);
-  movImm(dest, 0, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
+  state.done = jmp(ctx);
+  finishCStringSuffix(dest, state, ctx);
   return true;
 }
 
