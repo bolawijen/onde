@@ -981,21 +981,19 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 }
 
 // Emit register allocation / initialization for a variable declaration list.
-export function declareVariables(list: ts.VariableDeclarationList | AstTable, ctx: CompilerContext, index = -1): void {
-  const table = index >= 0 ? list as AstTable : undefined;
-  if (table) {
-    const decl = table.firstChildren[index];
-    const nameNode = table.firstChildren[decl];
-    const initializer = table.nextSiblings[nameNode];
-    const name = astText(table, nameNode);
-    if (initializer === -1) {
-      ctx.warnings.push(`native uninitialized variable ${name} at byte ${table.starts[decl]} is not lowered`);
+export function declareVariables(list: any, ctx: CompilerContext, index = -1): void {
+  if (index >= 0) {
+    let nameNode = list.firstChildren[list.firstChildren[index]];
+    const name = astText(list, nameNode);
+    nameNode = list.nextSiblings[nameNode];
+    if (nameNode === -1) {
+      ctx.warnings.push(`native uninitialized variable ${name} at byte ${list.starts[list.firstChildren[index]]} is not lowered`);
       return;
     }
     const nameId = writeIntern(name, ctx);
-    const kind = table.kinds[initializer];
-    if ((table.flags[index] & AST_FLAG_CONST) !== 0 && (table.flags[index] & AST_FLAG_EXPORTED) === 0 && kind === SyntaxKind.NumericLiteral) {
-      const value = Number(astText(table, initializer));
+    if ((list.flags[index] & AST_FLAG_CONST) !== 0 && (list.flags[index] & AST_FLAG_EXPORTED) === 0 &&
+        list.kinds[nameNode] === SyntaxKind.NumericLiteral) {
+      const value = Number(astText(list, nameNode));
       const constantIndex = ctx.constantIds.indexOf(nameId);
       if (constantIndex === -1) {
         ctx.constantIds.push(nameId);
@@ -1003,84 +1001,83 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       }
       return;
     }
-    if (kind === SyntaxKind.ObjectLiteralExpression) {
+    if (list.kinds[nameNode] === SyntaxKind.ObjectLiteralExpression) {
       const reg = writeNameId(nameId, ctx);
       if (reg === undefined) return;
-      const layout = materializeObjectLiteral(reg, table, initializer, ctx, (valueDest, ast, valueIndex, context) =>
+      const layout = materializeObjectLiteral(reg, list, nameNode, ctx, (valueDest, ast, valueIndex, context) =>
         evalExpression(valueDest, ast, context, valueIndex));
       if (layout === undefined) {
-        ctx.warnings.push(`native object literal at byte ${table.starts[initializer]} is not lowered`);
+        ctx.warnings.push(`native object literal at byte ${list.starts[nameNode]} is not lowered`);
         return;
       }
       ctx.objectLayouts[nameId] = layout;
       return;
     }
-    if (kind === SyntaxKind.StringLiteral) {
-      writeU32(ctx.stringVals, nameId, writeIntern(astText(table, initializer).slice(1, -1), ctx) + 1);
+    if (list.kinds[nameNode] === SyntaxKind.StringLiteral) {
+      writeU32(ctx.stringVals, nameId, writeIntern(astText(list, nameNode).slice(1, -1), ctx) + 1);
       return;
     }
-    if (kind === SyntaxKind.ArrayLiteralExpression) {
+    if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
       let count = 0;
-      for (let el = table.firstChildren[initializer]; el !== -1; el = table.nextSiblings[el]) count++;
+      for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el]) count++;
       const reg = allocArray(name, count, ctx);
       if (reg === undefined) return;
       let i = 0;
-      for (let el = table.firstChildren[initializer]; el !== -1; el = table.nextSiblings[el], i++) {
-        const elKind = table.kinds[el];
+      for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el], i++) {
+        const elKind = list.kinds[el];
         if (elKind === SyntaxKind.NumericLiteral) {
-          const val = Number(astText(table, el));
+          const val = Number(astText(list, el));
           storeElemImm(reg, i * 8, val, 8, ctx);
         } else if (elKind === SyntaxKind.StringLiteral) {
-          const str = astText(table, el).slice(1, -1);
+          const str = astText(list, el).slice(1, -1);
           const off = internBytes(str, ctx);
           dataAddr(0, off, ctx);
           storeElem(reg, i * 8, 0, 8, ctx);
         } else if (elKind === SyntaxKind.Identifier) {
-          const elName = astText(table, el);
+          const elName = astText(list, el);
           const elReg = readNameId(readIntern(elName, ctx), ctx);
           if (elReg !== undefined) storeElem(reg, i * 8, elReg, 8, ctx);
         }
       }
       return;
     }
-    if (kind === SyntaxKind.NewExpression) {
-      const call = table.firstChildren[initializer];
-      if (call !== -1 && table.kinds[call] === SyntaxKind.CallExpression) {
-        const callee = table.firstChildren[call];
-        const argument = callee === -1 ? -1 : table.nextSiblings[callee];
-        if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
-            table.kinds[argument] === SyntaxKind.NumericLiteral && table.nextSiblings[argument] === -1 &&
-            allocTypedArrayByName(name, astText(table, callee), Number(astText(table, argument)), ctx))
+    if (list.kinds[nameNode] === SyntaxKind.NewExpression) {
+      const call = list.firstChildren[nameNode];
+      if (call !== -1 && list.kinds[call] === SyntaxKind.CallExpression) {
+        const callee = list.firstChildren[call];
+        const argument = callee === -1 ? -1 : list.nextSiblings[callee];
+        if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
+            list.kinds[argument] === SyntaxKind.NumericLiteral && list.nextSiblings[argument] === -1 &&
+            allocTypedArrayByName(name, astText(list, callee), Number(astText(list, argument)), ctx))
           return;
       }
     }
     const reg = writeNameId(nameId, ctx);
     if (reg === undefined) return;
-    setIntegerVar(ctx, nameId, nativeIntegerExpression(table, initializer, ctx));
+    setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
     let nativeConditionalString = false;
-    if (kind === SyntaxKind.ConditionalExpression) {
-      const condition = table.firstChildren[initializer];
-      const whenTrue = table.nextSiblings[condition];
-      const whenFalse = table.nextSiblings[whenTrue];
+    if (list.kinds[nameNode] === SyntaxKind.ConditionalExpression) {
+      const condition = list.firstChildren[nameNode];
+      const whenTrue = list.nextSiblings[condition];
+      const whenFalse = list.nextSiblings[whenTrue];
       const isNativeString = (value: number): boolean => {
-        while (table.kinds[value] === SyntaxKind.ParenthesizedExpression)
-          value = table.firstChildren[value];
-        return astArgvIndex(table, value) !== undefined || table.kinds[value] === SyntaxKind.StringLiteral ||
-          table.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
+        while (list.kinds[value] === SyntaxKind.ParenthesizedExpression)
+          value = list.firstChildren[value];
+        return astArgvIndex(list, value) !== undefined || list.kinds[value] === SyntaxKind.StringLiteral ||
+          list.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
       };
       nativeConditionalString = whenTrue !== -1 && whenFalse !== -1 &&
         isNativeString(whenTrue) && isNativeString(whenFalse);
     }
-    const argvString = kind === SyntaxKind.ElementAccessExpression
-      ? astArgvIndex(table, initializer) !== undefined
-      : kind === SyntaxKind.BinaryExpression &&
-        astArgvIndex(table, table.firstChildren[initializer]) !== undefined;
+    const argvString = list.kinds[nameNode] === SyntaxKind.ElementAccessExpression
+      ? astArgvIndex(list, nameNode) !== undefined
+      : list.kinds[nameNode] === SyntaxKind.BinaryExpression &&
+        astArgvIndex(list, list.firstChildren[nameNode]) !== undefined;
     if (nativeConditionalString || argvString)
       ctx.runtimeStringVars[nameId] = 1;
-    expr(reg, table, ctx, initializer);
-    if (kind === SyntaxKind.CallExpression) {
-      const callee = table.firstChildren[initializer];
-      const layout = objectReturnLayout(table, initializer, ctx);
+    expr(reg, list, ctx, nameNode);
+    if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
+      const layout = objectReturnLayout(list, nameNode, ctx);
       if (layout >= 0) ctx.objectLayouts[nameId] = layout;
     }
     return;
