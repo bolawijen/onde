@@ -42,7 +42,6 @@ import { applyBinaryOperation } from "./eval-arithmetic";
 import { lowerSafeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
-import { needsRaxSave } from "./eval-analysis";
 import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
 import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { objectReturnLayout } from "./eval-object-layout";
