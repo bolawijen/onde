@@ -925,7 +925,10 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
         operatorText(table, index) !== "=") return false;
     return assignTableIdentifierValue(table, left, right, ctx);
   }
-  be = be as ts.BinaryExpression;
+  return assignTypeScriptAssignment(be as ts.BinaryExpression, ctx);
+}
+
+function assignTypeScriptAssignment(be: ts.BinaryExpression, ctx: CompilerContext): boolean {
   if (be.left.kind === SyntaxKind.ElementAccessExpression) {
     const ea = be.left as ts.ElementAccessExpression;
     if (ea.expression.kind !== SyntaxKind.Identifier) return false;
@@ -962,7 +965,6 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     return true;
   }
   return plain !== undefined ? applyOp(dest, plain, be.right, ctx) : false;
-}
 
 
 // Emit register allocation / initialization for a variable declaration list.
