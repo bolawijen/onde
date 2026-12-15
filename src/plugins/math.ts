@@ -61,8 +61,7 @@ export function max(args: number, ctx: CompilerContext): number {
   patchJump(nonzeroOperand, ctx.instructs.length, ctx);
 
   const done = jmp(ctx);
-  const nanLabel = ctx.instructs.length;
-  for (const operand of unordered) patchJump(operand, nanLabel, ctx);
+  for (const operand of unordered) patchJump(operand, ctx.instructs.length, ctx);
   movFloatImm(REG_R10, Number.NaN, ctx);
   movQXmmFromReg(XMM0, REG_R10, ctx);
   patchJump(done, ctx.instructs.length, ctx);
