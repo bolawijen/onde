@@ -49,7 +49,7 @@ import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eva
 import { assignTableIdentifierValue } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tablePropertyAccess } from "./eval-property-access";
-import { tableElementAccess } from "./eval-element-access";
+import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
 import { compareArgvString } from "./eval-argv";
 
@@ -376,20 +376,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.ElementAccessExpression: {
       if (table) return tableElementAccess(dest, table, index, ctx, evalExpression);
-      const ea = expr as ts.ElementAccessExpression;
-      const bunArgumentIndex = bunArgIndex(expr);
-      if (bunArgumentIndex !== undefined) {
-        bunArg(dest, bunArgumentIndex, ctx);
-        return true;
-      }
-      if (ea.expression.kind === SyntaxKind.Identifier) {
-        const name = identifierText(ea.expression as ts.Identifier);
-        const buf = getBuffer(name, ctx);
-        if (buf !== -1) return bufferLoad(dest, name, ea.argumentExpression, buf, ctx);
-      }
-      const str = evalString(ea.expression, ctx);
-      if (str !== null) return stringChar(dest, str, ea.argumentExpression, ctx);
-      return false;
+      return expressionElementAccess(dest, expr as ts.ElementAccessExpression, ctx);
     }
   }
   return false;
