@@ -1,7 +1,7 @@
 import { BIN_ADD, BIN_DIV, BIN_MOD, BIN_MUL, BIN_SUB } from "./ops";
 import type { BinOp } from "./ops";
 
-export function nativeBinOp(operator: string): BinOp | undefined {
+export function binOpFromOperator(operator: string): BinOp | undefined {
   switch (operator) {
     case "+": return BIN_ADD;
     case "-": return BIN_SUB;
