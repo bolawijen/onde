@@ -7,7 +7,7 @@
  * this result, the legacy direct-register path remains unchanged.
  */
 
-import { frameSlotOffset } from "./frame-layout";
+import { frameSlotOffset, FUNCTION_SAVED_REGISTER_SLOTS } from "./frame-layout";
 
 export type VirtualRegister = number;
 
@@ -235,10 +235,12 @@ export function allocateLinearScan(
 }
 
 /** Validate a stack-frame spill slot before encoding its rbp-relative address. */
-export function spillFrameOffset(slot: number, frameSize: number): number {
+export function spillFrameOffset(slot: number, frameSize: number, localSlots = 0): number {
   if (!Number.isSafeInteger(slot) || slot < 0)
     throw new RangeError(`invalid spill slot: ${slot}`);
-  if (!Number.isSafeInteger(frameSize) || frameSize < 0 || frameSize % 8 !== 0)
+  if (!Number.isSafeInteger(localSlots) || localSlots < 0)
+    throw new RangeError(`invalid local slot count: ${localSlots}`);
+  if (!Number.isSafeInteger(frameSize) || frameSize < 0 || frameSize % 16 !== 0)
     throw new RangeError(`invalid spill frame size: ${frameSize}`);
-  return frameSlotOffset(slot, frameSize);
+  return frameSlotOffset(FUNCTION_SAVED_REGISTER_SLOTS + localSlots + slot, frameSize);
 }
