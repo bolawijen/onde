@@ -41,7 +41,7 @@ import { binOpFromOperator } from "./eval-operators";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { lowerSafeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
-import { isIntegerExpression } from "./eval-integers";
+import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
 import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
 import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
@@ -63,18 +63,6 @@ function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext
 }
 
 // Evaluate `expr` and leave its value in register `dest`.
-
-function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean): void {
-  if (nameId >= ctx.integerVars.length) {
-    let nextLength = ctx.integerVars.length * 2;
-    if (nextLength < 16) nextLength = 16;
-    if (nextLength < nameId + 1) nextLength = nameId + 1;
-    const next = new Uint8Array(nextLength);
-    next.set(ctx.integerVars);
-    ctx.integerVars = next;
-  }
-  ctx.integerVars[nameId] = isInteger ? 1 : 0;
-}
 
 
 
@@ -552,7 +540,7 @@ function assignTableAssignment(table: AstTable, index: number, ctx: CompilerCont
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
     return assignTableElement(table, left, right, ctx, expr);
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
-  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, { evaluate: expr, applyCompound: applyTableCompound, setInteger: setIntegerVar, isInteger: isIntegerExpression });
+  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, { evaluate: expr, applyCompound: applyTableCompound, setInteger: setIntegerVariable, isInteger: isIntegerExpression });
 }
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
@@ -687,7 +675,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     }
     reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
-    setIntegerVar(ctx, nameId, isIntegerExpression(list, nameNode, ctx));
+    setIntegerVariable(ctx, nameId, isIntegerExpression(list, nameNode, ctx));
     const numericValue = constantNumber(list, nameNode, ctx);
     ctx.floatVars[nameId] = numericValue !== undefined && Number.isFinite(numericValue) &&
       !Number.isInteger(numericValue) ? 1 : 0;
