@@ -582,6 +582,11 @@ function visitNodeChildren(node: ts.Node, visit: (child: ts.Node) => boolean): b
   return false;
 }
 
+export function containsCall(node: ts.Node): boolean {
+  if (node.kind === SyntaxKind.CallExpression) return true;
+  return visitNodeChildren(node, containsCall);
+}
+
 export function containsDivMod(node: ts.Node): boolean {
   if (node.kind === SyntaxKind.BinaryExpression) {
     const op = binOpOf((node as ts.BinaryExpression).operatorToken.kind);
