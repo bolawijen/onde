@@ -83,6 +83,7 @@ import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
 import { needsRaxSave } from "./eval-analysis";
 import { literalNullishness } from "./eval-predicates";
+import { argvIndex, stringLiteralValue } from "./eval-strings";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -364,32 +365,6 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
   return applyNativeRegisterOp(dest, op, dest === R_R10 ? R_R11 : R_R10, ctx);
 }
 
-function astArgvArgument(table: AstTable, index: number): number | undefined {
-  const base = table.firstChildren[index];
-  const argument = table.nextSiblings[base];
-  if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression || table.kinds[argument] !== SyntaxKind.NumericLiteral)
-    return undefined;
-  const object = table.firstChildren[base];
-  const property = table.nextSiblings[object];
-  if (astText(table, object) !== "Bun" || astText(table, property) !== "argv") return undefined;
-  return argument;
-}
-
-function astArgvIndex(table: AstTable, index: number): number | undefined {
-  if (table.kinds[index] !== SyntaxKind.ElementAccessExpression) return undefined;
-  const argument = astArgvArgument(table, index);
-  if (argument === undefined) return undefined;
-  const value = Number(astText(table, argument));
-  return Number.isSafeInteger(value) && value >= 2 ? value : undefined;
-}
-
-function astStringLiteralValue(table: AstTable, index: number): string | undefined {
-  if (table.kinds[index] !== SyntaxKind.StringLiteral) return undefined;
-  const literal = astText(table, index);
-  if (literal.length < 2 || literal[0] !== '"' && literal[0] !== "'" ||
-      literal[literal.length - 1] !== literal[0]) return undefined;
-  return literal.slice(1, -1);
-}
 
 function finishArgvStringEquals(dest: number, mismatches: number[], ctx: CompilerContext): void {
   movImm(dest, 1, ctx);
@@ -415,7 +390,7 @@ function compareArgvString(dest: number, argvIndex: number, value: string, ctx: 
 
 function argvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
   if (dest === R_R10 || dest === R_R11) return false;
-  const value = astStringLiteralValue(table, literalIndex);
+  const value = stringLiteralValue(table, literalIndex);
   if (value === undefined) return false;
   compareArgvString(dest, argvIndex, value, ctx);
   return true;
@@ -563,8 +538,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const right = table.nextSiblings[left];
         const operator = operatorText(table, index);
         if (operator === "===" || operator === "==") {
-          const leftArgv = astArgvIndex(table, left);
-          const rightArgv = astArgvIndex(table, right);
+          const leftArgv = argvIndex(table, left);
+          const rightArgv = argvIndex(table, right);
           if (leftArgv !== undefined && table.kinds[right] === SyntaxKind.StringLiteral)
             return argvStringEquals(dest, table, leftArgv, right, ctx);
           if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
@@ -802,7 +777,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.ElementAccessExpression: {
       if (table) {
-        const argvIndex = astArgvIndex(table, index);
+        const argvIndex = argvIndex(table, index);
         if (argvIndex !== undefined) {
           bunArg(dest, argvIndex, ctx);
           return true;
@@ -1097,7 +1072,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 function isNativeStringValue(list: AstTable, value: number): boolean {
   while (list.kinds[value] === SyntaxKind.ParenthesizedExpression)
     value = list.firstChildren[value];
-  return astArgvIndex(list, value) !== undefined || list.kinds[value] === SyntaxKind.StringLiteral ||
+  return argvIndex(list, value) !== undefined || list.kinds[value] === SyntaxKind.StringLiteral ||
     list.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
 }
 
@@ -1112,9 +1087,9 @@ function isConditionalRuntimeString(list: AstTable, node: number): boolean {
 
 function isArgvRuntimeString(list: AstTable, node: number): boolean {
   if (list.kinds[node] === SyntaxKind.ElementAccessExpression)
-    return astArgvIndex(list, node) !== undefined;
+    return argvIndex(list, node) !== undefined;
   return list.kinds[node] === SyntaxKind.BinaryExpression &&
-    astArgvIndex(list, list.firstChildren[node]) !== undefined;
+    argvIndex(list, list.firstChildren[node]) !== undefined;
 }
 
 function isRuntimeStringExpression(list: AstTable, node: number): boolean {
