@@ -171,21 +171,20 @@ function writeNativeArrayArg(list: number, argIndex: number, table: AstTable, in
 }
 
 function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.TypeOfExpression) return writeNativeTypeofArg(list, argIndex, table, index, ctx);
-  if (kind === SyntaxKind.StringLiteral) {
+  if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeNativeTypeofArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.StringLiteral) {
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
   }
-  if (kind === SyntaxKind.NumericLiteral) return writeNativeNumberArg(list, argIndex, astText(table, index), ctx);
-  if (kind === SyntaxKind.Identifier) return writeNativeIdentifierArg(list, argIndex, astText(table, index), ctx);
-  if (kind === SyntaxKind.ElementAccessExpression) {
+  if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNativeNumberArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.Identifier) return writeNativeIdentifierArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) {
     const argvIndex = nativeArgvIndex(table, index);
     if (argvIndex === undefined) return false;
     writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
     return true;
   }
-  if (kind === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
   return false;
 }
 // Lower a native AST call through the same registered plugin emitters as the
