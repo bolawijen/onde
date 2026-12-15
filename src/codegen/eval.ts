@@ -33,6 +33,7 @@ import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister } from "./eval-storage";
+import { tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
@@ -631,20 +632,11 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
   return false;
 }
 
-function tableNameDestination(table: AstTable, left: number, ctx: CompilerContext): number | undefined {
-  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
-  return location ? R_R10 : undefined;
-}
 
-function loadTableName(table: AstTable, left: number, destination: number, ctx: CompilerContext): void {
-  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
-  if (location) loadNameLocation(destination, location, ctx.functionFrame ?? undefined, ctx);
-}
 
-function storeTableName(table: AstTable, left: number, source: number, ctx: CompilerContext): void {
-  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
-  if (location) storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
-}
+
+
+
 
 function applyTableCompound(
   dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
@@ -998,18 +990,7 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
   }
 }
 
-function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContext): boolean {
-  const location = readNameLocation(nameId, ctx);
-  if (!location) return false;
-  const reg = location.kind === "global" && location.register !== undefined ? location.register : R_R10;
-  if (location.kind === "global" && location.register !== undefined) {
-    // The cached global register already contains the current value.
-  } else loadNameLocation(reg, location, ctx.functionFrame ?? undefined, ctx);
-  if (increment) addImm(reg, 1, ctx);
-  else subImm(reg, 1, ctx);
-  storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
-  return true;
-}
+
 
 function updateObjectPropertyByOne(expression: ts.Expression, increment: boolean, ctx: CompilerContext): boolean {
   const access = objectAccess(expression, ctx);
