@@ -6,17 +6,30 @@ Version **0.1.0** can compile and run a simple program such as `hi.ts`.
 Version **0.2.0** targets a compiler that can compile its own source, then
 rebuild itself successfully.
 
-**Current status: BLOCKED.** The Bun bootstrap and the test suite pass, but the
-self-host build does not yet produce a working compiler executable. Do not
-retire the TypeScript parser or mark this checkpoint complete.
+**Current status: BLOCKED.** The latest CI run has four compile-test
+regressions, so the test suite is not currently green. The latest inspected
+self-host gate remains the earlier checkpoint described below; the new run
+does not establish a newer self-host result. Do not retire the TypeScript
+parser or mark this checkpoint complete.
 
-The latest completed CI checkpoint inspected for this document is
-`feat/native-compiler` at `b94f65274fa55e158f9286d58450eec357011316`
-(2026-12-15; Actions run `49507598291`). Unit, parser, compile, and codegen
-tests pass, and the bootstrap executable is built. The self-host lowering gate
-fails at **3,007 unsupported constructs**, before stage 2 can be verified.
-The documentation commits that follow this code checkpoint do not change the
-compiler sources.
+The latest branch head inspected for this update is
+`c2afaaf214f894f37de3ca8ccefbaee3d034dded` (2026-12-15; Actions run
+`49579033524`). Its `Test suites` job stops in compile tests: **172 passed,
+4 failed** across 176 tests. All four failures are in
+`tests/compile/array.test.ts` and assert exact machine-code byte sequences
+for fixed-index array reads/writes and variable/computed-index reads. The
+expected byte patterns were not found (`findBytes` returned `-1`). Other
+array initialization and computed-index write tests in that file passed.
+This identifies a focused codegen regression surface; it does not yet prove
+whether the implementation or the byte-level expectations are stale.
+
+The latest inspected self-host lowering result is still commit
+`b94f65274fa55e158f9286d58450eec357011316` (Actions run
+`49507598291`): its lowering gate reported thousands of unsupported
+construct diagnostics and stage 2 was not reached. Do not combine the
+unsupported-diagnostic event count with the unique number of unsupported
+construct kinds. The current `c2afaaf` CI run fails earlier in the test job
+and provides no new self-host measurement.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -56,33 +69,44 @@ bun build --compile ./src/onde.ts --outfile ./bin/onde
 This only verifies the Bun-built bootstrap executable and its output program.
 It does **not** prove that the self-host compiler works.
 
-## Latest verified CI checkpoint
+## Latest CI evidence
 
-For commit `b94f65274fa55e158f9286d58450eec357011316` (Actions run
-`49507598291`; latest completed code CI checkpoint):
+### Current branch head: `c2afaaf214f894f37de3ca8ccefbaee3d034dded`
+
+Actions run `49579033524` (2026-12-15), job `Test suites`:
+
+- Compile tests: **172 passed, 4 failed** (176 tests across 56 files).
+- All four failures are in `tests/compile/array.test.ts`:
+  - fixed-index array read: expected 64-bit load byte sequence absent;
+  - fixed-index array write: expected 64-bit immediate-store sequence absent;
+  - variable-index array read: expected scaled-slot load sequence absent;
+  - computed-index array read: expected scaled-slot load sequence absent.
+- Each failure is a byte-pattern assertion where `findBytes` returned
+  `-1`. Array initialization, array length, and computed-index array write
+  tests in the same file passed.
+- The CI job failed in the compile-test step. No passing full-suite or newer
+  self-host result is established by this run.
+
+### Previous self-host checkpoint: `b94f65274fa55e158f9286d58450eec357011316`
+
+Actions run `49507598291`:
 
 - Unit tests: **passed** (3 tests).
 - Parser tests: **passed** (92 tests across 16 files).
 - Compile tests: **passed** (166 tests across 53 files).
 - Codegen tests: **passed** (64 tests across 17 files).
 - Bootstrap executable build: **passed**.
-- `Verify self-host bootstrap`: **failed** at the lowering gate.
+- `Verify self-host bootstrap`: **failed** at the lowering gate, before
+  stage 2 could be verified.
+- The gate output reported `2999 unsupported construct(s)`; the log
+  inventory also contained 3,007 diagnostic events. These are diagnostic
+  counts, not a reliable count of unique unsupported construct kinds.
 
-The current reported failure is:
-
-```text
-Error: selfhost lowering reached 2999 unsupported construct(s)
-```
-
-The test suite now passes the `Array.isArray` compile and codegen coverage
-that failed in the preceding checkpoint. This is progress in the builtin
-surface, but it does not prove all source callsites or runtime shapes are
-supported by the self-host path. The self-host gate emits many individual
-unsupported-condition diagnostics (including `IfStatement` conditions); the
-run does not provide a reliable unique-construct breakdown. Treat 3,007 as
-diagnostic events, not 2,999 independent bugs. Re-scan the diagnostics after
-each lowering change and avoid carrying category counts forward from older
-runs.
+At that checkpoint, `Array.isArray` compile and codegen coverage passed.
+That is limited evidence for the supported argument kinds, not proof that
+all array operations or all runtime pointer shapes are supported. Re-scan
+the diagnostics after each lowering change and do not carry category counts
+forward from older runs.
 
 ## Blockers, ordered by dependency
 
