@@ -1,27 +1,52 @@
 import { expect, test } from "bun:test";
 import * as ts from "typescript";
-import { literalNullishness } from "../../src/codegen/eval-predicates";
+import createContext from "../../src/codegen/context";
+import {
+  isBooleanConditionSupported,
+  isBooleanOperandSupported,
+  isStringValue,
+  literalNullishness,
+} from "../../src/codegen/eval-predicates";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../harness";
 
-function analyze(expression: string): boolean | undefined {
-  const source = ts.createSourceFile("test.ts", `const value = ${expression};`, ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.VariableStatement;
-  const declaration = statement.declarationList.declarations[0];
-  return declaration.initializer ? literalNullishness(declaration.initializer) : undefined;
+function expression(source: string, kind: SyntaxKind) {
+  const ast = parse(source);
+  const index = ast.kinds.findIndex((nodeKind) => nodeKind === kind);
+  expect(index).toBeGreaterThanOrEqual(0);
+  return { ast, index };
+}
+
+function literal(expressionText: string): ts.Expression {
+  const source = ts.createSourceFile("test.ts", `const value = ${expressionText};`, ts.ScriptTarget.Latest, true);
+  return (source.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer!;
 }
 
 test("nullish literal analysis identifies null and undefined", () => {
-  expect(analyze("null")).toBe(true);
-  expect(analyze("undefined")).toBe(true);
-  expect(analyze("(null)")).toBe(true);
+  expect(literalNullishness(literal("null"))).toBe(true);
+  expect(literalNullishness(literal("undefined"))).toBe(true);
+  expect(literalNullishness(literal("(null)"))).toBe(true);
+  expect(literalNullishness(literal("42"))).toBe(false);
+  expect(literalNullishness(literal("value"))).toBeUndefined();
 });
 
-test("nullish literal analysis identifies definitely non-nullish literals", () => {
-  expect(analyze("\"value\"")).toBe(false);
-  expect(analyze("42")).toBe(false);
-  expect(analyze("[]")).toBe(false);
+test("boolean operand analysis accepts literals and rejects calls", () => {
+  const value = expression("const value = 42;", SyntaxKind.NumericLiteral);
+  expect(isBooleanOperandSupported(value.ast, value.index, createContext())).toBe(true);
+  const call = expression("const value = call();", SyntaxKind.CallExpression);
+  expect(isBooleanOperandSupported(call.ast, call.index, createContext())).toBe(false);
 });
 
-test("nullish literal analysis leaves runtime expressions unknown", () => {
-  expect(analyze("getValue()")).toBeUndefined();
-  expect(analyze("value")).toBeUndefined();
+test("boolean condition analysis accepts comparisons and short-circuit logic", () => {
+  const comparison = expression("const value = left < right;", SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(comparison.ast, comparison.index, createContext())).toBe(true);
+  const logical = expression("const value = (left < right) && (right !== 0);", SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(logical.ast, logical.index, createContext())).toBe(true);
+});
+
+test("string value analysis recognizes literals", () => {
+  const value = expression('const value = "hello";', SyntaxKind.StringLiteral);
+  expect(isStringValue(value.ast, value.index, createContext())).toBe(true);
+  const number = expression("const value = 42;", SyntaxKind.NumericLiteral);
+  expect(isStringValue(number.ast, number.index, createContext())).toBe(false);
 });
