@@ -49,6 +49,7 @@ export type CompilerContext = {
   objectPropValueTypes: number[];
   objectPropObjectIds: number[];
   objectDepth: number;
+  objectInitIndices: number[];
   blobLengths: number[];
   blobOffsets: number[];
   blobTypes: number[];
@@ -183,6 +184,7 @@ export function createContext(): CompilerContext {
     objectPropValueTypes: [],
     objectPropObjectIds: [],
     objectDepth: 0,
+    objectInitIndices: [],
     blobLengths: [],
     blobOffsets: [],
     blobTypes: [],
