@@ -48,6 +48,7 @@ import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableIdentifierValue } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
+import { argvStringEquals as emitArgvStringEquals } from "./eval-argv";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -77,35 +78,11 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
 
 
 
-function finishArgvStringEquals(dest: number, mismatches: number[], ctx: CompilerContext): void {
-  movImm(dest, 1, ctx);
-  const done = jmp(ctx);
-  for (const mismatch of mismatches) patchJump(mismatch, ctx.instructs.length, ctx);
-  movImm(dest, 0, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
-}
-
-function compareArgvString(dest: number, argvIndex: number, value: string, ctx: CompilerContext): void {
-  bunArg(R_R10, argvIndex, ctx);
-  const mismatches: number[] = [];
-  for (let i = 0; i < value.length; i++) {
-    loadByte(R_R11, R_R10, i, ctx);
-    cmp({ reg: R_R11 }, { imm: value.charCodeAt(i) }, ctx);
-    mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
-  }
-  loadByte(R_R11, R_R10, value.length, ctx);
-  cmp({ reg: R_R11 }, { imm: 0 }, ctx);
-  mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
-  finishArgvStringEquals(dest, mismatches, ctx);
-}
-
-function argvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
-  if (dest === R_R10 || dest === R_R11) return false;
+function argvStringEquals(dest: number, table: AstTable, argIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
   const value = stringLiteralValue(table, literalIndex);
-  if (value === undefined) return false;
-  compareArgvString(dest, argvIndex, value, ctx);
-  return true;
+  return value !== undefined && emitArgvStringEquals(dest, argIndex, value, ctx);
 }
+
 
 function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
   const table = index >= 0 ? expr as AstTable : undefined;
