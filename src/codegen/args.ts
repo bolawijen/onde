@@ -69,8 +69,12 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
     throw new RangeError(`register argument out of range: ${value}`);
   if (kind === ARG_LIST && readArgCount(value, ctx) === undefined)
     throw new RangeError(`argument list id out of range: ${value}`);
-  if (kind === ARG_ARRAY && (ctx.arrayVars[value] !== 1 || ctx.bufferSizes[value] !== 8 || ctx.bufferLengths[value] === undefined))
-    throw new RangeError(`array argument id out of range: ${value}`);
+  if (kind === ARG_ARRAY) {
+    const length = ctx.bufferLengths[value];
+    if (ctx.arrayVars[value] !== 1 || ctx.bufferSizes[value] !== 8 ||
+        !Number.isSafeInteger(length) || length < 0)
+      throw new RangeError(`array argument id out of range: ${value}`);
+  }
   const slot = ctx.callArgStarts[list] + index;
   ctx.argKinds.buffer[slot] = kind;
   if (kind === ARG_NUMBER) {
