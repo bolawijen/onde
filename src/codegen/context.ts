@@ -36,6 +36,7 @@ export type CompilerContext = {
   stringVals: Bytes;
   runtimeStringVars: number[];
   floatVars: number[];
+  booleanVars: number[];
   integerVars: Uint8Array;
   bufferSizes: number[];
   bufferSigned: number[];
@@ -174,6 +175,7 @@ export function createContext(): CompilerContext {
     stringVals: new Bytes(32),
     runtimeStringVars: [],
     floatVars: [],
+    booleanVars: [],
     integerVars: new Uint8Array(0),
     bufferSizes: [],
     bufferSigned: [],
