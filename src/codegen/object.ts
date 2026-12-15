@@ -130,9 +130,13 @@ export function initializeObject(
       }
       popReg(base, ctx);
       if (!ok) return false;
-    } else if (expr(RAX, value, ctx)) {
-      ctx.objectPropValueTypes[slot] = objectPropType(value, ctx, typeofExpression);
-      storeElem(base, offset, RAX, 8, ctx);
+    } else {
+      pushReg(base, ctx);
+      if (expr(RAX, value, ctx)) {
+        popReg(base, ctx);
+        ctx.objectPropValueTypes[slot] = objectPropType(value, ctx, typeofExpression);
+        storeElem(base, offset, RAX, 8, ctx);
+      } else popReg(base, ctx);
     }
     ctx.objectInitIndices[ctx.objectInitIndices.length - 1]++;
     }
