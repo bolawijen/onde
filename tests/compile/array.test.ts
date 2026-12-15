@@ -248,14 +248,29 @@ test("ElementAccessExpression: lowers bitwise-not computed indexes", () => {
   expect(ctx.warnings).toEqual([]);
 });
 
-test("ElementAccessExpression: lowers the left operand of computed indexes", () => {
+test("ElementAccessExpression: emits the literal left operand before computed arithmetic", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const source = ts.createSourceFile("index.ts", "values[2 + index];", ts.ScriptTarget.Latest, true);
   const statement = source.statements[0] as ts.ExpressionStatement;
   const before = ctx.instructs.length;
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  expect(ctx.instructs.length).toBeGreaterThan(before);
+  const emitted = ctx.instructs.subarray(before);
+  expect(
+    findBytes(emitted, [0x41, 0xba, 2, 0, 0, 0]) >= 0 ||
+    findBytes(emitted, [0x41, 0xbb, 2, 0, 0, 0]) >= 0 ||
+    findBytes(emitted, [0x41, 0xb8, 2, 0, 0, 0]) >= 0,
+  ).toBe(true);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("ElementAccessExpression: preserves operands through nested unary and binary indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[(2 + ~index) * (index - 1)];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
