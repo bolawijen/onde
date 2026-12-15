@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
 import { collectFunctions } from "../../../src/codegen/functions";
+import { sourceUserCall } from "../../../src/codegen/calls";
+import { SyntaxKind } from "../../../src/parser/syntax";
 import { readIntern, writeNameId } from "../../../src/name";
 import { parse } from "../../harness";
 
@@ -27,5 +29,35 @@ test("function arity above six is rejected", () => {
   expect(ctx.funcNames).toHaveLength(0);
   expect(ctx.warnings).toEqual([
     'function "tooMany" at byte 0 has 7 parameters; the current limit is 6',
+  ]);
+});
+
+test("source function calls reject missing arguments before emitting a call", () => {
+  const ast = parse("function pair(left, right) { return left; } pair(1);");
+  const ctx = createContext();
+  collectFunctions(ast, ctx);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+
+  expect(sourceUserCall(0, ast, call, ctx, () => true)).toBe(false);
+  expect(ctx.instructs.length).toBe(0);
+  expect(ctx.callOperands).toEqual([]);
+  expect(ctx.warnings).toEqual([
+    `source function call at byte ${ast.starts[call]} expects 2 arguments but got 1`,
+  ]);
+});
+
+test("source function calls reject extra arguments before evaluating them", () => {
+  const ast = parse("function pair(left, right) { return left; } pair(1, 2, 3);");
+  const ctx = createContext();
+  collectFunctions(ast, ctx);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+  let evaluated = 0;
+
+  expect(sourceUserCall(0, ast, call, ctx, () => { evaluated++; return true; })).toBe(false);
+  expect(evaluated).toBe(0);
+  expect(ctx.instructs.length).toBe(0);
+  expect(ctx.callOperands).toEqual([]);
+  expect(ctx.warnings).toEqual([
+    `source function call at byte ${ast.starts[call]} expects 2 arguments but got 3`,
   ]);
 });

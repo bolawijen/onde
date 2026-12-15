@@ -620,16 +620,25 @@ export function sourceUserCall(
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, index: number) => boolean,
 ): boolean {
-  if (resolveUserFunction(table, index, ctx) === -1) return false;
-  if (siblingCount(table, table.nextSiblings[table.firstChildren[index]]) > ARG_REG_COUNT) {
+  const fi = resolveUserFunction(table, index, ctx);
+  if (fi === -1) return false;
+  const argumentCount = siblingCount(table, table.nextSiblings[table.firstChildren[index]]);
+  if (argumentCount > ARG_REG_COUNT) {
     ctx.warnings.push(`source function call at byte ${table.starts[index]} has too many arguments`);
+    return false;
+  }
+  const parameterCount = ctx.funcParamCounts[fi] ?? 0;
+  if (argumentCount !== parameterCount) {
+    ctx.warnings.push(
+      `source function call at byte ${table.starts[index]} expects ${parameterCount} arguments but got ${argumentCount}`,
+    );
     return false;
   }
   if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
     ctx.warnings.push(`source function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
   }
-  recordCall(call(ctx), resolveUserFunction(table, index, ctx), ctx);
+  recordCall(call(ctx), fi, ctx);
   if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
   return true;
 }
@@ -953,6 +962,11 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
   const args = callExpr.arguments;
   if (args.length > ARG_REG_COUNT) {
     warnUnsupported(callExpr, `functions support at most ${ARG_REG_COUNT} arguments`, ctx);
+    return undefined;
+  }
+  const parameterCount = ctx.funcParamCounts[fi] ?? 0;
+  if (args.length !== parameterCount) {
+    warnUnsupported(callExpr, `function expects ${parameterCount} arguments but got ${args.length}`, ctx);
     return undefined;
   }
 
