@@ -47,7 +47,6 @@ function resolveConditionOrEvaluate(
 }
 
 function emitConditionalBranches(
-  dest: number,
   condition: ResolvedCondition,
   evaluateTrue: () => boolean,
   evaluateFalse: () => boolean,
@@ -64,14 +63,13 @@ function emitConditionalBranches(
 }
 
 function emitConditionalExpression(
-  dest: number,
   condition: ResolvedCondition,
   evaluateTrue: () => boolean,
   evaluateFalse: () => boolean,
   checkpoint: number,
   ctx: CompilerContext,
 ): boolean {
-  if (emitConditionalBranches(dest, condition, evaluateTrue, evaluateFalse, ctx)) return true;
+  if (emitConditionalBranches(condition, evaluateTrue, evaluateFalse, ctx)) return true;
   // A failed condition or arm must not leave a partial conditional in the output.
   ctx.instructs.length = checkpoint;
   return false;
@@ -105,7 +103,7 @@ export function conditionalExpression(
       return false;
     }
     return emitConditionalExpression(
-      dest, condition,
+      condition,
       () => callbacks.evaluate(dest, table, ctx, whenTrue),
       () => callbacks.evaluate(dest, table, ctx, whenFalse),
       checkpoint, ctx,
@@ -122,7 +120,7 @@ export function conditionalExpression(
     return false;
   }
   return emitConditionalExpression(
-    dest, condition,
+    condition,
     () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
     () => callbacks.evaluate(dest, conditional.whenFalse, ctx),
     checkpoint, ctx,
