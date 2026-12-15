@@ -158,10 +158,9 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
   if (!left) return false;
   cmp(left.left, left.right, ctx);
   const state: BooleanLoweringState = { falseJumps: [], doneJumps: [] };
-  const rightIndex = table.nextSiblings[table.firstChildren[index]];
   if (operatorText(table, index) === "&&") {
-    if (!emitAndBranches(dest, table, rightIndex, left.jcc, state, ctx)) return false;
-  } else if (!emitOrBranches(dest, table, rightIndex, left.jcc, state, ctx)) return false;
+    if (!emitAndBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) return false;
+  } else if (!emitOrBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) return false;
   emitBooleanResult(dest, state, ctx);
   return true;
 }
