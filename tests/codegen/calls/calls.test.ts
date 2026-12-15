@@ -204,6 +204,29 @@ test("function calls preserve five ABI arguments across a nested sixth argument"
   expect(contains([0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f])).toBe(true);
 });
 
+
+test("function calls reject invalid argument counts before lowering any argument", () => {
+  const cases = [
+    { source: "target(1, 2);", parameterCount: 1 },
+    { source: "target(1, 2, 3, 4, 5, 6, 7);", parameterCount: 7 },
+  ] as const;
+
+  for (const { source, parameterCount } of cases) {
+    const file = createSourceFile("invalid-function-argument-count.ts", source, ScriptTarget.Latest, true);
+    const call = (file.statements[0] as import("typescript").ExpressionStatement)
+      .expression as import("typescript").CallExpression;
+    const ctx = createContext();
+    ctx.funcParamCounts.push(parameterCount);
+
+    expect(evalUserCall(call, 0, ctx, () => {
+      throw new Error("invalid argument counts must be rejected before lowering");
+    })).toBeUndefined();
+    expect(ctx.callFuncs).toEqual([]);
+    expect(ctx.warnings).toHaveLength(1);
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
 test("function call arguments preserve floating-point literals", () => {
   const compile = (literal: string) => {
     const file = createSourceFile("float-function-call.ts", `target(${literal});`, ScriptTarget.Latest, true);
