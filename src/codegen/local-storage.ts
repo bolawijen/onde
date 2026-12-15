@@ -1,4 +1,5 @@
 import type { CompilerContext } from "./context";
+import type { NameLocation } from "../name";
 import { addImm, load, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { localFrameOffset, type FunctionFrameLayout } from "./frame-layout";
 
@@ -54,4 +55,34 @@ export function storeLocalSlot(
   ctx: CompilerContext,
 ): void {
   store(FRAME_POINTER, localFrameOffset(frame, slot), source, ctx);
+}
+
+/** Read a canonical binding location into a scratch register. */
+export function loadNameLocation(
+  destination: number,
+  location: NameLocation,
+  frame: FunctionFrameLayout | undefined,
+  ctx: CompilerContext,
+): void {
+  if (location.kind === "global") {
+    if (destination !== location.register) movReg(destination, location.register, ctx);
+    return;
+  }
+  if (!frame) throw new Error("local name load requires an active function frame");
+  loadLocalSlot(destination, location.slot, frame, ctx);
+}
+
+/** Write a register value back to a canonical binding location. */
+export function storeNameLocation(
+  location: NameLocation,
+  source: number,
+  frame: FunctionFrameLayout | undefined,
+  ctx: CompilerContext,
+): void {
+  if (location.kind === "global") {
+    if (source !== location.register) movReg(location.register, source, ctx);
+    return;
+  }
+  if (!frame) throw new Error("local name store requires an active function frame");
+  storeLocalSlot(location.slot, source, frame, ctx);
 }
