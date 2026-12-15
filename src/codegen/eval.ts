@@ -49,6 +49,7 @@ import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eva
 import { assignTableIdentifierValue } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tablePropertyAccess } from "./eval-property-access";
+import { tableElementAccess } from "./eval-element-access";
 import { compareArgvString } from "./eval-argv";
 
 // Scratch registers used to materialise intermediate results. Variables live
@@ -373,41 +374,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.ElementAccessExpression: {
-      if (table) {
-        const argumentIndex = argvIndex(table, index);
-        if (argumentIndex !== undefined) {
-          bunArg(dest, argumentIndex, ctx);
-          return true;
-        }
-        const obj = table.firstChildren[index];
-        const arg = table.nextSiblings[obj];
-        if (table.kinds[obj] === SyntaxKind.Identifier) {
-          const name = astText(table, obj);
-          const buf = getBuffer(name, ctx);
-          if (buf !== -1) {
-            const size = bufferSize(buf, ctx);
-            const signed = bufferSigned(buf, ctx);
-            const reg = nameValueRegister(buf, 8, ctx);
-            if (reg !== undefined) {
-              if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-                const slot = Number(astText(table, arg));
-                loadElem(dest, reg, slot * size, size, signed, ctx);
-                return true;
-              } else {
-                const idx = dest === R_R10 ? R_R11 : R_R10;
-                const idxReg = table.kinds[arg] === SyntaxKind.Identifier
-                  ? nameValueRegister(readIntern(astText(table, arg), ctx), idx, ctx)
-                  : undefined;
-                if (idxReg !== undefined) movReg(idx, idxReg, ctx);
-                else if (!exprImpl(idx, table, ctx, arg)) return false;
-                loadElemIndexed(dest, reg, idx, size, signed, ctx);
-                return true;
-              }
-            }
-          }
-        }
-        return false;
-      }
+      if (table) return tableElementAccess(dest, table, index, ctx, evalExpression);
       const ea = expr as ts.ElementAccessExpression;
       const bunArgumentIndex = bunArgIndex(expr);
       if (bunArgumentIndex !== undefined) {
