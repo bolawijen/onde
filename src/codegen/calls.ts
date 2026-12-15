@@ -955,13 +955,12 @@ function callArgument(reg: number, expression: ts.Expression, ctx: CompilerConte
     movImm(reg, -Number(((expression as ts.PrefixUnaryExpression).operand as ts.NumericLiteral).text), ctx);
     return true;
   }
-  if (containsCall(expression)) return false;
   return expr(reg, expression, ctx);
 }
 
 //  a call to a user-defined function: arguments into rdi/rsi/rdx/rcx/r8/r9,
 // near `call rel32` (patched later), result in rax.
-function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
+export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
   const args = callExpr.arguments;
   if (args.length > ARG_REG_COUNT) {
     warnUnsupported(callExpr, `functions support at most ${ARG_REG_COUNT} arguments`, ctx);
@@ -974,7 +973,14 @@ function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerCont
   }
 
   for (let i = 0; i < args.length; i++) {
-    if (!callArgument(argRegister(i), args[i], ctx, expr)) {
+    // A nested call in a later argument may reuse every ABI argument register.
+    // Keep earlier, already-evaluated arguments live across that evaluation.
+    for (let previous = 0; previous < i; previous++)
+      pushReg(argRegister(previous), ctx);
+    const supported = callArgument(argRegister(i), args[i], ctx, expr);
+    for (let previous = i - 1; previous >= 0; previous--)
+      popReg(argRegister(previous), ctx);
+    if (!supported) {
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
     }

@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { bunArg, bunArgIndex, containsCall, containsDivMod } from "../../../src/codegen/calls";
+import { bunArg, bunArgIndex, containsCall, containsDivMod, evalUserCall } from "../../../src/codegen/calls";
 import { createContext } from "../../../src/codegen/context";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { ARG_REGISTER, readArgKind } from "../../../src/codegen/args";
+import { argRegister } from "../../../src/codegen/functions";
+import { movImm } from "../../../src/codegen/control-flow";
 
 test("Bun argument access exports and recognizes supported argv indexes", () => {
   const valid = createSourceFile("valid.ts", "Bun.argv[2];", ScriptTarget.Latest, true)
@@ -106,4 +108,35 @@ test("source call argument counting handles long sibling lists without recursion
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(receivedCount).toBe(count);
   expect(ctx.warnings).toEqual([]);
+});
+
+
+test("TypeScript function calls preserve earlier arguments across nested calls", () => {
+  const file = createSourceFile(
+    "nested-function-argument.ts",
+    "target(7, inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const statement = file.statements[0] as import("typescript").ExpressionStatement;
+  const call = statement.expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(2);
+  let nestedCalls = 0;
+
+  const result = evalUserCall(call, 0, ctx, (dest, expression, context) => {
+    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
+    nestedCalls++;
+    // Model the nested call's use of the first ABI argument register.
+    movImm(argRegister(0), 99, context);
+    movImm(dest, 42, context);
+    return true;
+  });
+
+  expect(result).toBe(0);
+  expect(nestedCalls).toBe(1);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+  expect([...ctx.instructs]).toContain(0x57); // push rdi
+  expect([...ctx.instructs]).toContain(0x5f); // pop rdi
 });
