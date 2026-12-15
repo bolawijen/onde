@@ -27,7 +27,7 @@ function assignBufferValue(
       popReg(target.register, ctx);
       return false;
     }
-    popReg(reg, ctx);
+    popReg(target.register, ctx);
     storeElem(target.register, offset, 0, target.size, ctx);
     return true;
   }
