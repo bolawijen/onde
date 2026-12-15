@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSourceFile, ScriptTarget } from "typescript";
+import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
 import { containsDivMod } from "../../../src/codegen/calls";
 
 test("call lowering scans structural AST children for nested div/mod operations", () => {
@@ -22,4 +22,14 @@ test("call lowering scans structural AST children for nested div/mod operations"
   const plainInitializer = (plain.statements[0] as import("typescript").VariableStatement)
     .declarationList.declarations[0].initializer!;
   expect(containsDivMod(plainInitializer)).toBe(false);
+});
+
+test("division analysis accepts structural AST nodes without getChildren", () => {
+  const synthetic = {
+    kind: TsSyntaxKind.BinaryExpression,
+    operatorToken: { kind: TsSyntaxKind.SlashToken },
+    left: { kind: TsSyntaxKind.Identifier },
+    right: { kind: TsSyntaxKind.Identifier },
+  } as unknown as import("typescript").Node;
+  expect(containsDivMod(synthetic)).toBe(true);
 });
