@@ -4,7 +4,8 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readArgCount, readArgString } from "./args";
 import { readIntern, writeIntern } from "../name";
-import { readNameId } from "../name";
+import { readNameId, readNameLocation } from "../name";
+import { loadNameLocation } from "./local-storage";
 import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump } from "./control-flow";
 import type { CmpOp } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
@@ -34,8 +35,13 @@ function stringCharConstant(dest: number, value: string, indexExpr: ts.Expressio
 
 function stringCharIndexed(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
   if (indexExpr.kind !== SyntaxKind.Identifier || dest === R10 || dest === R11) return false;
-  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
+  const id = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
+  const location = readNameLocation(id, ctx);
+  const ireg = location?.kind === "global" && location.register !== undefined
+    ? location.register : location ? R10 : readNameId(id, ctx);
   if (ireg === undefined) return false;
+  if (location && !(location.kind === "global" && location.register !== undefined))
+    loadNameLocation(R10, location, ctx.functionFrame ?? undefined, ctx);
   stringAddr(R11, value, ctx);
   movReg(R10, ireg, ctx);
   loadByteIndexed(dest, R11, R10, ctx);
