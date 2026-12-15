@@ -112,7 +112,11 @@ function lineBounds(src: Bytes, starts: number[], line: number): { s: number; e:
 }
 
 function expandTabs(text: string): string { return text.replace(/\t/g, TAB); }
-function clamp(n: number, lo: number, hi: number): number { return Math.min(Math.max(n, lo), hi); }
+function clamp(n: number, lo: number, hi: number): number {
+  if (n < lo) n = lo;
+  if (n > hi) n = hi;
+  return n;
+}
 
 function defaultColor(): boolean {
   const p = (globalThis as any).process;
