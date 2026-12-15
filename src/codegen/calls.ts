@@ -65,6 +65,17 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.TypeOfExpression) return "string";
   if (kind === SyntaxKind.VoidExpression) return "undefined";
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, index);
+    if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
+        operator === "<" || operator === "<=" || operator === ">" || operator === ">=" ||
+        operator === "&&" || operator === "||") return "boolean";
+    if (operator === "+" &&
+        (tableTypeof(table, table.firstChildren[index], ctx) === "string" ||
+         tableTypeof(table, table.nextSiblings[table.firstChildren[index]], ctx) === "string"))
+      return "string";
+    return "number";
+  }
   if (kind === SyntaxKind.PrefixUnaryExpression)
     return operatorText(table, index) === "!" ? "boolean" : "number";
   if (kind === SyntaxKind.Identifier) {

@@ -406,3 +406,39 @@ test("source call typeof arguments classify void, function, delete, and nested t
     expect(argumentValue).toBe(writeIntern(expected, ctx));
   }
 });
+
+
+test("source call typeof arguments classify binary expression results", () => {
+  const cases = [
+    ["typeof (1 < 2)", "boolean"],
+    ["typeof (1 === 1)", "boolean"],
+    ["typeof (true && false)", "boolean"],
+    ['typeof ("value" + target)', "string"],
+    ["typeof (1 + 2)", "number"],
+  ] as const;
+
+  for (const [expression, expected] of cases) {
+    const file = createSourceFile(
+      "typeof-binary-source-call.ts",
+      `import { accept } from 'test'; accept(${expression});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const ctx = createContext();
+    let argumentValue: number | undefined;
+    ctx.modules.push({
+      specifier: "test",
+      loader: "object",
+      members: {
+        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+          expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
+          argumentValue = readArgNumber(args, 0, context);
+        },
+      },
+    });
+
+    generateModules(typeScriptAstTable(file), [], ctx);
+    expect(ctx.warnings).toEqual([]);
+    expect(argumentValue).toBe(writeIntern(expected, ctx));
+  }
+});
