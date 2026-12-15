@@ -11,8 +11,8 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The latest checked CI checkpoint while updating this document is
-`feat/native-compiler` at `2c8c883e97220781b331c3c4c628ca0e65785592`
-(2026-12-15; Actions run `49486138236`). The test suites pass, but the
+`feat/native-compiler` at `6201087f3245e7d1a4af857587dab9991fcb72bb`
+(2026-12-15; Actions run `49487194017`). All test suites pass, but the
 self-host lowering gate still blocks stage 2.
 
 ## Scope boundary: self-host versus UI targets
@@ -55,11 +55,11 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `2c8c883e97220781b331c3c4c628ca0e65785592` (Actions run
-`49486138236`):
+For commit `6201087f3245e7d1a4af857587dab9991fcb72bb` (Actions run
+`49487194017`):
 
 - Parser tests: **92 passed**.
-- Compile tests: **157 passed**.
+- Compile tests: **160 passed**.
 - Codegen tests: **39 passed**.
 - No test failures in those suites.
 - `Verify self-host bootstrap`: **failed** at the self-host lowering gate
@@ -68,7 +68,7 @@ For commit `2c8c883e97220781b331c3c4c628ca0e65785592` (Actions run
 The current failure is:
 
 ```text
-Error: selfhost lowering reached 2960 unsupported construct(s)
+Error: selfhost lowering reached 2966 unsupported construct(s)
 ```
 
 These are diagnostic events, not unique constructs or independent bugs. The
@@ -76,25 +76,34 @@ largest event groups are:
 
 | Diagnostic | Events |
 | --- | ---: |
-| BinaryExpression not lowered | 598 |
-| PropertyAccessExpression not lowered | 340 |
+| BinaryExpression not lowered | 582 |
+| PropertyAccessExpression not lowered | 348 |
 | IfStatement condition not lowered | 333 |
-| Call not lowered | 297 |
-| ElementAccessExpression not lowered | 255 |
-| CallExpression not lowered | 210 |
-| Plugin call receiver is not an identifier | 193 |
+| Call not lowered | 296 |
+| ElementAccessExpression not lowered | 261 |
+| CallExpression not lowered | 212 |
+| Plugin call receiver is not an identifier | 194 |
 | ConditionalExpression not lowered | 109 |
 | ThrowStatement not lowered | 42 |
-| For-loop condition not lowered | 42 |
 | ForOfStatement not lowered | 35 |
 | WhileStatement not lowered | 24 |
 | ObjectLiteralExpression not lowered | 20 |
-| ParenthesizedExpression not lowered | 16 |
+| ParenthesizedExpression not lowered | 18 |
 
 Remaining missing plugin emitters include `Number.isSafeInteger` (7 events),
 `lines.push` (6), `Array.isArray` (3), `source.getUint8` (3),
 `Math.ceil` (2), and `Math.floor` (2). Some `Number.isSafeInteger` events
 are deliberately retained for unsupported argument types/shapes.
+
+Native boolean expression values now reuse the existing condition resolver:
+comparison and logical expressions can materialize a 0/1 result outside an
+`if` condition. Coverage includes all six relational/equality forms, logical
+AND/OR, and a nested comparison used by a later condition. Compile tests rose
+from 157 to 160 passing. The unsupported diagnostic total moved from 2960 to
+2966: BinaryExpression events fell from 598 to 582, while property and element
+access diagnostics increased. Treat this as a mixed result, not a net
+self-host improvement; the new tests verify lowering acceptance, not runtime
+semantic equivalence.
 
 The previous frame-overflow failure is no longer present. Its root cause was
 missing `funcLocalCounts` metadata when imported function aliases were
