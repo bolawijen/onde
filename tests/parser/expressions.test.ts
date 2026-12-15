@@ -4,6 +4,8 @@ import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 import { parentIndices } from "../harness";
+import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import type * as ts from "typescript";
 
 test("links nested property access nodes", () => {
   const ast = parse(toBytes("process.env.NODE_ENV;"));
@@ -78,4 +80,12 @@ test("parses str!", () => {
 
 test("accepts trailing commas in calls and constructor calls", () => {
   expect(() => parse(toBytes("write(1, 2,);"))).not.toThrow();
+});
+
+
+test("TypeScript adapter erases runtime type assertion wrappers", () => {
+  const source = parseTypeScriptSource("assertion.ts", "const value = input as number;") as ts.SourceFile;
+  const ast = typeScriptAstTable(source);
+  expect(ast.kinds.includes(SyntaxKind.AsExpression)).toBe(false);
+  expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
 });
