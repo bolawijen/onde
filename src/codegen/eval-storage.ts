@@ -1,7 +1,7 @@
-import { readIntern, readNameLocation, writeNameLocation } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeNameLocation } from "../name";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
-import { addImm, subImm } from "./control-flow";
+import { addImm, movImm, subImm } from "./control-flow";
 import type { CompilerContext } from "./context";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 
@@ -34,6 +34,11 @@ export function nameValueRegister(nameId: number, scratch: number, ctx: Compiler
   if (location?.kind === "global" && location.register !== undefined) return location.register;
   if (location) {
     loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
+    return scratch;
+  }
+  const constant = readNumericConstant(nameId, ctx);
+  if (constant !== undefined && Number.isSafeInteger(constant)) {
+    movImm(scratch, constant, ctx);
     return scratch;
   }
   return undefined;
