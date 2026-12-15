@@ -18,8 +18,11 @@ export function updateObjectPropertyByOne(expression: ts.Expression, increment: 
   return true;
 }
 
-export function updateTableObjectPropertyByOne(table: AstTable, index: number, increment: boolean, ctx: CompilerContext): boolean {
-  const access = tableObjectAccess(table, index, ctx);
+export function updateTableObjectPropertyByOne(
+  table: AstTable, index: number, increment: boolean, ctx: CompilerContext,
+  evaluate?: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
+): boolean {
+  const access = tableObjectAccess(table, index, ctx, evaluate);
   if (!access) return false;
   loadElem(R_RAX, access.base, access.offset, 8, false, ctx);
   if (increment) addImm(R_RAX, 1, ctx);
