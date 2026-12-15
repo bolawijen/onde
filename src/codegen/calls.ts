@@ -61,6 +61,10 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
       kind === SyntaxKind.ObjectLiteralExpression) return "object";
   if (kind === SyntaxKind.CallExpression) return "number";
+  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
+  if (kind === SyntaxKind.DeleteExpression) return "boolean";
+  if (kind === SyntaxKind.TypeOfExpression) return "string";
+  if (kind === SyntaxKind.VoidExpression) return "undefined";
   if (kind === SyntaxKind.PrefixUnaryExpression)
     return operatorText(table, index) === "!" ? "boolean" : "number";
   if (kind === SyntaxKind.Identifier) {

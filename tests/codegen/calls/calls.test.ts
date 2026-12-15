@@ -371,3 +371,38 @@ test("imported TypeScript call arguments lower unary plus numeric literals", () 
   expect(ctx.warnings).toEqual([]);
   expect(argumentValue).toBe(1000);
 });
+
+
+test("source call typeof arguments classify void, function, delete, and nested typeof expressions", () => {
+  const cases = [
+    ["typeof void 0", "undefined"],
+    ["typeof (() => 1)", "function"],
+    ["typeof delete target.value", "boolean"],
+    ["typeof typeof 1", "string"],
+  ] as const;
+
+  for (const [expression, expected] of cases) {
+    const file = createSourceFile(
+      "typeof-source-call.ts",
+      `import { accept } from 'test'; accept(${expression});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const ctx = createContext();
+    let argumentValue: number | undefined;
+    ctx.modules.push({
+      specifier: "test",
+      loader: "object",
+      members: {
+        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+          expect(readArgKind(args, 0, context)).toBe(4);
+          argumentValue = readArgNumber(args, 0, context);
+        },
+      },
+    });
+
+    generateModules(typeScriptAstTable(file), [], ctx);
+    expect(ctx.warnings).toEqual([]);
+    expect(argumentValue).toBe(writeIntern(expected, ctx));
+  }
+});
