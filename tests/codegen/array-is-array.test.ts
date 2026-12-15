@@ -118,6 +118,21 @@ test("Array.isArray rejects array storage after its length metadata is cleared",
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("Array.isArray rejects corrupted non-safe array lengths before emitting code", () => {
+  for (const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    ctx.arrayVars[3] = 1;
+    ctx.bufferSizes[3] = 8;
+    ctx.bufferLengths[3] = 2;
+    writeArg(args, 0, ARG_ARRAY, 3, ctx);
+    ctx.bufferLengths[3] = length;
+
+    expect(() => isArray(args, ctx)).toThrow("invalid array storage");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
 test("Array.isArray rejects an invalid argument-list id", () => {
   const ctx = createContext();
   expect(() => isArray(99, ctx)).toThrow("received an invalid argument list");
