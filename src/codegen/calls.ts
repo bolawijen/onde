@@ -454,26 +454,27 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
 // TypeScript AST nodes can be plain structural objects in the selfhost
 // frontend; getChildren() is not part of that representation. Walk only
 // enumerable syntax-node fields and skip semantic/back-reference fields.
+function visitNodeValue(value: unknown, visit: (child: ts.Node) => boolean): boolean {
+  if (value === null || typeof value !== "object") return false;
+  const child = value as { [key: string]: unknown; kind?: unknown; length?: unknown };
+  if (typeof child.kind === "number") return visit(value as ts.Node);
+  if (typeof child.length !== "number") return false;
+  for (let i = 0; i < (child.length as number); i++) {
+    const item = child[String(i)];
+    if (item !== null && typeof item === "object" &&
+        typeof (item as { kind?: unknown }).kind === "number" &&
+        visit(item as ts.Node)) return true;
+  }
+  return false;
+}
+
 function visitNodeChildren(node: ts.Node, visit: (child: ts.Node) => boolean): boolean {
   const record = node as unknown as { [key: string]: unknown };
   for (const key in record) {
     if (key === "parent" || key === "symbol" || key === "locals" ||
         key === "flowNode" || key === "emitNode" || key === "original" ||
         key === "jsDocCache") continue;
-    const value = record[key];
-    if (value !== null && typeof value === "object") {
-      const child = value as { [key: string]: unknown; kind?: unknown; length?: unknown };
-      if (typeof child.kind === "number") {
-        if (visit(value as ts.Node)) return true;
-      } else if (typeof child.length === "number") {
-        for (let i = 0; i < (child.length as number); i++) {
-          const item = child[String(i)];
-          if (item !== null && typeof item === "object" &&
-              typeof (item as { kind?: unknown }).kind === "number" &&
-              visit(item as ts.Node)) return true;
-        }
-      }
-    }
+    if (visitNodeValue(record[key], visit)) return true;
   }
   return false;
 }
