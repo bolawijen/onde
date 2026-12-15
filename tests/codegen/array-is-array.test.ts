@@ -586,6 +586,29 @@ test("u32 access rejects non-byte-array backing storage", () => {
   expect(writeBytes.length).toBe(4);
 });
 
+test("Array.isArray rejects inherited argument-list metadata slots", () => {
+  for (const table of ["starts", "counts"] as const) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    const prototype = Object.create(Array.prototype);
+    Object.defineProperty(prototype, args, {
+      configurable: true,
+      value: table === "starts" ? 0 : 1,
+    });
+    if (table === "starts") {
+      delete ctx.callArgStarts[args];
+      Object.setPrototypeOf(ctx.callArgStarts, prototype);
+    } else {
+      delete ctx.callArgCounts[args];
+      Object.setPrototypeOf(ctx.callArgCounts, prototype);
+    }
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
+
 test("Array.isArray rejects non-array argument metadata storage", () => {
   for (const table of ["starts", "counts"] as const) {
     const ctx = createContext();

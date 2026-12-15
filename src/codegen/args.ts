@@ -137,8 +137,13 @@ export function readArgCount(list: number, ctx: CompilerContext): number | undef
       !Number.isSafeInteger(list) || list < 0 ||
       list >= ctx.callArgStarts.length || list >= ctx.callArgCounts.length)
     return undefined;
-  const start = ctx.callArgStarts[list];
-  const count = ctx.callArgCounts[list];
+  const startDescriptor = Object.getOwnPropertyDescriptor(ctx.callArgStarts, list);
+  const countDescriptor = Object.getOwnPropertyDescriptor(ctx.callArgCounts, list);
+  if (!startDescriptor || !("value" in startDescriptor) ||
+      !countDescriptor || !("value" in countDescriptor))
+    return undefined;
+  const start = startDescriptor.value;
+  const count = countDescriptor.value;
   if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(count) || count < 0 ||
       !Number.isSafeInteger(ctx.argKinds.length) || ctx.argKinds.length < 0 ||
       !Number.isSafeInteger(ctx.argVals.length) || ctx.argVals.length < 0 ||
