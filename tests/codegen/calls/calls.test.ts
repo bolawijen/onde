@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
 import { bunArg, bunArgIndex, containsCall, containsDivMod } from "../../../src/codegen/calls";
+import { createContext } from "../../../src/codegen/context";
+import { generateModules } from "../../../src/codegen";
+import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { ARG_REGISTER, readArgKind } from "../../../src/codegen/args";
 
 test("Bun argument access exports and recognizes supported argv indexes", () => {
   const valid = createSourceFile("valid.ts", "Bun.argv[2];", ScriptTarget.Latest, true)
@@ -57,4 +61,28 @@ test("call analysis detects nested calls in structural AST nodes", () => {
     right: { kind: TsSyntaxKind.Identifier },
   } as unknown as import("typescript").Node;
   expect(containsCall(synthetic)).toBe(true);
+});
+
+
+test("source plugin calls lower conditional arguments into runtime registers", () => {
+  const file = createSourceFile(
+    "conditional-call.ts",
+    "import { accept } from 'test'; const condition = true; accept(condition ? 1 : 2);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const ctx = createContext();
+  let argumentKind = -1;
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    members: {
+      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+        argumentKind = readArgKind(args, 0, context);
+      },
+    },
+  });
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(ctx.warnings).toEqual([]);
+  expect(argumentKind).toBe(ARG_REGISTER);
 });
