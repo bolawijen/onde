@@ -78,11 +78,13 @@ test("allocator rejects duplicate virtual interval identities", () => {
 });
 
 test("spill frame offsets reject invalid ownership and out-of-frame slots", () => {
-  expect(spillFrameOffset(0, 16)).toBe(-8);
-  expect(spillFrameOffset(1, 16)).toBe(-16);
-  expect(() => spillFrameOffset(-1, 16)).toThrow("invalid spill slot");
-  expect(() => spillFrameOffset(2, 16)).toThrow("exceeds frame size");
+  expect(spillFrameOffset(0, 48)).toBe(-48);
+  expect(spillFrameOffset(0, 64, 1)).toBe(-56);
+  expect(spillFrameOffset(1, 64, 1)).toBe(-64);
+  expect(() => spillFrameOffset(-1, 64)).toThrow("invalid spill slot");
+  expect(() => spillFrameOffset(2, 64, 1)).toThrow("exceeds frame size");
   expect(() => spillFrameOffset(0, 10)).toThrow("invalid spill frame size");
+  expect(() => spillFrameOffset(0, 64, -1)).toThrow("invalid local slot count");
 });
 
 test("shorter intervals evict the farthest-ending active value", () => {
