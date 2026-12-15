@@ -335,7 +335,7 @@ function compileFunction(
   ctx.localNameScopes = [];
   ctx.activeFunction = fi;
   ctx.functionFrame = createFunctionFrameLayout(
-    ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx),
+    ctx.funcParamCounts[fi] + Math.max(functionLocalSlotCapacity(sf, fi, ctx), 64),
     0,
   );
   compileFunctionFramePrologue(ctx.functionFrame, ctx);
