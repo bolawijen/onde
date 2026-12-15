@@ -10,11 +10,11 @@ import {
   imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
   movImm, movReg, neg, popReg, pushReg,
   movFloatImm, floatNeg, storeElem, storeElemImm, storeElemIndexed,
-  subImm, subReg, patchJump, andReg, orReg, xorReg, andImm, orImm, xorImm, notReg, signExtend32,
+  subImm, subReg, patchJump, 
 } from "./control-flow";
 import type { Operand } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, BIN_AND, BIN_OR, BIN_XOR, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
@@ -137,9 +137,6 @@ function nativeBinOp(operator: string): BinOp | undefined {
     case "*": return BIN_MUL;
     case "/": return BIN_DIV;
     case "%": return BIN_MOD;
-    case "&": return BIN_AND;
-    case "|": return BIN_OR;
-    case "^": return BIN_XOR;
     default: return undefined;
   }
 }
@@ -213,7 +210,6 @@ function nativeConstantPrefix(table: AstTable, index: number, ctx: CompilerConte
   if (value === undefined) return undefined;
   if (operator === "+") return value;
   if (operator === "-") return -value;
-  if (operator === "~") return ~value;
   return undefined;
 }
 
@@ -271,7 +267,7 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
 
 function nativeIntegerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-" || operator === "~") &&
+  return (operator === "+" || operator === "-") &&
     nativeIntegerExpression(table, table.firstChildren[index], ctx);
 }
 
@@ -279,8 +275,7 @@ function nativeIntegerBinaryExpression(table: AstTable, index: number, ctx: Comp
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
   const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-" || operator === "*" || operator === "%" ||
-    operator === "&" || operator === "|" || operator === "^") &&
+  return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
     nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
 }
 
@@ -477,9 +472,6 @@ function applyNativeRegisterOp(dest: number, op: BinOp, reg: number, ctx: Compil
     case BIN_ADD: addReg(dest, reg, ctx); return true;
     case BIN_SUB: subReg(dest, reg, ctx); return true;
     case BIN_MUL: imulReg(dest, reg, ctx); return true;
-    case BIN_AND: andReg(dest, reg, ctx); signExtend32(dest, ctx); return true;
-    case BIN_OR: orReg(dest, reg, ctx); signExtend32(dest, ctx); return true;
-    case BIN_XOR: xorReg(dest, reg, ctx); signExtend32(dest, ctx); return true;
   }
   return false;
 }
@@ -489,9 +481,6 @@ function applyNativeImmediateOp(dest: number, op: BinOp, imm: number, ctx: Compi
     case BIN_ADD: addImm(dest, imm, ctx); return true;
     case BIN_SUB: subImm(dest, imm, ctx); return true;
     case BIN_MUL: imulImm(dest, imm, ctx); return true;
-    case BIN_AND: andImm(dest, imm | 0, ctx); signExtend32(dest, ctx); return true;
-    case BIN_OR: orImm(dest, imm | 0, ctx); signExtend32(dest, ctx); return true;
-    case BIN_XOR: xorImm(dest, imm | 0, ctx); signExtend32(dest, ctx); return true;
   }
   return false;
 }
@@ -504,8 +493,6 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
     return true;
   }
   if (value && "reg" in value) return applyNativeRegisterOp(dest, op, value.reg, ctx);
-  if (value && "imm" in value && (op === BIN_AND || op === BIN_OR || op === BIN_XOR))
-    return applyNativeImmediateOp(dest, op, value.imm | 0, ctx);
   if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff)
     return applyNativeImmediateOp(dest, op, value.imm, ctx);
   if (!evaluateNativeRight(dest, table, right, ctx, value)) return false;
@@ -625,11 +612,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const operand = table.firstChildren[index];
         const operator = operatorText(table, index);
         const isMinus = operator === "-";
-        const isBitwiseNot = operator === "~";
-        if (isBitwiseNot && !nativeIntegerExpression(table, operand, ctx)) return false;
-        if ((isMinus || isBitwiseNot) && table.kinds[operand] === SyntaxKind.NumericLiteral) {
-          const literal = Number(astText(table, operand));
-          const value = isBitwiseNot ? ~literal : -literal;
+        if (isMinus && table.kinds[operand] === SyntaxKind.NumericLiteral) {
+          const value = -Number(astText(table, operand));
           if (Number.isSafeInteger(value)) {
             movImm(dest, value, ctx);
             return true;
@@ -640,7 +624,6 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         }
         if (evalExpression(dest, table, ctx, operand)) {
           if (isMinus) neg(dest, ctx);
-          else if (isBitwiseNot) { notReg(dest, ctx); signExtend32(dest, ctx); }
           return true;
         }
         return false;
@@ -737,8 +720,6 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const op = nativeBinOp(operator);
           if (op === undefined || operator === "+" &&
               (nativeStringValue(table, left, ctx) || nativeStringValue(table, right, ctx))) return false;
-          if ((op === BIN_AND || op === BIN_OR || op === BIN_XOR) &&
-              (!nativeIntegerExpression(table, left, ctx) || !nativeIntegerExpression(table, right, ctx))) return false;
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyNativeOp(dest, op, table, right, ctx);
         }
