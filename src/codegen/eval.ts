@@ -59,10 +59,6 @@ export const R_RAX = 0;
 const R_R10 = 10;
 const R_R11 = 11;
 
-function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
-  return floatValue(expression, ctx, expr, lowerCall);
-}
-
 // Evaluate `expr` and leave its value in register `dest`.
 
 
