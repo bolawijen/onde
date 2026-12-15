@@ -11,8 +11,8 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The latest checked CI checkpoint while updating this document is
-`feat/native-compiler` at `c16db330f909a0c7435a2645cc2588c4277a1cba`
-(2026-12-15; Actions run `49489048831`). All test suites pass, but the
+`feat/native-compiler` at `c97cc8a09e41104cb41b6dda603d74e367eaea90`
+(2026-12-15; Actions run `49494471198`). All test suites pass, but the
 self-host lowering gate still blocks stage 2.
 
 ## Scope boundary: self-host versus UI targets
@@ -55,74 +55,44 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `c16db330f909a0c7435a2645cc2588c4277a1cba` (Actions run
-`49489048831`):
+For commit `c97cc8a09e41104cb41b6dda603d74e367eaea90` (Actions run
+`49494471198`):
 
-- Parser tests: **92 passed**.
-- Compile tests: **160 passed**.
-- Codegen tests: **39 passed**.
-- No test failures in those suites.
+- Unit tests: **passed**.
+- Parser tests: **passed**.
+- Compile tests: **passed**.
+- Codegen tests: **passed**.
+- Bootstrap executable build: **passed**.
 - `Verify self-host bootstrap`: **failed** at the self-host lowering gate
   before stage 2.
 
 The current failure is:
 
 ```text
-Error: selfhost lowering reached 2960 unsupported construct(s)
+Error: selfhost lowering reached 2952 unsupported construct(s)
 ```
 
-These are diagnostic events, not unique constructs or independent bugs. The
-largest event groups are:
+This is four fewer diagnostic events than the previous recorded 2956
+checkpoint. The latest log still contains broad expression/control-flow gaps:
+591 binary-expression events, 340 property-access events, 334 unsupported
+`if` conditions, 259 element-access events, 209 call-expression events,
+and 193 plugin-call receiver events. These are diagnostic events, not unique
+constructs or independent bugs; categories can overlap when a parent and its
+children both fail.
 
-| Diagnostic | Events |
-| --- | ---: |
-| BinaryExpression not lowered | 582 |
-| PropertyAccessExpression not lowered | 348 |
-| IfStatement condition not lowered | 333 |
-| Call not lowered | 296 |
-| ElementAccessExpression not lowered | 261 |
-| CallExpression not lowered | 212 |
-| Plugin call receiver is not an identifier | 194 |
-| ConditionalExpression not lowered | 109 |
-| ThrowStatement not lowered | 42 |
-| ForOfStatement not lowered | 35 |
-| WhileStatement not lowered | 24 |
-| ObjectLiteralExpression not lowered | 20 |
-| ParenthesizedExpression not lowered | 18 |
+The latest missing-emitter events include `lines.push` (6),
+`Number.isSafeInteger` (7), `Array.isArray` (3),
+`source.getUint8` (3), `Math.ceil`, `Math.floor`, `Math.trunc`,
+and `Math.min` (one each). Other gaps include module-graph collection,
+string, byte-buffer, and filesystem operations. A missing-emitter diagnostic
+does not prove that the call's arguments or runtime contract are otherwise
+lowerable; inspect those before adding an emitter.
 
-Remaining missing plugin emitters include `Number.isSafeInteger` (7 events),
-`lines.push` (6), `Array.isArray` (3), `source.getUint8` (3),
-`Math.floor` (2). Some `Number.isSafeInteger` events
-are deliberately retained for unsupported argument types/shapes.
-
-Native boolean expression values reuse the existing condition
-resolver for supported comparison and logical forms. A shape preflight now
-rejects unsupported operands before the resolver can partially lower a
-property/element access and then fail. This reduced the unsupported diagnostic
-total from 2966 to 2962. The frame-layout alignment calculation then removed
-the two `Math.ceil` emitter events, bringing the latest total to 2960 while
-keeping every compile and codegen suite green. Focused compile tests verify
-lowering acceptance, not runtime semantic equivalence; runtime execution
-coverage remains outstanding.
-
-The previous frame-overflow failure is no longer present. Its root cause was
-missing `funcLocalCounts` metadata when imported function aliases were
-registered; aliases now copy that metadata. A 100-local compile test passes.
-Native calls to known imported functions are also routed to the user-function
-linker instead of being misreported as missing plugin emitters. Those two
-changes reduced the lowering diagnostic count from 3232 to 3011 before numeric
-predicate lowering reduced it further to 2960.
-
-The numeric predicate path now lowers literal values, integer locals and
-parameters for `Number.isSafeInteger`, and float locals for
-`Number.isInteger` / `Number.isFinite`. Known boolean, string, and object
-inputs are not silently treated as integers. Runtime `CmpOp` import handling
-was also corrected for string-prefix lowering.
-
-The frame-capacity prepass currently uses a conservative count of function
-body AST nodes, not an exact local-binding count. It prevents slot overflow but
-can over-reserve stack space. The six-register function-argument ABI limit is
-still separate from the number of local stack slots.
+The frame-layout alignment calculation no longer uses `Math.ceil`, and the
+frame-size arithmetic uses integer remainder. The boolean expression
+preflight and frame-alignment fixes remain in place. The current total is
+2952; no new lowering capability is claimed by this checkpoint. Keep runtime
+semantic tests alongside every new positive lowering test.
 
 ## Blockers, ordered by dependency
 
