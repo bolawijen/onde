@@ -515,63 +515,27 @@ export function bunArg(dest: number, index: number, ctx: CompilerContext): void 
   patchJump(done, ctx.instructs.length, ctx);
 }
 
-function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number {
-  const args = callExpr.arguments;
-  const list = writeArgList(args.length, ctx);
-  const callee = callExpr.expression;
-  const spawn = callee.kind === SyntaxKind.PropertyAccessExpression &&
+function isBunSpawnCall(callee: any): boolean {
+  return callee.kind === SyntaxKind.PropertyAccessExpression &&
     (callee).name.kind === SyntaxKind.Identifier &&
     identifierText((callee).name) === "spawn" &&
     (callee).expression.kind === SyntaxKind.Identifier &&
     identifierText((callee).expression) === "Bun";
-  for (let i = 0; i < args.length; i++) {
-    if (spawn && i === 1 && args[i].kind === SyntaxKind.ObjectLiteralExpression) {
+}
+
+function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number {
+  const list = writeArgList(callExpr.arguments.length, ctx);
+  const spawn = isBunSpawnCall(callExpr.expression);
+  for (let i = 0; i < callExpr.arguments.length; i++) {
+    if (spawn && i === 1 && callExpr.arguments[i].kind === SyntaxKind.ObjectLiteralExpression) {
       writeArg(list, i, ARG_LIST, writeArgList(0, ctx), ctx);
       continue;
     }
-    writeExprArg(list, i, args[i], ctx, expr);
+    writeExprArg(list, i, callExpr.arguments[i], ctx, expr);
   }
   return list;
 }
 
-// TypeScript AST nodes can be plain structural objects in the selfhost
-// frontend; getChildren() is not part of that representation. Walk only
-// enumerable syntax-node fields and skip semantic/back-reference fields.
-function visitNodeValue(value: unknown, visit: (child: ts.Node) => boolean): boolean {
-  if (value === null || typeof value !== "object") return false;
-  const child = value as { [key: string]: unknown; kind?: unknown; length?: unknown };
-  if (typeof child.kind === "number") return visit(value as ts.Node);
-  if (typeof child.length !== "number") return false;
-  for (let i = 0; i < (child.length as number); i++) {
-    const item = child[String(i)];
-    if (item !== null && typeof item === "object" &&
-        typeof (item as { kind?: unknown }).kind === "number" &&
-        visit(item as ts.Node)) return true;
-  }
-  return false;
-}
-
-function visitNodeChildren(node: ts.Node, visit: (child: ts.Node) => boolean): boolean {
-  const record = node as unknown as { [key: string]: unknown };
-  for (const key in record) {
-    if (key === "parent" || key === "symbol" || key === "locals" ||
-        key === "flowNode" || key === "emitNode" || key === "original" ||
-        key === "jsDocCache") continue;
-    if (visitNodeValue(record[key], visit)) return true;
-  }
-  return false;
-}
-
-// Does this expression contain a call anywhere in its subtree? Arguments that
-// do are rejected: a nested call would clobber the argument registers set so far.
-function containsCall(node: ts.Node): boolean {
-  if (node.kind === SyntaxKind.CallExpression) return true;
-  return visitNodeChildren(node, containsCall);
-}
-
-// Does this expression contain a division or modulo anywhere in its subtree?
-// Both lower to `idiv`, which reads the implicit rdx:rax dividend and so
-// clobbers rax (and rdx) as a side effect.
 export function containsDivMod(node: ts.Node): boolean {
   if (node.kind === SyntaxKind.BinaryExpression) {
     const op = binOpOf((node).operatorToken.kind);
