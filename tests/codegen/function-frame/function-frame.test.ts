@@ -125,7 +125,7 @@ test("name locations preserve local slots separately from global registers", () 
   const ctx = createContext();
   const globalId = writeIntern("globalValue", ctx);
   const global = writeNameLocation(globalId, ctx);
-  expect(global).toEqual({ kind: "global", offset: 0 });
+  expect(global).toEqual({ kind: "global", offset: 0, register: 12 });
 
   ctx.localNames = [];
   const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
@@ -135,8 +135,8 @@ test("name locations preserve local slots separately from global registers", () 
     expect(readNameLocation(id, ctx)).toEqual({ kind: "local", slot: i });
   }
 
-  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", offset: 0 });
-  expect(ctx.vars).toEqual([]);
+  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", offset: 0, register: 12 });
+  expect(ctx.vars).toEqual([globalId]);
   expect(ctx.globalNameIds).toEqual([globalId]);
   expect(ctx.globalOffsets).toEqual([0]);
   expect(ctx.internPool.length).toBe(8);
