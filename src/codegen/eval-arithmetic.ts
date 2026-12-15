@@ -1,0 +1,106 @@
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD } from "./ops";
+import type { BinOp } from "./ops";
+import type { AstTable } from "../parser/ast";
+import { SyntaxKind } from "../parser/syntax";
+import { readIntern, readNumericConstant } from "../name";
+import type { CompilerContext } from "./context";
+import type { Operand } from "./control-flow";
+import {
+  addImm, addReg, divMod, imulImm, imulReg, movImm, movReg,
+  popReg, pushReg, subImm, subReg,
+} from "./control-flow";
+import { astText } from "./ast-text";
+
+const RAX = 0;
+const R10 = 10;
+const R11 = 11;
+
+type ExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+type RegisterResolver = (nameId: number, scratch: number, ctx: CompilerContext) => number | undefined;
+type SaveAnalysis = (table: AstTable, index: number) => boolean;
+
+function loadDivisionOperand(
+  dest: number, table: AstTable, right: number, ctx: CompilerContext,
+  value: Operand | undefined, evaluate: ExpressionEvaluator,
+): boolean {
+  const scratch = dest === R10 ? R11 : R10;
+  if (value && "reg" in value) {
+    movReg(scratch, value.reg, ctx);
+    return true;
+  }
+  if (value && "imm" in value) {
+    movImm(scratch, value.imm, ctx);
+    return true;
+  }
+  return evaluate(scratch, table, ctx, right);
+}
+
+function resolveArithmeticOperand(
+  table: AstTable, right: number, dest: number, ctx: CompilerContext,
+  resolveRegister: RegisterResolver,
+): Operand | undefined {
+  if (table.kinds[right] === SyntaxKind.NumericLiteral) {
+    const value = Number(astText(table, right).replace(/_/g, ""));
+    if (Number.isSafeInteger(value)) return { imm: value };
+  }
+  if (table.kinds[right] === SyntaxKind.Identifier) {
+    const nameId = readIntern(astText(table, right), ctx);
+    const constant = readNumericConstant(nameId, ctx);
+    if (constant !== undefined && Number.isSafeInteger(constant)) return { imm: constant };
+    const reg = resolveRegister(nameId, dest === R10 ? R11 : R10, ctx);
+    if (reg !== undefined) return { reg };
+  }
+  return undefined;
+}
+
+function evaluateRightOperand(
+  dest: number, table: AstTable, right: number, ctx: CompilerContext,
+  value: Operand | undefined, evaluate: ExpressionEvaluator, needsSave: SaveAnalysis,
+): boolean {
+  const scratch = dest === R10 ? R11 : R10;
+  const save = needsSave(table, right) && (dest === RAX || dest === R10 || dest === R11);
+  if (save) pushReg(dest, ctx);
+  if (value && "imm" in value) movImm(scratch, value.imm, ctx);
+  else if (!evaluate(scratch, table, ctx, right)) {
+    if (save) popReg(dest, ctx);
+    return false;
+  }
+  if (save) popReg(dest, ctx);
+  return true;
+}
+
+function applyRegisterOperation(dest: number, op: BinOp, reg: number, ctx: CompilerContext): boolean {
+  switch (op) {
+    case BIN_ADD: addReg(dest, reg, ctx); return true;
+    case BIN_SUB: subReg(dest, reg, ctx); return true;
+    case BIN_MUL: imulReg(dest, reg, ctx); return true;
+  }
+  return false;
+}
+
+function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: CompilerContext): boolean {
+  switch (op) {
+    case BIN_ADD: addImm(dest, imm, ctx); return true;
+    case BIN_SUB: subImm(dest, imm, ctx); return true;
+    case BIN_MUL: imulImm(dest, imm, ctx); return true;
+  }
+  return false;
+}
+
+export function applyBinaryOperation(
+  dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext,
+  evaluate: ExpressionEvaluator, needsSave: SaveAnalysis, resolveRegister: RegisterResolver,
+): boolean {
+  const value = resolveArithmeticOperand(table, right, dest, ctx, resolveRegister);
+  const scratch = dest === R10 ? R11 : R10;
+  if (op === BIN_DIV || op === BIN_MOD) {
+    if (!loadDivisionOperand(dest, table, right, ctx, value, evaluate)) return false;
+    divMod(dest, dest, scratch, op === BIN_MOD, ctx);
+    return true;
+  }
+  if (value && "reg" in value) return applyRegisterOperation(dest, op, value.reg, ctx);
+  if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff)
+    return applyImmediateOperation(dest, op, value.imm, ctx);
+  if (!evaluateRightOperand(dest, table, right, ctx, value, evaluate, needsSave)) return false;
+  return applyRegisterOperation(dest, op, scratch, ctx);
+}
