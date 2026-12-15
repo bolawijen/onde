@@ -57,7 +57,7 @@ test("object-returning parameter calls preserve nested argument layouts", async 
 });
 
 
-test("table property assignments reuse nested object layout offsets", () => {
+test("table property assignments reuse nested object layout offsets", async () => {
   const ctx = compile(`
     let state = { value: 1, nested: { value: 2 } };
     state.value = 7;
