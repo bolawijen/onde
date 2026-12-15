@@ -2,10 +2,11 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, writeIntern } from "../name";
+import { readIntern, readNameLocation, writeIntern } from "../name";
 import { readNameId } from "../name";
 import { loadElem, movReg, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
 import { mmap } from "./syscall";
+import { loadNameLocation } from "./local-storage";
 import {
   allocObject, stringAddr, evalString, numericLiteral, objectLayoutForName,
   objectPropertySlot, createObjectLayout, PROP_OBJECT, PROP_NUMBER, PROP_STRING,
