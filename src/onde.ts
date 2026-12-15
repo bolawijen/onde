@@ -71,14 +71,14 @@ try {
   if (selfhost) {
     const entryId = path.resolve(sourcePath);
     const parsed = parseSelfhostText(sourceText, useNative);
-    const graph = await codegen.loadModuleGraph(
+    const graph = await codegen.loadModuleGraph({
       entryId,
-      parsed,
-      selfhostModuleImports,
-      resolveSelfhostModule,
-      readSelfhostModule,
-      parseSelfhostModule,
-    );
+      entry: parsed,
+      getImports: selfhostModuleImports,
+      resolve: resolveSelfhostModule,
+      readSource: readSelfhostModule,
+      parseSource: parseSelfhostModule,
+    });
     // The bootstrap parser is provided by Bun/TypeScript, not linked into the
     // generated compiler. Keep this intentional external import out of linker validation.
     context.ignoredImports = ["./parser/typescript"];
