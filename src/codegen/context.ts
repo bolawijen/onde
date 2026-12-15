@@ -130,20 +130,20 @@ export type CompilerContext = {
 export function namespaceFunction(namespaceId: number, memberId: number, ctx: CompilerContext): number | undefined {
   const namespaceIndex = ctx.namespaceImportIds.indexOf(namespaceId);
   if (namespaceIndex === -1) return undefined;
-  const start = ctx.namespaceImportStarts[namespaceIndex];
+  let start = ctx.namespaceImportStarts[namespaceIndex];
   const end = start + ctx.namespaceImportCounts[namespaceIndex];
-  for (let i = start; i < end; i++)
-    if (ctx.namespaceImportMemberIds[i] === memberId) return ctx.namespaceImportFunctions[i];
+  for (; start < end; start++)
+    if (ctx.namespaceImportMemberIds[start] === memberId) return ctx.namespaceImportFunctions[start];
   return undefined;
 }
 
 export function namespaceConstant(namespaceId: number, memberId: number, ctx: CompilerContext): number | undefined {
   const namespaceIndex = ctx.namespaceConstantIds.indexOf(namespaceId);
   if (namespaceIndex === -1) return undefined;
-  const start = ctx.namespaceConstantStarts[namespaceIndex];
+  let start = ctx.namespaceConstantStarts[namespaceIndex];
   const end = start + ctx.namespaceConstantCounts[namespaceIndex];
-  for (let i = start; i < end; i++)
-    if (ctx.namespaceConstantMemberIds[i] === memberId) return ctx.namespaceConstantValueIds[i];
+  for (; start < end; start++)
+    if (ctx.namespaceConstantMemberIds[start] === memberId) return ctx.namespaceConstantValueIds[start];
   return undefined;
 }
 
