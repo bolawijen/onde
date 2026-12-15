@@ -96,7 +96,7 @@ export function unaryExpression(
     if (table.kinds[operand] === SyntaxKind.Identifier)
       return callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx);
     if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
-      return callbacks.updateTableProperty(table, operand, increment, ctx);
+      return callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate);
   }
   return false;
 }
