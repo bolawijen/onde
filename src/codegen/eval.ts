@@ -986,7 +986,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     let name: any = astText(list, nameNode);
     nameNode = list.nextSiblings[nameNode];
     if (nameNode === -1) {
-      ctx.warnings.push(`native uninitialized variable ${name} at byte ${list.starts[list.firstChildren[index]]} is not lowered`);
+      ctx.warnings.push(`native uninitialized variable ${astText(list, list.firstChildren[list.firstChildren[index]])} at byte ${list.starts[list.firstChildren[index]]} is not lowered`);
       return;
     }
     const nameId = writeIntern(name, ctx);
@@ -1019,7 +1019,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
       let count = 0;
       for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el]) count++;
-      const reg = allocArray(name, count, ctx);
+      const reg = allocArray(astText(list, list.firstChildren[list.firstChildren[index]]), count, ctx);
       if (reg === undefined) return;
       let i = 0;
       for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el], i++) {
@@ -1047,7 +1047,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
         const argument = callee === -1 ? -1 : list.nextSiblings[callee];
         if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
             list.kinds[argument] === SyntaxKind.NumericLiteral && list.nextSiblings[argument] === -1 &&
-            allocTypedArrayByName(name, astText(list, callee), Number(astText(list, argument)), ctx))
+            allocTypedArrayByName(astText(list, list.firstChildren[list.firstChildren[index]]), astText(list, callee), Number(astText(list, argument)), ctx))
           return;
       }
     }
