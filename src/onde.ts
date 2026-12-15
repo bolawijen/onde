@@ -1,5 +1,6 @@
 import path from "path";
-import { parseCompilerSource, parseTypeScriptSource, typeScriptAstTable, isSelfhostBuildInvocation, usesNativeParser } from "./parser/typescript";
+import { parseCompilerSource, parseTypeScriptSource, typeScriptAstTable } from "./parser/typescript";
+import { isSelfhostBuildInvocation, usesNativeParser } from "./parser/selfhost-mode";
 import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
 import "./plugins/index";
