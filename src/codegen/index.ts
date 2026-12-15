@@ -559,6 +559,9 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         if (target === -1) continue;
         if (localId === importedId || ctx.funcNames.includes(localId)) continue;
         ctx.funcNames.push(localId);
+        // Imported aliases share the original function body and therefore its
+        // frame-capacity estimate. Keep every parallel function table aligned.
+        ctx.funcLocalCounts.push(ctx.funcLocalCounts[target] ?? 0);
         const paramStart = ctx.funcParamStarts[target];
         const paramCount = ctx.funcParamCounts[target];
         ctx.funcParamStarts.push(ctx.funcParamNames.length);
