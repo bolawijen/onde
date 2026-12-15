@@ -80,6 +80,7 @@ import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { binOpFromOperator } from "./eval-operators";
 import { applyBinaryOperation } from "./eval-arithmetic";
+import { lowerSafeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
 import { needsRaxSave } from "./eval-analysis";
@@ -142,52 +143,6 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
   ctx.integerVars[nameId] = isInteger ? 1 : 0;
 }
 
-
-function nativeIsSafeIntegerArgument(table: AstTable, index: number): number | undefined {
-  const callee = table.firstChildren[index];
-  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return undefined;
-  const receiver = table.firstChildren[callee];
-  if (receiver === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astText(table, receiver) !== "Number") return undefined;
-  const property = table.nextSiblings[receiver];
-  if (property === -1 || astText(table, property) !== "isSafeInteger") return undefined;
-  return table.nextSiblings[callee];
-}
-
-function lowerNativeSafeIntegerConstant(dest: number, table: AstTable, argument: number, ctx: CompilerContext): boolean | undefined {
-  const value = argument === -1 ? Number.NaN : constantNumber(table, argument, ctx);
-  if (value === undefined) return undefined;
-  movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
-  return true;
-}
-
-function nativeSafeIntegerBound(dest: number, ctx: CompilerContext, limit: number, condition: number): number {
-  const scratch = dest === R_R10 ? R_R11 : R_R10;
-  movImm(scratch, limit, ctx);
-  cmp({ reg: dest }, { reg: scratch }, ctx);
-  return jccFalse(cmpJccFalse(condition), ctx);
-}
-
-function checkNativeSafeIntegerRange(dest: number, ctx: CompilerContext): void {
-  const tooHigh = nativeSafeIntegerBound(dest, ctx, Number.MAX_SAFE_INTEGER, CMP_LE);
-  const tooLow = nativeSafeIntegerBound(dest, ctx, Number.MIN_SAFE_INTEGER, CMP_GE);
-  movImm(dest, 1, ctx);
-  const done = jmp(ctx);
-  const invalid = ctx.instructs.length;
-  patchJump(tooHigh, invalid, ctx);
-  patchJump(tooLow, invalid, ctx);
-  movImm(dest, 0, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
-}
-
-function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const argument = nativeIsSafeIntegerArgument(table, index);
-  if (argument === undefined) return false;
-  if (lowerNativeSafeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
-  if (!isIntegerExpression(table, argument, ctx) || !evalExpression(dest, table, ctx, argument)) return false;
-  checkNativeSafeIntegerRange(dest, ctx);
-  return true;
-}
 
 
 
@@ -461,7 +416,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.CallExpression: {
       if (table)
-        return lowerNativeIsSafeInteger(dest, table, index, ctx) ||
+        return lowerSafeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
           nativeUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
           nativeCall(dest, table, index, ctx);
       const result = lowerCall(expr as ts.CallExpression, ctx, evalExpression);
