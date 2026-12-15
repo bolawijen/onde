@@ -6,7 +6,7 @@ import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { ARG_REGISTER, readArgKind, readArgNumber } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
-import { movImm } from "../../../src/codegen/control-flow";
+import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
 import { readIntern, writeIntern } from "../../../src/name";
 
 test("Bun argument access exports and recognizes supported argv indexes", () => {
@@ -142,6 +142,28 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x5f); // pop rdi
 });
 
+
+test("function call arguments preserve floating-point literals", () => {
+  const compile = (literal: string) => {
+    const file = createSourceFile("float-function-call.ts", `target(${literal});`, ScriptTarget.Latest, true);
+    const call = (file.statements[0] as import("typescript").ExpressionStatement)
+      .expression as import("typescript").CallExpression;
+    const ctx = createContext();
+    ctx.funcParamCounts.push(1);
+    expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
+    expect(ctx.warnings).toEqual([]);
+    return [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  };
+
+  for (const [literal, value] of [["1.5", 1.5], ["-1.5", -1.5], ["+1.5", 1.5]] as const) {
+    const actual = compile(literal);
+    const expected = createContext();
+    movFloatImm(argRegister(0), value, expected);
+    expect(actual.slice(0, expected.instructs.length)).toEqual(
+      [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
+    );
+  }
+});
 
 test("function call arguments lower unary plus numeric literals", () => {
   const file = createSourceFile("positive-unary-function-call.ts", "target(+1_000);", ScriptTarget.Latest, true);
