@@ -24,38 +24,34 @@ export function concat(args: number, ctx: CompilerContext): number {
   return 0;
 }
 
-export function stringChar(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
+function stringCharConstant(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
   const chars = [...value];
   const index = numericLiteral(indexExpr);
-  if (index !== undefined) {
-    if (index < 0 || index >= chars.length) return false;
-    movImm(dest, chars[index].codePointAt(0)!, ctx);
-    return true;
-  }
-  if (indexExpr.kind !== SyntaxKind.Identifier) return false;
+  if (index === undefined || index < 0 || index >= chars.length) return false;
+  movImm(dest, chars[index].codePointAt(0)!, ctx);
+  return true;
+}
+
+function stringCharIndexed(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
+  if (indexExpr.kind !== SyntaxKind.Identifier || dest === R10 || dest === R11) return false;
   const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined || dest === R10 || dest === R11) return false;
+  if (ireg === undefined) return false;
   stringAddr(R11, value, ctx);
   movReg(R10, ireg, ctx);
   loadByteIndexed(dest, R11, R10, ctx);
   return true;
 }
 
+export function stringChar(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
+  return numericLiteral(indexExpr) !== undefined
+    ? stringCharConstant(dest, value, indexExpr, ctx)
+    : stringCharIndexed(dest, value, indexExpr, ctx);
+}
+
 export function char(dest: number, value: string, indexExpr: ts.Expression, ctx: CompilerContext): boolean {
-  const chars = [...value];
-  const index = numericLiteral(indexExpr);
-  if (index !== undefined) {
-    if (index < 0 || index >= chars.length) return false;
-    movImm(dest, chars[index].codePointAt(0)!, ctx);
-    return true;
-  }
-  if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined || dest === R10 || dest === R11) return false;
-  stringAddr(R11, value, ctx);
-  movReg(R10, ireg, ctx);
-  loadByteIndexed(dest, R11, R10, ctx);
-  return true;
+  return numericLiteral(indexExpr) !== undefined
+    ? stringCharConstant(dest, value, indexExpr, ctx)
+    : stringCharIndexed(dest, value, indexExpr, ctx);
 }
 
 // Fold endsWith when both strings are available during compilation. This
