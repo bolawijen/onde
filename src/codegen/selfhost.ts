@@ -4,7 +4,7 @@
 declare const Bun: {
   spawn(command: string[], options: { stdio: string[] }): { exited: Promise<number>; stdout: ReadableStream<Uint8Array> };
   nanoseconds(): number;
-  file(path: string): { exists(): Promise<boolean> };
+  file(path: string): { exists(): Promise<boolean>; arrayBuffer(): Promise<ArrayBuffer> };
 };
 declare const process: { exit(code: number): never };
 
@@ -26,6 +26,20 @@ async function runSmoke(label: string, command: string[]): Promise<void> {
     throw new Error(`${label} produced unexpected output: ${JSON.stringify(output)}`);
 }
 
+async function requireSameArtifact(left: string, right: string): Promise<void> {
+  const [leftBytes, rightBytes] = await Promise.all([
+    Bun.file(left).arrayBuffer(),
+    Bun.file(right).arrayBuffer(),
+  ]);
+  if (leftBytes.byteLength !== rightBytes.byteLength)
+    throw new Error(`self-host did not reach a fixed point: ${left} and ${right} have different sizes`);
+  const leftView = new Uint8Array(leftBytes);
+  const rightView = new Uint8Array(rightBytes);
+  for (let i = 0; i < leftView.length; i++)
+    if (leftView[i] !== rightView[i])
+      throw new Error(`self-host did not reach a fixed point: compiler artifacts differ at byte ${i}`);
+}
+
 async function requireArtifact(path: string): Promise<void> {
   if (!(await Bun.file(path).exists()))
     throw new Error(`compiler reported success but did not create ${path}`);
@@ -39,8 +53,6 @@ async function selfhost(): Promise<void> {
   const stage3Smoke = `/tmp/onde-selfhost-${suffix}-stage3-smoke`;
   const stage4 = `/tmp/onde-selfhost-${suffix}-stage4`;
   const stage4Smoke = `/tmp/onde-selfhost-${suffix}-stage4-smoke`;
-  const stage5 = `/tmp/onde-selfhost-${suffix}-stage5`;
-  const stage5Smoke = `/tmp/onde-selfhost-${suffix}-stage5-smoke`;
 
   // The checked-in ./bin/onde is the Bun-launched bootstrap compiler.
   await run("bootstrap compiling Onde", ["./bin/onde", "./src/onde.ts", "-o", stage2]);
@@ -67,17 +79,13 @@ async function selfhost(): Promise<void> {
   await requireArtifact(stage4Smoke);
   await runSmoke("stage 4 smoke executable", [stage4Smoke]);
 
-  // Keep validating compiler-on-compiler output at the latest stage too.
-  await run("stage 4 compiling Onde", [stage4, "./src/onde.ts", "-o", stage5]);
-  await requireArtifact(stage5);
-  await run("stage 5 compiling smoke test", [stage5, "./tests/selfhost-smoke.ts", "-o", stage5Smoke]);
-  await requireArtifact(stage5Smoke);
-  await runSmoke("stage 5 smoke executable", [stage5Smoke]);
+  // Stage 2 and stage 3 must converge to the same compiler artifact.
+  await requireSameArtifact(stage3, stage4);
 }
 
 try {
   await selfhost();
-  console.log("source self-host passed: bootstrap -> stage 2 -> stage 3 -> stage 4 -> stage 5");
+  console.log("source self-host passed: bootstrap -> stage 2 -> stage 3 -> stage 4 (fixed point)");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
