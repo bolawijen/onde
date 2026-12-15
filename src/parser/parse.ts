@@ -349,7 +349,26 @@ export function parse(source: Bytes): AstTable {
           break;
         }
       }
-      if (closing !== -1 && tokens.kinds[closing + 1] === SyntaxKind.EqualsGreaterThanToken) {
+      let arrowToken = closing + 1;
+      if (closing !== -1 && tokens.kinds[arrowToken] === SyntaxKind.ColonToken) {
+        let angle = 0, square = 0, brace = 0, paren = 0;
+        arrowToken++;
+        while (arrowToken < tokens.kinds.length) {
+          const kind = tokens.kinds[arrowToken];
+          if (kind === SyntaxKind.EqualsGreaterThanToken && angle === 0 && square === 0 &&
+              brace === 0 && paren === 0) break;
+          if (kind === SyntaxKind.LessThanToken) angle++;
+          else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+          else if (kind === SyntaxKind.OpenBracketToken) square++;
+          else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
+          else if (kind === SyntaxKind.OpenBraceToken) brace++;
+          else if (kind === SyntaxKind.CloseBraceToken && brace > 0) brace--;
+          else if (kind === SyntaxKind.OpenParenToken) paren++;
+          else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
+          arrowToken++;
+        }
+      }
+      if (closing !== -1 && tokens.kinds[arrowToken] === SyntaxKind.EqualsGreaterThanToken) {
         const start = tokens.starts[token++];
         const arrow = appendNode(ast, SyntaxKind.ArrowFunction, -1, start, 0);
         while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
@@ -385,6 +404,7 @@ export function parse(source: Bytes): AstTable {
         if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
           throw new SyntaxError(`expected ')' after arrow parameters at byte ${tokens.starts[token]}`);
         token++;
+        if (tokens.kinds[token] === SyntaxKind.ColonToken) token = arrowToken;
         if (tokens.kinds[token] !== SyntaxKind.EqualsGreaterThanToken)
           throw new SyntaxError(`expected '=>' after arrow parameters at byte ${tokens.starts[token]}`);
         token++;

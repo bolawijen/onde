@@ -19,8 +19,14 @@ test("parses empty-parameter and block-bodied arrow functions", () => {
   }
 });
 
+test("parses arrow functions with return type annotations", () => {
+  const source = "run((source: AstTable, index: number): number | undefined => index);";
+  const ast = parse(toBytes(source));
+  expect(ast.kinds).toContain(SyntaxKind.ArrowFunction);
+});
+
 test("rejects malformed arrow parameters and missing bodies", () => {
-  for (const source of ["run((, value) => value);", "run((value) => );"]) {
+  for (const source of ["run((, value) => value);", "run((value) => );", "run((value: number): number value);"]) {
     expect(() => parse(toBytes(source))).toThrow(SyntaxError);
   }
 });
