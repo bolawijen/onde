@@ -35,9 +35,10 @@ export function byteInstanceCapacity(table: AstTable, index: number): number | u
 export function ensureByteInstanceLayout(ctx: CompilerContext, existing = -1): number | undefined {
   const bufferName = writeIntern("buffer", ctx);
   const lengthName = writeIntern("length", ctx);
+  let start: number;
 
   if (existing >= 0) {
-    const start = ctx.objectPropStarts[existing];
+    start = ctx.objectPropStarts[existing];
     if (start === undefined || ctx.objectPropCounts[existing] !== 2 ||
         ctx.objectPropNames[start] !== bufferName ||
         ctx.objectPropNames[start + 1] !== lengthName ||
@@ -47,7 +48,7 @@ export function ensureByteInstanceLayout(ctx: CompilerContext, existing = -1): n
   }
 
   const layout = createObjectLayout([bufferName, lengthName], ctx);
-  const start = ctx.objectPropStarts[layout];
+  start = ctx.objectPropStarts[layout];
   ctx.objectPropValueTypes[start] = PROP_OBJECT;
   ctx.objectPropValueTypes[start + 1] = PROP_NUMBER;
   ctx.objectPropValues[start + 1] = 0;
