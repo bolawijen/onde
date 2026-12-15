@@ -36,6 +36,7 @@ test("arithmetic removes identity operations with constant right operands", () =
     let orZero = value | 0;
     let orOnes = value | -1;
     let xorZero = value ^ 0;
+    let xorOnes = value ^ -1;
   `);
 
   expect(ctx.warnings).toEqual([]);
