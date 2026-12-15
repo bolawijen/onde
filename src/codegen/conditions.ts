@@ -11,7 +11,7 @@ import { cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patc
 import type { CmpOp } from "./ops";
 import { CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from "./ops";
 import { stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset } from "./tables";
-import { expr as lowerExpression } from "./eval";
+import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 
 const R_R10 = 10;
@@ -175,7 +175,7 @@ function resolveTablePrefixCondition(table: AstTable, index: number, ctx: Compil
   : { left: Operand; right: Operand; jcc: number } | undefined {
   const condition = resolveTableCondition(table, table.firstChildren[index], ctx);
   if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
-  if (!lowerExpression(R_R10, table, ctx, table.firstChildren[index])) return undefined;
+  if (!evaluateExpression(R_R10, table, ctx, table.firstChildren[index])) return undefined;
   return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) ^ 1 };
 }
 
@@ -184,7 +184,7 @@ function resolveNumericTableOperand(table: AstTable, operand: number, scratch: n
       Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) >= -0x80000000 &&
       Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) <= 0x7fffffff)
     return { imm: Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) };
-  return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
+  return evaluateExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
 }
 
 function resolveIdentifierTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
@@ -196,12 +196,12 @@ function resolveIdentifierTableOperand(table: AstTable, operand: number, scratch
   }
   const reg = readNameId(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
   return reg === undefined
-    ? (lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined)
+    ? (evaluateExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined)
     : { reg };
 }
 
 function resolveOtherTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
-  return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
+  return evaluateExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
 }
 
 function resolveTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
@@ -219,7 +219,7 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
     "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE,
   } as Record<string, CmpOp>)[operatorText(table, index)];
   if (op === undefined) {
-    if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
+    if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   let left = resolveTableOperand(table, table.firstChildren[index], R_R10, ctx);
@@ -259,7 +259,7 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
     return resolveTablePrefixCondition(table, index, ctx);
   if (kind === SyntaxKind.BinaryExpression)
     return resolveTableBinaryCondition(table, index, ctx);
-  if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
+  if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
   return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
 }
 
@@ -299,7 +299,7 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   if (expr.kind !== SyntaxKind.BinaryExpression) {
-    if (!lowerExpression(R_R10, expr, ctx)) return undefined;
+    if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   const be = expr as ts.BinaryExpression;
@@ -397,6 +397,6 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
 // operand. Restricted to literal indices so the two sides never share a scratch.
 function materializeComparisonSide(expr: ts.Expression, reg: number, ctx: CompilerContext): boolean {
   if (expr.kind === SyntaxKind.ElementAccessExpression || expr.kind === SyntaxKind.PropertyAccessExpression)
-    return lowerExpression(reg, expr, ctx);
+    return evaluateExpression(reg, expr, ctx);
   return false;
 }
