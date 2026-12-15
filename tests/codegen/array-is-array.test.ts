@@ -363,6 +363,16 @@ test("Array.isArray rejects argument-list offsets beyond available slots", () =>
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("Array.isArray rejects safe offsets whose end overflows safe integer range", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.callArgStarts[args] = Number.MAX_SAFE_INTEGER;
+  ctx.callArgCounts[args] = 1;
+
+  expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("Array.isArray rejects truncated argument-list metadata tables", () => {
   for (const table of ["starts", "counts"] as const) {
     const ctx = createContext();
