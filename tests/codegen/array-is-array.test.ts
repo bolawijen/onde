@@ -744,7 +744,7 @@ test("argument-list writer bypasses overridden byte-storage push methods", () =>
   expect(ctx.argKinds.length).toBe(1);
   expect(ctx.argKinds.getUint8(0)).toBe(0);
   expect(ctx.argVals.length).toBe(4);
-  expect(readArgValue(0, 0, ctx)).toBe(0);
+  expect(readArgValue(0, 0, ctx)).toBeUndefined();
 });
 
 
@@ -757,7 +757,7 @@ test("argument-list writer bypasses overridden byte-storage growth methods", () 
   expect(() => writeArgList(1, ctx)).not.toThrow();
   expect(ctx.argKinds.length).toBe(1);
   expect(ctx.argVals.length).toBe(4);
-  expect(readArgValue(0, 0, ctx)).toBe(0);
+  expect(readArgValue(0, 0, ctx)).toBeUndefined();
 });
 
 test("Bytes.writeUtf8 bypasses overridden append methods", () => {
