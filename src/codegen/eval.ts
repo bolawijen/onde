@@ -221,7 +221,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 export function expr(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
   const ted = exprImpl(dest, expr, ctx, index);
   if (!ted) {
-    if (index >= 0) ctx.warnings.push(`native expression ${syntaxKindName((expr as AstTable).kinds[index])} at byte ${(expr as AstTable).starts[index]} cannot be lowered`);
+    if (index >= 0) ctx.warnings.push(`expression ${syntaxKindName((expr as AstTable).kinds[index])} at byte ${(expr as AstTable).starts[index]} cannot be lowered`);
     else warnUnsupported(expr as ts.Expression, "expression form is not implemented or cannot be lowered", ctx);
   }
   return ted;
@@ -309,7 +309,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
       const layout = materializeObjectLiteral(reg, list, nameNode, ctx, (valueDest, ast, valueIndex, context) =>
         evalExpression(valueDest, ast, context, valueIndex));
       if (layout === undefined) {
-        ctx.warnings.push(`native object literal at byte ${list.starts[nameNode]} is not lowered`);
+        ctx.warnings.push(`object literal at byte ${list.starts[nameNode]} is not lowered`);
         return;
       }
       commitVariableDestination(nameId, reg, ctx);
