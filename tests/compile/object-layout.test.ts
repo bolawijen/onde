@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 import { readIntern } from "../../src/name";
-import ts from "typescript";
+import * as ts from "typescript";
 import { objectAccess } from "../../src/codegen/object";
 
 test("legacy property access resolves typed wrappers at every receiver depth", () => {
