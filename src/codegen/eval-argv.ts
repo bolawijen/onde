@@ -14,7 +14,7 @@ function finishArgvStringEquals(dest: number, mismatches: number[], ctx: Compile
   patchJump(done, ctx.instructs.length, ctx);
 }
 
-export function argvStringEquals(dest: number, argvIndex: number, value: string, ctx: CompilerContext): boolean {
+export function compareArgvString(dest: number, argvIndex: number, value: string, ctx: CompilerContext): boolean {
   if (dest === R_R10 || dest === R_R11) return false;
   bunArg(R_R10, argvIndex, ctx);
   const mismatches: number[] = [];
