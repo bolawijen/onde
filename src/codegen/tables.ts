@@ -129,10 +129,12 @@ export function createObjectLayout(propertyNames: number[], ctx: CompilerContext
 
 export function allocObject(name: string, propertyNames: number[], ctx: CompilerContext): number | undefined {
   const nameId = writeIntern(name, ctx);
-  const reg = writeNameId(nameId, ctx);
+  const location = ctx.localNames ? undefined : writeNameLocation(nameId, ctx);
+  const reg = location?.kind === "global" ? location.register ?? 8 : writeNameId(nameId, ctx);
   if (reg === undefined) return undefined;
   const layout = createObjectLayout(propertyNames, ctx);
   mmap(Math.max(8, propertyNames.length * 8), reg, ctx);
+  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
   ctx.objectLayouts[nameId] = layout;
   return reg;
 }
