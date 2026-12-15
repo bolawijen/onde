@@ -84,7 +84,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   return true;
 }
 
-function writeNativeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+function writeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
   const value = Number(text);
   if (!Number.isFinite(value)) return false;
   writeArg(list, argIndex, ARG_NUMBER, value, ctx);
@@ -205,7 +205,7 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
   }
-  if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNativeNumberArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.Identifier) return writeNativeIdentifierArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeNativeArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
