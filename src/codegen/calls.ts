@@ -347,6 +347,49 @@ function writeAwaitedProcessExitArg(list: number, index: number, arg: any, ctx: 
   warnUnsupported(arg, "awaited process exit must refer to a spawned process", ctx);
 }
 
+function writeCallStaticStringArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
+  const str = evalString(arg, ctx);
+  if (str !== null) writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
+}
+
+function writeCallIdentifierArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
+  if (identifierText(arg) === "NaN" || identifierText(arg) === "Infinity") {
+    writeArg(list, index, ARG_NUMBER,
+      identifierText(arg) === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
+    return;
+  }
+  const byteBuffer = getBuffer(identifierText(arg), ctx);
+  if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
+    writeArg(list, index, ARG_BYTE_BUFFER, byteBuffer, ctx);
+    return;
+  }
+  if (readIntern(identifierText(arg), ctx) !== -1 &&
+      ctx.runtimeStringVars[readIntern(identifierText(arg), ctx)]) {
+    const reg = readNameArg(identifierText(arg), ctx);
+    if (reg !== undefined) writeArg(list, index, ARG_CSTRING_REGISTER, reg, ctx);
+    return;
+  }
+  if (readU32(ctx.stringVals, readIntern(identifierText(arg), ctx)) !== undefined &&
+      readU32(ctx.stringVals, readIntern(identifierText(arg), ctx)) !== 0) {
+    writeArg(list, index, ARG_STRING,
+      (readU32(ctx.stringVals, readIntern(identifierText(arg), ctx)) as number) - 1, ctx);
+    return;
+  }
+  const reg = readNameArg(identifierText(arg), ctx);
+  if (reg !== undefined) writeArg(list, index,
+    ctx.floatVars[readIntern(identifierText(arg), ctx)] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+}
+
+function writeCallPrefixUnaryArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
+  if (arg.operator === SyntaxKind.MinusToken && arg.operand.kind === SyntaxKind.NumericLiteral)
+    writeArg(list, index, ARG_NUMBER, -Number((arg.operand).text), ctx);
+}
+
+function writeCallTypeOfArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
+  const type = typeofExpression(arg.expression, ctx);
+  if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
+}
+
 function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
   const kind = arg.kind;
   if (kind === SyntaxKind.StringLiteral) {
@@ -374,45 +417,19 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
     return;
   }
   if (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.TemplateExpression) {
-    const str = evalString(arg, ctx);
-    if (str !== null) writeArg(list, index, ARG_STRING, writeIntern(str, ctx), ctx);
+    writeCallStaticStringArg(list, index, arg, ctx);
     return;
   }
   if (kind === SyntaxKind.Identifier) {
-    const name = identifierText(arg);
-    if (name === "NaN" || name === "Infinity") {
-      writeArg(list, index, ARG_NUMBER, name === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY, ctx);
-      return;
-    }
-    const nameId = readIntern(name, ctx);
-    const byteBuffer = getBuffer(name, ctx);
-    if (byteBuffer !== -1 && bufferSize(byteBuffer, ctx) === 1) {
-      writeArg(list, index, ARG_BYTE_BUFFER, byteBuffer, ctx);
-      return;
-    }
-    if (nameId !== -1 && ctx.runtimeStringVars[nameId]) {
-      const reg = readNameArg(name, ctx);
-      if (reg !== undefined) writeArg(list, index, ARG_CSTRING_REGISTER, reg, ctx);
-      return;
-    }
-    const storedId = nameId === -1 ? undefined : readU32(ctx.stringVals, nameId);
-    if (storedId !== undefined && storedId !== 0) {
-      writeArg(list, index, ARG_STRING, storedId - 1, ctx);
-      return;
-    }
-    const reg = readNameArg(name, ctx);
-    if (reg !== undefined) writeArg(list, index, ctx.floatVars[nameId] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+    writeCallIdentifierArg(list, index, arg, ctx);
     return;
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = arg;
-    if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
-      writeArg(list, index, ARG_NUMBER, -Number((unary.operand).text), ctx);
+    writeCallPrefixUnaryArg(list, index, arg, ctx);
     return;
   }
   if (kind === SyntaxKind.TypeOfExpression) {
-    const type = typeofExpression((arg).expression, ctx);
-    if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
+    writeCallTypeOfArg(list, index, arg, ctx);
     return;
   }
   warnUnsupported(arg, "call argument form is not supported", ctx);
