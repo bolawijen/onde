@@ -216,14 +216,17 @@ function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext
       ctx.warnings.push(`plugin call receiver at byte ${table.starts[receiver]} is not an identifier`);
       return undefined;
     }
-    const name = `${astText(table, receiver)}.${astText(table, table.nextSiblings[receiver])}`;
+    const property = table.nextSiblings[receiver];
+    if (resolveNamespaceFunction(table, receiver, property, ctx) !== -1) return undefined;
+    const name = `${astText(table, receiver)}.${astText(table, property)}`;
     const member = ctx.imports.includes(readIntern(name, ctx))
       ? ctx.builtins[readIntern(name, ctx)] as NativeCallEmitter | undefined
-      : resolveMember(astText(table, receiver), astText(table, table.nextSiblings[receiver]), ctx);
+      : resolveMember(astText(table, receiver), astText(table, property), ctx);
     return { name, member };
   }
   if (table.kinds[callee] === SyntaxKind.Identifier) {
     const name = astText(table, callee);
+    if (funcIndex(name, ctx) !== -1) return undefined;
     const id = readIntern(name, ctx);
     if (id === -1 || !ctx.imports.includes(id)) {
       ctx.warnings.push(`plugin function "${name}" is not registered as an import`);
