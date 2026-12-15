@@ -40,6 +40,25 @@ test("Bytes wrapper rejects non-Uint8Array backing storage", () => {
     expect(() => new Bytes(storage as unknown as Uint8Array)).toThrow(TypeError);
 });
 
+test("Bytes.push preflights every argument before mutating", () => {
+  const bytes = new Bytes();
+  bytes.push(1, [2, 3]);
+  const before = bytes.buffer;
+
+  expect(() => bytes.push(4, {} as number[])).toThrow(TypeError);
+  expect(bytes.length).toBe(3);
+  expect(bytes.buffer).toBe(before);
+  expect(Array.from(bytes.buffer.subarray(0, bytes.length))).toEqual([1, 2, 3]);
+});
+
+test("Bytes.push reserves capacity once for a mixed append", () => {
+  const bytes = new Bytes();
+  bytes.push(1, [2, 3], Uint8Array.of(4, 5), 6);
+
+  expect(bytes.length).toBe(6);
+  expect(Array.from(bytes.buffer.subarray(0, bytes.length))).toEqual([1, 2, 3, 4, 5, 6]);
+});
+
 test("Bytes.push rejects unsafe logical length arithmetic before mutation", () => {
   const bytes = new Bytes();
   bytes.length = Number.NaN;
