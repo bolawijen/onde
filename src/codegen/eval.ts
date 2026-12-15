@@ -964,12 +964,12 @@ function applyDivision(dest: number, rhsExpr: ts.Expression, modulo: boolean, ct
     return true;
   }
   if (simple && "imm" in simple) {
-    movImm(R_R10, simple.imm, ctx);
-    divMod(dest, dest, R_R10, modulo, ctx);
+    movImm(dest === R_R10 ? R_R11 : R_R10, simple.imm, ctx);
+    divMod(dest, dest, dest === R_R10 ? R_R11 : R_R10, modulo, ctx);
     return true;
   }
-  if (!expr(R_R10, rhsExpr, ctx)) return false;
-  divMod(dest, dest, R_R10, modulo, ctx);
+  if (!expr(dest === R_R10 ? R_R11 : R_R10, rhsExpr, ctx)) return false;
+  divMod(dest, dest, dest === R_R10 ? R_R11 : R_R10, modulo, ctx);
   return true;
 }
 
