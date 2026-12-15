@@ -138,11 +138,21 @@ export class Bytes {
     this.length = required;
   }
 
+  private assertReadable(offset: number, size: number): void {
+    const end = offset + size;
+    if (!Number.isSafeInteger(offset) || offset < 0 ||
+        !Number.isSafeInteger(end) || end > this.length ||
+        end > this.buffer.length)
+      throw new RangeError("byte read exceeds logical buffer length");
+  }
+
   getUint8(offset: number): number {
+    this.assertReadable(offset, 1);
     return this.buffer[offset];
   }
 
   getUint32(offset: number): number {
+    this.assertReadable(offset, 4);
     return (
       this.buffer[offset] |
       (this.buffer[offset + 1] << 8) |
@@ -152,6 +162,7 @@ export class Bytes {
   }
 
   getUint64(offset: number): bigint {
+    this.assertReadable(offset, 8);
     return (
       BigInt(this.buffer[offset]) |
       (BigInt(this.buffer[offset + 1]) << 8n) |

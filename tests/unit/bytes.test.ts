@@ -64,3 +64,14 @@ test("Bytes integer writers reject unsafe logical lengths before mutation", () =
     expect(bytes.buffer.length).toBe(0);
   }
 });
+
+test("Bytes integer readers reject offsets outside the logical buffer", () => {
+  const bytes = new Bytes(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8), 4);
+
+  expect(bytes.getUint8(3)).toBe(4);
+  expect(bytes.getUint32(0)).toBe(0x04030201);
+  for (const offset of [-1, 0.5, Number.NaN, 4, 5])
+    expect(() => bytes.getUint8(offset)).toThrow(RangeError);
+  expect(() => bytes.getUint32(1)).toThrow(RangeError);
+  expect(() => bytes.getUint64(0)).toThrow(RangeError);
+});
