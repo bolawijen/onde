@@ -7,7 +7,7 @@ export const ELF_BASE_ADDRESS = 0x400000;
 export function alignElfDataOffset(codeFileSize: number): number {
   if (!Number.isSafeInteger(codeFileSize) || codeFileSize < ELF_CODE_OFFSET)
     throw new RangeError(`invalid ELF code file size: ${codeFileSize}`);
-  return Math.ceil(codeFileSize / ELF_DATA_ALIGNMENT) * ELF_DATA_ALIGNMENT;
+  return codeFileSize + (ELF_DATA_ALIGNMENT - codeFileSize % ELF_DATA_ALIGNMENT) % ELF_DATA_ALIGNMENT;
 }
 
 function writeElfU16(bytes: Uint8Array, offset: number, value: number): void {
@@ -22,7 +22,7 @@ function writeElfU32(bytes: Uint8Array, offset: number, value: number): void {
 }
 function writeElfU64(bytes: Uint8Array, offset: number, value: number): void {
   writeElfU32(bytes, offset, value >>> 0);
-  writeElfU32(bytes, offset + 4, Math.floor(value / 0x1_0000_0000));
+  writeElfU32(bytes, offset + 4, value / 0x1_0000_0000);
 }
 function writeProgramHeader(bytes: Uint8Array, offset: number, type: number, flags: number,
   fileOffset: number, fileSize: number): void {
