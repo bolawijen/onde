@@ -84,8 +84,16 @@ test("accepts trailing commas in calls and constructor calls", () => {
 
 
 test("TypeScript adapter erases runtime type assertion wrappers", () => {
-  const source = parseTypeScriptSource("assertion.ts", "const value = input as number;") as ts.SourceFile;
-  const ast = typeScriptAstTable(source);
-  expect(ast.kinds.includes(SyntaxKind.AsExpression)).toBe(false);
-  expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
+  for (const assertion of [
+    "input as number",
+    "<number>input",
+    "input satisfies number",
+  ]) {
+    const source = parseTypeScriptSource("assertion.ts", "const value = " + assertion + ";") as ts.SourceFile;
+    const ast = typeScriptAstTable(source);
+    expect(ast.kinds.includes(SyntaxKind.AsExpression)).toBe(false);
+    expect(ast.kinds.includes(SyntaxKind.TypeAssertionExpression)).toBe(false);
+    expect(ast.kinds.includes(SyntaxKind.SatisfiesExpression)).toBe(false);
+    expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
+  }
 });
