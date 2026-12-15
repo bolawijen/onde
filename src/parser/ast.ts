@@ -231,6 +231,61 @@ function extendStatementEnd(table: AstTable, kind: number, end: number): number 
   return end;
 }
 
+function variableDeclarationEnd(table: AstTable, node: number, end: number): number {
+  const name = table.firstChildren[node];
+  if (name === -1 || table.nextSiblings[name] !== -1) return end;
+  let at = end;
+  while (isSpace(table.source.getUint8(at))) at++;
+  if (table.source.getUint8(at) !== 0x3a) return end;
+  at++;
+  let angle = 0, square = 0, brace = 0, paren = 0, quote = 0;
+  let last = at;
+  for (; at < table.source.length; at++) {
+    const byte = table.source.getUint8(at);
+    if (quote !== 0) {
+      if (byte === 0x5c) at++;
+      else if (byte === quote) quote = 0;
+      last = at + 1;
+      continue;
+    }
+    if (byte === 0x22 || byte === 0x27 || byte === 0x60) {
+      quote = byte;
+      last = at + 1;
+      continue;
+    }
+    if (byte === 0x2f && table.source.getUint8(at + 1) === 0x2f) {
+      while (at < table.source.length && table.source.getUint8(at) !== 0x0a &&
+          table.source.getUint8(at) !== 0x0d) at++;
+      continue;
+    }
+    if (byte === 0x3c) angle++;
+    else if (byte === 0x3e && angle > 0) angle--;
+    else if (byte === 0x5b) square++;
+    else if (byte === 0x5d && square > 0) square--;
+    else if (byte === 0x7b) brace++;
+    else if (byte === 0x7d) {
+      if (brace === 0) break;
+      brace--;
+    } else if (byte === 0x28) paren++;
+    else if (byte === 0x29 && paren > 0) paren--;
+    if (angle === 0 && square === 0 && brace === 0 && paren === 0) {
+      if (byte === 0x3b || byte === 0x3d) break;
+      if (byte === 0x0a || byte === 0x0d) {
+        let next = at + 1;
+        while (isSpace(table.source.getUint8(next))) next++;
+        const nextByte = table.source.getUint8(next);
+        const previousByte = last > 0 ? table.source.getUint8(last - 1) : 0;
+        const continues = nextByte === 0x7c || nextByte === 0x26 || nextByte === 0x2e ||
+          nextByte === 0x5b || previousByte === 0x7c || previousByte === 0x26 ||
+          previousByte === 0x3c || previousByte === 0x2c;
+        if (!continues) break;
+      }
+    }
+    if (!isSpace(byte)) last = at + 1;
+  }
+  return last;
+}
+
 /** End offset while parsing; finalized nodes compute spans from syntax and children. */
 export function nodeEnd(table: AstTable, node: number): number {
   if (table.building) return table.ends[node];
@@ -251,6 +306,7 @@ export function nodeEnd(table: AstTable, node: number): number {
   if (kind === SyntaxKind.ImportSpecifier) return importSpecifierEnd(table, start);
 
   const end = childrenEnd(table, node, start);
+  if (kind === SyntaxKind.VariableDeclaration) return variableDeclarationEnd(table, node, end);
   if (table.firstChildren[node] === -1 && !nodeOpenByte(kind))
     return extendStatementEnd(table, kind, start + lexicalLength(table.source, start, kind));
   const delimited = nodeDelimitedEnd(table, node, kind, start);

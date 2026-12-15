@@ -94,6 +94,25 @@ test("parses variable declarations with array and object type annotations", () =
   expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
 });
 
+test("parses let and var declarations without initializers", () => {
+  const source = "let count: number; var label: string\nlet ready;";
+  const ast = parse(toBytes(source));
+  const first = ast.firstChildren[0];
+  const second = ast.nextSiblings[first];
+  const third = ast.nextSiblings[second];
+  expect(ast.kinds[first]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[third]).toBe(SyntaxKind.VariableStatement);
+  expect(nodeLength(ast, first)).toBe("let count: number;".length);
+  expect(nodeLength(ast, second)).toBe("var label: string".length);
+  expect(nodeLength(ast, third)).toBe("let ready;".length);
+});
+
+test("rejects uninitialized const declarations", () => {
+  for (const source of ["const value;", "const value: number;"])
+    expect(() => parse(toBytes(source))).toThrow(/initializer for const/);
+});
+
 test("rejects empty and unbalanced variable type annotations", () => {
   expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
   expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();
