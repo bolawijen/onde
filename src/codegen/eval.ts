@@ -33,7 +33,7 @@ import { bunArgIndex, bunArg, nativeCall, nativeUserCall, lowerCall } from "./ca
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { containsDivMod } from "./calls";
-import { applyExpressionBinaryOperation } from "./eval-expression-arithmetic";
+import { applyExpressionOperation } from "./eval-expression-arithmetic";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { lowerSafeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
@@ -270,7 +270,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       const op = binOpOf(be.operatorToken.kind);
       if (op === undefined) return false;
       if (!evalExpression(dest, be.left, ctx)) return false;
-      return applyOp(dest, op, be.right, ctx);
+      return applyExpressionOperation(dest, op, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod });
     }
 
     case SyntaxKind.ConditionalExpression: {
@@ -339,11 +339,6 @@ function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx:
   return expr(dest, expression, ctx, index);
 }
 
-function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerContext): boolean {
-  return applyExpressionBinaryOperation(dest, op, rhsExpr, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod });
-}
-
-
 
 function assignTableAssignment(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const left = table.firstChildren[index];
@@ -390,7 +385,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     ctx.floatVars[nameId] = 1;
     return true;
   }
-  if (plain === undefined || !applyOp(dest, plain, be.right, ctx)) return false;
+  if (plain === undefined || !applyExpressionOperation(dest, plain, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod })) return false;
   commitVariableDestination(nameId, dest, ctx);
   return true;
 }
