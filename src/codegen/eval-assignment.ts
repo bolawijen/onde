@@ -7,6 +7,9 @@ import { tableNameDestination, loadTableName, storeTableName } from "./eval-stor
 import { binOpFromOperator } from "./eval-operators";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { assignTableElement } from "./eval-buffer-assignment";
+import { tableObjectAccess } from "./eval-property-access";
+import { loadElem, popReg, pushReg, storeElem } from "./control-flow";
+import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_UNKNOWN } from "./tables";
 import { operatorText } from "../parser/ast";
 
 
@@ -56,6 +59,29 @@ export function assignTableAssignment(
   const right = table.nextSiblings[left];
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
     return assignTableElement(table, left, right, ctx, callbacks.evaluate);
+  if (table.kinds[left] === SyntaxKind.PropertyAccessExpression) {
+    const access = tableObjectAccess(table, left, ctx);
+    if (!access) return false;
+    // Keep the resolved receiver alive while lowering the RHS, which may use
+    // either scratch register. The result is held in r11 and the receiver is
+    // restored to r10 for the final store.
+    pushReg(access.base, ctx);
+    if (operator === "=") {
+      if (!callbacks.evaluate(11, table, ctx, right)) { popReg(10, ctx); return false; }
+    } else {
+      loadElem(11, access.base, access.offset, 8, false, ctx);
+      if (!callbacks.applyCompound(11, operator, table, right, ctx)) { popReg(10, ctx); return false; }
+    }
+    popReg(10, ctx);
+    storeElem(10, access.offset, 11, 8, ctx);
+    ctx.objectPropValues[access.slot] = undefined;
+    ctx.objectPropObjectIds[access.slot] = -1;
+    const kind = table.kinds[right];
+    ctx.objectPropValueTypes[access.slot] = kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
+      : kind === SyntaxKind.StringLiteral ? PROP_STRING
+      : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
+    return true;
+  }
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
   return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, callbacks);
 }
