@@ -30,7 +30,7 @@ export function writeU32(bytes: Bytes, index: number, value: number): void {
     throw new RangeError("u32 write encountered invalid backing storage");
   if (bytes.buffer.length < bytes.length)
     throw new RangeError("u32 write encountered truncated backing storage");
-  while (bytes.length < offset + 4) bytes.push(0);
+  while (bytes.length < offset + 4) Bytes.prototype.push.call(bytes, 0);
   bytes.buffer[offset]     = value & 0xff;
   bytes.buffer[offset + 1] = (value >>> 8) & 0xff;
   bytes.buffer[offset + 2] = (value >>> 16) & 0xff;
@@ -82,7 +82,7 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
   Array.prototype.push.call(ctx.callArgStarts, ctx.argKinds.length);
   Array.prototype.push.call(ctx.callArgCounts, count);
   for (let i = 0; i < count; i++) {
-    ctx.argKinds.push(ARG_UNSUPPORTED);
+    Bytes.prototype.push.call(ctx.argKinds, ARG_UNSUPPORTED);
     writeU32(ctx.argVals, ctx.argKinds.length - 1, 0);
   }
   return id;

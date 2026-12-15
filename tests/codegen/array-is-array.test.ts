@@ -731,3 +731,18 @@ test("Array.isArray rejects globally misaligned argument payload storage", () =>
     expect(ctx.instructs.length).toBe(0);
   }
 });
+
+
+test("argument-list writer bypasses overridden byte-storage push methods", () => {
+  const ctx = createContext();
+  ctx.argKinds.push = () => { throw new Error("overridden kinds push"); };
+  ctx.argVals.push = () => { throw new Error("overridden values push"); };
+
+  expect(() => writeArgList(1, ctx)).not.toThrow();
+  expect(ctx.callArgStarts).toEqual([0]);
+  expect(ctx.callArgCounts).toEqual([1]);
+  expect(ctx.argKinds.length).toBe(1);
+  expect(ctx.argKinds.getUint8(0)).toBe(0);
+  expect(ctx.argVals.length).toBe(4);
+  expect(readArgValue(0, 0, ctx)).toBe(0);
+});
