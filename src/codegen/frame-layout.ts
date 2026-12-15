@@ -38,7 +38,7 @@ export function createFunctionFrameLayout(
   // Function entry has rsp % 16 == 8. push rbp aligns it; saving five
   // callee-saved registers moves it back to 8. The remaining allocation must
   // therefore be 8 mod 16 so rsp is aligned before every call.
-  const frameSize = Math.ceil((FUNCTION_SAVED_REGISTER_SLOTS + slotCount) * 8 / 16) * 16;
+  const frameSize = (((FUNCTION_SAVED_REGISTER_SLOTS + slotCount) * 8 + 15) / 16) * 16;
   return {
     localSlots,
     spillSlots,
