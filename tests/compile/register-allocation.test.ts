@@ -70,6 +70,13 @@ test("System V allocation excludes frame pointer and caller scratch registers", 
   );
 });
 
+test("allocator rejects duplicate virtual interval identities", () => {
+  expect(() => allocateLinearScan([
+    { value: 4, start: 0, end: 2 },
+    { value: 4, start: 3, end: 5 },
+  ])).toThrow("duplicate live interval for virtual register 4");
+});
+
 test("spill frame offsets reject invalid ownership and out-of-frame slots", () => {
   expect(spillFrameOffset(0, 16)).toBe(-8);
   expect(spillFrameOffset(1, 16)).toBe(-16);
