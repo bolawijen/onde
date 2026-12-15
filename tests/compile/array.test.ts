@@ -75,3 +75,18 @@ test("array indexed write: computed index and value use the scaled slot address"
   expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
 });
+test("array indexed write: unsupported index does not lower the value", () => {
+  const ctx = compile(`let values = [1];`);
+  const unsupportedIndex = { kind: 217 } as any;
+  const unsupportedValue = { kind: 217 } as any;
+  let evaluated = false;
+  const before = ctx.instructs.length;
+
+  const { bufferStore } = require("../../src/codegen/array");
+  expect(bufferStore("values", unsupportedIndex, unsupportedValue, 8, ctx, () => {
+    evaluated = true;
+    return true;
+  })).toBe(false);
+  expect(evaluated).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+});

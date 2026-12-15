@@ -110,6 +110,9 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
   buf = bufferSize(buf, ctx);
+  // Reject unsupported index forms before lowering the value expression: a failed
+  // store must not leave unrelated RHS instructions in the output stream.
+  if (numericLiteral(indexExpr) === undefined && indexExpr.kind !== SyntaxKind.Identifier) return false;
   if (numericLiteral(indexExpr) !== undefined && numericLiteral(valueExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
     valueExpr = numericLiteral(valueExpr);
