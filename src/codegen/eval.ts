@@ -84,6 +84,7 @@ import { isIntegerExpression } from "./eval-integers";
 import { needsRaxSave } from "./eval-analysis";
 import { literalNullishness } from "./eval-predicates";
 import { argvIndex, stringLiteralValue } from "./eval-strings";
+import { isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -125,50 +126,6 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
   return objectReturnParamLayout(table, callee, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
 }
 
-function nativeStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.TemplateExpression) return true;
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return nativeStringValue(table, table.firstChildren[index], ctx);
-  if (kind === SyntaxKind.Identifier)
-    return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
-  return false;
-}
-
-function nativeBooleanOperandSupported(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
-    index = table.firstChildren[index];
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
-      kind === SyntaxKind.FalseKeyword) return true;
-  if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    const id = readIntern(name, ctx);
-    return name === "undefined" || constantNumber(table, index, ctx) !== undefined ||
-      id >= 0 && (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
-  }
-  if (kind === SyntaxKind.PrefixUnaryExpression && (operatorText(table, index) === "+" || operatorText(table, index) === "-"))
-    return nativeBooleanOperandSupported(table, table.firstChildren[index], ctx);
-  return false;
-}
-
-function nativeBooleanConditionSupported(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
-    index = table.firstChildren[index];
-  if (table.kinds[index] !== SyntaxKind.BinaryExpression) return nativeBooleanOperandSupported(table, index, ctx);
-  const left = table.firstChildren[index];
-  const right = table.nextSiblings[left];
-  const operator = operatorText(table, index);
-  if (operator === "&&" || operator === "||")
-    return nativeBooleanConditionSupported(table, left, ctx) &&
-      nativeBooleanConditionSupported(table, right, ctx);
-  if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
-      operator === "<" || operator === "<=" || operator === ">" || operator === ">=")
-    return nativeBooleanOperandSupported(table, left, ctx) &&
-      nativeBooleanOperandSupported(table, right, ctx);
-  return false;
-}
 
 
 
@@ -548,7 +505,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (operator === "==" || operator === "===" || operator === "!=" ||
             operator === "!==" || operator === "<" || operator === "<=" ||
             operator === ">" || operator === ">=" || operator === "&&" || operator === "||") {
-          if (!nativeBooleanConditionSupported(table, index, ctx)) return false;
+          if (!isBooleanConditionSupported(table, index, ctx)) return false;
           const condition = resolveConditionImpl(table, ctx, index);
           if (!condition) return false;
           cmp(condition.left, condition.right, ctx);
@@ -563,7 +520,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (operator !== "??") {
           const op = binOpFromOperator(operator);
           if (op === undefined || operator === "+" &&
-              (nativeStringValue(table, left, ctx) || nativeStringValue(table, right, ctx))) return false;
+              (isStringValue(table, left, ctx) || isStringValue(table, right, ctx))) return false;
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyNativeOp(dest, op, table, right, ctx);
         }
