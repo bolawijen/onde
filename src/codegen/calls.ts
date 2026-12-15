@@ -720,7 +720,7 @@ function writeCallIdentifierArg(list: number, index: number, arg: any, ctx: Comp
 
 function writeCallPrefixUnaryArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
   if (arg.operator === SyntaxKind.MinusToken && arg.operand.kind === SyntaxKind.NumericLiteral)
-    writeArg(list, index, ARG_NUMBER, -Number((arg.operand).text), ctx);
+    writeArg(list, index, ARG_NUMBER, -Number((arg.operand).text.replaceAll("_", "")), ctx);
 }
 
 function writeCallTypeOfArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
