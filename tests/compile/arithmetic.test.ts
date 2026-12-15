@@ -29,6 +29,9 @@ test("arithmetic removes identity operations with constant right operands", () =
     let zeroed = value * (2 - 2);
     let divided = value / 1;
     let remainder = value % -1;
+    let andZero = value & 0;
+    let orZero = value | 0;
+    let xorZero = value ^ 0;
   `);
 
   expect(ctx.warnings).toEqual([]);
