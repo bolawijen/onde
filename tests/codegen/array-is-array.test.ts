@@ -75,6 +75,26 @@ test("argument writer rejects an unregistered array identity", () => {
   expect(() => writeArg(args, 0, ARG_ARRAY, 3, ctx)).toThrow("array argument id out of range");
 });
 
+test("Array.isArray rejects corrupted array literal metadata", () => {
+  const ctx = createContext();
+  const child = writeArgList(0, ctx);
+  const args = writeArgList(1, ctx);
+  writeArg(args, 0, ARG_LIST, child, ctx);
+  ctx.callArgCounts[child] = -1;
+  expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+});
+
+test("Array.isArray rejects stale array storage metadata", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.arrayVars[3] = 1;
+  ctx.bufferSizes[3] = 8;
+  ctx.bufferLengths[3] = 2;
+  writeArg(args, 0, ARG_ARRAY, 3, ctx);
+  ctx.arrayVars[3] = 0;
+  expect(() => isArray(args, ctx)).toThrow("invalid array storage");
+});
+
 test("Array.isArray rejects an invalid argument-list id", () => {
   const ctx = createContext();
   expect(() => isArray(99, ctx)).toThrow("received an invalid argument list");
