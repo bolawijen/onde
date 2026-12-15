@@ -237,6 +237,22 @@ Setiap backend harus mempertahankan semantik Onde dan mendefinisikan host/runtim
 - Target-specific runtime/host API terisolasi.
 - Conformance tests memastikan semantik konsisten antar-target.
 
+## Integrasi framework — Svelte
+
+Svelte adalah integrasi framework di atas target JavaScript, bukan backend atau runtime baru. Pekerjaan ini dimulai setelah JavaScript backend dan kontrak module/host cukup stabil; tidak boleh menjadi blocker self-host native compiler.
+
+Tahapan:
+1. **Interop awal:** gunakan compiler resmi Svelte untuk mengubah `.svelte` menjadi JavaScript, lalu kompilasi output JavaScript tersebut melalui target JS Onde jika subset sintaks dan module contract sudah mendukungnya.
+2. **Runtime contract:** tetapkan kompatibilitas dengan Svelte runtime, module resolution, CSS output, asset handling, dan browser host API. Pisahkan kebutuhan browser dari target Node/Bun.
+3. **Build integration:** sediakan alur build yang menghubungkan file `.svelte`, dependency graph, CSS, asset, dan output JavaScript tanpa mengubah semantics Svelte.
+4. **Native frontend evaluation:** setelah interop terbukti, evaluasi parser/lowering `.svelte` langsung hanya jika ada manfaat nyata. Jangan fork atau meniru seluruh compiler Svelte tanpa kebutuhan dan conformance tests yang jelas.
+
+**Exit criteria**
+- Aplikasi Svelte dapat dibangun melalui pipeline yang terdokumentasi.
+- Component, props, events, reactivity, slots/snippets, CSS, dan module imports memiliki integration/conformance tests sesuai versi Svelte yang ditargetkan.
+- Output berjalan di browser target dan dependency/runtime Svelte ter-resolve dengan benar.
+- Jalur Svelte tidak menjadi ketergantungan bootstrap atau self-host compiler.
+
 ## Struktur test
 
 Pemisahan berdasarkan kontrak yang diuji, bukan semata-mata apakah test menyentuh parser.
@@ -276,7 +292,7 @@ Skenario `parse()` boleh berada di `tests/compile` jika yang diuji adalah perila
 ### P3 — Optimasi dan ekspansi
 15. Benchmark compiler dan executable secara terpisah.
 16. Optimasi berdasarkan profiling.
-17. Backend JavaScript dan target lain.
+17. Backend JavaScript dan target lain.\n18. Integrasi framework Svelte melalui JavaScript target.
 
 ## Sprint awal yang disarankan
 
