@@ -22,6 +22,8 @@ export function writeU32(bytes: Bytes, index: number, value: number): void {
     throw new RangeError(`u32 value out of range: ${value}`);
   const offset = index * 4;
   if (!Number.isSafeInteger(offset + 3)) throw new RangeError(`u32 offset out of range: ${offset}`);
+  if (!Number.isSafeInteger(bytes.length) || bytes.length < 0)
+    throw new RangeError("u32 write encountered invalid logical length");
   if (bytes.buffer.length < bytes.length)
     throw new RangeError("u32 write encountered truncated backing storage");
   while (bytes.length < offset + 4) bytes.push(0);
@@ -34,7 +36,8 @@ export function writeU32(bytes: Bytes, index: number, value: number): void {
 export function readU32(bytes: CompilerContext["argVals"], index: number): number | undefined {
   if (!Number.isSafeInteger(index) || index < 0) return undefined;
   const offset = index * 4;
-  if (!Number.isSafeInteger(offset + 3) || bytes.length < offset + 4 ||
+  if (!Number.isSafeInteger(offset + 3) || !Number.isSafeInteger(bytes.length) ||
+      bytes.length < 0 || bytes.length < offset + 4 ||
       bytes.buffer.length < bytes.length) return undefined;
   return (bytes.getUint8(offset) | (bytes.getUint8(offset + 1) << 8) |
     (bytes.getUint8(offset + 2) << 16) | (bytes.getUint8(offset + 3) << 24)) >>> 0;

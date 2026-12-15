@@ -416,3 +416,15 @@ test("writeU32 rejects truncated backing capacity without changing logical lengt
   expect(() => writeU32(bytes, 0, 0xabcdef01)).toThrow("truncated backing storage");
   expect(bytes.length).toBe(4);
 });
+
+test("u32 access rejects invalid logical buffer lengths", () => {
+  const readBytes = new Bytes(4);
+  readBytes.setUint32(0, 0x12345678, true);
+  readBytes.length = Number.NaN;
+  expect(readU32(readBytes, 0)).toBeUndefined();
+
+  const writeBytes = new Bytes(4);
+  writeBytes.length = Number.NaN;
+  expect(() => writeU32(writeBytes, 0, 0xabcdef01)).toThrow("invalid logical length");
+  expect(writeBytes.buffer[0]).toBe(0);
+});
