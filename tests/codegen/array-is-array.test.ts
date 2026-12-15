@@ -759,3 +759,12 @@ test("argument-list writer bypasses overridden byte-storage growth methods", () 
   expect(ctx.argVals.length).toBe(4);
   expect(readArgValue(0, 0, ctx)).toBe(0);
 });
+
+test("Bytes.writeUtf8 bypasses overridden append methods", () => {
+  const bytes = new Bytes();
+  bytes.push = () => { throw new Error("overridden push"); };
+
+  expect(bytes.writeUtf8("onde")).toBe(4);
+  expect(Array.from(bytes.buffer.subarray(0, bytes.length)))
+    .toEqual(Array.from(new TextEncoder().encode("onde")));
+});

@@ -153,7 +153,7 @@ export class Bytes {
 
   writeUtf8(text: string): number {
     const encoded = new TextEncoder().encode(text);
-    this.push(encoded);
+    Bytes.prototype.push.call(this, encoded);
     return encoded.length;
   }
 }
