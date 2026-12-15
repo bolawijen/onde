@@ -309,6 +309,12 @@ export function nativeUserCall(
   return true;
 }
 
+function writeExprArgv(list: number, index: number, arg: any, ctx: CompilerContext): void {
+  const argvIndex = bunArgIndex(arg);
+  if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
+  else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
+}
+
 function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
   const kind = arg.kind;
   if (kind === SyntaxKind.StringLiteral) {
@@ -324,9 +330,7 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
     return;
   }
   if (kind === SyntaxKind.ElementAccessExpression) {
-    const argvIndex = bunArgIndex(arg);
-    if (argvIndex !== undefined) writeArg(list, index, ARG_ARGV_INDEX, argvIndex, ctx);
-    else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
+    writeExprArgv(list, index, arg, ctx);
     return;
   }
   if (kind === SyntaxKind.ArrayLiteralExpression) {
