@@ -101,11 +101,14 @@ export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Opera
 // short-circuit evaluation. This is needed by compound conditions in selfhost.
 type BooleanLoweringState = { falseJumps: number[]; doneJumps: number[] };
 
-function emitConditionFalseJump(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
+function appendConditionFalseJump(
+  table: AstTable, index: number, ctx: CompilerContext, state: BooleanLoweringState,
+): boolean {
   const condition = resolveCondition(table, ctx, index);
-  if (!condition) return undefined;
+  if (!condition) return false;
   cmp(condition.left, condition.right, ctx);
-  return jccFalse(condition.jcc, ctx);
+  state.falseJumps.push(jccFalse(condition.jcc, ctx));
+  return true;
 }
 
 function emitAndBranches(
@@ -113,9 +116,7 @@ function emitAndBranches(
   state: BooleanLoweringState, ctx: CompilerContext,
 ): boolean {
   state.falseJumps.push(jccFalse(leftJcc, ctx));
-  const rightFalse = emitConditionFalseJump(table, rightIndex, ctx);
-  if (rightFalse === undefined) return false;
-  state.falseJumps.push(rightFalse);
+  if (!appendConditionFalseJump(table, rightIndex, ctx, state)) return false;
   movImm(dest, 1, ctx);
   state.doneJumps.push(jmp(ctx));
   return true;
@@ -133,9 +134,7 @@ function emitOrBranches(
   state: BooleanLoweringState, ctx: CompilerContext,
 ): boolean {
   emitOrLeftTrueBranch(dest, leftJcc, state, ctx);
-  const rightFalse = emitConditionFalseJump(table, rightIndex, ctx);
-  if (rightFalse === undefined) return false;
-  state.falseJumps.push(rightFalse);
+  if (!appendConditionFalseJump(table, rightIndex, ctx, state)) return false;
   movImm(dest, 1, ctx);
   state.doneJumps.push(jmp(ctx));
   return true;
