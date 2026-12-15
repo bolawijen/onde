@@ -309,3 +309,12 @@ test("Array.isArray rejects argument lists with truncated kind storage", () => {
   expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects argument lists with missing count metadata", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.callArgCounts[args] = undefined as unknown as number;
+
+  expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+  expect(ctx.instructs.length).toBe(0);
+});
