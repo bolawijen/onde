@@ -96,7 +96,7 @@ export class Bytes {
 
   setUint8(value: number): void {
     if (!Number.isInteger(value) || value < 0 || value > 0xff) {
-      throw new RangeError(`invalid uint8: ${value}`);
+      throw new RangeError("invalid uint8");
     }
 
     const required = this.requiredLength(1);
@@ -107,7 +107,7 @@ export class Bytes {
 
   setUint32(value: number): void {
     if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
-      throw new RangeError(`invalid uint32: ${value}`);
+      throw new RangeError("invalid uint32");
     }
 
     const required = this.requiredLength(4);

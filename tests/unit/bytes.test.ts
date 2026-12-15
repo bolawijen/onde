@@ -115,6 +115,24 @@ test("Bytes.setUint64 rejects non-bigint values before growing", () => {
   }
 });
 
+test("Bytes integer writers reject hostile invalid values without coercion", () => {
+  const hostile = { toString: () => { throw new Error("unexpected coercion"); } };
+  const invalid = [Symbol("invalid"), hostile] as unknown[];
+  const writers = [
+    (bytes: Bytes, value: unknown) => bytes.setUint8(value as number),
+    (bytes: Bytes, value: unknown) => bytes.setUint32(value as number),
+  ];
+
+  for (const write of writers) {
+    for (const value of invalid) {
+      const bytes = new Bytes();
+      expect(() => write(bytes, value)).toThrow(RangeError);
+      expect(bytes.length).toBe(0);
+      expect(bytes.buffer.length).toBe(0);
+    }
+  }
+});
+
 test("Bytes integer writers reject unsafe logical lengths before mutation", () => {
   const writers = [
     (bytes: Bytes) => bytes.setUint8(1),
