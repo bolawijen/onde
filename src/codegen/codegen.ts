@@ -592,6 +592,34 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       else warnUnsupported(node, "continue outside a loop is ignored", ctx);
       return;
 
+    case SyntaxKind.WhileStatement: {
+      const table = node as AstTable;
+      if (!table.source) {
+        warnUnsupported(node, "while statements are not supported by the TypeScript frontend", ctx);
+        return;
+      }
+      const conditionIndex = table.firstChildren[index];
+      const body = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
+      const head = ctx.instructs.length;
+      const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
+      if (!condition) {
+        ctx.warnings.push(`source WhileStatement condition at byte ${table.starts[index]} is not lowered`);
+        return;
+      }
+
+      cmp(condition.left, condition.right, ctx);
+      const exit = jccFalse(condition.jcc, ctx);
+      beginLoop(ctx);
+      if (body !== -1) visit(body, table, ctx);
+      const continueStart = ctx.loopContinueStarts[ctx.loopContinueStarts.length - 1];
+      patchContinues(continueStart, head, ctx);
+      const back = jmp(ctx);
+      patchJump(back, head, ctx);
+      patchJump(exit, ctx.instructs.length, ctx);
+      endLoop(ctx.instructs.length, ctx);
+      return;
+    }
+
     case SyntaxKind.IfStatement: {
       const is = node as ts.IfStatement;
       const table = node as AstTable;
