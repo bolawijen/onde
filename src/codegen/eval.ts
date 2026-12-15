@@ -95,9 +95,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return objectLiteralExpression(dest, expr, ctx, index, evalExpression);
 
     case SyntaxKind.ParenthesizedExpression:
+    case SyntaxKind.AsExpression:
       return table
-        ? exprImpl(dest, table, ctx, table.firstChildren[index])
-        : evalExpression(dest, (expr as ts.ParenthesizedExpression).expression, ctx);
+        ? table.firstChildren[index] >= 0 && exprImpl(dest, table, ctx, table.firstChildren[index])
+        : evalExpression(dest, (expr as ts.ParenthesizedExpression | ts.AsExpression).expression, ctx);
 
     case SyntaxKind.PrefixUnaryExpression:
     case SyntaxKind.PostfixUnaryExpression:
