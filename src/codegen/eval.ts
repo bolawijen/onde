@@ -23,7 +23,7 @@ import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, typeofExpression, containsDivMod } from "./calls";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
-import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
+import { resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
@@ -118,7 +118,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             operator === "!==" || operator === "<" || operator === "<=" ||
             operator === ">" || operator === ">=" || operator === "&&" || operator === "||") {
           if (!isBooleanConditionSupported(table, index, ctx)) return false;
-          const condition = resolveConditionImpl(table, ctx, index);
+          const condition = resolveConditionAst(table, ctx, index);
           if (!condition) return false;
           cmp(condition.left, condition.right, ctx);
           const otherwise = jccFalse(condition.jcc, ctx);
@@ -467,8 +467,4 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): num
   return callExpression(callExpr, ctx, expr);
 }
 
-export function resolveConditionAst(conditionExpr: ts.Expression | AstTable, ctx: CompilerContext, index = -1) {
-  return resolveConditionImpl(conditionExpr, ctx, index);
-}
-
-export { resolveConditionAst as resolveCondition };
+export { resolveConditionAst, resolveConditionAst as resolveCondition };
