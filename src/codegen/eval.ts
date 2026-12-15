@@ -46,6 +46,7 @@ import { literalNullishness, isStringValue, isBooleanOperandSupported, isBoolean
 import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
+import { assignTableIdentifierValue } from "./eval-assignment";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -630,26 +631,7 @@ function applyTableCompound(
   return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
 }
 
-function assignTableIdentifierValue(
-  table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
-): boolean {
-  const dest = tableNameDestination(table, left, ctx);
-  if (dest === undefined) return false;
-  if (operator === "=") {
-    if (!expr(dest, table, ctx, right)) return false;
-  } else {
-    loadTableName(table, left, dest, ctx);
-    if (!applyTableCompound(dest, operator, table, right, ctx)) return false;
-  }
-  storeTableName(table, left, dest, ctx);
-  const nameId = readIntern(astText(table, left), ctx);
-  ctx.floatVars[nameId] = 0;
-  ctx.booleanVars[nameId] = table.kinds[right] === SyntaxKind.TrueKeyword ||
-    table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
-  setIntegerVar(ctx, nameId,
-    operator === "=" ? isIntegerExpression(table, right, ctx) : undefined);
-  return true;
-}
+
 
 function assignTableBufferElementValue(
   table: AstTable, arg: number, right: number, reg: number, size: number, ctx: CompilerContext,
@@ -718,7 +700,7 @@ function assignTableAssignment(table: AstTable, index: number, ctx: CompilerCont
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
     return assignTableElement(table, left, right, ctx);
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
-  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx);
+  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, expr, applyTableCompound, setIntegerVar, isIntegerExpression);
 }
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
