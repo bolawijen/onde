@@ -1011,6 +1011,17 @@ export function parse(source: Bytes): AstTable {
     token++;
     if (tokens.kinds[token] === SyntaxKind.ColonToken) {
       token++;
+      if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
+        let depth = 0;
+        do {
+          const kind = tokens.kinds[token];
+          if (kind === SyntaxKind.OpenBraceToken) depth++;
+          else if (kind === SyntaxKind.CloseBraceToken) depth--;
+          token++;
+          if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+            throw new SyntaxError(`unterminated object return type at byte ${start}`);
+        } while (depth > 0);
+      }
       skipType([SyntaxKind.OpenBraceToken, SyntaxKind.SemicolonToken]);
     }
     if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {

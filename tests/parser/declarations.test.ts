@@ -130,6 +130,19 @@ test("parses typed function parameters with default initializers", () => {
   expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Identifier);
 });
 
+test("parses function declarations with object return types", () => {
+  const source = "function location(): { kind: string; offset: number } { return { kind: 'global', offset: 0 }; }";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.FunctionDeclaration);
+  expect(nodeLength(ast, declaration)).toBe(source.length);
+});
+
+test("rejects an unterminated object return type", () => {
+  expect(() => parse(toBytes("function location(): { kind: string { return 1; }")))
+    .toThrow(/unterminated object return type/);
+});
+
 test("rejects incomplete default parameter initializers", () => {
   expect(() => parse(toBytes("function process(code: number = ) {}"))).toThrow();
 });
