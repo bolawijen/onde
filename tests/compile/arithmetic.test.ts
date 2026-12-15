@@ -32,6 +32,7 @@ test("arithmetic removes identity operations with constant right operands", () =
     let andZero = value & 0;
     let andOnes = value & -1;
     let orZero = value | 0;
+    let orOnes = value | -1;
     let xorZero = value ^ 0;
   `);
 
