@@ -12,6 +12,7 @@ export const ARG_BYTE_BUFFER = 6;
 export const ARG_ARGV_INDEX = 7;
 export const ARG_FLOAT_REGISTER = 8;
 export const ARG_ARRAY = 9;
+export const ARG_OBJECT = 10;
 
 export function writeU32(bytes: Bytes, index: number, value: number): void {
   if (!Number.isSafeInteger(index) || index < 0)
@@ -51,7 +52,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
   if (!Number.isSafeInteger(index) || index < 0 || index >= (readArgCount(list, ctx) ?? -1))
     throw new RangeError(`argument index out of range: list=${list}, index=${index}`);
   if (kind !== ARG_NUMBER && kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST &&
-      kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER && kind !== ARG_ARRAY)
+      kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER && kind !== ARG_ARRAY && kind !== ARG_OBJECT)
     throw new RangeError(`invalid argument kind: ${kind}`);
   if ((kind === ARG_NUMBER && typeof value !== "number") || (kind !== ARG_NUMBER && !Number.isSafeInteger(value)))
     throw new RangeError(`argument payload has an invalid numeric value: ${value}`);
@@ -110,7 +111,7 @@ export function readArgValue(list: number, index: number, ctx: CompilerContext):
     const value = ctx.argNumbers[slot];
     return typeof value === "number" ? value : undefined;
   }
-  if (kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST && kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER && kind !== ARG_ARRAY) return undefined;
+  if (kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST && kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER && kind !== ARG_ARRAY && kind !== ARG_OBJECT) return undefined;
   return readU32(ctx.argVals, slot);
 }
 
