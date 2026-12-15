@@ -5,6 +5,8 @@ import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
 import "./plugins/index";
 import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } from "./codegen/elf.ts";
+
+const ELF_PADDING = new Uint8Array(0x1000);
 import { loadModules } from "./plugin.ts";
 import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
@@ -113,10 +115,8 @@ function writeOndeElfImage(context, out): void {
   const fd = openSync(out, "w");
   writeHeader(fd, codeSize, dataOffset, context.internPool.length);
   writeSync(fd, context.instructs.buffer.subarray(0, context.instructs.length));
-  if (dataOffset > codeSize) {
-    const padding = new Uint8Array(dataOffset - codeSize);
-    writeSync(fd, padding);
-  }
+  if (dataOffset > codeSize)
+    writeSync(fd, ELF_PADDING.subarray(0, dataOffset - codeSize));
   writeSync(fd, context.internPool.buffer.subarray(0, context.internPool.length));
   closeSync(fd);
   chmodSync(out, 0o755);
