@@ -26,6 +26,7 @@ test("arithmetic removes identity operations with constant right operands", () =
     let added = value + (3 - 3);
     let subtracted = value - 0;
     let multiplied = value * (4 - 3);
+    let zeroed = value * (2 - 2);
     let divided = value / 1;
     let remainder = value % -1;
   `);
