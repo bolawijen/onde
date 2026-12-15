@@ -47,7 +47,7 @@ export function tablePropertyAccess(
     }
   }
 
-  const resolvedObject = tableObjectAccess(table, index, ctx);
+  const resolvedObject = tableObjectAccess(table, index, ctx, evaluate);
   if (resolvedObject) {
     loadElem(dest, resolvedObject.base, resolvedObject.offset, 8, false, ctx);
     return true;
@@ -158,6 +158,7 @@ export function expressionPropertyAccess(
 /** Resolve an identifier-rooted table property chain to its runtime slot. */
 export function tableObjectAccess(
   table: AstTable, index: number, ctx: CompilerContext,
+  evaluate?: TableEvaluator,
 ): { base: number; offset: number; slot: number } | undefined {
   const properties: string[] = [];
   let root = index;
@@ -168,10 +169,21 @@ export function tableObjectAccess(
     properties.unshift(astText(table, property));
     root = receiver;
   }
-  if (table.kinds[root] !== SyntaxKind.Identifier || properties.length === 0) return undefined;
-  const rootId = readIntern(astText(table, root), ctx);
-  let layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
-  let base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
+  if (properties.length === 0) return undefined;
+  let layout = -1;
+  let base: number | undefined;
+  if (table.kinds[root] === SyntaxKind.Identifier) {
+    const rootId = readIntern(astText(table, root), ctx);
+    layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+    base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
+  } else if (table.kinds[root] === SyntaxKind.CallExpression && evaluate) {
+    layout = objectReturnLayout(table, root, ctx);
+    if (layout >= 0) {
+      base = 10;
+      if (!sourceUserCall(base, table, root, ctx, (target, ast, argument) =>
+        evaluate(target, ast, ctx, argument))) return undefined;
+    }
+  }
   if (layout < 0 || base === undefined) return undefined;
   for (let i = 0; i < properties.length; i++) {
     const slot = objectPropertySlot(layout, properties[i], ctx);
