@@ -4,7 +4,7 @@ import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EX
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { isNameVarRegister, utf8ByteLength } from "../name";
 import { patchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
-import { movReg } from "../codegen/control-flow";
+import { movImm, movReg } from "../codegen/control-flow";
 import { readNameId } from "../name";
 
 const MODE_755 = 0o755;
@@ -191,24 +191,51 @@ export function chmodSync(args: number, ctx: CompilerContext): void {
 }
 
 export function writeSync(args: number, ctx: CompilerContext): void {
-  if (readArgCount(args, ctx) !== 2) throw new TypeError("writeSync currently accepts exactly fd and string or byte data");
-  if (readArgKind(args, 1, ctx) === ARG_BYTE_BUFFER) {
-    if (!validFd(args, 0, ctx)) throw new TypeError("writeSync fd must be a numeric literal or supported fd variable");
-    const bufferId = readArgValue(args, 1, ctx)!;
-    const length = ctx.bufferLengths[bufferId];
-    const bufferReg = readNameId(bufferId, ctx);
-    if (ctx.bufferSizes[bufferId] !== 1 || !Number.isSafeInteger(length) || length < 0 || length > 0x7ffff000 || bufferReg === undefined)
-      throw new TypeError("writeSync byte data must be a supported byte buffer with known length");
+  const count = readArgCount(args, ctx);
+  if (count !== 2 && count !== 3)
+    throw new TypeError("writeSync accepts fd, byte data, and an optional length");
+  if (!validFd(args, 0, ctx)) throw new TypeError("writeSync fd must be a numeric literal or supported fd variable");
+
+  const bufferKind = readArgKind(args, 1, ctx);
+  if (bufferKind === ARG_BYTE_BUFFER || bufferKind === ARG_REGISTER) {
+    const bufferId = bufferKind === ARG_BYTE_BUFFER ? readArgValue(args, 1, ctx)! : undefined;
+    const bufferReg = bufferId === undefined ? readArgValue(args, 1, ctx) : readNameId(bufferId, ctx);
+    if (bufferReg === undefined || !isNameVarRegister(bufferReg))
+      throw new TypeError("writeSync byte data must be a supported byte buffer or pointer register");
+
+    let length = bufferId === undefined ? undefined : ctx.bufferLengths[bufferId];
+    let lengthReg: number | undefined;
+    if (count === 3) {
+      const lengthKind = readArgKind(args, 2, ctx);
+      if (lengthKind === ARG_NUMBER) length = readArgNumber(args, 2, ctx);
+      else if (lengthKind === ARG_REGISTER) {
+        lengthReg = readArgValue(args, 2, ctx);
+        length = undefined;
+        if (lengthReg === undefined || !isNameVarRegister(lengthReg))
+          throw new TypeError("writeSync length must be a numeric literal or supported integer register");
+      } else throw new TypeError("writeSync length must be a numeric literal or supported integer register");
+    }
+    if (length !== undefined && (!Number.isSafeInteger(length) || length < 0 || length > 0x7ffff000))
+      throw new RangeError("writeSync byte length is outside the Linux syscall limit");
+    if (bufferId !== undefined && length !== undefined && length > ctx.bufferLengths[bufferId])
+      throw new RangeError("writeSync length exceeds byte buffer capacity");
     if (length === 0) return;
+
     ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0);
     resolveFd(args, 0, ctx);
-    movReg(6, bufferReg, ctx); // mov rsi, byte buffer pointer
-    ctx.instructs.push(0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff, 0x0f, 0x05);
+    movReg(6, bufferReg, ctx);
+    if (lengthReg !== undefined) movReg(2, lengthReg, ctx);
+    else {
+      if (length === undefined) throw new TypeError("writeSync byte buffer length is unknown");
+      movImm(2, length, ctx);
+    }
+    ctx.instructs.push(0x0f, 0x05);
     return;
   }
+
+  if (count !== 2) throw new TypeError("writeSync length is only valid for byte data");
   const data = readArgString(args, 1, ctx);
   if (data === undefined) throw new TypeError("writeSync data must be a compile-time string or supported byte buffer");
-  if (!validFd(args, 0, ctx)) throw new TypeError("writeSync fd must be a numeric literal or supported fd variable");
   const len = utf8ByteLength(data);
   if (len > 0x7ffff000) throw new RangeError("writeSync data exceeds the Linux syscall length limit");
   if (len === 0) return;
@@ -216,17 +243,10 @@ export function writeSync(args: number, ctx: CompilerContext): void {
 
   ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0);
   resolveFd(args, 0, ctx);
-
-  ctx.instructs.push(
-    0xbe,                         // mov esi, data_addr (PATCH)
-  );
+  ctx.instructs.push(0xbe);
   patchImm32(ctx, i);
-  ctx.instructs.push(
-    0xba, len & 0xff, (len >>> 8) & 0xff, (len >>> 16) & 0xff, (len >>> 24) & 0xff,
-    0x0f, 0x05,                  // syscall
-  );
+  ctx.instructs.push(0xba, len & 0xff, (len >>> 8) & 0xff, (len >>> 16) & 0xff, (len >>> 24) & 0xff, 0x0f, 0x05);
 }
-
 export function writevSync(args: number, ctx: CompilerContext): void {
   if (readArgCount(args, ctx) !== 2) throw new TypeError("writevSync accepts exactly fd and a literal string array");
   const listId = readArgKind(args, 1, ctx) === ARG_LIST ? readArgValue(args, 1, ctx) : -1;
