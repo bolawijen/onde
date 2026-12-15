@@ -2,11 +2,10 @@ import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
-import type { Operand } from "./control-flow";
 import { cmp, cmpJccFalse, jccFalse, jmp, patchJump } from "./control-flow";
 import { CMP_NE } from "./ops";
 
-type ResolvedCondition = { left: Operand; right: Operand; jcc: number };
+type ResolvedCondition = { left: { reg: number }; right: { reg: number } | { imm: number }; jcc: number };
 
 export interface ConditionalExpressionCallbacks {
   evaluate: (dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
