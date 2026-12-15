@@ -237,21 +237,48 @@ Setiap backend harus mempertahankan semantik Onde dan mendefinisikan host/runtim
 - Target-specific runtime/host API terisolasi.
 - Conformance tests memastikan semantik konsisten antar-target.
 
-## Integrasi framework — Svelte
+## Svelte — Browser UI dan OS UI
 
-Svelte adalah integrasi framework di atas target JavaScript, bukan backend atau runtime baru. Pekerjaan ini dimulai setelah JavaScript backend dan kontrak module/host cukup stabil; tidak boleh menjadi blocker self-host native compiler.
+Svelte menjadi salah satu jalur utama pengembangan UI Onde dengan dua target: **Browser UI** dan **OS UI**. Keduanya memakai model component dan authoring Svelte sejauh memungkinkan, tetapi tidak diasumsikan memakai renderer atau host runtime yang sama.
 
-Tahapan:
-1. **Interop awal:** gunakan compiler resmi Svelte untuk mengubah `.svelte` menjadi JavaScript, lalu kompilasi output JavaScript tersebut melalui target JS Onde jika subset sintaks dan module contract sudah mendukungnya.
-2. **Runtime contract:** tetapkan kompatibilitas dengan Svelte runtime, module resolution, CSS output, asset handling, dan browser host API. Pisahkan kebutuhan browser dari target Node/Bun.
-3. **Build integration:** sediakan alur build yang menghubungkan file `.svelte`, dependency graph, CSS, asset, dan output JavaScript tanpa mengubah semantics Svelte.
-4. **Native frontend evaluation:** setelah interop terbukti, evaluasi parser/lowering `.svelte` langsung hanya jika ada manfaat nyata. Jangan fork atau meniru seluruh compiler Svelte tanpa kebutuhan dan conformance tests yang jelas.
+Svelte bukan backend machine-code. Integrasinya berada di atas frontend/compiler Onde dan target platform:
+- **Browser UI:** Svelte component menjadi aplikasi web dengan output JavaScript untuk browser.
+- **OS UI:** Svelte component menjadi UI aplikasi native melalui host adapter dan renderer platform, misalnya GTK. Target OS UI tidak boleh sekadar menjalankan output DOM/browser di dalam webview lalu dianggap native.
+
+### Browser UI
+
+1. Gunakan compiler resmi Svelte sebagai jalur interop awal untuk mengubah `.svelte` menjadi JavaScript.
+2. Kompilasi output JavaScript melalui backend JS Onde setelah subset syntax, module graph, dan runtime contract memadai.
+3. Integrasikan Svelte runtime, CSS, asset pipeline, module resolution, browser APIs, dan build tooling.
+4. Uji component, props, events, bindings, reactivity, lifecycle, slots/snippets, transitions, dan SSR/hydration bila ditargetkan.
+
+### OS UI
+
+1. Definisikan OS UI host contract: window, application lifecycle, event loop, input, accessibility, layout, drawing, clipboard, filesystem, dan resource management.
+2. Buat adapter Svelte ke UI runtime native. Evaluasi apakah compiler Svelte dapat dipakai sebagai frontend dengan custom lowering, atau diperlukan transform/compiler integration khusus.
+3. Petakan component, props, events, bindings, reactivity, lifecycle, dan composition ke widget/native view model.
+4. Integrasikan renderer dan widget toolkit platform, dengan GTK sebagai target awal yang dapat dievaluasi.
+5. Pisahkan styling dan layout semantics yang khusus browser (DOM/CSS) dari styling/layout native; tentukan subset bersama dan extension platform secara eksplisit.
+6. Pastikan UI update, event dispatch, memory ownership, dan lifecycle tidak bergantung pada DOM atau browser runtime.
+
+Jangan menganggap output JavaScript Svelte untuk DOM otomatis dapat dirender sebagai GTK/native UI. Berbagi syntax dan component model tidak berarti berbagi renderer.
+
+### Tahapan implementasi
+
+1. **Svelte authoring contract:** tetapkan versi Svelte, syntax yang didukung, component model, dan conformance tests.
+2. **Browser pipeline:** buktikan build aplikasi Svelte ke JavaScript browser melalui compiler resmi.
+3. **Onde JS target:** penuhi module/runtime/browser contracts yang diperlukan agar output Svelte dapat dikompilasi oleh Onde.
+4. **Native UI prototype:** buktikan satu component Svelte dapat menjadi widget native melalui adapter/renderer GTK; validasi event, state update, layout, dan lifecycle.
+5. **Cross-target component model:** identifikasi subset component yang dapat dipakai bersama dan dokumentasikan perbedaan browser/native.
+6. **Production integration:** build graph, assets, CSS/theme, diagnostics, debugging, packaging, dan platform-specific APIs.
 
 **Exit criteria**
-- Aplikasi Svelte dapat dibangun melalui pipeline yang terdokumentasi.
-- Component, props, events, reactivity, slots/snippets, CSS, dan module imports memiliki integration/conformance tests sesuai versi Svelte yang ditargetkan.
-- Output berjalan di browser target dan dependency/runtime Svelte ter-resolve dengan benar.
-- Jalur Svelte tidak menjadi ketergantungan bootstrap atau self-host compiler.
+- Aplikasi Svelte berjalan di browser melalui target JavaScript Onde.
+- Aplikasi Svelte dapat menghasilkan UI native melalui OS UI host, tanpa mengandalkan DOM/webview sebagai renderer.
+- Component model bersama dan perbedaan platform terdokumentasi.
+- Conformance tests mencakup props, events, bindings, reactivity, lifecycle, composition, styling/layout, dan module imports.
+- Browser dan OS UI memiliki host/runtime contract terpisah.
+- Integrasi Svelte tidak menjadi ketergantungan bootstrap atau blocker self-host compiler.
 
 ## Struktur test
 
