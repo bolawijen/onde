@@ -54,7 +54,7 @@ test("array indexed access: variable index uses the scaled slot address", () => 
 
 test("array indexed access: computed index lowers to a scaled slot address", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1; let selected = values[index + 1];`);
-  expect(findBytes(ctx.instructs, [0x4f, 0x8b, 0x34, 0xd4])).toBeGreaterThanOrEqual(0);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
   expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
 });
 
