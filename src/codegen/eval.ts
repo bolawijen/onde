@@ -98,7 +98,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         isFloat: isFloatExpression,
         updateName: updateNameByOne,
         updateProperty: updateObjectPropertyByOne,
-        updateTableProperty: updateTableObjectPropertyByOne,
+        updateTableProperty: (ast, node, increment, context, evaluate) =>
+          updateTableObjectPropertyByOne(ast, node, increment, context, evaluate),
       });
 
     case SyntaxKind.BinaryExpression: {
