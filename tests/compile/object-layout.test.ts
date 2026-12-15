@@ -63,6 +63,8 @@ test("table property assignments reuse nested object layout offsets", async () =
     state.value = 7;
     state.nested.value += 3;
     state.nested.value++;
+    state.nested = { value: 9 };
+    state.nested.value = 10;
   `);
 
   const stateId = readIntern("state", ctx);
@@ -74,6 +76,8 @@ test("table property assignments reuse nested object layout offsets", async () =
 
   expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValueTypes[nestedValueSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[nestedSlot]).toBe(PROP_OBJECT);
+  expect(ctx.objectPropObjectIds[nestedSlot]).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValues[valueSlot]).toBeUndefined();
   expect(ctx.objectPropValues[nestedValueSlot]).toBeUndefined();
   expect(ctx.warnings).toEqual([]);
