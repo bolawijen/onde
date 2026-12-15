@@ -39,7 +39,7 @@ const CALL_CALL_R_RAX = 0;
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
 
-function nativeFunctionExists(table: AstTable, name: string): boolean {
+function declaresFunction(table: AstTable, name: string): boolean {
   for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
     if (table.kinds[statement] !== SyntaxKind.FunctionDeclaration) continue;
     const nameNode = table.firstChildren[statement];
@@ -66,7 +66,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (name === "undefined") return "undefined";
     if (name === "NaN" || name === "Infinity") return "number";
     if (name === "console" || name === "process" || name === "Bun") return "object";
-    if (nativeFunctionExists(table, name) || funcIndex(name, ctx) !== -1) return "function";
+    if (declaresFunction(table, name) || funcIndex(name, ctx) !== -1) return "function";
     const id = readIntern(name, ctx);
     if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
       return "string";
