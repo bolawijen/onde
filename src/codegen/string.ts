@@ -82,9 +82,8 @@ export function stringIncludes(dest: number, valueExpr: ts.Expression, needleExp
 export function cStringIncludes(dest: number, base: number, needle: string, ctx: CompilerContext): boolean {
   if (needle.includes("\0")) return false;
   const id = writeIntern(needle, ctx);
-  const needleLength = ctx.internLengths[id];
-  if (needleLength === undefined || ctx.internStarts[id] === undefined || needleLength > 0x7fffffff) return false;
-  if (needleLength === 0) {
+  if (ctx.internLengths[id] === undefined || ctx.internStarts[id] === undefined || ctx.internLengths[id] > 0x7fffffff) return false;
+  if (ctx.internLengths[id] === 0) {
     movImm(dest, 1, ctx);
     return true;
   }
@@ -98,7 +97,7 @@ export function cStringIncludes(dest: number, base: number, needle: string, ctx:
   const endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
   movReg(R11, R10, ctx);
   const mismatches: number[] = [];
-  for (let i = 0; i < needleLength; i++) {
+  for (let i = 0; i < ctx.internLengths[id]; i++) {
     cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(ctx.internStarts[id] + i), ctx);
     mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     addImm(R11, 1, ctx);
@@ -126,9 +125,8 @@ export function cStringIncludes(dest: number, base: number, needle: string, ctx:
 export function cStringEndsWith(dest: number, base: number, suffix: string, ctx: CompilerContext): boolean {
   if (suffix.includes("\0")) return false;
   const id = writeIntern(suffix, ctx);
-  const suffixLength = ctx.internLengths[id];
-  if (suffixLength === undefined || ctx.internStarts[id] === undefined || suffixLength > 0x7fffffff) return false;
-  if (suffixLength === 0) {
+  if (ctx.internLengths[id] === undefined || ctx.internStarts[id] === undefined || ctx.internLengths[id] > 0x7fffffff) return false;
+  if (ctx.internLengths[id] === 0) {
     movImm(dest, 1, ctx);
     return true;
   }
@@ -145,11 +143,11 @@ export function cStringEndsWith(dest: number, base: number, suffix: string, ctx:
   patchJump(scanBack, scan, ctx);
   patchJump(scanDone, ctx.instructs.length, ctx);
 
-  cmp({ reg: R10 }, { imm: suffixLength }, ctx);
+  cmp({ reg: R10 }, { imm: ctx.internLengths[id] }, ctx);
   const tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
   addImm(R10, -suffixLength, ctx);
   const mismatches: number[] = [];
-  for (let i = 0; i < suffixLength; i++) {
+  for (let i = 0; i < ctx.internLengths[id]; i++) {
     loadByteIndexed(R11, base, R10, ctx);
     cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(ctx.internStarts[id] + i) }, ctx);
     mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
