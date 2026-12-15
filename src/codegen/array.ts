@@ -29,7 +29,7 @@ function storeArrayElement(
   name: string, base: number, index: number, element: ts.Expression, ctx: CompilerContext, expr: expr,
 ): boolean {
   if (numericLiteral(element) !== undefined) {
-    storeElem(arrayBaseRegister(name, base, ctx), index * 8, numericLiteral(element) as number, 8, ctx);
+    storeElemImm(arrayBaseRegister(name, base, ctx), index * 8, numericLiteral(element) as number, 8, ctx);
     return true;
   }
   if (evalString(element, ctx) !== null) {
