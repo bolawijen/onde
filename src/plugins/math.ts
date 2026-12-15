@@ -33,17 +33,16 @@ function loadNumber(list: number, index: number, xmm: number, ctx: CompilerConte
 // Scalar binary64 Math.max. Values cross the compiler's GPR value slots as
 // IEEE-754 bits and the actual maximum is computed by SSE2 instructions.
 export function max(args: number, ctx: CompilerContext): number {
-  const count = readArgCount(args, ctx);
-  if (count === undefined) throw new TypeError("Math.max received an invalid argument list");
-  if (count === 0) {
+  if (readArgCount(args, ctx) === undefined) throw new TypeError("Math.max received an invalid argument list");
+  if (readArgCount(args, ctx) === 0) {
     movFloatImm(REG_RAX, Number.NEGATIVE_INFINITY, ctx);
     return REG_RAX;
   }
-  if (count > MAX_ARGS) throw new RangeError(`Math.max supports at most ${MAX_ARGS} arguments`);
+  if ((readArgCount(args, ctx) as number) > MAX_ARGS) throw new RangeError(`Math.max supports at most ${MAX_ARGS} arguments`);
 
   loadNumber(args, 0, XMM0, ctx);
   const unordered: number[] = [];
-  for (let i = 1; i < count; i++) {
+  for (let i = 1; i < (readArgCount(args, ctx) as number); i++) {
     loadNumber(args, i, XMM1, ctx);
     ucomisd(XMM0, XMM1, ctx);
     ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0); // jp NaN handler
@@ -55,10 +54,11 @@ export function max(args: number, ctx: CompilerContext): number {
   ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
   ucomisd(XMM0, XMM1, ctx);
   ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
+  const nonzeroOperand = ctx.instructs.length - 4;
   movQRegFromXmm(REG_R10, XMM0, ctx);
   ctx.instructs.push(0x49, 0x0f, 0xba, 0xf2, 0x3f); // btr r10, 63
   movQXmmFromReg(XMM0, REG_R10, ctx);
-  patchJump(ctx.instructs.length - 4 - 5, ctx.instructs.length, ctx);
+  patchJump(nonzeroOperand, ctx.instructs.length, ctx);
 
   const done = jmp(ctx);
   const nanLabel = ctx.instructs.length;
