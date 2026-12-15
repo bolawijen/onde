@@ -39,6 +39,7 @@ Object.assign(kindByText, {
   "{": SyntaxKind.OpenBraceToken, "}": SyntaxKind.CloseBraceToken,
   "break": SyntaxKind.BreakKeyword, "case": SyntaxKind.CaseKeyword,
   "default": SyntaxKind.DefaultKeyword, "export": SyntaxKind.ExportKeyword,
+  "enum": SyntaxKind.EnumKeyword,
   "false": SyntaxKind.FalseKeyword, "null": SyntaxKind.NullKeyword,
   "return": SyntaxKind.ReturnKeyword, "switch": SyntaxKind.SwitchKeyword,
   "true": SyntaxKind.TrueKeyword, "catch": SyntaxKind.CatchKeyword, "class": SyntaxKind.ClassKeyword,

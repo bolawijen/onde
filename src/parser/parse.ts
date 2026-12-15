@@ -1192,6 +1192,47 @@ export function parse(source: Bytes): AstTable {
       tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - start);
   };
 
+  const parseEnumDeclaration = (parent: number): void => {
+    const start = tokens.starts[token++];
+    if (!isIdentifierName(tokens.kinds[token]))
+      throw new SyntaxError(`expected enum name at byte ${tokens.starts[token]}`);
+    const declaration = appendNode(ast, SyntaxKind.EnumDeclaration, parent, start, 0);
+    appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+    token++;
+    if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
+      throw new SyntaxError(`expected '{' after enum name at byte ${tokens.starts[token]}`);
+    token++;
+    while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
+      if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+        throw new SyntaxError(`expected '}' after enum members at byte ${tokens.starts[token]}`);
+      if (!isIdentifierName(tokens.kinds[token]) && tokens.kinds[token] !== SyntaxKind.StringLiteral &&
+          tokens.kinds[token] !== SyntaxKind.NumericLiteral)
+        throw new SyntaxError(`expected enum member name at byte ${tokens.starts[token]}`);
+      const memberStart = tokens.starts[token];
+      const member = appendNode(ast, SyntaxKind.EnumMember, declaration, memberStart, 0);
+      const memberKind = tokens.kinds[token];
+      appendNode(ast, memberKind === SyntaxKind.StringLiteral || memberKind === SyntaxKind.NumericLiteral
+        ? memberKind : SyntaxKind.Identifier, member, memberStart, tokenLength(tokens, tokenLengths, token));
+      token++;
+      if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
+        token++;
+        const value = parseBinary(1);
+        attachChild(ast, member, value);
+        setNodeLength(ast, member, ast.starts[value] + nodeLength(ast, value) - memberStart);
+      } else {
+        setNodeLength(ast, member, tokenLength(tokens, tokenLengths, token - 1));
+      }
+      if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
+      else if (tokens.kinds[token] !== SyntaxKind.CloseBraceToken &&
+          !hasLineBreak(source,
+            tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1),
+            tokens.starts[token]))
+        throw new SyntaxError(`expected ',' or line break after enum member at byte ${tokens.starts[token]}`);
+    }
+    const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
+    setNodeLength(ast, declaration, end - start);
+  };
+
   const skipTypeAnnotation = (): void => {
     const start = token;
     let angle = 0, square = 0, brace = 0, paren = 0;
@@ -1332,6 +1373,10 @@ export function parse(source: Bytes): AstTable {
     }
     if (tokens.kinds[token] === SyntaxKind.ClassKeyword) {
       parseClassDeclaration(parent);
+      return;
+    }
+    if (tokens.kinds[token] === SyntaxKind.EnumKeyword) {
+      parseEnumDeclaration(parent);
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {

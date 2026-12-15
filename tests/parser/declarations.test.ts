@@ -143,6 +143,20 @@ test("rejects an unterminated object return type", () => {
     .toThrow(/unterminated object return type/);
 });
 
+test("parses numeric enum members and preserves the enum span", () => {
+  const source = "export enum AstColumn { source = 0, kinds = 2, firstChildren = 4 }";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.EnumDeclaration);
+  expect(nodeLength(ast, declaration)).toBe(source.length - "export ".length);
+  expect(Array.from(ast.kinds).filter((kind) => kind === SyntaxKind.EnumMember)).toHaveLength(3);
+});
+
+test("rejects malformed enum declarations and members", () => {
+  for (const source of ["enum { Source }", "enum AstColumn { Source = }", "enum AstColumn { Source"])
+    expect(() => parse(toBytes(source))).toThrow(SyntaxError);
+});
+
 test("rejects incomplete default parameter initializers", () => {
   expect(() => parse(toBytes("function process(code: number = ) {}"))).toThrow();
 });

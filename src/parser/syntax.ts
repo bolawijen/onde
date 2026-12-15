@@ -3,6 +3,7 @@
 // frontend adapter rather than making every lowering module load its runtime.
 export const SyntaxKind = {
   RegularExpressionLiteral: 14,
+  EnumKeyword: 94,
   EndOfFileToken: 1,
   OpenBraceToken: 19,
   CloseBraceToken: 20,
