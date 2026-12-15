@@ -39,3 +39,12 @@ test("Bytes wrapper rejects non-Uint8Array backing storage", () => {
   for (const storage of [[], { 0: 1, length: 1 }, new DataView(new ArrayBuffer(1))])
     expect(() => new Bytes(storage as unknown as Uint8Array)).toThrow(TypeError);
 });
+
+test("Bytes.push rejects unsafe logical length arithmetic before mutation", () => {
+  const bytes = new Bytes();
+  bytes.length = Number.NaN;
+
+  expect(() => bytes.push(1)).toThrow(RangeError);
+  expect(Number.isNaN(bytes.length)).toBe(true);
+  expect(bytes.buffer.length).toBe(0);
+});

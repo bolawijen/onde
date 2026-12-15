@@ -51,11 +51,16 @@ export class Bytes {
 
   push(...args: (number | number[] | Uint8Array)[]): void {
     for (const arg of args) {
+      const size = typeof arg === "number" ? 1 : arg.length;
+      const required = this.length + size;
+      if (!Number.isSafeInteger(this.length) || this.length < 0 ||
+          !Number.isSafeInteger(required) || required < this.length)
+        throw new RangeError("byte length exceeds safe integer range");
+
       if (typeof arg === "number") {
-        Bytes.prototype.grow.call(this, this.length + 1);
+        Bytes.prototype.grow.call(this, required);
         this.buffer[this.length++] = arg;
       } else {
-        const required = this.length + arg.length;
         Bytes.prototype.grow.call(this, required);
         this.buffer.set(arg, this.length);
         this.length = required;
