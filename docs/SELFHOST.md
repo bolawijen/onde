@@ -55,8 +55,8 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `58a6e7355aae710699153e4222b52f817fdfc1cf` (Actions run
-`49495475670`):
+For commit `2c329fb5ed51f9340deb6f6ebd1d3bf87d56af12` (Actions run
+`49497041674`):
 
 - Unit tests: **passed**.
 - Parser tests: **passed**.
@@ -69,29 +69,31 @@ For commit `58a6e7355aae710699153e4222b52f817fdfc1cf` (Actions run
 The current failure is:
 
 ```text
-Error: selfhost lowering reached 2952 unsupported construct(s)
+Error: selfhost lowering reached 2960 unsupported construct(s)
 ```
 
-This is four fewer diagnostic events than the previous recorded 2956
-checkpoint. The latest log still contains broad expression/control-flow gaps:
-591 binary-expression events, 340 property-access events, 334 unsupported
-`if` conditions, 259 element-access events, 209 call-expression events,
-and 193 plugin-call receiver events. These are diagnostic events, not unique
-constructs or independent bugs; categories can overlap when a parent and its
-children both fail.
+The latest diagnostic groups include 591 binary-expression events,
+342 property-access events, 335 unsupported `if` conditions, 296 native-call
+events, 262 element-access events, 208 call-expression events, 193
+plugin-call receiver events, and 112 conditional-expression events. Other
+groups include 42 throw statements, 42 for-loop conditions, 35 `for...of`
+statements, 26 `while` statements, and 20 object-literal expressions.
+These are diagnostic events, not unique constructs or independent bugs;
+categories can overlap when a parent and its children both fail.
 
-The latest missing-emitter events include `lines.push` (6),
-`Number.isSafeInteger` (7), `Array.isArray` (3),
-`source.getUint8` (3), `Math.ceil`, `Math.floor`, `Math.trunc`,
-and `Math.min` (one each). Other gaps include module-graph collection,
-string, byte-buffer, and filesystem operations. A missing-emitter diagnostic
-does not prove that the call's arguments or runtime contract are otherwise
+Remaining missing plugin emitters include `Number.isSafeInteger` (7),
+`lines.push` (6), `Array.isArray` (3), `source.getUint8` (3),
+`ins.push` (2), `dependencies.filter` (2), and single-event gaps such as
+`Math.trunc`, `Math.min`, `path.resolve`, and `path.extname`.
+The ELF writer no longer needs `Math.ceil` or `Math.floor`: page alignment
+uses integer remainder arithmetic, and the high-word division is safe because
+the validated ELF values are nonnegative. A missing-emitter diagnostic does
+not prove that a call's arguments or runtime contract are otherwise
 lowerable; inspect those before adding an emitter.
 
-The frame-layout alignment calculation no longer uses `Math.ceil`, and the
-frame-size arithmetic uses integer remainder. The boolean expression
-preflight and frame-alignment fixes remain in place. The current total is
-2952; no new lowering capability is claimed by this checkpoint. Keep runtime
+The frame-layout alignment, boolean-expression preflight, and ELF arithmetic
+changes remain in place. The latest total is **2960**; the self-host gate is
+still red, so this is not a completed bootstrap checkpoint. Keep runtime
 semantic tests alongside every new positive lowering test.
 
 ## Blockers, ordered by dependency
