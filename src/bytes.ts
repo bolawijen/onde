@@ -48,6 +48,10 @@ export class Bytes {
   }
 
   private grow(required: number): void {
+    if (!Number.isSafeInteger(required) || required < this.length ||
+        !(this.buffer instanceof Uint8Array) || this.buffer.length < this.length)
+      throw new RangeError("invalid byte buffer capacity");
+
     if (required > this.buffer.length) {
       const growth = this.length < 1024 ? this.length : 1024;
       const newCapacity = Math.max(required, this.buffer.length + growth);
@@ -79,13 +83,7 @@ export class Bytes {
     }
 
     const required = this.requiredLength(1);
-    if (required > this.buffer.length) {
-      const growth = this.length < 1024 ? this.length : 1024;
-      const newCapacity = Math.max(required, this.buffer.length + growth);
-      const newBuffer = new Uint8Array(newCapacity);
-      newBuffer.set(this.buffer);
-      this.buffer = newBuffer;
-    }
+    Bytes.prototype.grow.call(this, required);
 
     this.buffer[this.length++] = value;
   }
@@ -96,13 +94,7 @@ export class Bytes {
     }
 
     const required = this.requiredLength(4);
-    if (required > this.buffer.length) {
-      const growth = this.length < 1024 ? this.length : 1024;
-      const newCapacity = Math.max(required, this.buffer.length + growth);
-      const newBuffer = new Uint8Array(newCapacity);
-      newBuffer.set(this.buffer);
-      this.buffer = newBuffer;
-    }
+    Bytes.prototype.grow.call(this, required);
 
     // Little-endian
     this.buffer[this.length] = value & 0xff;
@@ -118,13 +110,7 @@ export class Bytes {
     }
 
     const required = this.requiredLength(8);
-    if (required > this.buffer.length) {
-      const growth = this.length < 1024 ? this.length : 1024;
-      const newCapacity = Math.max(required, this.buffer.length + growth);
-      const newBuffer = new Uint8Array(newCapacity);
-      newBuffer.set(this.buffer);
-      this.buffer = newBuffer;
-    }
+    Bytes.prototype.grow.call(this, required);
 
     // Little-endian
     this.buffer[this.length] = Number(value & 0xffn);

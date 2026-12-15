@@ -65,6 +65,22 @@ test("Bytes integer writers reject unsafe logical lengths before mutation", () =
   }
 });
 
+test("Bytes growth rejects corrupted backing storage before mutation", () => {
+  const writers = [
+    (bytes: Bytes) => bytes.push(1),
+    (bytes: Bytes) => bytes.setUint8(1),
+    (bytes: Bytes) => bytes.setUint32(1),
+    (bytes: Bytes) => bytes.setUint64(1n),
+  ];
+
+  for (const write of writers) {
+    const bytes = new Bytes(Uint8Array.of(1, 2), 1);
+    bytes.buffer = [1, 2] as unknown as Uint8Array;
+    expect(() => write(bytes)).toThrow(RangeError);
+    expect(bytes.length).toBe(1);
+  }
+});
+
 test("Bytes integer readers reject offsets outside the logical buffer", () => {
   const bytes = new Bytes(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8), 4);
 
