@@ -34,33 +34,30 @@ export function resolveLinkedSource(
   dependencies: LinkedSource[],
   imports?: LinkedImport[],
 ): LinkedSource | undefined {
+  let matches: (LinkedImport | LinkedSource)[];
+  let importedSourceId: string;
   if (sourceId !== undefined && imports !== undefined) {
-    if (imports.filter((entry) => entry.importerId === sourceId && entry.specifier === specifier).length > 1)
-      return undefined;
-    if (imports.filter((entry) => entry.importerId === sourceId && entry.specifier === specifier).length === 1)
-      return dependencies.filter((dependency) =>
-        dependency.sourceId === imports.find((entry) =>
-          entry.importerId === sourceId && entry.specifier === specifier,
-        )!.sourceId,
-      ).length === 1
-        ? dependencies.find((dependency) =>
-            dependency.sourceId === imports.find((entry) =>
-              entry.importerId === sourceId && entry.specifier === specifier,
-            )!.sourceId,
-          )
-        : undefined;
+    matches = imports.filter(
+      (entry) => entry.importerId === sourceId && entry.specifier === specifier,
+    );
+    if (matches.length > 1) return undefined;
+    if (matches.length === 1) {
+      importedSourceId = (matches[0] as LinkedImport).sourceId;
+      matches = dependencies.filter((dependency) => dependency.sourceId === importedSourceId);
+      return matches.length === 1 ? matches[0] as LinkedSource : undefined;
+    }
   }
   if (sourceId !== undefined) {
-    const matches = dependencies.filter(
+    matches = dependencies.filter(
       (dependency) => dependency.importerId === sourceId && dependency.specifier === specifier,
     );
     if (matches.length > 1) return undefined;
-    if (matches.length === 1) return matches[0];
+    if (matches.length === 1) return matches[0] as LinkedSource;
   }
-  const legacy = dependencies.filter(
+  matches = dependencies.filter(
     (dependency) => dependency.importerId === undefined && dependency.specifier === specifier,
   );
-  return legacy.length === 1 ? legacy[0] : undefined;
+  return matches.length === 1 ? matches[0] as LinkedSource : undefined;
 }
 
 export function moduleImports(source: AstTable): string[] {
