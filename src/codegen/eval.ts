@@ -22,7 +22,7 @@ import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray } from "./array";
-import { lowerObjectLiteralExpression } from "./eval-object-expression";
+import { objectLiteralExpression } from "./eval-object-expression";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
@@ -91,7 +91,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return true;
 
     case SyntaxKind.ObjectLiteralExpression:
-      return lowerObjectLiteralExpression(dest, expr, ctx, index, evalExpression);
+      return objectLiteralExpression(dest, expr, ctx, index, evalExpression);
 
     case SyntaxKind.ParenthesizedExpression:
       return table
