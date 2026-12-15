@@ -242,3 +242,16 @@ test("Array.isArray rejects array literals with child offsets beyond argument st
   expect(() => isArray(args, ctx)).toThrow("invalid array literal");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects negative and fractional array literal child offsets", () => {
+  for (const start of [-1, 0.5, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const ctx = createContext();
+    const child = writeArgList(0, ctx);
+    const args = writeArgList(1, ctx);
+    writeArg(args, 0, ARG_LIST, child, ctx);
+    ctx.callArgStarts[child] = start;
+
+    expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
