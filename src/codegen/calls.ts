@@ -273,6 +273,19 @@ function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContex
 // Lower calls to functions declared in the current native AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.
+function emitUserCallArguments(
+  table: AstTable,
+  arg: number,
+  ctx: CompilerContext,
+  expr: (dest: number, table: AstTable, index: number) => boolean,
+  argIndex: number,
+): boolean {
+  return arg === -1 || (
+    expr(argRegister(argIndex), table, arg) &&
+    emitUserCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1)
+  );
+}
+
 export function nativeUserCall(
   dest: number,
   table: AstTable,
@@ -280,22 +293,16 @@ export function nativeUserCall(
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, index: number) => boolean,
 ): boolean {
-  const fi = resolveUserFunction(table, index, ctx);
-  if (fi === -1) return false;
-  const firstArg = table.nextSiblings[table.firstChildren[index]];
-  if (siblingCount(table, firstArg) > ARG_REG_COUNT) {
+  if (resolveUserFunction(table, index, ctx) === -1) return false;
+  if (siblingCount(table, table.nextSiblings[table.firstChildren[index]]) > ARG_REG_COUNT) {
     ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
-  let argIndex = 0;
-  for (let arg = firstArg; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!expr(argRegister(argIndex), table, arg)) {
-      ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
-      return false;
-    }
-    argIndex++;
+  if (!emitUserCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
+    ctx.warnings.push(`native function argument at byte ${table.starts[index]} cannot be lowered`);
+    return false;
   }
-  recordCall(call(ctx), fi, ctx);
+  recordCall(call(ctx), resolveUserFunction(table, index, ctx), ctx);
   if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
   return true;
 }
