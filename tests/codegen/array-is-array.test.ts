@@ -300,3 +300,12 @@ test("Array.isArray rejects argument lists with truncated payload storage", () =
   expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects argument lists with truncated kind storage", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.argKinds = new Bytes(0);
+
+  expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+  expect(ctx.instructs.length).toBe(0);
+});
