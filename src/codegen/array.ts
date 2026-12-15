@@ -32,22 +32,21 @@ export function initializeArray(name: string, elements: readonly ts.Expression[]
   return true;
 }
 
-export function bufferLoad(dest: number, name: string, indexExpr: ts.Expression, buf: number, ctx: CompilerContext): boolean {
-  const base = readNameId(readIntern(name, ctx), ctx);
-  if (base === undefined) return false;
-  const size = bufferSize(buf, ctx);
+export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
+  name = readNameId(readIntern(name, ctx), ctx);
+  if (name === undefined) return false;
   const signed = bufferSigned(buf, ctx);
-  const index = numericLiteral(indexExpr);
-  if (index !== undefined) {
-    loadElem(dest, base, index * size, size, signed, ctx);
+  buf = bufferSize(buf, ctx);
+  if (numericLiteral(indexExpr) !== undefined) {
+    indexExpr = numericLiteral(indexExpr);
+    loadElem(dest, name, indexExpr * buf, buf, signed, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined || dest === base) return false;
-  const idx = dest === R10 ? R11 : R10;
-  movReg(idx, ireg, ctx);
-  loadElemIndexed(dest, base, idx, size, signed, ctx);
+  indexExpr = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
+  if (indexExpr === undefined || dest === name) return false;
+  movReg(dest === R10 ? R11 : R10, indexExpr, ctx);
+  loadElemIndexed(dest, name, dest === R10 ? R11 : R10, buf, signed, ctx);
   return true;
 }
 
