@@ -141,6 +141,7 @@ function materializeObjectLiteralState(args: any): number | undefined {
   const state: any = { entries: [] };
   if (args.table.kinds[args.index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
 
+  state.i = 0;
   for (state.property = args.table.firstChildren[args.index]; state.property !== -1;
        state.property = args.table.nextSiblings[state.property]) {
     if (args.table.kinds[state.property] !== SyntaxKind.PropertyAssignment) return undefined;
@@ -152,6 +153,7 @@ function materializeObjectLiteralState(args: any): number | undefined {
       name: readUtf8(args.table.source, args.table.starts[state.name], nodeLength(args.table, state.name)),
       value: state.value,
     });
+    state.i++;
   }
 
   if (args.layoutOverride >= 0) state.layout = args.layoutOverride;
