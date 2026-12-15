@@ -43,7 +43,8 @@ import { lowerSafeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
 import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
-import { argvIndex, stringLiteralValue } from "./eval-strings";
+import { stringLiteralValue } from "./eval-strings";
+import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableIdentifierValue } from "./eval-assignment";
@@ -668,33 +669,6 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 }
 
 // Emit register allocation / initialization for a variable declaration list.
-function isNativeStringValue(list: AstTable, value: number): boolean {
-  while (list.kinds[value] === SyntaxKind.ParenthesizedExpression)
-    value = list.firstChildren[value];
-  return argvIndex(list, value) !== undefined || list.kinds[value] === SyntaxKind.StringLiteral ||
-    list.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral;
-}
-
-function isConditionalRuntimeString(list: AstTable, node: number): boolean {
-  if (list.kinds[node] !== SyntaxKind.ConditionalExpression) return false;
-  const condition = list.firstChildren[node];
-  const whenTrue = list.nextSiblings[condition];
-  const whenFalse = list.nextSiblings[whenTrue];
-  return whenTrue !== -1 && whenFalse !== -1 &&
-    isNativeStringValue(list, whenTrue) && isNativeStringValue(list, whenFalse);
-}
-
-function isArgvRuntimeString(list: AstTable, node: number): boolean {
-  if (list.kinds[node] === SyntaxKind.ElementAccessExpression)
-    return argvIndex(list, node) !== undefined;
-  return list.kinds[node] === SyntaxKind.BinaryExpression &&
-    argvIndex(list, list.firstChildren[node]) !== undefined;
-}
-
-function isRuntimeStringExpression(list: AstTable, node: number): boolean {
-  return isConditionalRuntimeString(list, node) || isArgvRuntimeString(list, node);
-}
-
 function arrayElementTotal(list: AstTable, node: number): number {
   const first = list.firstChildren[node];
   return first === -1 ? 0 : arrayElementTail(list, first);
