@@ -50,7 +50,7 @@ function checkSafeIntegerRange(dest: number, ctx: CompilerContext): void {
   patchJump(done, ctx.instructs.length, ctx);
 }
 
-export function lowerSafeIntegerCheck(
+export function safeIntegerCheck(
   dest: number, table: AstTable, index: number, ctx: CompilerContext,
   evaluate: ExpressionEvaluator, isInteger: IntegerAnalysis,
 ): boolean {
