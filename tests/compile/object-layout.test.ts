@@ -55,3 +55,27 @@ test("object-returning parameter calls preserve nested argument layouts", async 
   expect(objectReturnLayout(ast, call, ctx)).toBe(nestedLayout);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("table property assignments reuse nested object layout offsets", () => {
+  const ctx = compile(`
+    let state = { value: 1, nested: { value: 2 } };
+    state.value = 7;
+    state.nested.value += 3;
+  `);
+
+  const { readIntern } = await import("../../src/name");
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const valueSlot = objectPropertySlot(layout, "value", ctx);
+  const nestedSlot = objectPropertySlot(layout, "nested", ctx);
+  const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
+  const nestedValueSlot = objectPropertySlot(nestedLayout, "value", ctx);
+
+  expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[nestedValueSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[valueSlot]).toBeUndefined();
+  expect(ctx.objectPropValues[nestedValueSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
