@@ -37,15 +37,20 @@ function writeProgramHeader(bytes: Uint8Array, offset: number, type: number, fla
 }
 
 /** Write an ELF image with separate RX code and RW, non-executable data. */
+function validateElfSize(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 0xffffffff)
+    throw new RangeError(`ELF ${label} out of range: ${value}`);
+}
+
+/** Write an ELF image with separate RX code and RW, non-executable data. */
 export function writeHeader(fd: number, codeFileSize: number, dataFileOffset: number, dataLength: number): void {
-  for (const [label, value] of [["code size", codeFileSize], ["data offset", dataFileOffset], ["data size", dataLength]] as const) {
-    if (!Number.isSafeInteger(value) || value < 0 || value > 0xffffffff)
-      throw new RangeError(`ELF ${label} out of range: ${value}`);
-  }
+  validateElfSize(codeFileSize, "code size");
+  validateElfSize(dataFileOffset, "data offset");
+  validateElfSize(dataLength, "data size");
   if (codeFileSize < ELF_CODE_OFFSET || codeFileSize > dataFileOffset || dataFileOffset % ELF_DATA_ALIGNMENT !== 0)
     throw new RangeError("ELF code/data segments have an invalid layout");
-  const fileSize = dataFileOffset + dataLength;
-  if (fileSize > 0xffffffff || ELF_BASE_ADDRESS + fileSize > 0x1_0000_0000)
+  if (dataFileOffset + dataLength > 0xffffffff ||
+      ELF_BASE_ADDRESS + dataFileOffset + dataLength > 0x1_0000_0000)
     throw new RangeError("ELF image exceeds the 32-bit absolute-address range");
 
   const header = new Uint8Array(ELF_CODE_OFFSET);
