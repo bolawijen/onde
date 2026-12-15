@@ -343,7 +343,13 @@ function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx:
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
-  if (index >= 0) return assignTableAssignment(be as AstTable, index, ctx);
+  if (index >= 0) return assignTableAssignment(be as AstTable, index, ctx, {
+    evaluate: evalExpression,
+    applyCompound: (dest, operator, table, right, context) =>
+      applyTableCompound(dest, operator, table, right, context, evalExpression),
+    setInteger: setIntegerVariable,
+    isInteger: isIntegerExpression,
+  });
   be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression)
     return assignElementExpression(be, ctx, expr);
