@@ -55,11 +55,10 @@ export function max(args: number, ctx: CompilerContext): number {
   ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
   ucomisd(XMM0, XMM1, ctx);
   ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
-  const nonzeroOperand = ctx.instructs.length - 4;
   movQRegFromXmm(REG_R10, XMM0, ctx);
   ctx.instructs.push(0x49, 0x0f, 0xba, 0xf2, 0x3f); // btr r10, 63
   movQXmmFromReg(XMM0, REG_R10, ctx);
-  patchJump(nonzeroOperand, ctx.instructs.length, ctx);
+  patchJump(ctx.instructs.length - 4 - 5, ctx.instructs.length, ctx);
 
   const done = jmp(ctx);
   const nanLabel = ctx.instructs.length;
