@@ -256,6 +256,21 @@ test("imported TypeScript call arguments parse negative numeric separators", () 
 });
 
 
+test("imported TypeScript call arguments warn on unsupported unary expressions", () => {
+  for (const source of ["accept(-value);", "accept(~1);"]) {
+    const file = createSourceFile("unsupported-unary-import-call.ts", source, ScriptTarget.Latest, true);
+    const call = (file.statements[0] as import("typescript").ExpressionStatement)
+      .expression as import("typescript").CallExpression;
+    const ctx = createContext();
+    const id = writeIntern("accept", ctx);
+    ctx.imports.push(id);
+    ctx.builtins[id] = () => undefined;
+    callExpression(call, ctx, () => false);
+    expect(ctx.warnings).toHaveLength(1);
+    expect(ctx.warnings[0]).toContain("call argument only supports unary plus or minus on numeric literals");
+  }
+});
+
 test("imported TypeScript call arguments lower unary plus numeric literals", () => {
   const file = createSourceFile("positive-unary-import-call.ts", "accept(+1_000);", ScriptTarget.Latest, true);
   const call = (file.statements[0] as import("typescript").ExpressionStatement)
