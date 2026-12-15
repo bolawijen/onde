@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
 import { readLocalNameSlot, writeLocalNameSlot, writeGlobalNameRegister, readGlobalNameRegister, writeIntern } from "../../../src/name";
-import { loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
+import { emitFunctionFrameEpilogue, emitFunctionFramePrologue, loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
 import {
   createFunctionFrameLayout,
   localFrameOffset,
@@ -80,4 +80,24 @@ test("global register bindings and local slot identities use separate storage", 
   expect(readLocalNameSlot(localId, ctx)).toBe(0);
   expect(ctx.vars).toEqual([globalId]);
   expect(ctx.localNames).toEqual([localId]);
+});
+
+test("function frame prologue and epilogue establish and restore rbp", () => {
+  const frame = createFunctionFrameLayout(2, 0);
+  const prologue = createContext();
+  const epilogue = createContext();
+
+  emitFunctionFramePrologue(frame, prologue);
+  emitFunctionFrameEpilogue(frame, epilogue);
+
+  expect(Array.from(prologue.instructs.buffer.slice(0, prologue.instructs.length))).toEqual([
+    0x55,                         // push rbp
+    0x48, 0x89, 0xe5,             // mov rbp, rsp
+    0x53, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
+    0x48, 0x81, 0xec, 0x18, 0x00, 0x00, 0x00, // sub rsp, 24
+  ]);
+  expect(Array.from(epilogue.instructs.buffer.slice(0, epilogue.instructs.length))).toEqual([
+    0x48, 0x81, 0xc4, 0x18, 0x00, 0x00, 0x00, // add rsp, 24
+    0x41, 0x5f, 0x41, 0x5e, 0x41, 0x5d, 0x41, 0x5c, 0x5b, 0x5d,
+  ]);
 });
