@@ -128,7 +128,7 @@ export function buildLiveIntervals(
       interval = { value, start: at, end: at };
       intervals.set(value, interval);
     } else {
-      interval.start = Math.min(interval.start, at);
+      interval.start = at < interval.start ? at : interval.start;
       interval.end = Math.max(interval.end, at);
     }
   };
