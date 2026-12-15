@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { createContext } from "../../../src/codegen/context";
+import { readLocalNameSlot, writeLocalNameSlot, writeIntern } from "../../../src/name";
 import {
   createFunctionFrameLayout,
   localFrameOffset,
@@ -33,4 +35,19 @@ test("frame layout rejects invalid counts and out-of-range slots", () => {
   const frame = createFunctionFrameLayout(1, 1);
   expect(() => localFrameOffset(frame, 1)).toThrow("invalid local slot");
   expect(() => spillFrameSlotOffset(frame, 1)).toThrow("invalid spill slot");
+});
+
+test("local stack-slot identity is independent of the physical register limit", () => {
+  const ctx = createContext();
+  ctx.localNames = [];
+  const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
+
+  for (let i = 0; i < names.length; i++) {
+    const id = writeIntern(names[i], ctx);
+    expect(writeLocalNameSlot(id, ctx)).toBe(i);
+  }
+
+  expect(ctx.localNames).toHaveLength(7);
+  expect(readLocalNameSlot(writeIntern("eta", ctx), ctx)).toBe(6);
+  expect(readLocalNameSlot(writeIntern("missing", ctx), ctx)).toBeUndefined();
 });
