@@ -105,7 +105,7 @@ function writeNativeIdentifierObject(list: number, argIndex: number, id: number,
 }
 
 function writeNativeIdentifierArray(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
-  if (id < 0 || ctx.bufferSizes[id] !== 8 || ctx.bufferLengths[id] === undefined) return false;
+  if (id < 0 || ctx.arrayVars[id] !== 1 || ctx.bufferLengths[id] === undefined) return false;
   writeArg(list, argIndex, ARG_ARRAY, id, ctx);
   return true;
 }
