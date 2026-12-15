@@ -47,6 +47,12 @@ export function tablePropertyAccess(
     }
   }
 
+  const resolvedObject = tableObjectAccess(table, index, ctx);
+  if (resolvedObject) {
+    loadElem(dest, resolvedObject.base, resolvedObject.offset, 8, false, ctx);
+    return true;
+  }
+
   const properties: string[] = [];
   let current = index;
   while (table.kinds[current] === SyntaxKind.PropertyAccessExpression) {
