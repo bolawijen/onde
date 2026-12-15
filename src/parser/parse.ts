@@ -377,7 +377,9 @@ export function parse(source: Bytes): AstTable {
           attachChild(ast, spread, value);
           setNodeLength(ast, spread, ast.starts[value] + nodeLength(ast, value) - spreadStart);
         } else {
-          if (!isIdentifierName(tokens.kinds[token]))
+          const propertyKind = tokens.kinds[token];
+          if (!isIdentifierName(propertyKind) && propertyKind !== SyntaxKind.StringLiteral &&
+              propertyKind !== SyntaxKind.NumericLiteral)
             throw new SyntaxError(`expected object property name at byte ${tokens.starts[token]}`);
           const propertyStart = tokens.starts[token];
           const nameLength = tokenLength(tokens, tokenLengths, token);
@@ -390,7 +392,10 @@ export function parse(source: Bytes): AstTable {
             propertyStart,
             0,
           );
-          appendNode(ast, SyntaxKind.Identifier, property, propertyStart, nameLength);
+          appendNode(ast,
+            propertyKind === SyntaxKind.StringLiteral || propertyKind === SyntaxKind.NumericLiteral
+              ? propertyKind : SyntaxKind.Identifier,
+            property, propertyStart, nameLength);
           token++;
           if (hasInitializer) {
             token++;

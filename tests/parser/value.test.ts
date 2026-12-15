@@ -65,6 +65,17 @@ test("parses object spread properties", () => {
   expect(ast.kinds).toContain(SyntaxKind.ArrayLiteralExpression);
 });
 
+test("parses string and numeric object property names", () => {
+  const ast = parse(toBytes('const escapes = { "\\\\": "\\\\", 0: "zero", name: "text" };'));
+  expect(ast.kinds).toContain(SyntaxKind.StringLiteral);
+  expect(ast.kinds).toContain(SyntaxKind.NumericLiteral);
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.PropertyAssignment)).toHaveLength(3);
+});
+
+test("rejects unsupported computed object property names", () => {
+  expect(() => parse(toBytes("const value = { [key]: 1 };"))).toThrow(/object property name/);
+});
+
 test("rejects an object spread without a value", () => {
   expect(() => parse(toBytes("const options = { ... };"))).toThrow();
 });
