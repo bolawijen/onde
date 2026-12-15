@@ -30,7 +30,7 @@ import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister } from "./eval-storage";
 import { tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
-import { bunArgIndex, bunArg, sourceCall as nativeCall, sourceUserCall as nativeUserCall, callExpression } from "./calls";
+import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression } from "./calls";
 import { typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { containsDivMod } from "./calls";
@@ -196,8 +196,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.CallExpression: {
       if (table)
         return safeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
-          nativeUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
-          nativeCall(dest, table, index, ctx);
+          sourceUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
+          sourceCall(dest, table, index, ctx);
       const result = callExpression(expr as ts.CallExpression, ctx, evalExpression);
       if (result === undefined) return false;
       if (result !== dest) movReg(dest, result, ctx);
