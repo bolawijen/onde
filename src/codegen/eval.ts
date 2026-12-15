@@ -698,7 +698,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (table.kinds[current] === SyntaxKind.Identifier) {
             const rootId = readIntern(astText(table, current), ctx);
             layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
-            base = rootId < 0 ? undefined : nameValueRegister(rootId, R_R8, ctx);
+            base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
           } else if (table.kinds[current] === SyntaxKind.CallExpression) {
             const callee = table.firstChildren[current];
             if (callee !== -1 && (table.kinds[callee] === SyntaxKind.Identifier ||
@@ -795,7 +795,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (buf !== -1) {
             const size = bufferSize(buf, ctx);
             const signed = bufferSigned(buf, ctx);
-            const reg = nameValueRegister(buf, R_R8, ctx);
+            const reg = nameValueRegister(buf, 8, ctx);
             if (reg !== undefined) {
               if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
                 const slot = Number(astText(table, arg));
@@ -909,13 +909,12 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
 }
 
 function assignTableIdentifierValue(table: AstTable, left: number, right: number, ctx: CompilerContext): boolean {
-  const nameId = readIntern(astText(table, left), ctx);
-  const location = nameId === -1 ? undefined : readNameLocation(nameId, ctx);
-  const dest = location?.kind === "global" ? R_R10 : nameId === -1 ? undefined : readNameId(nameId, ctx);
+  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
+  const dest = location?.kind === "global" ? R_R10 : readNameId(readIntern(astText(table, left), ctx), ctx);
   if (dest === undefined || !expr(dest, table, ctx, right)) return false;
   if (location?.kind === "global") storeNameLocation(location, dest, undefined, ctx);
-  ctx.floatVars[nameId] = 0;
-  setIntegerVar(ctx, nameId, nativeIntegerExpression(table, right, ctx));
+  ctx.floatVars[readIntern(astText(table, left), ctx)] = 0;
+  setIntegerVar(ctx, readIntern(astText(table, left), ctx), nativeIntegerExpression(table, right, ctx));
   return true;
 }
 
@@ -934,7 +933,7 @@ function assignTableBufferElementValue(
 
 function assignTableBufferSlot(table: AstTable, arg: number, right: number, buf: number, ctx: CompilerContext): boolean {
   const size = bufferSize(buf, ctx);
-  return assignTableBufferRegister(table, arg, right, nameValueRegister(buf, R_R8, ctx), size, ctx);
+  return assignTableBufferRegister(table, arg, right, nameValueRegister(buf, 8, ctx), size, ctx);
 }
 
 function assignTableBufferRegister(
