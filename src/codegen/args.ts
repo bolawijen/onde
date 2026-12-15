@@ -62,8 +62,8 @@ function assertArrayAppendable(array: unknown[], label: string): void {
 }
 
 export function writeArgList(count: number, ctx: CompilerContext): number {
-  const callArgStarts = callArgStarts;
-  const callArgCounts = callArgCounts;
+  const callArgStarts = ctx.callArgStarts;
+  const callArgCounts = ctx.callArgCounts;
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`argument count out of range: ${count}`);
   if (!Array.isArray(callArgStarts) || !Array.isArray(callArgCounts) ||
       callArgStarts.length !== callArgCounts.length)
