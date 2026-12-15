@@ -292,6 +292,19 @@ test("Array.isArray rejects array literals with missing child count metadata", (
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("Array.isArray rejects invalid logical argument storage lengths", () => {
+  for (const storage of ["kinds", "values"] as const) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    writeArg(args, 0, ARG_NUMBER, 7, ctx);
+    if (storage === "kinds") ctx.argKinds.length = Number.NaN;
+    else ctx.argVals.length = Number.NaN;
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
 test("Array.isArray rejects argument lists with truncated payload storage", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
