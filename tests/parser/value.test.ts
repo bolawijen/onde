@@ -59,6 +59,16 @@ test("parses numeric values in an object literal", () => {
   expect(values).toEqual(["0b101010", "0o755", "42", "0x2a"]);
 });
 
+test("parses object spread properties", () => {
+  const ast = parse(toBytes("const options = { ...defaults, notes: [...items] };"));
+  expect(ast.kinds).toContain(SyntaxKind.SpreadAssignment);
+  expect(ast.kinds).toContain(SyntaxKind.ArrayLiteralExpression);
+});
+
+test("rejects an object spread without a value", () => {
+  expect(() => parse(toBytes("const options = { ... };"))).toThrow();
+});
+
 test("parses type assertions after array and object literals", () => {
   for (const [source, kind] of [
     ["const values = [1, 2] as const;", SyntaxKind.ArrayLiteralExpression],

@@ -169,6 +169,7 @@ export const SyntaxKind = {
   ArrayBindingPattern: 208,
   BindingElement: 209,
   SpreadElement: 231,
+  SpreadAssignment: 306,
   DotDotDotToken: 26,
   SourceFile: 308,
 };

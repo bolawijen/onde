@@ -356,54 +356,62 @@ export function parse(source: Bytes): AstTable {
       const literal = appendNode(ast, SyntaxKind.ObjectLiteralExpression, -1, start, 0);
 
       while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
-        if (!isIdentifierName(tokens.kinds[token]))
-          throw new SyntaxError(`expected object property name at byte ${tokens.starts[token]}`);
-        const propertyStart = tokens.starts[token];
-        const nameLength = tokenLength(tokens, tokenLengths, token);
-        const hasInitializer = tokens.kinds[token + 1] === SyntaxKind.ColonToken;
-        const isMethod = tokens.kinds[token + 1] === SyntaxKind.OpenParenToken;
-        const property = appendNode(
-          ast,
-          hasInitializer ? SyntaxKind.PropertyAssignment : SyntaxKind.ShorthandPropertyAssignment,
-          literal,
-          propertyStart,
-          0,
-        );
-        appendNode(ast, SyntaxKind.Identifier, property, propertyStart, nameLength);
-        token++;
-        if (hasInitializer) {
-          token++;
+        if (tokens.kinds[token] === SyntaxKind.DotDotDotToken) {
+          const spreadStart = tokens.starts[token++];
+          const spread = appendNode(ast, SyntaxKind.SpreadAssignment, literal, spreadStart, 0);
           const value = parseBinary(1);
-          attachChild(ast, property, value);
-          setNodeLength(ast, property, ast.starts[value] + nodeLength(ast, value) - propertyStart);
-        } else if (isMethod) {
-          let parenDepth = 0;
-          do {
-            if (tokens.kinds[token] === SyntaxKind.OpenParenToken) parenDepth++;
-            else if (tokens.kinds[token] === SyntaxKind.CloseParenToken) parenDepth--;
-            token++;
-            if (parenDepth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
-              throw new SyntaxError("unterminated object method parameters at byte " + propertyStart);
-          } while (parenDepth > 0);
-          if (tokens.kinds[token] === SyntaxKind.ColonToken) {
-            token++;
-            while (tokens.kinds[token] !== SyntaxKind.OpenBraceToken &&
-                tokens.kinds[token] !== SyntaxKind.EndOfFileToken) token++;
-          }
-          if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
-            throw new SyntaxError("expected object method body at byte " + tokens.starts[token]);
-          let braceDepth = 0;
-          do {
-            if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) braceDepth++;
-            else if (tokens.kinds[token] === SyntaxKind.CloseBraceToken) braceDepth--;
-            token++;
-            if (braceDepth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
-              throw new SyntaxError("unterminated object method body at byte " + propertyStart);
-          } while (braceDepth > 0);
-          setNodeLength(ast, property,
-            tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - propertyStart);
+          attachChild(ast, spread, value);
+          setNodeLength(ast, spread, ast.starts[value] + nodeLength(ast, value) - spreadStart);
         } else {
-          setNodeLength(ast, property, nameLength);
+          if (!isIdentifierName(tokens.kinds[token]))
+            throw new SyntaxError(`expected object property name at byte ${tokens.starts[token]}`);
+          const propertyStart = tokens.starts[token];
+          const nameLength = tokenLength(tokens, tokenLengths, token);
+          const hasInitializer = tokens.kinds[token + 1] === SyntaxKind.ColonToken;
+          const isMethod = tokens.kinds[token + 1] === SyntaxKind.OpenParenToken;
+          const property = appendNode(
+            ast,
+            hasInitializer ? SyntaxKind.PropertyAssignment : SyntaxKind.ShorthandPropertyAssignment,
+            literal,
+            propertyStart,
+            0,
+          );
+          appendNode(ast, SyntaxKind.Identifier, property, propertyStart, nameLength);
+          token++;
+          if (hasInitializer) {
+            token++;
+            const value = parseBinary(1);
+            attachChild(ast, property, value);
+            setNodeLength(ast, property, ast.starts[value] + nodeLength(ast, value) - propertyStart);
+          } else if (isMethod) {
+            let parenDepth = 0;
+            do {
+              if (tokens.kinds[token] === SyntaxKind.OpenParenToken) parenDepth++;
+              else if (tokens.kinds[token] === SyntaxKind.CloseParenToken) parenDepth--;
+              token++;
+              if (parenDepth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+                throw new SyntaxError("unterminated object method parameters at byte " + propertyStart);
+            } while (parenDepth > 0);
+            if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+              token++;
+              while (tokens.kinds[token] !== SyntaxKind.OpenBraceToken &&
+                  tokens.kinds[token] !== SyntaxKind.EndOfFileToken) token++;
+            }
+            if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
+              throw new SyntaxError("expected object method body at byte " + tokens.starts[token]);
+            let braceDepth = 0;
+            do {
+              if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) braceDepth++;
+              else if (tokens.kinds[token] === SyntaxKind.CloseBraceToken) braceDepth--;
+              token++;
+              if (braceDepth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+                throw new SyntaxError("unterminated object method body at byte " + propertyStart);
+            } while (braceDepth > 0);
+            setNodeLength(ast, property,
+              tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - propertyStart);
+          } else {
+            setNodeLength(ast, property, nameLength);
+          }
         }
 
         if (tokens.kinds[token] === SyntaxKind.CommaToken) {
