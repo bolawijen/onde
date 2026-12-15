@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
-import { readLocalNameSlot, writeLocalNameSlot, writeGlobalNameRegister, readGlobalNameRegister, writeIntern } from "../../../src/name";
+import { readLocalNameSlot, writeLocalNameSlot, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../src/name";
 import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
 import {
   createFunctionFrameLayout,
@@ -100,4 +100,23 @@ test("function frame prologue and epilogue establish and restore rbp", () => {
     0x48, 0x81, 0xc4, 0x18, 0x00, 0x00, 0x00, // add rsp, 24
     0x41, 0x5f, 0x41, 0x5e, 0x41, 0x5d, 0x41, 0x5c, 0x5b, 0x5d,
   ]);
+});
+
+test("name locations preserve local slots separately from global registers", () => {
+  const ctx = createContext();
+  const globalId = writeIntern("globalValue", ctx);
+  const global = writeNameLocation(globalId, ctx);
+  expect(global).toEqual({ kind: "global", register: 12 });
+
+  ctx.localNames = [];
+  const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
+  for (let i = 0; i < names.length; i++) {
+    const id = writeIntern(names[i], ctx);
+    expect(writeNameLocation(id, ctx)).toEqual({ kind: "local", slot: i });
+    expect(readNameLocation(id, ctx)).toEqual({ kind: "local", slot: i });
+  }
+
+  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", register: 12 });
+  expect(ctx.vars).toEqual([globalId]);
+  expect(ctx.localNames).toHaveLength(7);
 });
