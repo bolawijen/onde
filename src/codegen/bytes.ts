@@ -3,12 +3,13 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
-import { writeIntern, writeNameId } from "../name";
+import { writeIntern, writeNameId, writeNameLocation } from "../name";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { mmap } from "./syscall";
 import { registerBuffer, numericLiteral } from "./tables";
+import { storeNameLocation } from "./local-storage";
 
 function astName(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
