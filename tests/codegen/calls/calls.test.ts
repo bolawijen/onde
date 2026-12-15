@@ -137,7 +137,7 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
   expect(nestedCalls).toBe(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.warnings).toEqual([]);
-  expect([...ctx.instructs]).toContain(0x57); // push rdi
+  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x57); // push rdi
   expect([...ctx.instructs]).toContain(0x5f); // pop rdi
 });
 
