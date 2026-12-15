@@ -72,7 +72,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
   if (kind === ARG_ARRAY) {
     const length = ctx.bufferLengths[value];
     if (ctx.arrayVars[value] !== 1 || ctx.bufferSizes[value] !== 8 ||
-        !Number.isSafeInteger(length) || length < 0)
+        typeof length !== "number" || !Number.isSafeInteger(length) || length < 0)
       throw new RangeError(`array argument id out of range: ${value}`);
   }
   const slot = ctx.callArgStarts[list] + index;
