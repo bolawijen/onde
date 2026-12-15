@@ -599,7 +599,11 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       if (kind === SyntaxKind.VariableStatement &&
           (ctx.materializedConstants.get(source)?.has(node) || isUnreferencedConst(source, node, ctx))) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
+      const warningStart = ctx.warnings.length;
       visit(node, source, ctx);
+      const sourceId = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
+      for (let warning = warningStart; warning < ctx.warnings.length; warning++)
+        ctx.warnings[warning] = `${sourceId}: ${ctx.warnings[warning]}`;
     }
   };
   // Materialise dependency constants before compiling entry expressions that
@@ -641,6 +645,12 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       ctx.warnings.push(`source linked import "${name}" is not a linked function or constant`);
     }
   }
-  functionBlobs(0, entry, (index, source, state) => visit(index, source, state), ctx);
+  functionBlobs(0, entry, (index, source, state) => {
+    const warningStart = state.warnings.length;
+    visit(index, source, state);
+    const sourceId = sourceIdFor(source as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
+    for (let warning = warningStart; warning < state.warnings.length; warning++)
+      state.warnings[warning] = `${sourceId}: ${state.warnings[warning]}`;
+  }, ctx);
   return ctx;
 }
