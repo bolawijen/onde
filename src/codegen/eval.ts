@@ -48,6 +48,12 @@ function variableDestination(nameId: number, ctx: CompilerContext): number | und
   return location?.kind === "global" ? location.register ?? R_R10 : undefined;
 }
 
+function assignmentDestination(nameId: number, ctx: CompilerContext): number | undefined {
+  const location = readNameLocation(nameId, ctx);
+  if (location?.kind === "global") return location.register ?? R_R10;
+  return location?.kind === "local" ? readNameId(nameId, ctx) : variableDestination(nameId, ctx);
+}
+
 function commitVariableDestination(nameId: number, source: number, ctx: CompilerContext): void {
   if (ctx.localNames) return;
   const location = readNameLocation(nameId, ctx);
@@ -1000,7 +1006,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
   const nameId = readIntern(identifierText(be.left as ts.Identifier), ctx);
-  const dest = variableDestination(nameId, ctx);
+  const dest = assignmentDestination(nameId, ctx);
   if (dest === undefined) return false;
 
   if (be.operatorToken.kind === SyntaxKind.EqualsToken) {
