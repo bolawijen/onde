@@ -22,11 +22,8 @@ export type ObjectAccess = { base: number; offset: number; slot: number };
 type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type ValueType = (expr: ts.Expression, ctx: CompilerContext) => string | undefined;
 
-export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectAccess | undefined {
-  const properties: string[] = [];
+function objectAccessRoot(expr: ts.Expression, properties: string[]): string | undefined {
   let node: ts.Expression = expr;
-  // console.log('[object access]', ctx, node)
-
   while (node.kind === SyntaxKind.PropertyAccessExpression) {
     properties.unshift(identifierText((node as ts.PropertyAccessExpression).name));
     if (properties.length > MAX_ACCESS_DEPTH)
@@ -34,30 +31,31 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
     node = (node as ts.PropertyAccessExpression).expression;
   }
   if (node.kind !== SyntaxKind.Identifier || properties.length === 0) return undefined;
-  let root: any = identifierText(node as ts.Identifier);
-  let layout = objectLayoutForName(root, ctx);
-  root = readNameId(readIntern(root, ctx), ctx);
-  if (layout < 0 || root === undefined) return undefined;
+  return identifierText(node as ts.Identifier);
+}
 
-  const slots: number[] = [];
-  const parentLayouts: number[] = [];
-  for (let i = 0; i < properties.length; i++) {
-    const slot = objectPropertySlot(layout, properties[i], ctx);
-    if (slot < 0) return undefined;
-    parentLayouts.push(layout);
-    slots.push(slot);
-    if (i < properties.length - 1) {
-      const child = ctx.objectPropObjectIds[slot];
-      if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || child === undefined || child < 0) return undefined;
-      layout = child;
-    }
-  }
-  for (let i = 0; i < slots.length - 1; i++) {
-    loadElem(RAX, root, (slots[i] - ctx.objectPropStarts[parentLayouts[i]]) * 8, 8, false, ctx);
-    root = RAX;
-  }
-  const parentLayout = parentLayouts[parentLayouts.length - 1];
-  return { base: root, offset: (slots[slots.length - 1] - ctx.objectPropStarts[parentLayout]) * 8, slot: slots[slots.length - 1] };
+function objectAccessPath(
+  base: number, layout: number, properties: string[], index: number, ctx: CompilerContext,
+): ObjectAccess | undefined {
+  const slot = objectPropertySlot(layout, properties[index], ctx);
+  if (slot < 0) return undefined;
+  const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+  if (index === properties.length - 1) return { base, offset, slot };
+  if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return undefined;
+  loadElem(RAX, base, offset, 8, false, ctx);
+  layout = ctx.objectPropObjectIds[slot] ?? -1;
+  if (layout < 0) return undefined;
+  return objectAccessPath(RAX, layout, properties, index + 1, ctx);
+}
+
+export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectAccess | undefined {
+  const properties: string[] = [];
+  const root = objectAccessRoot(expr, properties);
+  if (root === undefined) return undefined;
+  const layout = objectLayoutForName(root, ctx);
+  const base = readNameId(readIntern(root, ctx), ctx);
+  if (layout < 0 || base === undefined) return undefined;
+  return objectAccessPath(base, layout, properties, 0, ctx);
 }
 
 export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.PropertyAssignment[] | undefined {
