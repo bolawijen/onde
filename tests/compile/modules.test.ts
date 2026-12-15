@@ -50,7 +50,7 @@ test("compiler rejects a seventh positional function argument", () => {
   expect(ctx.funcNames).toHaveLength(0);
 });
 
-test("native linker resolves a named function import from another source", () => {
+test("linker resolves a named function import from another source", () => {
   const ctx = link(
     'import { double } from "./math"; let result = double(21);',
     [{ specifier: "./math", source: "export function double(value) { return value * 2; }" }],
@@ -62,7 +62,7 @@ test("native linker resolves a named function import from another source", () =>
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
-test("native functions emit their return expression", () => {
+test("functions emit their return expression", () => {
   const ctx = link('import { answer } from "./answer"; let result = answer();', [
     { specifier: "./answer", source: "export function answer() { return 42; }" },
   ]);
@@ -73,7 +73,7 @@ test("native functions emit their return expression", () => {
   expect(Array.from(code)).toEqual(expect.arrayContaining([0xb8, 0x2a, 0, 0, 0]));
 });
 
-test("native linker resolves function calls across transitive modules in either order", () => {
+test("linker resolves function calls across transitive modules in either order", () => {
   const ctx = link(
     'import { quadruple } from "./outer"; let result = quadruple(3);',
     [
@@ -87,7 +87,7 @@ test("native linker resolves function calls across transitive modules in either 
   expect(ctx.callFuncs).toEqual([0, 1, 1]);
 });
 
-test("native linked dependency resolves a named plugin import", () => {
+test("linked dependency resolves a named plugin import", () => {
   const ctx = createContext();
   ctx.modules = [{
     specifier: "probe",
@@ -110,7 +110,7 @@ test("native linked dependency resolves a named plugin import", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
-test("native linked dependency accepts a plugin side-effect import", () => {
+test("linked dependency accepts a plugin side-effect import", () => {
   const ctx = createContext();
   ctx.modules = [{
     specifier: "probe",
@@ -133,13 +133,13 @@ test("native linked dependency accepts a plugin side-effect import", () => {
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(7);
 });
 
-test("native linker reports an unresolved local module import", () => {
+test("linker reports an unresolved local module import", () => {
   const ctx = link('import { double } from "./missing"; let result = double(2);', []);
 
   expect(ctx.warnings.some((warning) => warning.includes('cannot resolve linked module "./missing"'))).toBe(true);
 });
 
-test("native linker rejects a named import that the target does not export", () => {
+test("linker rejects a named import that the target does not export", () => {
   const ctx = link('import { double } from "./math"; let result = double(2);', [
     { specifier: "./math", source: "function double(value) { return value * 2; }" },
   ]);
@@ -148,7 +148,7 @@ test("native linker rejects a named import that the target does not export", () 
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker resolves aliased named function imports", () => {
+test("linker resolves aliased named function imports", () => {
   const ctx = link('import { double as twice } from "./math"; let result = twice(2);', [
     { specifier: "./math", source: "export function double(value) { return value * 2; }" },
   ]);
@@ -159,7 +159,7 @@ test("native linker resolves aliased named function imports", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
-test("native linker resolves a named import of an exported numeric constant", () => {
+test("linker resolves a named import of an exported numeric constant", () => {
   const ctx = link(
     'import { ELF_CODE_OFFSET } from "./elf"; let result = ELF_CODE_OFFSET;',
     [{ specifier: "./elf", source: "export const ELF_CODE_OFFSET = 0xb0;" }],
@@ -171,7 +171,7 @@ test("native linker resolves a named import of an exported numeric constant", ()
   );
 });
 
-test("native linker accepts exported constants with expression initializers", () => {
+test("linker accepts exported constants with expression initializers", () => {
   const ctx = link('import { VALUE } from "./values"; let result = VALUE;', [
     { specifier: "./values", source: "export const VALUE = 40 + 2;" },
   ]);
@@ -180,7 +180,7 @@ test("native linker accepts exported constants with expression initializers", ()
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native linker folds imported bitwise numeric constants without global registers", () => {
+test("linker folds imported bitwise numeric constants without global registers", () => {
   const ctx = link('import { MASK } from "./flags"; let result = MASK;', [
     { specifier: "./flags", source: "const READ = 1; const WRITE = 2; export const MASK = READ | WRITE;" },
   ]);
@@ -190,7 +190,7 @@ test("native linker folds imported bitwise numeric constants without global regi
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(3);
 });
 
-test("native linker skips unreferenced exported object constants", () => {
+test("linker skips unreferenced exported object constants", () => {
   const ctx = link('import { read } from "./ops"; let result = read();', [
     { specifier: "./ops", source: "export const CmpOp = { Lt: 0, Gt: 1 }; export function read() { return 1; }" },
   ]);
@@ -200,7 +200,7 @@ test("native linker skips unreferenced exported object constants", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native linker lets a linked function read private module constants", () => {
+test("linker lets a linked function read private module constants", () => {
   const ctx = link('import { readValue } from "./state"; let result = readValue();', [
     { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
   ]);
@@ -209,7 +209,7 @@ test("native linker lets a linked function read private module constants", () =>
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native linker rejects mutable module state that functions could not persist", () => {
+test("linker rejects mutable module state that functions could not persist", () => {
   const ctx = link('import { bump } from "./state"; let result = bump();', [
     { specifier: "./state", source: "let n = 1; export function bump() { n = n + 1; return n; }" },
   ]);
@@ -220,7 +220,7 @@ test("native linker rejects mutable module state that functions could not persis
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker rejects top-level state declared in two modules", () => {
+test("linker rejects top-level state declared in two modules", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./a", source: "const x = 1;" },
     { specifier: "./b", source: "const x = 2;" },
@@ -230,7 +230,7 @@ test("native linker rejects top-level state declared in two modules", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker shares identical private numeric constants across modules", () => {
+test("linker shares identical private numeric constants across modules", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./a", source: "const RAX = 0;" },
     { specifier: "./b", source: "const RAX = 0;" },
@@ -240,7 +240,7 @@ test("native linker shares identical private numeric constants across modules", 
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native linker still rejects duplicate non-numeric private constants", () => {
+test("linker still rejects duplicate non-numeric private constants", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./a", source: 'const mode = "fast";' },
     { specifier: "./b", source: 'const mode = "fast";' },
@@ -250,7 +250,7 @@ test("native linker still rejects duplicate non-numeric private constants", () =
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker does not merge duplicate exported constants", () => {
+test("linker does not merge duplicate exported constants", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./a", source: "export const VALUE = 1;" },
     { specifier: "./b", source: "export const VALUE = 1;" },
@@ -262,7 +262,7 @@ test("native linker does not merge duplicate exported constants", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker rejects top-level statements that are not declarations", () => {
+test("linker rejects top-level statements that are not declarations", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./side", source: "console.log(1);" },
   ]);
@@ -271,7 +271,7 @@ test("native linker rejects top-level statements that are not declarations", () 
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker erases the compiler AST column enum", () => {
+test("linker erases the compiler AST column enum", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
   );
@@ -283,7 +283,7 @@ test("native linker erases the compiler AST column enum", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native linker rejects unsupported runtime enums", () => {
+test("linker rejects unsupported runtime enums", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
   );
@@ -295,7 +295,7 @@ test("native linker rejects unsupported runtime enums", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker rejects duplicate module specifiers", () => {
+test("linker rejects duplicate module specifiers", () => {
   const source = "export function value() { return 1; }";
   const ctx = link("let result = value();", [
     { specifier: "./dep", source },
@@ -305,21 +305,21 @@ test("native linker rejects duplicate module specifiers", () => {
   expect(ctx.warnings).toEqual(['duplicate linked module specifier "./dep"']);
 });
 
-test("native linker erases explicit type-only named imports", () => {
+test("linker erases explicit type-only named imports", () => {
   const ctx = link('import type { CompilerContext } from "./context"; let result = 1;', []);
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.imports).toEqual([]);
 });
 
-test("native linker erases explicit type-only namespace imports", () => {
+test("linker erases explicit type-only namespace imports", () => {
   const ctx = link('import type * as ts from "typescript"; let result = 1;', []);
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.imports).toEqual([]);
 });
 
-test("native import binds an aliased plugin function to its local name", () => {
+test("import binds an aliased plugin function to its local name", () => {
   const ctx = createContext();
   ctx.modules = [{
     specifier: "probe",
@@ -335,7 +335,7 @@ test("native import binds an aliased plugin function to its local name", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
-test("native import lowers a plugin namespace and member call", () => {
+test("import lowers a plugin namespace and member call", () => {
   const ctx = createContext();
   ctx.modules = [{
     specifier: "probe",
@@ -389,7 +389,7 @@ test("if conditions combine imported constants with namespace factory object fie
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native linked dependency lowers a plugin namespace import", () => {
+test("linked dependency lowers a plugin namespace import", () => {
   const ctx = createContext();
   ctx.modules = [{
     specifier: "probe",
@@ -412,7 +412,7 @@ test("native linked dependency lowers a plugin namespace import", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
-test("native side-effect import accepts a registered plugin module without bindings", () => {
+test("side-effect import accepts a registered plugin module without bindings", () => {
   const ctx = createContext();
   ctx.modules = [{
     specifier: "probe",
@@ -429,7 +429,7 @@ test("native side-effect import accepts a registered plugin module without bindi
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native selfhost lowers the plugin registry side-effect import", () => {
+test("selfhost lowers the plugin registry side-effect import", () => {
   const ctx = createContext();
   ctx.deferPluginErrors = true;
 
@@ -440,7 +440,7 @@ test("native selfhost lowers the plugin registry side-effect import", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker resolves function calls through a local namespace import", () => {
+test("linker resolves function calls through a local namespace import", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math.double(21);',
     [{ specifier: "./math", source: "export function double(value) { return value * 2; }" }],
@@ -452,7 +452,7 @@ test("native linker resolves function calls through a local namespace import", (
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
 });
 
-test("native namespace calls retain exported function return metadata", () => {
+test("namespace calls retain exported function return metadata", () => {
   const objectResult = link(
     'import * as factory from "./factory"; let result = factory.make();',
     [{ specifier: "./factory", source: "export function make() { return { value: 42 }; }" }],
@@ -473,7 +473,7 @@ test("native namespace calls retain exported function return metadata", () => {
 });
 
 
-test("native linker rejects a namespace read of a non-exported member", () => {
+test("linker rejects a namespace read of a non-exported member", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math.SECRET;',
     [{ specifier: "./math", source: "export const VALUE = 42;" }],
@@ -485,7 +485,7 @@ test("native linker rejects a namespace read of a non-exported member", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker rejects a namespace call of a non-exported member", () => {
+test("linker rejects a namespace call of a non-exported member", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math.SECRET();',
     [{ specifier: "./math", source: "export function VALUE() { return 42; }" }],
@@ -497,7 +497,7 @@ test("native linker rejects a namespace call of a non-exported member", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("native linker resolves exported constants through a local namespace import", () => {
+test("linker resolves exported constants through a local namespace import", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math.VALUE;',
     [{ specifier: "./math", source: "export const VALUE = 42;" }],
@@ -507,7 +507,7 @@ test("native linker resolves exported constants through a local namespace import
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
-test("native linked dependency reads constants through its namespace import", () => {
+test("linked dependency reads constants through its namespace import", () => {
   const ctx = link(
     'import { read } from "./reader"; let result = read();',
     [
@@ -520,7 +520,7 @@ test("native linked dependency reads constants through its namespace import", ()
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
-test("native linked dependency resolves calls through its local namespace import", () => {
+test("linked dependency resolves calls through its local namespace import", () => {
   const ctx = link(
     'import { run } from "./runner"; let result = run();',
     [
@@ -535,7 +535,7 @@ test("native linked dependency resolves calls through its local namespace import
 });
 
 
-test("native linker preserves return layout and parameter metadata for aliased imports", () => {
+test("linker preserves return layout and parameter metadata for aliased imports", () => {
   const objectResult = link(
     'import { make as create } from "./factory"; let result = create();',
     [{ specifier: "./factory", source: "export function make() { return { value: 42 }; }" }],
@@ -556,7 +556,7 @@ test("native linker preserves return layout and parameter metadata for aliased i
 });
 
 
-test("native module graph reads dependency specifiers from import AST nodes", () => {
+test("module graph reads dependency specifiers from import AST nodes", () => {
   const ast = parse(`
     import { value } from "./named";
     import * as tools from "./namespace";
@@ -569,7 +569,7 @@ test("native module graph reads dependency specifiers from import AST nodes", ()
 });
 
 
-test("native module resolution scopes identical specifiers to their importer", () => {
+test("module resolution scopes identical specifiers to their importer", () => {
   const fromA = { specifier: "./shared", importerId: "/src/a.ts", sourceId: "/src/shared-a.ts", ast: parse("export function fromA() { return 1; }") };
   const fromB = { specifier: "./shared", importerId: "/src/b.ts", sourceId: "/src/shared-b.ts", ast: parse("export function fromB() { return 2; }") };
 
@@ -579,7 +579,7 @@ test("native module resolution scopes identical specifiers to their importer", (
 });
 
 
-test("native linker lowers identical relative imports against each owning source", () => {
+test("linker lowers identical relative imports against each owning source", () => {
   const ctx = generateModules(
     parse('import { run } from "./a"; import { fromA } from "./shared"; run(); fromA();'),
     [
@@ -682,7 +682,7 @@ test("module import edges allow one module to be shared by multiple importers", 
   expect(resolveLinkedSource("/src/b.ts", "./shared", modules, imports)).toBe(shared);
 });
 
-test("native linker consumes a recursive graph with a shared transitive module", async () => {
+test("linker consumes a recursive graph with a shared transitive module", async () => {
   const sources: Record<string, string> = {
     "/src/a.ts": 'import { value } from "./shared"; export function runA() { return value(); }',
     "/src/b.ts": 'import { value } from "./shared"; export function runB() { return value(); }',
