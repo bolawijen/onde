@@ -192,16 +192,14 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         scanLocals(body);
         scanReturns(body);
 
-        // The compact AST's sibling links can include nodes that are reparented
-        // during parsing. Count by the finalized source span instead of relying
-        // on a recursive child walk for frame capacity. This is deliberately a
-        // conservative upper bound: every syntax node inside the function body
-        // contributes one slot, so later lowering cannot outgrow the frame.
-        const bodyStart = table.starts[body];
-        const bodyEnd = bodyStart + nodeLength(table, body);
+        // Count descendants through the finalized owner column. The compact
+        // AST can reparent nodes while parsing, so a source-span or sibling walk
+        // is not a reliable frame-capacity prepass. Every descendant contributes
+        // one conservative slot; lowering therefore cannot allocate past frame.
         for (let node = 0; node < table.nodeCount; node++) {
-          const start = table.starts[node];
-          if (start >= bodyStart && start < bodyEnd) localSlotCount++;
+          let owner = table.owners[node];
+          while (owner !== -1 && owner !== body) owner = table.owners[owner];
+          if (owner === body) localSlotCount++;
         }
       }
       ctx.funcLocalCounts.push(localSlotCount);
