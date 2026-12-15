@@ -214,7 +214,19 @@ function writeSourceArg(
     return true;
   }
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
-  if (table.kinds[index] === SyntaxKind.Identifier) return writeIdentifierArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    if (writeIdentifierArg(list, argIndex, name, ctx)) return true;
+    const id = readIntern(name, ctx);
+    const location = readNameLocation(id, ctx);
+    if (!location || savedRegisters.length >= ARG_REG_COUNT) return false;
+    const register = nameVarRegister(savedRegisters.length);
+    pushReg(register, ctx);
+    savedRegisters.push(register);
+    loadNameLocation(register, location, ctx.functionFrame ?? undefined, ctx);
+    writeArg(list, argIndex, ARG_REGISTER, register, ctx);
+    return true;
+  }
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ConditionalExpression && savedRegisters.length < ARG_REG_COUNT) {
