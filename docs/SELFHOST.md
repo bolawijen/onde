@@ -11,8 +11,8 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The latest completed CI checkpoint inspected for this document is
-`feat/native-compiler` at `101f5a87af1ca1c81f99f1ccc0e1d853f89aef9e`
-(2026-12-15; Actions run `49507228313`). Unit, parser, compile, and codegen
+`feat/native-compiler` at `f20e6e102771ea1ffc537989a38f51710984461d`
+(2026-12-15; Actions run `49507512910`). Unit, parser, compile, and codegen
 tests pass, and the bootstrap executable is built. The self-host lowering gate
 fails at **2,999 unsupported constructs**, before stage 2 can be verified.
 The documentation commits that follow this code checkpoint do not change the
@@ -58,8 +58,8 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `101f5a87af1ca1c81f99f1ccc0e1d853f89aef9e` (Actions run
-`49507228313`):
+For commit `f20e6e102771ea1ffc537989a38f51710984461d` (Actions run
+`49507512910`; latest completed code CI checkpoint):
 
 - Unit tests: **passed** (3 tests).
 - Parser tests: **passed** (92 tests across 16 files).
