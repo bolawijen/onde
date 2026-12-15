@@ -5,6 +5,11 @@ import type { AstTable } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
+function readInt32(bytes: ReturnType<typeof createContext>["instructs"], offset: number): number {
+  const value = bytes.getUint32(offset);
+  return value > 0x7fffffff ? value - 0x100000000 : value;
+}
+
 function conditional(source: string): { ast: AstTable; index: number } {
   const ast = parse(source);
   const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.ConditionalExpression);
@@ -116,10 +121,10 @@ test("nested conditional expressions patch inner jumps within the outer branches
     const first = ctx.instructs.getUint8(offset);
     const second = ctx.instructs.getUint8(offset + 1);
     if (first === 0x0f && second === 0x84) {
-      jumps.push({ offset, target: offset + 6 + ctx.instructs.getInt32(offset + 2), opcode: 0x84 });
+      jumps.push({ offset, target: offset + 6 + readInt32(ctx.instructs, offset + 2), opcode: 0x84 });
       offset += 5;
     } else if (first === 0xe9) {
-      jumps.push({ offset, target: offset + 5 + ctx.instructs.getInt32(offset + 1), opcode: 0xe9 });
+      jumps.push({ offset, target: offset + 5 + readInt32(ctx.instructs, offset + 1), opcode: 0xe9 });
       offset += 4;
     }
   }
@@ -195,7 +200,7 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
     });
 
     expect(lowered).toBe(true);
-    const internalTarget = 6 + ctx.instructs.getInt32(2);
+    const internalTarget = 6 + readInt32(ctx.instructs, 2);
     expect(internalTarget).toBe(7);
     expect(ctx.instructs.getUint8(6)).toBe(0x90);
 
