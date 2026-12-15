@@ -43,7 +43,7 @@ export function bufferLoad(dest: number, name: string, indexExpr: ts.Expression,
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx));
+  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined || dest === base) return false;
   const idx = dest === R10 ? R11 : R10;
   movReg(idx, ireg, ctx);
