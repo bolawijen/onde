@@ -93,8 +93,9 @@ export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Opera
     return { imm: Number((expr as ts.NumericLiteral).text) };
   if (expr.kind === SyntaxKind.Identifier) {
     const location = readNameLocation(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
-    if (location?.kind === "global") {
-      loadNameLocation(R_R10, location, undefined, ctx);
+    if (location?.kind === "global" && location.register !== undefined) return { reg: location.register };
+    if (location) {
+      loadNameLocation(R_R10, location, ctx.functionFrame ?? undefined, ctx);
       return { reg: R_R10 };
     }
     const reg = readNameId(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
@@ -188,8 +189,9 @@ function resolveNumericTableOperand(table: AstTable, operand: number, scratch: n
 
 function resolveIdentifierTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
   const location = readNameLocation(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
-  if (location?.kind === "global") {
-    loadNameLocation(scratch, location, undefined, ctx);
+  if (location?.kind === "global" && location.register !== undefined) return { reg: location.register };
+  if (location) {
+    loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
     return { reg: scratch };
   }
   const reg = readNameId(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
