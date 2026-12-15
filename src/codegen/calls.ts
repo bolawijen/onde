@@ -541,7 +541,10 @@ export function containsDivMod(node: ts.Node): boolean {
     const op = binOpOf((node).operatorToken.kind);
     if (op === BinOp.Div || op === BinOp.Mod) return true;
   }
-  return visitNodeChildren(node, containsDivMod);
+  const children = node.getChildren();
+  for (let i = 0; i < children.length; i++)
+    if (containsDivMod(children[i])) return true;
+  return false;
 }
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
