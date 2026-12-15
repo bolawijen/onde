@@ -239,11 +239,8 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
     return false;
   }
 
-  const args = buildNativeCallArguments(table, callee, ctx);
-  if (args === -1) return false;
-
   try {
-    const result = member(args, ctx);
+    const result = member(buildNativeCallArguments(table, callee, ctx), ctx);
     if (typeof result === "number" && result !== dest) movReg(dest, result, ctx);
     return typeof result === "number" || statement;
   } catch (error) {
