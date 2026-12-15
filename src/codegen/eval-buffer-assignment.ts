@@ -33,17 +33,23 @@ function assignBufferValue(
     return true;
   }
 
+  // The target can be a scratch register holding a local buffer pointer.
+  // Preserve it across both expression evaluations before emitting the indexed store.
+  pushReg(target.register, ctx);
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
     movImm(R_RAX, Number(astText(table, right)), ctx);
   } else if (!evaluate(R_RAX, table, ctx, right)) {
+    popReg(target.register, ctx);
     return false;
   }
   pushReg(R_RAX, ctx);
   if (!evaluate(R_R10, table, ctx, arg)) {
     popReg(R_RAX, ctx);
+    popReg(target.register, ctx);
     return false;
   }
   popReg(R_RAX, ctx);
+  popReg(target.register, ctx);
   storeElemIndexed(target.register, R_R10, R_RAX, target.size, ctx);
   return true;
 }
