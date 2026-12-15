@@ -333,6 +333,20 @@ function writeExprArrayList(elements: any, ctx: CompilerContext, expr: Exprter):
   return childList;
 }
 
+function writeAwaitedProcessExitArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
+  const access = arg.expression;
+  if (access.kind === SyntaxKind.PropertyAccessExpression &&
+      access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "exited" &&
+      access.expression.kind === SyntaxKind.Identifier) {
+    const reg = readNameArg(identifierText(access.expression), ctx);
+    if (reg !== undefined) {
+      writeArg(list, index, ARG_REGISTER, reg, ctx);
+      return;
+    }
+  }
+  warnUnsupported(arg, "awaited process exit must refer to a spawned process", ctx);
+}
+
 function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
   const kind = arg.kind;
   if (kind === SyntaxKind.StringLiteral) {
@@ -356,18 +370,7 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
     return;
   }
   if (kind === SyntaxKind.AwaitExpression) {
-    const awaited = (arg).expression;
-    if (awaited.kind === SyntaxKind.PropertyAccessExpression) {
-      const access = awaited;
-      if (access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "exited" && access.expression.kind === SyntaxKind.Identifier) {
-        const reg = readNameArg(identifierText(access.expression), ctx);
-        if (reg !== undefined) {
-          writeArg(list, index, ARG_REGISTER, reg, ctx);
-          return;
-        }
-      }
-    }
-    warnUnsupported(arg, "awaited process exit must refer to a spawned process", ctx);
+    writeAwaitedProcessExitArg(list, index, arg, ctx);
     return;
   }
   if (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.TemplateExpression) {
