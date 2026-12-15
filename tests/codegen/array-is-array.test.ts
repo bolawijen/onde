@@ -618,3 +618,15 @@ test("argument-list writer rejects misaligned payload storage before mutation", 
   expect(ctx.argKinds.length).toBe(0);
   expect(ctx.argVals.length).toBe(3);
 });
+
+
+test("Array.isArray rejects globally misaligned argument payload storage", () => {
+  for (const extraBytes of [1, 4]) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    ctx.argVals.push(...Array.from({ length: extraBytes }, () => 0));
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});

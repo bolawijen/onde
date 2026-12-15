@@ -127,6 +127,7 @@ export function readArgCount(list: number, ctx: CompilerContext): number | undef
       !Number.isSafeInteger(ctx.argVals.length) || ctx.argVals.length < 0 ||
       !(ctx.argKinds instanceof Bytes) || !(ctx.argVals instanceof Bytes) ||
       !(ctx.argKinds.buffer instanceof Uint8Array) || !(ctx.argVals.buffer instanceof Uint8Array) ||
+      ctx.argVals.length !== ctx.argKinds.length * 4 ||
       start + count > ctx.argKinds.length || (start + count) * 4 > ctx.argVals.length ||
       ctx.argKinds.buffer.length < ctx.argKinds.length || ctx.argVals.buffer.length < ctx.argVals.length)
     return undefined;
