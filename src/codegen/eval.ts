@@ -3,7 +3,7 @@ import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { namespaceConstant, namespaceFunction } from "./context";
 import type { CompilerContext } from "./context";
-import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeIntern, writeNameLocation } from "../name";
 import { writeU32 } from "./args";
 import {
   cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
@@ -41,6 +41,18 @@ import { operatorText } from "../parser/ast";
 export const R_RAX = 0;
 const R_R10 = 10;
 const R_R11 = 11;
+
+function variableDestination(nameId: number, ctx: CompilerContext): number | undefined {
+  if (ctx.localNames) return writeNameId(nameId, ctx);
+  const location = writeNameLocation(nameId, ctx);
+  return location?.kind === "global" ? location.register ?? R_R10 : undefined;
+}
+
+function commitVariableDestination(nameId: number, source: number, ctx: CompilerContext): void {
+  if (ctx.localNames) return;
+  const location = readNameLocation(nameId, ctx);
+  if (location?.kind === "global") storeNameLocation(location, source, undefined, ctx);
+}
 
 function literalNullishness(expr: ts.Expression): boolean | undefined {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
@@ -1051,7 +1063,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.ObjectLiteralExpression) {
-      const reg = writeNameId(nameId, ctx);
+      const reg = variableDestination(nameId, ctx);
       if (reg === undefined) return;
       const layout = materializeObjectLiteral(reg, list, nameNode, ctx, (valueDest, ast, valueIndex, context) =>
         evalExpression(valueDest, ast, context, valueIndex));
@@ -1059,6 +1071,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
         ctx.warnings.push(`native object literal at byte ${list.starts[nameNode]} is not lowered`);
         return;
       }
+      commitVariableDestination(nameId, reg, ctx);
       ctx.objectLayouts[nameId] = layout;
       return;
     }
@@ -1099,11 +1112,12 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
           return;
       }
     }
-    const reg = writeNameId(nameId, ctx);
+    const reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     expr(reg, list, ctx, nameNode);
+    commitVariableDestination(nameId, reg, ctx);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
       const layout = objectReturnLayout(list, nameNode, ctx);
       if (layout >= 0) ctx.objectLayouts[nameId] = layout;
@@ -1164,7 +1178,7 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
     }
 
     const nameId = writeIntern(name, ctx);
-    const reg = writeNameId(nameId, ctx);
+    const reg = variableDestination(nameId, ctx);
     if (reg === undefined) continue;
     if (isFloatExpression(decl.initializer, ctx)) ctx.floatVars[nameId] = 1;
 
@@ -1188,6 +1202,7 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
     } else {
       expr(reg, decl.initializer, ctx);
     }
+    commitVariableDestination(nameId, reg, ctx);
   }
 }
 
