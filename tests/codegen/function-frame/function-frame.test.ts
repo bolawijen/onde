@@ -143,6 +143,25 @@ test("name locations preserve local slots separately from global registers", () 
   expect(ctx.localNames).toHaveLength(7);
 });
 
+test("global data slots grow beyond the legacy register set", () => {
+  const ctx = createContext();
+  const locations = [];
+  for (let i = 0; i < 100; i++) {
+    const id = writeIntern(`global_${i}`, ctx);
+    locations.push(writeNameLocation(id, ctx));
+  }
+
+  expect(locations).toHaveLength(100);
+  expect(locations[0]).toEqual({ kind: "global", offset: 0, register: 12 });
+  expect(locations[5]?.kind === "global" ? locations[5].offset : -1).toBe(40);
+  expect(locations[6]?.kind === "global" ? locations[6].offset : -1).toBe(48);
+  expect(locations[6]?.kind === "global" ? locations[6].register : -1).toBeUndefined();
+  expect(ctx.globalNameIds).toHaveLength(100);
+  expect(ctx.globalOffsets).toHaveLength(100);
+  expect(ctx.internPool.length).toBe(800);
+  expect(ctx.vars).toHaveLength(6);
+});
+
 test("canonical name locations load and store through their actual storage", () => {
   const frame = createFunctionFrameLayout(2, 0);
   const localLoad = createContext();
