@@ -904,7 +904,12 @@ function assignTableBufferElementValue(
 
 function assignTableBufferSlot(table: AstTable, arg: number, right: number, buf: number, ctx: CompilerContext): boolean {
   const size = bufferSize(buf, ctx);
-  const reg = readNameId(buf, ctx);
+  return assignTableBufferRegister(table, arg, right, readNameId(buf, ctx), size, ctx);
+}
+
+function assignTableBufferRegister(
+  table: AstTable, arg: number, right: number, reg: number | undefined, size: number, ctx: CompilerContext,
+): boolean {
   return reg !== undefined && assignTableBufferElementValue(table, arg, right, reg, size, ctx);
 }
 
