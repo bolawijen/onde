@@ -87,9 +87,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.ParenthesizedExpression:
     case SyntaxKind.AsExpression:
+    case SyntaxKind.NonNullExpression:
+    case SyntaxKind.SatisfiesExpression:
       return table
         ? table.firstChildren[index] >= 0 && exprImpl(dest, table, ctx, table.firstChildren[index])
-        : evalExpression(dest, (expr as ts.ParenthesizedExpression | ts.AsExpression).expression, ctx);
+        : evalExpression(dest, (expr as ts.ParenthesizedExpression | ts.AsExpression | ts.NonNullExpression | ts.SatisfiesExpression).expression, ctx);
 
     case SyntaxKind.PrefixUnaryExpression:
     case SyntaxKind.PostfixUnaryExpression:
