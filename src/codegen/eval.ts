@@ -1257,6 +1257,9 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
+    const numericValue = nativeConstantNumber(list, nameNode, ctx);
+    ctx.floatVars[nameId] = numericValue !== undefined && Number.isFinite(numericValue) &&
+      !Number.isInteger(numericValue) ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
