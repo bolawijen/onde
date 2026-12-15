@@ -505,12 +505,10 @@ export function bunArgIndex(expr: ts.Expression): number | undefined {
 export function bunArg(dest: number, index: number, ctx: CompilerContext): void {
   // At process entry rsp points to argc, followed by argv[0]. In a function,
   // include both the call return address and the six saved variable registers.
-  const frameSize = ctx.localNames ? 56 : 0;
-  const argc = dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11;
-  load(argc, 4, frameSize, ctx);
-  cmp({ reg: argc }, { imm: index }, ctx);
+  load(dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11, 4, ctx.localNames ? 56 : 0, ctx);
+  cmp({ reg: dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11 }, { imm: index }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
-  load(dest, 4, frameSize + index * 8, ctx);
+  load(dest, 4, (ctx.localNames ? 56 : 0) + index * 8, ctx);
   const done = jmp(ctx);
   patchJump(missing, ctx.instructs.length, ctx);
   movImm(dest, 0, ctx);
