@@ -83,8 +83,7 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
       const binary = expression as ts.BinaryExpression;
       const operator = binary.operatorToken.kind;
       return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
-        operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken ||
-        operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
+        operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
         operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
         canLowerElementIndex(binary.left, ctx) && canLowerElementIndex(binary.right, ctx);
     }

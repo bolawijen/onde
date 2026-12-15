@@ -206,28 +206,28 @@ test("ElementAccessExpression assignment: lowers computed indexes before the val
 });
 
 
-test("ElementAccessExpression: lowers integer division and remainder indexes", () => {
+test("ElementAccessExpression: rejects fractional division indexes before emitting instructions", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[index / 2 + index % 3];", ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile("index.ts", "values[index / 2];", ts.ScriptTarget.Latest, true);
   const statement = source.statements[0] as ts.ExpressionStatement;
   const before = ctx.instructs.length;
 
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(findBytes(ctx.instructs, [0x48, 0x99])).toBeGreaterThanOrEqual(0);
-  expect(Math.max(findBytes(ctx.instructs, [0x48, 0xf7]), findBytes(ctx.instructs, [0x49, 0xf7]))).toBeGreaterThanOrEqual(0);
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
   expect(ctx.warnings).toEqual([]);
 });
 
-test("ElementAccessExpression assignment: accepts division and remainder indexes", () => {
+test("ElementAccessExpression assignment: rejects fractional division indexes before emitting instructions", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[index / 2 + index % 3] = 9;", ts.ScriptTarget.Latest, true);
+  const source = ts.createSourceFile("index.ts", "values[index / 2] = 9;", ts.ScriptTarget.Latest, true);
   const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
   expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
-    (dest, expression, context) => expr(dest, expression, context))).toBe(true);
+    (dest, expression, context) => expr(dest, expression, context))).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
   expect(ctx.warnings).toEqual([]);
 });
-
 
 test("ElementAccessExpression: lowers bitwise computed TypeScript AST indexes", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
