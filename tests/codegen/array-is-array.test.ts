@@ -107,3 +107,14 @@ test("buffer registration and table reset clear stale array identity", () => {
   expect(ctx.arrayVars[id]).toBeUndefined();
   expect(readIntern("values", ctx)).toBe(id);
 });
+
+test("Array.isArray classifies only the first argument", () => {
+  const ctx = createContext();
+  const args = writeArgList(2, ctx);
+  writeArg(args, 0, ARG_NUMBER, 7, ctx);
+  writeArg(args, 1, ARG_REGISTER, 3, ctx);
+
+  isArray(args, ctx);
+  expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
+    .toEqual([0xb8, 0, 0, 0, 0]);
+});
