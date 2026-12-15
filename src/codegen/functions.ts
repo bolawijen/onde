@@ -4,7 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { NAME_VAR_COUNT, nameVarRegister, readIntern, readUtf8, writeIntern } from "../name";
+import { NAME_VAR_COUNT, nameVarRegister, readIntern, readLocalNameSlot, readUtf8, writeIntern, pushLocalNameScope } from "../name";
 import { writeNameId } from "../name";
 import { jmp, movReg, popReg, pushReg, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
@@ -37,8 +37,8 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
   const id = readIntern(val, ctx);
   if (id === -1) return undefined;
   if (ctx.localNames) {
-    const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return nameVarRegister(i);
+    const slot = readLocalNameSlot(id, ctx);
+    if (slot !== undefined && slot < NAME_VAR_COUNT) return nameVarRegister(slot);
   }
   const i = ctx.identifiers.indexOf(id);
   return i !== -1 ? nameVarRegister(i) : undefined;
@@ -299,6 +299,7 @@ function finishFunction(ctx: CompilerContext): void {
   const returns = ctx.returnJumps;
   ctx.returnJumps = null;
   ctx.localNames = null;
+  ctx.localNameScopes = [];
   if (returns) {
     for (const operand of returns) patchJump(operand, epilogue, ctx);
   }
@@ -321,6 +322,8 @@ function compileFunction(
   ctx.funcOffsets[fi] = ctx.instructs.length;
   pushFunctionRegisters(ctx);
   ctx.localNames = [];
+  ctx.localNameScopes = [];
+  pushLocalNameScope(ctx);
   ctx.activeFunction = fi;
   bindFunctionParameters(fi, ctx);
   ctx.returnJumps = [];
