@@ -1116,7 +1116,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     if (reg === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
-    expr(reg, list, ctx, nameNode);
+    if (!expr(reg, list, ctx, nameNode)) continue;
     commitVariableDestination(nameId, reg, ctx);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
       const layout = objectReturnLayout(list, nameNode, ctx);
@@ -1198,10 +1198,9 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
 
     if (decl.initializer.kind === SyntaxKind.CallExpression) {
       const result = lowerCall(decl.initializer as ts.CallExpression, ctx, expr);
-      if (result !== undefined && result !== reg) movReg(reg, result, ctx);
-    } else {
-      expr(reg, decl.initializer, ctx);
-    }
+      if (result === undefined) continue;
+      if (result !== reg) movReg(reg, result, ctx);
+    } else if (!expr(reg, decl.initializer, ctx)) continue;
     commitVariableDestination(nameId, reg, ctx);
   }
 }
