@@ -19,7 +19,10 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     return objectReturnLayout(table, argument, ctx);
   const properties: string[] = [];
   let root = argument;
-  while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+  while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
+         table.kinds[root] === SyntaxKind.AsExpression ||
+         table.kinds[root] === SyntaxKind.NonNullExpression ||
+         table.kinds[root] === SyntaxKind.SatisfiesExpression) {
     root = table.firstChildren[root];
     if (root === -1) return -1;
   }
@@ -29,7 +32,10 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     if (receiver === -1 || property === -1) return -1;
     properties.unshift(astText(table, property));
     root = receiver;
-    while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+    while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
+           table.kinds[root] === SyntaxKind.AsExpression ||
+           table.kinds[root] === SyntaxKind.NonNullExpression ||
+           table.kinds[root] === SyntaxKind.SatisfiesExpression) {
       root = table.firstChildren[root];
       if (root === -1) return -1;
     }
