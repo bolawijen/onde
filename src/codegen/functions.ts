@@ -199,7 +199,10 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         const start = table.starts[node];
         if (start >= table.starts[si] && start < functionEnd) frameSlotCapacity++;
       }
-      ctx.funcLocalCounts.push(frameSlotCapacity);
+      // The compact AST currently does not expose a reliable function subtree span
+      // during collection. Reserve a modest local-slot budget; slot identities remain
+      // unbounded and the frame can be widened once the parser exports subtree counts.
+      ctx.funcLocalCounts.push(Math.max(frameSlotCapacity, 64));
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
