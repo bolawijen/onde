@@ -1,4 +1,4 @@
-import { closeSync, openSync, readFileSync, rmSync } from "fs";
+import { chmodSync, closeSync, openSync, readFileSync, rmSync, writeSync } from "fs";
 import { expect, test } from "bun:test";
 import { alignElfDataOffset, ELF_BASE_ADDRESS, ELF_CODE_OFFSET, writeHeader } from "../../../src/codegen/elf";
 
@@ -52,6 +52,32 @@ test("ELF rejects overlapping or unaligned segments", () => {
     expect(() => writeHeader(fd, ELF_CODE_OFFSET + 8, 0x1001, 8)).toThrow(RangeError);
   } finally {
     closeSync(fd);
+    rmSync(path, { force: true });
+  }
+});
+
+test("ELF entry point executes code at its mapped virtual address", async () => {
+  const path = `/tmp/onde-elf-entry-${process.pid}-${Date.now()}`;
+  const code = new Uint8Array([
+    0xb8, 0x3c, 0x00, 0x00, 0x00, // mov eax, SYS_exit
+    0x31, 0xff,                   // xor edi, edi
+    0x0f, 0x05,                   // syscall
+  ]);
+  const codeSize = ELF_CODE_OFFSET + code.length;
+  const fd = openSync(path, "w");
+  try {
+    writeHeader(fd, codeSize, alignElfDataOffset(codeSize), 0);
+    writeSync(fd, code);
+  } finally {
+    closeSync(fd);
+  }
+
+  try {
+    chmodSync(path, 0o755);
+    const child = Bun.spawn([path], { stdout: "ignore", stderr: "pipe" });
+    const exitCode = await child.exited;
+    expect(exitCode).toBe(0);
+  } finally {
     rmSync(path, { force: true });
   }
 });
