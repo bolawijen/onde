@@ -2,15 +2,15 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { readIntern } from "../name";
+import { readIntern, readNameLocation, readNumericConstant } from "../name";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
-import { loadElem, loadElemIndexed, movReg } from "./control-flow";
+import { addReg, imulReg, loadElem, loadElemIndexed, movImm, movReg, neg, popReg, pushReg, subReg } from "./control-flow";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, bufferSize, bufferSigned, evalString } from "./tables";
-import { bufferLoad } from "./array";
 import { stringChar } from "./string";
 import { nameValueRegister } from "./eval-storage";
+import { loadNameLocation } from "./local-storage";
 import { argvIndex } from "./eval-strings";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -52,6 +52,78 @@ export function tableElementAccess(
   return true;
 }
 
+const INDEX_SCRATCH = [10, 11, 8] as const;
+
+function indexScratch(dest: number): number {
+  for (const reg of INDEX_SCRATCH) if (reg !== dest) return reg;
+  return 10;
+}
+
+function canLowerIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
+  if (!expression) return false;
+  switch (expression.kind) {
+    case SyntaxKind.NumericLiteral:
+      return Number.isSafeInteger(Number((expression as ts.NumericLiteral).text));
+    case SyntaxKind.Identifier: {
+      const id = readIntern(identifierText(expression as ts.Identifier), ctx);
+      const constant = readNumericConstant(id, ctx);
+      if (constant !== undefined) return Number.isSafeInteger(constant);
+      return id >= 0 && !ctx.floatVars[id] && readNameLocation(id, ctx) !== undefined;
+    }
+    case SyntaxKind.ParenthesizedExpression:
+      return canLowerIndex((expression as ts.ParenthesizedExpression).expression, ctx);
+    case SyntaxKind.PrefixUnaryExpression: {
+      const unary = expression as ts.PrefixUnaryExpression;
+      return (unary.operator === SyntaxKind.PlusToken || unary.operator === SyntaxKind.MinusToken) &&
+        canLowerIndex(unary.operand, ctx);
+    }
+    case SyntaxKind.BinaryExpression: {
+      const binary = expression as ts.BinaryExpression;
+      const operator = binary.operatorToken.kind;
+      return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+        operator === SyntaxKind.AsteriskToken) &&
+        canLowerIndex(binary.left, ctx) && canLowerIndex(binary.right, ctx);
+    }
+    default:
+      return false;
+  }
+}
+
+function lowerIndex(dest: number, expression: ts.Expression, ctx: CompilerContext): void {
+  switch (expression.kind) {
+    case SyntaxKind.NumericLiteral:
+      movImm(dest, Number((expression as ts.NumericLiteral).text), ctx);
+      return;
+    case SyntaxKind.Identifier: {
+      const id = readIntern(identifierText(expression as ts.Identifier), ctx);
+      const constant = readNumericConstant(id, ctx);
+      if (constant !== undefined) movImm(dest, constant, ctx);
+      else loadNameLocation(dest, readNameLocation(id, ctx)!, ctx.functionFrame ?? undefined, ctx);
+      return;
+    }
+    case SyntaxKind.ParenthesizedExpression:
+      lowerIndex(dest, (expression as ts.ParenthesizedExpression).expression, ctx);
+      return;
+    case SyntaxKind.PrefixUnaryExpression: {
+      const unary = expression as ts.PrefixUnaryExpression;
+      lowerIndex(dest, unary.operand, ctx);
+      if (unary.operator === SyntaxKind.MinusToken) neg(dest, ctx);
+      return;
+    }
+    case SyntaxKind.BinaryExpression: {
+      const binary = expression as ts.BinaryExpression;
+      const scratch = indexScratch(dest);
+      pushReg(dest, ctx);
+      lowerIndex(scratch, binary.right, ctx);
+      popReg(dest, ctx);
+      if (binary.operatorToken.kind === SyntaxKind.PlusToken) addReg(dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.MinusToken) subReg(dest, scratch, ctx);
+      else imulReg(dest, scratch, ctx);
+      return;
+    }
+  }
+}
+
 export function expressionElementAccess(dest: number, expression: ts.ElementAccessExpression, ctx: CompilerContext): boolean {
   const argumentIndex = bunArgIndex(expression);
   if (argumentIndex !== undefined) {
@@ -62,7 +134,17 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
   if (expression.expression.kind === SyntaxKind.Identifier) {
     const name = identifierText(expression.expression as ts.Identifier);
     const buffer = getBuffer(name, ctx);
-    if (buffer !== -1) return bufferLoad(dest, name, expression.argumentExpression, buffer, ctx);
+    if (buffer !== -1 && canLowerIndex(expression.argumentExpression, ctx)) {
+      const base = nameValueRegister(buffer, 8, ctx);
+      if (base === undefined) return false;
+      const indexReg = [10, 11, 8].find((reg) => reg !== dest && reg !== base);
+      if (indexReg === undefined) return false;
+      pushReg(base, ctx);
+      lowerIndex(indexReg, expression.argumentExpression!, ctx);
+      popReg(base, ctx);
+      loadElemIndexed(dest, base, indexReg, bufferSize(buffer, ctx), bufferSigned(buffer, ctx), ctx);
+      return true;
+    }
   }
 
   const value = evalString(expression.expression, ctx);

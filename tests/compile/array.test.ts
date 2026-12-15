@@ -1,4 +1,5 @@
 import { test, expect } from "bun:test";
+import * as ts from "typescript";
 import { compile, parse } from "../harness";
 import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -6,6 +7,7 @@ import { bufferStore } from "../../src/codegen/array";
 import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
 import { sourceCall } from "../../src/codegen/calls";
 import { expr } from "../../src/codegen/eval";
+import { expressionElementAccess } from "../../src/codegen/eval-element-access";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {
@@ -153,4 +155,27 @@ test("source AST Math.max: lowers arithmetic argument expressions", () => {
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(findBytes(ctx.instructs, [0xf2, 0x48, 0x0f, 0x2a, 0xc0])).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings).toEqual([]);
+});
+
+
+test("ElementAccessExpression: lowers computed TypeScript array indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
+  const source = ts.createSourceFile("index.ts", "values[(index + 1) * 2];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("ElementAccessExpression: rejects unsupported index before emitting instructions", () => {
+  const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
+  const source = ts.createSourceFile("index.ts", "values[index / 2];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
 });
