@@ -50,31 +50,35 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
   return true;
 }
 
-export function bufferStore(name: string, indexExpr: ts.Expression, valueExpr: ts.Expression, buf: number, ctx: CompilerContext, expr: expr): boolean {
-  const base = readNameId(readIntern(name, ctx), ctx);
-  if (base === undefined) return false;
-  const size = bufferSize(buf, ctx);
-  const index = numericLiteral(indexExpr);
-  const value = numericLiteral(valueExpr);
-  if (index !== undefined && value !== undefined) {
-    storeElemImm(base, index * size, value, size, ctx);
+function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: expr): number | undefined {
+  if (valueExpr.kind === SyntaxKind.Identifier) {
+    const reg = readNameId(readIntern(identifierText(valueExpr as ts.Identifier), ctx), ctx);
+    if (reg !== undefined) return reg;
+  }
+  return expr(RAX, valueExpr, ctx) ? RAX : undefined;
+}
+
+export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: number, ctx: CompilerContext, expr: expr): boolean {
+  name = readNameId(readIntern(name, ctx), ctx);
+  if (name === undefined) return false;
+  buf = bufferSize(buf, ctx);
+  if (numericLiteral(indexExpr) !== undefined && numericLiteral(valueExpr) !== undefined) {
+    indexExpr = numericLiteral(indexExpr);
+    valueExpr = numericLiteral(valueExpr);
+    storeElemImm(name, indexExpr * buf, valueExpr, buf, ctx);
     return true;
   }
-  let vreg: number | undefined;
-  if (valueExpr.kind === SyntaxKind.Identifier) vreg = readNameId(readIntern(identifierText(valueExpr as ts.Identifier), ctx), ctx);
-  if (vreg === undefined) {
-    if (!expr(RAX, valueExpr, ctx)) return false;
-    vreg = RAX;
-  }
-  if (index !== undefined) {
-    storeElem(base, index * size, vreg, size, ctx);
+  valueExpr = bufferStoreValueRegister(valueExpr, ctx, expr);
+  if (valueExpr === undefined) return false;
+  if (numericLiteral(indexExpr) !== undefined) {
+    indexExpr = numericLiteral(indexExpr);
+    storeElem(name, indexExpr * buf, valueExpr, buf, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (ireg === undefined) return false;
-  const idx = vreg === R10 ? R11 : R10;
-  movReg(idx, ireg, ctx);
-  storeElemIndexed(base, idx, vreg, size, ctx);
+  indexExpr = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
+  if (indexExpr === undefined) return false;
+  movReg(valueExpr === R10 ? R11 : R10, indexExpr, ctx);
+  storeElemIndexed(name, valueExpr === R10 ? R11 : R10, valueExpr, buf, ctx);
   return true;
 }
