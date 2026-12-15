@@ -54,6 +54,7 @@ import { binOpFromOperator } from "./eval-operators";
 import { lowerUnaryExpression } from "./eval-unary";
 import { lowerConditionalExpression } from "./eval-conditional";
 import { lowerTypeofExpression } from "./eval-typeof";
+import { lowerStringLiteral } from "./eval-literals";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -74,16 +75,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
   switch (kind) {
     case SyntaxKind.TypeOfExpression:
       return lowerTypeofExpression(dest, expr, ctx, index);
-    case SyntaxKind.StringLiteral: {
-      const text = table ? astText(table, index).slice(1, -1) : (expr as ts.StringLiteral).text;
-      stringAddr(dest, text.replace(/\\([\\'"nrt0])/g, (_, char: string) => ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char), ctx);
-      return true;
-    }
-    case SyntaxKind.NoSubstitutionTemplateLiteral: {
-      const text = table ? astText(table, index).slice(1, -1) : (expr as ts.NoSubstitutionTemplateLiteral).text;
-      stringAddr(dest, text, ctx);
-      return true;
-    }
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+      return lowerStringLiteral(dest, expr, ctx, index);
     case SyntaxKind.NumericLiteral:
       {
         const value = Number(table ? astText(table, index) : (expr as ts.NumericLiteral).text);
