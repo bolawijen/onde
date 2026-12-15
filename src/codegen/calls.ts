@@ -951,10 +951,12 @@ function callArgument(reg: number, expression: ts.Expression, ctx: CompilerConte
   if (kind === SyntaxKind.ParenthesizedExpression)
     return callArgument(reg, (expression).expression, ctx, expr);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    if ((expression as ts.PrefixUnaryExpression).operator !== SyntaxKind.MinusToken ||
-        (expression as ts.PrefixUnaryExpression).operand.kind !== SyntaxKind.NumericLiteral)
+    const unary = expression as ts.PrefixUnaryExpression;
+    if ((unary.operator !== SyntaxKind.PlusToken && unary.operator !== SyntaxKind.MinusToken) ||
+        unary.operand.kind !== SyntaxKind.NumericLiteral)
       return false;
-    movImm(reg, -Number(((expression as ts.PrefixUnaryExpression).operand as ts.NumericLiteral).text.replaceAll("_", "")), ctx);
+    const value = Number((unary.operand as ts.NumericLiteral).text.replaceAll("_", ""));
+    movImm(reg, unary.operator === SyntaxKind.MinusToken ? -value : value, ctx);
     return true;
   }
   return expr(reg, expression, ctx);
