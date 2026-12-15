@@ -91,6 +91,7 @@ import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { binOpFromOperator } from "./eval-operators";
 import { constantNumber } from "./eval-constants";
+import { isIntegerExpression } from "./eval-integers";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -201,59 +202,6 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
   ctx.integerVars[nameId] = isInteger ? 1 : 0;
 }
 
-function nativeIntegerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-") &&
-    nativeIntegerExpression(table, table.firstChildren[index], ctx);
-}
-
-function nativeIntegerBinaryExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const left = table.firstChildren[index];
-  const right = table.nextSiblings[left];
-  const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
-    nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
-}
-
-function nativeIntegerPropertyExpression(table: AstTable, index: number): boolean {
-  const receiver = table.firstChildren[index];
-  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  // A property named length is numeric; expression lowering still decides
-  // whether the particular receiver can be read.
-  return property !== -1 && astText(table, property) === "length";
-}
-
-function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  return nativeIntegerConstantExpression(table, index, ctx) ||
-    nativeIntegerKindExpression(table, index, ctx);
-}
-
-function nativeIntegerConstantExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const constant = constantNumber(table, index, ctx);
-  return constant !== undefined && Number.isSafeInteger(constant);
-}
-
-function nativeIntegerKindExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  switch (table.kinds[index]) {
-    case SyntaxKind.Identifier:
-      return nativeIntegerIdentifierExpression(table, index, ctx);
-    case SyntaxKind.ParenthesizedExpression:
-      return nativeIntegerExpression(table, table.firstChildren[index], ctx);
-    case SyntaxKind.PrefixUnaryExpression:
-      return nativeIntegerPrefixExpression(table, index, ctx);
-    case SyntaxKind.BinaryExpression:
-      return nativeIntegerBinaryExpression(table, index, ctx);
-    case SyntaxKind.PropertyAccessExpression:
-      return nativeIntegerPropertyExpression(table, index);
-    default:
-      return false;
-  }
-}
-
-function nativeIntegerIdentifierExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const id = readIntern(astText(table, index), ctx);
-  return id >= 0 && ctx.integerVars[id] === 1;
-}
 
 function nativeIsSafeIntegerArgument(table: AstTable, index: number): number | undefined {
   const callee = table.firstChildren[index];
@@ -296,7 +244,7 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   const argument = nativeIsSafeIntegerArgument(table, index);
   if (argument === undefined) return false;
   if (lowerNativeSafeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
-  if (!nativeIntegerExpression(table, argument, ctx) || !evalExpression(dest, table, ctx, argument)) return false;
+  if (!isIntegerExpression(table, argument, ctx) || !evalExpression(dest, table, ctx, argument)) return false;
   checkNativeSafeIntegerRange(dest, ctx);
   return true;
 }
@@ -1043,7 +991,7 @@ function assignTableIdentifierValue(
   ctx.booleanVars[nameId] = table.kinds[right] === SyntaxKind.TrueKeyword ||
     table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
   setIntegerVar(ctx, nameId,
-    operator === "=" ? nativeIntegerExpression(table, right, ctx) : undefined);
+    operator === "=" ? isIntegerExpression(table, right, ctx) : undefined);
   return true;
 }
 
@@ -1276,7 +1224,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     }
     reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
-    setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
+    setIntegerVar(ctx, nameId, isIntegerExpression(list, nameNode, ctx));
     const numericValue = constantNumber(list, nameNode, ctx);
     ctx.floatVars[nameId] = numericValue !== undefined && Number.isFinite(numericValue) &&
       !Number.isInteger(numericValue) ? 1 : 0;
