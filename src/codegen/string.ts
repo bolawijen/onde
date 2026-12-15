@@ -127,8 +127,7 @@ export function cStringEndsWith(dest: number, base: number, suffix: string, ctx:
   if (suffix.includes("\0")) return false;
   const id = writeIntern(suffix, ctx);
   const suffixLength = ctx.internLengths[id];
-  const suffixStart = ctx.internStarts[id];
-  if (suffixLength === undefined || suffixStart === undefined || suffixLength > 0x7fffffff) return false;
+  if (suffixLength === undefined || ctx.internStarts[id] === undefined || suffixLength > 0x7fffffff) return false;
   if (suffixLength === 0) {
     movImm(dest, 1, ctx);
     return true;
@@ -152,7 +151,7 @@ export function cStringEndsWith(dest: number, base: number, suffix: string, ctx:
   const mismatches: number[] = [];
   for (let i = 0; i < suffixLength; i++) {
     loadByteIndexed(R11, base, R10, ctx);
-    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(suffixStart + i) }, ctx);
+    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(ctx.internStarts[id] + i) }, ctx);
     mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     addImm(R10, 1, ctx);
   }
