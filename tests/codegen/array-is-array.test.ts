@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
 import {
-  ARG_ARRAY, ARG_BYTE_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
+  ARG_ARRAY, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
   writeArg, writeArgList,
 } from "../../src/codegen/args";
 import { isArray } from "../../src/plugins/array";
@@ -29,13 +29,14 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
     { kind: ARG_NUMBER, value: 42 },
     { kind: ARG_STRING, value: "text" },
     { kind: ARG_BYTE_BUFFER, value: 1 },
+    { kind: ARG_TYPED_BUFFER, value: 1 },
     { kind: ARG_OBJECT, value: 2 },
   ];
   for (const item of cases) {
     const ctx = createContext();
     const args = writeArgList(1, ctx);
     const value = item.kind === ARG_STRING ? writeIntern(item.value, ctx) : item.value;
-    if (item.kind === ARG_BYTE_BUFFER) {
+    if (item.kind === ARG_BYTE_BUFFER || item.kind === ARG_TYPED_BUFFER) {
       ctx.bufferSizes[value] = 1;
       ctx.bufferLengths[value] = 1;
     }
