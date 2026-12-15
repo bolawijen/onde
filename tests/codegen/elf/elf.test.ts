@@ -16,6 +16,7 @@ test("ELF maps code RX and data RW without executable permissions", () => {
   try {
     const bytes = readFileSync(path);
     expect(bytes.readUInt16LE(56)).toBe(3);
+    expect(bytes.readBigUInt64LE(24)).toBe(BigInt(ELF_BASE_ADDRESS + ELF_CODE_OFFSET));
     expect(bytes.readUInt32LE(64)).toBe(1);
     expect(bytes.readUInt32LE(68)).toBe(5);
     expect(bytes.readBigUInt64LE(64 + 8)).toBe(0n);
