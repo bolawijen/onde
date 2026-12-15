@@ -162,6 +162,9 @@ export const SyntaxKind = {
   ImportSpecifier: 277,
   PropertyAssignment: 304,
   ShorthandPropertyAssignment: 305,
+  ObjectBindingPattern: 207,
+  ArrayBindingPattern: 208,
+  BindingElement: 209,
   SourceFile: 308,
 };
 

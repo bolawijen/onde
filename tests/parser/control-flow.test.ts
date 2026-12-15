@@ -79,6 +79,25 @@ test("stores for-of binding, iterable, and body curly", () => {
   expect(ast.kinds[body]).toBe(SyntaxKind.Block);
 });
 
+test("parses array destructuring in a for-of declaration", () => {
+  const source = "for (const [name, fn] of entries) {}";
+  const ast = parse(toBytes(source));
+  const loop = ast.firstChildren[0];
+  const declaration = ast.firstChildren[ast.firstChildren[loop]];
+  const pattern = ast.firstChildren[declaration];
+  const first = ast.firstChildren[pattern];
+  const second = ast.nextSiblings[first];
+  expect(ast.kinds[loop]).toBe(SyntaxKind.ForOfStatement);
+  expect(ast.kinds[pattern]).toBe(SyntaxKind.ArrayBindingPattern);
+  expect(ast.kinds[ast.firstChildren[first]]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[ast.firstChildren[second]]).toBe(SyntaxKind.Identifier);
+  expect(nodeLength(ast, pattern)).toBe("[name, fn]".length);
+});
+
+test("rejects malformed array destructuring in a for-of declaration", () => {
+  expect(() => parse(toBytes("for (const [name, 1] of entries) {}"))).toThrow(/binding name/);
+});
+
 
 test("accepts throw", () => {
   const ast = parse(toBytes('throw new Error("failed");'));

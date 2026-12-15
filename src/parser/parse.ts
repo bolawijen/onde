@@ -582,10 +582,29 @@ export function parse(source: Bytes): AstTable {
       const declarationStart = tokens.starts[token++];
       statement = appendNode(ast, SyntaxKind.VariableStatement, loop, declarationStart, 0);
       declaration = appendNode(ast, SyntaxKind.VariableDeclaration, statement, tokens.starts[token], 0);
-      if (!isIdentifierName(tokens.kinds[token]))
-        throw new SyntaxError(`expected loop variable name at byte ${tokens.starts[token]}`);
-      appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
-      token++;
+      if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
+        const patternStart = tokens.starts[token++];
+        const pattern = appendNode(ast, SyntaxKind.ArrayBindingPattern, declaration, patternStart, 0);
+        while (tokens.kinds[token] !== SyntaxKind.CloseBracketToken) {
+          if (!isIdentifierName(tokens.kinds[token]))
+            throw new SyntaxError(`expected binding name in for-of pattern at byte ${tokens.starts[token]}`);
+          const nameStart = tokens.starts[token];
+          const binding = appendNode(ast, SyntaxKind.BindingElement, pattern, nameStart, 0);
+          appendNode(ast, SyntaxKind.Identifier, binding, nameStart, tokenLength(tokens, tokenLengths, token));
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
+          else break;
+        }
+        if (tokens.kinds[token] !== SyntaxKind.CloseBracketToken)
+          throw new SyntaxError(`expected ']' after for-of pattern at byte ${tokens.starts[token]}`);
+        const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
+        setNodeLength(ast, pattern, end - patternStart);
+      } else {
+        if (!isIdentifierName(tokens.kinds[token]))
+          throw new SyntaxError(`expected loop variable name at byte ${tokens.starts[token]}`);
+        appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        token++;
+      }
     } else {
       statement = appendNode(ast, SyntaxKind.ExpressionStatement, loop, initializerStart, 0);
     }

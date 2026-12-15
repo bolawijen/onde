@@ -169,8 +169,10 @@ function childrenEnd(table: AstTable, node: number, start: number): number {
 
 function nodeOpenByte(kind: number): number {
   if (kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.CallExpression) return 0x28;
-  if (kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression) return 0x5b;
-  if (kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.Block) return 0x7b;
+  if (kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ArrayBindingPattern) return 0x5b;
+  if (kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.ObjectBindingPattern ||
+      kind === SyntaxKind.Block) return 0x7b;
   return 0;
 }
 
