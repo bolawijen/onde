@@ -10,24 +10,25 @@ const R_RAX = 0;
 const R_R10 = 10;
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+type BufferTarget = { register: number; size: number };
 
 function assignBufferValue(
-  table: AstTable, arg: number, right: number, reg: number, size: number,
+  table: AstTable, arg: number, right: number, target: BufferTarget,
   ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
   if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-    const offset = Number(astText(table, arg)) * size;
+    const offset = Number(astText(table, arg)) * target.size;
     if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-      storeElemImm(reg, offset, Number(astText(table, right)), size, ctx);
+      storeElemImm(target.register, offset, Number(astText(table, right)), target.size, ctx);
       return true;
     }
-    pushReg(reg, ctx);
+    pushReg(target.register, ctx);
     if (!evaluate(0, table, ctx, right)) {
-      popReg(reg, ctx);
+      popReg(target.register, ctx);
       return false;
     }
     popReg(reg, ctx);
-    storeElem(reg, offset, 0, size, ctx);
+    storeElem(target.register, offset, 0, target.size, ctx);
     return true;
   }
 
@@ -42,7 +43,7 @@ function assignBufferValue(
     return false;
   }
   popReg(R_RAX, ctx);
-  storeElemIndexed(reg, R_R10, R_RAX, size, ctx);
+  storeElemIndexed(target.register, R_R10, R_RAX, target.size, ctx);
   return true;
 }
 
@@ -56,5 +57,5 @@ export function assignTableElement(
   if (buf === -1) return false;
   const size = bufferSize(buf, ctx);
   const reg = nameValueRegister(buf, 8, ctx);
-  return reg !== undefined && assignBufferValue(table, arg, right, reg, size, ctx, evaluate);
+  return reg !== undefined && assignBufferValue(table, arg, right, { register: reg, size }, ctx, evaluate);
 }
