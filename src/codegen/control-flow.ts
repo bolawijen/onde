@@ -194,6 +194,11 @@ export function subImm(reg: number, imm: number, ctx: CompilerContext): void {
   immOp(5, reg, imm, ctx);
 }
 
+// and/or/xor r/m64, imm32 -> REX.W 81 /4,/1,/6
+export function bitwiseImm(op: "and" | "or" | "xor", reg: number, imm: number, ctx: CompilerContext): void {
+  immOp(op === "and" ? 4 : op === "or" ? 1 : 6, reg, imm, ctx);
+}
+
 // add/sub r/m64, r64 -> REX.W 01/29 /r
 export function addReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x01, modrmRR(dest, src));
