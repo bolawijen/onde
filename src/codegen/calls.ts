@@ -278,8 +278,6 @@ function lowerNativeStringStartsWith(dest: number, table: AstTable, callIndex: n
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
        table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
   if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
-  const id = readIntern(astText(table, receiver), ctx);
-  if (id < 0 || !ctx.runtimeStringVars[id]) return false;
   const reg = readNameArg(astText(table, receiver), ctx);
   if (reg === undefined) return false;
   const source = astText(table, argument);
