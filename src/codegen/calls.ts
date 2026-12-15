@@ -5,7 +5,7 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import {
-  ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
+  ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
 } from "./args";
 import { resolveMember } from "../plugin";
 import {
@@ -111,9 +111,11 @@ function writeNativeIdentifierArray(list: number, argIndex: number, id: number, 
 }
 
 function writeNativeIdentifierBuffer(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
-  const byteBuffer = getBuffer(text, ctx);
-  if (byteBuffer === -1 || bufferSize(byteBuffer, ctx) !== 1) return false;
-  writeArg(list, argIndex, ARG_BYTE_BUFFER, byteBuffer, ctx);
+  const buffer = getBuffer(text, ctx);
+  if (buffer === -1) return false;
+  const size = bufferSize(buffer, ctx);
+  if (size === 1) writeArg(list, argIndex, ARG_BYTE_BUFFER, buffer, ctx);
+  else writeArg(list, argIndex, ARG_TYPED_BUFFER, buffer, ctx);
   return true;
 }
 
