@@ -299,6 +299,161 @@ function lowerNativeStringStartsWith(dest: number, table: AstTable, callIndex: n
   return cStringStartsWith(dest, base, prefix, ctx);
 }
 
+function nativeConditionalJump(opcode: number, ctx: CompilerContext): number {
+  ctx.instructs.push(0x0f, opcode, 0, 0, 0, 0);
+  return ctx.instructs.length - 4;
+}
+
+function emitFloatToInteger(destination: number, source: number, ctx: CompilerContext): void {
+  // cvttsd2si r64, xmm0
+  ctx.instructs.push(0xf2, 0x4c, 0x0f, 0x2c, 0xc0 | ((destination & 7) << 3) | (source & 7));
+}
+
+function emitFloatExponent(valueRegister: number, ctx: CompilerContext): void {
+  // XMM0 retains the original value; valueRegister receives its exponent bits.
+  movQRegFromXmm(valueRegister, 0, ctx);
+  ctx.instructs.push(
+    valueRegister >= 8 ? 0x49 : 0x48, 0xc1, 0xe8 | (valueRegister & 7), 0x34,
+    valueRegister >= 8 ? 0x49 : 0x48, 0x81, 0xe0 | (valueRegister & 7),
+    0xff, 0x07, 0x00, 0x00,
+  );
+}
+
+function lowerNativeNumberPredicate(
+  dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
+): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || astText(table, receiver) !== "Number") return false;
+  const method = astText(table, property);
+  if (method !== "isSafeInteger" && method !== "isInteger" && method !== "isFinite") return false;
+  const argument = table.nextSiblings[callee];
+  if (argument === -1 || table.nextSiblings[argument] !== -1) return false;
+
+  let constant: number | undefined;
+  let valueId = -1;
+  let valueRegister = dest === 10 ? 11 : 10;
+  let isFloat = false;
+  if (table.kinds[argument] === SyntaxKind.NumericLiteral) {
+    constant = Number(astText(table, argument));
+  } else if (table.kinds[argument] === SyntaxKind.Identifier) {
+    const argumentName = astText(table, argument);
+    valueId = readIntern(argumentName, ctx);
+    constant = argumentName === "Infinity" ? Infinity : argumentName === "NaN" ? NaN :
+      readNumericConstant(valueId, ctx);
+    if (constant === undefined) {
+      const location = readNameLocation(valueId, ctx);
+      if (!location) return false;
+      loadNameLocation(valueRegister, location, ctx.functionFrame ?? undefined, ctx);
+      isFloat = !!ctx.floatVars[valueId];
+    }
+  } else {
+    return false;
+  }
+
+  if (constant !== undefined) {
+    const result = method === "isSafeInteger" ? Number.isSafeInteger(constant) :
+      method === "isInteger" ? Number.isInteger(constant) : Number.isFinite(constant);
+    movImm(dest, result ? 1 : 0, ctx);
+    return true;
+  }
+
+  if (!isFloat) {
+    if (method === "isInteger" || method === "isFinite") {
+      movImm(dest, 1, ctx);
+      return true;
+    }
+    const bound = valueRegister === 10 ? 11 : 10;
+    movImm(dest, 1, ctx);
+    movImm(bound, Number.MAX_SAFE_INTEGER, ctx);
+    cmp({ reg: valueRegister }, { reg: bound }, ctx);
+    const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
+    movImm(bound, -Number.MAX_SAFE_INTEGER, ctx);
+    cmp({ reg: valueRegister }, { reg: bound }, ctx);
+    const tooLow = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+    const done = jmp(ctx);
+    const fail = ctx.instructs.length;
+    patchJump(tooHigh, fail, ctx);
+    patchJump(tooLow, fail, ctx);
+    movImm(dest, 0, ctx);
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
+
+  movQXmmFromReg(0, valueRegister, ctx);
+  const integerRegister = valueRegister === 10 ? 11 : 10;
+  if (method === "isFinite") {
+    emitFloatExponent(valueRegister, ctx);
+    movImm(dest, 1, ctx);
+    cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
+    const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    const done = jmp(ctx);
+    const fail = ctx.instructs.length;
+    patchJump(notFinite, fail, ctx);
+    movImm(dest, 0, ctx);
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
+
+  if (method === "isInteger") {
+    movImm(dest, 0, ctx);
+    emitFloatExponent(valueRegister, ctx);
+    cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
+    const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    cmp({ reg: valueRegister }, { imm: 1075 }, ctx);
+    const integralMagnitude = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+    emitFloatToInteger(integerRegister, 0, ctx);
+    cvtsi2sd(1, integerRegister, ctx);
+    ucomisd(0, 1, ctx);
+    const unordered = nativeConditionalJump(0x8a, ctx);
+    const fractional = nativeConditionalJump(0x85, ctx);
+    movImm(dest, 1, ctx);
+    const doneSmall = jmp(ctx);
+    const large = ctx.instructs.length;
+    patchJump(integralMagnitude, large, ctx);
+    movImm(dest, 1, ctx);
+    const doneLarge = jmp(ctx);
+    const fail = ctx.instructs.length;
+    patchJump(notFinite, fail, ctx);
+    patchJump(unordered, fail, ctx);
+    patchJump(fractional, fail, ctx);
+    movImm(dest, 0, ctx);
+    const end = ctx.instructs.length;
+    patchJump(doneSmall, end, ctx);
+    patchJump(doneLarge, end, ctx);
+    return true;
+  }
+
+  // Number.isSafeInteger(float): reject non-finite, fractional, and out-of-range values.
+  movImm(dest, 0, ctx);
+  emitFloatExponent(valueRegister, ctx);
+  cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
+  const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  emitFloatToInteger(integerRegister, 0, ctx);
+  cvtsi2sd(1, integerRegister, ctx);
+  ucomisd(0, 1, ctx);
+  const unordered = nativeConditionalJump(0x8a, ctx);
+  const fractional = nativeConditionalJump(0x85, ctx);
+  movImm(valueRegister, Number.MAX_SAFE_INTEGER, ctx);
+  cmp({ reg: integerRegister }, { reg: valueRegister }, ctx);
+  const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
+  movImm(valueRegister, -Number.MAX_SAFE_INTEGER, ctx);
+  cmp({ reg: integerRegister }, { reg: valueRegister }, ctx);
+  const tooLow = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  movImm(dest, 1, ctx);
+  const done = jmp(ctx);
+  const fail = ctx.instructs.length;
+  patchJump(notFinite, fail, ctx);
+  patchJump(unordered, fail, ctx);
+  patchJump(fractional, fail, ctx);
+  patchJump(tooHigh, fail, ctx);
+  patchJump(tooLow, fail, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
+
 export function nativeCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
 ): boolean {
