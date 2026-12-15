@@ -527,7 +527,20 @@ export function parse(source: Bytes): AstTable {
         return arrow;
       }
       const start = tokens.starts[token++];
-      const expression = parseBinary(1);
+      let expression = parseBinary(1);
+      if (tokens.kinds[token] === SyntaxKind.CommaToken) {
+        const sequence = appendNode(ast, SyntaxKind.CommaListExpression, -1, ast.starts[expression], 0);
+        attachChild(ast, sequence, expression);
+        while (tokens.kinds[token] === SyntaxKind.CommaToken) {
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.CloseParenToken)
+            throw new SyntaxError(`expected expression after ',' at byte ${tokens.starts[token]}`);
+          attachChild(ast, sequence, parseBinary(1));
+        }
+        const last = lastChild(ast, sequence);
+        setNodeLength(ast, sequence, ast.starts[last] + nodeLength(ast, last) - ast.starts[expression]);
+        expression = sequence;
+      }
       if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
         throw new SyntaxError(`expected ')' at byte ${tokens.starts[token]}`);
       const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);

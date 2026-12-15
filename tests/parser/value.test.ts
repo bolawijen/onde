@@ -95,6 +95,15 @@ test("parses optional element access", () => {
   expect(ast.kinds).toContain(SyntaxKind.ElementAccessExpression);
 });
 
+test("parses comma expressions inside parentheses", () => {
+  const ast = parse(toBytes("const result = (load(), value);"));
+  expect(ast.kinds).toContain(SyntaxKind.CommaListExpression);
+});
+
+test("rejects a trailing comma in a parenthesized expression", () => {
+  expect(() => parse(toBytes("const result = (load(),);"))).toThrow(/expected expression after ','/);
+});
+
 test("rejects optional element access without an index", () => {
   expect(() => parse(toBytes("const count = values?.[];"))).toThrow(/expected literal or identifier/);
 });
