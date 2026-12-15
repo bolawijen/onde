@@ -125,6 +125,10 @@ export function applyBinaryOperation(
       if (value.imm === 0) movImm(dest, 0, ctx);
       return true;
     }
+    if (op === BIN_OR && value.imm === -1) {
+      movImm(dest, -1, ctx);
+      return true;
+    }
     if (op === BIN_MUL && value.imm === 0) {
       movImm(dest, 0, ctx);
       return true;
