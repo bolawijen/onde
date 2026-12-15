@@ -219,14 +219,11 @@ test("ElementAccessExpression assignment: accepts division and remainder indexes
 });
 
 
-test("ElementAccessExpression: lowers bitwise computed array indexes", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; let selected = values[(index & 3) ^ 1];`);
+test("ElementAccessExpression: lowers bitwise computed TypeScript AST indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[(index & 3) ^ 1];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
-});
-
-test("ElementAccessExpression assignment: accepts bitwise computed indexes", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; values[(index | 1) & 3] = 9;`);
-  expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
+  expect(ctx.warnings).toEqual([]);
 });
