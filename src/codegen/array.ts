@@ -112,7 +112,11 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   buf = bufferSize(buf, ctx);
   // Reject unsupported index forms before lowering the value expression: a failed
   // store must not leave unrelated RHS instructions in the output stream.
-  if (numericLiteral(indexExpr) === undefined && indexExpr.kind !== SyntaxKind.Identifier) return false;
+  if (numericLiteral(indexExpr) === undefined) {
+    if (indexExpr.kind !== SyntaxKind.Identifier) return false;
+    const indexId = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
+    if (readNameLocation(indexId, ctx) === undefined && readNameId(indexId, ctx) === undefined) return false;
+  }
   if (numericLiteral(indexExpr) !== undefined && numericLiteral(valueExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
     valueExpr = numericLiteral(valueExpr);
