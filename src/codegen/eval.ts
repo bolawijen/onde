@@ -89,6 +89,7 @@ function literalNullishness(expr: ts.Expression): boolean | undefined {
 import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
+import { nativeBinOp } from "./eval-operators";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -128,17 +129,6 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
   if (fi < 0) return -1;
   if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
   return objectReturnParamLayout(table, callee, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
-}
-
-function nativeBinOp(operator: string): BinOp | undefined {
-  switch (operator) {
-    case "+": return BIN_ADD;
-    case "-": return BIN_SUB;
-    case "*": return BIN_MUL;
-    case "/": return BIN_DIV;
-    case "%": return BIN_MOD;
-    default: return undefined;
-  }
 }
 
 function nativeStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
