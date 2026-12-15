@@ -957,20 +957,26 @@ function resolveRhs(expr: ts.Expression, dest: number, ctx: CompilerContext): Op
   return undefined;
 }
 
-// Apply `dest = dest <op> rhs` for a binary arithmetic operator.
-function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerContext): boolean {
-  // Division/modulo need the divisor in a register (not an immediate).
-  if (op === BIN_DIV || op === BIN_MOD) {
-    let divisor: number;
-    const simple = resolveOperand(rhsExpr, ctx);
-    if (simple && "reg" in simple) divisor = simple.reg;
-    else if (simple && "imm" in simple) { movImm(R_R10, simple.imm, ctx); divisor = R_R10; }
-    else if (expr(R_R10, rhsExpr, ctx)) divisor = R_R10;
-    else return false;
-
-    divMod(dest, dest, divisor, op === BIN_MOD, ctx);
+function applyDivision(dest: number, rhsExpr: ts.Expression, modulo: boolean, ctx: CompilerContext): boolean {
+  const simple = resolveOperand(rhsExpr, ctx);
+  if (simple && "reg" in simple) {
+    divMod(dest, dest, simple.reg, modulo, ctx);
     return true;
   }
+  if (simple && "imm" in simple) {
+    movImm(R_R10, simple.imm, ctx);
+    divMod(dest, dest, R_R10, modulo, ctx);
+    return true;
+  }
+  if (!expr(R_R10, rhsExpr, ctx)) return false;
+  divMod(dest, dest, R_R10, modulo, ctx);
+  return true;
+}
+
+// Apply `dest = dest <op> rhs` for a binary arithmetic operator.
+function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerContext): boolean {
+  if (op === BIN_DIV || op === BIN_MOD)
+    return applyDivision(dest, rhsExpr, op === BIN_MOD, ctx);
 
   const rhs = resolveRhs(rhsExpr, dest, ctx);
   if (!rhs) return false;
@@ -979,11 +985,9 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
     case BIN_ADD:
       if ("imm" in rhs) addImm(dest, rhs.imm, ctx); else addReg(dest, rhs.reg, ctx);
       return true;
-
     case BIN_SUB:
       if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
       return true;
-
     case BIN_MUL:
       if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
       return true;
