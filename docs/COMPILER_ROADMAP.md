@@ -28,8 +28,9 @@ Prinsip:
 | 6 | Object, memory, builtins, host | Runtime/host contract yang dibutuhkan compiler tersedia |
 | 7 | Self-host build | Compiler membangun dirinya dan hasilnya dapat rebuild |
 | 8 | Bootstrap independence | Jalur self-host tidak bergantung parser TypeScript lama |
-| 9 | Performance dan optimasi | Performa compiler dan executable terukur terpisah |
-| 10 | Backend tambahan | Frontend dan IR dapat dipakai target lain |
+| 9 | CLI developer workflow | `onde --watch` dan `onde test` siap dipakai |
+| 10 | Performance dan optimasi | Performa compiler dan executable terukur terpisah |
+| 11 | Backend tambahan | Frontend dan IR dapat dipakai target lain |
 
 Fase menunjukkan urutan dependensi, bukan larangan mengerjakan test, diagnostic, dan benchmark secara paralel.
 
@@ -324,11 +325,17 @@ Skenario `parse()` boleh berada di `tests/compile` jika yang diuji adalah perila
 13. Rebuild dari compiler hasil build pertama.
 14. Lepaskan parser lama dari jalur self-host.
 
-### P3 — Optimasi dan ekspansi
-15. Benchmark compiler dan executable secara terpisah.
-16. Optimasi berdasarkan profiling.
-17. Backend JavaScript dan target lain.\n18. Integrasi framework Svelte melalui JavaScript target.
+### P3 — CLI developer workflow (setelah self-host)
+15. Implementasikan `onde --watch`: pantau perubahan source dan dependency, lalu jalankan ulang proses build secara otomatis. Hindari rebuild yang tidak perlu dan pastikan error build tidak mematikan watcher.
+16. Implementasikan `onde test`: temukan dan jalankan test project, teruskan exit code, dan tampilkan ringkasan pass/fail yang konsisten.
+17. Integrasikan keduanya dengan project/configuration model Onde, diagnostic compiler, dan CI.
+18. Tambahkan tests untuk file change, dependency change, build failure lalu recovery, test discovery, dan test failure reporting.
 
+### P4 — Optimasi dan ekspansi
+19. Benchmark compiler dan executable secara terpisah.
+20. Optimasi berdasarkan profiling.
+21. Backend JavaScript dan target lain.
+22. Integrasi framework Svelte melalui JavaScript target.
 ## Sprint awal yang disarankan
 
 ### Sprint 1 — Storage dan frame
@@ -352,6 +359,14 @@ Skenario `parse()` boleh berada di `tests/compile` jika yang diuji adalah perila
 - Lengkapi expression dan control-flow lowering.
 - Lengkapi object/memory, builtins, dan host contract.
 - Jalankan self-host CI dan urutkan ulang pekerjaan berdasarkan diagnostic terbaru.
+
+### Sprint 4 — CLI developer workflow (setelah self-host)
+- Rancang lifecycle dan filtering file untuk `onde --watch`.
+- Watch source dan dependency; debounce event dan hindari duplicate build.
+- Pertahankan watcher saat build gagal, lalu rebuild saat source diperbaiki.
+- Rancang test discovery dan command execution untuk `onde test`.
+- Standarkan output, exit code, dan diagnostic test.
+- Tambahkan integration tests untuk watch/recovery dan test discovery/failure.
 
 ## Definition of done
 
