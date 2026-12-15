@@ -139,6 +139,15 @@ test("Array.isArray rejects an invalid argument-list id", () => {
   expect(() => isArray(99, ctx)).toThrow("received an invalid argument list");
 });
 
+test("Array.isArray rejects corrupted argument-list offsets before emitting code", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.callArgStarts[args] = Number.NaN;
+
+  expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("Array.isArray rejects an unsupported argument kind", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
