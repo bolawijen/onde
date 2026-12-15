@@ -120,24 +120,37 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (table) {
         const operand = table.firstChildren[index];
         const operator = operatorText(table, index);
-        const isMinus = operator === "-";
-        if (isMinus && table.kinds[operand] === SyntaxKind.NumericLiteral) {
+        if (operator === "++" || operator === "--") {
+          const increment = operator === "++";
+          if (table.kinds[operand] === SyntaxKind.Identifier)
+            return updateNameByOne(readIntern(astText(table, operand), ctx), increment, ctx);
+          if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
+            return updateTableObjectPropertyByOne(table, operand, increment, ctx);
+          return false;
+        }
+        if (operator !== "-") return false;
+        if (table.kinds[operand] === SyntaxKind.NumericLiteral) {
           const value = -Number(astText(table, operand));
           if (Number.isSafeInteger(value)) {
             movImm(dest, value, ctx);
             return true;
-          } else {
-            movFloatImm(dest, value, ctx);
-            return true;
           }
+          movFloatImm(dest, value, ctx);
+          return true;
         }
         if (evalExpression(dest, table, ctx, operand)) {
-          if (isMinus) neg(dest, ctx);
+          neg(dest, ctx);
           return true;
         }
         return false;
       }
       const ue = expr as ts.PrefixUnaryExpression;
+      if (ue.operator === SyntaxKind.PlusPlusToken || ue.operator === SyntaxKind.MinusMinusToken) {
+        const increment = ue.operator === SyntaxKind.PlusPlusToken;
+        return ue.operand.kind === SyntaxKind.Identifier
+          ? updateNameByOne(readIntern(identifierText(ue.operand as ts.Identifier), ctx), increment, ctx)
+          : updateObjectPropertyByOne(ue.operand, increment, ctx);
+      }
       if (ue.operator === SyntaxKind.MinusToken) {
         const literal = ue.operand.kind === SyntaxKind.NumericLiteral
           ? Number((ue.operand as ts.NumericLiteral).text) : undefined;
@@ -179,8 +192,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return false;
     }
 
-    case SyntaxKind.PostfixUnaryExpression:
-    case SyntaxKind.PrefixUnaryExpression: {
+    case SyntaxKind.PostfixUnaryExpression: {
       if (!table) {
         const unary = expr as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression;
         if (unary.operator !== SyntaxKind.PlusPlusToken && unary.operator !== SyntaxKind.MinusMinusToken)
