@@ -19,13 +19,9 @@ export function switchStatement(sw: ts.SwitchStatement, walk: Walk, ctx: Compile
 
   const clauses = sw.caseBlock.clauses;
   const dispatchJumps: number[] = [];
-  let defaultClause = -1;
   for (let i = 0; i < clauses.length; i++) {
     const clause = clauses[i];
-    if (isDefaultClause(clause)) {
-      defaultClause = i;
-      continue;
-    }
+    if (isDefaultClause(clause)) continue;
     if (!expr(caseValue, clause.expression, ctx)) return;
     cmp({ reg: selector }, { reg: caseValue }, ctx);
     const next = jccFalse(0x85, ctx); // jne: test the next case
@@ -51,7 +47,8 @@ export function switchStatement(sw: ts.SwitchStatement, walk: Walk, ctx: Compile
     if (isDefaultClause(clauses[i])) continue;
     patchJump(dispatchJumps[jump++], clauseStarts[i], ctx);
   }
-  patchJump(defaultJump, defaultClause === -1 ? end : clauseStarts[defaultClause], ctx);
+  patchJump(defaultJump, clauses.findIndex(isDefaultClause) === -1
+    ? end : clauseStarts[clauses.findIndex(isDefaultClause)], ctx);
 }
 
 import type { AstTable } from "../parser/ast";
