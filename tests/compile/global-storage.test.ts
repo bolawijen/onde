@@ -25,3 +25,15 @@ test("global arrays beyond six register aliases reload their data-slot pointer",
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[7]);
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[8]);
 });
+
+test("global object pointers beyond six register aliases use data slots", () => {
+  const declarations = Array.from({ length: 7 }, (_value, index) => `let global${index} = ${index};`).join("\n");
+  const ctx = compile(`${declarations}\nlet value = { count: 4 };\nlet result = value.count;`);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.globalNameIds).toHaveLength(9);
+  expect(ctx.vars).toHaveLength(6);
+  expect(ctx.globalOffsets).toHaveLength(9);
+  expect(ctx.patchIndexes).toContain(ctx.globalOffsets[7]);
+  expect(ctx.patchIndexes).toContain(ctx.globalOffsets[8]);
+});
