@@ -113,6 +113,23 @@ test("rejects uninitialized const declarations", () => {
     expect(() => parse(toBytes(source))).toThrow(/initializer for const/);
 });
 
+test("parses comma-separated variable declarations", () => {
+  const source = "let first: number, second = 2; const third = 3, fourth = 4;";
+  const ast = parse(toBytes(source));
+  const first = ast.firstChildren[0];
+  const second = ast.nextSiblings[first];
+  expect(ast.kinds[first]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[ast.firstChildren[first]]).toBe(SyntaxKind.VariableDeclaration);
+  expect(ast.kinds[ast.nextSiblings[ast.firstChildren[first]]]).toBe(SyntaxKind.VariableDeclaration);
+  expect(ast.kinds[second]).toBe(SyntaxKind.VariableStatement);
+  expect(ast.kinds[ast.firstChildren[second]]).toBe(SyntaxKind.VariableDeclaration);
+  expect(ast.kinds[ast.nextSiblings[ast.firstChildren[second]]]).toBe(SyntaxKind.VariableDeclaration);
+});
+
+test("rejects a const without an initializer in a declaration list", () => {
+  expect(() => parse(toBytes("const first = 1, second;"))).toThrow(/initializer for const/);
+});
+
 test("rejects empty and unbalanced variable type annotations", () => {
   expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
   expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();

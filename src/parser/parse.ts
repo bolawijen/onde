@@ -1264,7 +1264,7 @@ export function parse(source: Bytes): AstTable {
     while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
       const kind = tokens.kinds[token];
       if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
-          (kind === SyntaxKind.EqualsToken || kind === SyntaxKind.SemicolonToken ||
+          (kind === SyntaxKind.EqualsToken || kind === SyntaxKind.CommaToken || kind === SyntaxKind.SemicolonToken ||
            kind === SyntaxKind.CloseBraceToken)) break;
       if (angle === 0 && square === 0 && brace === 0 && paren === 0 && token > start &&
           [SyntaxKind.ConstKeyword, SyntaxKind.LetKeyword, SyntaxKind.VarKeyword,
@@ -1461,47 +1461,46 @@ export function parse(source: Bytes): AstTable {
       const statement = appendNode(ast, SyntaxKind.VariableStatement, parent, statementStart, 0);
       addAstFlags(ast, statement, declarationKind === SyntaxKind.ConstKeyword ? AST_FLAG_CONST :
         declarationKind === SyntaxKind.LetKeyword ? AST_FLAG_LET : AST_FLAG_VAR);
-      const declaration = appendNode(ast, SyntaxKind.VariableDeclaration, statement, tokens.starts[token], 0);
-      appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
-      const nameEnd = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
-      token++;
-      let declarationEnd = nameEnd;
-      if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+      let statementEnd = statementStart;
+      while (true) {
+        if (!isIdentifierName(tokens.kinds[token]))
+          throw new SyntaxError(`expected variable name at byte ${tokens.starts[token]}`);
+        const declarationStart = tokens.starts[token];
+        const declaration = appendNode(ast, SyntaxKind.VariableDeclaration, statement, declarationStart, 0);
+        appendNode(ast, SyntaxKind.Identifier, declaration, declarationStart,
+          tokenLength(tokens, tokenLengths, token));
+        let declarationEnd = declarationStart + tokenLength(tokens, tokenLengths, token);
         token++;
-        const typeStart = token;
-        skipTypeAnnotation();
-        if (token > typeStart)
-          declarationEnd = tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1);
-      }
-      if (tokens.kinds[token] !== SyntaxKind.EqualsToken) {
-        if (declarationKind === SyntaxKind.ConstKeyword)
-          throw new SyntaxError(`expected initializer for const at byte ${tokens.starts[token]}`);
-        setNodeLength(ast, declaration, declarationEnd - ast.starts[declaration]);
-        if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
-          const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
-          setNodeLength(ast, statement, end - statementStart);
-        } else if (tokens.kinds[token] === SyntaxKind.CloseBraceToken ||
-            tokens.kinds[token] === SyntaxKind.EndOfFileToken ||
-            hasLineBreak(source, declarationEnd, tokens.starts[token])) {
-          setNodeLength(ast, statement, declarationEnd - statementStart);
-        } else {
-          throw new SyntaxError(`expected initializer or statement end at byte ${tokens.starts[token]}`);
+        if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+          token++;
+          const typeStart = token;
+          skipTypeAnnotation();
+          if (token > typeStart)
+            declarationEnd = tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1);
         }
-        return;
+        if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
+          token++;
+          const expression = parseBinary(1);
+          attachChild(ast, declaration, expression);
+          declarationEnd = ast.starts[expression] + nodeLength(ast, expression);
+        } else if (declarationKind === SyntaxKind.ConstKeyword) {
+          throw new SyntaxError(`expected initializer for const at byte ${tokens.starts[token]}`);
+        }
+        setNodeLength(ast, declaration, declarationEnd - declarationStart);
+        statementEnd = declarationEnd;
+        if (tokens.kinds[token] !== SyntaxKind.CommaToken) break;
+        token++;
       }
-      token++;
-      const expression = parseBinary(1);
-      attachChild(ast, declaration, expression);
-      const expressionEnd = ast.starts[expression] + nodeLength(ast, expression);
       if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
         setNodeLength(ast, statement, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - statementStart);
         token++;
-      } else if (tokens.kinds[token] === SyntaxKind.EndOfFileToken || hasLineBreak(source, expressionEnd, tokens.starts[token])) {
-        setNodeLength(ast, statement, expressionEnd - statementStart);
+      } else if (tokens.kinds[token] === SyntaxKind.EndOfFileToken ||
+          tokens.kinds[token] === SyntaxKind.CloseBraceToken ||
+          hasLineBreak(source, statementEnd, tokens.starts[token])) {
+        setNodeLength(ast, statement, statementEnd - statementStart);
       } else {
         throw new SyntaxError(`expected ';' after variable declaration at byte ${tokens.starts[token]}`);
       }
-      setNodeLength(ast, declaration, expressionEnd - ast.starts[declaration]);
       return;
     }
 
