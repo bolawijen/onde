@@ -3,7 +3,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
-import { readNameLocation, writeIntern, writeNameId, writeNameLocation } from "../name";
+import { readNameLocation, writeIntern, writeNameLocation } from "../name";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -89,13 +89,13 @@ export function allocTypedArray(name: string, newExpr: ts.NewExpression, ctx: Co
 // its temporary count bounded while global values remain addressable.
 function typedArrayRegister(name: string, ctx: CompilerContext): number | undefined {
   const id = writeIntern(name, ctx);
-  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
-  return location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
+  const location = writeNameLocation(id, ctx);
+  return location?.kind === "global" ? location.register ?? 8 : location ? 10 : undefined;
 }
 
 function commitTypedArrayRegister(name: string, reg: number, ctx: CompilerContext): void {
   const location = readNameLocation(writeIntern(name, ctx), ctx);
-  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+  if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
 }
 
 // Native AST-table counterpart to allocTypedArray. The allocator is shared
