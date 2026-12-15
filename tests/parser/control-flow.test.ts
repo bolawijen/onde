@@ -117,8 +117,16 @@ test("parses for-of loops with a property assignment target", () => {
   expect(ast.kinds).toContain(SyntaxKind.PropertyAccessExpression);
 });
 
+test("parses for-in declarations and assignment targets", () => {
+  for (const source of ["for (const key in record) {}", "for (state.key in record) {}"]) {
+    const ast = parse(toBytes(source));
+    expect(ast.kinds[ast.firstChildren[0]]).toBe(SyntaxKind.ForInStatement);
+  }
+});
+
 test("rejects for-of loops with a missing iterable", () => {
   expect(() => parse(toBytes("for (state.prop of) {}"))).toThrow();
+  expect(() => parse(toBytes("for (const key in) {}"))).toThrow();
 });
 
 test("parses comma-separated for increment expressions", () => {

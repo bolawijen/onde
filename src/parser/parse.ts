@@ -636,16 +636,16 @@ export function parse(source: Bytes): AstTable {
     return parseSuffix(node);
   };
 
-  const parseBinary = (minimum: number): number => {
+  const parseBinary = (minimum: number, allowIn = true): number => {
     let left = parseAtom();
     while (true) {
       if (minimum <= 1 && tokens.kinds[token] === SyntaxKind.QuestionToken) {
         token++;
-        const whenTrue = parseBinary(1);
+        const whenTrue = parseBinary(1, allowIn);
         if (tokens.kinds[token] !== SyntaxKind.ColonToken)
           throw new SyntaxError(`expected ':' in conditional expression at byte ${tokens.starts[token]}`);
         token++;
-        const whenFalse = parseBinary(1);
+        const whenFalse = parseBinary(1, allowIn);
         const end = ast.starts[whenFalse] + nodeLength(ast, whenFalse);
         const conditional = appendNode(ast, SyntaxKind.ConditionalExpression, -1,
           ast.starts[left], end - ast.starts[left]);
@@ -655,11 +655,12 @@ export function parse(source: Bytes): AstTable {
         left = conditional;
         continue;
       }
+      if (!allowIn && tokens.kinds[token] === SyntaxKind.InKeyword) return left;
       const precedence = binaryPrecedence(tokens, token);
       if (precedence < minimum) return left;
       token++;
       const assignment = isAssignmentOperator(tokens.kinds[token - 1]);
-      const right = parseBinary(precedence + (assignment ? 0 : 1));
+      const right = parseBinary(precedence + (assignment ? 0 : 1), allowIn);
       const start = ast.starts[left];
       const end = ast.starts[right] + nodeLength(ast, right);
       const expression = appendNode(ast, SyntaxKind.BinaryExpression,
@@ -766,18 +767,20 @@ export function parse(source: Bytes): AstTable {
       }
     } else {
       statement = appendNode(ast, SyntaxKind.ExpressionStatement, loop, initializerStart, 0);
-      const expressionInitializer = parseBinary(1);
+      const expressionInitializer = parseBinary(1, false);
       attachChild(ast, statement, expressionInitializer);
     }
-    if (!isEmptyInitializer && tokens.kinds[token] === SyntaxKind.OfKeyword) {
-      ast.kinds[loop] = SyntaxKind.ForOfStatement;
+    if (!isEmptyInitializer && (tokens.kinds[token] === SyntaxKind.OfKeyword ||
+        tokens.kinds[token] === SyntaxKind.InKeyword)) {
+      const isForIn = tokens.kinds[token] === SyntaxKind.InKeyword;
+      ast.kinds[loop] = isForIn ? SyntaxKind.ForInStatement : SyntaxKind.ForOfStatement;
       setNodeLength(ast, statement, tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - initializerStart);
       if (isDeclaration) setNodeLength(ast, declaration, tokenLength(tokens, tokenLengths, token - 1));
       token++;
       const iterable = parseBinary(1);
       attachChild(ast, loop, iterable);
       if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
-        throw new SyntaxError(`expected ')' after for-of iterable at byte ${tokens.starts[token]}`);
+        throw new SyntaxError(`expected ')' after for-in/of expression at byte ${tokens.starts[token]}`);
       token++;
       let bodyEnd: number;
       if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
