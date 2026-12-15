@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation } from "../name";
-import { readNameLocation } from "../name";
+import { readNameId, readNameLocation } from "../name";
 import {
   loadElem, loadElemIndexed, movReg, storeElem, storeElemImm,
   storeElemIndexed,
@@ -58,7 +58,7 @@ function bufferBaseRegister(name: string, ctx: CompilerContext): number | undefi
     loadNameLocation(8, location, ctx.functionFrame ?? undefined, ctx);
     return 8;
   }
-  return undefined;
+  return readNameId(readIntern(name, ctx), ctx);
 }
 
 function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | undefined {
@@ -68,7 +68,7 @@ function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | und
     loadNameLocation(R10, location, ctx.functionFrame ?? undefined, ctx);
     return R10;
   }
-  return undefined;
+  return readNameId(id, ctx);
 }
 
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
@@ -101,6 +101,8 @@ function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: ex
       loadNameLocation(RAX, location, ctx.functionFrame ?? undefined, ctx);
       return RAX;
     }
+    const legacy = readNameId(id, ctx);
+    if (legacy !== undefined) return legacy;
   }
   return expr(RAX, valueExpr, ctx) ? RAX : undefined;
 }
