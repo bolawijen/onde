@@ -19,12 +19,20 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     return objectReturnLayout(table, argument, ctx);
   const properties: string[] = [];
   let root = argument;
+  while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+    root = table.firstChildren[root];
+    if (root === -1) return -1;
+  }
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return -1;
     properties.unshift(astText(table, property));
     root = receiver;
+    while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+      root = table.firstChildren[root];
+      if (root === -1) return -1;
+    }
   }
   if (table.kinds[root] !== SyntaxKind.Identifier) return -1;
 
