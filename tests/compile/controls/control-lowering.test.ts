@@ -1,5 +1,9 @@
 import { test, expect } from "bun:test";
 import { compile } from "../../harness";
+import * as ts from "../../../lib/typescript.js";
+import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { createContext } from "../../../src/codegen/context";
+import { generateModules } from "../../../src/codegen";
 
 function expectLowered(source: string) {
   const ctx = compile(source);
@@ -29,5 +33,10 @@ test("for loops lower", () => {
 });
 
 test("switch clauses lower", () => {
-  expectLowered("let result = 0; switch (2) { case 1: result = 10; break; case 2: result = 20; default: result += 1; }");
+  const source = "let result = 0; switch (2) { case 1: result = 10; break; case 2: result = 20; default: result += 1; }";
+  const file = ts.createSourceFile("switch.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const ctx = createContext();
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
