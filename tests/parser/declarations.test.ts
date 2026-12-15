@@ -134,6 +134,23 @@ test("parses contextual keywords as variable references", () => {
   expect(() => parse(toBytes("const from = 1, of = from;"))).not.toThrow();
 });
 
+test("parses object and array binding declarations", () => {
+  for (const source of [
+    "const { line, character, } = position;",
+    "let [first, , [nested]] = values;",
+    "const { value: renamed } = record;",
+  ]) {
+    const ast = parse(toBytes(source));
+    expect(ast.kinds).toContain(SyntaxKind.BindingElement);
+    expect(ast.kinds).toContain(source.includes("{") ? SyntaxKind.ObjectBindingPattern : SyntaxKind.ArrayBindingPattern);
+  }
+});
+
+test("rejects incomplete object binding declarations", () => {
+  expect(() => parse(toBytes("const { line character } = position;"))).toThrow(/expected ',' in binding pattern/);
+  expect(() => parse(toBytes("const { line = position;"))).toThrow(/expected ',' in binding pattern/);
+});
+
 test("rejects empty and unbalanced variable type annotations", () => {
   expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
   expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();

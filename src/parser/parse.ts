@@ -260,6 +260,67 @@ export function parse(source: Bytes): AstTable {
     }
   };
 
+  const parseBindingPattern = (parent: number): number => {
+    const open = tokens.kinds[token];
+    if (open !== SyntaxKind.OpenBraceToken && open !== SyntaxKind.OpenBracketToken)
+      throw new SyntaxError(`expected binding pattern at byte ${tokens.starts[token]}`);
+    const close = open === SyntaxKind.OpenBraceToken ? SyntaxKind.CloseBraceToken : SyntaxKind.CloseBracketToken;
+    const patternStart = tokens.starts[token++];
+    const kind = open === SyntaxKind.OpenBraceToken ? SyntaxKind.ObjectBindingPattern : SyntaxKind.ArrayBindingPattern;
+    const pattern = appendNode(ast, kind, parent, patternStart, 0);
+    while (tokens.kinds[token] !== close && tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
+      if (open === SyntaxKind.OpenBracketToken && tokens.kinds[token] === SyntaxKind.CommaToken) {
+        appendNode(ast, SyntaxKind.OmittedExpression, pattern, tokens.starts[token], 0);
+        token++;
+        continue;
+      }
+      const elementStart = tokens.starts[token];
+      const binding = appendNode(ast, SyntaxKind.BindingElement, pattern, elementStart, 0);
+      if (tokens.kinds[token] === SyntaxKind.DotDotDotToken) token++;
+      if (open === SyntaxKind.OpenBraceToken) {
+        if (!isIdentifierName(tokens.kinds[token]))
+          throw new SyntaxError(`expected property name in binding pattern at byte ${tokens.starts[token]}`);
+        const propertyStart = tokens.starts[token];
+        const propertyLength = tokenLength(tokens, tokenLengths, token);
+        token++;
+        if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+          appendNode(ast, SyntaxKind.Identifier, binding, propertyStart, propertyLength);
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.OpenBraceToken || tokens.kinds[token] === SyntaxKind.OpenBracketToken)
+            parseBindingPattern(binding);
+          else {
+            if (!isIdentifierName(tokens.kinds[token]))
+              throw new SyntaxError(`expected binding name at byte ${tokens.starts[token]}`);
+            appendNode(ast, SyntaxKind.Identifier, binding, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+            token++;
+          }
+        } else {
+          appendNode(ast, SyntaxKind.Identifier, binding, propertyStart, propertyLength);
+        }
+      } else if (tokens.kinds[token] === SyntaxKind.OpenBraceToken || tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
+        parseBindingPattern(binding);
+      } else {
+        if (!isIdentifierName(tokens.kinds[token]))
+          throw new SyntaxError(`expected binding name at byte ${tokens.starts[token]}`);
+        appendNode(ast, SyntaxKind.Identifier, binding, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+        token++;
+      }
+      setNodeLength(ast, binding,
+        tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - elementStart);
+      if (tokens.kinds[token] === SyntaxKind.CommaToken) {
+        token++;
+        continue;
+      }
+      if (tokens.kinds[token] !== close)
+        throw new SyntaxError(`expected ',' in binding pattern at byte ${tokens.starts[token]}`);
+    }
+    if (tokens.kinds[token] !== close)
+      throw new SyntaxError(`unterminated binding pattern at byte ${patternStart}`);
+    const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token++);
+    setNodeLength(ast, pattern, end - patternStart);
+    return pattern;
+  };
+
   const parseAtom = (): number => {
     if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
       const start = tokens.starts[token++];
@@ -1462,21 +1523,29 @@ export function parse(source: Bytes): AstTable {
         tokens.kinds[token] === SyntaxKind.VarKeyword) {
       const declarationKind = tokens.kinds[token];
       token++;
-      if (!isIdentifierName(tokens.kinds[token]))
+      if (!isIdentifierName(tokens.kinds[token]) && tokens.kinds[token] !== SyntaxKind.OpenBraceToken &&
+          tokens.kinds[token] !== SyntaxKind.OpenBracketToken)
         throw new SyntaxError(`expected variable name at byte ${tokens.starts[token]}`);
       const statement = appendNode(ast, SyntaxKind.VariableStatement, parent, statementStart, 0);
       addAstFlags(ast, statement, declarationKind === SyntaxKind.ConstKeyword ? AST_FLAG_CONST :
         declarationKind === SyntaxKind.LetKeyword ? AST_FLAG_LET : AST_FLAG_VAR);
       let statementEnd = statementStart;
       while (true) {
-        if (!isIdentifierName(tokens.kinds[token]))
+        if (!isIdentifierName(tokens.kinds[token]) && tokens.kinds[token] !== SyntaxKind.OpenBraceToken &&
+            tokens.kinds[token] !== SyntaxKind.OpenBracketToken)
           throw new SyntaxError(`expected variable name at byte ${tokens.starts[token]}`);
         const declarationStart = tokens.starts[token];
         const declaration = appendNode(ast, SyntaxKind.VariableDeclaration, statement, declarationStart, 0);
-        appendNode(ast, SyntaxKind.Identifier, declaration, declarationStart,
-          tokenLength(tokens, tokenLengths, token));
-        let declarationEnd = declarationStart + tokenLength(tokens, tokenLengths, token);
-        token++;
+        let declarationEnd: number;
+        if (tokens.kinds[token] === SyntaxKind.OpenBraceToken || tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
+          parseBindingPattern(declaration);
+          declarationEnd = tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1);
+        } else {
+          appendNode(ast, SyntaxKind.Identifier, declaration, declarationStart,
+            tokenLength(tokens, tokenLengths, token));
+          declarationEnd = declarationStart + tokenLength(tokens, tokenLengths, token);
+          token++;
+        }
         if (tokens.kinds[token] === SyntaxKind.ColonToken) {
           token++;
           const typeStart = token;
