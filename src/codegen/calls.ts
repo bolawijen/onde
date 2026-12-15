@@ -599,8 +599,18 @@ function resolveNamespaceFunction(table: AstTable, receiver: number, property: n
   return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
 }
 
+function unwrapCallCallee(table: AstTable, node: number): number {
+  while (node !== -1 && (
+    table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+    table.kinds[node] === SyntaxKind.AsExpression ||
+    table.kinds[node] === SyntaxKind.NonNullExpression ||
+    table.kinds[node] === SyntaxKind.SatisfiesExpression
+  )) node = table.firstChildren[node];
+  return node;
+}
+
 function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
-  const callee = table.firstChildren[index];
+  const callee = unwrapCallCallee(table, table.firstChildren[index]);
   if (callee === -1) return -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndex(astText(table, callee), ctx);
   if (table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return -1;
