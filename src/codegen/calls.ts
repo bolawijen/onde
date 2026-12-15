@@ -91,7 +91,7 @@ function writeNumberArg(list: number, argIndex: number, text: string, ctx: Compi
   return true;
 }
 
-function writeNativeIdentifierConstant(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+function writeIdentifierConstantArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
   const constant = readNumericConstant(id, ctx);
   if (constant === undefined) return false;
   writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
@@ -147,7 +147,7 @@ function writeNativeIdentifierRegister(
 
 function writeNativeIdentifierArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
   const id = readIntern(text, ctx);
-  if (writeNativeIdentifierConstant(list, argIndex, id, ctx)) return true;
+  if (writeIdentifierConstantArg(list, argIndex, id, ctx)) return true;
   if (writeNativeIdentifierArray(list, argIndex, id, ctx)) return true;
   if (writeNativeIdentifierObject(list, argIndex, id, ctx)) return true;
   if (writeNativeIdentifierBuffer(list, argIndex, text, ctx)) return true;
