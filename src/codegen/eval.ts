@@ -638,6 +638,16 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return true;
     }
 
+    case SyntaxKind.PostfixUnaryExpression:
+    case SyntaxKind.PrefixUnaryExpression: {
+      if (!table) return false;
+      const operand = table.firstChildren[index];
+      const operator = operatorText(table, index);
+      return table.kinds[operand] === SyntaxKind.Identifier &&
+        (operator === "++" || operator === "--") &&
+        updateNameByOne(readIntern(astText(table, operand), ctx), operator === "++", ctx);
+    }
+
     case SyntaxKind.BinaryExpression: {
       if (table) {
         const left = table.firstChildren[index];
@@ -998,13 +1008,27 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
   return false;
 }
 
-function assignTableIdentifierValue(table: AstTable, left: number, right: number, ctx: CompilerContext): boolean {
-  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
-  const dest = location?.kind === "global" ? R_R10 : readNameId(readIntern(astText(table, left), ctx), ctx);
-  if (dest === undefined || !expr(dest, table, ctx, right)) return false;
-  if (location?.kind === "global") storeNameLocation(location, dest, undefined, ctx);
-  ctx.floatVars[readIntern(astText(table, left), ctx)] = 0;
-  setIntegerVar(ctx, readIntern(astText(table, left), ctx), nativeIntegerExpression(table, right, ctx));
+function assignTableIdentifierValue(
+  table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
+): boolean {
+  const nameId = readIntern(astText(table, left), ctx);
+  const location = readNameLocation(nameId, ctx);
+  const global = location?.kind === "global" ? location : undefined;
+  const dest = global ? R_R10 : readNameId(nameId, ctx);
+  if (dest === undefined) return false;
+
+  if (operator === "=") {
+    if (!expr(dest, table, ctx, right)) return false;
+  } else {
+    const op = nativeBinOp(operator.slice(0, -1));
+    if (op === undefined) return false;
+    if (global) loadNameLocation(dest, global, undefined, ctx);
+    if (!applyNativeOp(dest, op, table, right, ctx)) return false;
+  }
+
+  if (global) storeNameLocation(global, dest, undefined, ctx);
+  ctx.floatVars[nameId] = 0;
+  setIntegerVar(ctx, nameId, operator === "=" ? nativeIntegerExpression(table, right, ctx) : undefined);
   return true;
 }
 
@@ -1058,8 +1082,8 @@ function assignTableAssignment(table: AstTable, index: number, ctx: CompilerCont
   const right = table.nextSiblings[left];
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
     return assignTableElement(table, left, right, ctx);
-  if (table.kinds[left] !== SyntaxKind.Identifier || operatorText(table, index) !== "=") return false;
-  return assignTableIdentifierValue(table, left, right, ctx);
+  if (table.kinds[left] !== SyntaxKind.Identifier) return false;
+  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx);
 }
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
@@ -1313,15 +1337,13 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
 
 function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContext): boolean {
   const location = readNameLocation(nameId, ctx);
-  const reg = location?.kind === "global"
-    ? location.register ?? R_R10
-    : readNameId(nameId, ctx);
+  const global = location?.kind === "global" ? location : undefined;
+  const reg = global ? R_R10 : readNameId(nameId, ctx);
   if (reg === undefined) return false;
-  if (location?.kind === "global" && location.register === undefined)
-    loadNameLocation(reg, location, undefined, ctx);
+  if (global) loadNameLocation(reg, global, undefined, ctx);
   if (increment) addImm(reg, 1, ctx);
   else subImm(reg, 1, ctx);
-  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+  if (global) storeNameLocation(global, reg, undefined, ctx);
   return true;
 }
 
