@@ -48,10 +48,10 @@ function nativeFunctionExists(table: AstTable, name: string): boolean {
   return false;
 }
 
-export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
+export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.ParenthesizedExpression)
-    return nativeTypeof(table, table.firstChildren[index], ctx);
+    return tableTypeof(table, table.firstChildren[index], ctx);
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return "string";
   if (kind === SyntaxKind.NumericLiteral) return "number";
@@ -78,7 +78,7 @@ export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContex
 }
 
 function writeNativeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const type = nativeTypeof(table, table.firstChildren[index], ctx);
+  const type = tableTypeof(table, table.firstChildren[index], ctx);
   if (type === undefined) return false;
   writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
   return true;
