@@ -57,6 +57,7 @@ export function assignTableAssignment(
 ): boolean {
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
+  const operator = operatorText(table, index);
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
     return assignTableElement(table, left, right, ctx, callbacks.evaluate);
   if (table.kinds[left] === SyntaxKind.PropertyAccessExpression) {
@@ -83,5 +84,5 @@ export function assignTableAssignment(
     return true;
   }
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
-  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, callbacks);
+  return assignTableIdentifierValue(table, left, right, operator, ctx, callbacks);
 }
