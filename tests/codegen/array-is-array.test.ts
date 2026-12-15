@@ -290,3 +290,12 @@ test("Array.isArray rejects array literals with missing child count metadata", (
   expect(() => isArray(args, ctx)).toThrow("invalid array literal");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects argument lists with truncated payload storage", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.argVals = new DataView(new ArrayBuffer(0));
+
+  expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+  expect(ctx.instructs.length).toBe(0);
+});
