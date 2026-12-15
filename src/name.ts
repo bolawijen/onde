@@ -269,10 +269,15 @@ export function readNameLocation(id: number, ctx: CompilerContext): NameLocation
     if (slot !== undefined) return { kind: "local", slot };
   }
   const offset = readGlobalNameOffset(id, ctx);
-  return offset === undefined ? undefined : {
+  if (offset === undefined) return undefined;
+  const register = readGlobalNameRegister(id, ctx);
+  // rbp is a valid legacy global cache register at module scope, but an active
+  // function frame owns it as the frame pointer. In that case globals must be
+  // loaded from their addressable data slots instead.
+  return {
     kind: "global",
     offset,
-    register: readGlobalNameRegister(id, ctx),
+    register: ctx.functionFrame && register === 5 ? undefined : register,
   };
 }
 
