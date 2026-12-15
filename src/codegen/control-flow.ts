@@ -217,6 +217,31 @@ export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
   );
 }
 
+// Integer bitwise operations on 64-bit register values.
+export function andReg(dest: number, src: number, ctx: CompilerContext): void {
+  ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x21, modrmRR(dest, src));
+}
+
+export function orReg(dest: number, src: number, ctx: CompilerContext): void {
+  ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x09, modrmRR(dest, src));
+}
+
+export function xorReg(dest: number, src: number, ctx: CompilerContext): void {
+  ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x31, modrmRR(dest, src));
+}
+
+export function andImm(reg: number, imm: number, ctx: CompilerContext): void {
+  immOp(4, reg, imm, ctx);
+}
+
+export function orImm(reg: number, imm: number, ctx: CompilerContext): void {
+  immOp(1, reg, imm, ctx);
+}
+
+export function xorImm(reg: number, imm: number, ctx: CompilerContext): void {
+  immOp(6, reg, imm, ctx);
+}
+
 // neg r/m64 -> REX.W f7 /3
 export function neg(reg: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xc0 | (3 << 3) | (reg & 7));
