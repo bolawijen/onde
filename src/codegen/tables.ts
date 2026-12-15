@@ -143,8 +143,9 @@ function commitObjectRegister(name: string, reg: number, ctx: CompilerContext): 
 export function allocObject(name: string, propertyNames: number[], ctx: CompilerContext): number | undefined {
   const reg = objectRegister(name, ctx);
   if (reg === undefined) return undefined;
+  const propertyCount = propertyNames.length;
   const layout = createObjectLayout(propertyNames, ctx);
-  mmap(Math.max(8, propertyNames.length * 8), reg, ctx);
+  mmap(Math.max(8, propertyCount * 8), reg, ctx);
   commitObjectRegister(name, reg, ctx);
   ctx.objectLayouts[writeIntern(name, ctx)] = layout;
   return reg;
