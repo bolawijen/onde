@@ -31,11 +31,11 @@ import { maxExpressions, maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
 import type { AstTable } from "../parser/ast";
-import { expr as evaluateSourceExpression } from "./eval";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
+type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
 const CALL_CALL_R_RAX = 0;
 const CALL_R_R10 = 10;
@@ -206,6 +206,7 @@ type SourceCallArguments = { list: number; savedRegisters: number[] };
 function writeSourceArg(
   list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext,
   savedRegisters: number[],
+  evaluate: TableExpressionEvaluator,
 ): boolean {
   if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.StringLiteral) {
@@ -220,7 +221,7 @@ function writeSourceArg(
     const register = nameVarRegister(savedRegisters.length);
     pushReg(register, ctx);
     savedRegisters.push(register);
-    if (!evaluateSourceExpression(register, table, ctx, index)) {
+    if (!evaluate(register, table, ctx, index)) {
       savedRegisters.pop();
       popReg(register, ctx);
       return false;
@@ -231,12 +232,14 @@ function writeSourceArg(
   return false;
 }
 
-function buildSourceCallArguments(table: AstTable, callee: number, ctx: CompilerContext): SourceCallArguments {
+function buildSourceCallArguments(
+  table: AstTable, callee: number, ctx: CompilerContext, evaluate: TableExpressionEvaluator,
+): SourceCallArguments {
   const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
   const savedRegisters: number[] = [];
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeSourceArg(args, argIndex, table, arg, ctx, savedRegisters)) {
+    if (!writeSourceArg(args, argIndex, table, arg, ctx, savedRegisters, evaluate)) {
       for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
       throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
     }
@@ -279,9 +282,10 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
 
 function invokeSourceMember(
   table: AstTable, callee: number, ctx: CompilerContext,
-  resolved: any,
+  resolved: SourceCallResolution,
+  evaluate: TableExpressionEvaluator,
 ): void {
-  const built = buildSourceCallArguments(table, callee, ctx);
+  const built = buildSourceCallArguments(table, callee, ctx, evaluate);
   try {
     ctx.sourceCallResult = resolved.member!(built.list, ctx);
   } catch (error) {
@@ -297,6 +301,7 @@ function invokeSourceMember(
 
 function pluginCall(
   dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
+  evaluate: TableExpressionEvaluator,
 ): boolean {
   const resolved = resolveSourceCall(table, callee, ctx);
   if (!resolved) return false;
@@ -305,7 +310,7 @@ function pluginCall(
     return false;
   }
   ctx.sourceCallResult = undefined;
-  invokeSourceMember(table, callee, ctx, resolved);
+  invokeSourceMember(table, callee, ctx, resolved, evaluate);
   if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
     movReg(dest, ctx.sourceCallResult, ctx);
   return typeof ctx.sourceCallResult === "number" || statement;
@@ -533,7 +538,7 @@ export function sourceCall(
   return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
     stringStartsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx) ||
-    pluginCall(dest, table, table.firstChildren[index], ctx, statement);
+    (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate));
 }
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
