@@ -1,11 +1,15 @@
+import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
+import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
+import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
-import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
-import { getBuffer, bufferLength, objectPropertySlot, PROP_OBJECT } from "./tables";
+import { dataAddr, loadElem, movImm, movFloatImm, movReg } from "./control-flow";
+import { objectAccess } from "./object";
+import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, objectPropertySlot, PROP_OBJECT } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { nativeUserCall } from "./calls";
@@ -89,6 +93,57 @@ export function tablePropertyAccess(
         layout = childLayout;
       }
     }
+  }
+  return false;
+}
+
+
+export function expressionPropertyAccess(
+  dest: number, pa: ts.PropertyAccessExpression, ctx: CompilerContext,
+): boolean {
+  if (pa.expression.kind === SyntaxKind.Identifier) {
+    const namespaceId = readIntern(identifierText(pa.expression as ts.Identifier), ctx);
+    const memberId = readIntern(identifierText(pa.name), ctx);
+    const constantId = namespaceId === -1 || memberId === -1
+      ? undefined
+      : namespaceConstant(namespaceId, memberId, ctx);
+    const constantValue = constantId === undefined ? undefined : readNumericConstant(constantId, ctx);
+    if (constantValue !== undefined) {
+      if (Number.isSafeInteger(constantValue)) movImm(dest, constantValue, ctx);
+      else movFloatImm(dest, constantValue, ctx);
+      return true;
+    }
+    const constantReg = constantId === undefined ? undefined : nameValueRegister(constantId, dest, ctx);
+    if (constantReg !== undefined) {
+      movReg(dest, constantReg, ctx);
+      return true;
+    }
+  }
+  const access = objectAccess(pa, ctx);
+  if (access) {
+    loadElem(dest, access.base, access.offset, 8, false, ctx);
+    return true;
+  }
+  if (pa.expression.kind === SyntaxKind.Identifier) {
+    const blob = getBlob(identifierText(pa.expression as ts.Identifier), ctx);
+    if (blob !== -1) {
+      if (identifierText(pa.name) === "size") { movImm(dest, blobLength(blob, ctx), ctx); return true; }
+      if (identifierText(pa.name) === "type") {
+        // Accommodated only when a type was given; otherwise a no-op zero.
+        const type = blobType(blob, ctx);
+        if (type >= 0) dataAddr(dest, type, ctx);
+        else movImm(dest, 0, ctx);
+        return true;
+      }
+    }
+  }
+  if (identifierText(pa.name) === "length") {
+    if (pa.expression.kind === SyntaxKind.Identifier) {
+      const buf = getBuffer(identifierText(pa.expression as ts.Identifier), ctx);
+      if (buf !== -1) { movImm(dest, bufferLength(buf, ctx), ctx); return true; }
+    }
+    const str = evalString(pa.expression, ctx);
+    if (str !== null) { movImm(dest, [...str].length, ctx); return true; }
   }
   return false;
 }
