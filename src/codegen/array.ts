@@ -156,10 +156,6 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   const indexReg = name === R10 ? R11 : R10;
   pushReg(name, ctx);
   lowerElementIndex(indexReg, indexExpr, ctx);
-  if (false) {
-    popReg(name, ctx);
-    return false;
-  }
   pushReg(indexReg, ctx);
   const valueReg = bufferStoreValueRegister(valueExpr, ctx, expr);
   if (valueReg === undefined) {
