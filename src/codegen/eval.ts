@@ -419,7 +419,9 @@ function arrayElementTotal(list: AstTable, node: number): number {
 }
 
 function arrayElementTail(list: AstTable, element: number): number {
-  return element === -1 ? 0 : 1 + arrayElementTail(list, list.nextSiblings[element]);
+  let count = 0;
+  for (let current = element; current !== -1; current = list.nextSiblings[current]) count++;
+  return count;
 }
 
 function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
