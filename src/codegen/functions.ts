@@ -114,7 +114,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcOffsets.push(-1);
       let returnLayout = -1;
       let returnParamIndex = -1;
-      const body = child;
+      const body = bodyNode;
       const localLayouts = new Map<number, number>();
       const localParamIndices = new Map<number, number>();
       let localSlotCount = 0;
