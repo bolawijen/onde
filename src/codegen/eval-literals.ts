@@ -3,6 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
+import { movImm, movFloatImm } from "./control-flow";
 import { stringAddr } from "./tables";
 
 export function lowerStringLiteral(
