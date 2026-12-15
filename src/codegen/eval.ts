@@ -3,7 +3,7 @@ import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { namespaceConstant, namespaceFunction } from "./context";
 import type { CompilerContext } from "./context";
-import { readIntern, readNumericConstant, writeIntern } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
   cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
@@ -23,6 +23,7 @@ import {
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { funcIndex } from "./functions";
 import { readNameId, writeNameId } from "../name";
+import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
@@ -515,6 +516,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (constant !== undefined) {
         if (Number.isSafeInteger(constant)) movImm(dest, constant, ctx);
         else movFloatImm(dest, constant, ctx);
+        return true;
+      }
+      const location = readNameLocation(nameId, ctx);
+      if (location?.kind === "global") {
+        loadNameLocation(dest, location, undefined, ctx);
         return true;
       }
       const reg = readNameId(nameId, ctx);
