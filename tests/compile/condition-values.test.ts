@@ -63,3 +63,45 @@ test("if conditions lower length reads from Bytes instances nested in objects", 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("boolean comparison expressions materialize values outside conditions", () => {
+  const ctx = compile(`
+    let left = 2;
+    let right = 3;
+    let equal = left === right;
+    let notEqual = left !== right;
+    let less = left < right;
+    let lessOrEqual = left <= right;
+    let greater = left > right;
+    let greaterOrEqual = left >= right;
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("logical expressions materialize short-circuit boolean values", () => {
+  const ctx = compile(`
+    let left = 2;
+    let right = 3;
+    let both = left < right && right > left;
+    let either = left > right || right > left;
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("nested comparison values can be used as conditions", () => {
+  const ctx = compile(`
+    let left = 2;
+    let right = 3;
+    let matched = left < right;
+    if (matched === true) {
+      let result = 1;
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
