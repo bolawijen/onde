@@ -10,7 +10,7 @@ function containsBytes(bytes: Uint8Array, sequence: number[]): boolean {
 function resultImmediate(source: string): number {
   const ctx = compile(source);
   expect(ctx.warnings).toEqual([]);
-  expect(ctx.instructs.length).toBe(6);
+  expect(ctx.instructs.length).toBe(15);
   return ctx.instructs.buffer[2];
 }
 
