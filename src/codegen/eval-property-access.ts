@@ -162,12 +162,20 @@ export function tableObjectAccess(
 ): { base: number; offset: number; slot: number } | undefined {
   const properties: string[] = [];
   let root = index;
+  while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+    root = table.firstChildren[root];
+    if (root === -1) return undefined;
+  }
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return undefined;
     properties.unshift(astText(table, property));
     root = receiver;
+    while (table.kinds[root] === SyntaxKind.ParenthesizedExpression) {
+      root = table.firstChildren[root];
+      if (root === -1) return undefined;
+    }
   }
   if (properties.length === 0) return undefined;
   let layout = -1;
