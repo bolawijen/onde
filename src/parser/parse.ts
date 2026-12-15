@@ -218,7 +218,7 @@ export function parse(source: Bytes): AstTable {
         while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
           const kind = tokens.kinds[token];
           if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
-              [SyntaxKind.CommaToken, SyntaxKind.CloseParenToken, SyntaxKind.CloseBracketToken,
+              [SyntaxKind.CommaToken, SyntaxKind.ColonToken, SyntaxKind.CloseParenToken, SyntaxKind.CloseBracketToken,
                SyntaxKind.CloseBraceToken, SyntaxKind.SemicolonToken, SyntaxKind.EqualsToken,
                SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken,
                SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AmpersandAmpersandToken,

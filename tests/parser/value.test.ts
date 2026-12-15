@@ -59,6 +59,18 @@ test("parses numeric values in an object literal", () => {
   expect(values).toEqual(["0b101010", "0o755", "42", "0x2a"]);
 });
 
+test("parses type assertions in both arms of a conditional expression", () => {
+  const source = "const value = ready ? (candidate as Result) : (fallback as Result);";
+  const ast = parse(toBytes(source));
+  expect(ast.kinds).toContain(SyntaxKind.ConditionalExpression);
+  expect(nodeLength(ast, ast.firstChildren[0])).toBe(source.length);
+});
+
+test("rejects a conditional expression without its colon", () => {
+  expect(() => parse(toBytes("const value = ready ? candidate as Result fallback;")))
+    .toThrow(/expected ':' in conditional expression/);
+});
+
 test("parses other scalar values in array and object literals", () => {
   const array = parse(toBytes('(["text", true, false, null, undefined, -1244, +121, 1.5, 1_200]);'));
   const object = parse(toBytes('({ text: "text", yes: true, no: false, nil: null, missing: undefined, negative: -1244, positive: +121, ratio: 1.5, count: 1_200 });'));
