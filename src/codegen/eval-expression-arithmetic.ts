@@ -1,0 +1,79 @@
+import type * as ts from "typescript";
+import type { CompilerContext } from "./context";
+import type { Operand } from "./control-flow";
+import { addImm, addReg, divMod, imulImm, imulReg, movImm, popReg, pushReg, subImm, subReg } from "./control-flow";
+import type { BinOp } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD } from "./ops";
+
+const R_RAX = 0;
+const R_R10 = 10;
+const R_R11 = 11;
+
+type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
+type OperandResolver = (expression: ts.Expression, ctx: CompilerContext) => Operand | undefined;
+type DivisionScanner = (node: ts.Node) => boolean;
+
+function resolveRightOperand(
+  expression: ts.Expression, dest: number, ctx: CompilerContext,
+  evaluate: ExpressionEvaluator, resolveOperand: OperandResolver, containsDivMod: DivisionScanner,
+): Operand | undefined {
+  if (expression.kind === ts.SyntaxKind.PrefixUnaryExpression) {
+    const unary = expression as ts.PrefixUnaryExpression;
+    if (unary.operator === ts.SyntaxKind.MinusToken && unary.operand.kind === ts.SyntaxKind.NumericLiteral)
+      return { imm: -Number((unary.operand as ts.NumericLiteral).text) };
+  }
+
+  const simple = resolveOperand(expression, ctx);
+  if (simple) return simple;
+
+  const scratch = dest === R_RAX ? R_R11 : R_RAX;
+  if (expression.kind === ts.SyntaxKind.BinaryExpression || expression.kind === ts.SyntaxKind.ParenthesizedExpression) {
+    const guarded = containsDivMod(expression) && (dest === R_RAX || dest === R_R10 || dest === R_R11);
+    if (guarded) pushReg(dest, ctx);
+    const ok = evaluate(scratch, expression, ctx);
+    if (guarded) popReg(dest, ctx);
+    if (ok) return { reg: scratch };
+  }
+
+  return undefined;
+}
+
+function applyDivision(
+  dest: number, right: ts.Expression, modulo: boolean, ctx: CompilerContext,
+  evaluate: ExpressionEvaluator, resolveOperand: OperandResolver,
+): boolean {
+  const simple = resolveOperand(right, ctx);
+  if (simple && "reg" in simple) {
+    divMod(dest, dest, simple.reg, modulo, ctx);
+    return true;
+  }
+  const scratch = dest === R_R10 ? R_R11 : R_R10;
+  if (simple && "imm" in simple) movImm(scratch, simple.imm, ctx);
+  else if (!evaluate(scratch, right, ctx)) return false;
+  divMod(dest, dest, scratch, modulo, ctx);
+  return true;
+}
+
+export function applyExpressionBinaryOperation(
+  dest: number, op: BinOp, right: ts.Expression, ctx: CompilerContext,
+  evaluate: ExpressionEvaluator, resolveOperand: OperandResolver, containsDivMod: DivisionScanner,
+): boolean {
+  if (op === BIN_DIV || op === BIN_MOD)
+    return applyDivision(dest, right, op === BIN_MOD, ctx, evaluate, resolveOperand);
+
+  const rhs = resolveRightOperand(right, dest, ctx, evaluate, resolveOperand, containsDivMod);
+  if (!rhs) return false;
+
+  switch (op) {
+    case BIN_ADD:
+      if ("imm" in rhs) addImm(dest, rhs.imm, ctx); else addReg(dest, rhs.reg, ctx);
+      return true;
+    case BIN_SUB:
+      if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
+      return true;
+    case BIN_MUL:
+      if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
+      return true;
+  }
+  return false;
+}
