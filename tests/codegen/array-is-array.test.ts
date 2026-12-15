@@ -62,6 +62,13 @@ test("Array.isArray rejects an invalid argument-list id", () => {
   expect(() => isArray(99, ctx)).toThrow("received an invalid argument list");
 });
 
+test("Array.isArray rejects an unsupported argument kind", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  expect(() => isArray(args, ctx)).toThrow("cannot classify an unsupported argument");
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("Array.isArray rejects an unclassified runtime pointer", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
