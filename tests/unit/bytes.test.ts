@@ -48,3 +48,19 @@ test("Bytes.push rejects unsafe logical length arithmetic before mutation", () =
   expect(Number.isNaN(bytes.length)).toBe(true);
   expect(bytes.buffer.length).toBe(0);
 });
+
+test("Bytes integer writers reject unsafe logical lengths before mutation", () => {
+  const writers = [
+    (bytes: Bytes) => bytes.setUint8(1),
+    (bytes: Bytes) => bytes.setUint32(1),
+    (bytes: Bytes) => bytes.setUint64(1n),
+  ];
+
+  for (const write of writers) {
+    const bytes = new Bytes();
+    bytes.length = Number.NaN;
+    expect(() => write(bytes)).toThrow(RangeError);
+    expect(Number.isNaN(bytes.length)).toBe(true);
+    expect(bytes.buffer.length).toBe(0);
+  }
+});

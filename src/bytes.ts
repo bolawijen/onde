@@ -39,6 +39,14 @@ export class Bytes {
     this.length = used;
   }
 
+  private requiredLength(size: number): number {
+    const required = this.length + size;
+    if (!Number.isSafeInteger(this.length) || this.length < 0 ||
+        !Number.isSafeInteger(required) || required < this.length)
+      throw new RangeError("byte length exceeds safe integer range");
+    return required;
+  }
+
   private grow(required: number): void {
     if (required > this.buffer.length) {
       const growth = this.length < 1024 ? this.length : 1024;
@@ -52,10 +60,7 @@ export class Bytes {
   push(...args: (number | number[] | Uint8Array)[]): void {
     for (const arg of args) {
       const size = typeof arg === "number" ? 1 : arg.length;
-      const required = this.length + size;
-      if (!Number.isSafeInteger(this.length) || this.length < 0 ||
-          !Number.isSafeInteger(required) || required < this.length)
-        throw new RangeError("byte length exceeds safe integer range");
+      const required = this.requiredLength(size);
 
       if (typeof arg === "number") {
         Bytes.prototype.grow.call(this, required);
@@ -73,7 +78,7 @@ export class Bytes {
       throw new RangeError(`invalid uint8: ${value}`);
     }
 
-    const required = this.length + 1;
+    const required = this.requiredLength(1);
     if (required > this.buffer.length) {
       const growth = this.length < 1024 ? this.length : 1024;
       const newCapacity = Math.max(required, this.buffer.length + growth);
@@ -90,7 +95,7 @@ export class Bytes {
       throw new RangeError(`invalid uint32: ${value}`);
     }
 
-    const required = this.length + 4;
+    const required = this.requiredLength(4);
     if (required > this.buffer.length) {
       const growth = this.length < 1024 ? this.length : 1024;
       const newCapacity = Math.max(required, this.buffer.length + growth);
@@ -112,7 +117,7 @@ export class Bytes {
       throw new RangeError(`invalid uint64: ${value}`);
     }
 
-    const required = this.length + 8;
+    const required = this.requiredLength(8);
     if (required > this.buffer.length) {
       const growth = this.length < 1024 ? this.length : 1024;
       const newCapacity = Math.max(required, this.buffer.length + growth);
