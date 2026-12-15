@@ -9,7 +9,8 @@ import { applyBinaryOperation } from "./eval-arithmetic";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tableObjectAccess } from "./eval-property-access";
 import { loadElem, popReg, pushReg, storeElem } from "./control-flow";
-import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_UNKNOWN } from "./tables";
+import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN } from "./tables";
+import { registerObjectLiteral } from "./object-literal";
 import { operatorText } from "../parser/ast";
 
 
@@ -76,11 +77,18 @@ export function assignTableAssignment(
     popReg(10, ctx);
     storeElem(10, access.offset, 11, 8, ctx);
     ctx.objectPropValues[access.slot] = undefined;
-    ctx.objectPropObjectIds[access.slot] = -1;
     const kind = table.kinds[right];
-    ctx.objectPropValueTypes[access.slot] = kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
-      : kind === SyntaxKind.StringLiteral ? PROP_STRING
-      : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
+    if (kind === SyntaxKind.ObjectLiteralExpression) {
+      const layout = registerObjectLiteral(table, right, ctx);
+      if (layout === undefined) return false;
+      ctx.objectPropObjectIds[access.slot] = layout;
+      ctx.objectPropValueTypes[access.slot] = PROP_OBJECT;
+    } else {
+      ctx.objectPropObjectIds[access.slot] = -1;
+      ctx.objectPropValueTypes[access.slot] = kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
+        : kind === SyntaxKind.StringLiteral ? PROP_STRING
+        : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
+    }
     return true;
   }
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
