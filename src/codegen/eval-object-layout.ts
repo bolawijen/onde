@@ -14,7 +14,7 @@ import { objectPropertySlot, PROP_OBJECT } from "./tables";
  * inherits the layout of the corresponding argument, including when the
  * argument is a nested property (for example identity(state.options)).
  */
-function objectArgumentLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
+export function objectValueLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
   const properties: string[] = [];
   let root = argument;
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
@@ -44,7 +44,7 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
   if (paramIndex < 0) return -1;
   let argument = table.nextSiblings[callee];
   for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
-  return argument === -1 ? -1 : objectArgumentLayout(table, argument, ctx);
+  return argument === -1 ? -1 : objectValueLayout(table, argument, ctx);
 }
 
 function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
