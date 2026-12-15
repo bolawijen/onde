@@ -19,3 +19,13 @@ test("Array.isArray returns false for primitive and byte-buffer arguments", () =
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
+
+test("Array.isArray classifies known array and object bindings", () => {
+  const array = compile("let values = [1, 2]; let result = Array.isArray(values);", { modules: loadModules() });
+  expect(array.warnings).toEqual([]);
+  expect(array.instructs.length).toBeGreaterThan(0);
+
+  const object = compile("let value = { item: 1 }; let result = Array.isArray(value);", { modules: loadModules() });
+  expect(object.warnings).toEqual([]);
+  expect(object.instructs.length).toBeGreaterThan(0);
+});
