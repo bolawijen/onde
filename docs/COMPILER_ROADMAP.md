@@ -66,9 +66,12 @@ Pekerjaan:
 2. Berikan setiap local identitas binding dan stack-slot yang stabil; identitas harus mengikuti lexical scope, bukan hanya nama identifier yang di-intern.
 3. Pastikan shadowing pada nested block menghasilkan slot berbeda dan lookup selalu memilih binding terdekat.
 4. Buat local read/write location-aware.
-5. Migrasikan mutation, call argument, array, dan jalur akses local lain.
-6. Pisahkan jumlah parameter fungsi dari jumlah register argumen ABI.
-7. Hapus batas enam local dari jalur produksi.
+5. Pindahkan global/module binding dari register callee-saved ke storage data yang addressable; akses global harus memakai load/store location-aware dan tidak dibatasi jumlah register.
+6. Migrasikan mutation, call argument, array, dan seluruh jalur akses local/global lain ke storage location.
+7. Pisahkan jumlah parameter fungsi dari jumlah register argumen ABI.
+8. Hapus batas enam local dari jalur produksi.
+
+**Catatan implementasi saat ini:** API global/local dan NameLocation sudah dipisahkan, tetapi global masih dipetakan ke enam register lama. CI self-host terbaru melewati kegagalan import tipe frame, lalu berhenti ketika global ketujuh (fd) dialokasikan. Karena itu global data storage perlu diselesaikan sebelum mengaktifkan frame local; pemisahan tabel global/local belum menghilangkan batas enam.
 
 **Exit criteria**
 - 7, 16, 100, dan lebih banyak local dapat dikompilasi dan dijalankan.
