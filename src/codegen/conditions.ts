@@ -252,8 +252,13 @@ function resolveTableBinaryCondition(table: AstTable, index: number, ctx: Compil
 
 function resolveTableCondition(table: AstTable, index: number, ctx: CompilerContext)
   : { left: Operand; right: Operand; jcc: number } | undefined {
-  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+  while (index >= 0 && (
+    table.kinds[index] === SyntaxKind.ParenthesizedExpression ||
+    table.kinds[index] === SyntaxKind.AsExpression ||
+    table.kinds[index] === SyntaxKind.NonNullExpression
+  ))
     index = table.firstChildren[index];
+  if (index < 0) return undefined;
   const kind = table.kinds[index];
   if (kind === SyntaxKind.PrefixUnaryExpression && operatorText(table, index) === "!")
     return resolveTablePrefixCondition(table, index, ctx);
