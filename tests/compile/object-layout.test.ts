@@ -31,3 +31,26 @@ test("source postfix increment and decrement update object properties", () => {
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("object-returning parameter calls preserve nested argument layouts", async () => {
+  const { parse } = await import("../harness");
+  const { objectReturnLayout } = await import("../../src/codegen/eval-object-layout");
+  const { SyntaxKind } = await import("../../src/parser/syntax");
+  const source = `
+    function identity(value) { return value; }
+    const state = { nested: { value: 42 } };
+    identity(state.nested).value;
+  `;
+  const ctx = compile(source);
+  const ast = parse(source);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+  const stateId = ast.identify("state");
+  const rootLayout = ctx.objectLayouts[stateId];
+  const nestedSlot = objectPropertySlot(rootLayout, "nested", ctx);
+  const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
+
+  expect(ctx.funcReturnParamIndices[0]).toBe(0);
+  expect(nestedLayout).toBeGreaterThanOrEqual(0);
+  expect(objectReturnLayout(ast, call, ctx)).toBe(nestedLayout);
+  expect(ctx.warnings).toEqual([]);
+});
