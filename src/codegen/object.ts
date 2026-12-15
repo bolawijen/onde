@@ -34,10 +34,10 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
     node = (node as ts.PropertyAccessExpression).expression;
   }
   if (node.kind !== SyntaxKind.Identifier || properties.length === 0) return undefined;
-  const root = identifierText(node as ts.Identifier);
+  let root: any = identifierText(node as ts.Identifier);
   let layout = objectLayoutForName(root, ctx);
-  let base = readNameId(readIntern(root, ctx), ctx);
-  if (layout < 0 || base === undefined) return undefined;
+  root = readNameId(readIntern(root, ctx), ctx);
+  if (layout < 0 || root === undefined) return undefined;
 
   const slots: number[] = [];
   const parentLayouts: number[] = [];
@@ -53,11 +53,11 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
     }
   }
   for (let i = 0; i < slots.length - 1; i++) {
-    loadElem(RAX, base, (slots[i] - ctx.objectPropStarts[parentLayouts[i]]) * 8, 8, false, ctx);
-    base = RAX;
+    loadElem(RAX, root, (slots[i] - ctx.objectPropStarts[parentLayouts[i]]) * 8, 8, false, ctx);
+    root = RAX;
   }
   const parentLayout = parentLayouts[parentLayouts.length - 1];
-  return { base, offset: (slots[slots.length - 1] - ctx.objectPropStarts[parentLayout]) * 8, slot: slots[slots.length - 1] };
+  return { base: root, offset: (slots[slots.length - 1] - ctx.objectPropStarts[parentLayout]) * 8, slot: slots[slots.length - 1] };
 }
 
 export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.PropertyAssignment[] | undefined {
