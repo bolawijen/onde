@@ -63,7 +63,7 @@ export function assignTableAssignment(
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
     return assignTableElement(table, left, right, ctx, callbacks.evaluate);
   if (table.kinds[left] === SyntaxKind.PropertyAccessExpression) {
-    const access = tableObjectAccess(table, left, ctx);
+    const access = tableObjectAccess(table, left, ctx, callbacks.evaluate);
     if (!access) return false;
     const kind = table.kinds[right];
     // Resolve layout metadata before emitting the assignment so unsupported
