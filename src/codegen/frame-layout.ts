@@ -7,6 +7,7 @@
  */
 
 export const FUNCTION_SAVED_REGISTER_SLOTS = 5;
+const MAX_SAFE_FRAME_SLOTS = 1_125_899_906_842_623;
 
 export type FunctionFrameLayout = {
   localSlots: number;
@@ -32,7 +33,7 @@ export function createFunctionFrameLayout(
   assertSlotCount(spillSlots, "spill");
   const slotCount = localSlots + spillSlots;
   if (!Number.isSafeInteger(FUNCTION_SAVED_REGISTER_SLOTS + slotCount) ||
-      FUNCTION_SAVED_REGISTER_SLOTS + slotCount > Math.floor(Number.MAX_SAFE_INTEGER / 8))
+      FUNCTION_SAVED_REGISTER_SLOTS + slotCount > MAX_SAFE_FRAME_SLOTS)
     throw new RangeError("function frame is too large");
 
   // Function entry has rsp % 16 == 8. push rbp aligns it; saving five
