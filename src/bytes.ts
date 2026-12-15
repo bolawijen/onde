@@ -62,15 +62,19 @@ export class Bytes {
   }
 
   push(...args: (number | number[] | Uint8Array)[]): void {
+    const prepared: (number | Uint8Array)[] = [];
     let totalSize = 0;
     for (const arg of args) {
       if (typeof arg === "number") {
+        prepared.push(arg);
         totalSize++;
       } else if (Array.isArray(arg) || arg instanceof Uint8Array) {
-        if (!Number.isSafeInteger(arg.length) || arg.length < 0 ||
-            !Number.isSafeInteger(totalSize + arg.length))
+        // Snapshot and convert every payload before growing or mutating this buffer.
+        const bytes = Uint8Array.from(arg);
+        if (!Number.isSafeInteger(totalSize + bytes.length))
           throw new RangeError("byte append size exceeds safe integer range");
-        totalSize += arg.length;
+        prepared.push(bytes);
+        totalSize += bytes.length;
       } else {
         throw new TypeError("byte append expects a number, number array, or Uint8Array");
       }
@@ -78,7 +82,7 @@ export class Bytes {
 
     const required = this.requiredLength(totalSize);
     Bytes.prototype.grow.call(this, required);
-    for (const arg of args) {
+    for (const arg of prepared) {
       if (typeof arg === "number") {
         this.buffer[this.length++] = arg;
       } else {

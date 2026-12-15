@@ -59,6 +59,25 @@ test("Bytes.push reserves capacity once for a mixed append", () => {
   expect(Array.from(bytes.buffer.subarray(0, bytes.length))).toEqual([1, 2, 3, 4, 5, 6]);
 });
 
+test("Bytes.push converts every array payload before mutating", () => {
+  const bytes = new Bytes();
+  bytes.push(1, 2);
+  const before = bytes.buffer;
+  const hostile = [3, 4];
+  Object.defineProperty(hostile, 1, {
+    get() { throw new Error("hostile array getter"); },
+  });
+
+  expect(() => bytes.push(5, hostile)).toThrow("hostile array getter");
+  expect(bytes.length).toBe(2);
+  expect(bytes.buffer).toBe(before);
+  expect(Array.from(bytes.buffer.subarray(0, bytes.length))).toEqual([1, 2]);
+
+  expect(() => bytes.push(6, [7, Symbol("invalid") as unknown as number])).toThrow(TypeError);
+  expect(bytes.length).toBe(2);
+  expect(bytes.buffer).toBe(before);
+});
+
 test("Bytes.push rejects unsafe logical length arithmetic before mutation", () => {
   const bytes = new Bytes();
   bytes.length = Number.NaN;
