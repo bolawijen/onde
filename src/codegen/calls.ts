@@ -1,4 +1,3 @@
-import { forEachChild } from "typescript";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -452,19 +451,34 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
   return list;
 }
 
+// TypeScript AST nodes can be plain structural objects in the selfhost
+// frontend; getChildren() is not part of that representation. Walk only
+// enumerable syntax-node fields and skip semantic/back-reference fields.
+function visitNodeChildren(node: ts.Node, visit: (child: ts.Node) => boolean): boolean {
+  const record = node as unknown as { [key: string]: unknown };
+  for (const key in record) {
+    if (key === "parent" || key === "symbol" || key === "locals" ||
+        key === "flowNode" || key === "emitNode" || key === "original" ||
+        key === "jsDocCache") continue;
+    const value = record[key];
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== null && typeof item === "object" &&
+            typeof (item as { kind?: unknown }).kind === "number" &&
+            visit(item as ts.Node)) return true;
+      }
+    } else if (value !== null && typeof value === "object" &&
+        typeof (value as { kind?: unknown }).kind === "number" &&
+        visit(value as ts.Node)) return true;
+  }
+  return false;
+}
+
 // Does this expression contain a call anywhere in its subtree? Arguments that
 // do are rejected: a nested call would clobber the argument registers set so far.
 function containsCall(node: ts.Node): boolean {
   if (node.kind === SyntaxKind.CallExpression) return true;
-  let found = false;
-  forEachChild(node, child => {
-    if (containsCall(child)) {
-      found = true;
-      return true;
-    }
-    return undefined;
-  });
-  return found;
+  return visitNodeChildren(node, containsCall);
 }
 
 // Does this expression contain a division or modulo anywhere in its subtree?
@@ -475,15 +489,7 @@ export function containsDivMod(node: ts.Node): boolean {
     const op = binOpOf((node).operatorToken.kind);
     if (op === BinOp.Div || op === BinOp.Mod) return true;
   }
-  let found = false;
-  forEachChild(node, child => {
-    if (containsDivMod(child)) {
-      found = true;
-      return true;
-    }
-    return undefined;
-  });
-  return found;
+  return visitNodeChildren(node, containsDivMod);
 }
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
