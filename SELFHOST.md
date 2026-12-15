@@ -11,8 +11,8 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The current branch checkpoint recorded here is
-`feat/native-compiler` at `2fd9ddf5154b908653ac8cd0c9e683745dcf23a4`
-(2026-12-14). Recheck CI and the branch head before relying on this snapshot.
+`feat/native-compiler` at `430995c43d5880375b2651e46e76af9999c9e5fb`
+(2026-12-15). Recheck CI and the branch head before relying on this snapshot.
 
 ## Bootstrap compiler and smoke check
 
@@ -33,31 +33,36 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `2fd9ddf5154b908653ac8cd0c9e683745dcf23a4`:
+For commit `430995c43d5880375b2651e46e76af9999c9e5fb`:
 
-- Bun tests: **238 passed, 0 failed**.
+- Unit tests: passed.
+- Parser tests: passed.
+- Compile tests: passed.
+- Codegen tests: passed.
 - Bootstrap executable setup: passed.
-- `Verify native self-host bootstrap`: **failed**.
-- The first fatal allocation error in the self-host log is:
+- `Verify self-host bootstrap`: **failed**.
 
-  ```text
-  cannot allocate local variable "slot":
-  six registers exhausted;
-  locals=[list, index, kind, value, ctx, count]
-  ```
+The first fatal allocation error in the self-host log is:
 
-The failing allocation occurs while codegen processes object-layout support.
-This is a register/local-storage capacity failure, not evidence that the
-object-layout contract itself is wrong. The compiler currently has a fixed
-register pool and no general spill/reload path for these locals. Do not work
-around this by silently increasing the limit or by changing unrelated
-object-layout behavior: define the register/local-storage contract first, then
-add focused positive, negative, and pressure tests.
+```text
+cannot allocate local variable "awaited":
+six registers exhausted;
+locals=[list, index, arg, ctx, expr, kind]
+```
 
-CI also reports unresolved lowering and symbol-linking diagnostics before it
-stops. Those diagnostics are a work queue, not a reliable count of independent
-blockers: one unsupported expression can produce several parent diagnostics,
-and the register failure prevents a complete build.
+The failure occurs in `writeNameId` while `declareTableVariables`
+allocates locals. This confirms that the fixed six-register local allocator
+still blocks self-hosting; it is not a failure in the test-suite split.
+
+The same run also reports unresolved lowering for `IfStatement`,
+`ElementAccessExpression`, `ConditionalExpression`, binary expressions,
+and call arguments, plus unresolved plugin imports/emitters such as
+`siblingCount`, `emitUserCallArguments`, `writeExprArg`,
+`writeArgList`, `writeIntern`, and `writeArg`.
+
+Treat these as diagnostic work areas, not a count of independent blockers:
+unsupported child expressions can cascade into parent diagnostics, and the
+register-allocation failure prevents a complete self-host build.
 
 ## Blockers, ordered by dependency
 
