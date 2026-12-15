@@ -121,8 +121,8 @@ export function applyBinaryOperation(
   const value = resolveArithmeticOperand(table, right, dest, ctx);
   if (value && "imm" in value) {
     if ((op === BIN_ADD || op === BIN_SUB || op === BIN_OR || op === BIN_XOR) && value.imm === 0) return true;
-    if (op === BIN_AND && value.imm === 0) {
-      movImm(dest, 0, ctx);
+    if (op === BIN_AND && (value.imm === 0 || value.imm === -1)) {
+      if (value.imm === 0) movImm(dest, 0, ctx);
       return true;
     }
     if (op === BIN_MUL && value.imm === 0) {
