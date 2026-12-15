@@ -3,7 +3,8 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern } from "../name";
-import { readNameId } from "../name";
+import { readNameId, readNameLocation } from "../name";
+import { loadNameLocation } from "./local-storage";
 import {
   cvtsi2sd, floatBinary, floatNeg, movQRegFromXmm,
   movQXmmFromReg, movFloatImm, movReg, popReg, pushReg,
@@ -66,8 +67,12 @@ export function floatValue(
     if (constant === "NaN") { movFloatImm(RAX, Number.NaN, ctx); return true; }
     if (constant === "Infinity") { movFloatImm(RAX, Number.POSITIVE_INFINITY, ctx); return true; }
     const nameId = readIntern(identifierText(expr as ts.Identifier), ctx);
-    const reg = readNameId(nameId, ctx);
+    const location = readNameLocation(nameId, ctx);
+    const reg = location?.kind === "global" && location.register !== undefined
+      ? location.register : location ? 10 : readNameId(nameId, ctx);
     if (reg === undefined) return false;
+    if (location && !(location.kind === "global" && location.register !== undefined))
+      loadNameLocation(10, location, ctx.functionFrame ?? undefined, ctx);
     if (ctx.floatVars[nameId] === 1) movReg(RAX, reg, ctx);
     else {
       cvtsi2sd(XMM0, reg, ctx);
