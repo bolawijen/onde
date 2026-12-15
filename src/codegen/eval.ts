@@ -893,14 +893,12 @@ function assignTableBufferElementValue(
   table: AstTable, arg: number, right: number, reg: number, size: number, ctx: CompilerContext,
 ): boolean {
   if (table.kinds[arg] !== SyntaxKind.NumericLiteral) return false;
-  const slot = Number(astText(table, arg));
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-    const val = Number(astText(table, right));
-    storeElemImm(reg, slot * size, val, size, ctx);
+    storeElemImm(reg, Number(astText(table, arg)) * size, Number(astText(table, right)), size, ctx);
     return true;
   }
   if (!expr(0, table, ctx, right)) return false;
-  storeElem(reg, slot * size, 0, size, ctx);
+  storeElem(reg, Number(astText(table, arg)) * size, 0, size, ctx);
   return true;
 }
 
