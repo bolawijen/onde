@@ -143,6 +143,10 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
 }
 
 export function expressionElementAccess(dest: number, expression: ts.ElementAccessExpression, ctx: CompilerContext): boolean {
+  // Optional element access has nullish short-circuit semantics; the native
+  // indexed-load path cannot represent that yet, so never lower it as a plain load.
+  if (expression.questionDotToken) return false;
+
   const argumentIndex = bunArgIndex(expression);
   if (argumentIndex !== undefined) {
     bunArg(dest, argumentIndex, ctx);
