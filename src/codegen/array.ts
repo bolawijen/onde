@@ -2,13 +2,14 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern } from "../name";
+import { readIntern, readNameLocation } from "../name";
 import { readNameId } from "../name";
 import {
   loadElem, loadElemIndexed, movReg, storeElem, storeElemImm,
   storeElemIndexed,
 } from "./control-flow";
 import { allocArray, bufferSize, bufferSigned, evalString, numericLiteral, stringAddr } from "./tables";
+import { loadNameLocation } from "./local-storage";
 
 const RAX = 0;
 const R10 = 10;
