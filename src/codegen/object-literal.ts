@@ -161,7 +161,7 @@ function materializeObjectLiteralState(args: any): number | undefined {
       state.names.push(writeIntern(state.entries[state.i].name, args.ctx));
     state.layout = createObjectLayout(state.names, args.ctx);
   }
-  mmap(Math.max(8, state.entries.length * 8), args.dest, args.ctx);
+  mmap(Math.max(8, state.i * 8), args.dest, args.ctx);
   state.scratch = args.dest === 10 ? 11 : 10;
 
   for (state.i = 0; state.i < state.entries.length; state.i++) {
