@@ -1220,22 +1220,33 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
   }
 }
 
+function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContext): boolean {
+  const location = readNameLocation(nameId, ctx);
+  const reg = location?.kind === "global"
+    ? location.register ?? R_R10
+    : readNameId(nameId, ctx);
+  if (reg === undefined) return false;
+  if (location?.kind === "global" && location.register === undefined)
+    loadNameLocation(reg, location, undefined, ctx);
+  if (increment) addImm(reg, 1, ctx);
+  else subImm(reg, 1, ctx);
+  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+  return true;
+}
+
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
 export function step(expr: any, ctx: CompilerContext, index = -1): void {
   if (index >= 0) {
     if (expr.kinds[index] === SyntaxKind.PostfixUnaryExpression ||
         expr.kinds[index] === SyntaxKind.PrefixUnaryExpression) {
       const operand = expr.firstChildren[index];
-      const reg = expr.kinds[operand] === SyntaxKind.Identifier
-        ? readNameId(readIntern(astText(expr, operand), ctx), ctx)
-        : undefined;
       const operator = operatorText(expr, index);
-      if (reg === undefined || (operator !== "++" && operator !== "--")) {
+      if (expr.kinds[operand] !== SyntaxKind.Identifier ||
+          (operator !== "++" && operator !== "--") ||
+          !updateNameByOne(readIntern(astText(expr, operand), ctx), operator === "++", ctx)) {
         ctx.warnings.push(`native loop increment at byte ${expr.starts[index]} is not lowered`);
         return;
       }
-      if (operator === "++") addImm(reg, 1, ctx);
-      else subImm(reg, 1, ctx);
       return;
     }
     if (expr.kinds[index] === SyntaxKind.BinaryExpression) {
@@ -1256,13 +1267,14 @@ export function step(expr: any, ctx: CompilerContext, index = -1): void {
         warnUnsupported(expr, "this increment/decrement form is not supported", ctx);
         return;
       }
-      const reg = readNameId(readIntern(identifierText(ue.operand as ts.Identifier), ctx), ctx);
-      if (reg === undefined) {
+      if (!updateNameByOne(
+        readIntern(identifierText(ue.operand as ts.Identifier), ctx),
+        ue.operator === SyntaxKind.PlusPlusToken,
+        ctx,
+      )) {
         warnUnsupported(expr, "increment/decrement target is not a registered variable", ctx);
         return;
       }
-      if (ue.operator === SyntaxKind.PlusPlusToken) addImm(reg, 1, ctx);
-      else if (ue.operator === SyntaxKind.MinusMinusToken) subImm(reg, 1, ctx);
       return;
     }
 
