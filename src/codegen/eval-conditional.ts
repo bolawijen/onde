@@ -11,7 +11,7 @@ export interface ConditionalExpressionCallbacks {
   resolveCondition: (expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => ResolvedCondition | undefined;
 }
 
-export function lowerConditionalExpression(
+export function conditionalExpression(
   dest: number,
   expression: ts.Expression | AstTable,
   ctx: CompilerContext,
