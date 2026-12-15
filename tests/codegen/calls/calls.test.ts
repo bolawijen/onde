@@ -143,6 +143,37 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
 });
 
 
+test("TypeScript function calls preserve multiple earlier arguments across nested calls", () => {
+  const file = createSourceFile(
+    "nested-multiple-function-arguments.ts",
+    "target(7, 8, inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(3);
+
+  const result = evalUserCall(call, 0, ctx, (dest, expression, context) => {
+    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
+    // A nested call may overwrite every earlier ABI argument register.
+    movImm(argRegister(0), 91, context);
+    movImm(argRegister(1), 92, context);
+    movImm(dest, 42, context);
+    return true;
+  });
+
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  expect(result).toBe(0);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+  expect(bytes).toContain(0x57); // push rdi
+  expect(bytes).toContain(0x5f); // pop rdi
+  expect(bytes).toContain(0x56); // push rsi
+  expect(bytes).toContain(0x5e); // pop rsi
+});
+
 test("function call arguments preserve floating-point literals", () => {
   const compile = (literal: string) => {
     const file = createSourceFile("float-function-call.ts", `target(${literal});`, ScriptTarget.Latest, true);
