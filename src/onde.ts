@@ -95,14 +95,15 @@ if (process.env.NODE_ENV !== "test")
 
 function writeOndeElfImage(context, out): void {
   // Keep code RX and place interned/runtime data in a separate RW, NX segment.
-  if (alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.internPool.length > 0xffffffff ||
-      ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) + context.internPool.length > 0x1_0000_0000)
+  const codeSize = ELF_CODE_OFFSET + context.instructs.length;
+  const dataOffset = alignElfDataOffset(codeSize);
+  if (dataOffset + context.internPool.length > 0xffffffff ||
+      ELF_BASE_ADDRESS + dataOffset + context.internPool.length > 0x1_0000_0000)
     throw new RangeError("compiled image exceeds the ELF/imm32 address range");
-  validatePatches(context, ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length));
+  validatePatches(context, ELF_BASE_ADDRESS + dataOffset);
 
   for (let patchIndex = 0; patchIndex < context.patchOffsets.length; patchIndex++) {
-    const address = ELF_BASE_ADDRESS + alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) +
-      context.patchIndexes[patchIndex];
+    const address = ELF_BASE_ADDRESS + dataOffset + context.patchIndexes[patchIndex];
     context.instructs.buffer[context.patchOffsets[patchIndex]] = address & 0xff;
     context.instructs.buffer[context.patchOffsets[patchIndex] + 1] = (address >>> 8) & 0xff;
     context.instructs.buffer[context.patchOffsets[patchIndex] + 2] = (address >>> 16) & 0xff;
@@ -110,12 +111,12 @@ function writeOndeElfImage(context, out): void {
   }
 
   const fd = openSync(out, "w");
-  writeHeader(fd, ELF_CODE_OFFSET + context.instructs.length,
-    alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length), context.internPool.length);
+  writeHeader(fd, codeSize, dataOffset, context.internPool.length);
   writeSync(fd, context.instructs.buffer.subarray(0, context.instructs.length));
-  if (alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) > ELF_CODE_OFFSET + context.instructs.length)
-    writeSync(fd, new Uint8Array(alignElfDataOffset(ELF_CODE_OFFSET + context.instructs.length) -
-      (ELF_CODE_OFFSET + context.instructs.length)));
+  if (dataOffset > codeSize) {
+    const padding = new Uint8Array(dataOffset - codeSize);
+    writeSync(fd, padding);
+  }
   writeSync(fd, context.internPool.buffer.subarray(0, context.internPool.length));
   closeSync(fd);
   chmodSync(out, 0o755);
