@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { namespaceConstant, namespaceFunction } from "./context";
+import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { writeU32 } from "./args";
@@ -10,7 +10,7 @@ import {
   imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
   movImm, movReg, neg, popReg, pushReg,
   movFloatImm, floatNeg, storeElem, storeElemImm, storeElemIndexed,
-  subImm, subReg, patchJump, 
+  subImm, subReg, patchJump,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
@@ -21,7 +21,6 @@ import {
   objectPropertySlot, PROP_OBJECT,
 } from "./tables";
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
-import { funcIndex } from "./functions";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
@@ -33,6 +32,19 @@ import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
+import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister } from "./eval-storage";
+import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
+import { nativeTypeof, typeofExpression } from "./calls";
+import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
+import { binOpFromOperator } from "./eval-operators";
+import { applyBinaryOperation } from "./eval-arithmetic";
+import { lowerSafeIntegerCheck } from "./eval-safe-integer";
+import { constantNumber } from "./eval-constants";
+import { isIntegerExpression } from "./eval-integers";
+import { needsRaxSave } from "./eval-analysis";
+import { literalNullishness, isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
+import { argvIndex, stringLiteralValue } from "./eval-strings";
+import { objectReturnLayout } from "./eval-object-layout";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
