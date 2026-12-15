@@ -49,7 +49,7 @@ import { assignTableElement } from "./eval-buffer-assignment";
 import { tablePropertyAccess, expressionPropertyAccess } from "./eval-property-access";
 import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
-import { compareArgvString } from "./eval-argv";
+import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
 
 // Scratch registers used to materialise intermediate results. Variables live
@@ -63,11 +63,6 @@ const R_R11 = 11;
 
 
 
-
-function argvStringEquals(dest: number, table: AstTable, argIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
-  const value = stringLiteralValue(table, literalIndex);
-  return value !== undefined && compareArgvString(dest, argIndex, value, ctx);
-}
 
 
 function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
