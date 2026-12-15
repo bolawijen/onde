@@ -683,9 +683,13 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       }
       const operand = table.firstChildren[index];
       const operator = operatorText(table, index);
-      return table.kinds[operand] === SyntaxKind.Identifier &&
-        (operator === "++" || operator === "--") &&
-        updateNameByOne(readIntern(astText(table, operand), ctx), operator === "++", ctx);
+      if (operator !== "++" && operator !== "--") return false;
+      const increment = operator === "++";
+      if (table.kinds[operand] === SyntaxKind.Identifier)
+        return updateNameByOne(readIntern(astText(table, operand), ctx), increment, ctx);
+      if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
+        return updateTableObjectPropertyByOne(table, operand, increment, ctx);
+      return false;
     }
 
     case SyntaxKind.BinaryExpression: {
@@ -1452,6 +1456,43 @@ function updateObjectPropertyByOne(expression: ts.Expression, increment: boolean
   else subImm(R_R10, 1, ctx);
   storeElem(access.base, access.offset, R_R10, 8, ctx);
   return true;
+}
+
+function updateTableObjectPropertyByOne(table: AstTable, index: number, increment: boolean, ctx: CompilerContext): boolean {
+  const properties: string[] = [];
+  let current = index;
+  while (table.kinds[current] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[current];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (receiver === -1 || property === -1) return false;
+    properties.unshift(astText(table, property));
+    current = receiver;
+  }
+  if (properties.length === 0 || table.kinds[current] !== SyntaxKind.Identifier) return false;
+  const rootId = readIntern(astText(table, current), ctx);
+  let layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+  let base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
+  if (layout < 0 || base === undefined) return false;
+  for (let i = 0; i < properties.length; i++) {
+    const slot = objectPropertySlot(layout, properties[i], ctx);
+    if (slot < 0) return false;
+    const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+    if (i === properties.length - 1) {
+      loadElem(R_RAX, base, offset, 8, false, ctx);
+      if (increment) addImm(R_RAX, 1, ctx);
+      else subImm(R_RAX, 1, ctx);
+      storeElem(base, offset, R_RAX, 8, ctx);
+      return true;
+    }
+    const childLayout = ctx.objectPropObjectIds[slot];
+    if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || childLayout === undefined || childLayout < 0)
+      return false;
+    const nextBase = base === R_R10 ? R_R11 : R_R10;
+    loadElem(nextBase, base, offset, 8, false, ctx);
+    base = nextBase;
+    layout = childLayout;
+  }
+  return false;
 }
 
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
