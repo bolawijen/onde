@@ -232,7 +232,7 @@ function writeSourceArg(
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.Identifier) {
     const name = astText(table, index);
-    if (writeIdentifierArg(list, argIndex, name, ctx)) return true;
+    if (writeIdentifierArg(list, argIndex, name, ctx, savedRegisters)) return true;
     const id = readIntern(name, ctx);
     const location = readNameLocation(id, ctx);
     if (!location || savedRegisters.length >= ARG_REG_COUNT) return false;
