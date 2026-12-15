@@ -120,7 +120,7 @@ function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext)
       readIntern(astText(table, table.firstChildren[table.firstChildren[call]]), ctx),
       readIntern(astText(table, table.nextSiblings[table.firstChildren[table.firstChildren[call]]]), ctx),
       ctx,
-    ) ?? funcIndex(astText(table, table.nextSiblings[table.firstChildren[call]]), ctx);
+    ) ?? funcIndex(astText(table, table.nextSiblings[table.firstChildren[table.firstChildren[call]]]), ctx);
   }
   if (fi < 0) return -1;
   if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
