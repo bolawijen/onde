@@ -983,7 +983,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 // Emit register allocation / initialization for a variable declaration list.
 function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
     let nameNode = list.firstChildren[list.firstChildren[index]];
-    const name = astText(list, nameNode);
+    let name: any = astText(list, nameNode);
     nameNode = list.nextSiblings[nameNode];
     if (nameNode === -1) {
       ctx.warnings.push(`native uninitialized variable ${name} at byte ${list.starts[list.firstChildren[index]]} is not lowered`);
@@ -1051,8 +1051,8 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
           return;
       }
     }
-    const reg = writeNameId(nameId, ctx);
-    if (reg === undefined) return;
+    name = writeNameId(nameId, ctx);
+    if (name === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
     let nativeConditionalString = false;
     if (list.kinds[nameNode] === SyntaxKind.ConditionalExpression) {
@@ -1074,7 +1074,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
         astArgvIndex(list, list.firstChildren[nameNode]) !== undefined;
     if (nativeConditionalString || argvString)
       ctx.runtimeStringVars[nameId] = 1;
-    expr(reg, list, ctx, nameNode);
+    expr(name, list, ctx, nameNode);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
       const layout = objectReturnLayout(list, nameNode, ctx);
       if (layout >= 0) ctx.objectLayouts[nameId] = layout;
