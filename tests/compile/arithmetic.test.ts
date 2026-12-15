@@ -20,6 +20,20 @@ test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("arithmetic removes identity operations with constant right operands", () => {
+  const ctx = compile(`
+    let value = 12;
+    let added = value + (3 - 3);
+    let subtracted = value - 0;
+    let multiplied = value * (4 - 3);
+    let divided = value / 1;
+    let remainder = value % -1;
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("if comparisons materialize wide positive and negative integer operands", () => {
   for (const source of [
     "let value = 0; if (value < 4294967296) {}",

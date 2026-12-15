@@ -98,6 +98,14 @@ export function applyBinaryOperation(
   evaluate: ExpressionEvaluator,
 ): boolean {
   const value = resolveArithmeticOperand(table, right, dest, ctx);
+  if (value && "imm" in value) {
+    if ((op === BIN_ADD || op === BIN_SUB) && value.imm === 0) return true;
+    if ((op === BIN_MUL || op === BIN_DIV) && value.imm === 1) return true;
+    if (op === BIN_MOD && (value.imm === 1 || value.imm === -1)) {
+      movImm(dest, 0, ctx);
+      return true;
+    }
+  }
   const scratch = dest === R10 ? R11 : R10;
   if (op === BIN_DIV || op === BIN_MOD) {
     if (!loadDivisionOperand(dest, table, right, ctx, value, evaluate)) return false;
