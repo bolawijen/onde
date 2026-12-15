@@ -3,9 +3,10 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readU32, writeU32 } from "./args";
-import { readNameId, writeNameId, readIntern, readInternText, writeIntern } from "../name";
+import { readNameId, writeNameId, readNameLocation, readIntern, readInternText, writeIntern, writeNameLocation } from "../name";
 import { mmap } from "./syscall";
 import { movPatch } from "./patch";
+import { loadNameLocation, storeNameLocation } from "./local-storage";
 
 // ─── string constants ────────────────────────────────────────────────────
 export function evalString(expr: ts.Expression, ctx: CompilerContext): string | null {
