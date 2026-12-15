@@ -1023,6 +1023,13 @@ function storeTableName(table: AstTable, left: number, source: number, ctx: Comp
   if (location?.kind === "global") storeNameLocation(location, source, undefined, ctx);
 }
 
+function applyTableCompound(
+  dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
+): boolean {
+  const op = nativeBinOp(operator.slice(0, -1));
+  return op !== undefined && applyNativeOp(dest, op, table, right, ctx);
+}
+
 function assignTableIdentifierValue(
   table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
 ): boolean {
@@ -1031,10 +1038,8 @@ function assignTableIdentifierValue(
   if (operator === "=") {
     if (!expr(dest, table, ctx, right)) return false;
   } else {
-    const op = nativeBinOp(operator.slice(0, -1));
-    if (op === undefined) return false;
     loadTableName(table, left, dest, ctx);
-    if (!applyNativeOp(dest, op, table, right, ctx)) return false;
+    if (!applyTableCompound(dest, operator, table, right, ctx)) return false;
   }
   storeTableName(table, left, dest, ctx);
   ctx.floatVars[readIntern(astText(table, left), ctx)] = 0;
