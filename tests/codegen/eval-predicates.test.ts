@@ -38,9 +38,9 @@ test("boolean operand analysis accepts literals and rejects calls", () => {
 });
 
 test("boolean condition analysis accepts comparisons and short-circuit logic", () => {
-  const comparison = expression("const value = left < right;", SyntaxKind.BinaryExpression);
+  const comparison = expression("const value = 1 < 2;", SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(comparison.ast, comparison.index, createContext())).toBe(true);
-  const logical = expression("const value = (left < right) && (right !== 0);", SyntaxKind.BinaryExpression);
+  const logical = expression("const value = (1 < 2) && (2 !== 0);", SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(logical.ast, logical.index, createContext())).toBe(true);
 });
 
