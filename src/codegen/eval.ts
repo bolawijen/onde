@@ -1156,13 +1156,6 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
     if (decl.initializer.kind === SyntaxKind.CallExpression) {
       const result = lowerCall(decl.initializer as ts.CallExpression, ctx, expr);
       if (result !== undefined && result !== reg) movReg(reg, result, ctx);
-      if (table && table.kinds[initializer] === SyntaxKind.CallExpression) {
-        const callee = table.firstChildren[initializer];
-        if (callee !== -1 && table.kinds[callee] === SyntaxKind.Identifier) {
-          const layout = objectReturnLayout(table, initializer, ctx);
-          if (layout >= 0) ctx.objectLayouts[nameId] = layout;
-        }
-      }
     } else {
       expr(reg, decl.initializer, ctx);
     }
