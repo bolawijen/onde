@@ -58,44 +58,33 @@ if (process.env.NODE_ENV !== 'test')
 // ─── Parse ───────────────────────────────────────────────────────────────
 const context = codegen.createContext()
 context.modules = loadModules()
-try {
-  const sourcePath = isInlineInvocation() ? "inline.ts" : Bun.argv[2];
-  const sourceText = isInlineInvocation() ? Bun.argv[3] : await Bun.file(sourcePath).text();
-  const selfhost = isSelfhostBuildInvocation(Bun.argv);
-  if (selfhost) context.deferPluginErrors = true;
-  const useNative = usesNativeParser(Bun.argv);
-  selfhostUseNative = useNative;
-  if (selfhost) {
-    const entryId = path.resolve(sourcePath);
-    const parsed = parseSelfhostText(sourceText, useNative);
-    const graph = await codegen.loadModuleGraph({
-      entryId,
-      entry: parsed,
-      getImports: selfhostModuleImports,
-      resolve: resolveSelfhostModule,
-      readSource: readSelfhostModule,
-      parseSource: parseSelfhostModule,
-    });
-    // The bootstrap parser is provided by Bun/TypeScript, not linked into the
-    // generated compiler. Keep this intentional external import out of linker validation.
-    context.ignoredImports = ["./parser/typescript"];
-    codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
-  }
-  if (!selfhost) {
-    const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
-    codegen.generate(parsed, context);
-  }
-  if (selfhost) assertNoUnsupported(context);
-} catch (error) {
-  if (process.env.NODE_ENV !== "test")
-    for (const warning of context.warnings) console.warn(warning);
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof Error && error.stack) console.error(error.stack);
-  console.error(`Compile error: ${message}`);
-
-  if (process.env.NODE_ENV !== 'test')
-    process.exit(1);
+const sourcePath = isInlineInvocation() ? "inline.ts" : Bun.argv[2];
+const sourceText = isInlineInvocation() ? Bun.argv[3] : await Bun.file(sourcePath).text();
+const selfhost = isSelfhostBuildInvocation(Bun.argv);
+if (selfhost) context.deferPluginErrors = true;
+const useNative = usesNativeParser(Bun.argv);
+selfhostUseNative = useNative;
+if (selfhost) {
+  const entryId = path.resolve(sourcePath);
+  const parsed = parseSelfhostText(sourceText, useNative);
+  const graph = await codegen.loadModuleGraph({
+    entryId,
+    entry: parsed,
+    getImports: selfhostModuleImports,
+    resolve: resolveSelfhostModule,
+    readSource: readSelfhostModule,
+    parseSource: parseSelfhostModule,
+  });
+  // The bootstrap parser is provided by Bun/TypeScript, not linked into the
+  // generated compiler. Keep this intentional external import out of linker validation.
+  context.ignoredImports = ["./parser/typescript"];
+  codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
 }
+if (!selfhost) {
+  const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
+  codegen.generate(parsed, context);
+}
+if (selfhost) assertNoUnsupported(context);
 if (process.env.NODE_ENV !== "test")
   for (const warning of context.warnings) console.warn(warning);
 
