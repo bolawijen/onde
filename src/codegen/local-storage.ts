@@ -1,6 +1,7 @@
 import type { CompilerContext } from "./context";
 import type { NameLocation } from "../name";
 import { addImm, load, movReg, popReg, pushReg, store, subImm } from "./control-flow";
+import { movPatch } from "./patch";
 import { localFrameOffset } from "./frame-layout";
 import type { FunctionFrameLayout } from "./frame-layout";
 
@@ -66,7 +67,9 @@ export function loadNameLocation(
   ctx: CompilerContext,
 ): void {
   if (location.kind === "global") {
-    if (destination !== location.register) movReg(destination, location.register, ctx);
+    const scratch = destination === 10 ? 11 : 10;
+    movPatch(scratch, location.offset, ctx);
+    load(destination, scratch, 0, ctx);
     return;
   }
   if (!frame) throw new Error("local name load requires an active function frame");
@@ -81,7 +84,9 @@ export function storeNameLocation(
   ctx: CompilerContext,
 ): void {
   if (location.kind === "global") {
-    if (source !== location.register) movReg(location.register, source, ctx);
+    const scratch = source === 10 ? 11 : 10;
+    movPatch(scratch, location.offset, ctx);
+    store(scratch, 0, source, ctx);
     return;
   }
   if (!frame) throw new Error("local name store requires an active function frame");
