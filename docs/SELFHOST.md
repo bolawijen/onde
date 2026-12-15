@@ -10,15 +10,13 @@ rebuild itself successfully.
 self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
-The latest completed failing CI checkpoint inspected for this document is
-`feat/native-compiler` at `f1b3b561d70065afb277ddffa0f29c9a63c0153c`
-(2026-12-15; Actions run `49506871095`). The run fails in compile tests
-before codegen tests, bootstrap executable creation, or self-host validation.
-After that checkpoint, the branch advanced to
-`101f5a87af1ca1c81f99f1ccc0e1d853f89aef9e`; its CI run
-`49507228313` was still in progress when this document was updated. Until
-that run completes, the f1b3b56 test result remains the latest completed
-verification, not a verified result for the current branch head.
+The latest completed CI checkpoint inspected for this document is
+`feat/native-compiler` at `101f5a87af1ca1c81f99f1ccc0e1d853f89aef9e`
+(2026-12-15; Actions run `49507228313`). Unit, parser, compile, and codegen
+tests pass, and the bootstrap executable is built. The self-host lowering gate
+fails at **2,999 unsupported constructs**, before stage 2 can be verified.
+The documentation commits that follow this code checkpoint do not change the
+compiler sources.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -60,32 +58,31 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `f1b3b561d70065afb277ddffa0f29c9a63c0153c` (Actions run
-`49506871095`; latest completed failing run at the time of this update):
+For commit `101f5a87af1ca1c81f99f1ccc0e1d853f89aef9e` (Actions run
+`49507228313`):
 
-- Unit tests: **passed**.
-- Parser tests: **passed**.
-- Compile tests: **failed** — 165 passed, 1 failed across 53 files.
-- Failing test: `Array.isArray classifies known array and object bindings`
-  in `tests/compile/array-is-array.test.ts`.
-- Codegen tests: **skipped** because compile tests failed.
-- Bootstrap executable build: **skipped**.
-- `Verify self-host bootstrap`: **skipped**.
+- Unit tests: **passed** (3 tests).
+- Parser tests: **passed** (92 tests across 16 files).
+- Compile tests: **passed** (166 tests across 53 files).
+- Codegen tests: **passed** (64 tests across 17 files).
+- Bootstrap executable build: **passed**.
+- `Verify self-host bootstrap`: **failed** at the lowering gate.
 
-The failing test covers three distinct bindings: a local array, a
-`Uint64Array`, and an object literal. The plugin implementation in
-`src/plugins/array.ts` classifies call arguments using argument-kind
-metadata. The CI log reports the test name but does not identify which
-assertion or binding failed; do not assume the typed-buffer case is the cause
-without reproducing it. The implementation currently returns false for
-known typed-buffer/object/primitive kinds and true for array/list kinds, but
-the failing test means at least one binding is not reaching the plugin with
-the expected kind.
+The current reported failure is:
 
-This failure blocks all later CI gates. The self-host lowering count and
-diagnostic groups from older commits are **stale** and must not be presented
-as the current count. Re-run the self-host gate after the compile test is
-fixed, then record the new diagnostics from that exact revision.
+```text
+Error: selfhost lowering reached 2999 unsupported construct(s)
+```
+
+The test suite now passes the `Array.isArray` compile and codegen coverage
+that failed in the preceding checkpoint. This is progress in the builtin
+surface, but it does not prove all source callsites or runtime shapes are
+supported by the self-host path. The self-host gate emits many individual
+unsupported-condition diagnostics (including `IfStatement` conditions); the
+run does not provide a reliable unique-construct breakdown. Treat 2,999 as
+diagnostic events, not 2,999 independent bugs. Re-scan the diagnostics after
+each lowering change and avoid carrying category counts forward from older
+runs.
 
 ## Blockers, ordered by dependency
 
@@ -162,13 +159,13 @@ bugs. Re-scan the latest self-host diagnostics after each foundational fix.
      `Number.isInteger`, and `Number.isFinite` for the currently supported
      literal/local/parameter shapes, with negative coverage for known
      nonnumeric inputs.
-   - `Array.isArray` now has a dedicated plugin implementation in
-     `src/plugins/array.ts`, but its compile integration test currently fails
-     for a known local array, typed array, or object binding. Isolate which
-     binding kind is lost before changing the representation contract.
-   - Other collection/string/byte emitters (including `lines.push` and
-     `source.getUint8`) still require a fresh self-host diagnostic scan;
-     the older missing-emitter list is not a verified current inventory.
+   - `Array.isArray` has a dedicated plugin implementation in
+     `src/plugins/array.ts`; its compile and codegen tests pass at the latest
+     checkpoint. Its support remains limited to argument kinds represented in
+     call metadata; unknown runtime pointers are deliberately not guessed.
+   - Other collection/string/byte operations still require a fresh
+     self-host diagnostic scan. Older missing-emitter lists are not a
+     verified current inventory.
    - Register only operations with a defined runtime/lowering contract; keep
      negative tests for unsupported overloads and argument shapes.
 
