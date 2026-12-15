@@ -98,6 +98,17 @@ test("rejects malformed array destructuring in a for-of declaration", () => {
   expect(() => parse(toBytes("for (const [name, 1] of entries) {}"))).toThrow(/binding name/);
 });
 
+test("parses for-of loops with a property assignment target", () => {
+  const ast = parse(toBytes("for (state.prop of entries) {}"));
+  const loop = ast.firstChildren[0];
+  expect(ast.kinds[loop]).toBe(SyntaxKind.ForOfStatement);
+  expect(ast.kinds).toContain(SyntaxKind.PropertyAccessExpression);
+});
+
+test("rejects for-of loops with a missing iterable", () => {
+  expect(() => parse(toBytes("for (state.prop of) {}"))).toThrow();
+});
+
 
 test("accepts throw", () => {
   const ast = parse(toBytes('throw new Error("failed");'));

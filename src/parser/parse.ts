@@ -761,11 +761,13 @@ export function parse(source: Bytes): AstTable {
       }
     } else {
       statement = appendNode(ast, SyntaxKind.ExpressionStatement, loop, initializerStart, 0);
+      const expressionInitializer = parseBinary(1);
+      attachChild(ast, statement, expressionInitializer);
     }
-    if (!isEmptyInitializer && isDeclaration && tokens.kinds[token] === SyntaxKind.OfKeyword) {
+    if (!isEmptyInitializer && tokens.kinds[token] === SyntaxKind.OfKeyword) {
       ast.kinds[loop] = SyntaxKind.ForOfStatement;
       setNodeLength(ast, statement, tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - initializerStart);
-      setNodeLength(ast, declaration, tokenLength(tokens, tokenLengths, token - 1));
+      if (isDeclaration) setNodeLength(ast, declaration, tokenLength(tokens, tokenLengths, token - 1));
       token++;
       const iterable = parseBinary(1);
       attachChild(ast, loop, iterable);
@@ -805,14 +807,19 @@ export function parse(source: Bytes): AstTable {
         if (tokens.kinds[token] !== SyntaxKind.EqualsToken)
           throw new SyntaxError(`expected '=' in loop initializer at byte ${tokens.starts[token]}`);
         token++;
+        const initializer = parseBinary(1);
+        attachChild(ast, declaration, initializer);
+        if (tokens.kinds[token] !== SyntaxKind.SemicolonToken)
+          throw new SyntaxError(`expected ';' after loop initializer at byte ${tokens.starts[token]}`);
+        setNodeLength(ast, statement, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - initializerStart);
+        setNodeLength(ast, declaration, ast.starts[initializer] + nodeLength(ast, initializer) - ast.starts[declaration]);
+        token++;
+      } else {
+        if (tokens.kinds[token] !== SyntaxKind.SemicolonToken)
+          throw new SyntaxError(`expected ';' after loop initializer at byte ${tokens.starts[token]}`);
+        setNodeLength(ast, statement, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - initializerStart);
+        token++;
       }
-      const initializer = parseBinary(1);
-      attachChild(ast, isDeclaration ? declaration : statement, initializer);
-      if (tokens.kinds[token] !== SyntaxKind.SemicolonToken)
-        throw new SyntaxError(`expected ';' after loop initializer at byte ${tokens.starts[token]}`);
-      setNodeLength(ast, statement, tokens.starts[token] + tokenLength(tokens, tokenLengths, token) - initializerStart);
-      if (isDeclaration) setNodeLength(ast, declaration, ast.starts[initializer] + nodeLength(ast, initializer) - ast.starts[declaration]);
-      token++;
     }
     if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
       appendNode(ast, SyntaxKind.OmittedExpression, loop, tokens.starts[token], 0);
