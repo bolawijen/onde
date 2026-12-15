@@ -505,3 +505,18 @@ test("argument-list writer rejects invalid metadata tables before mutation", () 
   expect(ctx.argKinds.length).toBe(0);
   expect(ctx.argVals.length).toBe(0);
 });
+
+
+test("argument-list writer validates byte storage before changing metadata", () => {
+  for (const storage of ["kinds", "values"] as const) {
+    const ctx = createContext();
+    if (storage === "kinds") ctx.argKinds.buffer = [] as unknown as Uint8Array;
+    else ctx.argVals.buffer = [] as unknown as Uint8Array;
+
+    expect(() => writeArgList(1, ctx)).toThrow("invalid argument-list byte storage");
+    expect(ctx.callArgStarts).toEqual([]);
+    expect(ctx.callArgCounts).toEqual([]);
+    expect(ctx.argKinds.length).toBe(0);
+    expect(ctx.argVals.length).toBe(0);
+  }
+});
