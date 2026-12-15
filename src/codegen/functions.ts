@@ -119,7 +119,6 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       const localParamIndices = new Map<number, number>();
       let localSlotCount = 0;
       const scanLocals = (node: number): void => {
-        localSlotCount++;
         if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
           const name = table.firstChildren[node];
           const initializer = name === -1 ? -1 : table.nextSiblings[name];
@@ -192,10 +191,19 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       if (body !== -1) {
         scanLocals(body);
         scanReturns(body);
+
+        // The compact AST's sibling links can include nodes that are reparented
+        // during parsing. Count by the finalized source span instead of relying
+        // on a recursive child walk for frame capacity. This is deliberately a
+        // conservative upper bound: every syntax node inside the function body
+        // contributes one slot, so later lowering cannot outgrow the frame.
+        const bodyStart = table.starts[body];
+        const bodyEnd = bodyStart + nodeLength(table, body);
+        for (let node = 0; node < table.nodeCount; node++) {
+          const start = table.starts[node];
+          if (start >= bodyStart && start < bodyEnd) localSlotCount++;
+        }
       }
-      // Count every node in the actual function subtree. This is a conservative
-      // upper bound for local bindings, including loop bindings lowered separately
-      // from VariableDeclaration nodes.
       ctx.funcLocalCounts.push(localSlotCount);
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
