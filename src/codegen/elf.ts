@@ -26,12 +26,11 @@ function writeElfU64(bytes: Uint8Array, offset: number, value: number): void {
 }
 function writeProgramHeader(bytes: Uint8Array, offset: number, type: number, flags: number,
   fileOffset: number, fileSize: number): void {
-  const virtualAddress = ELF_BASE_ADDRESS + fileOffset;
   writeElfU32(bytes, offset, type);
   writeElfU32(bytes, offset + 4, flags);
   writeElfU64(bytes, offset + 8, fileOffset);
-  writeElfU64(bytes, offset + 16, virtualAddress);
-  writeElfU64(bytes, offset + 24, virtualAddress);
+  writeElfU64(bytes, offset + 16, ELF_BASE_ADDRESS + fileOffset);
+  writeElfU64(bytes, offset + 24, ELF_BASE_ADDRESS + fileOffset);
   writeElfU64(bytes, offset + 32, fileSize);
   writeElfU64(bytes, offset + 40, fileSize);
   writeElfU64(bytes, offset + 48, ELF_DATA_ALIGNMENT);
