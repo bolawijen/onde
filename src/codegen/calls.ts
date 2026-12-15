@@ -77,7 +77,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   return undefined;
 }
 
-function writeNativeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const type = tableTypeof(table, table.firstChildren[index], ctx);
   if (type === undefined) return false;
   writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
@@ -200,7 +200,7 @@ function writeNativeArgv(list: number, argIndex: number, table: AstTable, index:
 }
 
 function writeNativeArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeNativeTypeofArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.StringLiteral) {
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
