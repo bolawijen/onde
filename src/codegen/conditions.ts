@@ -5,7 +5,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength, operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
-import { readNameId } from "../name";
+import { readNameId, readNameLocation } from "../name";
 import type { Operand } from "./control-flow";
 import { cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patchJump } from "./control-flow";
 import type { CmpOp } from "./ops";
@@ -91,6 +91,11 @@ export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Opera
   if (expr.kind === SyntaxKind.NumericLiteral)
     return { imm: Number((expr as ts.NumericLiteral).text) };
   if (expr.kind === SyntaxKind.Identifier) {
+    const location = readNameLocation(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
+    if (location?.kind === "global") {
+      loadNameLocation(R_R10, location, undefined, ctx);
+      return { reg: R_R10 };
+    }
     const reg = readNameId(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
     return reg !== undefined ? { reg } : undefined;
   }
@@ -181,6 +186,11 @@ function resolveNumericTableOperand(table: AstTable, operand: number, scratch: n
 }
 
 function resolveIdentifierTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
+  const location = readNameLocation(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
+  if (location?.kind === "global") {
+    loadNameLocation(scratch, location, undefined, ctx);
+    return { reg: scratch };
+  }
   const reg = readNameId(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
   return reg === undefined
     ? (lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined)
