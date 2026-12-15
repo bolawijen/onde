@@ -199,7 +199,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         const start = table.starts[node];
         if (start >= table.starts[bodyNode] && start < bodyEnd) frameSlotCapacity++;
       }
-      ctx.funcLocalCounts.push(frameSlotCapacity);
+      ctx.funcLocalCounts.push(localSlotCount);
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
