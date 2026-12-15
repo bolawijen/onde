@@ -549,38 +549,44 @@ export function containsDivMod(node: ts.Node): boolean {
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
 // anything we cannot materialise into a single register.
+function lowerIdentifierArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
+  const nameId = readIntern(identifierText(expression), ctx);
+  const constant = readNumericConstant(nameId, ctx);
+  if (constant !== undefined) {
+    if (Number.isSafeInteger(constant)) movImm(reg, constant, ctx);
+    else movFloatImm(reg, constant, ctx);
+    return true;
+  }
+  const src = readNameId(nameId, ctx);
+  if (src === undefined) return false;
+  if (src !== reg) movReg(reg, src, ctx);
+  return true;
+}
+
+function lowerBunArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
+  const index = bunArgIndex(expression);
+  if (index === undefined) return false;
+  bunArg(reg, index, ctx);
+  return true;
+}
+
 function lowerArg(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
   const kind = expression.kind;
   if (kind === SyntaxKind.NumericLiteral) {
     movImm(reg, Number((expression).text), ctx);
     return true;
   }
-  if (kind === SyntaxKind.Identifier) {
-    const nameId = readIntern(identifierText(expression), ctx);
-    const constant = readNumericConstant(nameId, ctx);
-    if (constant !== undefined) {
-      if (Number.isSafeInteger(constant)) movImm(reg, constant, ctx);
-      else movFloatImm(reg, constant, ctx);
-      return true;
-    }
-    const src = readNameId(nameId, ctx);
-    if (src === undefined) return false;
-    if (src !== reg) movReg(reg, src, ctx);
-    return true;
-  }
-  if (kind === SyntaxKind.ElementAccessExpression) {
-    const index = bunArgIndex(expression);
-    if (index === undefined) return false;
-    bunArg(reg, index, ctx);
-    return true;
-  }
+  if (kind === SyntaxKind.Identifier)
+    return lowerIdentifierArg(reg, expression, ctx);
+  if (kind === SyntaxKind.ElementAccessExpression)
+    return lowerBunArg(reg, expression, ctx);
   if (kind === SyntaxKind.ParenthesizedExpression)
     return lowerArg(reg, (expression).expression, ctx, expr);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = expression;
-    if (unary.operator !== SyntaxKind.MinusToken || unary.operand.kind !== SyntaxKind.NumericLiteral)
+    if ((expression as ts.PrefixUnaryExpression).operator !== SyntaxKind.MinusToken ||
+        (expression as ts.PrefixUnaryExpression).operand.kind !== SyntaxKind.NumericLiteral)
       return false;
-    movImm(reg, -Number((unary.operand).text), ctx);
+    movImm(reg, -Number(((expression as ts.PrefixUnaryExpression).operand as ts.NumericLiteral).text), ctx);
     return true;
   }
   if (containsCall(expression)) return false;
