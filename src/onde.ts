@@ -60,8 +60,6 @@ const context = codegen.createContext()
 context.modules = loadModules()
 try {
   const sourcePath = isInlineInvocation() ? "inline.ts" : Bun.argv[2];
-  if (isInlineInvocation())
-    if (!Bun.argv[3]) exitProcess(1);
   const sourceText = isInlineInvocation() ? Bun.argv[3] : await Bun.file(sourcePath).text();
   const selfhost = isSelfhostBuildInvocation(Bun.argv);
   if (selfhost) context.deferPluginErrors = true;
