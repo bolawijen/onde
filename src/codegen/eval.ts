@@ -10,11 +10,11 @@ import {
   imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
   movImm, movReg, neg, popReg, pushReg,
   movFloatImm, floatNeg, storeElem, storeElemImm,
-  subImm, subReg, patchJump,
+  subImm, subReg, patchJump, andReg, orReg, xorReg, andImm, orImm, xorImm,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
 import type { BinOp, CmpOp } from "./ops";
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, BIN_AND, BIN_OR, BIN_XOR, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
@@ -137,6 +137,9 @@ function nativeBinOp(operator: string): BinOp | undefined {
     case "*": return BIN_MUL;
     case "/": return BIN_DIV;
     case "%": return BIN_MOD;
+    case "&": return BIN_AND;
+    case "|": return BIN_OR;
+    case "^": return BIN_XOR;
     default: return undefined;
   }
 }
@@ -275,7 +278,8 @@ function nativeIntegerBinaryExpression(table: AstTable, index: number, ctx: Comp
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
   const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
+  return (operator === "+" || operator === "-" || operator === "*" || operator === "%" ||
+    operator === "&" || operator === "|" || operator === "^") &&
     nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
 }
 
@@ -472,6 +476,9 @@ function applyNativeRegisterOp(dest: number, op: BinOp, reg: number, ctx: Compil
     case BIN_ADD: addReg(dest, reg, ctx); return true;
     case BIN_SUB: subReg(dest, reg, ctx); return true;
     case BIN_MUL: imulReg(dest, reg, ctx); return true;
+    case BIN_AND: andReg(dest, reg, ctx); return true;
+    case BIN_OR: orReg(dest, reg, ctx); return true;
+    case BIN_XOR: xorReg(dest, reg, ctx); return true;
   }
   return false;
 }
@@ -481,6 +488,9 @@ function applyNativeImmediateOp(dest: number, op: BinOp, imm: number, ctx: Compi
     case BIN_ADD: addImm(dest, imm, ctx); return true;
     case BIN_SUB: subImm(dest, imm, ctx); return true;
     case BIN_MUL: imulImm(dest, imm, ctx); return true;
+    case BIN_AND: andImm(dest, imm, ctx); return true;
+    case BIN_OR: orImm(dest, imm, ctx); return true;
+    case BIN_XOR: xorImm(dest, imm, ctx); return true;
   }
   return false;
 }
