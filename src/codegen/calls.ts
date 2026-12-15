@@ -287,7 +287,7 @@ function lowerNativeCall(
 
 // Lower a native AST call through the same registered plugin emitters as the
 // TypeScript frontend. The call's callee and arguments stay as row indexes.
-function lowerNativeStringStartsWith(dest: number, table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
+function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
   const callee = table.firstChildren[callIndex];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[callee];
@@ -479,7 +479,7 @@ function numberPredicate(
 export function nativeCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
 ): boolean {
-  return lowerNativeStringStartsWith(dest, table, index, ctx) ||
+  return stringStartsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx) ||
     lowerNativeCall(dest, table, table.firstChildren[index], ctx, statement);
 }
