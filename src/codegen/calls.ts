@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
-import { readIntern, readNumericConstant, writeIntern } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import {
   ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
 } from "./args";
@@ -24,6 +24,7 @@ import {
 import { allocTypedArray } from "./bytes";
 import { ARG_REG_COUNT, argRegister, funcIndex, readNameArg, recordCall } from "./functions";
 import { readNameId, writeNameId } from "../name";
+import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
@@ -70,7 +71,7 @@ export function nativeTypeof(table: AstTable, index: number, ctx: CompilerContex
       return "string";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
-    if (readNameId(id, ctx) !== undefined) return "number";
+    if (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined) return "number";
   }
   return undefined;
 }
@@ -476,7 +477,7 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
-    if (readNameId(id, ctx) !== undefined) return "number";
+    if (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined) return "number";
     return "undefined";
   }
   if (kind === SyntaxKind.CallExpression) return "number";
@@ -550,16 +551,20 @@ export function containsDivMod(node: ts.Node): boolean {
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
 // anything we cannot materialise into a single register.
 function lowerIdentifierArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
-  const nameId = readIntern(identifierText(expression), ctx);
-  const constant = readNumericConstant(nameId, ctx);
+  const constant = readNumericConstant(readIntern(identifierText(expression), ctx), ctx);
   if (constant !== undefined) {
     if (Number.isSafeInteger(constant)) movImm(reg, constant, ctx);
     else movFloatImm(reg, constant, ctx);
     return true;
   }
-  const src = readNameId(nameId, ctx);
-  if (src === undefined) return false;
-  if (src !== reg) movReg(reg, src, ctx);
+  const src = readNameId(readIntern(identifierText(expression), ctx), ctx);
+  if (src !== undefined) {
+    if (src !== reg) movReg(reg, src, ctx);
+    return true;
+  }
+  const location = readNameLocation(readIntern(identifierText(expression), ctx), ctx);
+  if (location?.kind !== "global") return false;
+  loadNameLocation(reg, location, undefined, ctx);
   return true;
 }
 
