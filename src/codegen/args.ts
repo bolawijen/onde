@@ -105,10 +105,18 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
   if (kind === ARG_NUMBER) {
     const descriptor = Object.getOwnPropertyDescriptor(ctx.argNumbers, slot);
     const lengthDescriptor = Object.getOwnPropertyDescriptor(ctx.argNumbers, "length");
+    let prototype = Object.getPrototypeOf(ctx.argNumbers);
+    while (prototype !== null && !Object.prototype.hasOwnProperty.call(prototype, slot))
+      prototype = Object.getPrototypeOf(prototype);
+    const inheritedDescriptor = prototype === null
+      ? undefined
+      : Object.getOwnPropertyDescriptor(prototype, slot);
     if (descriptor
       ? !("value" in descriptor) || descriptor.writable !== true
       : !Object.isExtensible(ctx.argNumbers) ||
-        lengthDescriptor?.writable !== true && slot >= ctx.argNumbers.length)
+        lengthDescriptor?.writable !== true && slot >= ctx.argNumbers.length ||
+        inheritedDescriptor !== undefined &&
+          (!("value" in inheritedDescriptor) || inheritedDescriptor.writable !== true))
       throw new RangeError("invalid argument-number storage");
   }
   ctx.argKinds.buffer[slot] = kind;

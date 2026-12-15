@@ -459,6 +459,27 @@ test("numeric argument writes reject unwritable slots before changing argument m
   expect(ctx.argNumbers).toEqual([]);
 });
 
+test("numeric argument writes reject inherited numeric setters before mutation", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  let setterCalls = 0;
+  const prototype = Object.create(Array.prototype);
+  Object.defineProperty(prototype, "0", {
+    configurable: true,
+    set() { setterCalls++; },
+  });
+  Object.setPrototypeOf(ctx.argNumbers, prototype);
+  const kindsBefore = Array.from(ctx.argKinds.buffer);
+  const valuesBefore = Array.from(ctx.argVals.buffer);
+
+  expect(() => writeArg(args, 0, ARG_NUMBER, 42, ctx))
+    .toThrow("invalid argument-number storage");
+  expect(setterCalls).toBe(0);
+  expect(Array.from(ctx.argKinds.buffer)).toEqual(kindsBefore);
+  expect(Array.from(ctx.argVals.buffer)).toEqual(valuesBefore);
+  expect(Object.hasOwn(ctx.argNumbers, 0)).toBe(false);
+});
+
 test("numeric argument writes reject a non-writable array length before mutation", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
