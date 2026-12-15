@@ -23,7 +23,7 @@ import {
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { funcIndex } from "./functions";
 import { readNameId, writeNameId } from "../name";
-import { loadNameLocation } from "./local-storage";
+import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
@@ -965,29 +965,34 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
-  const location = readNameLocation(readIntern(identifierText(be.left as ts.Identifier), ctx), ctx);
-  // Global bindings already have a stable storage location. Keep the legacy
-  // local-register path until function frames are wired into compileFunction.
-  const dest = location?.kind === "global"
-    ? location.register
-    : readNameId(readIntern(identifierText(be.left as ts.Identifier), ctx), ctx);
+  const nameId = readIntern(identifierText(be.left as ts.Identifier), ctx);
+  const location = readNameLocation(nameId, ctx);
+  const globalLocation = location?.kind === "global" ? location : undefined;
+  // Global bindings use a data slot; locals stay on the legacy register path
+  // until function-frame prologue/epilogue integration is complete.
+  const dest = globalLocation ? R_R10 : readNameId(nameId, ctx);
   if (dest === undefined) return false;
 
   if (be.operatorToken.kind === SyntaxKind.EqualsToken) {
     if (!expr(dest, be.right, ctx)) return false;
-    ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = isFloatExpression(be.right, ctx) ? 1 : 0;
+    if (globalLocation) storeNameLocation(globalLocation, dest, undefined, ctx);
+    ctx.floatVars[nameId] = isFloatExpression(be.right, ctx) ? 1 : 0;
     return true;
   }
 
+  if (globalLocation) loadNameLocation(dest, globalLocation, undefined, ctx);
   const plain = compoundOpOf(be.operatorToken.kind);
   if (plain !== undefined && plain !== BIN_MOD &&
-      (ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] === 1 || isFloatExpression(be.right, ctx))) {
+      (ctx.floatVars[nameId] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
     if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, evaluateFloatExpression)) return false;
-    ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = 1;
+    if (globalLocation) storeNameLocation(globalLocation, dest, undefined, ctx);
+    ctx.floatVars[nameId] = 1;
     return true;
   }
-  return plain !== undefined ? applyOp(dest, plain, be.right, ctx) : false;
+  if (plain === undefined || !applyOp(dest, plain, be.right, ctx)) return false;
+  if (globalLocation) storeNameLocation(globalLocation, dest, undefined, ctx);
+  return true;
 }
 
 // Emit register allocation / initialization for a variable declaration list.
