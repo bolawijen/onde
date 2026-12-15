@@ -68,3 +68,10 @@ test("array initialization: string constants are emitted into the intern pool", 
   expect(findBytes(ctx.internPool, [98, 101, 116, 97, 0])).toBeGreaterThanOrEqual(0);
   expect(findBytes(ctx.internPool, alpha, firstAlpha + 1)).toBe(-1);
 });
+
+
+test("array indexed write: computed index and value use the scaled slot address", () => {
+  const ctx = compile(`let values = [3, 4, 5]; let index = 1; values[index + 1] = index + 2;`);
+  expect(findBytes(ctx.instructs, [0x4f, 0x89])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
+});
