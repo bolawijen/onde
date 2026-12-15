@@ -245,7 +245,7 @@ function writeSourceArg(
   }
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
-  if (table.kinds[index] === SyntaxKind.ConditionalExpression && savedRegisters.length < NAME_VAR_COUNT - 1) {
+  if ((table.kinds[index] === SyntaxKind.ConditionalExpression || table.kinds[index] === SyntaxKind.CallExpression) && savedRegisters.length < NAME_VAR_COUNT - 1) {
     const register = nameVarRegister(savedRegisters.length);
     pushReg(register, ctx);
     savedRegisters.push(register);
