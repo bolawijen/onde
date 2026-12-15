@@ -51,7 +51,7 @@ import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
 import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
-import { lowerUnaryExpression } from "./eval-unary";
+import { unaryExpression } from "./eval-unary";
 import { lowerConditionalExpression } from "./eval-conditional";
 import { lowerTypeofExpression } from "./eval-typeof";
 import { stringLiteral } from "./eval-literals";
@@ -100,7 +100,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.PrefixUnaryExpression:
     case SyntaxKind.PostfixUnaryExpression:
-      return lowerUnaryExpression(dest, expr, ctx, index, {
+      return unaryExpression(dest, expr, ctx, index, {
         evaluate: evalExpression,
         isFloat: isFloatExpression,
         updateName: updateNameByOne,
