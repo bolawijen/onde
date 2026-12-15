@@ -87,6 +87,8 @@ export function storeNameLocation(
     const scratch = source === 10 ? 11 : 10;
     movPatch(scratch, location.offset, ctx);
     store(scratch, 0, source, ctx);
+    if (location.register !== undefined && location.register !== source)
+      movReg(location.register, source, ctx);
     return;
   }
   if (!frame) throw new Error("local name store requires an active function frame");
