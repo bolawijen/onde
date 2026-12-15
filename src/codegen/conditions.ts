@@ -12,6 +12,7 @@ import type { CmpOp } from "./ops";
 import { CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from "./ops";
 import { stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset } from "./tables";
 import { expr as lowerExpression } from "./eval";
+import { loadNameLocation } from "./local-storage";
 
 const R_R10 = 10;
 const R_R11 = 11;
