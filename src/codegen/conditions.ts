@@ -33,42 +33,57 @@ function nativeNodeEnv(table: AstTable, index: number): boolean {
 
 // Compare process.env.NODE_ENV with a literal at native process entry. Linux
 // places envp after argv and its null terminator on the initial stack.
-function compareNodeEnv(table: AstTable, literal: number, ctx: CompilerContext): boolean {
-  if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return false;
+function nodeEnvExpectedValue(table: AstTable, literal: number, ctx: CompilerContext): string | undefined {
+  if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return undefined;
   const raw = readUtf8(table.source, table.starts[literal], nodeLength(table, literal));
-  if (raw.length < 2 || raw[0] !== "'" && raw[0] !== '"' || raw[raw.length - 1] !== raw[0]) return false;
+  if (raw.length < 2 || raw[0] !== "'" && raw[0] !== '"' || raw[raw.length - 1] !== raw[0]) return undefined;
   const expected = "NODE_ENV=" + raw.slice(1, -1);
-  for (let i = 0; i < expected.length; i++) if (expected.charCodeAt(i) > 0x7f) return false;
+  for (let i = 0; i < expected.length; i++)
+    if (expected.charCodeAt(i) > 0x7f) return undefined;
+  return expected;
+}
 
-  // r10 = envp; r11 = current env string; r9 = string scan pointer.
-  ctx.instructs.push(
-    0x4c, 0x8b, 0x14, 0x24,             // mov r10, [rsp] (argc)
-    0x49, 0xc1, 0xe2, 0x03,             // shl r10, 3
-    0x4e, 0x8d, 0x54, 0x14, 0x10,       // lea r10, [rsp + r10 + 16] (envp)
-  );
-  const scan = ctx.instructs.length;
-  ctx.instructs.push(0x4d, 0x8b, 0x1a); // mov r11, [r10]
-  cmp({ reg: R_R11 }, { imm: 0 }, ctx);
-  const noMoreEntries = jccFalse(cmpJccFalse(CMP_NE), ctx);
+function patchNodeEnvMismatches(mismatches: number[], ctx: CompilerContext): void {
+  for (const jump of mismatches) patchJump(jump, ctx.instructs.length, ctx);
+}
+
+function emitNodeEnvCandidate(expected: string, ctx: CompilerContext, scan: number): number {
   movReg(9, R_R11, ctx);
-
-  const mismatch: number[] = [];
+  const mismatches: number[] = [];
   for (let i = 0; i <= expected.length; i++) {
     loadByte(R_R11, 9, i, ctx);
     cmp({ reg: R_R11 }, { imm: i === expected.length ? 0 : expected.charCodeAt(i) }, ctx);
-    mismatch.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
+    mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   }
   movImm(CONDITION_R_RAX, 1, ctx);
   const found = jmp(ctx);
-  const nextEntry = ctx.instructs.length;
-  for (const jump of mismatch) patchJump(jump, nextEntry, ctx);
+  patchNodeEnvMismatches(mismatches, ctx);
   addImm(10, 8, ctx);
   patchJump(jmp(ctx), scan, ctx);
+  return found;
+}
 
-  const notFound = ctx.instructs.length;
-  patchJump(noMoreEntries, notFound, ctx);
+function emitNodeEnvScan(expected: string, ctx: CompilerContext): void {
+  // r10 = envp; r11 = current environment string; r9 = candidate scan pointer.
+  ctx.instructs.push(
+    0x4c, 0x8b, 0x14, 0x24,
+    0x49, 0xc1, 0xe2, 0x03,
+    0x4e, 0x8d, 0x54, 0x14, 0x10,
+  );
+  const scan = ctx.instructs.length;
+  ctx.instructs.push(0x4d, 0x8b, 0x1a);
+  cmp({ reg: R_R11 }, { imm: 0 }, ctx);
+  const noMoreEntries = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  const found = emitNodeEnvCandidate(expected, ctx, scan);
+  patchJump(noMoreEntries, ctx.instructs.length, ctx);
   movImm(CONDITION_R_RAX, 0, ctx);
   patchJump(found, ctx.instructs.length, ctx);
+}
+
+function compareNodeEnv(table: AstTable, literal: number, ctx: CompilerContext): boolean {
+  const expected = nodeEnvExpectedValue(table, literal, ctx);
+  if (expected === undefined) return false;
+  emitNodeEnvScan(expected, ctx);
   return true;
 }
 
