@@ -88,17 +88,6 @@ string, byte-buffer, and filesystem operations. A missing-emitter diagnostic
 does not prove that the call's arguments or runtime contract are otherwise
 lowerable; inspect those before adding an emitter.
 
-Native integer bitwise AND, OR, and XOR expressions now lower to x86-64
-register/immediate operations. The operator table, instruction encoders, and
-native expression path share the same operation IDs. Compile coverage exercises
-immediate operands, computed operands, and bitwise expressions nested inside
-safe-integer checks. The indexed array-store test was also corrected to assert
-the REX prefix implied by its actual source/index/base registers.
-
-This capability did not reduce the self-host diagnostic count: the latest
-verified total remains **2952**. All unit, parser, compile, and codegen suites
-pass; the self-host lowering gate still fails before stage 2.
-
 The frame-layout alignment calculation no longer uses `Math.ceil`, and the
 frame-size arithmetic uses integer remainder. The boolean expression
 preflight and frame-alignment fixes remain in place. The current total is
