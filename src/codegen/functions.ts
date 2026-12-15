@@ -193,7 +193,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         scanLocals(body);
         scanReturns(body);
       }
-      ctx.funcLocalCounts.push(localSlotCount);
+      ctx.funcLocalCounts.push(body === -1 ? 0 : nodeLength(table, body));
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
