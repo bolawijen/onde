@@ -335,7 +335,7 @@ function emitFloatExponent(valueRegister: number, ctx: CompilerContext): void {
   );
 }
 
-function lowerNativeNumberPredicate(
+function numberPredicate(
   dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
 ): boolean {
   const callee = table.firstChildren[callIndex];
@@ -480,7 +480,7 @@ export function nativeCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
 ): boolean {
   return lowerNativeStringStartsWith(dest, table, index, ctx) ||
-    lowerNativeNumberPredicate(dest, table, index, ctx) ||
+    numberPredicate(dest, table, index, ctx) ||
     lowerNativeCall(dest, table, table.firstChildren[index], ctx, statement);
 }
 
