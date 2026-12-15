@@ -6,7 +6,7 @@ import { astText } from "./ast-text";
 import { movImm, movFloatImm } from "./control-flow";
 import { stringAddr } from "./tables";
 
-export function lowerStringLiteral(
+export function stringLiteral(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
   const table = index >= 0 ? expression as AstTable : undefined;
@@ -31,7 +31,7 @@ export function lowerStringLiteral(
   }
   return false;
 }
-export function lowerNumericLiteral(
+export function numericLiteral(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
   const text = index >= 0
@@ -43,7 +43,7 @@ export function lowerNumericLiteral(
   return true;
 }
 
-export function lowerBooleanLiteral(
+export function booleanLiteral(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
   const kind = index >= 0
