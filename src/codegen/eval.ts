@@ -812,9 +812,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         return false;
       }
       const ea = expr as ts.ElementAccessExpression;
-      const argvIndex = bunArgIndex(expr);
-      if (argvIndex !== undefined) {
-        bunArg(dest, argvIndex, ctx);
+      const bunArgumentIndex = bunArgIndex(expr);
+      if (bunArgumentIndex !== undefined) {
+        bunArg(dest, bunArgumentIndex, ctx);
         return true;
       }
       if (ea.expression.kind === SyntaxKind.Identifier) {
