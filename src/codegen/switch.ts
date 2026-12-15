@@ -10,45 +10,76 @@ function isDefaultClause(clause: ts.CaseOrDefaultClause): clause is ts.DefaultCl
   return clause.kind === SyntaxKind.DefaultClause;
 }
 
-// Emit a numeric/identifier switch as a dispatch table of compares followed by
-// sequential clause bodies. Clause bodies stay sequential to preserve fallthrough.
-export function switchStatement(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext): void {
-  const selector = 10;
-  const caseValue = 11;
-  if (!expr(selector, sw.expression, ctx)) return;
+function clearTypeScriptSwitch(ctx: CompilerContext): void {
+  ctx.switchDispatchJumps.length = ctx.switchDispatchStarts.pop()!;
+  ctx.switchClauseStarts.length = ctx.switchClauseStartStarts.pop()!;
+  ctx.switchDefaultIndexes.pop();
+  ctx.switchCurrentClauses.pop();
+}
 
-  const clauses = sw.caseBlock.clauses;
-  const dispatchJumps: number[] = [];
-  for (let i = 0; i < clauses.length; i++) {
-    const clause = clauses[i];
-    if (isDefaultClause(clause)) continue;
-    if (!expr(caseValue, clause.expression, ctx)) return;
-    cmp({ reg: selector }, { reg: caseValue }, ctx);
-    const next = jccFalse(0x85, ctx); // jne: test the next case
-    dispatchJumps.push(jmp(ctx));
+function emitTypeScriptSwitchDispatch(sw: ts.SwitchStatement, ctx: CompilerContext): boolean {
+  ctx.switchDispatchStarts.push(ctx.switchDispatchJumps.length);
+  ctx.switchClauseStartStarts.push(ctx.switchClauseStarts.length);
+  ctx.switchDefaultIndexes.push(-1);
+  ctx.switchCurrentClauses.push(ctx.switchDispatchJumps.length);
+  for (let i = 0; i < sw.caseBlock.clauses.length; i++) {
+    if (isDefaultClause(sw.caseBlock.clauses[i])) {
+      ctx.switchDefaultIndexes[ctx.switchDefaultIndexes.length - 1] = i;
+      continue;
+    }
+    if (!expr(11, sw.caseBlock.clauses[i].expression, ctx)) return false;
+    cmp({ reg: 10 }, { reg: 11 }, ctx);
+    const next = jccFalse(0x85, ctx);
+    ctx.switchDispatchJumps.push(jmp(ctx));
     patchJump(next, ctx.instructs.length, ctx);
   }
+  ctx.switchDispatchJumps.push(jmp(ctx));
+  return true;
+}
 
-  const defaultJump = jmp(ctx);
-  const clauseStarts: number[] = [];
+function emitTypeScriptSwitchBodies(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext): void {
   ctx.loopBreakStarts.push(ctx.loopBreakJumps.length);
-  for (const clause of clauses) {
-    clauseStarts.push(ctx.instructs.length);
-    for (const stmt of clause.statements) walk(stmt, ctx);
+  for (let i = 0; i < sw.caseBlock.clauses.length; i++) {
+    ctx.switchClauseStarts.push(ctx.instructs.length);
+    for (const stmt of sw.caseBlock.clauses[i].statements) walk(stmt, ctx);
   }
   const end = ctx.instructs.length;
-  const breakStart = ctx.loopBreakStarts.pop()!;
-  for (let i = breakStart; i < ctx.loopBreakJumps.length; i++)
+  for (let i = ctx.loopBreakStarts[ctx.loopBreakStarts.length - 1]; i < ctx.loopBreakJumps.length; i++)
     patchJump(ctx.loopBreakJumps[i], end, ctx);
-  ctx.loopBreakJumps.length = breakStart;
+  ctx.loopBreakJumps.length = ctx.loopBreakStarts.pop()!;
 
-  let jump = 0;
-  for (let i = 0; i < clauses.length; i++) {
-    if (isDefaultClause(clauses[i])) continue;
-    patchJump(dispatchJumps[jump++], clauseStarts[i], ctx);
+  for (let i = 0; i < sw.caseBlock.clauses.length; i++) {
+    if (isDefaultClause(sw.caseBlock.clauses[i])) continue;
+    patchJump(
+      ctx.switchDispatchJumps[ctx.switchCurrentClauses.length - 1 >= 0
+        ? ctx.switchCurrentClauses[ctx.switchCurrentClauses.length - 1] : 0],
+      ctx.switchClauseStarts[ctx.switchClauseStartStarts[ctx.switchClauseStartStarts.length - 1] + i],
+      ctx,
+    );
+    ctx.switchCurrentClauses[ctx.switchCurrentClauses.length - 1]++;
   }
-  patchJump(defaultJump, clauses.findIndex(isDefaultClause) === -1
-    ? end : clauseStarts[clauses.findIndex(isDefaultClause)], ctx);
+  patchJump(
+    ctx.switchDispatchJumps[ctx.switchCurrentClauses[ctx.switchCurrentClauses.length - 1]],
+    ctx.switchDefaultIndexes[ctx.switchDefaultIndexes.length - 1] === -1
+      ? end
+      : ctx.switchClauseStarts[ctx.switchClauseStartStarts[ctx.switchClauseStartStarts.length - 1] +
+        ctx.switchDefaultIndexes[ctx.switchDefaultIndexes.length - 1]],
+    ctx,
+  );
+  ctx.switchDispatchJumps.length = ctx.switchDispatchStarts.pop()!;
+  ctx.switchCurrentClauses.pop();
+  ctx.switchClauseStarts.length = ctx.switchClauseStartStarts.pop()!;
+  ctx.switchDefaultIndexes.pop();
+}
+
+// Emit numeric/identifier switches with sequential clause bodies for fallthrough.
+export function switchStatement(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext): void {
+  if (!expr(10, sw.expression, ctx)) return;
+  if (!emitTypeScriptSwitchDispatch(sw, ctx)) {
+    clearTypeScriptSwitch(ctx);
+    return;
+  }
+  emitTypeScriptSwitchBodies(sw, walk, ctx);
 }
 
 import type { AstTable } from "../parser/ast";
