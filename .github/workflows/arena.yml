@@ -1,4 +1,4 @@
-name: Bun Arena
+name: Onde Arena
 
 on:
   workflow_dispatch:
@@ -28,5 +28,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes hyperfine
 
-      - name: Run Bun Arena
+      - name: Run Onde Arena
         run: bun run arena
