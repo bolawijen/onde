@@ -77,6 +77,15 @@ test("Bytes.push reserves capacity once for a mixed append", () => {
   expect(Array.from(bytes.buffer.subarray(0, bytes.length))).toEqual([1, 2, 3, 4, 5, 6]);
 });
 
+test("Bytes growth doubles existing capacity for large buffers", () => {
+  const bytes = new Bytes(2048);
+  bytes.push(new Array(2049).fill(7));
+
+  expect(bytes.length).toBe(2049);
+  expect(bytes.buffer.length).toBe(4096);
+  expect(bytes.getUint8(2048)).toBe(7);
+});
+
 test("Bytes.push converts every array payload before mutating", () => {
   const bytes = new Bytes();
   bytes.push(1, 2);

@@ -55,8 +55,10 @@ export class Bytes {
       throw new RangeError("invalid byte buffer capacity");
 
     if (required > this.buffer.length) {
-      const growth = this.length < 1024 ? this.length : 1024;
-      const newCapacity = Math.max(required, this.buffer.length + growth);
+      const doubled = this.buffer.length <= Number.MAX_SAFE_INTEGER / 2
+        ? this.buffer.length * 2
+        : Number.MAX_SAFE_INTEGER;
+      const newCapacity = Math.max(required, doubled);
       const newBuffer = new Uint8Array(newCapacity);
       newBuffer.set(this.buffer);
       this.buffer = newBuffer;
