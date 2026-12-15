@@ -2,6 +2,25 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 import { readIntern } from "../../src/name";
+import ts from "typescript";
+import { objectAccess } from "../../src/codegen/object";
+
+test("legacy property access resolves typed wrappers at every receiver depth", () => {
+  const ctx = compile("const state = { nested: { value: 1 } };");
+  const source = ts.createSourceFile(
+    "property-access.ts",
+    "(state.nested as any).value; ((state.nested as any)!).value; (state.nested!).value;",
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const expressions = source.statements.map((statement) =>
+    (statement as ts.ExpressionStatement).expression,
+  );
+
+  expect(expressions.map((expression) => objectAccess(expression, ctx)?.offset))
+    .toEqual([0, 0, 0]);
+});
 
 test("conditional object returns reuse the nested Bytes layout", () => {
   const ctx = compile("function createContext(flag) { return flag ? { bytes: new Bytes(8) } : { bytes: new Bytes(16) }; }");
