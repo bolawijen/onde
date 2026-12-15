@@ -9,7 +9,7 @@ import {
   cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
   imulReg, jccFalse, jmp, loadByte, loadElem, loadElemIndexed,
   movImm, movReg, neg, popReg, pushReg,
-  movFloatImm, floatNeg, storeElem, storeElemImm,
+  movFloatImm, floatNeg, storeElem, storeElemImm, storeElemIndexed,
   subImm, subReg, patchJump, andReg, orReg, xorReg, andImm, orImm, xorImm,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
