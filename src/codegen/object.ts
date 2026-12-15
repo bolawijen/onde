@@ -48,12 +48,22 @@ function objectAccessPath(
   return objectAccessPath(RAX, layout, properties, index + 1, ctx);
 }
 
+function objectBaseRegister(root: string, ctx: CompilerContext): number | undefined {
+  const location = readNameLocation(readIntern(root, ctx), ctx);
+  if (location?.kind === "global") {
+    if (location.register !== undefined) return location.register;
+    loadNameLocation(8, location, undefined, ctx);
+    return 8;
+  }
+  return readNameId(readIntern(root, ctx), ctx);
+}
+
 export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectAccess | undefined {
   const properties: string[] = [];
   const root = objectAccessRoot(expr, properties);
   if (root === undefined) return undefined;
   const layout = objectLayoutForName(root, ctx);
-  const base = readNameId(readIntern(root, ctx), ctx);
+  const base = objectBaseRegister(root, ctx);
   if (layout < 0 || base === undefined) return undefined;
   return objectAccessPath(base, layout, properties, 0, ctx);
 }
