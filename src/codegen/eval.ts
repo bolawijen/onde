@@ -640,7 +640,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         }
         if (evalExpression(dest, table, ctx, operand)) {
           if (isMinus) neg(dest, ctx);
-          else if (isBitwiseNot) notReg(dest, ctx);
+          else if (isBitwiseNot) { notReg(dest, ctx); signExtend32(dest, ctx); }
           return true;
         }
         return false;
