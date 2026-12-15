@@ -22,6 +22,8 @@ export function writeU32(bytes: Bytes, index: number, value: number): void {
     throw new RangeError(`u32 value out of range: ${value}`);
   const offset = index * 4;
   if (!Number.isSafeInteger(offset + 3)) throw new RangeError(`u32 offset out of range: ${offset}`);
+  if (bytes.buffer.length < bytes.length)
+    throw new RangeError("u32 write encountered truncated backing storage");
   while (bytes.length < offset + 4) bytes.push(0);
   bytes.buffer[offset]     = value & 0xff;
   bytes.buffer[offset + 1] = (value >>> 8) & 0xff;
