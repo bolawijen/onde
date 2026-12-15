@@ -48,16 +48,16 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
 }
 
 type ExprLowerer = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
-type LowerCall = (call: ts.CallExpression, ctx: CompilerContext, expr: ExprLowerer) => number | undefined;
+type CallExpressionLowerer = (call: ts.CallExpression, ctx: CompilerContext, expr: ExprLowerer) => number | undefined;
 
 export function floatValue(
   expr: ts.Expression,
   ctx: CompilerContext,
   evalExpr: ExprLowerer,
-  lowerCall: LowerCall,
+  callExpression: CallExpressionLowerer,
 ): boolean {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
-    return floatValue((expr as ts.ParenthesizedExpression).expression, ctx, evalExpr, lowerCall);
+    return floatValue((expr as ts.ParenthesizedExpression).expression, ctx, evalExpr, callExpression);
   if (expr.kind === SyntaxKind.NumericLiteral) {
     movFloatImm(RAX, Number((expr as ts.NumericLiteral).text), ctx);
     return true;
@@ -82,12 +82,12 @@ export function floatValue(
   }
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expr as ts.PrefixUnaryExpression;
-    if (unary.operator !== SyntaxKind.MinusToken || !floatValue(unary.operand, ctx, evalExpr, lowerCall)) return false;
+    if (unary.operator !== SyntaxKind.MinusToken || !floatValue(unary.operand, ctx, evalExpr, callExpression)) return false;
     floatNeg(RAX, ctx);
     return true;
   }
   if (expr.kind === SyntaxKind.CallExpression) {
-    const result = lowerCall(expr as ts.CallExpression, ctx, evalExpr);
+    const result = callExpression(expr as ts.CallExpression, ctx, evalExpr);
     if (result === undefined) return false;
     if (isFloatExpression(expr, ctx)) {
       if (result !== RAX) movReg(RAX, result, ctx);
@@ -104,9 +104,9 @@ export function floatValue(
       op === SyntaxKind.MinusToken ? "sub" :
       op === SyntaxKind.AsteriskToken ? "mul" :
       op === SyntaxKind.SlashToken ? "div" : undefined;
-    if (!floatOp || !floatValue(binary.left, ctx, evalExpr, lowerCall)) return false;
+    if (!floatOp || !floatValue(binary.left, ctx, evalExpr, callExpression)) return false;
     pushReg(RAX, ctx);
-    if (!floatValue(binary.right, ctx, evalExpr, lowerCall)) { popReg(RAX, ctx); return false; }
+    if (!floatValue(binary.right, ctx, evalExpr, callExpression)) { popReg(RAX, ctx); return false; }
     movQXmmFromReg(XMM1, RAX, ctx);
     popReg(R10, ctx);
     movReg(RAX, R10, ctx);
