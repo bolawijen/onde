@@ -520,3 +520,16 @@ test("argument-list writer validates byte storage before changing metadata", () 
     expect(ctx.argVals.length).toBe(0);
   }
 });
+
+
+test("Array.isArray rejects mismatched argument-list metadata table lengths", () => {
+  for (const table of ["starts", "counts"] as const) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    if (table === "starts") ctx.callArgStarts.push(0);
+    else ctx.callArgCounts.push(0);
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
