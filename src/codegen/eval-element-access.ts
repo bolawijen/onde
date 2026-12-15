@@ -5,7 +5,7 @@ import type { AstTable } from "../parser/ast";
 import { readIntern, readNameLocation, readNumericConstant } from "../name";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
-import { addReg, imulReg, loadElem, loadElemIndexed, movImm, movReg, neg, popReg, pushReg, subReg } from "./control-flow";
+import { addReg, divMod, imulReg, loadElem, loadElemIndexed, movImm, movReg, neg, popReg, pushReg, subReg } from "./control-flow";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, bufferSize, bufferSigned, evalString } from "./tables";
 import { stringChar } from "./string";
@@ -81,7 +81,8 @@ function canLowerIndex(expression: ts.Expression | undefined, ctx: CompilerConte
       const binary = expression as ts.BinaryExpression;
       const operator = binary.operatorToken.kind;
       return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
-        operator === SyntaxKind.AsteriskToken) &&
+        operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken ||
+        operator === SyntaxKind.PercentToken) &&
         canLowerIndex(binary.left, ctx) && canLowerIndex(binary.right, ctx);
     }
     default:
@@ -118,7 +119,8 @@ function lowerIndex(dest: number, expression: ts.Expression, ctx: CompilerContex
       popReg(dest, ctx);
       if (binary.operatorToken.kind === SyntaxKind.PlusToken) addReg(dest, scratch, ctx);
       else if (binary.operatorToken.kind === SyntaxKind.MinusToken) subReg(dest, scratch, ctx);
-      else imulReg(dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.AsteriskToken) imulReg(dest, scratch, ctx);
+      else divMod(dest, dest, scratch, binary.operatorToken.kind === SyntaxKind.PercentToken, ctx);
       return;
     }
   }

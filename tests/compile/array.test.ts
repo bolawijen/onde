@@ -194,3 +194,26 @@ test("ElementAccessExpression assignment: lowers computed indexes before the val
   expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("ElementAccessExpression: lowers integer division and remainder indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[index / 2 + index % 3];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(findBytes(ctx.instructs, [0x48, 0x99])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0x48, 0xf7])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("ElementAccessExpression assignment: accepts division and remainder indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[index / 2 + index % 3] = 9;", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
