@@ -53,6 +53,7 @@ import { lowerLoopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { lowerUnaryExpression } from "./eval-unary";
 import { lowerConditionalExpression } from "./eval-conditional";
+import { lowerTypeofExpression } from "./eval-typeof";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -71,14 +72,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
   const table = index >= 0 ? expr as AstTable : undefined;
   const kind = table ? table.kinds[index] : (expr as ts.Expression).kind;
   switch (kind) {
-    case SyntaxKind.TypeOfExpression: {
-      const type = table
-        ? nativeTypeof(table, table.firstChildren[index], ctx)
-        : typeofExpression((expr as ts.TypeOfExpression).expression, ctx);
-      if (type === undefined) return false;
-      stringAddr(dest, type, ctx);
-      return true;
-    }
+    case SyntaxKind.TypeOfExpression:
+      return lowerTypeofExpression(dest, expr, ctx, index);
     case SyntaxKind.StringLiteral: {
       const text = table ? astText(table, index).slice(1, -1) : (expr as ts.StringLiteral).text;
       stringAddr(dest, text.replace(/\\([\\'"nrt0])/g, (_, char: string) => ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char), ctx);
