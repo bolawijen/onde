@@ -15,7 +15,8 @@
     "files": ["bin", "lib", "!lib/enu", "LICENSE.txt", "NOTICE", "README.md", "SECURITY.md", "ThirdPartyNoticeText.txt", "!**/.gitattributes"],
     "devDependencies": { "@types/node": "latest", "typescript": "^5.9.3" },
     "scripts": {
-        "test": "bun run test:parser && bun run test:compile && bun run test:codegen",
+        "test": "bun run test:unit && bun run test:parser && bun run test:compile && bun run test:codegen",
+        "test:unit": "bun test tests/unit",
         "test:parser": "bun test tests/parser",
         "test:compile": "bun test tests/compile",
         "test:codegen": "bun test tests/codegen",
