@@ -240,8 +240,7 @@ function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext
 export function nativeCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
 ): boolean {
-  const callee = table.firstChildren[index];
-  const resolved = resolveNativeCall(table, callee, ctx);
+  const resolved = resolveNativeCall(table, table.firstChildren[index], ctx);
   if (!resolved) return false;
   if (!resolved.member) {
     ctx.warnings.push(`plugin function "${resolved.name}" has no registered emitter`);
@@ -249,7 +248,7 @@ export function nativeCall(
   }
 
   try {
-    const result = resolved.member(buildNativeCallArguments(table, callee, ctx), ctx);
+    const result = resolved.member(buildNativeCallArguments(table, table.firstChildren[index], ctx), ctx);
     if (typeof result === "number" && result !== dest) movReg(dest, result, ctx);
     return typeof result === "number" || statement;
   } catch (error) {
