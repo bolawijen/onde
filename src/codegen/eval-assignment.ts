@@ -4,6 +4,9 @@ import { SyntaxKind } from "../parser/syntax";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { tableNameDestination, loadTableName, storeTableName } from "./eval-storage";
+import { binOpFromOperator } from "./eval-operators";
+import { applyBinaryOperation } from "./eval-arithmetic";
+
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type CompoundAssignment = (dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext) => boolean;
@@ -14,6 +17,14 @@ type AssignmentCallbacks = {
   setInteger: (ctx: CompilerContext, nameId: number, value: boolean | undefined) => void;
   isInteger: IntegerAnalysis;
 };
+
+export function applyTableCompound(
+  dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
+  evaluate: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
+): boolean {
+  const op = binOpFromOperator(operator.slice(0, -1));
+  return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evaluate);
+}
 
 export function assignTableIdentifierValue(
   table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
