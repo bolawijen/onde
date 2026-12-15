@@ -46,6 +46,9 @@ export function conditionalExpression(
     if (whenTrue < 0 || whenTrue >= table.nodeCount) return false;
     const whenFalse = table.nextSiblings[whenTrue];
     if (whenFalse < 0 || whenFalse >= table.nodeCount || table.nextSiblings[whenFalse] !== -1) return false;
+    if (conditionIndex === whenTrue || conditionIndex === whenFalse || whenTrue === whenFalse) return false;
+    if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
+        table.owners[whenFalse] !== index) return false;
     let condition = callbacks.resolveCondition(table, ctx, conditionIndex);
     if (!condition) {
       const conditionRegister = dest === 10 ? 11 : 10;
