@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
-import { readLocalNameSlot, writeLocalNameSlot, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../src/name";
+import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../src/name";
 import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadNameLocation, storeNameLocation } from "../../../src/codegen/local-storage";
 import {
   createFunctionFrameLayout,
@@ -51,6 +51,25 @@ test("local stack-slot identity is independent of the physical register limit", 
   expect(ctx.localNames).toHaveLength(7);
   expect(readLocalNameSlot(writeIntern("eta", ctx), ctx)).toBe(6);
   expect(readLocalNameSlot(writeIntern("missing", ctx), ctx)).toBeUndefined();
+});
+
+test("shadowed locals receive distinct slots and resolve by lexical scope", () => {
+  const ctx = createContext();
+  ctx.localNames = [];
+  const name = writeIntern("value", ctx);
+
+  pushLocalNameScope(ctx);
+  const outer = writeLocalNameSlot(name, ctx);
+  pushLocalNameScope(ctx);
+  const inner = writeLocalNameSlot(name, ctx);
+
+  expect(outer).toBe(0);
+  expect(inner).toBe(1);
+  expect(readLocalNameSlot(name, ctx)).toBe(1);
+
+  popLocalNameScope(ctx);
+  expect(readLocalNameSlot(name, ctx)).toBe(0);
+  expect(ctx.localNames).toEqual([name, name]);
 });
 
 test("local slot access emits rbp-relative loads and stores", () => {
