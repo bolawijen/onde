@@ -334,6 +334,11 @@ function compileFunction(
   ctx.localNames = [];
   ctx.localNameScopes = [];
   ctx.activeFunction = fi;
+  if (functionLocalSlotCapacity(sf, fi, ctx) === 0) {
+    const table = sf as unknown as AstTable;
+    console.log("FRAME-CAPACITY-DEBUG", fi, ctx.funcNames[fi], ctx.funcParamCounts[fi],
+      ctx.funcLocalCounts[fi], table.source ? table.nodeCount : "typescript");
+  }
   ctx.functionFrame = createFunctionFrameLayout(
     ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx),
     0,
