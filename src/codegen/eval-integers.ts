@@ -59,3 +59,15 @@ function integerIdentifierExpression(table: AstTable, index: number, ctx: Compil
   const id = readIntern(astText(table, index), ctx);
   return id >= 0 && ctx.integerVars[id] === 1;
 }
+
+export function setIntegerVariable(ctx: CompilerContext, nameId: number, isInteger: boolean | undefined): void {
+  if (nameId >= ctx.integerVars.length) {
+    let nextLength = ctx.integerVars.length * 2;
+    if (nextLength < 16) nextLength = 16;
+    if (nextLength < nameId + 1) nextLength = nameId + 1;
+    const next = new Uint8Array(nextLength);
+    next.set(ctx.integerVars);
+    ctx.integerVars = next;
+  }
+  ctx.integerVars[nameId] = isInteger ? 1 : 0;
+}
