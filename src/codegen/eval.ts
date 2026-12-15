@@ -1008,6 +1008,12 @@ function isRuntimeStringExpression(list: AstTable, node: number): boolean {
   return isConditionalRuntimeString(list, node) || isArgvRuntimeString(list, node);
 }
 
+function countArrayElements(list: AstTable, node: number): number {
+  let count = 0;
+  for (let element = list.firstChildren[node]; element !== -1; element = list.nextSiblings[element]) count++;
+  return count;
+}
+
 function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
     let nameNode = list.firstChildren[list.firstChildren[index]];
     nameNode = list.nextSiblings[nameNode];
@@ -1043,9 +1049,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
-      let count = 0;
-      for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el]) count++;
-      const reg = allocArray(astText(list, list.firstChildren[list.firstChildren[index]]), count, ctx);
+      const reg = allocArray(astText(list, list.firstChildren[list.firstChildren[index]]), countArrayElements(list, nameNode), ctx);
       if (reg === undefined) return;
       let i = 0;
       for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el], i++) {
