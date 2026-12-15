@@ -59,7 +59,7 @@ export function writeHeader(fd: number, codeFileSize: number, dataFileOffset: nu
   writeElfU16(header, 16, 2); // ET_EXEC
   writeElfU16(header, 18, 0x3e); // EM_X86_64
   writeElfU32(header, 20, 1); // EV_CURRENT
-  // ELF e_entry is a virtual address, not a file offset.
+  // ELF e_entry is a virtual address, not a file offset; it must point into the RX mapping.
   writeElfU64(header, 24, ELF_BASE_ADDRESS + ELF_CODE_OFFSET);
   writeElfU64(header, 32, 64); // program-header table
   writeElfU16(header, 52, 64); // ELF header size
