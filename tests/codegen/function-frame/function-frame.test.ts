@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
 import { readLocalNameSlot, writeLocalNameSlot, writeGlobalNameRegister, readGlobalNameRegister, writeIntern } from "../../../src/name";
-import { emitFunctionFrameEpilogue, emitFunctionFramePrologue, loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
+import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot } from "../../../src/codegen/local-storage";
 import {
   createFunctionFrameLayout,
   localFrameOffset,
@@ -87,8 +87,8 @@ test("function frame prologue and epilogue establish and restore rbp", () => {
   const prologue = createContext();
   const epilogue = createContext();
 
-  emitFunctionFramePrologue(frame, prologue);
-  emitFunctionFrameEpilogue(frame, epilogue);
+  compileFunctionFramePrologue(frame, prologue);
+  compileFunctionFrameEpilogue(frame, epilogue);
 
   expect(Array.from(prologue.instructs.buffer.slice(0, prologue.instructs.length))).toEqual([
     0x55,                         // push rbp
