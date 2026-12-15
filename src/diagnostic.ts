@@ -30,8 +30,17 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
 // A self-host artifact must not silently omit code after any unsupported
 // lowering diagnostic. Normal compilation can still surface these as warnings.
 export function assertNoUnsupported(ctx: CompilerContext): void {
-  if (ctx.warnings.length > 0)
-    throw new Error(`selfhost lowering reached ${ctx.warnings.length} unsupported construct(s)`);
+  if (ctx.warnings.length === 0) return;
+  const limit = 20;
+  const details = ctx.warnings.slice(0, limit)
+    .map((warning, index) => `${index + 1}. ${warning}`)
+    .join("\n");
+  const remaining = ctx.warnings.length - limit;
+  throw new Error(
+    `selfhost lowering reached ${ctx.warnings.length} unsupported construct(s)\n` +
+    details +
+    (remaining > 0 ? `\n... and ${remaining} more` : ""),
+  );
 }
 
 // pretty-error.ts
