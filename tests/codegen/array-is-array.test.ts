@@ -85,7 +85,7 @@ test("Array.isArray rejects corrupted array literal metadata", () => {
 });
 
 test("argument writer rejects negative or fractional array lengths", () => {
-  for (const length of [-1, 1.5, Number.NaN]) {
+  for (const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
     const ctx = createContext();
     const args = writeArgList(1, ctx);
     ctx.arrayVars[3] = 1;
