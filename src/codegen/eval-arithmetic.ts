@@ -10,13 +10,15 @@ import {
   popReg, pushReg, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
+import { needsRaxSave } from "./eval-analysis";
+import { loadNameLocation } from "./local-storage";
+import { readNameLocation } from "../name";
 
 const RAX = 0;
 const R10 = 10;
 const R11 = 11;
 
 type ExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
-type RegisterResolver = (nameId: number, scratch: number, ctx: CompilerContext) => number | undefined;
 type SaveAnalysis = (table: AstTable, index: number) => boolean;
 
 function loadDivisionOperand(
@@ -37,7 +39,6 @@ function loadDivisionOperand(
 
 function resolveArithmeticOperand(
   table: AstTable, right: number, dest: number, ctx: CompilerContext,
-  resolveRegister: RegisterResolver,
 ): Operand | undefined {
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
     const value = Number(astText(table, right).replace(/_/g, ""));
@@ -47,7 +48,11 @@ function resolveArithmeticOperand(
     const nameId = readIntern(astText(table, right), ctx);
     const constant = readNumericConstant(nameId, ctx);
     if (constant !== undefined && Number.isSafeInteger(constant)) return { imm: constant };
-    const reg = resolveRegister(nameId, dest === R10 ? R11 : R10, ctx);
+    const location = readNameLocation(nameId, ctx);
+    const scratch = dest === R10 ? R11 : R10;
+    const reg = location?.kind === "global" && location.register !== undefined
+      ? location.register
+      : location ? (loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx), scratch) : undefined;
     if (reg !== undefined) return { reg };
   }
   return undefined;
@@ -55,10 +60,10 @@ function resolveArithmeticOperand(
 
 function evaluateRightOperand(
   dest: number, table: AstTable, right: number, ctx: CompilerContext,
-  value: Operand | undefined, evaluate: ExpressionEvaluator, needsSave: SaveAnalysis,
+  value: Operand | undefined, evaluate: ExpressionEvaluator,
 ): boolean {
   const scratch = dest === R10 ? R11 : R10;
-  const save = needsSave(table, right) && (dest === RAX || dest === R10 || dest === R11);
+  const save = needsRaxSave(table, right) && (dest === RAX || dest === R10 || dest === R11);
   if (save) pushReg(dest, ctx);
   if (value && "imm" in value) movImm(scratch, value.imm, ctx);
   else if (!evaluate(scratch, table, ctx, right)) {
@@ -89,9 +94,9 @@ function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: Comp
 
 export function applyBinaryOperation(
   dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext,
-  evaluate: ExpressionEvaluator, needsSave: SaveAnalysis, resolveRegister: RegisterResolver,
+  evaluate: ExpressionEvaluator,
 ): boolean {
-  const value = resolveArithmeticOperand(table, right, dest, ctx, resolveRegister);
+  const value = resolveArithmeticOperand(table, right, dest, ctx);
   const scratch = dest === R10 ? R11 : R10;
   if (op === BIN_DIV || op === BIN_MOD) {
     if (!loadDivisionOperand(dest, table, right, ctx, value, evaluate)) return false;
@@ -101,6 +106,6 @@ export function applyBinaryOperation(
   if (value && "reg" in value) return applyRegisterOperation(dest, op, value.reg, ctx);
   if (value && "imm" in value && value.imm >= -0x80000000 && value.imm <= 0x7fffffff)
     return applyImmediateOperation(dest, op, value.imm, ctx);
-  if (!evaluateRightOperand(dest, table, right, ctx, value, evaluate, needsSave)) return false;
+  if (!evaluateRightOperand(dest, table, right, ctx, value, evaluate)) return false;
   return applyRegisterOperation(dest, op, scratch, ctx);
 }
