@@ -191,6 +191,19 @@ function writeNativeArg(list: number, argIndex: number, table: AstTable, index: 
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeNativeArrayArg(list, argIndex, table, index, ctx);
   return false;
 }
+function buildNativeCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
+  const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
+  let argIndex = 0;
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
+    if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
+      ctx.warnings.push(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
+      return -1;
+    }
+    argIndex++;
+  }
+  return args;
+}
+
 // Lower a native AST call through the same registered plugin emitters as the
 // TypeScript frontend. The call's callee and arguments stay as row indexes.
 export function nativeCall(dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false): boolean {
@@ -226,15 +239,8 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
     return false;
   }
 
-  const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
-  let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
-      ctx.warnings.push(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
-      return false;
-    }
-    argIndex++;
-  }
+  const args = buildNativeCallArguments(table, callee, ctx);
+  if (args === -1) return false;
 
   try {
     const result = member(args, ctx);
