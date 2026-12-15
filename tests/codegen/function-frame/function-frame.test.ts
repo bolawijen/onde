@@ -12,17 +12,18 @@ test("local and spill slots occupy disjoint rbp-relative ranges", () => {
     localSlots: 3,
     spillSlots: 2,
     slotCount: 5,
-    frameSize: 48,
+    frameSize: 96,
+    stackAllocationSize: 56,
   });
-  expect([0, 1, 2].map((slot) => localFrameOffset(frame, slot))).toEqual([-8, -16, -24]);
-  expect([0, 1].map((slot) => spillFrameSlotOffset(frame, slot))).toEqual([-32, -40]);
+  expect([0, 1, 2].map((slot) => localFrameOffset(frame, slot))).toEqual([-48, -56, -64]);
+  expect([0, 1].map((slot) => spillFrameSlotOffset(frame, slot))).toEqual([-72, -80]);
 });
 
 test("function frames reserve ABI-aligned space for odd slot counts", () => {
-  expect(createFunctionFrameLayout(1, 0).frameSize).toBe(16);
-  expect(createFunctionFrameLayout(2, 0).frameSize).toBe(16);
-  expect(createFunctionFrameLayout(3, 0).frameSize).toBe(32);
-  expect(createFunctionFrameLayout(0, 0).frameSize).toBe(0);
+  expect(createFunctionFrameLayout(0, 0)).toMatchObject({ frameSize: 48, stackAllocationSize: 8 });
+  expect(createFunctionFrameLayout(1, 0)).toMatchObject({ frameSize: 48, stackAllocationSize: 8 });
+  expect(createFunctionFrameLayout(2, 0)).toMatchObject({ frameSize: 64, stackAllocationSize: 24 });
+  expect(createFunctionFrameLayout(3, 0)).toMatchObject({ frameSize: 64, stackAllocationSize: 24 });
 });
 
 test("frame layout rejects invalid counts and out-of-range slots", () => {
