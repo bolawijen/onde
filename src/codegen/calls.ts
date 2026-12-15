@@ -160,7 +160,7 @@ function siblingCount(table: AstTable, node: number): number {
   return node === -1 ? 0 : 1 + siblingCount(table, table.nextSiblings[node]);
 }
 
-function nativeArgvIndex(table: AstTable, index: number): number | undefined {
+function tableArgvIndex(table: AstTable, index: number): number | undefined {
   const base = table.firstChildren[index];
   if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
       astText(table, table.firstChildren[base]) !== "Bun" ||
@@ -193,7 +193,7 @@ function writeNativeArrayArg(list: number, argIndex: number, table: AstTable, in
 }
 
 function writeNativeArgv(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const argvIndex = nativeArgvIndex(table, index);
+  const argvIndex = tableArgvIndex(table, index);
   if (argvIndex === undefined) return false;
   writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
   return true;
