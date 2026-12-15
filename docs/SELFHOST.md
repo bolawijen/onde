@@ -11,10 +11,10 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The latest completed CI checkpoint inspected for this document is
-`feat/native-compiler` at `f20e6e102771ea1ffc537989a38f51710984461d`
-(2026-12-15; Actions run `49507512910`). Unit, parser, compile, and codegen
+`feat/native-compiler` at `b94f65274fa55e158f9286d58450eec357011316`
+(2026-12-15; Actions run `49507598291`). Unit, parser, compile, and codegen
 tests pass, and the bootstrap executable is built. The self-host lowering gate
-fails at **2,999 unsupported constructs**, before stage 2 can be verified.
+fails at **3,007 unsupported constructs**, before stage 2 can be verified.
 The documentation commits that follow this code checkpoint do not change the
 compiler sources.
 
@@ -58,8 +58,8 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `f20e6e102771ea1ffc537989a38f51710984461d` (Actions run
-`49507512910`; latest completed code CI checkpoint):
+For commit `b94f65274fa55e158f9286d58450eec357011316` (Actions run
+`49507598291`; latest completed code CI checkpoint):
 
 - Unit tests: **passed** (3 tests).
 - Parser tests: **passed** (92 tests across 16 files).
@@ -79,7 +79,7 @@ that failed in the preceding checkpoint. This is progress in the builtin
 surface, but it does not prove all source callsites or runtime shapes are
 supported by the self-host path. The self-host gate emits many individual
 unsupported-condition diagnostics (including `IfStatement` conditions); the
-run does not provide a reliable unique-construct breakdown. Treat 2,999 as
+run does not provide a reliable unique-construct breakdown. Treat 3,007 as
 diagnostic events, not 2,999 independent bugs. Re-scan the diagnostics after
 each lowering change and avoid carrying category counts forward from older
 runs.
