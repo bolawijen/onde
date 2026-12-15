@@ -6,6 +6,8 @@ import type { CompilerContext } from "./context";
 import { tableNameDestination, loadTableName, storeTableName } from "./eval-storage";
 import { binOpFromOperator } from "./eval-operators";
 import { applyBinaryOperation } from "./eval-arithmetic";
+import { assignTableElement } from "./eval-buffer-assignment";
+import { operatorText } from "../parser/ast";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -45,4 +47,15 @@ export function assignTableIdentifierValue(
     table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
   callbacks.setInteger(ctx, nameId, operator === "=" ? callbacks.isInteger(table, right, ctx) : undefined);
   return true;
+}
+
+export function assignTableAssignment(
+  table: AstTable, index: number, ctx: CompilerContext, callbacks: AssignmentCallbacks,
+): boolean {
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
+    return assignTableElement(table, left, right, ctx, callbacks.evaluate);
+  if (table.kinds[left] !== SyntaxKind.Identifier) return false;
+  return assignTableIdentifierValue(table, left, right, operatorText(table, index), ctx, callbacks);
 }
