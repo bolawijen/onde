@@ -164,3 +164,57 @@ test("nested conditional failure rolls back inner and outer branch instructions"
   expect(ctx.instructs.length).toBe(checkpoint);
   expect(ctx.instructs.getUint8(0)).toBe(0xcc);
 });
+
+
+test("conditional branches compose with resolver-owned short-circuit jumps", () => {
+  for (const operator of ["&&", "||"]) {
+    const { ast, index } = conditional(`const value = flag ${operator} other ? 1 : 2;`);
+    const ctx = createContext();
+    const conditionIndex = ast.firstChildren[index];
+    expect(ast.kinds[conditionIndex]).toBe(SyntaxKind.BinaryExpression);
+
+    const lowered = conditionalExpression(12, ast, ctx, index, {
+      resolveCondition: (_expression, context, childIndex) => {
+        expect(childIndex).toBe(conditionIndex);
+        // Model a short-circuit edge emitted while resolving the logical condition.
+        const shortCircuit = context.instructs.length;
+        context.instructs.push(0x0f, 0x84, 0, 0, 0, 0);
+        context.instructs.push(0x90); // right-hand evaluation path
+        const target = context.instructs.length;
+        const displacement = target - (shortCircuit + 6);
+        context.instructs.buffer[shortCircuit + 2] = displacement & 0xff;
+        context.instructs.buffer[shortCircuit + 3] = (displacement >> 8) & 0xff;
+        context.instructs.buffer[shortCircuit + 4] = (displacement >> 16) & 0xff;
+        context.instructs.buffer[shortCircuit + 5] = (displacement >> 24) & 0xff;
+        return { left: { reg: 10 }, right: { imm: 0 }, jcc: 0x84 };
+      },
+      evaluate: (_dest, _expression, context) => {
+        context.instructs.push(0x90);
+        return true;
+      },
+    });
+
+    expect(lowered).toBe(true);
+    const internalTarget = 6 + ctx.instructs.getInt32(2);
+    expect(internalTarget).toBe(7);
+    expect(ctx.instructs.getUint8(6)).toBe(0x90);
+
+    const outerJumps: number[] = [];
+    for (let offset = 7; offset < ctx.instructs.length - 5; offset++) {
+      const first = ctx.instructs.getUint8(offset);
+      const second = ctx.instructs.getUint8(offset + 1);
+      if (first === 0x0f && second === 0x84) {
+        outerJumps.push(offset + 6 + ctx.instructs.getInt32(offset + 2));
+        offset += 5;
+      } else if (first === 0xe9) {
+        outerJumps.push(offset + 5 + ctx.instructs.getInt32(offset + 1));
+        offset += 4;
+      }
+    }
+    expect(outerJumps).toHaveLength(2);
+    for (const target of outerJumps) {
+      expect(target).toBeGreaterThan(7);
+      expect(target).toBeLessThanOrEqual(ctx.instructs.length);
+    }
+  }
+});
