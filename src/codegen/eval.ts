@@ -34,7 +34,6 @@ import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { containsDivMod } from "./calls";
 import { applyExpressionBinaryOperation } from "./eval-expression-arithmetic";
-import { binOpFromOperator } from "./eval-operators";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { lowerSafeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
@@ -44,7 +43,7 @@ import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
-import { assignTableIdentifierValue } from "./eval-assignment";
+import { assignTableIdentifierValue, applyTableCompound } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tablePropertyAccess, expressionPropertyAccess } from "./eval-property-access";
 import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
@@ -342,14 +341,6 @@ function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx:
 
 function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerContext): boolean {
   return applyExpressionBinaryOperation(dest, op, rhsExpr, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod });
-}
-
-
-function applyTableCompound(
-  dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
-): boolean {
-  const op = binOpFromOperator(operator.slice(0, -1));
-  return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
 }
 
 
