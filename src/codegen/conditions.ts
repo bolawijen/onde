@@ -99,46 +99,70 @@ export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Opera
 
 // Materialize an AST-table logical condition as 0 or 1 while preserving
 // short-circuit evaluation. This is needed by compound conditions in selfhost.
-function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const leftIndex = table.firstChildren[index];
-  const rightIndex = table.nextSiblings[leftIndex];
-  const operator = operatorText(table, index);
-  const left = resolveCondition(table, ctx, leftIndex);
-  if (!left) return false;
-  cmp(left.left, left.right, ctx);
+type BooleanLoweringState = { falseJumps: number[]; doneJumps: number[] };
 
-  if (operator === "&&") {
-    const leftFalse = jccFalse(left.jcc, ctx);
-    const right = resolveCondition(table, ctx, rightIndex);
-    if (!right) return false;
-    cmp(right.left, right.right, ctx);
-    const rightFalse = jccFalse(right.jcc, ctx);
-    movImm(dest, 1, ctx);
-    const done = jmp(ctx);
-    const falseTarget = ctx.instructs.length;
-    movImm(dest, 0, ctx);
-    const end = ctx.instructs.length;
-    patchJump(leftFalse, falseTarget, ctx);
-    patchJump(rightFalse, falseTarget, ctx);
-    patchJump(done, end, ctx);
-    return true;
-  }
+function emitConditionFalseJump(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
+  const condition = resolveCondition(table, ctx, index);
+  if (!condition) return undefined;
+  cmp(condition.left, condition.right, ctx);
+  return jccFalse(condition.jcc, ctx);
+}
 
-  const testRight = jccFalse(left.jcc, ctx);
+function emitAndBranches(
+  dest: number, table: AstTable, rightIndex: number, leftJcc: number,
+  state: BooleanLoweringState, ctx: CompilerContext,
+): boolean {
+  state.falseJumps.push(jccFalse(leftJcc, ctx));
+  const rightFalse = emitConditionFalseJump(table, rightIndex, ctx);
+  if (rightFalse === undefined) return false;
+  state.falseJumps.push(rightFalse);
   movImm(dest, 1, ctx);
-  const leftDone = jmp(ctx);
+  state.doneJumps.push(jmp(ctx));
+  return true;
+}
+
+function emitOrLeftTrueBranch(dest: number, leftJcc: number, state: BooleanLoweringState, ctx: CompilerContext): void {
+  const testRight = jccFalse(leftJcc, ctx);
+  movImm(dest, 1, ctx);
+  state.doneJumps.push(jmp(ctx));
   patchJump(testRight, ctx.instructs.length, ctx);
-  const right = resolveCondition(table, ctx, rightIndex);
-  if (!right) return false;
-  cmp(right.left, right.right, ctx);
-  const rightFalse = jccFalse(right.jcc, ctx);
+}
+
+function emitOrBranches(
+  dest: number, table: AstTable, rightIndex: number, leftJcc: number,
+  state: BooleanLoweringState, ctx: CompilerContext,
+): boolean {
+  emitOrLeftTrueBranch(dest, leftJcc, state, ctx);
+  const rightFalse = emitConditionFalseJump(table, rightIndex, ctx);
+  if (rightFalse === undefined) return false;
+  state.falseJumps.push(rightFalse);
   movImm(dest, 1, ctx);
-  const rightDone = jmp(ctx);
-  patchJump(rightFalse, ctx.instructs.length, ctx);
+  state.doneJumps.push(jmp(ctx));
+  return true;
+}
+
+function patchBooleanJumps(jumps: number[], target: number, ctx: CompilerContext): void {
+  for (const jump of jumps) patchJump(jump, target, ctx);
+}
+
+function emitBooleanResult(dest: number, state: BooleanLoweringState, ctx: CompilerContext): void {
+  const falseTarget = ctx.instructs.length;
   movImm(dest, 0, ctx);
   const end = ctx.instructs.length;
-  patchJump(leftDone, end, ctx);
-  patchJump(rightDone, end, ctx);
+  patchBooleanJumps(state.falseJumps, falseTarget, ctx);
+  patchBooleanJumps(state.doneJumps, end, ctx);
+}
+
+function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const left = resolveCondition(table, ctx, table.firstChildren[index]);
+  if (!left) return false;
+  cmp(left.left, left.right, ctx);
+  const state: BooleanLoweringState = { falseJumps: [], doneJumps: [] };
+  const rightIndex = table.nextSiblings[table.firstChildren[index]];
+  if (operatorText(table, index) === "&&") {
+    if (!emitAndBranches(dest, table, rightIndex, left.jcc, state, ctx)) return false;
+  } else if (!emitOrBranches(dest, table, rightIndex, left.jcc, state, ctx)) return false;
+  emitBooleanResult(dest, state, ctx);
   return true;
 }
 
