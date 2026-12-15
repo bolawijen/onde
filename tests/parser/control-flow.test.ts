@@ -109,6 +109,15 @@ test("rejects for-of loops with a missing iterable", () => {
   expect(() => parse(toBytes("for (state.prop of) {}"))).toThrow();
 });
 
+test("parses comma-separated for increment expressions", () => {
+  const ast = parse(toBytes("for (let i = 0; i < 2; i++, j++) {}"));
+  expect(ast.kinds).toContain(SyntaxKind.CommaListExpression);
+});
+
+test("rejects a trailing comma in a for increment", () => {
+  expect(() => parse(toBytes("for (;; i++,) {}"))).toThrow(/expected expression after ','/);
+});
+
 
 test("accepts throw", () => {
   const ast = parse(toBytes('throw new Error("failed");'));

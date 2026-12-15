@@ -170,6 +170,7 @@ export const SyntaxKind = {
   BindingElement: 209,
   SpreadElement: 231,
   SpreadAssignment: 306,
+  CommaListExpression: 357,
   DotDotDotToken: 26,
   SourceFile: 308,
 };

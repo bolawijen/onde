@@ -837,7 +837,20 @@ export function parse(source: Bytes): AstTable {
     if (tokens.kinds[token] === SyntaxKind.CloseParenToken) {
       appendNode(ast, SyntaxKind.OmittedExpression, loop, tokens.starts[token], 0);
     } else {
-      attachChild(ast, loop, parseBinary(1));
+      const first = parseBinary(1);
+      if (tokens.kinds[token] === SyntaxKind.CommaToken) {
+        const sequence = appendNode(ast, SyntaxKind.CommaListExpression, -1, ast.starts[first], 0);
+        attachChild(ast, sequence, first);
+        while (tokens.kinds[token] === SyntaxKind.CommaToken) {
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.CloseParenToken)
+            throw new SyntaxError(`expected expression after ',' in for increment at byte ${tokens.starts[token]}`);
+          attachChild(ast, sequence, parseBinary(1));
+        }
+        const last = lastChild(ast, sequence);
+        setNodeLength(ast, sequence, ast.starts[last] + nodeLength(ast, last) - ast.starts[first]);
+        attachChild(ast, loop, sequence);
+      } else attachChild(ast, loop, first);
     }
     if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
       throw new SyntaxError(`expected ')' after for clauses at byte ${tokens.starts[token]}`);
