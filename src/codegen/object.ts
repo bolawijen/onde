@@ -23,18 +23,23 @@ export type ObjectAccess = { base: number; offset: number; slot: number };
 type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type ValueType = (expr: ts.Expression, ctx: CompilerContext) => string | undefined;
 
-function objectAccessRoot(expr: ts.Expression, properties: string[]): string | undefined {
-  let node: ts.Expression = expr;
+function unwrapObjectAccessExpression(expression: ts.Expression): ts.Expression {
+  let node = expression;
   while (node.kind === SyntaxKind.ParenthesizedExpression ||
          node.kind === SyntaxKind.AsExpression ||
          node.kind === SyntaxKind.NonNullExpression ||
          node.kind === SyntaxKind.SatisfiesExpression)
-    node = (node as ts.ParenthesizedExpression | ts.AsExpression | ts.NonNullExpression).expression;
+    node = (node as ts.ParenthesizedExpression | ts.AsExpression | ts.NonNullExpression | ts.SatisfiesExpression).expression;
+  return node;
+}
+
+function objectAccessRoot(expr: ts.Expression, properties: string[]): string | undefined {
+  let node = unwrapObjectAccessExpression(expr);
   while (node.kind === SyntaxKind.PropertyAccessExpression) {
     properties.unshift(identifierText((node as ts.PropertyAccessExpression).name));
     if (properties.length > MAX_ACCESS_DEPTH)
       throw new RangeError(`object property access exceeds maximum depth ${MAX_ACCESS_DEPTH}`);
-    node = (node as ts.PropertyAccessExpression).expression;
+    node = unwrapObjectAccessExpression((node as ts.PropertyAccessExpression).expression);
   }
   if (node.kind !== SyntaxKind.Identifier || properties.length === 0) return undefined;
   return identifierText(node as ts.Identifier);
