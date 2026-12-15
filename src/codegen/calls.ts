@@ -555,8 +555,8 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
 }
 
 // TypeScript AST nodes can be plain structural objects in the bootstrap
-// frontend; getChildren() is not guaranteed to exist. Walk enumerable syntax
-// fields and skip semantic/back-reference fields.
+// frontend; getChildren() is not guaranteed to exist. Shared traversal supports
+// both nested-call checks and division/modulo checks.
 function visitNodeValue(value: unknown, visit: (child: ts.Node) => boolean): boolean {
   if (value === null || typeof value !== "object") return false;
   const child = value as { [key: string]: unknown; kind?: unknown; length?: unknown };
