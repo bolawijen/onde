@@ -49,6 +49,7 @@ import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableIdentifierValue } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
+import { tablePropertyAccess } from "./eval-property-access";
 import { compareArgvString } from "./eval-argv";
 
 // Scratch registers used to materialise intermediate results. Variables live
@@ -323,87 +324,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.PropertyAccessExpression: {
-      if (table) {
-        const obj = table.firstChildren[index];
-        const prop = table.nextSiblings[obj];
-        if (table.kinds[obj] === SyntaxKind.Identifier) {
-          const namespaceId = readIntern(astText(table, obj), ctx);
-          const memberId = readIntern(astText(table, prop), ctx);
-          const constantId = namespaceId === -1 || memberId === -1
-            ? undefined
-            : namespaceConstant(namespaceId, memberId, ctx);
-          const constantValue = constantId === undefined ? undefined : readNumericConstant(constantId, ctx);
-          if (constantValue !== undefined) {
-            if (Number.isSafeInteger(constantValue)) movImm(dest, constantValue, ctx);
-            else movFloatImm(dest, constantValue, ctx);
-            return true;
-          }
-          const constantReg = constantId === undefined ? undefined : nameValueRegister(constantId, dest, ctx);
-          if (constantReg !== undefined) {
-            movReg(dest, constantReg, ctx);
-            return true;
-          }
-        }
-        if (table.kinds[obj] === SyntaxKind.Identifier && astText(table, prop) === "length") {
-          const name = astText(table, obj);
-          const buf = getBuffer(name, ctx);
-          if (buf !== -1) {
-            movImm(dest, bufferLength(buf, ctx), ctx);
-            return true;
-          }
-        }
-
-        // Resolve native AST property chains against the same object layouts
-        // populated when the object literal was materialized.
-        const properties: string[] = [];
-        let current = index;
-        while (table.kinds[current] === SyntaxKind.PropertyAccessExpression) {
-          const receiver = table.firstChildren[current];
-          const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-          if (receiver === -1 || property === -1) return false;
-          properties.unshift(astText(table, property));
-          current = receiver;
-        }
-        if (properties.length > 0) {
-          let layout = -1;
-          let base: number | undefined;
-          if (table.kinds[current] === SyntaxKind.Identifier) {
-            const rootId = readIntern(astText(table, current), ctx);
-            layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
-            base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
-          } else if (table.kinds[current] === SyntaxKind.CallExpression) {
-            const callee = table.firstChildren[current];
-            if (callee !== -1 && (table.kinds[callee] === SyntaxKind.Identifier ||
-                table.kinds[callee] === SyntaxKind.PropertyAccessExpression)) {
-              layout = objectReturnLayout(table, current, ctx);
-              if (layout >= 0) {
-                base = dest === R_R10 ? R_R11 : R_R10;
-                if (!nativeUserCall(base, table, current, ctx, (target, ast, argument) =>
-                  exprImpl(target, ast, ctx, argument))) return false;
-              }
-            }
-          }
-          if (layout >= 0 && base !== undefined) {
-            for (let i = 0; i < properties.length; i++) {
-              const slot = objectPropertySlot(layout, properties[i], ctx);
-              if (slot < 0) return false;
-              const offset = (slot - ctx.objectPropStarts[layout]) * 8;
-              if (i === properties.length - 1) {
-                loadElem(dest, base, offset, 8, false, ctx);
-                return true;
-              }
-              const childLayout = ctx.objectPropObjectIds[slot];
-              if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || childLayout === undefined || childLayout < 0)
-                return false;
-              const nextBase = base === R_R10 ? R_R11 : R_R10;
-              loadElem(nextBase, base, offset, 8, false, ctx);
-              base = nextBase;
-              layout = childLayout;
-            }
-          }
-        }
-        return false;
-      }
+      if (table) return tablePropertyAccess(dest, table, index, ctx, evalExpression);
       const pa = expr as ts.PropertyAccessExpression;
       if (pa.expression.kind === SyntaxKind.Identifier) {
         const namespaceId = readIntern(identifierText(pa.expression as ts.Identifier), ctx);
