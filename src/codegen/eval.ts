@@ -22,7 +22,7 @@ import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
-import { initializeArray, bufferLoad, bufferStore } from "./array";
+import { initializeArray, bufferLoad } from "./array";
 import { materializeObjectLiteral } from "./object-literal";
 import { stringChar } from "./string";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
@@ -50,6 +50,7 @@ import { assignTableIdentifierValue } from "./eval-assignment";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tablePropertyAccess } from "./eval-property-access";
 import { tableElementAccess } from "./eval-element-access";
+import { assignElementExpression } from "./eval-element-assignment";
 import { compareArgvString } from "./eval-argv";
 
 // Scratch registers used to materialise intermediate results. Variables live
@@ -434,14 +435,8 @@ function assignTableAssignment(table: AstTable, index: number, ctx: CompilerCont
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
   if (index >= 0) return assignTableAssignment(be as AstTable, index, ctx);
   be = be as ts.BinaryExpression;
-  if (be.left.kind === SyntaxKind.ElementAccessExpression) {
-    const ea = be.left as ts.ElementAccessExpression;
-    if (ea.expression.kind !== SyntaxKind.Identifier) return false;
-    if (be.operatorToken.kind !== SyntaxKind.EqualsToken) return false;
-    const name = identifierText(ea.expression as ts.Identifier);
-    const buf = getBuffer(name, ctx);
-    return buf !== -1 && bufferStore(name, ea.argumentExpression, be.right, buf, ctx, expr);
-  }
+  if (be.left.kind === SyntaxKind.ElementAccessExpression)
+    return assignElementExpression(be, ctx, expr);
 
   if (be.left.kind === SyntaxKind.PropertyAccessExpression) {
     if (be.operatorToken.kind !== SyntaxKind.EqualsToken) return false;
