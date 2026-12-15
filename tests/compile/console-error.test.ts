@@ -1,0 +1,17 @@
+import { expect, test } from "bun:test";
+import { compile } from "../harness";
+
+test("console.error writes to stderr", () => {
+  const ctx = compile('console.error("selfhost diagnostic");');
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  let writesToStderr = false;
+  for (let i = 0; i + 4 < bytes.length; i++) {
+    if (bytes[i] === 0xbf && bytes[i + 1] === 0x02 &&
+        bytes[i + 2] === 0x00 && bytes[i + 3] === 0x00 && bytes[i + 4] === 0x00) {
+      writesToStderr = true;
+      break;
+    }
+  }
+  expect(ctx.warnings).toEqual([]);
+  expect(writesToStderr).toBe(true);
+});
