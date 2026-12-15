@@ -306,41 +306,16 @@ function finishFunction(ctx: CompilerContext): void {
   }
 }
 
-function countFunctionLocalDeclarations(sf: ts.SourceFile, fi: number, ctx: CompilerContext): number {
+function functionLocalSlotCapacity(sf: ts.SourceFile, fi: number, ctx: CompilerContext): number {
   const table = sf as unknown as AstTable;
   if (table.source) {
     const statement = ctx.funcStmts[fi];
     let body = table.firstChildren[statement];
     while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
-    if (body === -1) return 0;
-    let count = 0;
-    const visit = (node: number): void => {
-      if (table.kinds[node] === SyntaxKind.VariableDeclaration) count++;
-      for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) visit(child);
-    };
-    visit(body);
-    return count;
+    return body === -1 ? 0 : nodeLength(table, body);
   }
   const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
-  let count = 0;
-  const visit = (node: ts.Node): void => {
-    if (node.kind === SyntaxKind.VariableDeclaration) count++;
-    const fields = node as unknown as { [key: string]: unknown };
-    for (const key in fields) {
-      if (key === "parent") continue;
-      const value = fields[key];
-      if (Array.isArray(value)) {
-        for (const child of value) {
-          if (child && typeof child === "object" && "kind" in child)
-            visit(child as ts.Node);
-        }
-      } else if (value && typeof value === "object" && "kind" in value) {
-        visit(value as ts.Node);
-      }
-    }
-  };
-  if (fn.body) visit(fn.body);
-  return count;
+  return fn.body ? fn.body.end - fn.body.pos : 0;
 }
 
 function compileFunction(
@@ -354,7 +329,7 @@ function compileFunction(
   ctx.localNameScopes = [];
   ctx.activeFunction = fi;
   ctx.functionFrame = createFunctionFrameLayout(
-    ctx.funcParamCounts[fi] + countFunctionLocalDeclarations(sf, fi, ctx),
+    ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx),
     0,
   );
   compileFunctionFramePrologue(ctx.functionFrame, ctx);
