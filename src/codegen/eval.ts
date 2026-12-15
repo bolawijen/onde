@@ -777,9 +777,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.ElementAccessExpression: {
       if (table) {
-        const argvIndex = argvIndex(table, index);
-        if (argvIndex !== undefined) {
-          bunArg(dest, argvIndex, ctx);
+        const argumentIndex = argvIndex(table, index);
+        if (argumentIndex !== undefined) {
+          bunArg(dest, argumentIndex, ctx);
           return true;
         }
         const obj = table.firstChildren[index];
