@@ -84,6 +84,17 @@ test("Array.isArray rejects corrupted array literal metadata", () => {
   expect(() => isArray(args, ctx)).toThrow("invalid array literal");
 });
 
+test("argument writer rejects negative or fractional array lengths", () => {
+  for (const length of [-1, 1.5, Number.NaN]) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    ctx.arrayVars[3] = 1;
+    ctx.bufferSizes[3] = 8;
+    ctx.bufferLengths[3] = length;
+    expect(() => writeArg(args, 0, ARG_ARRAY, 3, ctx)).toThrow("array argument id out of range");
+  }
+});
+
 test("Array.isArray rejects stale array storage metadata", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
