@@ -82,10 +82,12 @@ export function initializeObject(
 ): boolean {
   if (ctx.objectDepth > MAX_NESTING_DEPTH)
     throw new RangeError(`object literal nesting exceeds maximum depth ${MAX_NESTING_DEPTH}`);
-  for (let i = 0; i < assignments.length; i++) {
-    const value = assignments[i].initializer;
-    const slot = ctx.objectPropStarts[layout] + i;
-    const offset = i * 8;
+  ctx.objectInitIndices.push(0);
+  try {
+    while (ctx.objectInitIndices[ctx.objectInitIndices.length - 1] < assignments.length) {
+    const value = assignments[ctx.objectInitIndices[ctx.objectInitIndices.length - 1]].initializer;
+    const slot = ctx.objectPropStarts[layout] + ctx.objectInitIndices[ctx.objectInitIndices.length - 1];
+    const offset = ctx.objectInitIndices[ctx.objectInitIndices.length - 1] * 8;
     const imm = numericLiteral(value);
     const string = evalString(value, ctx);
     if (imm !== undefined) {
@@ -122,6 +124,10 @@ export function initializeObject(
       ctx.objectPropValueTypes[slot] = objectPropType(value, ctx, typeofExpression);
       storeElem(base, offset, RAX, 8, ctx);
     }
+    ctx.objectInitIndices[ctx.objectInitIndices.length - 1]++;
+    }
+  } finally {
+    ctx.objectInitIndices.pop();
   }
   return true;
 }
