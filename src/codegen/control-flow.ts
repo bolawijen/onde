@@ -219,27 +219,40 @@ export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
 
 // Integer bitwise operations on 64-bit register values.
 export function andReg(dest: number, src: number, ctx: CompilerContext): void {
-  ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x21, modrmRR(dest, src));
+  ctx.instructs.push(rex(false, src >= 8, dest >= 8), 0x21, modrmRR(dest, src));
 }
 
 export function orReg(dest: number, src: number, ctx: CompilerContext): void {
-  ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x09, modrmRR(dest, src));
+  ctx.instructs.push(rex(false, src >= 8, dest >= 8), 0x09, modrmRR(dest, src));
 }
 
 export function xorReg(dest: number, src: number, ctx: CompilerContext): void {
-  ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x31, modrmRR(dest, src));
+  ctx.instructs.push(rex(false, src >= 8, dest >= 8), 0x31, modrmRR(dest, src));
+}
+
+function immOp32(ext: number, reg: number, imm: number, ctx: CompilerContext): void {
+  assertSigned32(imm, "bitwise immediate");
+  ctx.instructs.push(
+    rex(false, false, reg >= 8), 0x81, 0xc0 | (ext << 3) | (reg & 7),
+    imm & 0xff, (imm >> 8) & 0xff, (imm >> 16) & 0xff, (imm >> 24) & 0xff,
+  );
 }
 
 export function andImm(reg: number, imm: number, ctx: CompilerContext): void {
-  immOp(4, reg, imm, ctx);
+  immOp32(4, reg, imm, ctx);
 }
 
 export function orImm(reg: number, imm: number, ctx: CompilerContext): void {
-  immOp(1, reg, imm, ctx);
+  immOp32(1, reg, imm, ctx);
 }
 
 export function xorImm(reg: number, imm: number, ctx: CompilerContext): void {
-  immOp(6, reg, imm, ctx);
+  immOp32(6, reg, imm, ctx);
+}
+
+// Sign-extend the low 32 bits to the compiler's 64-bit number representation.
+export function signExtend32(reg: number, ctx: CompilerContext): void {
+  ctx.instructs.push(rex(true, reg >= 8, reg >= 8), 0x63, modrmRR(reg, reg));
 }
 
 // neg r/m64 -> REX.W f7 /3
@@ -249,7 +262,7 @@ export function neg(reg: number, ctx: CompilerContext): void {
 
 // not r/m64 -> REX.W F7 /2.
 export function notReg(reg: number, ctx: CompilerContext): void {
-  ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xd0 | (reg & 7));
+  ctx.instructs.push(rex(false, false, reg >= 8), 0xf7, 0xd0 | (reg & 7));
 }
 
 // Signed division: dest = lhs / divisor, or lhs % divisor when `mod`.
