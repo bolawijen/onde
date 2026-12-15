@@ -1,7 +1,8 @@
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern, readNumericConstant } from "../name";
-import { namespaceConstant, type CompilerContext } from "./context";
+import { namespaceConstant } from "./context";
+import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { getBuffer, bufferLength, objectPropertySlot, PROP_OBJECT } from "./tables";
