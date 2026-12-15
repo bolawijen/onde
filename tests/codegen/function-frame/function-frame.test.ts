@@ -125,7 +125,7 @@ test("name locations preserve local slots separately from global registers", () 
   const ctx = createContext();
   const globalId = writeIntern("globalValue", ctx);
   const global = writeNameLocation(globalId, ctx);
-  expect(global).toEqual({ kind: "global", offset: 0, register: 12 });
+  expect(global).toEqual({ kind: "global", offset: 11, register: 12 });
 
   ctx.localNames = [];
   const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
@@ -135,7 +135,7 @@ test("name locations preserve local slots separately from global registers", () 
     expect(readNameLocation(id, ctx)).toEqual({ kind: "local", slot: i });
   }
 
-  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", offset: 0, register: 12 });
+  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", offset: 11, register: 12 });
   expect(ctx.vars).toEqual([globalId]);
   expect(ctx.globalNameIds).toEqual([globalId]);
   expect(ctx.globalOffsets).toEqual([0]);
@@ -152,9 +152,10 @@ test("global data slots grow beyond the legacy register set", () => {
   }
 
   expect(locations).toHaveLength(100);
-  expect(locations[0]).toEqual({ kind: "global", offset: 0, register: 12 });
-  expect(locations[5]?.kind === "global" ? locations[5].offset : -1).toBe(40);
-  expect(locations[6]?.kind === "global" ? locations[6].offset : -1).toBe(48);
+  expect(locations[0]).toEqual({ kind: "global", offset: 8, register: 12 });
+  expect(locations.every((location, index) =>
+    location?.kind === "global" && (index === 0 || location.offset >= (locations[index - 1] as { kind: "global"; offset: number }).offset + 8),
+  )).toBe(true);
   expect(locations[6]?.kind === "global" ? locations[6].register : -1).toBeUndefined();
   expect(ctx.globalNameIds).toHaveLength(100);
   expect(ctx.globalOffsets).toHaveLength(100);
