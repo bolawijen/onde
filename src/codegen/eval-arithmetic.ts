@@ -133,6 +133,10 @@ export function applyBinaryOperation(
       movImm(dest, 0, ctx);
       return true;
     }
+    if (op === BIN_MUL && value.imm === -1) {
+      neg(dest, ctx);
+      return true;
+    }
     if ((op === BIN_MUL || op === BIN_DIV) && value.imm === 1) return true;
     if (op === BIN_MOD && (value.imm === 1 || value.imm === -1)) {
       movImm(dest, 0, ctx);
