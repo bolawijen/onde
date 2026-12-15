@@ -600,10 +600,17 @@ function userCallArguments(
   expr: (dest: number, table: AstTable, index: number) => boolean,
   argIndex: number,
 ): boolean {
-  return arg === -1 || (
-    expr(argRegister(argIndex), table, arg) &&
-    userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1)
-  );
+  if (arg === -1) return true;
+  if (argIndex >= ARG_REG_COUNT) return false;
+
+  // Later arguments may contain calls. Preserve already evaluated ABI values
+  // across those calls, which are free to reuse every argument register.
+  for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
+  const supported = expr(argRegister(argIndex), table, arg);
+  for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
+  if (!supported) return false;
+
+  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
 }
 
 export function sourceUserCall(
