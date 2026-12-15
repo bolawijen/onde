@@ -16,7 +16,6 @@ import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP
 import {
   allocArray, allocBlob, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSize, bufferSigned, numericLiteral, internBytes,
-  objectPropertySlot, PROP_OBJECT,
 } from "./tables";
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
