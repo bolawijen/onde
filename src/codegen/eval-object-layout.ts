@@ -15,8 +15,6 @@ import { objectPropertySlot, PROP_OBJECT } from "./tables";
  * argument is a nested property (for example identity(state.options)).
  */
 export function objectValueLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
-  if (table.kinds[argument] === SyntaxKind.CallExpression)
-    return objectReturnLayout(table, argument, ctx);
   const properties: string[] = [];
   let root = argument;
   while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
@@ -40,10 +38,13 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
       if (root === -1) return -1;
     }
   }
-  if (table.kinds[root] !== SyntaxKind.Identifier) return -1;
-
-  const rootId = readIntern(astText(table, root), ctx);
-  let layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+  let layout = -1;
+  if (table.kinds[root] === SyntaxKind.CallExpression) {
+    layout = objectReturnLayout(table, root, ctx);
+  } else if (table.kinds[root] === SyntaxKind.Identifier) {
+    const rootId = readIntern(astText(table, root), ctx);
+    layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+  }
   if (layout < 0) return -1;
 
   for (let i = 0; i < properties.length; i++) {
