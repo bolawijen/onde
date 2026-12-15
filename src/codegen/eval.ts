@@ -90,6 +90,7 @@ import { bunArgIndex, containsDivMod, bunArg, nativeCall, nativeUserCall, lowerC
 import { nativeTypeof, typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { binOpFromOperator } from "./eval-operators";
+import { constantNumber } from "./eval-constants";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -187,61 +188,6 @@ function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
   return false;
 }
 
-function nativeConstantIdentifier(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const name = astText(table, index);
-  if (name === "undefined" || name === "NaN") return Number.NaN;
-  if (name === "Infinity") return Number.POSITIVE_INFINITY;
-  return readNumericConstant(readIntern(name, ctx), ctx);
-}
-
-function nativeConstantPrefix(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const operator = operatorText(table, index);
-  const value = nativeConstantNumber(table, table.firstChildren[index], ctx);
-  if (value === undefined) return undefined;
-  if (operator === "+") return value;
-  if (operator === "-") return -value;
-  return undefined;
-}
-
-function nativeConstantBinaryValue(left: number, right: number, operator: string): number | undefined {
-  if (operator === "+") return left + right;
-  if (operator === "-") return left - right;
-  if (operator === "*") return left * right;
-  if (operator === "/") return left / right;
-  if (operator === "%") return left % right;
-  if (operator === "|") return left | right;
-  if (operator === "&") return left & right;
-  if (operator === "^") return left ^ right;
-  if (operator === "<<") return left << right;
-  if (operator === ">>") return left >> right;
-  if (operator === ">>>") return left >>> right;
-  return undefined;
-}
-
-function nativeConstantBinary(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const leftValue = nativeConstantNumber(table, table.firstChildren[index], ctx);
-  const rightValue = nativeConstantNumber(table, table.nextSiblings[table.firstChildren[index]], ctx);
-  if (leftValue === undefined || rightValue === undefined) return undefined;
-  return nativeConstantBinaryValue(leftValue, rightValue, operatorText(table, index));
-}
-
-export function nativeConstantNumber(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.NumericLiteral)
-    return Number(astText(table, index).replace(/_/g, ""));
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword)
-    return Number.NaN;
-  if (kind === SyntaxKind.Identifier)
-    return nativeConstantIdentifier(table, index, ctx);
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return nativeConstantNumber(table, table.firstChildren[index], ctx);
-  if (kind === SyntaxKind.PrefixUnaryExpression)
-    return nativeConstantPrefix(table, index, ctx);
-  if (kind === SyntaxKind.BinaryExpression)
-    return nativeConstantBinary(table, index, ctx);
-  return undefined;
-}
 
 function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean): void {
   if (nameId >= ctx.integerVars.length) {
@@ -283,7 +229,7 @@ function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerCo
 }
 
 function nativeIntegerConstantExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const constant = nativeConstantNumber(table, index, ctx);
+  const constant = constantNumber(table, index, ctx);
   return constant !== undefined && Number.isSafeInteger(constant);
 }
 
@@ -321,7 +267,7 @@ function nativeIsSafeIntegerArgument(table: AstTable, index: number): number | u
 }
 
 function lowerNativeSafeIntegerConstant(dest: number, table: AstTable, argument: number, ctx: CompilerContext): boolean | undefined {
-  const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument, ctx);
+  const value = argument === -1 ? Number.NaN : constantNumber(table, argument, ctx);
   if (value === undefined) return undefined;
   movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
   return true;
@@ -1331,7 +1277,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
-    const numericValue = nativeConstantNumber(list, nameNode, ctx);
+    const numericValue = constantNumber(list, nameNode, ctx);
     ctx.floatVars[nameId] = numericValue !== undefined && Number.isFinite(numericValue) &&
       !Number.isInteger(numericValue) ? 1 : 0;
     ctx.booleanVars[nameId] = list.kinds[nameNode] === SyntaxKind.TrueKeyword ||
