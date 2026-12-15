@@ -101,6 +101,10 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const expression = node as ts.BinaryExpression;
     return [expression.left, expression.right];
   }
+  if (kind === ts.SyntaxKind.ConditionalExpression) {
+    const expression = node as ts.ConditionalExpression;
+    return [expression.condition, expression.whenTrue, expression.whenFalse];
+  }
   if (kind === ts.SyntaxKind.FunctionDeclaration) {
     const fn = node as ts.FunctionDeclaration;
     return [
