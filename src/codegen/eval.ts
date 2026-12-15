@@ -880,6 +880,15 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
   return false;
 }
 
+function assignTableIdentifierValue(table: AstTable, left: number, right: number, ctx: CompilerContext): boolean {
+  const nameId = readIntern(astText(table, left), ctx);
+  const dest = nameId === -1 ? undefined : readNameId(nameId, ctx);
+  if (dest === undefined || !expr(dest, table, ctx, right)) return false;
+  ctx.floatVars[nameId] = 0;
+  setIntegerVar(ctx, nameId, nativeIntegerExpression(table, right, ctx));
+  return true;
+}
+
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
   if (index >= 0) {
@@ -914,12 +923,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     }
     if (table.kinds[left] !== SyntaxKind.Identifier ||
         operatorText(table, index) !== "=") return false;
-    const nameId = readIntern(astText(table, left), ctx);
-    const dest = nameId === -1 ? undefined : readNameId(nameId, ctx);
-    if (dest === undefined || !expr(dest, table, ctx, right)) return false;
-    ctx.floatVars[nameId] = 0;
-    setIntegerVar(ctx, nameId, nativeIntegerExpression(table, right, ctx));
-    return true;
+    return assignTableIdentifierValue(table, left, right, ctx);
   }
   be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression) {
