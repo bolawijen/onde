@@ -68,11 +68,11 @@ function emitConditionalExpression(
   condition: ResolvedCondition,
   evaluateTrue: () => boolean,
   evaluateFalse: () => boolean,
+  checkpoint: number,
   ctx: CompilerContext,
 ): boolean {
-  const checkpoint = ctx.instructs.length;
   if (emitConditionalBranches(dest, condition, evaluateTrue, evaluateFalse, ctx)) return true;
-  // A failed arm must not leave half of a conditional in the output stream.
+  // A failed condition or arm must not leave a partial conditional in the output.
   ctx.instructs.length = checkpoint;
   return false;
 }
@@ -96,27 +96,35 @@ export function conditionalExpression(
     if (conditionIndex === whenTrue || conditionIndex === whenFalse || whenTrue === whenFalse) return false;
     if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
         table.owners[whenFalse] !== index) return false;
+    const checkpoint = ctx.instructs.length;
     const condition = resolveConditionOrEvaluate(
       dest, table, table, ctx, conditionIndex, callbacks,
     );
-    if (!condition) return false;
+    if (!condition) {
+      ctx.instructs.length = checkpoint;
+      return false;
+    }
     return emitConditionalExpression(
       dest, condition,
       () => callbacks.evaluate(dest, table, ctx, whenTrue),
       () => callbacks.evaluate(dest, table, ctx, whenFalse),
-      ctx,
+      checkpoint, ctx,
     );
   }
 
   const conditional = expression as ts.ConditionalExpression;
+  const checkpoint = ctx.instructs.length;
   const condition = resolveConditionOrEvaluate(
     dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
   );
-  if (!condition) return false;
+  if (!condition) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
   return emitConditionalExpression(
     dest, condition,
     () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
     () => callbacks.evaluate(dest, conditional.whenFalse, ctx),
-    ctx,
+    checkpoint, ctx,
   );
 }
