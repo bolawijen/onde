@@ -559,3 +559,37 @@ test("source call typeof arguments classify bigint and regular expression litera
     expect(argumentValue).toBe(writeIntern(expected, ctx));
   }
 });
+
+
+test("source call typeof logical expressions infer the selected operand type", () => {
+  const cases = [
+    ['typeof ("x" && 1)', "number"],
+    ['typeof (0 || "fallback")', "string"],
+    ['typeof ("" || 42)', "number"],
+    ['typeof (true && "value")', "string"],
+  ] as const;
+
+  for (const [expression, expected] of cases) {
+    const file = createSourceFile(
+      "typeof-logical-source-call.ts",
+      `import { accept } from 'test'; accept(${expression});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const ctx = createContext();
+    let argumentValue: number | undefined;
+    ctx.modules.push({
+      specifier: "test",
+      loader: "object",
+      members: {
+        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+          expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
+          argumentValue = readArgNumber(args, 0, context);
+        },
+      },
+    });
+    generateModules(typeScriptAstTable(file), [], ctx);
+    expect(ctx.warnings).toEqual([]);
+    expect(argumentValue).toBe(writeIntern(expected, ctx));
+  }
+});

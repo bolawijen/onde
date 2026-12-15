@@ -70,8 +70,24 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, index);
     if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
-        operator === "<" || operator === "<=" || operator === ">" || operator === ">=" ||
-        operator === "&&" || operator === "||") return "boolean";
+        operator === "<" || operator === "<=" || operator === ">" || operator === ">=") return "boolean";
+    if (operator === "&&" || operator === "||") {
+      const left = table.firstChildren[index];
+      const right = table.nextSiblings[left];
+      const leftKind = table.kinds[left];
+      const leftText = astText(table, left);
+      const leftTruthy = leftKind === SyntaxKind.TrueKeyword ||
+        (leftKind === SyntaxKind.StringLiteral && leftText.length > 0) ||
+        (leftKind === SyntaxKind.NumericLiteral && Number(leftText.replaceAll("_", "")) !== 0);
+      const leftFalsy = leftKind === SyntaxKind.FalseKeyword || leftKind === SyntaxKind.NullKeyword ||
+        (leftKind === SyntaxKind.StringLiteral && leftText.length === 0) ||
+        (leftKind === SyntaxKind.NumericLiteral && Number(leftText.replaceAll("_", "")) === 0);
+      if (operator === "&&" && leftTruthy) return tableTypeof(table, right, ctx);
+      if (operator === "&&" && leftFalsy) return tableTypeof(table, left, ctx);
+      if (operator === "||" && leftTruthy) return tableTypeof(table, left, ctx);
+      if (operator === "||" && leftFalsy) return tableTypeof(table, right, ctx);
+      return undefined;
+    }
     if (operator === "+" &&
         (tableTypeof(table, table.firstChildren[index], ctx) === "string" ||
          tableTypeof(table, table.nextSiblings[table.firstChildren[index]], ctx) === "string"))
