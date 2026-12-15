@@ -64,3 +64,20 @@ test("global typed-array pointers beyond six register aliases use data slots", (
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[7]);
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[8]);
 });
+
+test("function mutations read and write module globals through data slots", () => {
+  const ctx = compile(`
+    let count = 1;
+    function update() {
+      count += 2;
+      count++;
+    }
+    update();
+    let result = count;
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.globalNameIds).toHaveLength(2);
+  expect(ctx.globalOffsets).toHaveLength(2);
+  expect(ctx.patchIndexes).toContain(ctx.globalOffsets[0]);
+});
