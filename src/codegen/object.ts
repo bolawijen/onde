@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation, writeIntern } from "../name";
-import { readNameId } from "../name";
+import { readNameLocation } from "../name";
 import { loadElem, movReg, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
 import { mmap } from "./syscall";
 import { loadNameLocation } from "./local-storage";
@@ -51,12 +51,12 @@ function objectAccessPath(
 
 function objectBaseRegister(root: string, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(readIntern(root, ctx), ctx);
-  if (location?.kind === "global") {
-    if (location.register !== undefined) return location.register;
-    loadNameLocation(8, location, undefined, ctx);
+  if (location?.kind === "global" && location.register !== undefined) return location.register;
+  if (location) {
+    loadNameLocation(8, location, ctx.functionFrame ?? undefined, ctx);
     return 8;
   }
-  return readNameId(readIntern(root, ctx), ctx);
+  return undefined;
 }
 
 export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectAccess | undefined {
