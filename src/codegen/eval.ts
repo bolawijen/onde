@@ -14,7 +14,7 @@ import type { BinOp, CmpOp } from "./ops";
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import {
   allocArray, allocBlob, blobCall, dataAddr, stringAddr,
-  evalString, bufferSize, bufferSigned, numericLiteral, internBytes,
+  evalString, bufferSize, bufferSigned, internBytes,
 } from "./tables";
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
@@ -56,7 +56,7 @@ import { unaryExpression } from "./eval-unary";
 import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
 import { stringLiteral } from "./eval-literals";
-import { numericLiteral } from "./eval-literals";
+import { literalNumber } from "./eval-literals";
 import { booleanLiteral } from "./eval-literals";
 
 // Scratch registers used to materialise intermediate results. Variables live
@@ -82,7 +82,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.NoSubstitutionTemplateLiteral:
       return stringLiteral(dest, expr, ctx, index);
     case SyntaxKind.NumericLiteral:
-      return numericLiteral(dest, expr, ctx, index);
+      return literalNumber(dest, expr, ctx, index);
 
     case SyntaxKind.TrueKeyword:
     case SyntaxKind.FalseKeyword:

@@ -31,7 +31,7 @@ export function stringLiteral(
   }
   return false;
 }
-export function numericLiteral(
+export function literalNumber(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
   const text = index >= 0
