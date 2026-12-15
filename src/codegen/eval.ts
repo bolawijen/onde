@@ -30,7 +30,7 @@ import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister } from "./eval-storage";
 import { tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, nativeCall, nativeUserCall, lowerCall } from "./calls";
-import { nativeTypeof, typeofExpression } from "./calls";
+import { typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { containsDivMod } from "./calls";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
