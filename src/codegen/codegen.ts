@@ -107,7 +107,7 @@ function decodeStringLiteral(text: string): string | undefined {
   return result;
 }
 
-function emitNativeThrow(message: string, ctx: CompilerContext): void {
+function lowerNativeThrow(message: string, ctx: CompilerContext): void {
   const length = ctx.internPool.writeUtf8(message + "\n");
   const offset = ctx.internPool.length - length;
   ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0, 0xbf, 2, 0, 0, 0, 0xbe);
@@ -323,7 +323,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (message === undefined)
         ctx.warnings.push(`native ThrowStatement at byte ${table.starts[index]} is not lowered`);
       else
-        emitNativeThrow(message, ctx);
+        lowerNativeThrow(message, ctx);
       return;
     }
 
