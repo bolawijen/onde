@@ -939,7 +939,7 @@ function bunArgFromExpression(reg: number, expression: ts.Expression, ctx: Compi
 function callArgument(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
   const kind = expression.kind;
   if (kind === SyntaxKind.NumericLiteral) {
-    movImm(reg, Number((expression).text), ctx);
+    movImm(reg, Number((expression).text.replaceAll("_", "")), ctx);
     return true;
   }
   if (kind === SyntaxKind.Identifier)
@@ -952,7 +952,7 @@ function callArgument(reg: number, expression: ts.Expression, ctx: CompilerConte
     if ((expression as ts.PrefixUnaryExpression).operator !== SyntaxKind.MinusToken ||
         (expression as ts.PrefixUnaryExpression).operand.kind !== SyntaxKind.NumericLiteral)
       return false;
-    movImm(reg, -Number(((expression as ts.PrefixUnaryExpression).operand as ts.NumericLiteral).text), ctx);
+    movImm(reg, -Number(((expression as ts.PrefixUnaryExpression).operand as ts.NumericLiteral).text.replaceAll("_", "")), ctx);
     return true;
   }
   return expr(reg, expression, ctx);

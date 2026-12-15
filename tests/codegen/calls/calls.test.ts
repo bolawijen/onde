@@ -140,3 +140,19 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
   expect([...ctx.instructs]).toContain(0x57); // push rdi
   expect([...ctx.instructs]).toContain(0x5f); // pop rdi
 });
+
+
+test("function call arguments parse numeric separators in positive and negative literals", () => {
+  const compile = (source: string) => {
+    const file = createSourceFile("numeric-call.ts", source, ScriptTarget.Latest, true);
+    const call = (file.statements[0] as import("typescript").ExpressionStatement)
+      .expression as import("typescript").CallExpression;
+    const ctx = createContext();
+    ctx.funcParamCounts.push(1);
+    expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
+    return [...ctx.instructs];
+  };
+
+  expect(compile("target(1_000);")).toEqual(compile("target(1000);"));
+  expect(compile("target(-1_000);")).toEqual(compile("target(-1000);"));
+});
