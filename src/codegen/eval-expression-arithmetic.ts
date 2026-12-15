@@ -78,3 +78,9 @@ export function applyExpressionBinaryOperation(
   }
   return false;
 }
+
+export function applyExpressionOperation(
+  dest: number, op: BinOp, right: ts.Expression, ctx: CompilerContext, callbacks: ArithmeticCallbacks,
+): boolean {
+  return applyExpressionBinaryOperation(dest, op, right, ctx, callbacks);
+}
