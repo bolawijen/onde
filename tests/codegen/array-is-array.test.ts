@@ -461,6 +461,16 @@ test("u32 access rejects storage that is not a Bytes instance", () => {
   expect(Array.from(backing.buffer)).toEqual([0x78, 0x56, 0x34, 0x12]);
 });
 
+test("u32 access rejects an unsafe exclusive end offset", () => {
+  const bytes = new Bytes(4);
+  const index = Math.floor((Number.MAX_SAFE_INTEGER - 3) / 4);
+
+  expect(readU32(bytes, index)).toBeUndefined();
+  expect(() => writeU32(bytes, index, 0x12345678))
+    .toThrow("u32 offset out of range");
+  expect(bytes.length).toBe(4);
+});
+
 test("readU32 rejects truncated backing capacity", () => {
   const bytes = new Bytes(4);
   bytes.setUint32(0, 0x12345678, true);

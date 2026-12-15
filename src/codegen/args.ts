@@ -23,7 +23,7 @@ export function writeU32(bytes: Bytes, index: number, value: number): void {
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0xffffffff)
     throw new RangeError(`u32 value out of range: ${value}`);
   const offset = index * 4;
-  if (!Number.isSafeInteger(offset + 3)) throw new RangeError(`u32 offset out of range: ${offset}`);
+  if (!Number.isSafeInteger(offset + 4)) throw new RangeError(`u32 offset out of range: ${offset}`);
   if (!Number.isSafeInteger(bytes.length) || bytes.length < 0)
     throw new RangeError("u32 write encountered invalid logical length");
   if (!(bytes.buffer instanceof Uint8Array))
@@ -41,7 +41,7 @@ export function readU32(bytes: CompilerContext["argVals"], index: number): numbe
   if (!(bytes instanceof Bytes)) return undefined;
   if (!Number.isSafeInteger(index) || index < 0) return undefined;
   const offset = index * 4;
-  if (!Number.isSafeInteger(offset + 3) || !Number.isSafeInteger(bytes.length) ||
+  if (!Number.isSafeInteger(offset + 4) || !Number.isSafeInteger(bytes.length) ||
       bytes.length < 0 || bytes.length < offset + 4 ||
       !(bytes.buffer instanceof Uint8Array) || bytes.buffer.length < bytes.length) return undefined;
   return (bytes.getUint8(offset) | (bytes.getUint8(offset + 1) << 8) |
