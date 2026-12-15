@@ -72,8 +72,9 @@ export function loadNameLocation(
     load(destination, scratch, 0, ctx);
     return;
   }
-  if (!frame) throw new Error("local name load requires an active function frame");
-  loadLocalSlot(destination, location.slot, frame, ctx);
+  const activeFrame = frame ?? ctx.functionFrame ?? undefined;
+  if (!activeFrame) throw new Error("local name load requires an active function frame");
+  loadLocalSlot(destination, location.slot, activeFrame, ctx);
 }
 
 /** Write a register value back to a canonical binding location. */
@@ -91,6 +92,7 @@ export function storeNameLocation(
       movReg(location.register, source, ctx);
     return;
   }
-  if (!frame) throw new Error("local name store requires an active function frame");
-  storeLocalSlot(location.slot, source, frame, ctx);
+  const activeFrame = frame ?? ctx.functionFrame ?? undefined;
+  if (!activeFrame) throw new Error("local name store requires an active function frame");
+  storeLocalSlot(location.slot, source, activeFrame, ctx);
 }
