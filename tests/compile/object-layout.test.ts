@@ -94,6 +94,9 @@ test("table property assignments reuse nested object layout offsets", async () =
     state.nested = identity(holder.child);
     state.nested.value = 32;
     identity(holder.child).value = 33;
+    identity(holder.child as any).value;
+    identity(holder.child!).value;
+    identity(holder.child satisfies any).value;
     identity(holder.child).value++;
     ++identity(holder.child).value;
     state.nested = identity(holder).child;
