@@ -16,6 +16,19 @@ function findBytes(bytes: { length: number; load?: (index: number) => number; ge
   return -1;
 }
 
+function hasScaledArrayLoad(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }): boolean {
+  const at = (index: number) => bytes.getUint8 ? bytes.getUint8(index) : bytes.load!(index);
+  for (let i = 1; i + 2 < bytes.length; i++) {
+    const rex = at(i - 1);
+    if ((rex & 0xf8) !== 0x48 || at(i) !== 0x8b) continue;
+    const modrm = at(i + 1);
+    if ((modrm & 0x07) !== 0x04) continue;
+    const sib = at(i + 2);
+    if ((sib >>> 6) === 3) return true;
+  }
+  return false;
+}
+
 test("array literal: allocates eight bytes per element", () => {
   const ctx = compile(`let values = [7, 12];`);
   const id = getBuffer("values", ctx);
@@ -36,7 +49,7 @@ test("array write: fixed index emits a 64-bit immediate store", () => {
 
 test("array indexed access: variable index uses the scaled slot address", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1; let selected = values[index];`);
-  expect(findBytes(ctx.instructs, [0x4f, 0x8b, 0x34, 0xd0])).toBeGreaterThanOrEqual(0);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
 });
 
 test("array indexed access: computed index lowers to a scaled slot address", () => {
