@@ -109,24 +109,22 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
 }
 
 function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
-  const callee = table.firstChildren[call];
-  if (callee === -1) return -1;
   let fi = -1;
-  if (table.kinds[callee] === SyntaxKind.Identifier) {
-    fi = funcIndex(astText(table, callee), ctx);
-  } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[callee];
-    const member = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    if (receiver !== -1 && member !== -1 && table.kinds[receiver] === SyntaxKind.Identifier) {
-      const namespaceId = readIntern(astText(table, receiver), ctx);
-      const memberId = readIntern(astText(table, member), ctx);
-      if (namespaceId >= 0 && memberId >= 0)
-        fi = namespaceFunction(namespaceId, memberId, ctx) ?? funcIndex(astText(table, member), ctx);
-    }
+  if (table.kinds[table.firstChildren[call]] === SyntaxKind.Identifier) {
+    fi = funcIndex(astText(table, table.firstChildren[call]), ctx);
+  } else if (table.kinds[table.firstChildren[call]] === SyntaxKind.PropertyAccessExpression &&
+      table.firstChildren[table.firstChildren[call]] !== -1 &&
+      table.nextSiblings[table.firstChildren[table.firstChildren[call]]] !== -1 &&
+      table.kinds[table.firstChildren[table.firstChildren[call]]] === SyntaxKind.Identifier) {
+    fi = namespaceFunction(
+      readIntern(astText(table, table.firstChildren[table.firstChildren[call]]), ctx),
+      readIntern(astText(table, table.nextSiblings[table.firstChildren[table.firstChildren[call]]]), ctx),
+      ctx,
+    ) ?? funcIndex(astText(table, table.nextSiblings[table.firstChildren[call]]), ctx);
   }
   if (fi < 0) return -1;
   if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
-  return objectReturnParamLayout(table, callee, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
+  return objectReturnParamLayout(table, table.firstChildren[call], ctx.funcReturnParamIndices[fi] ?? -1, ctx);
 }
 
 function nativeBinOp(operator: string): BinOp | undefined {
