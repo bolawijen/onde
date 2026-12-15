@@ -92,6 +92,7 @@ import { resolveCondition as resolveConditionImpl, resolveOperand } from "./cond
 import { binOpFromOperator } from "./eval-operators";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression } from "./eval-integers";
+import { needsRaxSave } from "./eval-analysis";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
@@ -178,16 +179,6 @@ function nativeBooleanConditionSupported(table: AstTable, index: number, ctx: Co
   return false;
 }
 
-function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
-  if (table.kinds[index] === SyntaxKind.CallExpression) return true;
-  if (table.kinds[index] === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, index);
-    if (operator === "/" || operator === "%") return true;
-  }
-  for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
-    if (nativeNeedsRaxSave(table, child)) return true;
-  return false;
-}
 
 
 function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean): void {
@@ -283,16 +274,16 @@ function lowerNativeArithmetic(
     }
   }
 
-  if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
     pushReg(dest, ctx);
   if (value && "imm" in value)
     movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
   else if (!evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right)) {
-    if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+    if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
       popReg(dest, ctx);
     return false;
   }
-  if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
     popReg(dest, ctx);
 
   switch (op) {
@@ -320,15 +311,15 @@ function resolveNativeOperand(table: AstTable, right: number, dest: number, ctx:
 function evaluateNativeRight(
   dest: number, table: AstTable, right: number, ctx: CompilerContext, value: Operand | undefined,
 ): boolean {
-  if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
     pushReg(dest, ctx);
   if (value && "imm" in value) movImm(dest === R_R10 ? R_R11 : R_R10, value.imm, ctx);
   else if (!evalExpression(dest === R_R10 ? R_R11 : R_R10, table, ctx, right)) {
-    if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+    if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
       popReg(dest, ctx);
     return false;
   }
-  if (nativeNeedsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
+  if (needsRaxSave(table, right) && (dest === R_RAX || dest === R_R10 || dest === R_R11))
     popReg(dest, ctx);
   return true;
 }
