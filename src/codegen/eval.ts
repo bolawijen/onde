@@ -973,14 +973,13 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     : readNameId(readIntern(identifierText(be.left as ts.Identifier), ctx), ctx);
   if (dest === undefined) return false;
 
-  const op = be.operatorToken.kind;
-  if (op === SyntaxKind.EqualsToken) {
+  if (be.operatorToken.kind === SyntaxKind.EqualsToken) {
     if (!expr(dest, be.right, ctx)) return false;
     ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] = isFloatExpression(be.right, ctx) ? 1 : 0;
     return true;
   }
 
-  const plain = compoundOpOf(op);
+  const plain = compoundOpOf(be.operatorToken.kind);
   if (plain !== undefined && plain !== BIN_MOD &&
       (ctx.floatVars[readIntern(identifierText(be.left as ts.Identifier), ctx)] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
