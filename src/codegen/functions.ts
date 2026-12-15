@@ -74,6 +74,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.length = 0;
     ctx.funcParamCounts.length = 0;
     ctx.funcParamNames.length = 0;
+    ctx.funcLocalCounts.length = 0;
     ctx.funcStmts.length = 0;
     ctx.funcSources.length = 0;
     ctx.funcOffsets.length = 0;
@@ -116,8 +117,10 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       const body = child;
       const localLayouts = new Map<number, number>();
       const localParamIndices = new Map<number, number>();
+      let localSlotCount = 0;
       const scanLocals = (node: number): void => {
         if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
+          localSlotCount++;
           const name = table.firstChildren[node];
           const initializer = name === -1 ? -1 : table.nextSiblings[name];
           if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier) {
@@ -190,6 +193,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         scanLocals(body);
         scanReturns(body);
       }
+      ctx.funcLocalCounts.push(localSlotCount);
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
@@ -223,6 +227,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.push(ctx.funcParamNames.length);
     ctx.funcParamCounts.push(params.length);
     ctx.funcParamNames.push(...params);
+    ctx.funcLocalCounts.push(fn.body.end - fn.body.pos);
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
     ctx.funcOffsets.push(-1);
@@ -306,16 +311,8 @@ function finishFunction(ctx: CompilerContext): void {
   }
 }
 
-function functionLocalSlotCapacity(sf: ts.SourceFile, fi: number, ctx: CompilerContext): number {
-  const table = sf as unknown as AstTable;
-  if (table.source) {
-    const statement = ctx.funcStmts[fi];
-    let body = table.firstChildren[statement];
-    while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
-    return body === -1 ? 0 : nodeLength(table, body);
-  }
-  const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
-  return fn.body ? fn.body.end - fn.body.pos : 0;
+function functionLocalSlotCapacity(_sf: ts.SourceFile, fi: number, ctx: CompilerContext): number {
+  return ctx.funcLocalCounts[fi] ?? 0;
 }
 
 function compileFunction(
