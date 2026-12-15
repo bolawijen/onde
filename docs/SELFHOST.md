@@ -11,9 +11,11 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The latest checked CI checkpoint while updating this document is
-`feat/native-compiler` at `c97cc8a09e41104cb41b6dda603d74e367eaea90`
-(2026-12-15; Actions run `49494471198`). All test suites pass, but the
-self-host lowering gate still blocks stage 2.
+`feat/native-compiler` at `f1b3b561d70065afb277ddffa0f29c9a63c0153c`
+(2026-12-15; Actions run `49506871095`). The run fails in compile tests
+before codegen tests, bootstrap executable creation, or self-host validation.
+The current first blocker is the failing `Array.isArray` binding-classification
+test; there is no fresh self-host diagnostic count for this revision.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -55,51 +57,32 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `a166110480703dd0d08a261497ebc8eb0a10a333` (Actions run
-`49497772936`):
+For commit `f1b3b561d70065afb277ddffa0f29c9a63c0153c` (Actions run
+`49506871095`):
 
 - Unit tests: **passed**.
 - Parser tests: **passed**.
-- Compile tests: **passed**.
-- Codegen tests: **passed**.
-- Bootstrap executable build: **passed**.
-- `Verify self-host bootstrap`: **failed** at the self-host lowering gate
-  before stage 2.
+- Compile tests: **failed** — 165 passed, 1 failed across 53 files.
+- Failing test: `Array.isArray classifies known array and object bindings`
+  in `tests/compile/array-is-array.test.ts`.
+- Codegen tests: **skipped** because compile tests failed.
+- Bootstrap executable build: **skipped**.
+- `Verify self-host bootstrap`: **skipped**.
 
-The current failure is:
+The failing test covers three distinct bindings: a local array, a
+`Uint64Array`, and an object literal. The plugin implementation in
+`src/plugins/array.ts` classifies call arguments using argument-kind
+metadata. The CI log reports the test name but does not identify which
+assertion or binding failed; do not assume the typed-buffer case is the cause
+without reproducing it. The implementation currently returns false for
+known typed-buffer/object/primitive kinds and true for array/list kinds, but
+the failing test means at least one binding is not reaching the plugin with
+the expected kind.
 
-```text
-Error: selfhost lowering reached 2941 unsupported construct(s)
-```
-
-The latest diagnostic groups include 590 binary-expression events,
-342 property-access events, 335 unsupported `if` conditions, 296 native-call
-events, 262 element-access events, 207 call-expression events, 193
-plugin-call receiver events, and 112 conditional-expression events. Other
-groups include 42 throw statements, 42 for-loop conditions, 35 `for...of`
-statements, 26 `while` statements, and 20 object-literal expressions.
-These are diagnostic events, not unique constructs or independent bugs;
-categories can overlap when a parent and its children both fail.
-
-Remaining missing plugin emitters include `Array.isArray` (3) and other collection,
-string, byte, and path operations. `Array.isArray` callsites are in `src/plugin.ts`
-and `src/zimmerframe.ts`; keep its implementation in a dedicated builtin/plugin
-module, not in `src/codegen/eval.ts` or any evaluator split module. Its runtime
-semantics must distinguish arrays from objects/AST nodes; do not substitute a
-`.length` or `instanceof` heuristic without a representation-level contract.
-`ins.push` (2), `dependencies.filter` (2), and single-event gaps such as
-`path.resolve` and `path.extname`. The compiler no longer relies on
-`Math.ceil`, `Math.floor`, `Math.trunc`, or `Math.min` in the checked
-source paths: alignment, integer truncation, interval bounds, and diagnostic
-clamping use direct arithmetic or comparisons instead. A missing-emitter
-diagnostic does not prove that a call's arguments or runtime contract are
-otherwise lowerable; inspect those before adding an emitter.
-
-The frame-layout alignment, boolean-expression preflight, ELF arithmetic, and
-small missing-builtin removals remain in place. The latest total is **2941**. This is a new verified diagnostic checkpoint; keep
-comparing only against the immediately preceding CI run, not older stale counts. The self-host gate is
-still red, so this is not a completed bootstrap checkpoint. Keep runtime
-semantic tests alongside every new positive lowering test.
+This failure blocks all later CI gates. The self-host lowering count and
+diagnostic groups from older commits are **stale** and must not be presented
+as the current count. Re-run the self-host gate after the compile test is
+fixed, then record the new diagnostics from that exact revision.
 
 ## Blockers, ordered by dependency
 
@@ -176,11 +159,34 @@ bugs. Re-scan the latest self-host diagnostics after each foundational fix.
      `Number.isInteger`, and `Number.isFinite` for the currently supported
      literal/local/parameter shapes, with negative coverage for known
      nonnumeric inputs.
-   - Remaining emitters include `lines.push`, `Array.isArray`,
-     `source.getUint8`, `Math.ceil`, `Math.floor`, and additional
-     collection/string/byte operations.
+   - `Array.isArray` now has a dedicated plugin implementation in
+     `src/plugins/array.ts`, but its compile integration test currently fails
+     for a known local array, typed array, or object binding. Isolate which
+     binding kind is lost before changing the representation contract.
+   - Other collection/string/byte emitters (including `lines.push` and
+     `source.getUint8`) still require a fresh self-host diagnostic scan;
+     the older missing-emitter list is not a verified current inventory.
    - Register only operations with a defined runtime/lowering contract; keep
      negative tests for unsupported overloads and argument shapes.
+
+### Current split/import boundary
+
+`src/codegen/eval.ts` has already been split into focused modules including
+`eval-arithmetic.ts`, `eval-assignment.ts`, `eval-buffer-assignment.ts`,
+`eval-constants.ts`, `eval-expression-arithmetic.ts`, `eval-integers.ts`,
+`eval-object-layout.ts`, `eval-predicates.ts`, `eval-property-access.ts`,
+`eval-runtime-strings.ts`, `eval-safe-integer.ts`, `eval-storage.ts`,
+`eval-strings.ts`, and `eval-update.ts`.
+
+The current `eval.ts` still imports these modules with named imports and
+exports the evaluator entry points. This demonstrates that this particular
+split is present in the repository; it does not establish unrestricted
+module-system compatibility. Keep new dependencies one-way, avoid circular
+imports and top-level mutable runtime state, and prefer passing
+`CompilerContext` explicitly. Before adding more splits, verify each new
+module's imports/exports through the self-host module graph and the full
+bootstrap test. Default exports, complex re-exports, and shared mutable
+module state are not accepted as proven capabilities by this checkpoint.
 
 8. **Host and executable boundary**
    - Source loading, argv/environment access, filesystem operations, process
