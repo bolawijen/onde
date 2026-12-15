@@ -27,7 +27,7 @@ import { ARG_REG_COUNT, argRegister, funcIndex, readNameArg, recordCall } from "
 import { readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
-import { maxExpressions } from "../plugins/math";
+import { maxExpressions, minExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
@@ -932,18 +932,22 @@ export function lowerCall(callExpr: ts.CallExpression, ctx: CompilerContext, exp
     const access = callee;
     if (access.expression.kind === SyntaxKind.Identifier &&
         identifierText(access.expression) === "Math" &&
-        access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "max") {
-      if (!resolveMember("Math", "max", ctx)) {
-        warnUnsupported(callee, "API Math.max() is not implemented or its plugin is disabled", ctx);
-        return undefined;
+        access.name.kind === SyntaxKind.Identifier) {
+      const method = identifierText(access.name);
+      if (method === "max" || method === "min") {
+        if (!resolveMember("Math", method, ctx)) {
+          warnUnsupported(callee, `API Math.${method}() is not implemented or its plugin is disabled`, ctx);
+          return undefined;
+        }
+        for (const arg of callExpr.arguments) {
+          if (typeofExpression(arg, ctx) !== "number")
+            throw new TypeError(`Math.${method} arguments must be numeric expressions`);
+        }
+        return method === "max"
+          ? maxExpressions(callExpr.arguments, ctx, expr, lowerCall)
+          : minExpressions(callExpr.arguments, ctx, expr, lowerCall);
       }
-      for (const arg of callExpr.arguments) {
-        if (typeofExpression(arg, ctx) !== "number")
-          throw new TypeError("Math.max arguments must be numeric expressions");
-      }
-      return maxExpressions(callExpr.arguments, ctx, expr, lowerCall);
     }
-
   }
 
   // fn(...) where fn is declared in this file
