@@ -63,11 +63,12 @@ Pisahkan konsep:
 
 Pekerjaan:
 1. Pisahkan global storage dan local storage.
-2. Berikan setiap local identitas stack-slot yang stabil.
-3. Buat local read/write location-aware.
-4. Migrasikan mutation, call argument, array, dan jalur akses local lain.
-5. Pisahkan jumlah parameter fungsi dari jumlah register argumen ABI.
-6. Hapus batas enam local dari jalur produksi.
+2. Berikan setiap local identitas binding dan stack-slot yang stabil; identitas harus mengikuti lexical scope, bukan hanya nama identifier yang di-intern.
+3. Pastikan shadowing pada nested block menghasilkan slot berbeda dan lookup selalu memilih binding terdekat.
+4. Buat local read/write location-aware.
+5. Migrasikan mutation, call argument, array, dan jalur akses local lain.
+6. Pisahkan jumlah parameter fungsi dari jumlah register argumen ABI.
+7. Hapus batas enam local dari jalur produksi.
 
 **Exit criteria**
 - 7, 16, 100, dan lebih banyak local dapat dikompilasi dan dijalankan.
