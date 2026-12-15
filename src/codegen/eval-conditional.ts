@@ -60,6 +60,20 @@ function emitConditionalBranches(
   return true;
 }
 
+function emitConditionalExpression(
+  dest: number,
+  condition: ResolvedCondition,
+  evaluateTrue: () => boolean,
+  evaluateFalse: () => boolean,
+  ctx: CompilerContext,
+): boolean {
+  const checkpoint = ctx.instructs.length;
+  if (emitConditionalBranches(dest, condition, evaluateTrue, evaluateFalse, ctx)) return true;
+  // A failed arm must not leave half of a conditional in the output stream.
+  ctx.instructs.length = checkpoint;
+  return false;
+}
+
 export function conditionalExpression(
   dest: number,
   expression: ts.Expression | AstTable,
@@ -83,7 +97,7 @@ export function conditionalExpression(
       dest, table, table, ctx, conditionIndex, callbacks,
     );
     if (!condition) return false;
-    return emitConditionalBranches(
+    return emitConditionalExpression(
       dest, condition,
       () => callbacks.evaluate(dest, table, ctx, whenTrue),
       () => callbacks.evaluate(dest, table, ctx, whenFalse),
@@ -96,7 +110,7 @@ export function conditionalExpression(
     dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
   );
   if (!condition) return false;
-  return emitConditionalBranches(
+  return emitConditionalExpression(
     dest, condition,
     () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
     () => callbacks.evaluate(dest, conditional.whenFalse, ctx),
