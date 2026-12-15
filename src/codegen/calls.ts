@@ -175,7 +175,9 @@ function writeIdentifierArg(
 }
 
 function siblingCount(table: AstTable, node: number): number {
-  return node === -1 ? 0 : 1 + siblingCount(table, table.nextSiblings[node]);
+  let count = 0;
+  for (let child = node; child !== -1; child = table.nextSiblings[child]) count++;
+  return count;
 }
 
 function tableArgvIndex(table: AstTable, index: number): number | undefined {

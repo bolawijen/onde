@@ -86,3 +86,24 @@ test("source plugin calls lower conditional arguments into runtime registers", (
   expect(ctx.warnings).toEqual([]);
   expect(argumentKind).toBe(ARG_REGISTER);
 });
+
+
+test("source call argument counting handles long sibling lists without recursion", () => {
+  const count = 20_000;
+  const source = `import { accept } from 'test'; accept(${Array(count).fill("1").join(",")});`;
+  const file = createSourceFile("long-call.ts", source, ScriptTarget.Latest, true);
+  const ctx = createContext();
+  let receivedCount = -1;
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    members: {
+      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+        receivedCount = context.callArgCounts[args] ?? -1;
+      },
+    },
+  });
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(receivedCount).toBe(count);
+  expect(ctx.warnings).toEqual([]);
+});
