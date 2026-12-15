@@ -1,4 +1,4 @@
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR } from "./ops";
 import type { BinOp } from "./ops";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
@@ -6,7 +6,7 @@ import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
-  addImm, addReg, divMod, imulImm, imulReg, movImm, movReg,
+  addImm, addReg, bitwiseReg, divMod, imulImm, imulReg, movImm, movReg,
   popReg, pushReg, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
@@ -80,6 +80,9 @@ function applyRegisterOperation(dest: number, op: BinOp, reg: number, ctx: Compi
     case BIN_ADD: addReg(dest, reg, ctx); return true;
     case BIN_SUB: subReg(dest, reg, ctx); return true;
     case BIN_MUL: imulReg(dest, reg, ctx); return true;
+    case BIN_AND: bitwiseReg("and", dest, reg, ctx); return true;
+    case BIN_OR: bitwiseReg("or", dest, reg, ctx); return true;
+    case BIN_XOR: bitwiseReg("xor", dest, reg, ctx); return true;
   }
   return false;
 }
@@ -89,6 +92,24 @@ function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: Comp
     case BIN_ADD: addImm(dest, imm, ctx); return true;
     case BIN_SUB: subImm(dest, imm, ctx); return true;
     case BIN_MUL: imulImm(dest, imm, ctx); return true;
+    case BIN_AND: {
+      const scratch = dest === R10 ? R11 : R10;
+      movImm(scratch, imm, ctx);
+      bitwiseReg("and", dest, scratch, ctx);
+      return true;
+    }
+    case BIN_OR: {
+      const scratch = dest === R10 ? R11 : R10;
+      movImm(scratch, imm, ctx);
+      bitwiseReg("or", dest, scratch, ctx);
+      return true;
+    }
+    case BIN_XOR: {
+      const scratch = dest === R10 ? R11 : R10;
+      movImm(scratch, imm, ctx);
+      bitwiseReg("xor", dest, scratch, ctx);
+      return true;
+    }
   }
   return false;
 }
