@@ -360,6 +360,11 @@ function lowerNativeNumberPredicate(
     return true;
   }
 
+  const storedString = valueId < 0 ? undefined : readU32(ctx.stringVals, valueId);
+  if (valueId >= 0 && (ctx.booleanVars[valueId] || ctx.objectLayouts[valueId] !== undefined ||
+      ctx.bufferSizes[valueId] !== undefined || ctx.runtimeStringVars[valueId] ||
+      (storedString !== undefined && storedString !== 0))) return false;
+
   if (!isFloat) {
     if (method === "isInteger" || method === "isFinite") {
       movImm(dest, 1, ctx);
