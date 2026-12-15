@@ -206,6 +206,8 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
+    console.log("COLLECT-FUNCTIONS-DEBUG", table.nodeCount, ctx.funcNames.length,
+      ctx.funcParamCounts.length, ctx.funcLocalCounts.length, ctx.funcSources.length);
     return;
   }
 
@@ -243,6 +245,8 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcReturnLayouts.push(-1);
     ctx.funcReturnParamIndices.push(-1);
   }
+  console.log("COLLECT-FUNCTIONS-TS-DEBUG", ctx.funcNames.length,
+    ctx.funcParamCounts.length, ctx.funcLocalCounts.length, ctx.funcSources.length);
 }
 
 // Lay out the function blobs after the main body and patch the calls. The body
