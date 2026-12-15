@@ -1,0 +1,37 @@
+import { expect, test } from "bun:test";
+import {
+  isArgvRuntimeString,
+  isConditionalRuntimeString,
+  isRuntimeStringExpression,
+  isStringValueNode,
+} from "../../src/codegen/eval-runtime-strings";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../harness";
+
+function node(source: string, kind: SyntaxKind): { ast: ReturnType<typeof parse>; index: number } {
+  const ast = parse(source);
+  return { ast, index: ast.kinds.findIndex((nodeKind) => nodeKind === kind) };
+}
+
+test("runtime string analysis recognizes literals and templates", () => {
+  const literal = node('const value = "hello";', SyntaxKind.StringLiteral);
+  expect(isStringValueNode(literal.ast, literal.index)).toBe(true);
+  const template = node("const value = `hello`;", SyntaxKind.NoSubstitutionTemplateLiteral);
+  expect(isStringValueNode(template.ast, template.index)).toBe(true);
+});
+
+test("runtime string analysis recognizes conditional string values", () => {
+  const conditional = node('const value = flag ? "yes" : "no";', SyntaxKind.ConditionalExpression);
+  expect(isConditionalRuntimeString(conditional.ast, conditional.index)).toBe(true);
+  expect(isRuntimeStringExpression(conditional.ast, conditional.index)).toBe(true);
+  const mixed = node('const value = flag ? "yes" : 0;', SyntaxKind.ConditionalExpression);
+  expect(isConditionalRuntimeString(mixed.ast, mixed.index)).toBe(false);
+});
+
+test("runtime string analysis recognizes argv values and comparisons", () => {
+  const argv = node("const value = Bun.argv[2];", SyntaxKind.ElementAccessExpression);
+  expect(isArgvRuntimeString(argv.ast, argv.index)).toBe(true);
+  expect(isRuntimeStringExpression(argv.ast, argv.index)).toBe(true);
+  const comparison = node('const value = Bun.argv[2] === "run";', SyntaxKind.BinaryExpression);
+  expect(isArgvRuntimeString(comparison.ast, comparison.index)).toBe(true);
+});
