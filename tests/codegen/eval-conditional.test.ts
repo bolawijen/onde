@@ -130,3 +130,37 @@ test("nested conditional expressions patch inner jumps within the outer branches
     expect(jump.target).toBeLessThanOrEqual(ctx.instructs.length);
   }
 });
+
+
+test("nested conditional failure rolls back inner and outer branch instructions", () => {
+  const { ast, index } = conditional("const value = flag ? other ? 3 : 4 : 5;");
+  const ctx = createContext();
+  ctx.instructs.push(0xcc);
+  const checkpoint = ctx.instructs.length;
+  const nested = ast.nextSiblings[ast.firstChildren[index]];
+  const nestedFalse = ast.nextSiblings[ast.nextSiblings[ast.firstChildren[nested]]];
+  const visited: number[] = [];
+
+  const callbacks: Parameters<typeof conditionalExpression>[4] = {
+    resolveCondition: (_expression, _context, childIndex) => ({
+      left: { reg: childIndex === ast.firstChildren[index] ? 10 : 11 },
+      right: { imm: 0 },
+      jcc: 0x84,
+    }),
+    evaluate: (dest, _expression, context, childIndex): boolean => {
+      if (childIndex !== undefined && ast.kinds[childIndex] === SyntaxKind.ConditionalExpression)
+        return conditionalExpression(dest, ast, context, childIndex, callbacks);
+      visited.push(childIndex!);
+      context.instructs.push(0x90);
+      return childIndex !== nestedFalse;
+    },
+  };
+
+  expect(conditionalExpression(12, ast, ctx, index, callbacks)).toBe(false);
+  expect(visited).toEqual([
+    ast.nextSiblings[ast.firstChildren[nested]],
+    nestedFalse,
+  ]);
+  expect(ctx.instructs.length).toBe(checkpoint);
+  expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+});
