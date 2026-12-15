@@ -20,6 +20,7 @@ test("Array.isArray emits true only for known array arguments", () => {
   const arrayCtx = createContext();
   const arrayCall = writeArgList(1, arrayCtx);
   arrayCtx.arrayVars[3] = 1;
+  arrayCtx.bufferSizes[3] = 8;
   arrayCtx.bufferLengths[3] = 2;
   writeArg(arrayCall, 0, ARG_ARRAY, 3, arrayCtx);
   isArray(arrayCall, arrayCtx);
@@ -57,6 +58,15 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
   isArray(args, ctx);
   expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
     .toEqual([0xb8, 0, 0, 0, 0]);
+});
+
+test("argument writer rejects array metadata with a non-array element size", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.arrayVars[3] = 1;
+  ctx.bufferSizes[3] = 4;
+  ctx.bufferLengths[3] = 2;
+  expect(() => writeArg(args, 0, ARG_ARRAY, 3, ctx)).toThrow("array argument id out of range");
 });
 
 test("argument writer rejects an unregistered array identity", () => {
