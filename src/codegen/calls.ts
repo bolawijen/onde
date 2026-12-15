@@ -799,6 +799,7 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
   if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
       kind === SyntaxKind.ObjectLiteralExpression) return "object";
   if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
+  if (kind === SyntaxKind.TypeOfExpression) return "string";
   if (kind === SyntaxKind.VoidExpression) return "undefined";
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.BinaryExpression) {

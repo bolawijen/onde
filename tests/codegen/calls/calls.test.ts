@@ -271,6 +271,28 @@ test("imported TypeScript call arguments warn on unsupported unary expressions",
   }
 });
 
+test("imported call typeof arguments classify nested typeof expressions as strings", () => {
+  const file = createSourceFile(
+    "nested-typeof-import-call.ts",
+    "accept(typeof typeof 1);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  const id = writeIntern("accept", ctx);
+  ctx.imports.push(id);
+  let argumentValue: number | undefined;
+  ctx.builtins[id] = (args: number, context: import("../../../src/codegen/context").CompilerContext) => {
+    argumentValue = readArgNumber(args, 0, context);
+    return undefined;
+  };
+  callExpression(call, ctx, () => false);
+  expect(ctx.warnings).toEqual([]);
+  expect(argumentValue).toBe(writeIntern("string", ctx));
+});
+
 test("imported TypeScript call arguments lower unary plus numeric literals", () => {
   const file = createSourceFile("positive-unary-import-call.ts", "accept(+1_000);", ScriptTarget.Latest, true);
   const call = (file.statements[0] as import("typescript").ExpressionStatement)
