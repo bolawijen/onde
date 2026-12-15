@@ -655,6 +655,20 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
             return argvStringEquals(dest, table, rightArgv, left, ctx);
         }
+        if (operator === "==" || operator === "===" || operator === "!=" ||
+            operator === "!==" || operator === "<" || operator === "<=" ||
+            operator === ">" || operator === ">=" || operator === "&&" || operator === "||") {
+          const condition = resolveConditionImpl(table, ctx, index);
+          if (!condition) return false;
+          cmp(condition.left, condition.right, ctx);
+          const otherwise = jccFalse(condition.jcc, ctx);
+          movImm(dest, 1, ctx);
+          const done = jmp(ctx);
+          patchJump(otherwise, ctx.instructs.length, ctx);
+          movImm(dest, 0, ctx);
+          patchJump(done, ctx.instructs.length, ctx);
+          return true;
+        }
         if (operator !== "??") {
           const op = nativeBinOp(operator);
           if (op === undefined || operator === "+" &&
