@@ -11,8 +11,8 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The latest checked CI checkpoint while updating this document is
-`feat/native-compiler` at `6201087f3245e7d1a4af857587dab9991fcb72bb`
-(2026-12-15; Actions run `49487194017`). All test suites pass, but the
+`feat/native-compiler` at `3d7906953a7e3be7d20c8645b358b9389ab466e0`
+(2026-12-15; Actions run `49488059567`). All test suites pass, but the
 self-host lowering gate still blocks stage 2.
 
 ## Scope boundary: self-host versus UI targets
@@ -68,7 +68,7 @@ For commit `6201087f3245e7d1a4af857587dab9991fcb72bb` (Actions run
 The current failure is:
 
 ```text
-Error: selfhost lowering reached 2966 unsupported construct(s)
+Error: selfhost lowering reached 2962 unsupported construct(s)
 ```
 
 These are diagnostic events, not unique constructs or independent bugs. The
@@ -95,15 +95,13 @@ Remaining missing plugin emitters include `Number.isSafeInteger` (7 events),
 `Math.ceil` (2), and `Math.floor` (2). Some `Number.isSafeInteger` events
 are deliberately retained for unsupported argument types/shapes.
 
-Native boolean expression values now reuse the existing condition resolver:
-comparison and logical expressions can materialize a 0/1 result outside an
-`if` condition. Coverage includes all six relational/equality forms, logical
-AND/OR, and a nested comparison used by a later condition. Compile tests rose
-from 157 to 160 passing. The unsupported diagnostic total moved from 2960 to
-2966: BinaryExpression events fell from 598 to 582, while property and element
-access diagnostics increased. Treat this as a mixed result, not a net
-self-host improvement; the new tests verify lowering acceptance, not runtime
-semantic equivalence.
+Native boolean expression values reuse the existing condition
+resolver for supported comparison and logical forms. A shape preflight now
+rejects unsupported operands before the resolver can partially lower a
+property/element access and then fail. This reduced the unsupported diagnostic
+total from 2966 to 2962 on the latest CI run. Focused compile tests verify
+lowering acceptance, not runtime semantic equivalence; runtime execution
+coverage remains outstanding.
 
 The previous frame-overflow failure is no longer present. Its root cause was
 missing `funcLocalCounts` metadata when imported function aliases were
