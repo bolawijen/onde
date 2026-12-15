@@ -978,7 +978,9 @@ export function parse(source: Bytes): AstTable {
     if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
       throw new SyntaxError(`expected block after try at byte ${tokens.starts[token]}`);
     parseBlock(statement);
+    let hasHandler = false;
     if (tokens.kinds[token] === SyntaxKind.CatchKeyword) {
+      hasHandler = true;
       const catchStart = tokens.starts[token++];
       const clause = appendNode(ast, SyntaxKind.CatchClause, statement, catchStart, 0);
       if (tokens.kinds[token] === SyntaxKind.OpenParenToken) {
@@ -996,6 +998,14 @@ export function parse(source: Bytes): AstTable {
       const block = parseBlock(clause);
       setNodeLength(ast, clause, ast.starts[block] + nodeLength(ast, block) - catchStart);
     }
+    if (tokens.kinds[token] === SyntaxKind.FinallyKeyword) {
+      hasHandler = true;
+      token++;
+      if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
+        throw new SyntaxError(`expected finally block at byte ${tokens.starts[token]}`);
+      parseBlock(statement);
+    }
+    if (!hasHandler) throw new SyntaxError(`expected catch or finally after try block at byte ${tokens.starts[token]}`);
     const end = tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1);
     setNodeLength(ast, statement, end - start);
   };

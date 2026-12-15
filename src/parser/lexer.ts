@@ -45,6 +45,7 @@ Object.assign(kindByText, {
   "true": SyntaxKind.TrueKeyword, "catch": SyntaxKind.CatchKeyword, "class": SyntaxKind.ClassKeyword,
   "const": SyntaxKind.ConstKeyword, "continue": SyntaxKind.ContinueKeyword,
   "else": SyntaxKind.ElseKeyword, "for": SyntaxKind.ForKeyword,
+  "finally": SyntaxKind.FinallyKeyword,
   "function": SyntaxKind.FunctionKeyword, "if": SyntaxKind.IfKeyword,
   "import": SyntaxKind.ImportKeyword, "in": SyntaxKind.InKeyword,
   "instanceof": SyntaxKind.InstanceOfKeyword, "new": SyntaxKind.NewKeyword,

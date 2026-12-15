@@ -46,6 +46,18 @@ test("stores try and catch blocks as nested rows", () => {
   expect(ast.kinds[catchBlock]).toBe(SyntaxKind.Block);
 });
 
+test("parses try-finally blocks", () => {
+  const ast = parse(toBytes("try { work(); } finally { cleanup(); }"));
+  const statement = ast.firstChildren[0];
+  expect(ast.kinds[statement]).toBe(SyntaxKind.TryStatement);
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.Block)).toHaveLength(2);
+});
+
+test("rejects try without catch or finally and an incomplete finally", () => {
+  expect(() => parse(toBytes("try {}"))).toThrow(/expected catch or finally/);
+  expect(() => parse(toBytes("try {} finally"))).toThrow(/expected finally block/);
+});
+
 test("parses await as a prefix expression", () => {
   const ast = parse(toBytes("await a_promise;"));
   const expression = ast.firstChildren[ast.firstChildren[0]];
