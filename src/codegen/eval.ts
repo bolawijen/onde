@@ -28,12 +28,10 @@ import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
-import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister } from "./eval-storage";
-import { tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
-import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression } from "./calls";
-import { typeofExpression } from "./calls";
+import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
+import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, typeofExpression, containsDivMod } from "./calls";
+import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
-import { containsDivMod } from "./calls";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
@@ -55,9 +53,6 @@ import { binOpFromOperator } from "./eval-operators";
 import { unaryExpression } from "./eval-unary";
 import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
-import { stringLiteral } from "./eval-literals";
-import { literalNumber } from "./eval-literals";
-import { booleanLiteral } from "./eval-literals";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
