@@ -37,6 +37,8 @@ async function selfhost(): Promise<void> {
   const stage2Smoke = `/tmp/onde-selfhost-${suffix}-stage2-smoke`;
   const stage3 = `/tmp/onde-selfhost-${suffix}-stage3`;
   const stage3Smoke = `/tmp/onde-selfhost-${suffix}-stage3-smoke`;
+  const stage4 = `/tmp/onde-selfhost-${suffix}-stage4`;
+  const stage4Smoke = `/tmp/onde-selfhost-${suffix}-stage4-smoke`;
 
   // The checked-in ./bin/onde is the Bun-launched bootstrap compiler.
   await run("bootstrap compiling Onde", ["./bin/onde", "./src/onde.ts", "-o", stage2]);
@@ -54,6 +56,14 @@ async function selfhost(): Promise<void> {
   await run("stage 3 compiling smoke test", [stage3, "./tests/hi.ts", "-o", stage3Smoke]);
   await requireArtifact(stage3Smoke);
   await runSmoke("stage 3 smoke executable", [stage3Smoke]);
+
+  // A stable stage 3 must compile the compiler once more, not only ordinary
+  // programs. Stage 4 must remain executable and preserve that behavior.
+  await run("stage 3 compiling Onde", [stage3, "./src/onde.ts", "-o", stage4]);
+  await requireArtifact(stage4);
+  await run("stage 4 compiling smoke test", [stage4, "./tests/hi.ts", "-o", stage4Smoke]);
+  await requireArtifact(stage4Smoke);
+  await runSmoke("stage 4 smoke executable", [stage4Smoke]);
 }
 
 try {
