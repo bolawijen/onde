@@ -193,16 +193,10 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         scanLocals(body);
         scanReturns(body);
       }
-      const functionEnd = table.starts[si] + nodeLength(table, si);
-      let frameSlotCapacity = 0;
-      for (let node = 0; node < table.kinds.length; node++) {
-        const start = table.starts[node];
-        if (start >= table.starts[si] && start < functionEnd) frameSlotCapacity++;
-      }
-      // The compact AST currently does not expose a reliable function subtree span
-      // during collection. Reserve a modest local-slot budget; slot identities remain
-      // unbounded and the frame can be widened once the parser exports subtree counts.
-      ctx.funcLocalCounts.push(Math.max(frameSlotCapacity, 64));
+      // Count every node in the actual function subtree. This is a conservative
+      // upper bound for local bindings, including loop bindings lowered separately
+      // from VariableDeclaration nodes.
+      ctx.funcLocalCounts.push(localSlotCount);
       ctx.funcReturnLayouts.push(returnLayout);
       ctx.funcReturnParamIndices.push(returnParamIndex);
     }
@@ -236,7 +230,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.push(ctx.funcParamNames.length);
     ctx.funcParamCounts.push(params.length);
     ctx.funcParamNames.push(...params);
-    ctx.funcLocalCounts.push(Math.max(fn.body.end - fn.body.pos, 64));
+    ctx.funcLocalCounts.push(fn.body.end - fn.body.pos);
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
     ctx.funcOffsets.push(-1);
@@ -335,7 +329,7 @@ function compileFunction(
   ctx.localNameScopes = [];
   ctx.activeFunction = fi;
   ctx.functionFrame = createFunctionFrameLayout(
-    ctx.funcParamCounts[fi] + Math.max(functionLocalSlotCapacity(sf, fi, ctx), 64),
+    ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx),
     0,
   );
   compileFunctionFramePrologue(ctx.functionFrame, ctx);
