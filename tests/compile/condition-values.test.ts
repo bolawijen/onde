@@ -64,6 +64,23 @@ test("if conditions lower length reads from Bytes instances nested in objects", 
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("constant numeric comparisons materialize boolean values", () => {
+  const ctx = compile(`
+    let less = 1 < 2;
+    let lessOrEqual = 2 <= 2;
+    let greater = 3 > 2;
+    let greaterOrEqual = 2 >= 2;
+    let equal = 4 === 4;
+    let notEqual = 4 !== 5;
+    if (1 < 2 && 3 !== 4) {
+      let result = 1;
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("boolean comparison expressions materialize values outside conditions", () => {
   const ctx = compile(`
     let left = 2;

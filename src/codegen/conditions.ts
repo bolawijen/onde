@@ -225,6 +225,18 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
   let left = resolveTableOperand(table, table.firstChildren[index], R_R10, ctx);
   let right = resolveTableOperand(table, table.nextSiblings[table.firstChildren[index]], R_R11, ctx);
   if (!left || !right) return undefined;
+  if ("imm" in left && "imm" in right) {
+    const a = left.imm;
+    const b = right.imm;
+    const matched = op === CMP_EQ ? a === b
+      : op === CMP_NE ? a !== b
+      : op === CMP_LT ? a < b
+      : op === CMP_LE ? a <= b
+      : op === CMP_GT ? a > b
+      : a >= b;
+    movImm(R_R10, matched ? 1 : 0, ctx);
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+  }
   if ("imm" in left && "reg" in right) {
     [left, right] = [right, left];
     return { left, right, jcc: cmpJccFalse(swapCmp(op)) };
