@@ -88,6 +88,7 @@ export function maxTableExpressions(
   table: import("../parser/ast").AstTable,
   ctx: CompilerContext,
   evaluate: (dest: number, table: import("../parser/ast").AstTable, ctx: CompilerContext, index: number) => boolean,
+  isInteger: (table: import("../parser/ast").AstTable, index: number, ctx: CompilerContext) => boolean,
 ): number | undefined {
   if (args.length === 0) {
     movFloatImm(REG_RAX, Number.NEGATIVE_INFINITY, ctx);
@@ -97,11 +98,10 @@ export function maxTableExpressions(
   const unordered: number[] = [];
   for (let i = 0; i < args.length; i++) {
     if (!evaluate(REG_RAX, table, ctx, args[i])) return undefined;
-    if (i === 0) {
-      movQXmmFromReg(XMM0, REG_RAX, ctx);
-      continue;
-    }
-    movQXmmFromReg(XMM1, REG_RAX, ctx);
+    const xmm = i === 0 ? XMM0 : XMM1;
+    if (isInteger(table, args[i], ctx)) cvtsi2sd(xmm, REG_RAX, ctx);
+    else movQXmmFromReg(xmm, REG_RAX, ctx);
+    if (i === 0) continue;
     ucomisd(XMM0, XMM1, ctx);
     ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0);
     unordered.push(ctx.instructs.length - 4);

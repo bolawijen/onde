@@ -28,6 +28,7 @@ import { readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions, maxTableExpressions } from "../plugins/math";
+import { isIntegerExpression } from "./eval-integers";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
@@ -494,7 +495,7 @@ function sourceMathMax(
   const args: number[] = [];
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg])
     args.push(arg);
-  const result = maxTableExpressions(args, table, ctx, evaluate);
+  const result = maxTableExpressions(args, table, ctx, evaluate, isIntegerExpression);
   if (result === undefined) return false;
   if (result !== dest) movReg(dest, result, ctx);
   return true;

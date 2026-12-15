@@ -151,5 +151,6 @@ test("source AST Math.max: lowers arithmetic argument expressions", () => {
   expect(sourceCall(0, table, call, ctx, false,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(findBytes(ctx.instructs, [0xf2, 0x48, 0x0f, 0x2a, 0xc0])).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings).toEqual([]);
 });
