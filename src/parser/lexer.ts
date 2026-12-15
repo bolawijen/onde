@@ -103,6 +103,17 @@ const OPERATORS = [
   "*", "/", "%", "&", "|", "^", "~", "?",
 ];
 
+function regexCanFollow(kind: number): boolean {
+  return [SyntaxKind.EndOfFileToken, SyntaxKind.OpenParenToken, SyntaxKind.OpenBracketToken,
+    SyntaxKind.OpenBraceToken, SyntaxKind.CommaToken, SyntaxKind.ColonToken,
+    SyntaxKind.SemicolonToken, SyntaxKind.EqualsToken, SyntaxKind.PlusEqualsToken,
+    SyntaxKind.MinusEqualsToken, SyntaxKind.AsteriskEqualsToken, SyntaxKind.SlashEqualsToken,
+    SyntaxKind.PercentEqualsToken, SyntaxKind.QuestionToken, SyntaxKind.BarBarToken,
+    SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarToken, SyntaxKind.AmpersandToken,
+    SyntaxKind.CaretToken, SyntaxKind.ReturnKeyword, SyntaxKind.ThrowKeyword,
+    SyntaxKind.CaseKeyword, SyntaxKind.EqualsGreaterThanToken].includes(kind);
+}
+
 function operatorToken(source: Bytes, start: number): number {
   for (const operator of OPERATORS) {
     if (start + operator.length > source.length) continue;
@@ -121,10 +132,12 @@ export function lex(source: Bytes): LexResult {
   const starts = new Bytes(64);
   const tokenLengths = new Bytes(64);
   let cursor = 0;
+  let previousKind = SyntaxKind.EndOfFileToken;
 
   const push = (kind: number, start: number): number => {
     const index = kinds.length;
     kinds.push(kind);
+    previousKind = kind;
     starts.setUint32(start);
     return index;
   };
@@ -158,6 +171,30 @@ export function lex(source: Bytes): LexResult {
     }
 
     const start = cursor;
+    if (byte === 0x2f && regexCanFollow(previousKind)) {
+      let at = cursor + 1;
+      let inClass = false;
+      let closed = false;
+      while (at < source.length) {
+        const current = source.getUint8(at++);
+        if (current === 0x0a || current === 0x0d) break;
+        if (current === 0x5c) {
+          at++;
+          continue;
+        }
+        if (current === 0x5b) inClass = true;
+        else if (current === 0x5d) inClass = false;
+        else if (current === 0x2f && !inClass) {
+          closed = true;
+          break;
+        }
+      }
+      if (!closed) throw new SyntaxError(`unterminated regular expression at byte ${start}`);
+      while (at < source.length && isIdentPart(source.getUint8(at))) at++;
+      cursor = at;
+      recordTokenLength(push(SyntaxKind.RegularExpressionLiteral, start), start, cursor);
+      continue;
+    }
     if (isIdentStart(byte)) {
       cursor++;
       while (cursor < source.length && isIdentPart(source.getUint8(cursor))) cursor++;

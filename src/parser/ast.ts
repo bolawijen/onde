@@ -297,6 +297,7 @@ export function nodeEnd(table: AstTable, node: number): number {
   if (kind === SyntaxKind.OmittedExpression) return start;
   if (kind === SyntaxKind.SourceFile) return table.source.length;
   if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral ||
+      kind === SyntaxKind.RegularExpressionLiteral ||
       kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateHead || kind === SyntaxKind.TemplateMiddle || kind === SyntaxKind.TemplateTail ||
       (kind >= SyntaxKind.CaseKeyword && kind <= SyntaxKind.OfKeyword))
@@ -421,6 +422,24 @@ function matchingDelimiter(source: Bytes, start: number, open: number, close: nu
 function lexicalLength(source: Bytes, start: number, kind: number): number {
   let at = start;
   const first = source.getUint8(at);
+  if (kind === SyntaxKind.RegularExpressionLiteral) {
+    let inClass = false;
+    at++;
+    while (at < source.length) {
+      const byte = source.getUint8(at++);
+      if (byte === 0x5c) at++;
+      else if (byte === 0x5b) inClass = true;
+      else if (byte === 0x5d) inClass = false;
+      else if (byte === 0x2f && !inClass) break;
+    }
+    while (at < source.length) {
+      const byte = source.getUint8(at);
+      if (byte === 0x24 || byte === 0x5f || byte >= 0x41 && byte <= 0x5a ||
+          byte >= 0x61 && byte <= 0x7a || byte >= 0x30 && byte <= 0x39) at++;
+      else break;
+    }
+    return at - start;
+  }
   if (kind === SyntaxKind.TemplateHead || kind === SyntaxKind.TemplateMiddle || kind === SyntaxKind.TemplateTail) {
     if (kind === SyntaxKind.TemplateMiddle || kind === SyntaxKind.TemplateTail) at++;
     while (at < source.length) {

@@ -2,6 +2,7 @@
 // `typescript` currently emits these numeric IDs; keep that coupling in the
 // frontend adapter rather than making every lowering module load its runtime.
 export const SyntaxKind = {
+  RegularExpressionLiteral: 14,
   EndOfFileToken: 1,
   OpenBraceToken: 19,
   CloseBraceToken: 20,
