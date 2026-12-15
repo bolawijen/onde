@@ -925,10 +925,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
         operatorText(table, index) !== "=") return false;
     return assignTableIdentifierValue(table, left, right, ctx);
   }
-  return assignTypeScriptAssignment(be as ts.BinaryExpression, ctx);
-}
-
-function assignTypeScriptAssignment(be: ts.BinaryExpression, ctx: CompilerContext): boolean {
+  be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression) {
     const ea = be.left as ts.ElementAccessExpression;
     if (ea.expression.kind !== SyntaxKind.Identifier) return false;
