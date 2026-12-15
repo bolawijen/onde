@@ -191,7 +191,7 @@ export function readArgValue(list: number, index: number, ctx: CompilerContext):
     const value = ctx.argNumbers[slot];
     return typeof value === "number" ? value : undefined;
   }
-  if (kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST && kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER && kind !== ARG_ARRAY && kind !== ARG_OBJECT && kind !== ARG_TYPED_BUFFER) return undefined;
+  if (kind !== ARG_UNSUPPORTED && kind !== ARG_STRING && kind !== ARG_REGISTER && kind !== ARG_LIST && kind !== ARG_CSTRING_REGISTER && kind !== ARG_BYTE_BUFFER && kind !== ARG_ARGV_INDEX && kind !== ARG_FLOAT_REGISTER && kind !== ARG_ARRAY && kind !== ARG_OBJECT && kind !== ARG_TYPED_BUFFER) return undefined;
   return readU32(ctx.argVals, slot);
 }
 
