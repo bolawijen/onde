@@ -1101,18 +1101,34 @@ function assignTableIdentifierValue(
 function assignTableBufferElementValue(
   table: AstTable, arg: number, right: number, reg: number, size: number, ctx: CompilerContext,
 ): boolean {
-  if (table.kinds[arg] !== SyntaxKind.NumericLiteral) return false;
-  if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-    storeElemImm(reg, Number(astText(table, arg)) * size, Number(astText(table, right)), size, ctx);
+  if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
+    const offset = Number(astText(table, arg)) * size;
+    if (table.kinds[right] === SyntaxKind.NumericLiteral) {
+      storeElemImm(reg, offset, Number(astText(table, right)), size, ctx);
+      return true;
+    }
+    pushReg(reg, ctx);
+    if (!expr(0, table, ctx, right)) {
+      popReg(reg, ctx);
+      return false;
+    }
+    popReg(reg, ctx);
+    storeElem(reg, offset, 0, size, ctx);
     return true;
   }
-  pushReg(reg, ctx);
-  if (!expr(0, table, ctx, right)) {
-    popReg(reg, ctx);
+
+  if (table.kinds[right] === SyntaxKind.NumericLiteral) {
+    movImm(R_RAX, Number(astText(table, right)), ctx);
+  } else if (!expr(R_RAX, table, ctx, right)) {
     return false;
   }
-  popReg(reg, ctx);
-  storeElem(reg, Number(astText(table, arg)) * size, 0, size, ctx);
+  pushReg(R_RAX, ctx);
+  if (!expr(R_R10, table, ctx, arg)) {
+    popReg(R_RAX, ctx);
+    return false;
+  }
+  popReg(R_RAX, ctx);
+  storeElemIndexed(reg, R_R10, R_RAX, size, ctx);
   return true;
 }
 
