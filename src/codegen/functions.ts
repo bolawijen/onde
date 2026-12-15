@@ -4,18 +4,18 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { NAME_VAR_COUNT, readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
+import { NAME_VAR_COUNT, nameVarRegister, readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
-import { jmp, movReg, ret, patchJump } from "./control-flow";
+import { jmp, ret, patchJump } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 
 // ─── functions ───────────────────────────────────────────────────────────
 // User-defined functions are emitted as their own code blobs after the main
 // body; every call is a near `call rel32` patched once all blobs have a
-// position. Registers r12-r15, rbx, and rbp are the variable slots, so a function saves and
-// restores them (its own prologue/epilogue) to keep the caller's values alive.
+// position. Each function owns an rbp-relative frame for parameters and locals;
+ // callee-saved registers are preserved by the canonical frame prologue/epilogue.
 //
 // All function/call state lives in CompilerContext as flat parallel arrays
 // indexed by function id, so there is one home for the record and no module
@@ -40,7 +40,7 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
   if (ctx.localNames) return undefined;
   const i = ctx.identifiers.indexOf(id);
   if (i < 0 || i >= NAME_VAR_COUNT) return undefined;
-  return [12, 13, 14, 15, 3, 5][i];
+  return nameVarRegister(i);
 }
 
 // Index of a top-level function by name, or -1 when it is not one.
