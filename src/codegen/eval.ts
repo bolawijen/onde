@@ -192,62 +192,88 @@ function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean)
   ctx.integerVars[nameId] = isInteger ? 1 : 0;
 }
 
-function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const constant = nativeConstantNumber(table, index, ctx);
-  if (constant !== undefined) return Number.isSafeInteger(constant);
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, index), ctx);
-    return id >= 0 && ctx.integerVars[id] === 1;
-  }
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return nativeIntegerExpression(table, table.firstChildren[index], ctx);
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, index);
-    return (operator === "+" || operator === "-") &&
-      nativeIntegerExpression(table, table.firstChildren[index], ctx);
-  }
-  if (kind === SyntaxKind.BinaryExpression) {
-    const left = table.firstChildren[index];
-    const right = table.nextSiblings[left];
-    const operator = operatorText(table, index);
-    return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
-      nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
-  }
-  if (kind === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[index];
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    // A property named length is numeric; expression lowering still decides
-    // whether the particular receiver can be read.
-    return property !== -1 && astText(table, property) === "length";
-  }
-  return false;
+function nativeIntegerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const operator = operatorText(table, index);
+  return (operator === "+" || operator === "-") &&
+    nativeIntegerExpression(table, table.firstChildren[index], ctx);
 }
 
-function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const callee = table.firstChildren[index];
-  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
-  const receiver = table.firstChildren[callee];
-  const property = table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astText(table, receiver) !== "Number" || astText(table, property) !== "isSafeInteger") return false;
+function nativeIntegerBinaryExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  const operator = operatorText(table, index);
+  return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
+    nativeIntegerExpression(table, left, ctx) && nativeIntegerExpression(table, right, ctx);
+}
 
-  const argument = table.nextSiblings[callee];
-  const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument, ctx);
-  if (value !== undefined) {
-    movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
-    return true;
+function nativeIntegerPropertyExpression(table: AstTable, index: number): boolean {
+  const receiver = table.firstChildren[index];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  // A property named length is numeric; expression lowering still decides
+  // whether the particular receiver can be read.
+  return property !== -1 && astText(table, property) === "length";
+}
+
+function nativeIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  return nativeIntegerConstantExpression(table, index, ctx) ||
+    nativeIntegerKindExpression(table, index, ctx);
+}
+
+function nativeIntegerConstantExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const constant = nativeConstantNumber(table, index, ctx);
+  return constant !== undefined && Number.isSafeInteger(constant);
+}
+
+function nativeIntegerKindExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  switch (table.kinds[index]) {
+    case SyntaxKind.Identifier:
+      return nativeIntegerIdentifierExpression(table, index, ctx);
+    case SyntaxKind.ParenthesizedExpression:
+      return nativeIntegerExpression(table, table.firstChildren[index], ctx);
+    case SyntaxKind.PrefixUnaryExpression:
+      return nativeIntegerPrefixExpression(table, index, ctx);
+    case SyntaxKind.BinaryExpression:
+      return nativeIntegerBinaryExpression(table, index, ctx);
+    case SyntaxKind.PropertyAccessExpression:
+      return nativeIntegerPropertyExpression(table, index);
+    default:
+      return false;
   }
-  if (argument === -1 || !nativeIntegerExpression(table, argument, ctx) ||
-      !evalExpression(dest, table, ctx, argument)) return false;
+}
 
+function nativeIntegerIdentifierExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const id = readIntern(astText(table, index), ctx);
+  return id >= 0 && ctx.integerVars[id] === 1;
+}
+
+function nativeIsSafeIntegerArgument(table: AstTable, index: number): number | undefined {
+  const callee = table.firstChildren[index];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return undefined;
+  const receiver = table.firstChildren[callee];
+  if (receiver === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
+      astText(table, receiver) !== "Number") return undefined;
+  const property = table.nextSiblings[receiver];
+  if (property === -1 || astText(table, property) !== "isSafeInteger") return undefined;
+  return table.nextSiblings[callee];
+}
+
+function lowerNativeSafeIntegerConstant(dest: number, table: AstTable, argument: number, ctx: CompilerContext): boolean | undefined {
+  const value = argument === -1 ? Number.NaN : nativeConstantNumber(table, argument, ctx);
+  if (value === undefined) return undefined;
+  movImm(dest, Number.isSafeInteger(value) ? 1 : 0, ctx);
+  return true;
+}
+
+function nativeSafeIntegerBound(dest: number, ctx: CompilerContext, limit: number, condition: number): number {
   const scratch = dest === R_R10 ? R_R11 : R_R10;
-  movImm(scratch, Number.MAX_SAFE_INTEGER, ctx);
+  movImm(scratch, limit, ctx);
   cmp({ reg: dest }, { reg: scratch }, ctx);
-  const tooHigh = jccFalse(cmpJccFalse(CMP_LE), ctx);
-  movImm(scratch, Number.MIN_SAFE_INTEGER, ctx);
-  cmp({ reg: dest }, { reg: scratch }, ctx);
-  const tooLow = jccFalse(cmpJccFalse(CMP_GE), ctx);
+  return jccFalse(cmpJccFalse(condition), ctx);
+}
+
+function emitNativeSafeIntegerRange(dest: number, ctx: CompilerContext): void {
+  const tooHigh = nativeSafeIntegerBound(dest, ctx, Number.MAX_SAFE_INTEGER, CMP_LE);
+  const tooLow = nativeSafeIntegerBound(dest, ctx, Number.MIN_SAFE_INTEGER, CMP_GE);
   movImm(dest, 1, ctx);
   const done = jmp(ctx);
   const invalid = ctx.instructs.length;
@@ -255,6 +281,14 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   patchJump(tooLow, invalid, ctx);
   movImm(dest, 0, ctx);
   patchJump(done, ctx.instructs.length, ctx);
+}
+
+function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const argument = nativeIsSafeIntegerArgument(table, index);
+  if (argument === undefined) return false;
+  if (lowerNativeSafeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
+  if (!nativeIntegerExpression(table, argument, ctx) || !evalExpression(dest, table, ctx, argument)) return false;
+  emitNativeSafeIntegerRange(dest, ctx);
   return true;
 }
 
@@ -321,8 +355,7 @@ function applyNativeOp(dest: number, op: BinOp, table: AstTable, right: number, 
   return false;
 }
 
-function astArgvIndex(table: AstTable, index: number): number | undefined {
-  if (table.kinds[index] !== SyntaxKind.ElementAccessExpression) return undefined;
+function astArgvArgument(table: AstTable, index: number): number | undefined {
   const base = table.firstChildren[index];
   const argument = table.nextSiblings[base];
   if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression || table.kinds[argument] !== SyntaxKind.NumericLiteral)
@@ -330,16 +363,34 @@ function astArgvIndex(table: AstTable, index: number): number | undefined {
   const object = table.firstChildren[base];
   const property = table.nextSiblings[object];
   if (astText(table, object) !== "Bun" || astText(table, property) !== "argv") return undefined;
+  return argument;
+}
+
+function astArgvIndex(table: AstTable, index: number): number | undefined {
+  if (table.kinds[index] !== SyntaxKind.ElementAccessExpression) return undefined;
+  const argument = astArgvArgument(table, index);
+  if (argument === undefined) return undefined;
   const value = Number(astText(table, argument));
   return Number.isSafeInteger(value) && value >= 2 ? value : undefined;
 }
 
-function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
-  if (dest === R_R10 || dest === R_R11) return false;
-  const literal = astText(table, literalIndex);
-  if (table.kinds[literalIndex] !== SyntaxKind.StringLiteral || literal.length < 2 ||
-      literal[0] !== '"' && literal[0] !== "'" || literal[literal.length - 1] !== literal[0]) return false;
-  const value = literal.slice(1, -1);
+function astStringLiteralValue(table: AstTable, index: number): string | undefined {
+  if (table.kinds[index] !== SyntaxKind.StringLiteral) return undefined;
+  const literal = astText(table, index);
+  if (literal.length < 2 || literal[0] !== '"' && literal[0] !== "'" ||
+      literal[literal.length - 1] !== literal[0]) return undefined;
+  return literal.slice(1, -1);
+}
+
+function finishArgvStringEquals(dest: number, mismatches: number[], ctx: CompilerContext): void {
+  movImm(dest, 1, ctx);
+  const done = jmp(ctx);
+  for (const mismatch of mismatches) patchJump(mismatch, ctx.instructs.length, ctx);
+  movImm(dest, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+}
+
+function emitArgvStringComparison(dest: number, argvIndex: number, value: string, ctx: CompilerContext): void {
   bunArg(R_R10, argvIndex, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < value.length; i++) {
@@ -350,11 +401,14 @@ function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, 
   loadByte(R_R11, R_R10, value.length, ctx);
   cmp({ reg: R_R11 }, { imm: 0 }, ctx);
   mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
-  movImm(dest, 1, ctx);
-  const done = jmp(ctx);
-  for (const mismatch of mismatches) patchJump(mismatch, ctx.instructs.length, ctx);
-  movImm(dest, 0, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
+  finishArgvStringEquals(dest, mismatches, ctx);
+}
+
+function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
+  if (dest === R_R10 || dest === R_R11) return false;
+  const value = astStringLiteralValue(table, literalIndex);
+  if (value === undefined) return false;
+  emitArgvStringComparison(dest, argvIndex, value, ctx);
   return true;
 }
 
@@ -826,6 +880,15 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
   return false;
 }
 
+function assignTableIdentifierValue(table: AstTable, left: number, right: number, ctx: CompilerContext): boolean {
+  const nameId = readIntern(astText(table, left), ctx);
+  const dest = nameId === -1 ? undefined : readNameId(nameId, ctx);
+  if (dest === undefined || !expr(dest, table, ctx, right)) return false;
+  ctx.floatVars[nameId] = 0;
+  setIntegerVar(ctx, nameId, nativeIntegerExpression(table, right, ctx));
+  return true;
+}
+
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
   if (index >= 0) {
@@ -860,12 +923,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     }
     if (table.kinds[left] !== SyntaxKind.Identifier ||
         operatorText(table, index) !== "=") return false;
-    const nameId = readIntern(astText(table, left), ctx);
-    const dest = nameId === -1 ? undefined : readNameId(nameId, ctx);
-    if (dest === undefined || !expr(dest, table, ctx, right)) return false;
-    ctx.floatVars[nameId] = 0;
-    setIntegerVar(ctx, nameId, nativeIntegerExpression(table, right, ctx));
-    return true;
+    return assignTableIdentifierValue(table, left, right, ctx);
   }
   be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression) {
