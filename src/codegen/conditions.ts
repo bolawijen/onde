@@ -180,15 +180,14 @@ function resolveNumericTableOperand(table: AstTable, operand: number, scratch: n
   return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
 }
 
-function resolveIdentifierTableOperand(table: AstTable, operand: number, ctx: CompilerContext): Operand | undefined {
+function resolveIdentifierTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
   const reg = readNameId(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
-  return reg === undefined ? undefined : { reg };
+  return reg === undefined
+    ? (lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined)
+    : { reg };
 }
 
 function resolveOtherTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
-  const kind = table.kinds[operand];
-  if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.ParenthesizedExpression &&
-      kind !== SyntaxKind.BinaryExpression) return undefined;
   return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
 }
 
@@ -196,7 +195,7 @@ function resolveTableOperand(table: AstTable, operand: number, scratch: number, 
   if (table.kinds[operand] === SyntaxKind.NumericLiteral)
     return resolveNumericTableOperand(table, operand, scratch, ctx);
   if (table.kinds[operand] === SyntaxKind.Identifier)
-    return resolveIdentifierTableOperand(table, operand, ctx);
+    return resolveIdentifierTableOperand(table, operand, scratch, ctx);
   return resolveOtherTableOperand(table, operand, scratch, ctx);
 }
 
