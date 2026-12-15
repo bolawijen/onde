@@ -7,7 +7,7 @@ import { readIntern, writeIntern } from "../name";
 import { readNameId, readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump } from "./control-flow";
-import type { CmpOp } from "./ops";
+import { CmpOp } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
 
 const R10 = 10;
