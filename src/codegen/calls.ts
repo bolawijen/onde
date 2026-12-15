@@ -253,6 +253,23 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
   }
 }
 
+function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
+  const namespaceId = readIntern(astText(table, receiver), ctx);
+  const memberId = readIntern(astText(table, property), ctx);
+  return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
+}
+
+function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
+  const callee = table.firstChildren[index];
+  if (callee === -1) return -1;
+  if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndex(astText(table, callee), ctx);
+  if (table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return -1;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return -1;
+  return resolveNamespaceFunction(table, receiver, property, ctx);
+}
+
 // Lower calls to functions declared in the current native AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.
@@ -263,29 +280,15 @@ export function nativeUserCall(
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, index: number) => boolean,
 ): boolean {
-  const callee = table.firstChildren[index];
-  if (callee === -1) return false;
-  let fi = -1;
-  if (table.kinds[callee] === SyntaxKind.Identifier) {
-    fi = funcIndex(astText(table, callee), ctx);
-  } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[callee];
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
-    const namespaceId = readIntern(astText(table, receiver), ctx);
-    const memberId = readIntern(astText(table, property), ctx);
-    fi = namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
-  } else return false;
+  const fi = resolveUserFunction(table, index, ctx);
   if (fi === -1) return false;
-
-  let count = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
-  if (count > ARG_REG_COUNT) {
+  const firstArg = table.nextSiblings[table.firstChildren[index]];
+  if (siblingCount(table, firstArg) > ARG_REG_COUNT) {
     ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
   let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
+  for (let arg = firstArg; arg !== -1; arg = table.nextSiblings[arg]) {
     if (!expr(argRegister(argIndex), table, arg)) {
       ctx.warnings.push(`native function argument at byte ${table.starts[arg]} cannot be lowered`);
       return false;
