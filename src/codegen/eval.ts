@@ -3,7 +3,7 @@ import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { namespaceConstant, namespaceFunction } from "./context";
 import type { CompilerContext } from "./context";
-import { readIntern, readNameLocation, readNumericConstant, writeIntern, writeNameLocation } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { writeU32 } from "./args";
 import {
   cmpJccFalse, addImm, addReg, cmp, divMod, imulImm,
