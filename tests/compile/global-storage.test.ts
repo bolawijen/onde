@@ -43,7 +43,7 @@ test("functions read and update module globals through data slots", () => {
     let shared = 1;
     function update() {
       shared = 2;
-      shared += 3;
+      let copy = shared;
     }
   `);
 
