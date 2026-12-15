@@ -902,14 +902,20 @@ function assignTableBufferElementValue(
   return true;
 }
 
-function assignTableBufferElement(table: AstTable, obj: number, arg: number, right: number, ctx: CompilerContext): boolean {
-  if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
-  const name = astText(table, obj);
-  const buf = getBuffer(name, ctx);
-  if (buf === -1) return false;
+function assignTableBufferSlot(table: AstTable, arg: number, right: number, buf: number, ctx: CompilerContext): boolean {
   const size = bufferSize(buf, ctx);
   const reg = readNameId(buf, ctx);
   return reg !== undefined && assignTableBufferElementValue(table, arg, right, reg, size, ctx);
+}
+
+function assignTableBufferElement(table: AstTable, obj: number, arg: number, right: number, ctx: CompilerContext): boolean {
+  if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
+  return assignTableBufferNamed(table, astText(table, obj), arg, right, ctx);
+}
+
+function assignTableBufferNamed(table: AstTable, name: string, arg: number, right: number, ctx: CompilerContext): boolean {
+  const buf = getBuffer(name, ctx);
+  return buf !== -1 && assignTableBufferSlot(table, arg, right, buf, ctx);
 }
 
 function assignTableElement(table: AstTable, left: number, right: number, ctx: CompilerContext): boolean {
