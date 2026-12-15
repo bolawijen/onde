@@ -18,7 +18,7 @@ const R_R10 = 10;
 const R_R11 = 11;
 const CONDITION_R_RAX = 0;
 
-function nativeNodeEnv(table: AstTable, index: number): boolean {
+function processNodeEnv(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[index];
   const property = table.nextSiblings[receiver];
@@ -32,7 +32,7 @@ function nativeNodeEnv(table: AstTable, index: number): boolean {
     readUtf8(table.source, table.starts[member], nodeLength(table, member)) === "env";
 }
 
-// Compare process.env.NODE_ENV with a literal at native process entry. Linux
+// Compare process.env.NODE_ENV with a literal at source process entry. Linux
 // places envp after argv and its null terminator on the initial stack.
 function nodeEnvExpectedValue(table: AstTable, literal: number, ctx: CompilerContext): string | undefined {
   if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return undefined;
@@ -242,9 +242,9 @@ function resolveTableBinaryCondition(table: AstTable, index: number, ctx: Compil
   const comparison = operator === "==" || operator === "===" ? CMP_EQ :
     operator === "!=" || operator === "!==" ? CMP_NE : undefined;
   if (comparison !== undefined &&
-      (nativeNodeEnv(table, table.firstChildren[index]) &&
+      (processNodeEnv(table, table.firstChildren[index]) &&
         compareNodeEnv(table, table.nextSiblings[table.firstChildren[index]], ctx) ||
-       nativeNodeEnv(table, table.nextSiblings[table.firstChildren[index]]) &&
+       processNodeEnv(table, table.nextSiblings[table.firstChildren[index]]) &&
         compareNodeEnv(table, table.firstChildren[index], ctx)))
     return { left: { reg: CONDITION_R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
   return resolveTableComparison(table, index, ctx);

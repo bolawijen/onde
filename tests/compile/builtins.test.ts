@@ -14,12 +14,12 @@ function resultImmediate(source: string): number {
   return ctx.instructs.buffer[2];
 }
 
-test("native Number.isSafeInteger folds integer constants", () => {
+test("source Number.isSafeInteger folds integer constants", () => {
   expect(resultImmediate("let result = Number.isSafeInteger(42);")).toBe(1);
   expect(resultImmediate("let result = Number.isSafeInteger(9007199254740991);")).toBe(1);
 });
 
-test("native Number.isSafeInteger returns false for non-integers and non-number values", () => {
+test("source Number.isSafeInteger returns false for non-integers and non-number values", () => {
   for (const source of [
     "let result = Number.isSafeInteger();",
     'let result = Number.isSafeInteger("42");',
@@ -28,13 +28,13 @@ test("native Number.isSafeInteger returns false for non-integers and non-number 
   ]) expect(resultImmediate(source)).toBe(0);
 });
 
-test("native Number.isSafeInteger checks both safe-integer boundaries", () => {
+test("source Number.isSafeInteger checks both safe-integer boundaries", () => {
   expect(resultImmediate("let result = Number.isSafeInteger(9007199254740992);")).toBe(0);
   expect(resultImmediate("let result = Number.isSafeInteger(-9007199254740991);")).toBe(1);
   expect(resultImmediate("let result = Number.isSafeInteger(9007199254740991 + 1);")).toBe(0);
 });
 
-test("native Number.isSafeInteger checks integer variables and arithmetic", () => {
+test("source Number.isSafeInteger checks integer variables and arithmetic", () => {
   for (const source of [
     "let value = 42; let result = Number.isSafeInteger(value);",
     "let value = 9007199254740991; let result = Number.isSafeInteger(value + 1);",
@@ -49,7 +49,7 @@ test("native Number.isSafeInteger checks integer variables and arithmetic", () =
   }
 });
 
-test("native Number.isSafeInteger rejects values with known non-number types", () => {
+test("source Number.isSafeInteger rejects values with known non-number types", () => {
   for (const source of [
     "let value = true; let result = Number.isSafeInteger(value);",
     "let value = 1.5; let result = Number.isSafeInteger(value);",

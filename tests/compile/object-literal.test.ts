@@ -3,7 +3,7 @@ import { compile } from "../harness";
 import { readIntern } from "../../src/name";
 import { objectLayoutForName, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 
-test("native object literals allocate runtime storage and bind their layout", () => {
+test("source object literals allocate runtime storage and bind their layout", () => {
   const ctx = compile("let point = { x: 7 }; if (point.x == 7) { let value = 3; }");
   const nameId = readIntern("point", ctx);
   const layout = objectLayoutForName("point", ctx);
@@ -18,7 +18,7 @@ test("native object literals allocate runtime storage and bind their layout", ()
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native object literals materialize nested object layouts", () => {
+test("source object literals materialize nested object layouts", () => {
   const ctx = compile("let point = { position: { x: 7 } }; if (point.position.x == 7) { let value = 3; }");
   const layout = objectLayoutForName("point", ctx);
   const parentSlot = objectPropertySlot(layout, "position", ctx);
@@ -33,7 +33,7 @@ test("native object literals materialize nested object layouts", () => {
 });
 
 
-test("native functions return object literals and propagate their layout to variables", () => {
+test("source functions return object literals and propagate their layout to variables", () => {
   const ctx = compile("function createContext() { return { value: 42 }; } let context = createContext(); if (context.value == 42) { let result = 1; }");
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);
@@ -45,7 +45,7 @@ test("native functions return object literals and propagate their layout to vari
 });
 
 
-test("native property access lowers directly from an object-returning call", () => {
+test("source property access lowers directly from an object-returning call", () => {
   const ctx = compile("function createContext() { return { value: 42 }; } if (createContext().value == 42) { let result = 1; }");
 
   expect(ctx.warnings).toEqual([]);
@@ -54,7 +54,7 @@ test("native property access lowers directly from an object-returning call", () 
 });
 
 
-test("native functions preserve nested object layouts on returned literals", () => {
+test("source functions preserve nested object layouts on returned literals", () => {
   const ctx = compile("function createContext() { return { position: { x: 7 } }; } if (createContext().position.x == 7) { let result = 1; }");
   const layout = ctx.funcReturnLayouts[0];
   const parentSlot = objectPropertySlot(layout, "position", ctx);
@@ -68,7 +68,7 @@ test("native functions preserve nested object layouts on returned literals", () 
 });
 
 
-test("native functions return object variables with their precomputed layout", () => {
+test("source functions return object variables with their precomputed layout", () => {
   const ctx = compile("function createContext() { let value = { x: 7 }; return value; } let context = createContext(); if (context.x == 7) { let result = 1; }");
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
@@ -79,7 +79,7 @@ test("native functions return object variables with their precomputed layout", (
   expect(ctx.objectPropValues[slot]).toBe(7);
 });
 
-test("native functions propagate object layouts from returned parameters", () => {
+test("source functions propagate object layouts from returned parameters", () => {
   const ctx = compile("function identity(value) { return value; } let point = { x: 7 }; let copy = identity(point); if (copy.x == 7) { let result = 1; }");
   const layout = objectLayoutForName("copy", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
@@ -91,7 +91,7 @@ test("native functions propagate object layouts from returned parameters", () =>
   expect(ctx.objectPropValues[slot]).toBe(7);
 });
 
-test("native direct property access propagates object layout through returned parameters", () => {
+test("source direct property access propagates object layout through returned parameters", () => {
   const ctx = compile("function identity(value) { return value; } let point = { x: 7 }; if (identity(point).x == 7) { let result = 1; }");
 
   expect(ctx.warnings).toEqual([]);
@@ -100,7 +100,7 @@ test("native direct property access propagates object layout through returned pa
 });
 
 
-test("native functions preserve parameter object layouts through local aliases", () => {
+test("source functions preserve parameter object layouts through local aliases", () => {
   const ctx = compile("function identity(value) { let result = value; return result; } let point = { x: 7 }; let copy = identity(point); if (copy.x == 7) { let result = 1; }");
   const layout = objectLayoutForName("copy", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
@@ -112,7 +112,7 @@ test("native functions preserve parameter object layouts through local aliases",
 });
 
 
-test("native functions return conditional object literals with one shared layout", () => {
+test("source functions return conditional object literals with one shared layout", () => {
   const ctx = compile("function createContext(flag) { return flag ? { value: 42 } : { value: 7 }; } let context = createContext(true); if (context.value == 42) { let result = 1; }");
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);
@@ -124,7 +124,7 @@ test("native functions return conditional object literals with one shared layout
 });
 
 
-test("native functions share nested layouts across conditional object returns", () => {
+test("source functions share nested layouts across conditional object returns", () => {
   const ctx = compile("function createContext(flag) { return flag ? { position: { x: 7 } } : { position: { x: 9 } }; } let context = createContext(true); if (context.position.x == 7) { let result = 1; }");
   const layout = objectLayoutForName("context", ctx);
   const parentSlot = objectPropertySlot(layout, "position", ctx);
@@ -138,14 +138,14 @@ test("native functions share nested layouts across conditional object returns", 
   expect(ctx.objectPropValueTypes[childSlot]).toBe(PROP_NUMBER);
 });
 
-test("native conditional object return rejects incompatible nested layouts", () => {
+test("source conditional object return rejects incompatible nested layouts", () => {
   const ctx = compile("function createContext(flag) { return flag ? { position: { x: 7 } } : { position: { y: 9 } }; }");
 
   expect(ctx.funcReturnLayouts[0]).toBe(-1);
 });
 
 
-test("native conditional object return shares layout with a local object branch", () => {
+test("source conditional object return shares layout with a local object branch", () => {
   const ctx = compile("function createContext(flag) { let fallback = { value: 9 }; return flag ? { value: 42 } : fallback; } let context = createContext(true); if (context.value == 42) { let result = 1; }");
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);
@@ -155,7 +155,7 @@ test("native conditional object return shares layout with a local object branch"
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
 
-test("native direct property access lowers through a conditional parameter return", () => {
+test("source direct property access lowers through a conditional parameter return", () => {
   const ctx = compile("function choose(flag, value) { return flag ? value : value; } let point = { x: 7 }; if (choose(false, point).x == 7) { let done = 1; }");
 
   expect(ctx.warnings).toEqual([]);
@@ -163,7 +163,7 @@ test("native direct property access lowers through a conditional parameter retur
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native conditional returns preserve a parameter object layout through aliases", () => {
+test("source conditional returns preserve a parameter object layout through aliases", () => {
   const ctx = compile("function choose(flag, value) { let alias = value; return flag ? value : alias; } let point = { x: 7 }; let result = choose(true, point); if (result.x == 7) { let done = 1; }");
   const layout = objectLayoutForName("result", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
@@ -175,7 +175,7 @@ test("native conditional returns preserve a parameter object layout through alia
   expect(ctx.objectPropValues[slot]).toBe(7);
 });
 
-test("native conditional object return preserves layout when both branches are local aliases", () => {
+test("source conditional object return preserves layout when both branches are local aliases", () => {
   const ctx = compile("function createContext(flag) { let first = { value: 1 }; let second = first; return flag ? first : second; } let context = createContext(true); if (context.value == 1) { let result = 1; }");
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);

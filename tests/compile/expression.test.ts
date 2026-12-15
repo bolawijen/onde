@@ -33,7 +33,7 @@
 // test("constant folding: string variables resolved at compile-time", async () => {
 //   const src = `
 //     const prefix = "onde_";
-//     const suffix = "native";
+//     const suffix = "source";
 //     console.log(prefix + suffix);
 //   `;
 //   const bin = await compile(src);

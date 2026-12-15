@@ -52,7 +52,7 @@ function isAssignmentOperator(kind: number): boolean {
     kind === SyntaxKind.QuestionQuestionEqualsToken;
 }
 
-// First native grammar slice: `const|let|var name = literalOrName;`.
+// First source grammar slice: `const|let|var name = literalOrName;`.
 // AST storage is SoA; source values remain spans into the original Bytes.
 export function parse(source: Bytes): AstTable {
   const lexical = lex(source);

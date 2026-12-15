@@ -21,7 +21,7 @@ test("conditional object returns reuse the nested Bytes layout", () => {
 });
 
 
-test("native postfix increment and decrement update object properties", () => {
+test("source postfix increment and decrement update object properties", () => {
   const ctx = compile(`
     let state = { angle: 0 };
     state.angle++;

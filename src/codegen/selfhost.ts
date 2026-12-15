@@ -1,4 +1,4 @@
-// Verify a complete native self-host bootstrap without overwriting the
+// Verify a complete source self-host bootstrap without overwriting the
 // checked-in bootstrap compiler. A successful compiler exit is not enough:
 // every generated stage must produce a runnable executable.
 declare const Bun: {
@@ -58,7 +58,7 @@ async function selfhost(): Promise<void> {
 
 try {
   await selfhost();
-  console.log("native self-host passed: bootstrap -> stage 2 -> stage 3");
+  console.log("source self-host passed: bootstrap -> stage 2 -> stage 3");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);

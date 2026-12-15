@@ -36,9 +36,9 @@ export function assertNoUnsupported(ctx: CompilerContext): void {
 
 // pretty-error.ts
 //
-// Turns "native IfStatement condition at byte 590 is not lowered" into:
+// Turns "source IfStatement condition at byte 590 is not lowered" into:
 //
-//   error: native IfStatement condition is not lowered
+//   error: source IfStatement condition is not lowered
 //     --> main.ts:2:6
 //      |
 //    1 | function f() {
@@ -303,7 +303,7 @@ export function formatNodeError(
 /** Error whose `.message` is already the pretty diagnostic. */
 /**
  * Drop-in replacement for:
- *   throw new Error(`native IfStatement condition at byte ${start} is not lowered`)
+ *   throw new Error(`source IfStatement condition at byte ${start} is not lowered`)
  *
  * Usage:
  *   throw notLowered(table, condNode, { what: "IfStatement condition", kindNames: KIND_NAMES, file });
@@ -313,7 +313,7 @@ export function notLowered(
   node: number,
   o: { what: string; backend?: string; file?: string; kindNames?: KindNames; notes?: string[]; color?: boolean },
 ): Error {
-  const backend = o.backend ?? "native";
+  const backend = o.backend ?? "source";
   const kind = kindName(o.kindNames, t.kinds[node]);
   const pretty = formatNodeError(t, node, {
     message: `${backend} ${o.what} is not lowered`,

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
-test("native for-in unrolls object and array keys", () => {
+test("for-in unrolls object and array keys in source compilation", () => {
   for (const source of [
     'let result = 0; for (const key in { first: 1, "second": 2, 3: 3 }) { result = 1; }',
     'let result = 0; for (const key in ["a", "b"]) { result = 1; }',
@@ -12,7 +12,7 @@ test("native for-in unrolls object and array keys", () => {
   }
 });
 
-test("native for-in accepts an empty collection and rejects dynamic keys", () => {
+test("for-in accepts an empty collection and rejects dynamic keys in source compilation", () => {
   const empty = compile("for (const key in {}) { console.log(key); }");
   expect(empty.warnings).toEqual([]);
   expect(empty.instructs.length).toBe(0);

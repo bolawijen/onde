@@ -12,7 +12,7 @@ import { objectAccess } from "./object";
 import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, objectPropertySlot, PROP_OBJECT } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
-import { nativeUserCall } from "./calls";
+import { sourceUserCall } from "./calls";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
@@ -70,7 +70,7 @@ export function tablePropertyAccess(
         layout = objectReturnLayout(table, current, ctx);
         if (layout >= 0) {
           base = dest === 10 ? 11 : 10;
-          if (!nativeUserCall(base, table, current, ctx, (target, ast, argument) =>
+          if (!sourceUserCall(base, table, current, ctx, (target, ast, argument) =>
             evaluate(target, ast, ctx, argument))) return false;
         }
       }

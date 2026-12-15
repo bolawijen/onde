@@ -22,7 +22,7 @@ import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 
-function nativeImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[]; namespace?: string } {
+function sourceImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[]; namespace?: string } {
   let spec = "";
   let namespace: string | undefined;
   const bindings: { imported: string; local: string }[] = [];
@@ -44,7 +44,7 @@ function nativeImport(index: number, table: AstTable): { spec: string; bindings:
   return { spec, bindings, namespace };
 }
 
-function nativeThrowMessage(table: AstTable, index: number): string | undefined {
+function throwMessage(table: AstTable, index: number): string | undefined {
   let value = table.firstChildren[index];
   if (value === -1) return undefined;
   if (table.kinds[value] === SyntaxKind.NewExpression) {
@@ -116,14 +116,14 @@ function lowerNativeThrow(message: string, ctx: CompilerContext): void {
   exitProcess(ctx, 1);
 }
 
-function nativeForOfName(table: AstTable, nameNode: number): string {
+function forOfName(table: AstTable, nameNode: number): string {
   let name = "";
   for (let i = table.starts[nameNode]; i < table.starts[nameNode] + nodeLength(table, nameNode); i++)
     name += String.fromCharCode(table.source.getUint8(i));
   return name;
 }
 
-function nativeForOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContext): IterationValue[] | undefined {
+function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContext): IterationValue[] | undefined {
   const values: IterationValue[] = [];
   for (let element = table.firstChildren[iterable]; element !== -1; element = table.nextSiblings[element]) {
     if (table.kinds[element] === SyntaxKind.StringLiteral || table.kinds[element] === SyntaxKind.NoSubstitutionTemplateLiteral) {
@@ -144,21 +144,21 @@ function nativeForOfArrayValues(table: AstTable, iterable: number, ctx: Compiler
   return values;
 }
 
-function nativeForOfStringValues(table: AstTable, iterable: number): IterationValue[] {
+function forOfStringValues(table: AstTable, iterable: number): IterationValue[] {
   const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
   return [...value].map((str) => ({ str }));
 }
 
-function nativeForOfArrayResult(
+function forOfArrayResult(
   table: AstTable, nameNode: number, iterable: number, ctx: CompilerContext,
 ): { name: string; values: IterationValue[]; body: number } | undefined {
-  const values = nativeForOfArrayValues(table, iterable, ctx);
+  const values = forOfArrayValues(table, iterable, ctx);
   return values === undefined ? undefined : {
-    name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values,
+    name: forOfName(table, nameNode), body: table.nextSiblings[iterable], values,
   };
 }
 
-function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
+function forOfValues(table: AstTable, index: number, ctx: CompilerContext): { name: string; values: IterationValue[]; body: number } | undefined {
   const declaration = table.firstChildren[index];
   if (declaration === -1 || table.kinds[declaration] !== SyntaxKind.VariableStatement) return undefined;
   const nameNode = table.firstChildren[table.firstChildren[declaration]];
@@ -167,9 +167,9 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
       table.nextSiblings[iterable] === -1) return undefined;
 
   if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral)
-    return { name: nativeForOfName(table, nameNode), body: table.nextSiblings[iterable], values: nativeForOfStringValues(table, iterable) };
+    return { name: forOfName(table, nameNode), body: table.nextSiblings[iterable], values: forOfStringValues(table, iterable) };
   if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
-  return nativeForOfArrayResult(table, nameNode, iterable, ctx);
+  return forOfArrayResult(table, nameNode, iterable, ctx);
 }
 
 function forInTableKeys(table: AstTable, iterable: number): string[] | undefined {
@@ -352,9 +352,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         warnUnsupported(node, "throw statements are not supported by the TypeScript frontend", ctx);
         return;
       }
-      const message = nativeThrowMessage(table, index);
+      const message = throwMessage(table, index);
       if (message === undefined)
-        ctx.warnings.push(`native ThrowStatement at byte ${table.starts[index]} is not lowered`);
+        ctx.warnings.push(`source ThrowStatement at byte ${table.starts[index]} is not lowered`);
       else
         lowerNativeThrow(message, ctx);
       return;
@@ -364,24 +364,24 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const imp = node as ts.ImportDeclaration;
       const table = node as AstTable;
       const isNative = table.source !== undefined;
-      const native = isNative ? nativeImport(index, table) : undefined;
-      // Type-only imports are erased by the parser and never reach native codegen.
+      const source = isNative ? sourceImport(index, table) : undefined;
+      // Type-only imports are erased by the parser and never reach source codegen.
       if (imp.importClause?.isTypeOnly) return;
-      const spec = native?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
+      const spec = source?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
 
       // These imports are compile-time dependencies of the self-hosting
       // compiler. Their modules are already loaded by the Bun bootstrap, so
-      // the native compiler must not emit runtime import instructions for them.
+      // the source compiler must not emit runtime import instructions for them.
       if (isNative && ctx.deferPluginErrors &&
           (spec === "./parser/typescript" ||
-           (spec === "./plugins/index" && native.bindings.length === 0))) return;
+           (spec === "./plugins/index" && source.bindings.length === 0))) return;
 
       const specModule = isModule(spec, ctx);
       const localModule = isNative && ctx.localModuleImportTables.some(
         (source, i) => source === table && ctx.localModuleImportSpecs[i] === spec,
       );
       if (!specModule && !localModule) {
-        if (isNative) ctx.warnings.push(`native selfhost cannot lower import from \"${spec}\"`);
+        if (isNative) ctx.warnings.push(`source selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
         return;
       }
@@ -389,20 +389,20 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const bindings = (imp.importClause?.namedBindings as ts.NamedImports)?.elements;
       if (!bindings && imp.importClause && !imp.importClause.name)
         warnUnsupported(node, "only named plugin imports are supported", ctx);
-      if (native?.namespace && specModule) {
+      if (source?.namespace && specModule) {
         const module = ctx.modules.find((item) => item.specifier === spec);
         if (!module) {
-          ctx.warnings.push(`native namespace import from "${spec}" is not a registered plugin module`);
+          ctx.warnings.push(`source namespace import from "${spec}" is not a registered plugin module`);
           return;
         }
         for (const member of Object.keys(module.members)) {
-          const id = writeIntern(`${native.namespace}.${member}`, ctx);
+          const id = writeIntern(`${source.namespace}.${member}`, ctx);
           ctx.imports.push(id);
           ctx.builtins[id] = module.members[member];
         }
       }
-      if (native) {
-        for (const binding of native.bindings) {
+      if (source) {
+        for (const binding of source.bindings) {
           const importedId = readIntern(binding.imported, ctx);
           const localId = writeIntern(binding.local, ctx);
           ctx.imports.push(localId);
@@ -432,10 +432,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     case SyntaxKind.ForStatement: {
       const table = node as AstTable;
-      const native = !!table.source;
-      const fs = native ? undefined : node as ts.ForStatement;
+      const source = !!table.source;
+      const fs = source ? undefined : node as ts.ForStatement;
       let init = -1, conditionIndex = -1, increment = -1, body = -1;
-      if (native) {
+      if (source) {
         let child = table.firstChildren[index];
         if (child !== -1) {
           if (table.kinds[child] !== SyntaxKind.OmittedExpression) init = child;
@@ -449,7 +449,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
 
       // ─── init
-      if (native) {
+      if (source) {
         if (init !== -1) {
           if (table.kinds[init] === SyntaxKind.VariableStatement) visit(init, table, ctx);
           else step(table, ctx, table.firstChildren[init]);
@@ -464,11 +464,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       // ─── condition check
       const head = ctx.instructs.length;
       let exit = -1;
-      const condition = native ? conditionIndex !== -1 : !!fs!.condition;
+      const condition = source ? conditionIndex !== -1 : !!fs!.condition;
       if (condition) {
-        const cond = native ? resolveCondition(table, ctx, conditionIndex) : resolveCondition(fs!.condition!, ctx);
+        const cond = source ? resolveCondition(table, ctx, conditionIndex) : resolveCondition(fs!.condition!, ctx);
         if (!cond) {
-          if (native) ctx.warnings.push(`native for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          if (source) ctx.warnings.push(`source for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
           else warnUnsupported(fs!.condition!, "for-loop condition is not supported; loop omitted", ctx);
           return;
         }
@@ -478,12 +478,12 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
       // ─── body + increment
       beginLoop(ctx);
-      if (native) { if (body !== -1) visit(body, table, ctx); }
+      if (source) { if (body !== -1) visit(body, table, ctx); }
       else visitStatement(index, fs!.statement, ctx);
-      const hasIncrement = native ? increment !== -1 : !!fs!.incrementor;
+      const hasIncrement = source ? increment !== -1 : !!fs!.incrementor;
       const continueTarget = hasIncrement ? ctx.instructs.length : head;
       patchContinues(ctx.loopContinueStarts[ctx.loopContinueStarts.length - 1], continueTarget, ctx);
-      if (native) { if (increment !== -1) step(table, ctx, increment); }
+      if (source) { if (increment !== -1) step(table, ctx, increment); }
       else if (fs!.incrementor) step(fs!.incrementor, ctx);
 
       // ─── back-edge
@@ -498,9 +498,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     case SyntaxKind.ForOfStatement: {
       if ((node as AstTable).source) {
         const table = node as AstTable;
-        const loop = nativeForOfValues(table, index, ctx);
+        const loop = forOfValues(table, index, ctx);
         if (!loop) {
-          ctx.warnings.push(`native ForOfStatement at byte ${table.starts[index]} is not lowered`);
+          ctx.warnings.push(`source ForOfStatement at byte ${table.starts[index]} is not lowered`);
           return;
         }
         beginLoop(ctx);
@@ -548,7 +548,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         }
         const keys = iterable === -1 ? undefined : forInTableKeys(table, iterable);
         if (nameNode !== -1 && iterable !== -1 && body !== -1 && keys !== undefined) {
-          const name = nativeForOfName(table, nameNode);
+          const name = forOfName(table, nameNode);
           beginLoop(ctx);
           for (const key of keys) {
             bindIteration(name, { str: key }, ctx);
@@ -559,7 +559,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           endLoop(ctx.instructs.length, ctx);
           return;
         }
-        ctx.warnings.push(`native ForInStatement at byte ${table.starts[index]} is not lowered`);
+        ctx.warnings.push(`source ForInStatement at byte ${table.starts[index]} is not lowered`);
         return;
       }
       const fi = node as ts.ForInStatement;
@@ -599,7 +599,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const conditionIndex = table.firstChildren[index];
         const cond = resolveCondition(table, ctx, conditionIndex);
         if (!cond) {
-          // ctx.warnings.push(`native IfStatement condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          // ctx.warnings.push(`source IfStatement condition at byte ${table.starts[conditionIndex]} is not lowered`);
           ctx.warnings.push(notLowered(table, index, {
             what: `IfStatement condition at byte ${table.starts[conditionIndex]}`,
             kindNames: syntaxKindNames,
@@ -659,9 +659,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const expression = table.firstChildren[index];
         if (!visitExpressionStatement(expression, table, ctx)) {
           if (table.kinds[expression] === SyntaxKind.CallExpression)
-            ctx.warnings.push(`native call at byte ${table.starts[expression]} is not lowered`);
+            ctx.warnings.push(`source call at byte ${table.starts[expression]} is not lowered`);
           else
-            ctx.warnings.push(`native expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
+            ctx.warnings.push(`source expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
         }
         return;
       }
@@ -684,7 +684,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     default:
       if ((node as AstTable).source)
-        ctx.warnings.push(`native ${syntaxKindName((node as AstTable).kinds[index])} at byte ${(node as AstTable).starts[index]} is not lowered`);
+        ctx.warnings.push(`source ${syntaxKindName((node as AstTable).kinds[index])} at byte ${(node as AstTable).starts[index]} is not lowered`);
       else
         warnUnsupported(node, "statement or declaration is not implemented and was ignored", ctx);
       return;

@@ -7,7 +7,7 @@ function emittedText(source: string): { warnings: string[]; codeLength: number; 
   return { warnings: ctx.warnings, codeLength: ctx.instructs.length, data };
 }
 
-test("native throw lowers literal messages and standard error constructors", () => {
+test("source throw lowers literal messages and standard error constructors", () => {
   for (const [source, message] of [
     ['throw "failed";', "failed\n"],
     ['throw new Error("failed");', "failed\n"],
@@ -22,14 +22,14 @@ test("native throw lowers literal messages and standard error constructors", () 
   }
 });
 
-test("native throw preserves common escaped message characters", () => {
+test("source throw preserves common escaped message characters", () => {
   const result = emittedText('throw new Error("line\\nnext\\tend");');
 
   expect(result.warnings).toEqual([]);
   expect(result.data).toContain("line\nnext\tend\n");
 });
 
-test("native throw rejects dynamic and unsupported error forms", () => {
+test("source throw rejects dynamic and unsupported error forms", () => {
   for (const source of [
     "throw message;",
     "throw new Error(message);",
@@ -41,7 +41,7 @@ test("native throw rejects dynamic and unsupported error forms", () => {
   }
 });
 
-test("native throw handles an empty message at the output boundary", () => {
+test("source throw handles an empty message at the output boundary", () => {
   const result = emittedText('throw new Error("");');
 
   expect(result.warnings).toEqual([]);
@@ -49,14 +49,14 @@ test("native throw handles an empty message at the output boundary", () => {
   expect(result.codeLength).toBeGreaterThan(0);
 });
 
-test("native throw decodes hexadecimal, Unicode, and identity escapes", () => {
+test("source throw decodes hexadecimal, Unicode, and identity escapes", () => {
   const result = emittedText('throw new Error("\\x41\\u0042\\u{1F600}\\q");');
 
   expect(result.warnings).toEqual([]);
   expect(result.data).toContain("AB😀q\n");
 });
 
-test("native throw rejects malformed hexadecimal and Unicode escapes", () => {
+test("source throw rejects malformed hexadecimal and Unicode escapes", () => {
   for (const source of [
     'throw new Error("\\x4");',
     'throw new Error("\\u12ZZ");',

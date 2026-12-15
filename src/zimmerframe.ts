@@ -11,7 +11,7 @@ import {
   evalCall, resolveCondition,
 } from "./codegen/eval";
 import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./codegen/iteration";
-import { nativeCall } from "./codegen/calls";
+import { sourceCall } from "./codegen/calls";
 import { emitSwitch } from "./codegen/switch";
 import { notLowered, warnUnsupported } from "./diagnostic";
 import { nodeLength } from "./parser/ast";
@@ -19,7 +19,7 @@ import type { AstTable } from "./parser/ast";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 
-function nativeImport(index: number, table: AstTable): { spec: string; names: string[] } {
+function sourceImport(index: number, table: AstTable): { spec: string; names: string[] } {
   let spec = "";
   const names: string[] = [];
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
@@ -174,15 +174,15 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       const imp = node as ts.ImportDeclaration;
       const table = node as AstTable;
       const isNative = table.source !== undefined;
-      const native = isNative ? nativeImport(index, table) : undefined;
+      const source = isNative ? sourceImport(index, table) : undefined;
       // Type-only imports disappear before runtime and must not require a
       // plugin module or become dependencies of the emitted program.
       if (imp.importClause?.isTypeOnly) return;
-      const spec = native?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
+      const spec = source?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
 
       const specModule = isModule(spec, ctx)
       if (!specModule) {
-        if (isNative) ctx.warnings.push(`native selfhost cannot lower import from \"${spec}\"`);
+        if (isNative) ctx.warnings.push(`source selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
         return;
       }
@@ -190,8 +190,8 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       const bindings = (imp.importClause?.namedBindings as ts.NamedImports)?.elements;
       if (!bindings && imp.importClause && !imp.importClause.name)
         warnUnsupported(node, "only named plugin imports are supported", ctx);
-      if (native) {
-        for (const name of native.names) ctx.imports.push(readIntern(name, ctx));
+      if (source) {
+        for (const name of source.names) ctx.imports.push(readIntern(name, ctx));
       } else if (bindings) {
         for (const elem of bindings) {
           const namedImport = elem.name.text
@@ -211,10 +211,10 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
 
     case SyntaxKind.ForStatement: {
       const table = node as AstTable;
-      const native = !!table.source;
-      const fs = native ? undefined : node as ts.ForStatement;
+      const source = !!table.source;
+      const fs = source ? undefined : node as ts.ForStatement;
       let init = -1, conditionIndex = -1, increment = -1, body = -1;
-      if (native) {
+      if (source) {
         let child = table.firstChildren[index];
         if (child !== -1 && (table.kinds[child] === SyntaxKind.VariableStatement || table.kinds[child] === SyntaxKind.ExpressionStatement)) {
           init = child;
@@ -226,7 +226,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       }
 
       // ─── init
-      if (native) {
+      if (source) {
         if (init !== -1) {
           if (table.kinds[init] === SyntaxKind.VariableStatement) walk(init, table, ctx);
           else step(table, ctx, table.firstChildren[init]);
@@ -241,11 +241,11 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       // ─── condition check
       const head = ctx.instructs.length;
       let exit = -1;
-      const condition = native ? conditionIndex !== -1 : !!fs!.condition;
+      const condition = source ? conditionIndex !== -1 : !!fs!.condition;
       if (condition) {
-        const cond = native ? resolveCondition(table, ctx, conditionIndex) : resolveCondition(fs!.condition!, ctx);
+        const cond = source ? resolveCondition(table, ctx, conditionIndex) : resolveCondition(fs!.condition!, ctx);
         if (!cond) {
-          if (native) ctx.warnings.push(`native for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          if (source) ctx.warnings.push(`source for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
           else warnUnsupported(fs!.condition!, "for-loop condition is not supported; loop omitted", ctx);
           return;
         }
@@ -255,12 +255,12 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
 
       // ─── body + increment
       beginLoop(ctx);
-      if (native) { if (body !== -1) walk(body, table, ctx); }
+      if (source) { if (body !== -1) walk(body, table, ctx); }
       else walkStatement(index, fs!.statement, ctx);
-      const hasIncrement = native ? increment !== -1 : !!fs!.incrementor;
+      const hasIncrement = source ? increment !== -1 : !!fs!.incrementor;
       const continueTarget = hasIncrement ? ctx.instructs.length : head;
       patchContinues(ctx.loopContinueStarts[ctx.loopContinueStarts.length - 1], continueTarget, ctx);
-      if (native) { if (increment !== -1) step(table, ctx, increment); }
+      if (source) { if (increment !== -1) step(table, ctx, increment); }
       else if (fs!.incrementor) step(fs!.incrementor, ctx);
 
       // ─── back-edge
@@ -330,7 +330,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
         const conditionIndex = table.firstChildren[index];
         const cond = resolveCondition(table, ctx, conditionIndex);
         if (!cond) {
-          // ctx.warnings.push(`native IfStatement condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          // ctx.warnings.push(`source IfStatement condition at byte ${table.starts[conditionIndex]} is not lowered`);
           ctx.warnings.push(notLowered(table, index, {
             what: `IfStatement condition at byte ${table.starts[conditionIndex]}`,
             kindNames: syntaxKindNames,
@@ -377,13 +377,13 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       if (table.source) {
         const expression = table.firstChildren[index];
         if (table.kinds[expression] === SyntaxKind.CallExpression) {
-          if (!nativeCall(R_RAX, table, expression, ctx, true))
-            ctx.warnings.push(`native call at byte ${table.starts[expression]} is not lowered`);
+          if (!sourceCall(R_RAX, table, expression, ctx, true))
+            ctx.warnings.push(`source call at byte ${table.starts[expression]} is not lowered`);
         }
         else if (table.kinds[expression] === SyntaxKind.BinaryExpression && !assignment(table, ctx, expression))
-          ctx.warnings.push(`native assignment at byte ${table.starts[expression]} is not lowered`);
+          ctx.warnings.push(`source assignment at byte ${table.starts[expression]} is not lowered`);
         else if (table.kinds[expression] !== SyntaxKind.BinaryExpression)
-          ctx.warnings.push(`native ExpressionStatement at byte ${table.starts[index]} is not lowered`);
+          ctx.warnings.push(`source ExpressionStatement at byte ${table.starts[index]} is not lowered`);
         return;
       }
       const es = node as ts.ExpressionStatement;
@@ -405,7 +405,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
 
     default:
       if ((node as AstTable).source)
-        ctx.warnings.push(`native ${syntaxKindName(indexedNode.kinds[index])} at byte ${(node as AstTable).starts[index]} is not lowered`);
+        ctx.warnings.push(`source ${syntaxKindName(indexedNode.kinds[index])} at byte ${(node as AstTable).starts[index]} is not lowered`);
       else
         warnUnsupported(node, "statement or declaration is not implemented and was ignored", ctx);
       return;

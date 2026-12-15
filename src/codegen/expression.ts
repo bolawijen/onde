@@ -2,7 +2,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
 import { registerObjectLiteral } from "./object-literal";
 import { expr, assignment } from "./eval";
-import { nativeCall, nativeUserCall } from "./calls";
+import { sourceCall, sourceUserCall } from "./calls";
 import type { AstTable } from "../parser/ast";
 import type * as ts from "typescript";
 
@@ -16,8 +16,8 @@ export function visitExpressionStatement(index: number, expression: ts.Expressio
     while (table.kinds[literal] === SyntaxKind.ParenthesizedExpression)
       literal = table.firstChildren[literal];
     if (table.kinds[literal] === SyntaxKind.CallExpression)
-      return nativeUserCall(dest, table, literal, ctx, (target, source, argument) => expr(target, source, ctx, argument)) ||
-        nativeCall(dest, table, literal, ctx, true);
+      return sourceUserCall(dest, table, literal, ctx, (target, source, argument) => expr(target, source, ctx, argument)) ||
+        sourceCall(dest, table, literal, ctx, true);
     if (table.kinds[literal] === SyntaxKind.ObjectLiteralExpression)
       return registerObjectLiteral(table, literal, ctx) !== undefined;
     if (table.kinds[index] === SyntaxKind.BinaryExpression) {

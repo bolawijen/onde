@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
-test("native compiler generates code for switch cases and default", () => {
+test("source compiler generates code for switch cases and default", () => {
   const ctx = compile(`
     let value = 2;
     switch (value) {
@@ -15,7 +15,7 @@ test("native compiler generates code for switch cases and default", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native compiler preserves fallthrough and empty clauses", () => {
+test("source compiler preserves fallthrough and empty clauses", () => {
   const ctx = compile(`
     let value = 1;
     switch (value) {
@@ -29,7 +29,7 @@ test("native compiler preserves fallthrough and empty clauses", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native switch reports a condition it cannot evaluate", () => {
+test("source switch reports a condition it cannot evaluate", () => {
   const ctx = compile("switch (state.ready) { case 1: break; }");
 
   expect(ctx.warnings.some((warning) => warning.includes("cannot be lowered"))).toBe(true);

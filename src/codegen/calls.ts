@@ -216,7 +216,7 @@ function buildNativeCallArguments(table: AstTable, callee: number, ctx: Compiler
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
     if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
-      throw new Error(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
+      throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
     }
     argIndex++;
   }
@@ -260,10 +260,10 @@ function invokeNativeMember(
   resolved: any,
 ): void {
   try {
-    ctx.nativeCallResult = resolved.member!(buildNativeCallArguments(table, callee, ctx), ctx);
+    ctx.sourceCallResult = resolved.member!(buildNativeCallArguments(table, callee, ctx), ctx);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    ctx.warnings.push(`native API ${resolved.name}() could not be lowered: ${reason}`);
+    ctx.warnings.push(`source API ${resolved.name}() could not be lowered: ${reason}`);
     if (ctx.deferPluginErrors) ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
     else throw error;
   }
@@ -278,14 +278,14 @@ function pluginCall(
     ctx.warnings.push(`plugin function "${resolved.name}" has no registered emitter`);
     return false;
   }
-  ctx.nativeCallResult = undefined;
+  ctx.sourceCallResult = undefined;
   invokeNativeMember(table, callee, ctx, resolved);
-  if (typeof ctx.nativeCallResult === "number" && ctx.nativeCallResult !== dest)
-    movReg(dest, ctx.nativeCallResult, ctx);
-  return typeof ctx.nativeCallResult === "number" || statement;
+  if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
+    movReg(dest, ctx.sourceCallResult, ctx);
+  return typeof ctx.sourceCallResult === "number" || statement;
 }
 
-// Lower a native AST call through the same registered plugin emitters as the
+// Lower a source AST call through the same registered plugin emitters as the
 // TypeScript frontend. The call's callee and arguments stay as row indexes.
 function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
   const callee = table.firstChildren[callIndex];
@@ -476,7 +476,7 @@ function numberPredicate(
   return true;
 }
 
-export function nativeCall(
+export function sourceCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
 ): boolean {
   return stringStartsWith(dest, table, index, ctx) ||
@@ -501,7 +501,7 @@ function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContex
   return resolveNamespaceFunction(table, receiver, property, ctx);
 }
 
-// Lower calls to functions declared in the current native AST. Arguments are
+// Lower calls to functions declared in the current source AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.
 function userCallArguments(
@@ -517,7 +517,7 @@ function userCallArguments(
   );
 }
 
-export function nativeUserCall(
+export function sourceUserCall(
   dest: number,
   table: AstTable,
   index: number,
@@ -526,11 +526,11 @@ export function nativeUserCall(
 ): boolean {
   if (resolveUserFunction(table, index, ctx) === -1) return false;
   if (siblingCount(table, table.nextSiblings[table.firstChildren[index]]) > ARG_REG_COUNT) {
-    ctx.warnings.push(`native function call at byte ${table.starts[index]} has too many arguments`);
+    ctx.warnings.push(`source function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
   if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
-    ctx.warnings.push(`native function argument at byte ${table.starts[index]} cannot be lowered`);
+    ctx.warnings.push(`source function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
   }
   recordCall(call(ctx), resolveUserFunction(table, index, ctx), ctx);
@@ -713,8 +713,8 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
 }
 
 // Bun.argv includes the Bun executable and script path before user arguments.
-// A native onde process has only its own executable at argv[0], so Bun.argv[n]
-// for n >= 2 maps to the native process stack's argv[n - 1].
+// A source onde process has only its own executable at argv[0], so Bun.argv[n]
+// for n >= 2 maps to the source process stack's argv[n - 1].
 export function bunArgIndex(expr: ts.Expression): number | undefined {
   if (expr.kind !== SyntaxKind.ElementAccessExpression) return undefined;
   const access = expr;

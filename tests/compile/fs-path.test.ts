@@ -12,7 +12,7 @@ function compileNative(source: string) {
   return generate(parse(toBytes(source)), ctx);
 }
 
-test("native openSync accepts an output path selected from argv", () => {
+test("source openSync accepts an output path selected from argv", () => {
   const ctx = compileNative(`
     import { openSync } from "fs";
     const inline = Bun.argv[2] === "-e";
@@ -25,7 +25,7 @@ test("native openSync accepts an output path selected from argv", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native openSync tracks argv paths through parenthesized conditional branches", () => {
+test("source openSync tracks argv paths through parenthesized conditional branches", () => {
   const ctx = compileNative(`
     import { openSync } from "fs";
     const inline = Bun.argv[2] === "-e";
@@ -38,7 +38,7 @@ test("native openSync tracks argv paths through parenthesized conditional branch
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native openSync rejects a numeric variable as a path", () => {
+test("source openSync rejects a numeric variable as a path", () => {
   expect(() => compileNative(`
     import { openSync } from "fs";
     const out = 42;
@@ -46,7 +46,7 @@ test("native openSync rejects a numeric variable as a path", () => {
   `)).toThrow("openSync path must be a compile-time string or argv string variable");
 });
 
-test("native openSync accepts the empty string as a compile-time path edge case", () => {
+test("source openSync accepts the empty string as a compile-time path edge case", () => {
   const ctx = compileNative(`import { openSync } from "fs"; openSync("", "w");`);
 
   expect(ctx.warnings).toEqual([]);

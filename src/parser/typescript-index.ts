@@ -6,7 +6,7 @@ import { appendNode, createAstTable, finalizeAstTable } from "./ast";
 import { parseTypeScriptSource } from "./typescript";
 
 // Convert upstream TypeScript nodes into the same byte-backed SoA columns used
-// by the native parser. The returned table retains no TypeScript node objects.
+// by the source parser. The returned table retains no TypeScript node objects.
 export function indexTypeScriptSource(fileName: string, text: string): AstTable {
   const sourceFile = parseTypeScriptSource(fileName, text);
   const source = new Bytes(text.length);

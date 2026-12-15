@@ -291,7 +291,7 @@ function importInfo(source: AstTable, node: number): { spec: string; namespace: 
   return { spec, namespace, bindings };
 }
 
-// Link named imports between native source tables when every dependency has
+// Link named imports between source source tables when every dependency has
 // function-only module scope. Runtime module state and re-exports need a real
 // module storage model and are rejected here instead of being flattened.
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
@@ -322,7 +322,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
   if (info.namespace) {
     if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) &&
         !ctx.modules.some((module) => module.specifier === info.spec)) {
-      ctx.warnings.push(`native selfhost cannot resolve linked namespace module "${info.spec}"`);
+      ctx.warnings.push(`source selfhost cannot resolve linked namespace module "${info.spec}"`);
       return false;
     }
     const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
@@ -331,7 +331,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
   if (info.bindings.length === 0) return true;
   if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports)) {
     if (ctx.modules.some((module) => module.specifier === info.spec)) return true;
-    ctx.warnings.push(`native selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
+    ctx.warnings.push(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
     return false;
   }
   return checkImportBindings(
@@ -638,7 +638,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     const name = readInternText(id, ctx);
     if (name === "Bytes") continue;
     if (!ctx.funcNames.includes(id) && readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined) {
-      ctx.warnings.push(`native linked import "${name}" is not a linked function or constant`);
+      ctx.warnings.push(`source linked import "${name}" is not a linked function or constant`);
     }
   }
   functionBlobs(0, entry, (index, source, state) => visit(index, source, state), ctx);
