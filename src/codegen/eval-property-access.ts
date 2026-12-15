@@ -147,3 +147,38 @@ export function expressionPropertyAccess(
   }
   return false;
 }
+
+
+/** Resolve an identifier-rooted table property chain to its runtime slot. */
+export function tableObjectAccess(
+  table: AstTable, index: number, ctx: CompilerContext,
+): { base: number; offset: number; slot: number } | undefined {
+  const properties: string[] = [];
+  let root = index;
+  while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[root];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (receiver === -1 || property === -1) return undefined;
+    properties.unshift(astText(table, property));
+    root = receiver;
+  }
+  if (table.kinds[root] !== SyntaxKind.Identifier || properties.length === 0) return undefined;
+  const rootId = readIntern(astText(table, root), ctx);
+  let layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+  let base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
+  if (layout < 0 || base === undefined) return undefined;
+  for (let i = 0; i < properties.length; i++) {
+    const slot = objectPropertySlot(layout, properties[i], ctx);
+    if (slot < 0) return undefined;
+    const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+    if (i === properties.length - 1) return { base, offset, slot };
+    const childLayout = ctx.objectPropObjectIds[slot];
+    if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || childLayout === undefined || childLayout < 0)
+      return undefined;
+    const nextBase = base === 10 ? 11 : 10;
+    loadElem(nextBase, base, offset, 8, false, ctx);
+    base = nextBase;
+    layout = childLayout;
+  }
+  return undefined;
+}
