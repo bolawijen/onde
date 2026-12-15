@@ -75,7 +75,8 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
       return canLowerElementIndex((expression as ts.ParenthesizedExpression).expression, ctx);
     case SyntaxKind.PrefixUnaryExpression: {
       const unary = expression as ts.PrefixUnaryExpression;
-      return (unary.operator === SyntaxKind.PlusToken || unary.operator === SyntaxKind.MinusToken) &&
+      return (unary.operator === SyntaxKind.PlusToken || unary.operator === SyntaxKind.MinusToken ||
+        unary.operator === SyntaxKind.TildeToken) &&
         canLowerElementIndex(unary.operand, ctx);
     }
     case SyntaxKind.BinaryExpression: {
@@ -115,6 +116,11 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
       const unary = expression as ts.PrefixUnaryExpression;
       lowerElementIndex(dest, unary.operand, ctx);
       if (unary.operator === SyntaxKind.MinusToken) neg(dest, ctx);
+      else if (unary.operator === SyntaxKind.TildeToken) {
+        const scratch = indexScratch(dest);
+        movImm(scratch, -1, ctx);
+        bitwiseReg("xor", dest, scratch, ctx);
+      }
       return;
     }
     case SyntaxKind.BinaryExpression: {
