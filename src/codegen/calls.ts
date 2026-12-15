@@ -138,6 +138,10 @@ function writeNativeIdentifierArg(list: number, argIndex: number, text: string, 
   return writeNativeIdentifierRegister(list, argIndex, text, id, ctx);
 }
 
+function siblingCount(table: AstTable, node: number): number {
+  return node === -1 ? 0 : 1 + siblingCount(table, table.nextSiblings[node]);
+}
+
 function nativeArgvIndex(table: AstTable, index: number): number | undefined {
   const base = table.firstChildren[index];
   if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
@@ -222,9 +226,7 @@ export function nativeCall(dest: number, table: AstTable, index: number, ctx: Co
     return false;
   }
 
-  let count = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) count++;
-  const args = writeArgList(count, ctx);
+  const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
     if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
