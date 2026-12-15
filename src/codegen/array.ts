@@ -15,6 +15,15 @@ const R10 = 10;
 const R11 = 11;
 type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 
+function arrayBaseRegister(name: string, base: number, ctx: CompilerContext): number {
+  const location = readNameLocation(readIntern(name, ctx), ctx);
+  if (location?.kind === "global" && location.register === undefined) {
+    loadNameLocation(8, location, undefined, ctx);
+    return 8;
+  }
+  return base;
+}
+
 export function initializeArray(name: string, elements: readonly ts.Expression[], ctx: CompilerContext, expr: expr): boolean {
   if (elements.some((element) => element.kind === SyntaxKind.OmittedExpression)) return false;
   const base = allocArray(name, elements.length, ctx);
@@ -23,11 +32,11 @@ export function initializeArray(name: string, elements: readonly ts.Expression[]
     const element = elements[i];
     const imm = numericLiteral(element);
     const string = evalString(element, ctx);
-    if (imm !== undefined) storeElemImm(base, i * 8, imm, 8, ctx);
+    if (imm !== undefined) storeElem(arrayBaseRegister(name, base, ctx), i * 8, imm, 8, ctx);
     else if (string !== null) {
       stringAddr(RAX, string, ctx);
-      storeElem(base, i * 8, RAX, 8, ctx);
-    } else if (expr(RAX, element, ctx)) storeElem(base, i * 8, RAX, 8, ctx);
+      storeElem(arrayBaseRegister(name, base, ctx), i * 8, RAX, 8, ctx);
+    } else if (expr(RAX, element, ctx)) storeElem(arrayBaseRegister(name, base, ctx), i * 8, RAX, 8, ctx);
   }
   return true;
 }
