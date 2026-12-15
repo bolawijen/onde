@@ -965,6 +965,7 @@ function assignTypeScriptAssignment(be: ts.BinaryExpression, ctx: CompilerContex
     return true;
   }
   return plain !== undefined ? applyOp(dest, plain, be.right, ctx) : false;
+}
 
 
 // Emit register allocation / initialization for a variable declaration list.
