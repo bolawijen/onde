@@ -34,7 +34,11 @@ function resolveConditionOrEvaluate(
   const evaluated = index >= 0
     ? callbacks.evaluate(conditionRegister, source, ctx, index)
     : callbacks.evaluate(conditionRegister, source, ctx);
-  if (!evaluated) return undefined;
+  if (!evaluated) {
+    // A failed fallback can also leave partial instructions behind.
+    ctx.instructs.length = checkpoint;
+    return undefined;
+  }
   return {
     left: { reg: conditionRegister },
     right: { imm: 0 },
