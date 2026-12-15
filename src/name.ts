@@ -138,26 +138,45 @@ export function writeName(name: string, ctx: CompilerContext): number | undefine
   const id = writeIntern(name, ctx)
 }
 
+/**
+ * Allocate a stable, unbounded function-local stack-slot index.
+ * This identity is separate from the legacy physical-register mapping.
+ */
+export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
+  if (!ctx.localNames)
+    throw new Error("local stack slots can only be allocated while emitting a function");
+  let slot = ctx.localNames.indexOf(id);
+  if (slot === -1) {
+    slot = ctx.localNames.length;
+    ctx.localNames.push(id);
+  }
+  return slot;
+}
+
+/** Look up an allocated local stack slot without creating one. */
+export function readLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0 || !ctx.localNames) return undefined;
+  const slot = ctx.localNames.indexOf(id);
+  return slot === -1 ? undefined : slot;
+}
+
 export function writeNameId(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
-    let i = ctx.localNames.indexOf(id);
-    if (i === -1) {
-      if (ctx.localNames.length >= NAME_VAR_COUNT) {
-        const name = readInternText(id, ctx) ?? String(id);
-        throw new RangeError(`cannot allocate local variable \"${name}\": six registers exhausted; locals=[${ctx.localNames.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
-      }
-      i = ctx.localNames.length;
-      ctx.localNames.push(id);
+    const slot = writeLocalNameSlot(id, ctx)!;
+    if (slot >= NAME_VAR_COUNT) {
+      const name = readInternText(id, ctx) ?? String(id);
+      throw new RangeError(`cannot allocate local variable "${name}": six registers exhausted; locals=[${ctx.localNames.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]`);
     }
-    return nameVarRegister(i);
+    return nameVarRegister(slot);
   }
 
   let i = ctx.vars.indexOf(id);
   if (i === -1) {
     if (ctx.vars.length >= NAME_VAR_COUNT) {
       const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate global variable \"${name}\": six registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
+      throw new RangeError(`cannot allocate global variable "${name}": six registers exhausted; globals=[${ctx.vars.map((value) => readInternText(value, ctx) ?? String(value)).join(", ")}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
     }
     i = ctx.vars.length;
     ctx.vars.push(id);
@@ -165,12 +184,11 @@ export function writeNameId(id: number, ctx: CompilerContext): number | undefine
   }
   return nameVarRegister(i);
 }
-
 export function readNameId(id: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
-    const i = ctx.localNames.indexOf(id);
-    if (i !== -1) return nameVarRegister(i);
+    const slot = readLocalNameSlot(id, ctx);
+    if (slot !== undefined) return nameVarRegister(slot);
   }
   const i = ctx.vars.indexOf(id);
   return i !== -1 ? nameVarRegister(i) : undefined;
