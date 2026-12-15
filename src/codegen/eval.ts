@@ -52,6 +52,7 @@ import { arrayElementTotal } from "./eval-array";
 import { lowerLoopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { lowerUnaryExpression } from "./eval-unary";
+import { lowerConditionalExpression } from "./eval-conditional";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -200,34 +201,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return applyExpressionOperation(dest, op, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod });
     }
 
-    case SyntaxKind.ConditionalExpression: {
-      if (table) {
-        const conditionIndex = table.firstChildren[index];
-        const whenTrue = table.nextSiblings[conditionIndex];
-        const whenFalse = table.nextSiblings[whenTrue];
-        const condition = resolveConditionAst(table, ctx, conditionIndex);
-        if (!condition) return false;
-        cmp(condition.left, condition.right, ctx);
-        const otherwise = jccFalse(condition.jcc, ctx);
-        if (!exprImpl(dest, table, ctx, whenTrue)) return false;
-        const done = jmp(ctx);
-        patchJump(otherwise, ctx.instructs.length, ctx);
-        if (!exprImpl(dest, table, ctx, whenFalse)) return false;
-        patchJump(done, ctx.instructs.length, ctx);
-        return true;
-      }
-      const conditional = expr as ts.ConditionalExpression;
-      const condition = resolveConditionAst(conditional.condition, ctx);
-      if (!condition) return false;
-      cmp(condition.left, condition.right, ctx);
-      const otherwise = jccFalse(condition.jcc, ctx);
-      if (!evalExpression(dest, conditional.whenTrue, ctx)) return false;
-      const done = jmp(ctx);
-      patchJump(otherwise, ctx.instructs.length, ctx);
-      if (!evalExpression(dest, conditional.whenFalse, ctx)) return false;
-      patchJump(done, ctx.instructs.length, ctx);
-      return true;
-    }
+    case SyntaxKind.ConditionalExpression:
+      return lowerConditionalExpression(dest, expr, ctx, index, {
+        evaluate: evalExpression,
+        resolveCondition: resolveConditionAst,
+      });
 
     case SyntaxKind.CallExpression: {
       if (table)
