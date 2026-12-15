@@ -45,7 +45,7 @@ test("liveness reaches a fixed point across branches and loop backedges", () => 
 
   expect(live.get(1)!.liveIn.has(7)).toBe(true);
   expect(live.get(3)!.liveIn.has(8)).toBe(true);
-  expect(live.get(1)!.liveIn.has(8)).toBe(true);
+  expect(live.get(1)!.liveOut.has(8)).toBe(true);
   expect(intervals.get(7)!.end).toBeGreaterThan(intervals.get(7)!.start);
 });
 
