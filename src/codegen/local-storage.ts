@@ -13,7 +13,7 @@ const SAVED_REGISTERS = [3, 12, 13, 14, 15] as const;
  * so local slot zero is always [rbp - 48]. The frame allocation is patched in
  * from the completed local/spill layout by the caller.
  */
-export function emitFunctionFramePrologue(
+export function compileFunctionFramePrologue(
   frame: FunctionFrameLayout,
   ctx: CompilerContext,
 ): void {
@@ -25,7 +25,7 @@ export function emitFunctionFramePrologue(
 }
 
 /** Restore the stack and callee-saved registers in the exact reverse order. */
-export function emitFunctionFrameEpilogue(
+export function compileFunctionFrameEpilogue(
   frame: FunctionFrameLayout,
   ctx: CompilerContext,
 ): void {
