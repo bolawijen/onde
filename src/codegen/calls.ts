@@ -196,8 +196,7 @@ function buildNativeCallArguments(table: AstTable, callee: number, ctx: Compiler
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
     if (!writeNativeArg(args, argIndex, table, arg, ctx)) {
-      ctx.warnings.push(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
-      return -1;
+      throw new Error(`native call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
     }
     argIndex++;
   }
