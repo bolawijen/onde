@@ -445,6 +445,22 @@ test("Array.isArray rejects array literals with truncated child metadata tables"
 });
 
 
+test("u32 access rejects storage that is not a Bytes instance", () => {
+  const backing = new Bytes(4);
+  backing.setUint32(0x12345678);
+  const fakeBytes = {
+    length: backing.length,
+    buffer: backing.buffer,
+    getUint8: (offset: number) => backing.getUint8(offset),
+    push: (...values: number[]) => backing.push(...values),
+  };
+
+  expect(readU32(fakeBytes as unknown as Bytes, 0)).toBeUndefined();
+  expect(() => writeU32(fakeBytes as unknown as Bytes, 0, 0xabcdef01))
+    .toThrow("u32 write requires Bytes storage");
+  expect(Array.from(backing.buffer)).toEqual([0x78, 0x56, 0x34, 0x12]);
+});
+
 test("readU32 rejects truncated backing capacity", () => {
   const bytes = new Bytes(4);
   bytes.setUint32(0, 0x12345678, true);

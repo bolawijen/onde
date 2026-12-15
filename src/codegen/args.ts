@@ -16,6 +16,8 @@ export const ARG_OBJECT = 10;
 export const ARG_TYPED_BUFFER = 11;
 
 export function writeU32(bytes: Bytes, index: number, value: number): void {
+  if (!(bytes instanceof Bytes))
+    throw new TypeError("u32 write requires Bytes storage");
   if (!Number.isSafeInteger(index) || index < 0)
     throw new RangeError(`u32 index out of range: ${index}`);
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0xffffffff)
@@ -36,6 +38,7 @@ export function writeU32(bytes: Bytes, index: number, value: number): void {
 }
 
 export function readU32(bytes: CompilerContext["argVals"], index: number): number | undefined {
+  if (!(bytes instanceof Bytes)) return undefined;
   if (!Number.isSafeInteger(index) || index < 0) return undefined;
   const offset = index * 4;
   if (!Number.isSafeInteger(offset + 3) || !Number.isSafeInteger(bytes.length) ||
