@@ -148,6 +148,20 @@ export function parse(source: Bytes): AstTable {
     while (true) {
       if (tokens.kinds[token] === SyntaxKind.QuestionDotToken) {
         token++;
+        if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
+          token++;
+          const index = parseBinary(1);
+          if (tokens.kinds[token] !== SyntaxKind.CloseBracketToken)
+            throw new SyntaxError(`expected ']' after optional element access at byte ${tokens.starts[token]}`);
+          const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
+          const access = appendNode(ast, SyntaxKind.ElementAccessExpression, -1,
+            ast.starts[expression], end - ast.starts[expression]);
+          attachChild(ast, access, expression);
+          attachChild(ast, access, index);
+          expression = access;
+          token++;
+          continue;
+        }
         if (!isIdentifierName(tokens.kinds[token]))
           throw new SyntaxError(`expected property name after '?.' at byte ${tokens.starts[token]}`);
         const property = appendNode(ast, SyntaxKind.Identifier, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));

@@ -79,6 +79,15 @@ test("parses type assertions after array and object literals", () => {
   }
 });
 
+test("parses optional element access", () => {
+  const ast = parse(toBytes("const count = newExpr.arguments?.[0];"));
+  expect(ast.kinds).toContain(SyntaxKind.ElementAccessExpression);
+});
+
+test("rejects optional element access without an index", () => {
+  expect(() => parse(toBytes("const count = values?.[];"))).toThrow(/expected literal or identifier/);
+});
+
 test("rejects a type assertion without a type", () => {
   expect(() => parse(toBytes("const values = [] as;"))).toThrow(/expected type after 'as'/);
 });
