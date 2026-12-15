@@ -7,7 +7,7 @@ import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
   addImm, addReg, bitwiseReg, divMod, imulImm, imulReg, movImm, movReg,
-  popReg, pushReg, subImm, subReg,
+  neg, popReg, pushReg, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
