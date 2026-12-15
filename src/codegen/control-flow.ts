@@ -121,7 +121,7 @@ export function movImm(reg: number, imm: number, ctx: CompilerContext): void {
   let value = imm;
   for (let i = 0; i < 8; i++) {
     ctx.instructs.push(((value % 256) + 256) % 256);
-    value = Math.floor(value / 256);
+    value = (value - (value % 256)) / 256;
   }
 }
 
