@@ -77,7 +77,7 @@ function renderReport(results: CaseResult[], generatedAt: Date): string {
       continue;
     }
 
-    const onde = result.timings.find((timing) => timing.command.startsWith("onde (native ELF)"));
+    const onde = result.timings.find((timing) => timing.command.startsWith("onde"));
     lines.push(
       "| Target | Mean (ms) | Median (ms) | Stddev (ms) | Mean / Onde |",
       "| --- | ---: | ---: | ---: | ---: |",
