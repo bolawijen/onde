@@ -336,3 +336,15 @@ test("Array.isArray rejects argument-list offsets beyond available slots", () =>
   expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
   expect(ctx.instructs.length).toBe(0);
 });
+
+test("Array.isArray rejects truncated argument-list metadata tables", () => {
+  for (const table of ["starts", "counts"] as const) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    if (table === "starts") ctx.callArgStarts.length = 0;
+    else ctx.callArgCounts.length = 0;
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
