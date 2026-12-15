@@ -1116,8 +1116,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     if (reg === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
-    if (!expr(reg, list, ctx, nameNode)) continue;
-    commitVariableDestination(nameId, reg, ctx);
+    if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
       const layout = objectReturnLayout(list, nameNode, ctx);
       if (layout >= 0) ctx.objectLayouts[nameId] = layout;
