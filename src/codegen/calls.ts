@@ -461,15 +461,19 @@ function visitNodeChildren(node: ts.Node, visit: (child: ts.Node) => boolean): b
         key === "flowNode" || key === "emitNode" || key === "original" ||
         key === "jsDocCache") continue;
     const value = record[key];
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item !== null && typeof item === "object" &&
-            typeof (item as { kind?: unknown }).kind === "number" &&
-            visit(item as ts.Node)) return true;
+    if (value !== null && typeof value === "object") {
+      const child = value as { [key: string]: unknown; kind?: unknown; length?: unknown };
+      if (typeof child.kind === "number") {
+        if (visit(value as ts.Node)) return true;
+      } else if (typeof child.length === "number") {
+        for (let i = 0; i < (child.length as number); i++) {
+          const item = child[String(i)];
+          if (item !== null && typeof item === "object" &&
+              typeof (item as { kind?: unknown }).kind === "number" &&
+              visit(item as ts.Node)) return true;
+        }
       }
-    } else if (value !== null && typeof value === "object" &&
-        typeof (value as { kind?: unknown }).kind === "number" &&
-        visit(value as ts.Node)) return true;
+    }
   }
   return false;
 }
