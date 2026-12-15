@@ -130,6 +130,10 @@ test("rejects a const without an initializer in a declaration list", () => {
   expect(() => parse(toBytes("const first = 1, second;"))).toThrow(/initializer for const/);
 });
 
+test("parses contextual keywords as variable references", () => {
+  expect(() => parse(toBytes("const from = 1, of = from;"))).not.toThrow();
+});
+
 test("rejects empty and unbalanced variable type annotations", () => {
   expect(() => parse(toBytes("const value: = 1;"))).toThrow(/incomplete type annotation/);
   expect(() => parse(toBytes("const value: string[] = 1;"))).not.toThrow();

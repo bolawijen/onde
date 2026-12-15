@@ -508,7 +508,8 @@ export function parse(source: Bytes): AstTable {
     if (kind !== SyntaxKind.NumericLiteral && kind !== SyntaxKind.StringLiteral &&
         kind !== SyntaxKind.RegularExpressionLiteral &&
         kind !== SyntaxKind.NoSubstitutionTemplateLiteral && kind !== SyntaxKind.TemplateHead &&
-        kind !== SyntaxKind.Identifier && kind !== SyntaxKind.TypeKeyword && kind !== SyntaxKind.TrueKeyword &&
+        kind !== SyntaxKind.Identifier && kind !== SyntaxKind.TypeKeyword &&
+        kind !== SyntaxKind.FromKeyword && kind !== SyntaxKind.OfKeyword && kind !== SyntaxKind.TrueKeyword &&
         kind !== SyntaxKind.FalseKeyword && kind !== SyntaxKind.NullKeyword)
       throw new SyntaxError(`expected literal or identifier at byte ${tokens.starts[token]}`);
     let node: number;
