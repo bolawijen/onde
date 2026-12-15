@@ -32,7 +32,8 @@ export function writeU32(bytes: Bytes, index: number, value: number): void {
 export function readU32(bytes: CompilerContext["argVals"], index: number): number | undefined {
   if (!Number.isSafeInteger(index) || index < 0) return undefined;
   const offset = index * 4;
-  if (!Number.isSafeInteger(offset + 3) || bytes.length < offset + 4) return undefined;
+  if (!Number.isSafeInteger(offset + 3) || bytes.length < offset + 4 ||
+      bytes.buffer.length < bytes.length) return undefined;
   return (bytes.getUint8(offset) | (bytes.getUint8(offset + 1) << 8) |
     (bytes.getUint8(offset + 2) << 16) | (bytes.getUint8(offset + 3) << 24)) >>> 0;
 }

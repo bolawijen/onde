@@ -3,7 +3,7 @@ import createContext from "../../src/codegen/context";
 import { Bytes } from "../../src/bytes";
 import {
   ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
-  writeArg, writeArgList,
+  readU32, writeArg, writeArgList,
 } from "../../src/codegen/args";
 import { isArray } from "../../src/plugins/array";
 import { writeIntern, readIntern } from "../../src/name";
@@ -387,4 +387,13 @@ test("Array.isArray rejects array literals with truncated child metadata tables"
     expect(() => isArray(args, ctx)).toThrow("invalid array literal");
     expect(ctx.instructs.length).toBe(0);
   }
+});
+
+
+test("readU32 rejects truncated backing capacity", () => {
+  const bytes = new Bytes(4);
+  bytes.setUint32(0, 0x12345678, true);
+  bytes.buffer = new Uint8Array(3);
+
+  expect(readU32(bytes, 0)).toBeUndefined();
 });
