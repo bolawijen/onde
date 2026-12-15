@@ -382,6 +382,7 @@ function lowerNativeNumberPredicate(
     return true;
   }
 
+  if (isFloat && method === "isSafeInteger") return false;
   movQXmmFromReg(0, valueRegister, ctx);
   const integerRegister = valueRegister === 10 ? 11 : 10;
   if (method === "isFinite") {
