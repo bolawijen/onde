@@ -8,6 +8,17 @@ test("Array.isArray recognizes array literal arguments", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+
+test("Array.isArray distinguishes an empty array literal from a missing argument", () => {
+  const array = compile("let result = Array.isArray([]);", { modules: loadModules() });
+  expect(array.warnings).toEqual([]);
+  expect(array.instructs.length).toBeGreaterThan(0);
+
+  const missing = compile("let result = Array.isArray();", { modules: loadModules() });
+  expect(missing.warnings).toEqual([]);
+  expect(missing.instructs.length).toBeGreaterThan(0);
+});
+
 test("Array.isArray returns false for primitive and byte-buffer arguments", () => {
   for (const source of [
     'let result = Array.isArray("value");',
