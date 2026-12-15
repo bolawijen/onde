@@ -45,8 +45,13 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
   indexExpr = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
   if (indexExpr === undefined || dest === name) return false;
-  movReg(dest === R10 ? R11 : R10, indexExpr, ctx);
-  loadElemIndexed(dest, name, dest === R10 ? R11 : R10, buf, signed, ctx);
+  if (dest === R10) {
+    movReg(R11, indexExpr, ctx);
+    loadElemIndexed(dest, name, R11, buf, signed, ctx);
+  } else {
+    movReg(R10, indexExpr, ctx);
+    loadElemIndexed(dest, name, R10, buf, signed, ctx);
+  }
   return true;
 }
 
@@ -78,7 +83,12 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
   indexExpr = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
   if (indexExpr === undefined) return false;
-  movReg(valueExpr === R10 ? R11 : R10, indexExpr, ctx);
-  storeElemIndexed(name, valueExpr === R10 ? R11 : R10, valueExpr, buf, ctx);
+  if (valueExpr === R10) {
+    movReg(R11, indexExpr, ctx);
+    storeElemIndexed(name, R11, valueExpr, buf, ctx);
+  } else {
+    movReg(R10, indexExpr, ctx);
+    storeElemIndexed(name, R10, valueExpr, buf, ctx);
+  }
   return true;
 }
