@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
 import {
-  ARG_ARRAY, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
+  ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
   writeArg, writeArgList,
 } from "../../src/codegen/args";
 import { isArray } from "../../src/plugins/array";
@@ -28,6 +28,9 @@ test("Array.isArray emits true only for known array arguments", () => {
 test("Array.isArray emits false for known non-array arguments and no arguments", () => {
   const cases = [
     { kind: ARG_NUMBER, value: 42 },
+    { kind: ARG_ARGV_INDEX, value: 2 },
+    { kind: ARG_CSTRING_REGISTER, value: 3 },
+    { kind: ARG_FLOAT_REGISTER, value: 4 },
     { kind: ARG_STRING, value: "text" },
     { kind: ARG_BYTE_BUFFER, value: 1 },
     { kind: ARG_TYPED_BUFFER, value: 1 },
