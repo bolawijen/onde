@@ -5,6 +5,7 @@
 import { Bytes } from "../bytes";
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
+import type { FunctionFrameLayout } from "./frame-layout";
 
 // its codegen function.
 export type OndeModule = {
@@ -98,6 +99,7 @@ export type CompilerContext = {
 
   // Transient per-function scratch: non-null only while a body is emitted.
   localNames: number[] | null,
+  functionFrame: FunctionFrameLayout | null,
   localNameScopes: { nameIds: number[]; slots: number[] }[],
   returnJumps: number[] | null,
 
@@ -229,6 +231,7 @@ export function createContext(): CompilerContext {
     switchNodes: [],
 
     localNames: null,
+    functionFrame: null,
     localNameScopes: [],
     returnJumps: null,
 
