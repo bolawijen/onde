@@ -25,6 +25,9 @@ jobs:
       - name: Build compiler namespace for syntax tests
         run: bun build ./src/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js
 
+      - name: Run unit tests
+        run: bun test --preload ./tests/preload.ts tests/unit
+
       - name: Run parser tests
         run: bun test --preload ./tests/preload.ts tests/parser
 
