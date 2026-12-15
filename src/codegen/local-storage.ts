@@ -98,14 +98,5 @@ export function storeNameLocation(
   }
   const activeFrame = frame ?? ctx.functionFrame ?? undefined;
   if (!activeFrame) throw new Error("local name store requires an active function frame");
-  if (location.slot >= activeFrame.localSlots) {
-    const functionName = ctx.activeFunction >= 0
-      ? readInternText(ctx.funcNames[ctx.activeFunction], ctx) ?? "<unknown>"
-      : "<module>";
-    const allocated = ctx.localNames?.map((id) => readInternText(id, ctx) ?? String(id)).join(", ") ?? "";
-    throw new RangeError(
-      `local slot ${location.slot} exceeds frame capacity ${activeFrame.localSlots} in function "${functionName}" (params=${ctx.funcParamCounts[ctx.activeFunction] ?? 0}, scanned=${ctx.funcLocalCounts[ctx.activeFunction] ?? 0}); allocated=[${allocated}]`,
-    );
-  }
   storeLocalSlot(location.slot, source, activeFrame, ctx);
 }
