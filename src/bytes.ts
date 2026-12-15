@@ -25,6 +25,8 @@ export class Bytes {
   constructor(initialSize: number | Uint8Array = 0, length?: number) {
     if (typeof initialSize === "number") {
       if (length !== undefined) throw new TypeError("length is only valid when wrapping a Uint8Array");
+      if (!Number.isSafeInteger(initialSize) || initialSize < 0)
+        throw new RangeError("byte buffer capacity must be a non-negative safe integer");
       this.buffer = new Uint8Array(initialSize);
       return;
     }

@@ -19,6 +19,14 @@ test("Bytes wrapper rejects logical lengths outside the backing buffer", () => {
   expect(() => new Bytes(4, 2)).toThrow(TypeError);
 });
 
+test("Bytes constructor rejects invalid numeric capacities", () => {
+  for (const capacity of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])
+    expect(() => new Bytes(capacity)).toThrow(RangeError);
+
+  expect(new Bytes(0).buffer.length).toBe(0);
+  expect(new Bytes(4).buffer.length).toBe(4);
+});
+
 test("Bytes wrapper accepts zero and full logical lengths and remains growable", () => {
   expect(new Bytes().length).toBe(0);
 
