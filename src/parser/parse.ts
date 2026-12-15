@@ -1036,7 +1036,10 @@ export function parse(source: Bytes): AstTable {
       const kind = tokens.kinds[token];
       if (angle === 0 && square === 0 && brace === 0 && paren === 0) {
         if (kind === SyntaxKind.SemicolonToken) break;
-        if (token > typeStart && hasLineBreak(source,
+        const previous = token > typeStart ? tokens.kinds[token - 1] : -1;
+        const continuesUnion = kind === SyntaxKind.BarToken || kind === SyntaxKind.AmpersandToken ||
+          previous === SyntaxKind.BarToken || previous === SyntaxKind.AmpersandToken;
+        if (token > typeStart && !continuesUnion && hasLineBreak(source,
           tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1),
           tokens.starts[token])) break;
       }
