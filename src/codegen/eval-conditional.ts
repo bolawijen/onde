@@ -38,16 +38,13 @@ export function conditionalExpression(
 ): boolean {
   if (index >= 0) {
     const table = expression as AstTable;
+    if (index >= table.nodeCount || table.kinds[index] !== SyntaxKind.ConditionalExpression) return false;
     const conditionIndex = table.firstChildren[index];
-    if (conditionIndex < 0) return false;
-    let whenTrue = table.nextSiblings[conditionIndex];
-    if (whenTrue >= 0 && table.kinds[whenTrue] === SyntaxKind.QuestionToken)
-      whenTrue = table.nextSiblings[whenTrue];
-    if (whenTrue < 0) return false;
-    let whenFalse = table.nextSiblings[whenTrue];
-    if (whenFalse >= 0 && table.kinds[whenFalse] === SyntaxKind.ColonToken)
-      whenFalse = table.nextSiblings[whenFalse];
-    if (whenFalse < 0 || table.nextSiblings[whenFalse] !== -1) return false;
+    if (conditionIndex < 0 || conditionIndex >= table.nodeCount) return false;
+    const whenTrue = table.nextSiblings[conditionIndex];
+    if (whenTrue < 0 || whenTrue >= table.nodeCount) return false;
+    const whenFalse = table.nextSiblings[whenTrue];
+    if (whenFalse < 0 || whenFalse >= table.nodeCount || table.nextSiblings[whenFalse] !== -1) return false;
     const condition = callbacks.resolveCondition(table, ctx, conditionIndex);
     if (!condition) return false;
     return emitConditionalBranches(
