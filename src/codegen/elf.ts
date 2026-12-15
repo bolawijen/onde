@@ -66,7 +66,14 @@ export function writeHeader(fd: number, codeFileSize: number, dataFileOffset: nu
   writeElfU16(header, 56, 3); // RX, RW, GNU_STACK
   writeProgramHeader(header, 64, 1, 5, 0, codeFileSize);
   writeProgramHeader(header, 120, 1, 6, dataFileOffset, dataLength);
-  // PT_GNU_STACK: readable + writable, never executable.
-  writeProgramHeader(header, 176, 0x6474e551, 6, 0, 0);
+  // PT_GNU_STACK: readable + writable, never executable; 16-byte alignment.
+  writeElfU32(header, 176, 0x6474e551);
+  writeElfU32(header, 180, 6);
+  writeElfU64(header, 184, 0);
+  writeElfU64(header, 192, 0);
+  writeElfU64(header, 200, 0);
+  writeElfU64(header, 208, 0);
+  writeElfU64(header, 216, 0);
+  writeElfU64(header, 224, 16);
   writeSync(fd, header);
 }
