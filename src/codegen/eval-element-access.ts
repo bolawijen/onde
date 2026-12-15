@@ -54,8 +54,8 @@ export function tableElementAccess(
 
 const INDEX_SCRATCH = [10, 11, 8] as const;
 
-function indexScratch(dest: number): number {
-  for (const reg of INDEX_SCRATCH) if (reg !== dest) return reg;
+function indexScratch(dest: number, reserved?: number): number {
+  for (const reg of INDEX_SCRATCH) if (reg !== dest && reg !== reserved) return reg;
   return 10;
 }
 
@@ -93,7 +93,7 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
   }
 }
 
-export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: CompilerContext): void {
+export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: CompilerContext, reserved?: number): void {
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
       movImm(dest, Number((expression as ts.NumericLiteral).text), ctx);
@@ -110,14 +110,14 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
       return;
     }
     case SyntaxKind.ParenthesizedExpression:
-      lowerElementIndex(dest, (expression as ts.ParenthesizedExpression).expression, ctx);
+      lowerElementIndex(dest, (expression as ts.ParenthesizedExpression).expression, ctx, reserved);
       return;
     case SyntaxKind.PrefixUnaryExpression: {
       const unary = expression as ts.PrefixUnaryExpression;
-      lowerElementIndex(dest, unary.operand, ctx);
+      lowerElementIndex(dest, unary.operand, ctx, reserved);
       if (unary.operator === SyntaxKind.MinusToken) neg(dest, ctx);
       else if (unary.operator === SyntaxKind.TildeToken) {
-        const scratch = indexScratch(dest);
+        const scratch = indexScratch(dest, reserved);
         movImm(scratch, -1, ctx);
         bitwiseReg("xor", dest, scratch, ctx);
       }
@@ -125,9 +125,10 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
     }
     case SyntaxKind.BinaryExpression: {
       const binary = expression as ts.BinaryExpression;
-      const scratch = indexScratch(dest);
+      lowerElementIndex(dest, binary.left, ctx, reserved);
+      const scratch = indexScratch(dest, reserved);
       pushReg(dest, ctx);
-      lowerElementIndex(scratch, binary.right, ctx);
+      lowerElementIndex(scratch, binary.right, ctx, reserved);
       popReg(dest, ctx);
       if (binary.operatorToken.kind === SyntaxKind.PlusToken) addReg(dest, scratch, ctx);
       else if (binary.operatorToken.kind === SyntaxKind.MinusToken) subReg(dest, scratch, ctx);
@@ -157,7 +158,7 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
       const indexReg = [10, 11, 8].find((reg) => reg !== dest && reg !== base);
       if (indexReg === undefined) return false;
       pushReg(base, ctx);
-      lowerElementIndex(indexReg, expression.argumentExpression!, ctx);
+      lowerElementIndex(indexReg, expression.argumentExpression!, ctx, base);
       popReg(base, ctx);
       loadElemIndexed(dest, base, indexReg, bufferSize(buffer, ctx), bufferSigned(buffer, ctx), ctx);
       return true;

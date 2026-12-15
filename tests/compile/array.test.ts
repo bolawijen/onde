@@ -247,3 +247,15 @@ test("ElementAccessExpression: lowers bitwise-not computed indexes", () => {
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
+
+test("ElementAccessExpression: lowers the left operand of computed indexes", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[2 + index];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
