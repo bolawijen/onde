@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { containsDivMod } from "../../../src/codegen/calls";
+import { containsCall, containsDivMod } from "../../../src/codegen/calls";
 
 test("call lowering scans structural AST children for nested div/mod operations", () => {
   const nested = createSourceFile(
@@ -32,4 +32,14 @@ test("division analysis accepts structural AST nodes without getChildren", () =>
     right: { kind: TsSyntaxKind.Identifier },
   } as unknown as import("typescript").Node;
   expect(containsDivMod(synthetic)).toBe(true);
+});
+
+test("call analysis detects nested calls in structural AST nodes", () => {
+  const synthetic = {
+    kind: TsSyntaxKind.BinaryExpression,
+    operatorToken: { kind: TsSyntaxKind.PlusToken },
+    left: { kind: TsSyntaxKind.CallExpression },
+    right: { kind: TsSyntaxKind.Identifier },
+  } as unknown as import("typescript").Node;
+  expect(containsCall(synthetic)).toBe(true);
 });
