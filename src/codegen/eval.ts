@@ -371,7 +371,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
 
 }
 
-export function declareVariables(list: any, ctx: CompilerContext, index = -1): void {
+export function declareVariables(list: ts.VariableDeclarationList | AstTable, ctx: CompilerContext, index = -1): void {
   if (index >= 0) {
     declareTableVariables(list as AstTable, ctx, index);
     return;
