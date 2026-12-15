@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "../codegen/context";
 import { ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
-import { cmpJccFalse, cvtsi2sd, jmp, maxSd, movFloatImm, movQRegFromXmm, movQXmmFromReg, ucomisd, patchJump } from "../codegen/control-flow";
+import { cmpJccFalse, cvtsi2sd, jmp, maxSd, minSd, movFloatImm, movQRegFromXmm, movQXmmFromReg, ucomisd, patchJump } from "../codegen/control-flow";
 import { plugin } from "../plugin";
 import { floatValue } from "../codegen/arith";
 import { isNameVarRegister } from "../name";
@@ -80,6 +80,71 @@ export function max(args: number, ctx: CompilerContext): number {
 // AST call path keeps runtime expressions executable rather than reducing
 // them to compile-time argument metadata. Every value is evaluated into RAX
 // as binary64 bits, then folded through the same SSE2 max sequence.
+// JS Math.min selects -0 when either equal-zero operand is negative.
+function normalizeMinNegativeZero(ctx: CompilerContext): void {
+  ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
+  ucomisd(XMM0, XMM1, ctx);
+  ctx.instructs.push(0x0f, 0x85, 0, 0, 0, 0); // jne past sign normalization
+  const nonzeroOperand = ctx.instructs.length - 4;
+  movQRegFromXmm(REG_R10, XMM0, ctx);
+  ctx.instructs.push(0x49, 0x0f, 0xba, 0xea, 0x3f); // bts r10, 63
+  movQXmmFromReg(XMM0, REG_R10, ctx);
+  patchJump(nonzeroOperand, ctx.instructs.length, ctx);
+}
+
+export function min(args: number, ctx: CompilerContext): number {
+  const count = readArgCount(args, ctx);
+  if (count === undefined) throw new TypeError("Math.min received an invalid argument list");
+  if (count === 0) {
+    movFloatImm(REG_RAX, Number.POSITIVE_INFINITY, ctx);
+    return REG_RAX;
+  }
+  if (count > MAX_ARGS) throw new RangeError(`Math.min supports at most ${MAX_ARGS} arguments`);
+  loadNumber(args, 0, XMM0, ctx);
+  const unordered: number[] = [];
+  for (let i = 1; i < count; i++) {
+    loadNumber(args, i, XMM1, ctx);
+    ucomisd(XMM0, XMM1, ctx);
+    ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0); // jp NaN handler
+    unordered.push(ctx.instructs.length - 4);
+    minSd(XMM0, XMM1, ctx);
+  }
+  normalizeMinNegativeZero(ctx);
+  emitMaxNaNHandler(unordered, ctx);
+  movQRegFromXmm(REG_RAX, XMM0, ctx);
+  return REG_RAX;
+}
+
+export function minExpressions(
+  args: readonly ts.Expression[],
+  ctx: CompilerContext,
+  expr: (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean,
+  lowerCall: (call: ts.CallExpression, ctx: CompilerContext, expr: (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean) => number | undefined,
+): number | undefined {
+  if (args.length === 0) {
+    movFloatImm(REG_RAX, Number.POSITIVE_INFINITY, ctx);
+    return REG_RAX;
+  }
+  if (args.length > MAX_ARGS) throw new RangeError(`Math.min supports at most ${MAX_ARGS} arguments`);
+  const unordered: number[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (!floatValue(args[i], ctx, expr, lowerCall)) return undefined;
+    if (i === 0) {
+      movQXmmFromReg(XMM0, REG_RAX, ctx);
+      continue;
+    }
+    movQXmmFromReg(XMM1, REG_RAX, ctx);
+    ucomisd(XMM0, XMM1, ctx);
+    ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0); // jp NaN handler
+    unordered.push(ctx.instructs.length - 4);
+    minSd(XMM0, XMM1, ctx);
+  }
+  normalizeMinNegativeZero(ctx);
+  emitMaxNaNHandler(unordered, ctx);
+  movQRegFromXmm(REG_RAX, XMM0, ctx);
+  return REG_RAX;
+}
+
 export function maxExpressions(
   args: readonly ts.Expression[],
   ctx: CompilerContext,
@@ -114,6 +179,6 @@ export function maxExpressions(
 plugin({
   name: "math",
   setup(build) {
-    build.module("Math", "object", { max });
+    build.module("Math", "object", { max, min });
   },
 });
