@@ -83,9 +83,12 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
 // `let values = [..]` uses the same indexed-memory representation as typed
 // arrays, with one 64-bit slot per element.
 export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
-  const reg = writeNameId(writeIntern(name, ctx), ctx);
+  const id = writeIntern(name, ctx);
+  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
+  const reg = location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
   if (reg === undefined) return undefined;
   mmap(Math.max(8, len * 8), reg, ctx);
+  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
   registerBuffer(name, 8, false, len, ctx);
   return reg;
 }
@@ -246,10 +249,13 @@ export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: Compiler
   state.data = blobParts(newExpr, ctx);
   if (state.data === null) return false;
   state.type = blobMimeType(newExpr, ctx);
-  state.reg = writeNameId(writeIntern(name, ctx), ctx);
+  state.id = writeIntern(name, ctx);
+  state.location = ctx.localNames ? undefined : writeNameLocation(state.id, ctx);
+  state.reg = state.location?.kind === "global" ? state.location.register ?? 8 : writeNameId(state.id, ctx);
   if (state.reg === undefined) return false;
   state.offset = internBytes(state.data, ctx);
   dataAddr(state.reg, state.offset, ctx);
+  if (state.location?.kind === "global") storeNameLocation(state.location, state.reg, undefined, ctx);
   setBlob(name, state.data.length, state.offset, state.type, ctx);
   return true;
 }
@@ -260,8 +266,16 @@ export function blobCall(name: string, method: string, ctx: CompilerContext): nu
   switch (method) {
     case "text":
     case "bytes":
-    case "Bytes":
-      return readNameId(readIntern(name, ctx), ctx);
+    case "Bytes": {
+      const id = readIntern(name, ctx);
+      const location = readNameLocation(id, ctx);
+      if (location?.kind === "global") {
+        if (location.register !== undefined) return location.register;
+        loadNameLocation(8, location, undefined, ctx);
+        return 8;
+      }
+      return readNameId(id, ctx);
+    }
     default:
       return undefined;
   }
