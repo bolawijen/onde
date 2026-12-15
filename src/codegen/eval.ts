@@ -152,7 +152,7 @@ function nativeBooleanOperandSupported(table: AstTable, index: number, ctx: Comp
   if (kind === SyntaxKind.Identifier) {
     const name = astText(table, index);
     const id = readIntern(name, ctx);
-    return name === "undefined" || nativeConstantIdentifier(table, index, ctx) !== undefined ||
+    return name === "undefined" || constantNumber(table, index, ctx) !== undefined ||
       id >= 0 && (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
   }
   if (kind === SyntaxKind.PrefixUnaryExpression && (operatorText(table, index) === "+" || operatorText(table, index) === "-"))
