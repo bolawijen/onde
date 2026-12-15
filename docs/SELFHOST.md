@@ -11,9 +11,9 @@ self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
 The latest checked CI checkpoint while updating this document is
-`feat/native-compiler` at `64dd231e406641da62a3c5e53911a952af7ca5e6`
-(2026-12-15; Actions run `49477462726`). Recheck the branch head and CI before
-treating these diagnostics as current.
+`feat/native-compiler` at `2c8c883e97220781b331c3c4c628ca0e65785592`
+(2026-12-15; Actions run `49486138236`). The test suites pass, but the
+self-host lowering gate still blocks stage 2.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -55,53 +55,65 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest verified CI checkpoint
 
-For commit `64dd231e406641da62a3c5e53911a952af7ca5e6`:
+For commit `2c8c883e97220781b331c3c4c628ca0e65785592` (Actions run
+`49486138236`):
 
-- Dependency installation: passed.
-- Unit tests: passed.
-- Parser tests: passed.
-- Compile tests: passed.
-- Codegen tests: passed.
-- `Verify self-host bootstrap`: **failed** before producing stage 2.
+- Parser tests: **92 passed**.
+- Compile tests: **157 passed**.
+- Codegen tests: **39 passed**.
+- No test failures in those suites.
+- `Verify self-host bootstrap`: **failed** at the self-host lowering gate
+  before stage 2.
 
-The failure is now the self-host lowering gate:
+The current failure is:
 
 ```text
-Error: selfhost lowering reached 3133 unsupported construct(s)
+Error: selfhost lowering reached 2960 unsupported construct(s)
 ```
 
-The latest log contains these diagnostic-event counts (not counts of unique
-source constructs or independent bugs):
+These are diagnostic events, not unique constructs or independent bugs. The
+largest event groups are:
 
 | Diagnostic | Events |
 | --- | ---: |
-| BinaryExpression not lowered | 565 |
-| IfStatement condition not lowered | 358 |
-| PropertyAccessExpression not lowered | 326 |
-| CallExpression not lowered | 271 |
-| Expression-statement call not lowered | 262 |
-| ElementAccessExpression not lowered | 240 |
-| Plugin call receiver is not an identifier | 188 |
-| ConditionalExpression not lowered | 104 |
+| BinaryExpression not lowered | 598 |
+| PropertyAccessExpression not lowered | 340 |
+| IfStatement condition not lowered | 333 |
+| Call not lowered | 297 |
+| ElementAccessExpression not lowered | 255 |
+| CallExpression not lowered | 210 |
+| Plugin call receiver is not an identifier | 193 |
+| ConditionalExpression not lowered | 109 |
+| ThrowStatement not lowered | 42 |
 | For-loop condition not lowered | 42 |
 | ForOfStatement not lowered | 35 |
 | WhileStatement not lowered | 24 |
-| ThrowStatement not lowered | 20 |
-| TryStatement not lowered | 5 |
+| ObjectLiteralExpression not lowered | 20 |
+| ParenthesizedExpression not lowered | 16 |
 
-Missing plugin emitters also include `Number.isSafeInteger`,
-`Number.isInteger`, `readUtf8`, `patchJump`, and `writeArg`.
+Remaining missing plugin emitters include `Number.isSafeInteger` (7 events),
+`lines.push` (6), `Array.isArray` (3), `source.getUint8` (3),
+`Math.ceil` (2), and `Math.floor` (2). Some `Number.isSafeInteger` events
+are deliberately retained for unsupported argument types/shapes.
 
-These are diagnostic events, not independent blockers. A failed child
-expression can cause a parent condition, statement, or call to fail as well.
-Prioritize leaf expression/lvalue lowering and imported-call resolution before
-using the aggregate count as a progress metric.
+The previous frame-overflow failure is no longer present. Its root cause was
+missing `funcLocalCounts` metadata when imported function aliases were
+registered; aliases now copy that metadata. A 100-local compile test passes.
+Native calls to known imported functions are also routed to the user-function
+linker instead of being misreported as missing plugin emitters. Those two
+changes reduced the lowering diagnostic count from 3232 to 3011 before numeric
+predicate lowering reduced it further to 2960.
 
-The latest log does not report the earlier fatal six-register allocation
-error. That does **not** mean local storage is complete: the active function
-emitter still uses the legacy register-backed `writeNameId` path, while the
-stack-slot and frame APIs remain unintegrated. Re-test register pressure
-explicitly when migrating that path.
+The numeric predicate path now lowers literal values, integer locals and
+parameters for `Number.isSafeInteger`, and float locals for
+`Number.isInteger` / `Number.isFinite`. Known boolean, string, and object
+inputs are not silently treated as integers. Runtime `CmpOp` import handling
+was also corrected for string-prefix lowering.
+
+The frame-capacity prepass currently uses a conservative count of function
+body AST nodes, not an exact local-binding count. It prevents slot overflow but
+can over-reserve stack space. The six-register function-argument ABI limit is
+still separate from the number of local stack slots.
 
 ## Blockers, ordered by dependency
 
@@ -109,41 +121,38 @@ These are work areas, not a claim that there are exactly eight independent
 bugs. Re-scan the latest self-host diagnostics after each foundational fix.
 
 1. **Local/register storage**
-   - The latest CI log no longer reports the previous fatal allocation
-     error, but the active emitter still routes local bindings through
-     `writeNameId` / `writeLocalNameRegister`, which rejects slots beyond
-     `NAME_VAR_COUNT` (six). This remains an architectural limit, not a
-     verified current CI failure.
-   - Local-name identity now has an unbounded stack-slot index API
-     (`writeLocalNameSlot` / `readLocalNameSlot`), and frame-backed
-     rbp-relative load/store helpers exist. These are preparatory APIs only:
-     the active emitter still calls the register-only `writeNameId` and
-     `readNameId` paths.
-   - The function frame layout reserves saved-register, local, and spill
-     ranges with ABI alignment, but its prologue/epilogue and local slots are
-     not yet wired into function emission. In particular, rbp is still used
-     by the legacy variable-register mapping and cannot yet become the frame
-     pointer.
+   - Function emission now has an rbp-based frame prologue/epilogue and
+     rbp-relative local stack slots. Local identity is no longer limited to
+     the six legacy name registers.
+   - The 100-local compile test passes, alongside tests for aggregate pointers,
+     local frame access, and keeping rbp out of the global-register cache.
+   - Imported function aliases must preserve their frame-capacity metadata;
+     that registration bug is fixed and covered by the latest bootstrap run.
+   - Frame sizing is currently conservative: the prepass counts AST nodes in
+     each function body as an upper bound for local slots. Replace this with a
+     reliable local-binding prepass before optimizing frame size.
+   - Audit remaining `readNameId` / `writeNameId` callsites in expression,
+     call, object, array, and iteration paths. Do not claim every local access
+     path is migrated until those fallbacks are verified.
    - The standalone linear-scan allocator still consumes separately supplied
      use/def records and CFG blocks; production lowering does not yet emit
-     virtual-register IR or consume allocation locations.
-   - Next dependency order: separate globals from function locals; introduce
-     location-aware local reads/writes and migrate mutation/call/array paths;
-     plan frame size before or patch it after body emission; wire prologue,
-     epilogue, spill reload/store and allocator results; then remove the
-     six-local limit. Keep ABI argument-register count separate from source
-     function arity.
-   - Add end-to-end pressure tests for 7, 8, 16, and 100 locals, including
-     nested scopes, mutation, calls, branches, and loops.
+     virtual-register IR or consume allocation locations. Spill allocation is
+     not yet integrated.
+   - Keep the six-register function-argument ABI limit separate from local
+     stack-slot capacity. Add pressure tests across nested scopes, mutation,
+     calls, branches, and loops as each remaining access path is migrated.
 
 2. **Cross-module symbol resolution and linking**
-   - CI reports plugin functions that are not registered as imports, including
-     compiler helpers such as `formatDiagnostic`, `kindName`,
-     `formatNodeError`, and `materializeObjectLiteralState`.
-   - Resolve imported functions/constants from the module graph; do not make
-     codegen parse raw import text or guess symbols from names.
-   - Preserve type-only import erasure and the existing module-graph behavior
-     (deduplication, transitive dependencies, and cycles).
+   - Imported function aliases now copy their local-frame metadata, keeping
+     parallel function tables aligned.
+   - Native call resolution now defers known local and namespace functions to
+     the user-function linker instead of trying to resolve them as plugin
+     emitters. This removed a large group of false missing-emitter diagnostics.
+   - Remaining missing emitters are actual builtin/plugin gaps; continue
+     resolving imported functions/constants from the module graph rather than
+     guessing from names or raw import text.
+   - Preserve type-only import erasure and module-graph behavior (deduplication,
+     transitive dependencies, and cycles).
 
 3. **Frontend boundary and parser retirement**
    - The TypeScript/Bun bootstrap parser remains the seed path.
@@ -177,10 +186,14 @@ bugs. Re-scan the latest self-host diagnostics after each foundational fix.
      object-property layout metadata.
 
 7. **Builtins and plugin emitters**
-   - CI reports missing emitters for operations including
-     `Number.isSafeInteger`, `Number.isInteger`, `Array.push`,
-     `Array.filter`, and `readUtf8`.
-   - Register only operations with a defined runtime/lowering contract; add
+   - Native lowering now handles `Number.isSafeInteger`,
+     `Number.isInteger`, and `Number.isFinite` for the currently supported
+     literal/local/parameter shapes, with negative coverage for known
+     nonnumeric inputs.
+   - Remaining emitters include `lines.push`, `Array.isArray`,
+     `source.getUint8`, `Math.ceil`, `Math.floor`, and additional
+     collection/string/byte operations.
+   - Register only operations with a defined runtime/lowering contract; keep
      negative tests for unsupported overloads and argument shapes.
 
 8. **Host and executable boundary**
