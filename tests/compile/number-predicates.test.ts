@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
-test("native Number predicates fold numeric literals", () => {
+test("Number predicates fold numeric literals", () => {
   const ctx = compile(`
     let safe = Number.isSafeInteger(42);
     let integer = Number.isInteger(4.5);
@@ -11,7 +11,7 @@ test("native Number predicates fold numeric literals", () => {
   expect(ctx.warnings).toEqual([]);
 });
 
-test("native Number predicates lower integer parameters in function frames", () => {
+test("Number predicates lower integer parameters in function frames", () => {
   const ctx = compile(`
     function check(value) {
       let safe = Number.isSafeInteger(value);
@@ -26,7 +26,7 @@ test("native Number predicates lower integer parameters in function frames", () 
   expect(ctx.funcLocalCounts[0]).toBeGreaterThan(0);
 });
 
-test("native Number predicates lower floating-point locals", () => {
+test("Number predicates lower floating-point locals", () => {
   const ctx = compile(`
     function check() {
       let value = 1.5;
