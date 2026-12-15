@@ -7,6 +7,8 @@
  * this result, the legacy direct-register path remains unchanged.
  */
 
+import { frameSlotOffset } from "./frame-layout";
+
 export type VirtualRegister = number;
 
 export type RegisterInstruction = {
