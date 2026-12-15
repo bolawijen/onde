@@ -50,6 +50,7 @@ import { tableElementAccess, expressionElementAccess } from "./eval-element-acce
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
+import { lowerTableLoopStep } from "./eval-step";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -568,24 +569,10 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
 export function step(expr: any, ctx: CompilerContext, index = -1): void {
   if (index >= 0) {
-    if (expr.kinds[index] === SyntaxKind.PostfixUnaryExpression ||
-        expr.kinds[index] === SyntaxKind.PrefixUnaryExpression) {
-      const operand = expr.firstChildren[index];
-      const operator = operatorText(expr, index);
-      if (expr.kinds[operand] !== SyntaxKind.Identifier ||
-          (operator !== "++" && operator !== "--") ||
-          !updateNameByOne(readIntern(astText(expr, operand), ctx), operator === "++", ctx)) {
-        ctx.warnings.push(`native loop increment at byte ${expr.starts[index]} is not lowered`);
-        return;
-      }
-      return;
-    }
-    if (expr.kinds[index] === SyntaxKind.BinaryExpression) {
-      if (!assignment(expr, ctx, index))
-        ctx.warnings.push(`native loop assignment at byte ${expr.starts[index]} is not lowered`);
-      return;
-    }
-    ctx.warnings.push(`native loop step at byte ${expr.starts[index]} is not lowered`);
+    lowerTableLoopStep(expr as AstTable, index, ctx, {
+      assignment: (table, context, node) => assignment(table, context, node),
+      updateName: updateNameByOne,
+    });
     return;
   }
   expr = expr as ts.Expression;
