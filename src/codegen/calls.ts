@@ -200,7 +200,10 @@ function writeSourceArgv(list: number, argIndex: number, table: AstTable, index:
   return true;
 }
 
-function writeSourceArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function writeSourceArg(
+  list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext,
+  evaluate: TableExpressionEvaluator,
+): boolean {
   if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.StringLiteral) {
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
@@ -210,13 +213,24 @@ function writeSourceArg(list: number, argIndex: number, table: AstTable, index: 
   if (table.kinds[index] === SyntaxKind.Identifier) return writeIdentifierArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
+  // Conditional arguments are runtime values, not compile-time constants.
+  // Materialize them in their ABI argument register and pass that register to
+  // the plugin emitter through the ordinary argument descriptor.
+  if (table.kinds[index] === SyntaxKind.ConditionalExpression && argIndex < ARG_REG_COUNT) {
+    const register = argRegister(argIndex);
+    if (!evaluate(register, table, ctx, index)) return false;
+    writeArg(list, argIndex, ARG_REGISTER, register, ctx);
+    return true;
+  }
   return false;
 }
-function buildSourceCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
+function buildSourceCallArguments(
+  table: AstTable, callee: number, ctx: CompilerContext, evaluate: TableExpressionEvaluator,
+): number {
   const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeSourceArg(args, argIndex, table, arg, ctx)) {
+    if (!writeSourceArg(args, argIndex, table, arg, ctx, evaluate)) {
       throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
     }
     argIndex++;
@@ -258,10 +272,10 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
 
 function invokeSourceMember(
   table: AstTable, callee: number, ctx: CompilerContext,
-  resolved: any,
+  resolved: SourceCallResolution, evaluate: TableExpressionEvaluator,
 ): void {
   try {
-    ctx.sourceCallResult = resolved.member!(buildSourceCallArguments(table, callee, ctx), ctx);
+    ctx.sourceCallResult = resolved.member!(buildSourceCallArguments(table, callee, ctx, evaluate), ctx);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     ctx.warnings.push(`source API ${resolved.name}() could not be lowered: ${reason}`);
@@ -272,6 +286,7 @@ function invokeSourceMember(
 
 function pluginCall(
   dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
+  evaluate: TableExpressionEvaluator,
 ): boolean {
   const resolved = resolveSourceCall(table, callee, ctx);
   if (!resolved) return false;
@@ -280,7 +295,7 @@ function pluginCall(
     return false;
   }
   ctx.sourceCallResult = undefined;
-  invokeSourceMember(table, callee, ctx, resolved);
+  invokeSourceMember(table, callee, ctx, resolved, evaluate);
   if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
     movReg(dest, ctx.sourceCallResult, ctx);
   return typeof ctx.sourceCallResult === "number" || statement;
@@ -508,7 +523,7 @@ export function sourceCall(
   return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
     stringStartsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx) ||
-    pluginCall(dest, table, table.firstChildren[index], ctx, statement);
+    (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate));
 }
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
