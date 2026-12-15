@@ -143,6 +143,22 @@ test("name locations preserve local slots separately from global registers", () 
   expect(ctx.localNames).toHaveLength(7);
 });
 
+test("function assignments preserve outer global storage identity", () => {
+  const ctx = createContext();
+  const globalId = writeIntern("shared", ctx);
+  const global = writeNameLocation(globalId, ctx);
+  ctx.localNames = [];
+  pushLocalNameScope(ctx);
+
+  expect(writeNameLocation(globalId, ctx)).toEqual(global);
+  expect(ctx.localNames).toEqual([]);
+
+  const localId = writeIntern("shadow", ctx);
+  const local = writeNameLocation(localId, ctx);
+  expect(local?.kind).toBe("local");
+  expect(ctx.localNames).toEqual([localId]);
+});
+
 test("global data slots grow beyond the legacy register set", () => {
   const ctx = createContext();
   const locations = [];
