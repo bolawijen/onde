@@ -91,6 +91,7 @@ export function allocArray(name: string, len: number, ctx: CompilerContext): num
   mmap(Math.max(8, len * 8), reg, ctx);
   if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
   registerBuffer(name, 8, false, len, ctx);
+  ctx.arrayVars[id] = 1;
   return reg;
 }
 
