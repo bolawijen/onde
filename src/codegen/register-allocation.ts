@@ -194,18 +194,10 @@ export function allocateLinearScan(
     if (free !== undefined) {
       registers.set(current.value, free);
       active.push(current);
-      continue;
-    }
-
-    const farthest = active[active.length - 1];
-    if (farthest && farthest.end > current.end) {
-      const register = registers.get(farthest.value)!;
-      registers.delete(farthest.value);
-      spill(farthest);
-      active.pop();
-      registers.set(current.value, register);
-      active.push(current);
     } else {
+      // Do not evict an already-assigned interval until allocation supports
+      // split ranges and insertion of the corresponding store/reload pair.
+      // Spilling the complete current interval keeps every use in one home.
       spill(current);
     }
   }
