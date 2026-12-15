@@ -1,3 +1,4 @@
+import { forEachChild } from "typescript";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -455,10 +456,15 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
 // do are rejected: a nested call would clobber the argument registers set so far.
 function containsCall(node: ts.Node): boolean {
   if (node.kind === SyntaxKind.CallExpression) return true;
-  const children = node.getChildren();
-  for (let i = 0; i < children.length; i++)
-    if (containsCall(children[i])) return true;
-  return false;
+  let found = false;
+  forEachChild(node, child => {
+    if (containsCall(child)) {
+      found = true;
+      return true;
+    }
+    return undefined;
+  });
+  return found;
 }
 
 // Does this expression contain a division or modulo anywhere in its subtree?
@@ -469,10 +475,15 @@ export function containsDivMod(node: ts.Node): boolean {
     const op = binOpOf((node).operatorToken.kind);
     if (op === BinOp.Div || op === BinOp.Mod) return true;
   }
-  const children = node.getChildren();
-  for (let i = 0; i < children.length; i++)
-    if (containsDivMod(children[i])) return true;
-  return false;
+  let found = false;
+  forEachChild(node, child => {
+    if (containsDivMod(child)) {
+      found = true;
+      return true;
+    }
+    return undefined;
+  });
+  return found;
 }
 
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
