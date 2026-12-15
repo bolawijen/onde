@@ -74,10 +74,11 @@ function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | und
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
-  buf = bufferSize(buf, ctx);
+  const size = bufferSize(buf, ctx);
+  const signed = bufferSigned(buf, ctx);
   if (numericLiteral(indexExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
-    loadElem(dest, name, indexExpr * buf, buf, bufferSigned(buf, ctx), ctx);
+    loadElem(dest, name, indexExpr * size, size, signed, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
@@ -85,10 +86,10 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
   if (indexExpr === undefined || dest === name) return false;
   if (dest === R10) {
     movReg(R11, indexExpr, ctx);
-    loadElemIndexed(dest, name, R11, buf, bufferSigned(buf, ctx), ctx);
+    loadElemIndexed(dest, name, R11, size, signed, ctx);
   } else {
     movReg(R10, indexExpr, ctx);
-    loadElemIndexed(dest, name, R10, buf, bufferSigned(buf, ctx), ctx);
+    loadElemIndexed(dest, name, R10, size, signed, ctx);
   }
   return true;
 }

@@ -3,7 +3,7 @@ import * as ts from "typescript";
 import { compile, parse } from "../harness";
 import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { bufferStore } from "../../src/codegen/array";
+import { bufferLoad, bufferStore } from "../../src/codegen/array";
 import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
 import { sourceCall } from "../../src/codegen/calls";
 import { expr } from "../../src/codegen/eval";
@@ -283,4 +283,19 @@ test("ElementAccessExpression: preserves operands through nested unary and binar
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
   expect(ctx.warnings).toEqual([]);
+});
+
+test("bufferLoad: preserves signedness metadata when resolving element width", () => {
+  const ctx = compile(`let padding = 0; let values = [1];`);
+  const id = getBuffer("values", ctx);
+  expect(id).not.toBe(1);
+  ctx.bufferSizes[id] = 1;
+  ctx.bufferSigned[id] = 1;
+  ctx.bufferSigned[1] = 0;
+  const index = ts.factory.createNumericLiteral(0);
+  const before = ctx.instructs.length;
+
+  expect(bufferLoad(0, "values", index, id, ctx)).toBe(true);
+  const emitted = ctx.instructs.subarray(before);
+  expect(findBytes(emitted, [0x48, 0x0f, 0xbe])).toBeGreaterThanOrEqual(0);
 });
