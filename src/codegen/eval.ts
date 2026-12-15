@@ -1455,6 +1455,16 @@ function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContex
   return true;
 }
 
+function updateObjectPropertyByOne(expression: ts.Expression, increment: boolean, ctx: CompilerContext): boolean {
+  const access = objectAccess(expression, ctx);
+  if (!access) return false;
+  loadElem(R_R10, access.base, access.offset, 8, false, ctx);
+  if (increment) addImm(R_R10, 1, ctx);
+  else subImm(R_R10, 1, ctx);
+  storeElem(access.base, access.offset, R_R10, 8, ctx);
+  return true;
+}
+
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
 export function step(expr: any, ctx: CompilerContext, index = -1): void {
   if (index >= 0) {
@@ -1483,16 +1493,15 @@ export function step(expr: any, ctx: CompilerContext, index = -1): void {
     case SyntaxKind.PostfixUnaryExpression:
     case SyntaxKind.PrefixUnaryExpression: {
       const ue = expr as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression;
-      if (ue.operand.kind !== SyntaxKind.Identifier ||
-          (ue.operator !== SyntaxKind.PlusPlusToken && ue.operator !== SyntaxKind.MinusMinusToken)) {
+      if (ue.operator !== SyntaxKind.PlusPlusToken && ue.operator !== SyntaxKind.MinusMinusToken) {
         warnUnsupported(expr, "this increment/decrement form is not supported", ctx);
         return;
       }
-      if (!updateNameByOne(
-        readIntern(identifierText(ue.operand as ts.Identifier), ctx),
-        ue.operator === SyntaxKind.PlusPlusToken,
-        ctx,
-      )) {
+      const increment = ue.operator === SyntaxKind.PlusPlusToken;
+      const updated = ue.operand.kind === SyntaxKind.Identifier
+        ? updateNameByOne(readIntern(identifierText(ue.operand as ts.Identifier), ctx), increment, ctx)
+        : updateObjectPropertyByOne(ue.operand, increment, ctx);
+      if (!updated) {
         warnUnsupported(expr, "increment/decrement target is not a registered variable", ctx);
         return;
       }
