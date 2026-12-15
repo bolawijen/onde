@@ -32,7 +32,7 @@ export function isArray(args: number, ctx: CompilerContext): number {
     const value = readArgValue(args, 0, ctx);
     const length = value === undefined ? undefined : ctx.bufferLengths[value];
     if (value === undefined || ctx.arrayVars[value] !== 1 ||
-        ctx.bufferSizes[value] !== 8 || !Number.isSafeInteger(length) || length < 0)
+        ctx.bufferSizes[value] !== 8 || typeof length !== "number" || !Number.isSafeInteger(length) || length < 0)
       throw new TypeError("Array.isArray received invalid array storage");
     movImm(RAX, 1, ctx);
     return RAX;
