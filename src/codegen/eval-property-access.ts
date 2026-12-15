@@ -65,7 +65,8 @@ export function tablePropertyAccess(
         layout = objectReturnLayout(table, current, ctx);
         if (layout >= 0) {
           base = dest === 10 ? 11 : 10;
-          if (!nativeUserCall(base, table, current, ctx, evaluate)) return false;
+          if (!nativeUserCall(base, table, current, ctx, (target, ast, argument) =>
+            evaluate(target, ast, ctx, argument))) return false;
         }
       }
     }
