@@ -1216,7 +1216,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
           return;
       }
     }
-    const reg = variableDestination(nameId, ctx);
+    reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
     setIntegerVar(ctx, nameId, nativeIntegerExpression(list, nameNode, ctx));
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
