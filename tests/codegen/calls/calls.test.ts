@@ -4,7 +4,7 @@ import { bunArg, bunArgIndex, containsCall, containsDivMod, evalUserCall } from 
 import { createContext } from "../../../src/codegen/context";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
-import { ARG_REGISTER, readArgKind } from "../../../src/codegen/args";
+import { ARG_REGISTER, readArgKind, readArgNumber } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { movImm } from "../../../src/codegen/control-flow";
 
@@ -155,4 +155,33 @@ test("function call arguments parse numeric separators in positive and negative 
 
   expect(compile("target(1_000);")).toEqual(compile("target(1000);"));
   expect(compile("target(-1_000);")).toEqual(compile("target(-1000);"));
+});
+
+
+test("source plugin call arguments parse numeric separators", () => {
+  const compile = (literal: string) => {
+    const file = createSourceFile(
+      "numeric-source-call.ts",
+      `import { accept } from 'test'; accept(${literal});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const ctx = createContext();
+    let argumentValue: number | undefined;
+    ctx.modules.push({
+      specifier: "test",
+      loader: "object",
+      members: {
+        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+          argumentValue = readArgNumber(args, 0, context);
+        },
+      },
+    });
+    generateModules(typeScriptAstTable(file), [], ctx);
+    expect(ctx.warnings).toEqual([]);
+    return argumentValue;
+  };
+
+  expect(compile("1_000")).toBe(1000);
+  expect(compile("1_000")).toBe(compile("1000"));
 });

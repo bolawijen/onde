@@ -87,7 +87,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
 }
 
 function writeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
-  const value = Number(text);
+  const value = Number(text.replaceAll("_", ""));
   if (!Number.isFinite(value)) return false;
   writeArg(list, argIndex, ARG_NUMBER, value, ctx);
   return true;
