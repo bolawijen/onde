@@ -956,7 +956,9 @@ function bunArgFromExpression(reg: number, expression: ts.Expression, ctx: Compi
 function callArgument(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
   const kind = expression.kind;
   if (kind === SyntaxKind.NumericLiteral) {
-    movImm(reg, Number((expression).text.replaceAll("_", "")), ctx);
+    const value = Number((expression as ts.NumericLiteral).text.replaceAll("_", ""));
+    if (Number.isSafeInteger(value)) movImm(reg, value, ctx);
+    else movFloatImm(reg, value, ctx);
     return true;
   }
   if (kind === SyntaxKind.Identifier)
@@ -971,7 +973,9 @@ function callArgument(reg: number, expression: ts.Expression, ctx: CompilerConte
         unary.operand.kind !== SyntaxKind.NumericLiteral)
       return false;
     const value = Number((unary.operand as ts.NumericLiteral).text.replaceAll("_", ""));
-    movImm(reg, unary.operator === SyntaxKind.MinusToken ? -value : value, ctx);
+    const signed = unary.operator === SyntaxKind.MinusToken ? -value : value;
+    if (Number.isSafeInteger(signed)) movImm(reg, signed, ctx);
+    else movFloatImm(reg, signed, ctx);
     return true;
   }
   return expr(reg, expression, ctx);
