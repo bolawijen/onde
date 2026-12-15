@@ -83,8 +83,7 @@ export function cStringIncludes(dest: number, base: number, needle: string, ctx:
   if (needle.includes("\0")) return false;
   const id = writeIntern(needle, ctx);
   const needleLength = ctx.internLengths[id];
-  const needleStart = ctx.internStarts[id];
-  if (needleLength === undefined || needleStart === undefined || needleLength > 0x7fffffff) return false;
+  if (needleLength === undefined || ctx.internStarts[id] === undefined || needleLength > 0x7fffffff) return false;
   if (needleLength === 0) {
     movImm(dest, 1, ctx);
     return true;
@@ -100,7 +99,7 @@ export function cStringIncludes(dest: number, base: number, needle: string, ctx:
   movReg(R11, R10, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < needleLength; i++) {
-    cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(needleStart + i), ctx);
+    cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(ctx.internStarts[id] + i), ctx);
     mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
     addImm(R11, 1, ctx);
   }
