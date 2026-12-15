@@ -152,6 +152,40 @@ function nativeStringValue(table: AstTable, index: number, ctx: CompilerContext)
   return false;
 }
 
+function nativeBooleanOperandSupported(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+    index = table.firstChildren[index];
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword) return true;
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    const id = readIntern(name, ctx);
+    return name === "undefined" || nativeConstantIdentifier(table, index, ctx) !== undefined ||
+      id >= 0 && (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression && (operatorText(table, index) === "+" || operatorText(table, index) === "-"))
+    return nativeBooleanOperandSupported(table, table.firstChildren[index], ctx);
+  return false;
+}
+
+function nativeBooleanConditionSupported(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+    index = table.firstChildren[index];
+  if (table.kinds[index] !== SyntaxKind.BinaryExpression) return nativeBooleanOperandSupported(table, index, ctx);
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  const operator = operatorText(table, index);
+  if (operator === "&&" || operator === "||")
+    return nativeBooleanConditionSupported(table, left, ctx) &&
+      nativeBooleanConditionSupported(table, right, ctx);
+  if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
+      operator === "<" || operator === "<=" || operator === ">" || operator === ">=")
+    return nativeBooleanOperandSupported(table, left, ctx) &&
+      nativeBooleanOperandSupported(table, right, ctx);
+  return false;
+}
+
 function nativeNeedsRaxSave(table: AstTable, index: number): boolean {
   if (table.kinds[index] === SyntaxKind.CallExpression) return true;
   if (table.kinds[index] === SyntaxKind.BinaryExpression) {
@@ -658,6 +692,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (operator === "==" || operator === "===" || operator === "!=" ||
             operator === "!==" || operator === "<" || operator === "<=" ||
             operator === ">" || operator === ">=" || operator === "&&" || operator === "||") {
+          if (!nativeBooleanConditionSupported(table, index, ctx)) return false;
           const condition = resolveConditionImpl(table, ctx, index);
           if (!condition) return false;
           cmp(condition.left, condition.right, ctx);
