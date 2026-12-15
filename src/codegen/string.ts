@@ -60,6 +60,33 @@ export function char(dest: number, value: string, indexExpr: ts.Expression, ctx:
     : stringCharIndexed(dest, value, indexExpr, ctx);
 }
 
+// Compare a runtime UTF-8 C string with a compile-time prefix. Only the
+// prefix bytes are read; the receiver remains in its existing register.
+export function cStringStartsWith(dest: number, base: number, prefix: string, ctx: CompilerContext): boolean {
+  if (prefix.includes("\\0")) return false;
+  const id = writeIntern(prefix, ctx);
+  const length = ctx.internLengths[id];
+  const start = ctx.internStarts[id];
+  if (length === undefined || start === undefined || length > 0x7fffffff) return false;
+  cmp({ reg: base }, { imm: 0 }, ctx);
+  const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  for (let i = 0; i < length; i++) {
+    loadByteIndexed(R11, base, R10, ctx);
+    cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(start + i) }, ctx);
+    const mismatch = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+    // A mismatch skips the remaining comparisons and produces false.
+    const next = ctx.instructs.length;
+    patchJump(mismatch, next, ctx);
+  }
+  movImm(dest, 1, ctx);
+  const done = jmp(ctx);
+  const noMatch = ctx.instructs.length;
+  patchJump(missing, noMatch, ctx);
+  movImm(dest, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
+
 // Fold endsWith when both strings are available during compilation. This
 // emits only the boolean result; it does not allocate string data or a buffer.
 export function stringEndsWith(
