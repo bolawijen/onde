@@ -1,6 +1,8 @@
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
 import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { bufferStore } from "../../src/codegen/array";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {
@@ -77,12 +79,11 @@ test("array indexed write: computed index and value use the scaled slot address"
 });
 test("array indexed write: unsupported index does not lower the value", () => {
   const ctx = compile(`let values = [1];`);
-  const unsupportedIndex = { kind: 217 } as any;
-  const unsupportedValue = { kind: 217 } as any;
+  const unsupportedIndex = { kind: SyntaxKind.ParenthesizedExpression } as any;
+  const unsupportedValue = { kind: SyntaxKind.ParenthesizedExpression } as any;
   let evaluated = false;
   const before = ctx.instructs.length;
 
-  const { bufferStore } = require("../../src/codegen/array");
   expect(bufferStore("values", unsupportedIndex, unsupportedValue, 8, ctx, () => {
     evaluated = true;
     return true;
