@@ -172,6 +172,35 @@ function nativeForOfValues(table: AstTable, index: number, ctx: CompilerContext)
   return nativeForOfArrayResult(table, nameNode, iterable, ctx);
 }
 
+function forInTableKeys(table: AstTable, iterable: number): string[] | undefined {
+  const kind = table.kinds[iterable];
+  if (kind === SyntaxKind.ArrayLiteralExpression) {
+    const keys: string[] = [];
+    for (let child = table.firstChildren[iterable]; child !== -1; child = table.nextSiblings[child])
+      keys.push(String(keys.length));
+    return keys;
+  }
+  if (kind !== SyntaxKind.ObjectLiteralExpression) return undefined;
+  const keys: string[] = [];
+  for (let property = table.firstChildren[iterable]; property !== -1; property = table.nextSiblings[property]) {
+    if (table.kinds[property] === SyntaxKind.SpreadAssignment) return undefined;
+    const name = table.firstChildren[property];
+    if (name === -1) return undefined;
+    const text = readUtf8(table.source, table.starts[name], nodeLength(table, name));
+    if (table.kinds[name] === SyntaxKind.StringLiteral) {
+      const key = decodeStringLiteral(text);
+      if (key === undefined) return undefined;
+      keys.push(key);
+    } else if (table.kinds[name] === SyntaxKind.NumericLiteral) {
+      const key = Number(text);
+      if (!Number.isFinite(key)) return undefined;
+      keys.push(String(key));
+    } else if (table.kinds[name] === SyntaxKind.Identifier) keys.push(text);
+    else return undefined;
+  }
+  return keys;
+}
+
 
 
 function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext): void {
@@ -506,6 +535,30 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     case SyntaxKind.ForInStatement: {
       if ((node as AstTable).source) {
         const table = node as AstTable;
+        const initializer = table.firstChildren[index];
+        const iterable = initializer === -1 ? -1 : table.nextSiblings[initializer];
+        const body = iterable === -1 ? -1 : table.nextSiblings[iterable];
+        let nameNode = -1;
+        if (initializer !== -1 && table.kinds[initializer] === SyntaxKind.VariableStatement) {
+          const declaration = table.firstChildren[initializer];
+          nameNode = declaration === -1 ? -1 : table.firstChildren[declaration];
+        } else if (initializer !== -1 && table.kinds[initializer] === SyntaxKind.ExpressionStatement) {
+          const target = table.firstChildren[initializer];
+          if (target !== -1 && table.kinds[target] === SyntaxKind.Identifier) nameNode = target;
+        }
+        const keys = iterable === -1 ? undefined : forInTableKeys(table, iterable);
+        if (nameNode !== -1 && iterable !== -1 && body !== -1 && keys !== undefined) {
+          const name = nativeForOfName(table, nameNode);
+          beginLoop(ctx);
+          for (const key of keys) {
+            bindIteration(name, { str: key }, ctx);
+            const continueStart = ctx.loopContinueJumps.length;
+            visit(body, table, ctx);
+            patchContinues(continueStart, ctx.instructs.length, ctx);
+          }
+          endLoop(ctx.instructs.length, ctx);
+          return;
+        }
         ctx.warnings.push(`native ForInStatement at byte ${table.starts[index]} is not lowered`);
         return;
       }
