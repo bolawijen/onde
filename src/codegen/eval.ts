@@ -30,7 +30,7 @@ import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister } from "./eval-storage";
 import { tableNameDestination, loadTableName, storeTableName, updateNameByOne } from "./eval-storage";
-import { bunArgIndex, bunArg, sourceCall as nativeCall, sourceUserCall as nativeUserCall, lowerCall } from "./calls";
+import { bunArgIndex, bunArg, sourceCall as nativeCall, sourceUserCall as nativeUserCall, callExpression } from "./calls";
 import { typeofExpression } from "./calls";
 import { resolveCondition as resolveConditionImpl, resolveOperand } from "./conditions";
 import { containsDivMod } from "./calls";
@@ -160,7 +160,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       }
       const be = expr as ts.BinaryExpression;
       if (isFloatExpression(be, ctx)) {
-        if (!floatValue(be, ctx, evalExpression, lowerCall)) return false;
+        if (!floatValue(be, ctx, evalExpression, callExpression)) return false;
         if (dest !== R_RAX) movReg(dest, R_RAX, ctx);
         return true;
       }
@@ -194,7 +194,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         return safeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
           nativeUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
           nativeCall(dest, table, index, ctx);
-      const result = lowerCall(expr as ts.CallExpression, ctx, evalExpression);
+      const result = callExpression(expr as ts.CallExpression, ctx, evalExpression);
       if (result === undefined) return false;
       if (result !== dest) movReg(dest, result, ctx);
       return true;
@@ -447,7 +447,7 @@ export function declareVariables(list: any, ctx: CompilerContext, index = -1): v
       ctx.runtimeStringVars[nameId] = 1;
 
     if (decl.initializer.kind === SyntaxKind.CallExpression) {
-      const result = lowerCall(decl.initializer as ts.CallExpression, ctx, expr);
+      const result = callExpression(decl.initializer as ts.CallExpression, ctx, expr);
       if (result === undefined) continue;
       if (result !== reg) movReg(reg, result, ctx);
     } else if (!expr(reg, decl.initializer, ctx)) continue;
@@ -469,7 +469,7 @@ export function step(expression: ts.Expression | AstTable, ctx: CompilerContext,
 }
 
 export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): number | undefined {
-  return lowerCall(callExpr, ctx, expr);
+  return callExpression(callExpr, ctx, expr);
 }
 
 export function resolveConditionAst(conditionExpr: ts.Expression | AstTable, ctx: CompilerContext, index = -1) {
