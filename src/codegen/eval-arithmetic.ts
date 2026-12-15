@@ -10,6 +10,7 @@ import {
   popReg, pushReg, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
+import { constantNumber } from "./eval-constants";
 import { needsRaxSave } from "./eval-analysis";
 import { loadNameLocation } from "./local-storage";
 
@@ -38,6 +39,8 @@ function loadDivisionOperand(
 function resolveArithmeticOperand(
   table: AstTable, right: number, dest: number, ctx: CompilerContext,
 ): Operand | undefined {
+  const folded = constantNumber(table, right, ctx);
+  if (folded !== undefined && Number.isSafeInteger(folded)) return { imm: folded };
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
     const value = Number(astText(table, right).replace(/_/g, ""));
     if (Number.isSafeInteger(value)) return { imm: value };

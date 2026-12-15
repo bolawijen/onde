@@ -8,6 +8,18 @@ test("arithmetic lowers register addition", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
+  const ctx = compile(`
+    let value = 10;
+    let added = value + (2 * 3);
+    let subtracted = value - (9 - 4);
+    let multiplied = value * (1 + 2);
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("if comparisons materialize wide positive and negative integer operands", () => {
   for (const source of [
     "let value = 0; if (value < 4294967296) {}",
