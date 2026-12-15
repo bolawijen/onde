@@ -16,10 +16,10 @@
     "devDependencies": { "@types/node": "latest", "typescript": "^5.9.3" },
     "scripts": {
         "test": "bun run test:unit && bun run test:parser && bun run test:compile && bun run test:codegen",
-        "test:unit": "bun test tests/unit",
-        "test:parser": "bun test tests/parser",
-        "test:compile": "bun test tests/compile",
-        "test:codegen": "bun test tests/codegen",
+        "test:unit": "bun test --preload ./tests/preload.ts tests/unit",
+        "test:parser": "bun test --preload ./tests/preload.ts tests/parser",
+        "test:compile": "bun test --preload ./tests/preload.ts tests/compile",
+        "test:codegen": "bun test --preload ./tests/preload.ts tests/codegen",
         "selfhost": "bun ./src/codegen/selfhost.ts",
         "arena": "bun arena/arena.ts",
         "bench": "bun arena/arena.ts"
