@@ -1037,8 +1037,11 @@ function assignTableIdentifierValue(
     if (!applyTableCompound(dest, operator, table, right, ctx)) return false;
   }
   storeTableName(table, left, dest, ctx);
-  ctx.floatVars[readIntern(astText(table, left), ctx)] = 0;
-  setIntegerVar(ctx, readIntern(astText(table, left), ctx),
+  const nameId = readIntern(astText(table, left), ctx);
+  ctx.floatVars[nameId] = 0;
+  ctx.booleanVars[nameId] = table.kinds[right] === SyntaxKind.TrueKeyword ||
+    table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
+  setIntegerVar(ctx, nameId,
     operator === "=" ? nativeIntegerExpression(table, right, ctx) : undefined);
   return true;
 }
@@ -1260,6 +1263,8 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     const numericValue = nativeConstantNumber(list, nameNode, ctx);
     ctx.floatVars[nameId] = numericValue !== undefined && Number.isFinite(numericValue) &&
       !Number.isInteger(numericValue) ? 1 : 0;
+    ctx.booleanVars[nameId] = list.kinds[nameNode] === SyntaxKind.TrueKeyword ||
+      list.kinds[nameNode] === SyntaxKind.FalseKeyword ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
