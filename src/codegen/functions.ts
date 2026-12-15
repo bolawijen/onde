@@ -325,7 +325,19 @@ function countFunctionLocalDeclarations(sf: ts.SourceFile, fi: number, ctx: Comp
   let count = 0;
   const visit = (node: ts.Node): void => {
     if (node.kind === SyntaxKind.VariableDeclaration) count++;
-    for (const child of node.getChildren()) visit(child);
+    const fields = node as unknown as { [key: string]: unknown };
+    for (const key in fields) {
+      if (key === "parent") continue;
+      const value = fields[key];
+      if (Array.isArray(value)) {
+        for (const child of value) {
+          if (child && typeof child === "object" && "kind" in child)
+            visit(child as ts.Node);
+        }
+      } else if (value && typeof value === "object" && "kind" in value) {
+        visit(value as ts.Node);
+      }
+    }
   };
   if (fn.body) visit(fn.body);
   return count;
