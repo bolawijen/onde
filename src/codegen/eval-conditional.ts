@@ -3,7 +3,8 @@ import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
-import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
+import { cmp, cmpJccFalse, jccFalse, jmp, patchJump } from "./control-flow";
+import { CMP_NE } from "./ops";
 
 type ResolvedCondition = { left: Operand; right: Operand; jcc: number };
 
@@ -45,8 +46,16 @@ export function conditionalExpression(
     if (whenTrue < 0 || whenTrue >= table.nodeCount) return false;
     const whenFalse = table.nextSiblings[whenTrue];
     if (whenFalse < 0 || whenFalse >= table.nodeCount || table.nextSiblings[whenFalse] !== -1) return false;
-    const condition = callbacks.resolveCondition(table, ctx, conditionIndex);
-    if (!condition) return false;
+    let condition = callbacks.resolveCondition(table, ctx, conditionIndex);
+    if (!condition) {
+      const conditionRegister = dest === 10 ? 11 : 10;
+      if (!callbacks.evaluate(conditionRegister, table, ctx, conditionIndex)) return false;
+      condition = {
+        left: { reg: conditionRegister },
+        right: { imm: 0 },
+        jcc: cmpJccFalse(CMP_NE),
+      };
+    }
     return emitConditionalBranches(
       dest, condition,
       () => callbacks.evaluate(dest, table, ctx, whenTrue),
@@ -56,8 +65,16 @@ export function conditionalExpression(
   }
 
   const conditional = expression as ts.ConditionalExpression;
-  const condition = callbacks.resolveCondition(conditional.condition, ctx);
-  if (!condition) return false;
+  let condition = callbacks.resolveCondition(conditional.condition, ctx);
+  if (!condition) {
+    const conditionRegister = dest === 10 ? 11 : 10;
+    if (!callbacks.evaluate(conditionRegister, conditional.condition, ctx)) return false;
+    condition = {
+      left: { reg: conditionRegister },
+      right: { imm: 0 },
+      jcc: cmpJccFalse(CMP_NE),
+    };
+  }
   return emitConditionalBranches(
     dest, condition,
     () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
