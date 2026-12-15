@@ -31,6 +31,7 @@ test("ELF maps code RX and data RW without executable permissions", () => {
     const stackHeader = dataHeader + 56;
     expect(bytes.readUInt32LE(stackHeader)).toBe(0x6474e551);
     expect(bytes.readUInt32LE(stackHeader + 4)).toBe(6);
+    expect(bytes.readBigUInt64LE(stackHeader + 48)).toBe(16n);
   } finally {
     rmSync(path, { force: true });
   }
