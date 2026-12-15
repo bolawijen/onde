@@ -236,7 +236,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.push(ctx.funcParamNames.length);
     ctx.funcParamCounts.push(params.length);
     ctx.funcParamNames.push(...params);
-    ctx.funcLocalCounts.push(fn.body.end - fn.body.pos);
+    ctx.funcLocalCounts.push(Math.max(fn.body.end - fn.body.pos, 64));
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
     ctx.funcOffsets.push(-1);
