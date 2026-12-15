@@ -6,7 +6,7 @@ import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
-  addImm, addReg, bitwiseReg, divMod, imulImm, imulReg, movImm, movReg,
+  addImm, addReg, bitwiseImm, bitwiseReg, divMod, imulImm, imulReg, movImm, movReg,
   bitwiseNot, neg, popReg, pushReg, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
@@ -92,24 +92,9 @@ function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: Comp
     case BIN_ADD: addImm(dest, imm, ctx); return true;
     case BIN_SUB: subImm(dest, imm, ctx); return true;
     case BIN_MUL: imulImm(dest, imm, ctx); return true;
-    case BIN_AND: {
-      const scratch = dest === R10 ? R11 : R10;
-      movImm(scratch, imm, ctx);
-      bitwiseReg("and", dest, scratch, ctx);
-      return true;
-    }
-    case BIN_OR: {
-      const scratch = dest === R10 ? R11 : R10;
-      movImm(scratch, imm, ctx);
-      bitwiseReg("or", dest, scratch, ctx);
-      return true;
-    }
-    case BIN_XOR: {
-      const scratch = dest === R10 ? R11 : R10;
-      movImm(scratch, imm, ctx);
-      bitwiseReg("xor", dest, scratch, ctx);
-      return true;
-    }
+    case BIN_AND: bitwiseImm("and", dest, imm, ctx); return true;
+    case BIN_OR: bitwiseImm("or", dest, imm, ctx); return true;
+    case BIN_XOR: bitwiseImm("xor", dest, imm, ctx); return true;
   }
   return false;
 }
