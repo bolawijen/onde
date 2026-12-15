@@ -19,6 +19,16 @@ test("Bytes wrapper rejects logical lengths outside the backing buffer", () => {
   expect(() => new Bytes(4, 2)).toThrow(TypeError);
 });
 
+test("Bytes wrapper rejects explicitly supplied non-numeric lengths", () => {
+  const buffer = new Uint8Array(4);
+  const hostile = { [Symbol.toPrimitive]() { throw new Error("unexpected coercion"); } };
+
+  expect(() => new Bytes(buffer, null as unknown as number)).toThrow(RangeError);
+  expect(() => new Bytes(buffer, Symbol("invalid") as unknown as number)).toThrow(RangeError);
+  expect(() => new Bytes(buffer, hostile as unknown as number)).toThrow(RangeError);
+  expect(new Bytes(buffer).length).toBe(4);
+});
+
 test("Bytes constructor rejects invalid numeric capacities", () => {
   for (const capacity of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1])
     expect(() => new Bytes(capacity)).toThrow(RangeError);
