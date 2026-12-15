@@ -84,3 +84,20 @@ test("spill frame offsets reject invalid ownership and out-of-frame slots", () =
   expect(() => spillFrameOffset(2, 16)).toThrow("exceeds frame size");
   expect(() => spillFrameOffset(0, 10)).toThrow("invalid spill frame size");
 });
+
+test("shorter intervals evict the farthest-ending active value", () => {
+  const allocation = allocateLinearScan([
+    { value: 0, start: 0, end: 100 },
+    { value: 1, start: 0, end: 100 },
+    { value: 2, start: 0, end: 100 },
+    { value: 3, start: 0, end: 100 },
+    { value: 4, start: 0, end: 100 },
+    { value: 5, start: 1, end: 2 },
+  ]);
+
+  expect(allocation.registers.has(5)).toBe(true);
+  expect(allocation.registers.size).toBe(5);
+  expect(allocation.spillSlots.size).toBe(1);
+  expect(allocation.spillSlots.has(0)).toBe(true);
+  expect(allocation.registers.has(0)).toBe(false);
+});
