@@ -148,6 +148,15 @@ test("Array.isArray rejects corrupted argument-list offsets before emitting code
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("Array.isArray rejects argument lists extending past available slots", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  ctx.callArgCounts[args] = 2;
+
+  expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("Array.isArray rejects an unsupported argument kind", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
