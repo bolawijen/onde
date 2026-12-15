@@ -70,23 +70,23 @@ export function cStringStartsWith(dest: number, base: number, prefix: string, ct
   if (length === undefined || start === undefined || length > 0x7fffffff) return false;
   cmp({ reg: base }, { imm: 0 }, ctx);
   const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  movImm(R10, 0, ctx);
+  const mismatches: number[] = [];
   for (let i = 0; i < length; i++) {
     loadByteIndexed(R11, base, R10, ctx);
     cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(start + i) }, ctx);
-    const mismatch = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
-    // A mismatch skips the remaining comparisons and produces false.
-    const next = ctx.instructs.length;
-    patchJump(mismatch, next, ctx);
+    mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    addImm(R10, 1, ctx);
   }
   movImm(dest, 1, ctx);
   const done = jmp(ctx);
   const noMatch = ctx.instructs.length;
   patchJump(missing, noMatch, ctx);
+  for (let i = 0; i < mismatches.length; i++) patchJump(mismatches[i], noMatch, ctx);
   movImm(dest, 0, ctx);
   patchJump(done, ctx.instructs.length, ctx);
   return true;
 }
-
 // Fold endsWith when both strings are available during compilation. This
 // emits only the boolean result; it does not allocate string data or a buffer.
 export function stringEndsWith(
