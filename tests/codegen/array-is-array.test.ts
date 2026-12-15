@@ -323,6 +323,20 @@ test("Array.isArray rejects argument lists with truncated kind storage", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("Array.isArray rejects non-byte-array argument backing storage", () => {
+  for (const storage of ["kinds", "values"] as const) {
+    const ctx = createContext();
+    const args = writeArgList(1, ctx);
+    if (storage === "kinds")
+      ctx.argKinds.buffer = Array.from(ctx.argKinds.buffer) as unknown as Uint8Array;
+    else
+      ctx.argVals.buffer = Array.from(ctx.argVals.buffer) as unknown as Uint8Array;
+
+    expect(() => isArray(args, ctx)).toThrow("received an invalid argument list");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
 test("Array.isArray rejects argument lists with truncated backing capacity", () => {
   for (const storage of ["kinds", "values"] as const) {
     const ctx = createContext();
