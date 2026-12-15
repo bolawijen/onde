@@ -219,12 +219,12 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 }
 
 export function expr(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
-  const ted = exprImpl(dest, expr, ctx, index);
-  if (!ted) {
+  const supported = exprImpl(dest, expr, ctx, index);
+  if (!supported) {
     if (index >= 0) ctx.warnings.push(`expression ${syntaxKindName((expr as AstTable).kinds[index])} at byte ${(expr as AstTable).starts[index]} cannot be lowered`);
     else warnUnsupported(expr as ts.Expression, "expression form is not implemented or cannot be lowered", ctx);
   }
-  return ted;
+  return supported;
 }
 
 function evalExpression(dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
