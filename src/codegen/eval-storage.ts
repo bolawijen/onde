@@ -31,7 +31,8 @@ export function loadVariableDestination(nameId: number, destination: number, ctx
 
 export function nameValueRegister(nameId: number, scratch: number, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(nameId, ctx);
-  if (location?.kind === "global" && location.register !== undefined) return location.register;
+  if (location?.kind === "global" && location.register !== undefined && ctx.functionFrame === undefined)
+    return location.register;
   if (location) {
     loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
     return scratch;
