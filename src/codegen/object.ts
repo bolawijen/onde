@@ -27,7 +27,8 @@ function objectAccessRoot(expr: ts.Expression, properties: string[]): string | u
   let node: ts.Expression = expr;
   while (node.kind === SyntaxKind.ParenthesizedExpression ||
          node.kind === SyntaxKind.AsExpression ||
-         node.kind === SyntaxKind.NonNullExpression)
+         node.kind === SyntaxKind.NonNullExpression ||
+         node.kind === SyntaxKind.SatisfiesExpression)
     node = (node as ts.ParenthesizedExpression | ts.AsExpression | ts.NonNullExpression).expression;
   while (node.kind === SyntaxKind.PropertyAccessExpression) {
     properties.unshift(identifierText((node as ts.PropertyAccessExpression).name));
