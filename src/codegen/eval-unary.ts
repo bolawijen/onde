@@ -13,7 +13,7 @@ export interface UnaryExpressionCallbacks {
   isFloat: (expression: ts.Expression, ctx: CompilerContext) => boolean;
   updateName: (nameId: number, increment: boolean, ctx: CompilerContext) => boolean;
   updateProperty: (expression: ts.Expression, increment: boolean, ctx: CompilerContext) => boolean;
-  updateTableProperty: (table: AstTable, index: number, increment: boolean, ctx: CompilerContext) => boolean;
+  updateTableProperty: (table: AstTable, index: number, increment: boolean, ctx: CompilerContext, evaluate: UnaryExpressionCallbacks["evaluate"]) => boolean;
 }
 
 export function unaryExpression(
@@ -34,7 +34,7 @@ export function unaryExpression(
         if (table.kinds[operand] === SyntaxKind.Identifier)
           return callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx);
         if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
-          return callbacks.updateTableProperty(table, operand, increment, ctx);
+          return callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate);
         return false;
       }
       if (operator !== "-") return false;
