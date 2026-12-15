@@ -245,8 +245,15 @@ export function parse(source: Bytes): AstTable {
       const literal = appendNode(ast, SyntaxKind.ArrayLiteralExpression, -1, start, 0);
 
       while (tokens.kinds[token] !== SyntaxKind.CloseBracketToken) {
-        const element = parseBinary(1);
-        attachChild(ast, literal, element);
+        if (tokens.kinds[token] === SyntaxKind.DotDotDotToken) {
+          const spreadStart = tokens.starts[token++];
+          const spread = appendNode(ast, SyntaxKind.SpreadElement, literal, spreadStart, 0);
+          const expression = parseBinary(1);
+          attachChild(ast, spread, expression);
+          setNodeLength(ast, spread, ast.starts[expression] + nodeLength(ast, expression) - spreadStart);
+        } else {
+          attachChild(ast, literal, parseBinary(1));
+        }
         if (tokens.kinds[token] === SyntaxKind.CommaToken) {
           token++;
           if (tokens.kinds[token] === SyntaxKind.CloseBracketToken) break;

@@ -83,6 +83,17 @@ test("rejects incomplete constructor type arguments", () => {
   expect(() => parse(toBytes("new Set<string();"))).toThrow(/expected '>'/);
 });
 
+test("parses spread elements in array literals", () => {
+  const ast = parse(toBytes("const values = [first, ...rest];"));
+  const spread = ast.kinds.indexOf(SyntaxKind.SpreadElement);
+  expect(spread).toBeGreaterThanOrEqual(0);
+  expect(nodeLength(ast, spread)).toBe("...rest".length);
+});
+
+test("rejects an empty array spread element", () => {
+  expect(() => parse(toBytes("const values = [...];"))).toThrow(SyntaxError);
+});
+
 test("parses other scalar values in array and object literals", () => {
   const array = parse(toBytes('(["text", true, false, null, undefined, -1244, +121, 1.5, 1_200]);'));
   const object = parse(toBytes('({ text: "text", yes: true, no: false, nil: null, missing: undefined, negative: -1244, positive: +121, ratio: 1.5, count: 1_200 });'));

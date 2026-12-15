@@ -240,7 +240,15 @@ export function lex(source: Bytes): LexResult {
       case 0x7d: push(SyntaxKind.CloseBraceToken, start); break;
       case 0x5b: push(SyntaxKind.OpenBracketToken, start); break;
       case 0x5d: push(SyntaxKind.CloseBracketToken, start); break;
-      case 0x2e: push(SyntaxKind.DotToken, start); break;
+      case 0x2e:
+        if (cursor + 2 < source.length && source.getUint8(cursor + 1) === 0x2e &&
+            source.getUint8(cursor + 2) === 0x2e) {
+          cursor += 3;
+          push(SyntaxKind.DotDotDotToken, start);
+          continue;
+        }
+        push(SyntaxKind.DotToken, start);
+        break;
       case 0x2c: push(SyntaxKind.CommaToken, start); break;
       case 0x3b: push(SyntaxKind.SemicolonToken, start); break;
       case 0x3a: push(SyntaxKind.ColonToken, start); break;
