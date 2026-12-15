@@ -2,8 +2,8 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, writeIntern } from "../name";
-import { readNameId, writeNameId } from "../name";
+import { readIntern, writeIntern, readNameLocation, writeNameLocation } from "../name";
+import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { movImm, movReg } from "./control-flow";
 import { evalString } from "./tables";
 import { writeU32 } from "./args";
@@ -39,8 +39,11 @@ function resolveValue(expr: ts.Expression, ctx: CompilerContext): IterationValue
     }
 
     case SyntaxKind.Identifier: {
-      const reg = readNameId(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
-      return reg !== undefined ? { reg } : undefined;
+      const location = readNameLocation(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
+      if (!location) return undefined;
+      if (location.kind === "global" && location.register !== undefined) return { reg: location.register };
+      loadNameLocation(10, location, ctx.functionFrame ?? undefined, ctx);
+      return { reg: 10 };
     }
   }
   return undefined;
@@ -91,8 +94,11 @@ export function bindIteration(name: string, value: IterationValue, ctx: Compiler
     writeU32(ctx.stringVals, writeIntern(name, ctx), writeIntern(value.str, ctx) + 1);
     return;
   }
-  const reg = writeNameId(writeIntern(name, ctx), ctx);
-  if (reg === undefined) return;
+  const location = writeNameLocation(writeIntern(name, ctx), ctx);
+  if (!location) return;
+  const reg = location.kind === "global" && location.register !== undefined ? location.register : 10;
   if ("imm" in value) movImm(reg, value.imm, ctx);
-  else movReg(reg, value.reg, ctx);
+  else if (value.reg !== reg) movReg(reg, value.reg, ctx);
+  if (location.kind === "local" || location.register === undefined)
+    storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
 }
