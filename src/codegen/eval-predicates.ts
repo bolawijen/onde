@@ -1,3 +1,56 @@
+import { SyntaxKind } from "../parser/syntax";
+import type { AstTable } from "../parser/ast";
+import { operatorText } from "../parser/ast";
+import { readIntern, readNameId, readNameLocation } from "../name";
+import type { CompilerContext } from "./context";
+import { astText } from "./ast-text";
+import { constantNumber } from "./eval-constants";
+
+export function isStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression) return true;
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return isStringValue(table, table.firstChildren[index], ctx);
+  if (kind === SyntaxKind.Identifier)
+    return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
+  return false;
+}
+
+export function isBooleanOperandSupported(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+    index = table.firstChildren[index];
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword) return true;
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    const id = readIntern(name, ctx);
+    return name === "undefined" || constantNumber(table, index, ctx) !== undefined ||
+      id >= 0 && (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression && (operatorText(table, index) === "+" || operatorText(table, index) === "-"))
+    return isBooleanOperandSupported(table, table.firstChildren[index], ctx);
+  return false;
+}
+
+export function isBooleanConditionSupported(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+    index = table.firstChildren[index];
+  if (table.kinds[index] !== SyntaxKind.BinaryExpression) return isBooleanOperandSupported(table, index, ctx);
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  const operator = operatorText(table, index);
+  if (operator === "&&" || operator === "||")
+    return isBooleanConditionSupported(table, left, ctx) &&
+      isBooleanConditionSupported(table, right, ctx);
+  if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
+      operator === "<" || operator === "<=" || operator === ">" || operator === ">=")
+    return isBooleanOperandSupported(table, left, ctx) &&
+      isBooleanOperandSupported(table, right, ctx);
+  return false;
+}
+
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
