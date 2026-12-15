@@ -182,7 +182,13 @@ export function parse(source: Bytes): AstTable {
         attachChild(ast, call, expression);
         token++;
         while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
-          attachChild(ast, call, parseBinary(1));
+          if (tokens.kinds[token] === SyntaxKind.DotDotDotToken) {
+            const spreadStart = tokens.starts[token++];
+            const spread = appendNode(ast, SyntaxKind.SpreadElement, call, spreadStart, 0);
+            const value = parseBinary(1);
+            attachChild(ast, spread, value);
+            setNodeLength(ast, spread, ast.starts[value] + nodeLength(ast, value) - spreadStart);
+          } else attachChild(ast, call, parseBinary(1));
           if (tokens.kinds[token] === SyntaxKind.CommaToken) {
             token++;
             if (tokens.kinds[token] === SyntaxKind.CloseParenToken) break;
@@ -456,7 +462,13 @@ export function parse(source: Bytes): AstTable {
         attachChild(ast, call, callee);
         token++;
         while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
-          attachChild(ast, call, parseBinary(1));
+          if (tokens.kinds[token] === SyntaxKind.DotDotDotToken) {
+            const spreadStart = tokens.starts[token++];
+            const spread = appendNode(ast, SyntaxKind.SpreadElement, call, spreadStart, 0);
+            const value = parseBinary(1);
+            attachChild(ast, spread, value);
+            setNodeLength(ast, spread, ast.starts[value] + nodeLength(ast, value) - spreadStart);
+          } else attachChild(ast, call, parseBinary(1));
           if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
           else break;
         }

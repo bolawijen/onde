@@ -110,6 +110,17 @@ test("rejects an unterminated regular expression", () => {
     .toThrow(/unterminated regular expression/);
 });
 
+test("parses spread arguments in calls and constructors", () => {
+  for (const source of ["push(first, ...values);", "new List(...values);"]) {
+    const ast = parse(toBytes(source));
+    expect(ast.kinds).toContain(SyntaxKind.SpreadElement);
+  }
+});
+
+test("rejects a call spread without a value", () => {
+  expect(() => parse(toBytes("push(...);"))).toThrow(SyntaxError);
+});
+
 test("parses bitwise-not as a prefix operator", () => {
   const ast = parse(toBytes("const mask = ~flags;"));
   const expression = ast.kinds.indexOf(SyntaxKind.PrefixUnaryExpression);
