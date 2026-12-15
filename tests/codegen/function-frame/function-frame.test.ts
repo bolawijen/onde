@@ -206,3 +206,22 @@ test("canonical name locations load and store through their actual storage", () 
   expect(() => loadNameLocation(0, { kind: "local", slot: 0 }, undefined, createContext()))
     .toThrow("local name load requires an active function frame");
 });
+
+test("active function frames never treat rbp as a cached global register", () => {
+  const ctx = createContext();
+  let framePointerGlobal = -1;
+  for (let i = 0; i < 6; i++) {
+    const id = writeIntern(`global${i}`, ctx);
+    const location = writeNameLocation(id, ctx);
+    if (i === 5) {
+      expect(location).toMatchObject({ kind: "global", register: 5 });
+      framePointerGlobal = id;
+    }
+  }
+
+  ctx.functionFrame = createFunctionFrameLayout(0, 0);
+  expect(readNameLocation(framePointerGlobal, ctx)).toMatchObject({
+    kind: "global",
+    register: undefined,
+  });
+});
