@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
-import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
+import { nameVarRegister, readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import {
   ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
 } from "./args";
@@ -201,7 +201,12 @@ function writeSourceArgv(list: number, argIndex: number, table: AstTable, index:
   return true;
 }
 
-function writeSourceArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+type SourceCallArguments = { list: number; savedRegisters: number[] };
+
+function writeSourceArg(
+  list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext,
+  savedRegisters: number[],
+): boolean {
   if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.StringLiteral) {
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
@@ -211,24 +216,33 @@ function writeSourceArg(list: number, argIndex: number, table: AstTable, index: 
   if (table.kinds[index] === SyntaxKind.Identifier) return writeIdentifierArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
-  if (table.kinds[index] === SyntaxKind.ConditionalExpression && argIndex < ARG_REG_COUNT) {
-    const register = argRegister(argIndex);
-    if (!evaluateSourceExpression(register, table, ctx, index)) return false;
+  if (table.kinds[index] === SyntaxKind.ConditionalExpression && savedRegisters.length < ARG_REG_COUNT) {
+    const register = nameVarRegister(savedRegisters.length);
+    pushReg(register, ctx);
+    savedRegisters.push(register);
+    if (!evaluateSourceExpression(register, table, ctx, index)) {
+      savedRegisters.pop();
+      popReg(register, ctx);
+      return false;
+    }
     writeArg(list, argIndex, ARG_REGISTER, register, ctx);
     return true;
   }
   return false;
 }
-function buildSourceCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
+
+function buildSourceCallArguments(table: AstTable, callee: number, ctx: CompilerContext): SourceCallArguments {
   const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
+  const savedRegisters: number[] = [];
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeSourceArg(args, argIndex, table, arg, ctx)) {
+    if (!writeSourceArg(args, argIndex, table, arg, ctx, savedRegisters)) {
+      for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
       throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
     }
     argIndex++;
   }
-  return args;
+  return { list: args, savedRegisters };
 }
 
 type SourceCallEmitter = (args: number, ctx: CompilerContext) => any;
@@ -267,13 +281,17 @@ function invokeSourceMember(
   table: AstTable, callee: number, ctx: CompilerContext,
   resolved: any,
 ): void {
+  const built = buildSourceCallArguments(table, callee, ctx);
   try {
-    ctx.sourceCallResult = resolved.member!(buildSourceCallArguments(table, callee, ctx), ctx);
+    ctx.sourceCallResult = resolved.member!(built.list, ctx);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     ctx.warnings.push(`source API ${resolved.name}() could not be lowered: ${reason}`);
     if (ctx.deferPluginErrors) ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
     else throw error;
+  } finally {
+    for (let i = built.savedRegisters.length - 1; i >= 0; i--)
+      popReg(built.savedRegisters[i], ctx);
   }
 }
 
