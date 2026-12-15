@@ -37,3 +37,18 @@ test("global object pointers beyond six register aliases use data slots", () => 
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[7]);
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[8]);
 });
+
+test("functions read and update module globals through data slots", () => {
+  const ctx = compile(`
+    let shared = 1;
+    function update() {
+      shared = 2;
+      shared += 3;
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.globalNameIds).toHaveLength(1);
+  expect(ctx.globalOffsets).toHaveLength(1);
+  expect(ctx.patchIndexes.filter((offset) => offset === ctx.globalOffsets[0]).length).toBeGreaterThanOrEqual(3);
+});
