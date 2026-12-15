@@ -5,14 +5,46 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { funcIndex } from "./functions";
 import { astText } from "./ast-text";
+import { objectPropertySlot, PROP_OBJECT } from "./tables";
+
+/**
+ * Resolve the statically-known layout of an object-valued argument.
+ *
+ * A function may return one of its parameters. In that case the call result
+ * inherits the layout of the corresponding argument, including when the
+ * argument is a nested property (for example identity(state.options)).
+ */
+function objectArgumentLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
+  const properties: string[] = [];
+  let root = argument;
+  while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[root];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (receiver === -1 || property === -1) return -1;
+    properties.unshift(astText(table, property));
+    root = receiver;
+  }
+  if (table.kinds[root] !== SyntaxKind.Identifier) return -1;
+
+  const rootId = readIntern(astText(table, root), ctx);
+  let layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+  if (layout < 0) return -1;
+
+  for (let i = 0; i < properties.length; i++) {
+    const slot = objectPropertySlot(layout, properties[i], ctx);
+    if (slot < 0 || ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return -1;
+    const childLayout = ctx.objectPropObjectIds[slot];
+    if (childLayout === undefined || childLayout < 0) return -1;
+    layout = childLayout;
+  }
+  return layout;
+}
 
 function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: number, ctx: CompilerContext): number {
   if (paramIndex < 0) return -1;
   let argument = table.nextSiblings[callee];
   for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
-  if (argument === -1 || table.kinds[argument] !== SyntaxKind.Identifier) return -1;
-  const id = readIntern(astText(table, argument), ctx);
-  return id < 0 ? -1 : (ctx.objectLayouts[id] ?? -1);
+  return argument === -1 ? -1 : objectArgumentLayout(table, argument, ctx);
 }
 
 function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
