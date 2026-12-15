@@ -1,4 +1,5 @@
 import type * as ts from "typescript";
+import { forEachChild } from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
@@ -325,7 +326,7 @@ function countFunctionLocalDeclarations(sf: ts.SourceFile, fi: number, ctx: Comp
   let count = 0;
   const visit = (node: ts.Node): void => {
     if (node.kind === SyntaxKind.VariableDeclaration) count++;
-    node.forEachChild(visit);
+    forEachChild(node, visit);
   };
   if (fn.body) visit(fn.body);
   return count;
