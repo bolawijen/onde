@@ -62,3 +62,29 @@ test("conditional expression rolls back a failed condition fallback", () => {
   expect(ctx.instructs.length).toBe(checkpoint);
   expect(ctx.instructs.getUint8(0)).toBe(0xcc);
 });
+
+test("conditional expression patches jumps to skip the unselected arm", () => {
+  const { ast, index } = conditional("const value = flag ? 1 : 2;");
+  const ctx = createContext();
+  const condition = { left: { reg: 10 }, right: { imm: 0 }, jcc: 0x84 };
+  const lowered = conditionalExpression(12, ast, ctx, index, {
+    resolveCondition: () => condition,
+    evaluate: (_dest, _expression, context) => {
+      context.instructs.push(0x90);
+      return true;
+    },
+  });
+
+  expect(lowered).toBe(true);
+  // cmp r10, 0 (7 bytes), jcc rel32 (6 bytes), true arm (1 byte),
+  // jmp rel32 (5 bytes), false arm (1 byte).
+  const falseArmStart = 19;
+  const end = 20;
+  expect(ctx.instructs.getUint8(7)).toBe(0x0f);
+  expect(ctx.instructs.getUint8(8)).toBe(0x84);
+  expect(ctx.instructs.getUint32(9)).toBe(falseArmStart - 13);
+  expect(ctx.instructs.getUint8(14)).toBe(0xe9);
+  expect(ctx.instructs.getUint32(15)).toBe(end - 19);
+  expect(ctx.instructs.getUint8(13)).toBe(0x90);
+  expect(ctx.instructs.getUint8(falseArmStart)).toBe(0x90);
+});
