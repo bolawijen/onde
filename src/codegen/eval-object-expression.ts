@@ -7,7 +7,7 @@ type EvaluateExpression = (
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number,
 ) => boolean;
 
-export function lowerObjectLiteralExpression(
+export function objectLiteralExpression(
   dest: number,
   expression: ts.Expression | AstTable,
   ctx: CompilerContext,
