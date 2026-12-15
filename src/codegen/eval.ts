@@ -374,12 +374,18 @@ function astArgvIndex(table: AstTable, index: number): number | undefined {
   return Number.isSafeInteger(value) && value >= 2 ? value : undefined;
 }
 
+function astStringLiteralValue(table: AstTable, index: number): string | undefined {
+  if (table.kinds[index] !== SyntaxKind.StringLiteral) return undefined;
+  const literal = astText(table, index);
+  if (literal.length < 2 || literal[0] !== '"' && literal[0] !== "'" ||
+      literal[literal.length - 1] !== literal[0]) return undefined;
+  return literal.slice(1, -1);
+}
+
 function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
   if (dest === R_R10 || dest === R_R11) return false;
-  const literal = astText(table, literalIndex);
-  if (table.kinds[literalIndex] !== SyntaxKind.StringLiteral || literal.length < 2 ||
-      literal[0] !== '"' && literal[0] !== "'" || literal[literal.length - 1] !== literal[0]) return false;
-  const value = literal.slice(1, -1);
+  const value = astStringLiteralValue(table, literalIndex);
+  if (value === undefined) return false;
   bunArg(R_R10, argvIndex, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < value.length; i++) {
