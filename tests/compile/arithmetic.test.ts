@@ -29,6 +29,7 @@ test("arithmetic removes identity operations with constant right operands", () =
     let negated = value * -1;
     let zeroed = value * (2 - 2);
     let divided = value / 1;
+    let negatedDivision = value / -1;
     let remainder = value % -1;
     let andZero = value & 0;
     let andOnes = value & -1;
