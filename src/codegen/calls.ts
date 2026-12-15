@@ -235,31 +235,42 @@ function resolveNativeCall(table: AstTable, callee: number, ctx: CompilerContext
   return undefined;
 }
 
-// Lower a native AST call through the same registered plugin emitters as the
-// TypeScript frontend. The call's callee and arguments stay as row indexes.
-export function nativeCall(
-  dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
+function invokeNativeMember(
+  table: AstTable, callee: number, ctx: CompilerContext,
+  resolved: { name: string; member: ((args: unknown[], ctx: CompilerContext) => number | void) | undefined },
+): void {
+  try {
+    ctx.nativeCallResult = resolved.member!(buildNativeCallArguments(table, callee, ctx), ctx);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    ctx.warnings.push(`native API ${resolved.name}() could not be lowered: ${reason}`);
+    if (ctx.deferPluginErrors) ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
+    else throw error;
+  }
+}
+
+function lowerNativeCall(
+  dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
 ): boolean {
-  const resolved = resolveNativeCall(table, table.firstChildren[index], ctx);
+  const resolved = resolveNativeCall(table, callee, ctx);
   if (!resolved) return false;
   if (!resolved.member) {
     ctx.warnings.push(`plugin function "${resolved.name}" has no registered emitter`);
     return false;
   }
+  ctx.nativeCallResult = undefined;
+  invokeNativeMember(table, callee, ctx, resolved);
+  if (typeof ctx.nativeCallResult === "number" && ctx.nativeCallResult !== dest)
+    movReg(dest, ctx.nativeCallResult, ctx);
+  return typeof ctx.nativeCallResult === "number" || statement;
+}
 
-  try {
-    const result = resolved.member(buildNativeCallArguments(table, table.firstChildren[index], ctx), ctx);
-    if (typeof result === "number" && result !== dest) movReg(dest, result, ctx);
-    return typeof result === "number" || statement;
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    ctx.warnings.push(`native API ${resolved.name}() could not be lowered: ${reason}`);
-    if (ctx.deferPluginErrors) {
-      ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
-      return false;
-    }
-    throw error;
-  }
+// Lower a native AST call through the same registered plugin emitters as the
+// TypeScript frontend. The call's callee and arguments stay as row indexes.
+export function nativeCall(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
+): boolean {
+  return lowerNativeCall(dest, table, table.firstChildren[index], ctx, statement);
 }
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
