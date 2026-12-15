@@ -1008,27 +1008,38 @@ function applyOp(dest: number, op: BinOp, rhsExpr: ts.Expression, ctx: CompilerC
   return false;
 }
 
+function tableNameDestination(table: AstTable, left: number, ctx: CompilerContext): number | undefined {
+  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
+  return location?.kind === "global" ? R_R10 : readNameId(readIntern(astText(table, left), ctx), ctx);
+}
+
+function loadTableName(table: AstTable, left: number, destination: number, ctx: CompilerContext): void {
+  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
+  if (location?.kind === "global") loadNameLocation(destination, location, undefined, ctx);
+}
+
+function storeTableName(table: AstTable, left: number, source: number, ctx: CompilerContext): void {
+  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
+  if (location?.kind === "global") storeNameLocation(location, source, undefined, ctx);
+}
+
 function assignTableIdentifierValue(
   table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
 ): boolean {
-  const nameId = readIntern(astText(table, left), ctx);
-  const location = readNameLocation(nameId, ctx);
-  const global = location?.kind === "global" ? location : undefined;
-  const dest = global ? R_R10 : readNameId(nameId, ctx);
+  const dest = tableNameDestination(table, left, ctx);
   if (dest === undefined) return false;
-
   if (operator === "=") {
     if (!expr(dest, table, ctx, right)) return false;
   } else {
     const op = nativeBinOp(operator.slice(0, -1));
     if (op === undefined) return false;
-    if (global) loadNameLocation(dest, global, undefined, ctx);
+    loadTableName(table, left, dest, ctx);
     if (!applyNativeOp(dest, op, table, right, ctx)) return false;
   }
-
-  if (global) storeNameLocation(global, dest, undefined, ctx);
-  ctx.floatVars[nameId] = 0;
-  setIntegerVar(ctx, nameId, operator === "=" ? nativeIntegerExpression(table, right, ctx) : undefined);
+  storeTableName(table, left, dest, ctx);
+  ctx.floatVars[readIntern(astText(table, left), ctx)] = 0;
+  setIntegerVar(ctx, readIntern(astText(table, left), ctx),
+    operator === "=" ? nativeIntegerExpression(table, right, ctx) : undefined);
   return true;
 }
 
