@@ -21,7 +21,7 @@ async function runSmoke(label: string, command: string[]): Promise<void> {
     new Response(proc.stdout).text(),
   ]);
   if (code !== 0) throw new Error(`${label} failed with exit code ${code}`);
-  const expected = "Halo mande. Onde mande, lamak bana rendang ko!\n";
+  const expected = "self-host runtime passed\n";
   if (output !== expected)
     throw new Error(`${label} produced unexpected output: ${JSON.stringify(output)}`);
 }
@@ -47,7 +47,7 @@ async function selfhost(): Promise<void> {
   await requireArtifact(stage2);
 
   // Stage 2 must compile and run an ordinary program before it is trusted.
-  await run("stage 2 compiling smoke test", [stage2, "./tests/hi.ts", "-o", stage2Smoke]);
+  await run("stage 2 compiling smoke test", [stage2, "./tests/selfhost-smoke.ts", "-o", stage2Smoke]);
   await requireArtifact(stage2Smoke);
   await runSmoke("stage 2 smoke executable", [stage2Smoke]);
 
@@ -55,7 +55,7 @@ async function selfhost(): Promise<void> {
   // and retain the ability to compile and run the same smoke program.
   await run("stage 2 compiling Onde", [stage2, "./src/onde.ts", "-o", stage3]);
   await requireArtifact(stage3);
-  await run("stage 3 compiling smoke test", [stage3, "./tests/hi.ts", "-o", stage3Smoke]);
+  await run("stage 3 compiling smoke test", [stage3, "./tests/selfhost-smoke.ts", "-o", stage3Smoke]);
   await requireArtifact(stage3Smoke);
   await runSmoke("stage 3 smoke executable", [stage3Smoke]);
 
@@ -63,14 +63,14 @@ async function selfhost(): Promise<void> {
   // programs. Stage 4 must remain executable and preserve that behavior.
   await run("stage 3 compiling Onde", [stage3, "./src/onde.ts", "-o", stage4]);
   await requireArtifact(stage4);
-  await run("stage 4 compiling smoke test", [stage4, "./tests/hi.ts", "-o", stage4Smoke]);
+  await run("stage 4 compiling smoke test", [stage4, "./tests/selfhost-smoke.ts", "-o", stage4Smoke]);
   await requireArtifact(stage4Smoke);
   await runSmoke("stage 4 smoke executable", [stage4Smoke]);
 
   // Keep validating compiler-on-compiler output at the latest stage too.
   await run("stage 4 compiling Onde", [stage4, "./src/onde.ts", "-o", stage5]);
   await requireArtifact(stage5);
-  await run("stage 5 compiling smoke test", [stage5, "./tests/hi.ts", "-o", stage5Smoke]);
+  await run("stage 5 compiling smoke test", [stage5, "./tests/selfhost-smoke.ts", "-o", stage5Smoke]);
   await requireArtifact(stage5Smoke);
   await runSmoke("stage 5 smoke executable", [stage5Smoke]);
 }
