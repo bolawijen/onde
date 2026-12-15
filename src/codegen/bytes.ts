@@ -91,10 +91,13 @@ export function allocTypedArrayByName(name: string, typeName: string, count: num
   if (size === 0 || !Number.isSafeInteger(count) || count < 0 || count * size > 0x7ffff000)
     return false;
 
-  const reg = writeNameId(writeIntern(name, ctx), ctx);
+  const id = writeIntern(name, ctx);
+  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
+  const reg = location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
   if (reg === undefined) return false;
 
   mmap(Math.max(1, count * size), reg, ctx);
+  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
   registerBuffer(name, size, typedArraySigned(typeName), count, ctx);
   return true;
 }
