@@ -5,7 +5,8 @@ import {
   writeArg, writeArgList,
 } from "../../src/codegen/args";
 import { isArray } from "../../src/plugins/array";
-import { writeIntern } from "../../src/name";
+import { writeIntern, readIntern } from "../../src/name";
+import { registerBuffer, resetTables } from "../../src/codegen/tables";
 
 test("Array.isArray emits true only for known array arguments", () => {
   const ctx = createContext();
@@ -58,4 +59,18 @@ test("Array.isArray rejects an unclassified runtime pointer", () => {
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_REGISTER, 3, ctx);
   expect(() => isArray(args, ctx)).toThrow("cannot classify an unknown runtime value");
+});
+
+
+test("buffer registration and table reset clear stale array identity", () => {
+  const ctx = createContext();
+  const id = writeIntern("values", ctx);
+  ctx.arrayVars[id] = 1;
+  registerBuffer("values", 8, false, 2, ctx);
+  expect(ctx.arrayVars[id]).toBe(0);
+
+  ctx.arrayVars[id] = 1;
+  resetTables(ctx);
+  expect(ctx.arrayVars[id]).toBeUndefined();
+  expect(readIntern("values", ctx)).toBe(id);
 });
