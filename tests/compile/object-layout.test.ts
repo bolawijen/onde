@@ -19,3 +19,15 @@ test("conditional object returns reuse the nested Bytes layout", () => {
   expect(ctx.objectPropNames[childStart]).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[childStart + 1]).toBe(PROP_NUMBER);
 });
+
+
+test("native postfix increment and decrement update object properties", () => {
+  const ctx = compile(`
+    let state = { angle: 0 };
+    state.angle++;
+    state.angle--;
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
