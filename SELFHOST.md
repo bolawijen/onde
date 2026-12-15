@@ -10,9 +10,32 @@ rebuild itself successfully.
 self-host build does not yet produce a working compiler executable. Do not
 retire the TypeScript parser or mark this checkpoint complete.
 
-The current branch checkpoint recorded here is
+The last recorded CI checkpoint in this document is
 `feat/native-compiler` at `3bab8dea18d0a49e30c7263bf2f4098b88191caa`
-(2026-12-15). Recheck CI and the branch head before relying on this snapshot.
+(2026-12-15). This is a historical checkpoint, not a claim about the current
+branch head. Recheck CI and current diagnostics before treating any blocker
+below as still current.
+
+## Scope boundary: self-host versus UI targets
+
+The self-host checkpoint is the native machine-code compiler path. Browser UI
+and OS UI are later platform/product targets and are **not prerequisites** for
+retiring the TypeScript parser or proving compiler self-hosting.
+
+Svelte is planned as a shared UI authoring path with distinct platform
+integrations:
+- **Browser UI:** Svelte components build to JavaScript for browser execution.
+- **OS UI:** Svelte components target a native UI host/renderer (GTK is an
+  initial candidate), without treating DOM or a WebView as native rendering.
+
+Keep these efforts outside the self-host critical path. The compiler must first
+satisfy the bootstrap, self-host build, and rebuild acceptance criteria below.
+Svelte, browser runtime, GTK, CSS, and UI rendering support must not be added
+to the self-host blocker list unless compiler source itself explicitly depends
+on them.
+
+The platform/UI architecture and its phased work belong in
+[`docs/COMPILER_ROADMAP.md`](docs/COMPILER_ROADMAP.md).
 
 ## Bootstrap compiler and smoke check
 
