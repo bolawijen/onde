@@ -33,7 +33,7 @@ export type AstTable = {
 
 function grow<T extends Uint8Array | Uint16Array | Int32Array | Uint32Array>(column: T, capacity: number): T {
   if (column.length >= capacity) return column;
-  const nextCapacity = Math.max(capacity, Math.max(16, column.length * 2));
+  const nextCapacity = Math.max(capacity, Math.max(16, capacity * 2));
   const next = new (column.constructor as { new(length: number): T })(nextCapacity);
   next.set(column as never);
   if (next instanceof Int32Array) next.fill(-1, column.length);
