@@ -174,6 +174,36 @@ test("TypeScript function calls preserve multiple earlier arguments across neste
   expect(bytes).toContain(0x5e); // pop rsi
 });
 
+test("function calls preserve five ABI arguments across a nested sixth argument", () => {
+  const file = createSourceFile(
+    "nested-sixth-function-argument.ts",
+    "target(1, 2, 3, 4, 5, inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(6);
+
+  const result = evalUserCall(call, 0, ctx, (dest, expression, context) => {
+    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
+    for (let i = 0; i < 5; i++) movImm(argRegister(i), 90 + i, context);
+    movImm(dest, 42, context);
+    return true;
+  });
+
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const contains = (sequence: number[]) =>
+    bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
+
+  expect(result).toBe(0);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+  expect(contains([0x57, 0x56, 0x52, 0x51, 0x41, 0x50])).toBe(true);
+  expect(contains([0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f])).toBe(true);
+});
+
 test("function call arguments preserve floating-point literals", () => {
   const compile = (literal: string) => {
     const file = createSourceFile("float-function-call.ts", `target(${literal});`, ScriptTarget.Latest, true);
