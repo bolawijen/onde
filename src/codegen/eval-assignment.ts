@@ -1,0 +1,33 @@
+import type { AstTable } from "../parser/ast";
+import { readIntern } from "../name";
+import { SyntaxKind } from "../parser/syntax";
+import { astText } from "./ast-text";
+import type { CompilerContext } from "./context";
+import { tableNameDestination, loadTableName, storeTableName } from "./eval-storage";
+
+type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+type CompoundAssignment = (dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext) => boolean;
+type IntegerAnalysis = (table: AstTable, index: number, ctx: CompilerContext) => boolean | undefined;
+
+export function assignTableIdentifierValue(
+  table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
+  evaluate: TableEvaluator, applyCompound: CompoundAssignment,
+  setInteger: (ctx: CompilerContext, nameId: number, value: boolean | undefined) => void,
+  isInteger: IntegerAnalysis,
+): boolean {
+  const dest = tableNameDestination(table, left, ctx);
+  if (dest === undefined) return false;
+  if (operator === "=") {
+    if (!evaluate(dest, table, ctx, right)) return false;
+  } else {
+    loadTableName(table, left, dest, ctx);
+    if (!applyCompound(dest, operator, table, right, ctx)) return false;
+  }
+  storeTableName(table, left, dest, ctx);
+  const nameId = readIntern(astText(table, left), ctx);
+  ctx.floatVars[nameId] = 0;
+  ctx.booleanVars[nameId] = table.kinds[right] === SyntaxKind.TrueKeyword ||
+    table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
+  setInteger(ctx, nameId, operator === "=" ? isInteger(table, right, ctx) : undefined);
+  return true;
+}
