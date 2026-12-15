@@ -1,5 +1,6 @@
 import type { CompilerContext } from "./context";
-import { readInternText, type NameLocation } from "../name";
+import { readInternText } from "../name";
+import type { NameLocation } from "../name";
 import { addImm, load, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { localFrameOffset } from "./frame-layout";
