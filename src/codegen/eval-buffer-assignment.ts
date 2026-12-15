@@ -27,6 +27,7 @@ function assignBufferValue(
       popReg(target.register, ctx);
       return false;
     }
+    // Restore the buffer base after evaluating the right-hand side.
     popReg(target.register, ctx);
     storeElem(target.register, offset, 0, target.size, ctx);
     return true;
