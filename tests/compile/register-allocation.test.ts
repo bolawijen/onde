@@ -8,6 +8,17 @@ import {
   type RegisterBlock,
 } from "../../src/codegen/register-allocation";
 
+test("6, 7, 8, 16, and 100 simultaneously-live locals allocate or spill", () => {
+  for (const count of [6, 7, 8, 16, 100]) {
+    const intervals = Array.from({ length: count }, (_, value) => ({
+      value, start: 0, end: 20,
+    }));
+    const allocation = allocateLinearScan(intervals);
+    expect(allocation.registers.size).toBe(Math.min(count, 5));
+    expect(allocation.spillSlots.size).toBe(Math.max(0, count - 5));
+  }
+});
+
 test("virtual locals are unlimited and overlapping values spill to unique slots", () => {
   const intervals = Array.from({ length: 100 }, (_, value) => ({
     value, start: 0, end: 10,
