@@ -127,15 +127,24 @@ export function createObjectLayout(propertyNames: number[], ctx: CompilerContext
   return layout;
 }
 
+function objectRegister(name: string, ctx: CompilerContext): number | undefined {
+  const id = writeIntern(name, ctx);
+  const location = ctx.localNames ? undefined : writeNameLocation(id, ctx);
+  return location?.kind === "global" ? location.register ?? 8 : writeNameId(id, ctx);
+}
+
+function commitObjectRegister(name: string, reg: number, ctx: CompilerContext): void {
+  const location = readNameLocation(writeIntern(name, ctx), ctx);
+  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
+}
+
 export function allocObject(name: string, propertyNames: number[], ctx: CompilerContext): number | undefined {
-  const nameId = writeIntern(name, ctx);
-  const location = ctx.localNames ? undefined : writeNameLocation(nameId, ctx);
-  const reg = location?.kind === "global" ? location.register ?? 8 : writeNameId(nameId, ctx);
+  const reg = objectRegister(name, ctx);
   if (reg === undefined) return undefined;
   const layout = createObjectLayout(propertyNames, ctx);
   mmap(Math.max(8, propertyNames.length * 8), reg, ctx);
-  if (location?.kind === "global") storeNameLocation(location, reg, undefined, ctx);
-  ctx.objectLayouts[nameId] = layout;
+  commitObjectRegister(name, reg, ctx);
+  ctx.objectLayouts[writeIntern(name, ctx)] = layout;
   return reg;
 }
 
