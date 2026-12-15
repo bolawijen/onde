@@ -269,7 +269,7 @@ function invokeNativeMember(
   }
 }
 
-function lowerNativeCall(
+function pluginCall(
   dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
 ): boolean {
   const resolved = resolveNativeCall(table, callee, ctx);
@@ -481,7 +481,7 @@ export function nativeCall(
 ): boolean {
   return stringStartsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx) ||
-    lowerNativeCall(dest, table, table.firstChildren[index], ctx, statement);
+    pluginCall(dest, table, table.firstChildren[index], ctx, statement);
 }
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
