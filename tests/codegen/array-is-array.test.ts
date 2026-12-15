@@ -255,3 +255,16 @@ test("Array.isArray rejects negative and fractional array literal child offsets"
     expect(ctx.instructs.length).toBe(0);
   }
 });
+
+test("Array.isArray rejects non-safe child argument counts", () => {
+  for (const count of [0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const ctx = createContext();
+    const child = writeArgList(0, ctx);
+    const args = writeArgList(1, ctx);
+    writeArg(args, 0, ARG_LIST, child, ctx);
+    ctx.callArgCounts[child] = count;
+
+    expect(() => isArray(args, ctx)).toThrow("invalid array literal");
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
