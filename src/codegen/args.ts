@@ -102,6 +102,13 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
   if (kind === ARG_NUMBER && !Array.isArray(ctx.argNumbers))
     throw new RangeError("invalid argument-number storage");
   const slot = ctx.callArgStarts[list] + index;
+  if (kind === ARG_NUMBER) {
+    const descriptor = Object.getOwnPropertyDescriptor(ctx.argNumbers, slot);
+    if (descriptor
+      ? !("value" in descriptor) || descriptor.writable !== true
+      : !Object.isExtensible(ctx.argNumbers))
+      throw new RangeError("invalid argument-number storage");
+  }
   ctx.argKinds.buffer[slot] = kind;
   if (kind === ARG_NUMBER) {
     // Keep numeric arguments in the full-width number SoA. The U32 lane is
