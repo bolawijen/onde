@@ -8,6 +8,7 @@ import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
 import { sourceCall } from "../../src/codegen/calls";
 import { expr } from "../../src/codegen/eval";
 import { expressionElementAccess } from "../../src/codegen/eval-element-access";
+import { assignElementExpression } from "../../src/codegen/eval-element-assignment";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {
@@ -178,4 +179,18 @@ test("ElementAccessExpression: rejects unsupported index before emitting instruc
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
+});
+
+
+test("ElementAccessExpression assignment: lowers computed indexes before the value", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
+  const source = ts.createSourceFile("index.ts", "values[(index + 1) * 2] = index + 2;", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
 });

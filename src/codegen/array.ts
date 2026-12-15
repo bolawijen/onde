@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import {
-  loadElem, loadElemIndexed, movReg, storeElem, storeElemImm,
+  loadElem, loadElemIndexed, movReg, popReg, pushReg, storeElem, storeElemImm,
   storeElemIndexed,
 } from "./control-flow";
 import { allocArray, bufferSize, bufferSigned, evalString, numericLiteral, stringAddr } from "./tables";
@@ -106,17 +106,36 @@ function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: ex
   return expr(RAX, valueExpr, ctx) ? RAX : undefined;
 }
 
+
+function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
+  if (numericLiteral(indexExpr) !== undefined) return true;
+  if (!indexExpr) return false;
+  if (indexExpr.kind === SyntaxKind.Identifier) {
+    const id = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
+    return id >= 0 && !ctx.floatVars[id] &&
+      (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
+  }
+  if (indexExpr.kind === SyntaxKind.ParenthesizedExpression)
+    return canLowerBufferIndex(indexExpr.expression, ctx);
+  if (indexExpr.kind === SyntaxKind.PrefixUnaryExpression) {
+    return (indexExpr.operator === SyntaxKind.PlusToken || indexExpr.operator === SyntaxKind.MinusToken) &&
+      canLowerBufferIndex(indexExpr.operand, ctx);
+  }
+  if (indexExpr.kind === SyntaxKind.BinaryExpression) {
+    const operator = indexExpr.operatorToken.kind;
+    return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+      operator === SyntaxKind.AsteriskToken) &&
+      canLowerBufferIndex(indexExpr.left, ctx) && canLowerBufferIndex(indexExpr.right, ctx);
+  }
+  return false;
+}
+
 export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: number, ctx: CompilerContext, expr: expr): boolean {
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
   buf = bufferSize(buf, ctx);
-  // Reject unsupported index forms before lowering the value expression: a failed
-  // store must not leave unrelated RHS instructions in the output stream.
-  if (numericLiteral(indexExpr) === undefined) {
-    if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-    const indexId = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
-    if (readNameLocation(indexId, ctx) === undefined && readNameId(indexId, ctx) === undefined) return false;
-  }
+  // Validate the complete index shape before emitting either the index or RHS.
+  if (!canLowerBufferIndex(indexExpr, ctx)) return false;
   if (numericLiteral(indexExpr) !== undefined && numericLiteral(valueExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
     valueExpr = numericLiteral(valueExpr);
@@ -130,15 +149,24 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
     storeElem(name, indexExpr * buf, valueExpr, buf, ctx);
     return true;
   }
-  if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  indexExpr = bufferIndexRegister(indexExpr, ctx);
-  if (indexExpr === undefined) return false;
-  if (valueExpr === R10) {
-    movReg(R11, indexExpr, ctx);
-    storeElemIndexed(name, R11, valueExpr, buf, ctx);
-  } else {
-    movReg(R10, indexExpr, ctx);
-    storeElemIndexed(name, R10, valueExpr, buf, ctx);
+  // Preserve JavaScript's index-before-value evaluation order and keep the
+  // computed index live even if RHS lowering reuses its scratch registers.
+  const indexReg = name === R10 ? R11 : R10;
+  pushReg(name, ctx);
+  if (!expr(indexReg, indexExpr, ctx)) {
+    popReg(name, ctx);
+    return false;
   }
+  pushReg(indexReg, ctx);
+  const valueReg = bufferStoreValueRegister(valueExpr, ctx, expr);
+  if (valueReg === undefined) {
+    popReg(indexReg, ctx);
+    popReg(name, ctx);
+    return false;
+  }
+  if (valueReg !== RAX) movReg(RAX, valueReg, ctx);
+  popReg(indexReg, ctx);
+  popReg(name, ctx);
+  storeElemIndexed(name, indexReg, RAX, buf, ctx);
   return true;
 }
