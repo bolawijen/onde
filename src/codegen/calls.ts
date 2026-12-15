@@ -27,7 +27,7 @@ import { readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
-import { cStringEndsWith, cStringIncludes, stringEndsWith, stringIncludes } from "./string";
+import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
@@ -267,10 +267,31 @@ function lowerNativeCall(
 
 // Lower a native AST call through the same registered plugin emitters as the
 // TypeScript frontend. The call's callee and arguments stay as row indexes.
+function lowerNativeStringStartsWith(dest: number, table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || astText(table, property) !== "startsWith") return false;
+  const argument = table.nextSiblings[callee];
+  if (argument === -1 || table.nextSiblings[argument] !== -1 ||
+      (table.kinds[argument] !== SyntaxKind.StringLiteral &&
+       table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
+  if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+  const id = readIntern(astText(table, receiver), ctx);
+  if (id < 0 || !ctx.runtimeStringVars[id]) return false;
+  const reg = readNameArg(astText(table, receiver), ctx);
+  if (reg === undefined) return false;
+  const source = astText(table, argument);
+  const prefix = source.slice(1, -1);
+  return cStringStartsWith(dest, reg, prefix, ctx);
+}
+
 export function nativeCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
 ): boolean {
-  return lowerNativeCall(dest, table, table.firstChildren[index], ctx, statement);
+  return lowerNativeStringStartsWith(dest, table, index, ctx) ||
+    lowerNativeCall(dest, table, table.firstChildren[index], ctx, statement);
 }
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
