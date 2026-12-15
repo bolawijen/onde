@@ -28,7 +28,7 @@ function integerPropertyExpression(table: AstTable, index: number): boolean {
   return property !== -1 && astText(table, property) === "length";
 }
 
-function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   return integerConstantExpression(table, index, ctx) ||
     integerKindExpression(table, index, ctx);
 }
