@@ -224,7 +224,10 @@ function writeSourceArg(
   // the plugin emitter through the ordinary argument descriptor.
   if (table.kinds[index] === SyntaxKind.ConditionalExpression && argIndex < ARG_REG_COUNT) {
     const register = argRegister(argIndex);
-    if (!evaluate(register, table, ctx, index)) return false;
+    for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
+    const supported = evaluate(register, table, ctx, index);
+    for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
+    if (!supported) return false;
     writeArg(list, argIndex, ARG_REGISTER, register, ctx);
     return true;
   }
@@ -559,10 +562,18 @@ function userCallArguments(
   expr: (dest: number, table: AstTable, index: number) => boolean,
   argIndex: number,
 ): boolean {
-  return arg === -1 || (
-    expr(argRegister(argIndex), table, arg) &&
-    userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1)
-  );
+  if (arg === -1) return true;
+  if (argIndex >= ARG_REG_COUNT) return false;
+
+  // A nested call in a later argument may reuse the ABI argument registers.
+  // Spill earlier evaluated arguments while lowering this expression, then
+  // restore them without disturbing the current argument's result.
+  for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
+  const supported = expr(argRegister(argIndex), table, arg);
+  for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
+  if (!supported) return false;
+
+  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
 }
 
 export function sourceUserCall(
