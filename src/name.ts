@@ -251,14 +251,6 @@ export type NameLocation =
 export function writeNameLocation(id: number, ctx: CompilerContext): NameLocation | undefined {
   if (id < 0) return undefined;
   if (ctx.localNames) {
-    const localSlot = readLocalNameSlot(id, ctx);
-    if (localSlot !== undefined) return { kind: "local", slot: localSlot };
-    const globalOffset = readGlobalNameOffset(id, ctx);
-    if (globalOffset !== undefined) return {
-      kind: "global",
-      offset: globalOffset,
-      register: readGlobalNameRegister(id, ctx),
-    };
     const slot = writeLocalNameSlot(id, ctx);
     return slot === undefined ? undefined : { kind: "local", slot };
   }
