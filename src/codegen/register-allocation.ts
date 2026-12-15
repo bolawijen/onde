@@ -199,10 +199,27 @@ export function allocateLinearScan(
     if (free !== undefined) {
       registers.set(current.value, free);
       active.push(current);
+      continue;
+    }
+
+    // Keep the shorter-lived value in a register when it ends before the
+    // active interval with the farthest end. The evicted value is assigned a
+    // single spill home for its entire interval, so this needs no split-range
+    // transitions: every use still has one stable location.
+    let farthestIndex = -1;
+    for (let i = 0; i < active.length; i++) {
+      if (farthestIndex === -1 || active[i].end > active[farthestIndex].end)
+        farthestIndex = i;
+    }
+    const farthest = farthestIndex < 0 ? undefined : active[farthestIndex];
+    if (farthest && farthest.end > current.end) {
+      const register = registers.get(farthest.value)!;
+      registers.delete(farthest.value);
+      spill(farthest);
+      active.splice(farthestIndex, 1);
+      registers.set(current.value, register);
+      active.push(current);
     } else {
-      // Do not evict an already-assigned interval until allocation supports
-      // split ranges and insertion of the corresponding store/reload pair.
-      // Spilling the complete current interval keeps every use in one home.
       spill(current);
     }
   }
