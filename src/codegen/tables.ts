@@ -61,6 +61,7 @@ export function getBuffer(name: string, ctx: CompilerContext): number {
 export function registerBuffer(name: string, size: number, signed: boolean, len: number, ctx: CompilerContext): void {
   const id = writeIntern(name, ctx);
   ctx.bufferSizes[id] = size;
+  ctx.arrayVars[id] = 0;
   ctx.bufferSigned[id] = signed ? 1 : 0;
   ctx.bufferLengths[id] = len;
 }
@@ -305,6 +306,7 @@ export function resetTables(ctx: CompilerContext): void {
   ctx.floatVars.length = 0;
   ctx.integerVars.fill(0);
   ctx.bufferSizes.length = 0;
+  ctx.arrayVars.length = 0;
   ctx.bufferSigned.length = 0;
   ctx.bufferLengths.length = 0;
   ctx.objectPropStarts.length = 0;
