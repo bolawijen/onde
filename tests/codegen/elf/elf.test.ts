@@ -81,3 +81,24 @@ test("ELF entry point executes code at its mapped virtual address", async () => 
     rmSync(path, { force: true });
   }
 });
+
+test("ELF 64-bit header fields preserve the high 32-bit word", () => {
+  const path = `/tmp/onde-elf-high-${process.pid}-${Date.now()}`;
+  const fd = openSync(path, "w");
+  try {
+    writeHeader(fd, ELF_CODE_OFFSET, 0xffc00000, 0);
+  } finally {
+    closeSync(fd);
+  }
+
+  try {
+    const bytes = readFileSync(path);
+    const dataHeader = 64 + 56;
+    expect(bytes.readUInt32LE(dataHeader + 16)).toBe(0);
+    expect(bytes.readUInt32LE(dataHeader + 20)).toBe(1);
+    expect(bytes.readUInt32LE(dataHeader + 24)).toBe(0);
+    expect(bytes.readUInt32LE(dataHeader + 28)).toBe(1);
+  } finally {
+    rmSync(path, { force: true });
+  }
+});
