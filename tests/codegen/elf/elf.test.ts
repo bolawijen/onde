@@ -1,0 +1,55 @@
+import { closeSync, openSync, readFileSync, rmSync } from "fs";
+import { expect, test } from "bun:test";
+import { alignElfDataOffset, ELF_BASE_ADDRESS, ELF_CODE_OFFSET, writeHeader } from "../../../src/codegen/elf";
+
+test("ELF maps code RX and data RW without executable permissions", () => {
+  const path = `/tmp/onde-elf-${process.pid}-${Date.now()}`;
+  const codeSize = ELF_CODE_OFFSET + 128;
+  const dataOffset = alignElfDataOffset(codeSize);
+  const fd = openSync(path, "w");
+  try {
+    writeHeader(fd, codeSize, dataOffset, 64);
+  } finally {
+    closeSync(fd);
+  }
+
+  try {
+    const bytes = readFileSync(path);
+    expect(bytes.readUInt16LE(56)).toBe(3);
+    expect(bytes.readUInt32LE(64)).toBe(1);
+    expect(bytes.readUInt32LE(68)).toBe(5);
+    expect(bytes.readBigUInt64LE(64 + 8)).toBe(0n);
+    expect(bytes.readBigUInt64LE(64 + 32)).toBe(BigInt(codeSize));
+
+    const dataHeader = 64 + 56;
+    expect(bytes.readUInt32LE(dataHeader)).toBe(1);
+    expect(bytes.readUInt32LE(dataHeader + 4)).toBe(6);
+    expect(bytes.readBigUInt64LE(dataHeader + 8)).toBe(BigInt(dataOffset));
+    expect(bytes.readBigUInt64LE(dataHeader + 16)).toBe(BigInt(ELF_BASE_ADDRESS + dataOffset));
+    expect(bytes.readBigUInt64LE(dataHeader + 32)).toBe(64n);
+
+    const stackHeader = dataHeader + 56;
+    expect(bytes.readUInt32LE(stackHeader)).toBe(0x6474e551);
+    expect(bytes.readUInt32LE(stackHeader + 4)).toBe(6);
+  } finally {
+    rmSync(path, { force: true });
+  }
+});
+
+test("ELF data segment offset is page-aligned after code", () => {
+  const offset = alignElfDataOffset(ELF_CODE_OFFSET + 4097);
+  expect(offset % 0x1000).toBe(0);
+  expect(offset).toBeGreaterThanOrEqual(ELF_CODE_OFFSET + 4097);
+});
+
+test("ELF rejects overlapping or unaligned segments", () => {
+  const path = `/tmp/onde-elf-invalid-${process.pid}-${Date.now()}`;
+  const fd = openSync(path, "w");
+  try {
+    expect(() => writeHeader(fd, ELF_CODE_OFFSET + 8, ELF_CODE_OFFSET + 8, 8)).toThrow(RangeError);
+    expect(() => writeHeader(fd, ELF_CODE_OFFSET + 8, 0x1001, 8)).toThrow(RangeError);
+  } finally {
+    closeSync(fd);
+    rmSync(path, { force: true });
+  }
+});
