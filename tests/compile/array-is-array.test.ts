@@ -25,7 +25,7 @@ test("Array.isArray classifies known array and object bindings", () => {
   expect(array.warnings).toEqual([]);
   expect(array.instructs.length).toBeGreaterThan(0);
 
-  const typed = compile("let value = new BigInt64Array(2); let result = Array.isArray(value);", { modules: loadModules() });
+  const typed = compile("let value = new Uint64Array(2); let result = Array.isArray(value);", { modules: loadModules() });
   expect(typed.warnings).toEqual([]);
   expect(typed.instructs.length).toBeGreaterThan(0);
 
