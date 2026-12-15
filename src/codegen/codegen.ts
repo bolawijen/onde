@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readUtf8, writeIntern, pushLocalNameScope, popLocalNameScope } from "../name";
+import { readIntern, readNameId, readUtf8, writeIntern, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
 import { patchImm32 } from "./patch";
