@@ -27,7 +27,7 @@ import { ARG_REG_COUNT, argRegister, funcIndex, readNameArg, recordCall } from "
 import { readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
-import { maxExpressions } from "../plugins/math";
+import { maxExpressions, maxTableExpressions } from "../plugins/math";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
@@ -476,10 +476,36 @@ function numberPredicate(
   return true;
 }
 
+type TableExpressionEvaluator = (
+  dest: number, table: AstTable, ctx: CompilerContext, index: number,
+) => boolean;
+
+function sourceMathMax(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+  evaluate: TableExpressionEvaluator,
+): boolean {
+  const callee = table.firstChildren[index];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 ||
+      table.kinds[receiver] !== SyntaxKind.Identifier ||
+      astText(table, receiver) !== "Math" || astText(table, property) !== "max") return false;
+  const args: number[] = [];
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg])
+    args.push(arg);
+  const result = maxTableExpressions(args, table, ctx, evaluate);
+  if (result === undefined) return false;
+  if (result !== dest) movReg(dest, result, ctx);
+  return true;
+}
+
 export function sourceCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
+  evaluate?: TableExpressionEvaluator,
 ): boolean {
-  return stringStartsWith(dest, table, index, ctx) ||
+  return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
+    stringStartsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx) ||
     pluginCall(dest, table, table.firstChildren[index], ctx, statement);
 }

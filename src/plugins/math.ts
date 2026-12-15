@@ -80,6 +80,39 @@ export function max(args: number, ctx: CompilerContext): number {
 // AST call path keeps runtime expressions executable rather than reducing
 // them to compile-time argument metadata. Every value is evaluated into RAX
 // as binary64 bits, then folded through the same SSE2 max sequence.
+// Source-table counterpart: evaluate each argument directly into RAX before
+// folding it into the scalar maximum. This avoids forcing expressions through
+// the plugin argument metadata format, which only represents simple values.
+export function maxTableExpressions(
+  args: readonly number[],
+  table: import("../parser/ast").AstTable,
+  ctx: CompilerContext,
+  evaluate: (dest: number, table: import("../parser/ast").AstTable, ctx: CompilerContext, index: number) => boolean,
+): number | undefined {
+  if (args.length === 0) {
+    movFloatImm(REG_RAX, Number.NEGATIVE_INFINITY, ctx);
+    return REG_RAX;
+  }
+  if (args.length > MAX_ARGS) throw new RangeError(`Math.max supports at most ${MAX_ARGS} arguments`);
+  const unordered: number[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (!evaluate(REG_RAX, table, ctx, args[i])) return undefined;
+    if (i === 0) {
+      movQXmmFromReg(XMM0, REG_RAX, ctx);
+      continue;
+    }
+    movQXmmFromReg(XMM1, REG_RAX, ctx);
+    ucomisd(XMM0, XMM1, ctx);
+    ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0);
+    unordered.push(ctx.instructs.length - 4);
+    maxSd(XMM0, XMM1, ctx);
+  }
+  normalizeMaxPositiveZero(ctx);
+  emitMaxNaNHandler(unordered, ctx);
+  movQRegFromXmm(REG_RAX, XMM0, ctx);
+  return REG_RAX;
+}
+
 export function maxExpressions(
   args: readonly ts.Expression[],
   ctx: CompilerContext,

@@ -17,7 +17,8 @@ export function visitExpressionStatement(index: number, expression: ts.Expressio
       literal = table.firstChildren[literal];
     if (table.kinds[literal] === SyntaxKind.CallExpression)
       return sourceUserCall(dest, table, literal, ctx, (target, source, argument) => expr(target, source, ctx, argument)) ||
-        sourceCall(dest, table, literal, ctx, true);
+        sourceCall(dest, table, literal, ctx, true,
+          (target, source, context, argument) => expr(target, source, context, argument));
     if (table.kinds[literal] === SyntaxKind.ObjectLiteralExpression)
       return registerObjectLiteral(table, literal, ctx) !== undefined;
     if (table.kinds[index] === SyntaxKind.BinaryExpression) {

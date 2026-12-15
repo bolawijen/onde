@@ -184,7 +184,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (table)
         return safeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
           sourceUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
-          sourceCall(dest, table, index, ctx);
+          sourceCall(dest, table, index, ctx, false, (target, source, context, argument) =>
+            exprImpl(target, source, context, argument));
       const result = callExpression(expr as ts.CallExpression, ctx, evalExpression);
       if (result === undefined) return false;
       if (result !== dest) movReg(dest, result, ctx);

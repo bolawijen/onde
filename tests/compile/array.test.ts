@@ -4,6 +4,8 @@ import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { bufferStore } from "../../src/codegen/array";
 import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
+import { sourceCall } from "../../src/codegen/calls";
+import { expr } from "../../src/codegen/eval";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {
@@ -136,4 +138,18 @@ test("array indexed assignment: evaluates the index before the assigned value", 
     return true;
   })).toBe(true);
   expect(order).toEqual([table.nextSiblings[table.firstChildren[left]], right]);
+});
+
+
+test("source AST Math.max: lowers arithmetic argument expressions", () => {
+  const ctx = compile(`let left = 3; let right = 4;`);
+  const table = parse(`Math.max(left + 2, right * 3);`);
+  const call = table.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+  expect(call).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(sourceCall(0, table, call, ctx, false,
+    (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(ctx.warnings).toEqual([]);
 });
