@@ -203,6 +203,33 @@ export function readGlobalNameRegister(id: number, ctx: CompilerContext): number
   return index === -1 ? undefined : nameVarRegister(index);
 }
 
+/** A binding's storage identity, independent of the register used to access it. */
+export type NameLocation =
+  | { kind: "local"; slot: number }
+  | { kind: "global"; register: number };
+
+/** Allocate a binding and return its canonical storage location. */
+export function writeNameLocation(id: number, ctx: CompilerContext): NameLocation | undefined {
+  if (id < 0) return undefined;
+  if (ctx.localNames) {
+    const slot = writeLocalNameSlot(id, ctx);
+    return slot === undefined ? undefined : { kind: "local", slot };
+  }
+  const register = writeGlobalNameRegister(id, ctx);
+  return register === undefined ? undefined : { kind: "global", register };
+}
+
+/** Resolve an existing binding without changing its storage identity. */
+export function readNameLocation(id: number, ctx: CompilerContext): NameLocation | undefined {
+  if (id < 0) return undefined;
+  if (ctx.localNames) {
+    const slot = readLocalNameSlot(id, ctx);
+    if (slot !== undefined) return { kind: "local", slot };
+  }
+  const register = readGlobalNameRegister(id, ctx);
+  return register === undefined ? undefined : { kind: "global", register };
+}
+
 /** Compatibility adapter for existing expression emitters. */
 export function writeNameId(id: number, ctx: CompilerContext): number | undefined {
   return ctx.localNames
