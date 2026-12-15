@@ -689,7 +689,15 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.PostfixUnaryExpression:
     case SyntaxKind.PrefixUnaryExpression: {
-      if (!table) return false;
+      if (!table) {
+        const unary = expr as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression;
+        if (unary.operator !== SyntaxKind.PlusPlusToken && unary.operator !== SyntaxKind.MinusMinusToken)
+          return false;
+        const increment = unary.operator === SyntaxKind.PlusPlusToken;
+        return unary.operand.kind === SyntaxKind.Identifier
+          ? updateNameByOne(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx)
+          : updateObjectPropertyByOne(unary.operand, increment, ctx);
+      }
       const operand = table.firstChildren[index];
       const operator = operatorText(table, index);
       return table.kinds[operand] === SyntaxKind.Identifier &&
