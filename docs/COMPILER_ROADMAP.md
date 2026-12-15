@@ -210,7 +210,7 @@ Prioritas optimasi setelah correctness:
 5. String dan buffer operations.
 6. Compile-time data structures dan allocation.
 
-Gunakan Onde Arena untuk regression tracking. Pisahkan benchmark startup dari runtime compute. Jalankan workload kecil, sedang, dan besar; validasi output dan input workload agar perbandingan dengan Bun, Zig, Rust, dan C adil.
+Gunakan Onde Arena untuk regression tracking. Pisahkan benchmark startup dari runtime compute. Jalankan workload kecil, sedang, dan besar; validasi output dan input workload agar perbandingan antar-compiler dan antar-target adil.
 
 **Exit criteria**
 - Benchmark reproducible dengan environment dan compiler flags tercatat.
