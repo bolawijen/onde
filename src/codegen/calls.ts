@@ -400,6 +400,7 @@ function emitFloatExponent(valueRegister: number, ctx: CompilerContext): void {
 
 function numberPredicate(
   dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
+  evaluate?: TableExpressionEvaluator,
 ): boolean {
   const callee = table.firstChildren[callIndex];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
@@ -424,8 +425,8 @@ function numberPredicate(
       readNumericConstant(valueId, ctx);
     if (constant === undefined) {
       const location = readNameLocation(valueId, ctx);
-      if (!location) return false;
-      loadNameLocation(valueRegister, location, ctx.functionFrame ?? undefined, ctx);
+      if (location) loadNameLocation(valueRegister, location, ctx.functionFrame ?? undefined, ctx);
+      else if (!evaluate || !evaluate(valueRegister, table, ctx, argument)) return false;
       isFloat = !!ctx.floatVars[valueId];
     }
   } else {
@@ -569,7 +570,7 @@ export function sourceCall(
 ): boolean {
   return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
     stringStartsWith(dest, table, index, ctx) ||
-    numberPredicate(dest, table, index, ctx) ||
+    numberPredicate(dest, table, index, ctx, evaluate) ||
     (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate));
 }
 
