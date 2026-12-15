@@ -62,9 +62,11 @@ function assertArrayAppendable(array: unknown[], label: string): void {
 }
 
 export function writeArgList(count: number, ctx: CompilerContext): number {
+  const callArgStarts = callArgStarts;
+  const callArgCounts = callArgCounts;
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`argument count out of range: ${count}`);
-  if (!Array.isArray(ctx.callArgStarts) || !Array.isArray(ctx.callArgCounts) ||
-      ctx.callArgStarts.length !== ctx.callArgCounts.length)
+  if (!Array.isArray(callArgStarts) || !Array.isArray(callArgCounts) ||
+      callArgStarts.length !== callArgCounts.length)
     throw new RangeError("invalid argument-list metadata storage");
   for (const bytes of [ctx.argKinds, ctx.argVals]) {
     if (!(bytes instanceof Bytes) || !Number.isSafeInteger(bytes.length) || bytes.length < 0 ||
@@ -76,11 +78,11 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
     throw new RangeError("argument-list capacity out of range");
   if (ctx.argVals.length !== ctx.argKinds.length * 4)
     throw new RangeError("argument-list byte storage is misaligned");
-  const id = ctx.callArgStarts.length;
-  assertArrayAppendable(ctx.callArgStarts, "argument-list metadata");
-  assertArrayAppendable(ctx.callArgCounts, "argument-list metadata");
-  Array.prototype.push.call(ctx.callArgStarts, ctx.argKinds.length);
-  Array.prototype.push.call(ctx.callArgCounts, count);
+  const id = callArgStarts.length;
+  assertArrayAppendable(callArgStarts, "argument-list metadata");
+  assertArrayAppendable(callArgCounts, "argument-list metadata");
+  Array.prototype.push.call(callArgStarts, ctx.argKinds.length);
+  Array.prototype.push.call(callArgCounts, count);
   for (let i = 0; i < count; i++) {
     Bytes.prototype.push.call(ctx.argKinds, ARG_UNSUPPORTED);
     writeU32(ctx.argVals, ctx.argKinds.length - 1, 0);
