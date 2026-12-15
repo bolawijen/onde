@@ -54,49 +54,13 @@ import { needsRaxSave } from "./eval-analysis";
 import { literalNullishness } from "./eval-predicates";
 import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { isStringValue, isBooleanOperandSupported, isBooleanConditionSupported } from "./eval-predicates";
+import { objectReturnLayout } from "./eval-object-layout";
 
 function evaluateFloatExpression(expression: ts.Expression, ctx: CompilerContext): boolean {
   return floatValue(expression, ctx, expr, lowerCall);
 }
 
 // Evaluate `expr` and leave its value in register `dest`.
-function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: number, ctx: CompilerContext): number {
-  if (paramIndex < 0) return -1;
-  let argument = table.nextSiblings[callee];
-  for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
-  if (argument === -1 || table.kinds[argument] !== SyntaxKind.Identifier) return -1;
-  return readIntern(astText(table, argument), ctx) < 0
-    ? -1
-    : (ctx.objectLayouts[readIntern(astText(table, argument), ctx)] ?? -1);
-}
-
-function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
-  const namespaceId = readIntern(astText(table, table.firstChildren[callee]), ctx);
-  const memberId = readIntern(astText(table, table.nextSiblings[table.firstChildren[callee]]), ctx);
-  if (namespaceId < 0 || memberId < 0) return -1;
-  return namespaceFunction(namespaceId, memberId, ctx) ??
-    funcIndex(astText(table, table.nextSiblings[table.firstChildren[callee]]), ctx);
-}
-
-function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
-  const callee = table.firstChildren[call];
-  if (callee === -1) return -1;
-  let fi = -1;
-  if (table.kinds[callee] === SyntaxKind.Identifier) {
-    fi = funcIndex(astText(table, callee), ctx);
-  } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[callee];
-    if (receiver !== -1 && table.nextSiblings[receiver] !== -1 &&
-        table.kinds[receiver] === SyntaxKind.Identifier)
-      fi = objectReturnMember(table, callee, ctx);
-  }
-  if (fi < 0) return -1;
-  if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
-  return objectReturnParamLayout(table, callee, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
-}
-
-
-
 
 function setIntegerVar(ctx: CompilerContext, nameId: number, isInteger: boolean): void {
   if (nameId >= ctx.integerVars.length) {
