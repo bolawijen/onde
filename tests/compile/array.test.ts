@@ -1,8 +1,9 @@
 import { test, expect } from "bun:test";
-import { compile } from "../harness";
+import { compile, parse } from "../harness";
 import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { bufferStore } from "../../src/codegen/array";
+import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {
@@ -118,4 +119,21 @@ test("array indexed write: unsupported index does not lower the value", () => {
   })).toBe(false);
   expect(evaluated).toBe(false);
   expect(ctx.instructs.length).toBe(before);
+});
+
+
+test("array indexed assignment: evaluates the index before the assigned value", () => {
+  const ctx = compile(`let values = [1, 2];`);
+  const table = parse(`values[index] = value;`);
+  const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  const order: number[] = [];
+
+  expect(assignTableElement(table, left, right, ctx, (_dest, _table, _ctx, index) => {
+    order.push(index);
+    return true;
+  })).toBe(true);
+  expect(order).toEqual([table.nextSiblings[table.firstChildren[left]], right]);
 });
