@@ -61,6 +61,25 @@ test("native function local stack slots remain distinct across nested shadowing"
   expect(includesBytes(bytes.subarray(entry), [0x48, 0x8b, 0x45]));
 });
 
+test("native function frame capacity covers one hundred local bindings", () => {
+  const declarations = Array.from({ length: 100 }, (_, index) =>
+    `let value${index} = ${index};`
+  ).join("\n");
+  const ctx = compile(`
+    function many() {
+      ${declarations}
+      return value99;
+    }
+    let result = many();
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcLocalCounts[0]).toBeGreaterThanOrEqual(100);
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const entry = ctx.funcOffsets[0];
+  expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
+});
+
 test("native function aggregate pointers are stored in local frame slots", () => {
   const ctx = compile(`
     function aggregate() {
