@@ -88,3 +88,45 @@ test("conditional expression patches jumps to skip the unselected arm", () => {
   expect(ctx.instructs.getUint8(13)).toBe(0x90);
   expect(ctx.instructs.getUint8(falseArmStart)).toBe(0x90);
 });
+
+test("nested conditional expressions patch inner jumps within the outer branches", () => {
+  const { ast, index } = conditional("const value = flag ? other ? 3 : 4 : 5;");
+  const ctx = createContext();
+  const nested = ast.nextSiblings[ast.firstChildren[index]];
+  expect(ast.kinds[nested]).toBe(SyntaxKind.ConditionalExpression);
+
+  const callbacks = {
+    resolveCondition: (_expression: unknown, _context: typeof ctx, childIndex?: number) => ({
+      left: { reg: childIndex === ast.firstChildren[index] ? 10 : 11 },
+      right: { imm: 0 },
+      jcc: 0x84,
+    }),
+    evaluate: (dest: number, expression: unknown, context: typeof ctx, childIndex?: number): boolean => {
+      if (childIndex !== undefined && ast.kinds[childIndex] === SyntaxKind.ConditionalExpression)
+        return conditionalExpression(dest, ast, context, childIndex, callbacks);
+      context.instructs.push(0x90);
+      return true;
+    },
+  };
+
+  expect(conditionalExpression(12, ast, ctx, index, callbacks)).toBe(true);
+
+  const jumps: Array<{ offset: number; target: number; opcode: number }> = [];
+  for (let offset = 0; offset < ctx.instructs.length - 5; offset++) {
+    const first = ctx.instructs.getUint8(offset);
+    const second = ctx.instructs.getUint8(offset + 1);
+    if (first === 0x0f && second === 0x84) {
+      jumps.push({ offset, target: offset + 6 + ctx.instructs.getInt32(offset + 2), opcode: 0x84 });
+      offset += 5;
+    } else if (first === 0xe9) {
+      jumps.push({ offset, target: offset + 5 + ctx.instructs.getInt32(offset + 1), opcode: 0xe9 });
+      offset += 4;
+    }
+  }
+
+  expect(jumps).toHaveLength(4);
+  for (const jump of jumps) {
+    expect(jump.target).toBeGreaterThan(jump.offset);
+    expect(jump.target).toBeLessThanOrEqual(ctx.instructs.length);
+  }
+});
