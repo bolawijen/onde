@@ -164,143 +164,146 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
   return true;
 }
 
-// Resolve an `if` condition to a register/immediate comparison plus the
-// conditional-jump opcode taken when that comparison is false.
-export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1)
+function resolveTablePrefixCondition(table: AstTable, index: number, ctx: CompilerContext)
   : { left: Operand; right: Operand; jcc: number } | undefined {
-  if (index >= 0) {
-    const table = expr as AstTable;
-    while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
-      index = table.firstChildren[index];
-    const kind = table.kinds[index];
-    if (kind === SyntaxKind.PrefixUnaryExpression &&
-        operatorText(table, index) === "!") {
-      const condition = resolveCondition(table, ctx, table.firstChildren[index]);
-      if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
-      // If the operand is a value expression rather than a comparison,
-      // evaluate it and invert its truthiness test (do not evaluate `!` itself).
-      if (!lowerExpression(R_R10, table, ctx, table.firstChildren[index])) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) ^ 1 };
-    }
-    if (kind === SyntaxKind.BinaryExpression) {
-      const left = table.firstChildren[index];
-      const right = table.nextSiblings[left];
-      const operator = operatorText(table, index);
-      if (operator === "&&" || operator === "||") {
-        if (!astBooleanValue(R_R10, table, index, ctx)) return undefined;
-        return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
-      }
-      const comparison = operator === "==" || operator === "===" ? CMP_EQ :
-        operator === "!=" || operator === "!==" ? CMP_NE : undefined;
-      if (comparison !== undefined &&
-          (nativeNodeEnv(table, left) && compareNodeEnv(table, right, ctx) ||
-           nativeNodeEnv(table, right) && compareNodeEnv(table, left, ctx)))
-        return { left: { reg: CONDITION_R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
-    }
-    // console.debug({kind:syntaxKindName(kind)})
-    if (kind !== SyntaxKind.BinaryExpression) {
-      if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
-    }
-    const leftId = table.firstChildren[index];
-    const rightId = table.nextSiblings[leftId];
-    const operator = operatorText(table, index);
-    const op = ({ "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
-      "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE } as Record<string, CmpOp>)[operator];
-    if (op === undefined) {
-      if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
-    }
+  const condition = resolveTableCondition(table, table.firstChildren[index], ctx);
+  if (condition) return { ...condition, jcc: condition.jcc ^ 1 };
+  if (!lowerExpression(R_R10, table, ctx, table.firstChildren[index])) return undefined;
+  return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) ^ 1 };
+}
 
-    const indexedOperand = (operand: number, scratch: number): Operand | undefined => {
-      switch (table.kinds[operand]) {
-        case SyntaxKind.NumericLiteral:
-          const value = Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, ''))
-          if (Number.isSafeInteger(value) && value >= -0x80000000 && value <= 0x7fffffff) {
-            return {imm: value}
-          }
-          // x86 cmp-immediate sign-extends imm32. Larger safe integers must
-          // be materialized in a scratch register instead of being rejected.
-          return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
-        case SyntaxKind.identifier:
-          const name =readUtf8(table.source, table.starts[operand], nodeLength(table, operand))
-          const reg = readNameId(readIntern(name, ctx), ctx)
-          if (reg !== undefined) return {reg}
-        default:
-          return lowerExpression(scratch, table, ctx, operand) ? {reg:scratch}:undefined
-      }
-      // if (table.kinds[operand] === SyntaxKind.NumericLiteral)
-      //   return { imm: Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand))) };
-      if (table.kinds[operand] === SyntaxKind.Identifier) {
-        const name = readUtf8(table.source, table.starts[operand], nodeLength(table, operand));
-        const reg = readNameId(readIntern(name, ctx), ctx);
-        if (reg !== undefined) return { reg };
-      }
-      const kind = table.kinds[operand];
-      if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.ParenthesizedExpression &&
-          kind !== SyntaxKind.BinaryExpression)
-        return undefined;
-      return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
-    };
-    let left = indexedOperand(leftId, R_R10);
-    let right = indexedOperand(rightId, R_R11);
-    // console.debug({operator,op,left,R_R10,right,R_R11,
-    //   kindleft:syntaxKindName(table.kinds[leftId]), kind_rgt:syntaxKindName(table.kinds[rightId])});
-    if (!left || !right) return undefined;
-    if ("imm" in left && "reg" in right) {
-      [left, right] = [right, left];
-      return { left, right, jcc: cmpJccFalse(swapCmp(op)) };
-    }
-    return "reg" in left ? { left, right, jcc: cmpJccFalse(op) } : undefined;
-  }
+function resolveNumericTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
+  if (Number.isSafeInteger(Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, ""))) &&
+      Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) >= -0x80000000 &&
+      Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) <= 0x7fffffff)
+    return { imm: Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) };
+  return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
+}
 
-  expr = expr as ts.Expression;
-  if (expr.kind === SyntaxKind.BinaryExpression) {
-    const logical = expr as ts.BinaryExpression;
-    if (logical.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken ||
-        logical.operatorToken.kind === SyntaxKind.BarBarToken) {
-      if (!booleanValue(R_R10, expr, ctx)) return undefined;
-      return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
-    }
-  }
+function resolveIdentifierTableOperand(table: AstTable, operand: number, ctx: CompilerContext): Operand | undefined {
+  const reg = readNameId(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
+  return reg === undefined ? undefined : { reg };
+}
 
-  if (expr.kind !== SyntaxKind.BinaryExpression) {
-    if (!lowerExpression(R_R10, expr, ctx)) return undefined;
+function resolveOtherTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
+  const kind = table.kinds[operand];
+  if (kind !== SyntaxKind.StringLiteral && kind !== SyntaxKind.ParenthesizedExpression &&
+      kind !== SyntaxKind.BinaryExpression) return undefined;
+  return lowerExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
+}
+
+function resolveTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
+  if (table.kinds[operand] === SyntaxKind.NumericLiteral)
+    return resolveNumericTableOperand(table, operand, scratch, ctx);
+  if (table.kinds[operand] === SyntaxKind.Identifier)
+    return resolveIdentifierTableOperand(table, operand, ctx);
+  return resolveOtherTableOperand(table, operand, scratch, ctx);
+}
+
+function resolveTableComparison(table: AstTable, index: number, ctx: CompilerContext)
+  : { left: Operand; right: Operand; jcc: number } | undefined {
+  const op = ({
+    "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
+    "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE,
+  } as Record<string, CmpOp>)[operatorText(table, index)];
+  if (op === undefined) {
+    if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
-  const be = expr as ts.BinaryExpression;
+  let left = resolveTableOperand(table, table.firstChildren[index], R_R10, ctx);
+  let right = resolveTableOperand(table, table.nextSiblings[table.firstChildren[index]], R_R11, ctx);
+  if (!left || !right) return undefined;
+  if ("imm" in left && "reg" in right) {
+    [left, right] = [right, left];
+    return { left, right, jcc: cmpJccFalse(swapCmp(op)) };
+  }
+  return "reg" in left ? { left, right, jcc: cmpJccFalse(op) } : undefined;
+}
 
-  let op = cmpOpOf(be.operatorToken.kind);
-  if (op === undefined) return undefined;
+function resolveTableBinaryCondition(table: AstTable, index: number, ctx: CompilerContext)
+  : { left: Operand; right: Operand; jcc: number } | undefined {
+  const operator = operatorText(table, index);
+  if (operator === "&&" || operator === "||") {
+    if (!astBooleanValue(R_R10, table, index, ctx)) return undefined;
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+  }
+  const comparison = operator === "==" || operator === "===" ? CMP_EQ :
+    operator === "!=" || operator === "!==" ? CMP_NE : undefined;
+  if (comparison !== undefined &&
+      (nativeNodeEnv(table, table.firstChildren[index]) &&
+        compareNodeEnv(table, table.nextSiblings[table.firstChildren[index]], ctx) ||
+       nativeNodeEnv(table, table.nextSiblings[table.firstChildren[index]]) &&
+        compareNodeEnv(table, table.firstChildren[index], ctx)))
+    return { left: { reg: CONDITION_R_RAX }, right: { imm: 1 }, jcc: cmpJccFalse(comparison) };
+  return resolveTableComparison(table, index, ctx);
+}
 
+function resolveTableCondition(table: AstTable, index: number, ctx: CompilerContext)
+  : { left: Operand; right: Operand; jcc: number } | undefined {
+  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+    index = table.firstChildren[index];
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.PrefixUnaryExpression && operatorText(table, index) === "!")
+    return resolveTablePrefixCondition(table, index, ctx);
+  if (kind === SyntaxKind.BinaryExpression)
+    return resolveTableBinaryCondition(table, index, ctx);
+  if (!lowerExpression(R_R10, table, ctx, index)) return undefined;
+  return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+}
+
+function resolveMissingPropertyComparison(be: ts.BinaryExpression, op: CmpOp, ctx: CompilerContext)
+  : { left: Operand; right: Operand; jcc: number } | undefined {
   const missingLeft = isMissingObjectProperty(be.left, ctx);
   const missingRight = isMissingObjectProperty(be.right, ctx);
   if ((missingLeft && numericLiteral(be.right) !== undefined) ||
       (missingRight && numericLiteral(be.left) !== undefined)) {
-    // An absent object property reads as undefined. Against a number every
-    // comparison is false except loose/strict inequality; materialize that
-    // boolean so the branch can be lowered without a misleading warning.
     movImm(R_R10, op === CMP_NE ? 1 : 0, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
+  return undefined;
+}
 
+function resolveTypeScriptBinaryOperands(be: ts.BinaryExpression, op: CmpOp, ctx: CompilerContext)
+  : { left: Operand; right: Operand; jcc: number } | undefined {
   let left = resolveOperand(be.left, ctx);
   let right = resolveOperand(be.right, ctx);
-
-  // A `buf[i]` / `"abc"[i]` read has no register of its own; fold a constant-index
-  // element read into a scratch register so it can still take part in a compare.
-  if (!left && materializeComparisonSide(be.left, R_R10, ctx, expr)) left = { reg: R_R10 };
-  if (!right && materializeComparisonSide(be.right, R_R11, ctx, expr)) right = { reg: R_R11 };
+  if (!left && materializeComparisonSide(be.left, R_R10, ctx, be)) left = { reg: R_R10 };
+  if (!right && materializeComparisonSide(be.right, R_R11, ctx, be)) right = { reg: R_R11 };
   if (!left || !right) return undefined;
-
-  // `cmp` needs the register on the left; swapping operands flips the operator.
   if ("imm" in left && "reg" in right) {
     [left, right] = [right, left];
     op = swapCmp(op);
   }
   if (!("reg" in left)) return undefined;
-
   return { left, right, jcc: cmpJccFalse(op) };
+}
+
+function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
+  : { left: Operand; right: Operand; jcc: number } | undefined {
+  if (expr.kind === SyntaxKind.BinaryExpression &&
+      ((expr as ts.BinaryExpression).operatorToken.kind === SyntaxKind.AmpersandAmpersandToken ||
+       (expr as ts.BinaryExpression).operatorToken.kind === SyntaxKind.BarBarToken)) {
+    if (!booleanValue(R_R10, expr, ctx)) return undefined;
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+  }
+  if (expr.kind !== SyntaxKind.BinaryExpression) {
+    if (!lowerExpression(R_R10, expr, ctx)) return undefined;
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+  }
+  const be = expr as ts.BinaryExpression;
+  const op = cmpOpOf(be.operatorToken.kind);
+  if (op === undefined) return undefined;
+  const missing = resolveMissingPropertyComparison(be, op, ctx);
+  return missing ?? resolveTypeScriptBinaryOperands(be, op, ctx);
+}
+
+// Resolve an if condition to a register/immediate comparison plus the
+// conditional-jump opcode taken when that comparison is false.
+export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1)
+  : { left: Operand; right: Operand; jcc: number } | undefined {
+  return index >= 0
+    ? resolveTableCondition(expr as AstTable, index, ctx)
+    : resolveTypeScriptCondition(expr as ts.Expression, ctx);
 }
 
 function isMissingObjectProperty(expr: ts.Expression, ctx: CompilerContext): boolean {
