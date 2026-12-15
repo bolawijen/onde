@@ -19,7 +19,13 @@ export const BIN_SUB = 1;
 export const BIN_MUL = 2;
 export const BIN_DIV = 3;
 export const BIN_MOD = 4;
-export const BinOp = { Add: BIN_ADD, Sub: BIN_SUB, Mul: BIN_MUL, Div: BIN_DIV, Mod: BIN_MOD };
+export const BIN_AND = 5;
+export const BIN_OR = 6;
+export const BIN_XOR = 7;
+export const BinOp = {
+  Add: BIN_ADD, Sub: BIN_SUB, Mul: BIN_MUL, Div: BIN_DIV, Mod: BIN_MOD,
+  And: BIN_AND, Or: BIN_OR, Xor: BIN_XOR,
+};
 
 // Comparison operators with their operands swapped: `a < b` ⇔ `b > a`.
 export function swapCmp(op: CmpOp): CmpOp {
@@ -50,6 +56,9 @@ export function binOpOf(kind: ts.SyntaxKind): BinOp | undefined {
   if (kind === SyntaxKind.AsteriskToken) return BIN_MUL;
   if (kind === SyntaxKind.SlashToken) return BIN_DIV;
   if (kind === SyntaxKind.PercentToken) return BIN_MOD;
+  if (kind === SyntaxKind.AmpersandToken) return BIN_AND;
+  if (kind === SyntaxKind.BarToken) return BIN_OR;
+  if (kind === SyntaxKind.CaretToken) return BIN_XOR;
   return undefined;
 }
 
@@ -59,5 +68,7 @@ export function compoundOpOf(kind: ts.SyntaxKind): BinOp | undefined {
   if (kind === SyntaxKind.AsteriskEqualsToken) return BIN_MUL;
   if (kind === SyntaxKind.SlashEqualsToken) return BIN_DIV;
   if (kind === SyntaxKind.PercentEqualsToken) return BIN_MOD;
+  if (kind === SyntaxKind.AmpersandEqualsToken) return BIN_AND;
+  if (kind === SyntaxKind.BarEqualsToken) return BIN_OR;
   return undefined;
 }
