@@ -1,5 +1,5 @@
 import type { CompilerContext } from "./context";
-import type { NameLocation } from "../name";
+import { readInternText, type NameLocation } from "../name";
 import { addImm, load, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { localFrameOffset } from "./frame-layout";
@@ -96,10 +96,11 @@ export function storeNameLocation(
   if (!activeFrame) throw new Error("local name store requires an active function frame");
   if (location.slot >= activeFrame.localSlots) {
     const functionName = ctx.activeFunction >= 0
-      ? ctx.funcNames[ctx.activeFunction]
-      : -1;
+      ? readInternText(ctx.funcNames[ctx.activeFunction], ctx) ?? "<unknown>"
+      : "<module>";
+    const allocated = ctx.localNames?.map((id) => readInternText(id, ctx) ?? String(id)).join(", ") ?? "";
     throw new RangeError(
-      `local slot ${location.slot} exceeds frame capacity ${activeFrame.localSlots} in function ${functionName}; allocated=${ctx.localNames?.length ?? 0}`,
+      `local slot ${location.slot} exceeds frame capacity ${activeFrame.localSlots} in function "${functionName}"; allocated=[${allocated}]`,
     );
   }
   storeLocalSlot(location.slot, source, activeFrame, ctx);
