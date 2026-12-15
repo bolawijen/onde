@@ -617,8 +617,8 @@ test("module graph deduplicates repeated imports from the same source", async ()
     entryId: "/src/entry.ts",
     entry: parse('import { first } from "./shared"; import { second } from "./shared";'),
     getImports: moduleImports,
-    resolve: async () => "/src/shared.ts",
-    readSource: async () => "export function first() { return 1; } export function second() { return 2; }",
+    resolve: () => "/src/shared.ts",
+    readSource: () => "export function first() { return 1; } export function second() { return 2; }",
     parseSource: (_sourceId, source) => parse(source),
   });
 
@@ -648,8 +648,8 @@ test("module graph loads transitive dependencies once and preserves cyclic impor
     entryId: "/src/entry.ts",
     entry: parse('import "./a"; import "./b";'),
     getImports: moduleImports,
-    resolve: async (importer, specifier) => resolutions[importer + ":" + specifier],
-    readSource: async (sourceId) => {
+    resolve: (importer, specifier) => resolutions[importer + ":" + specifier],
+    readSource: (sourceId) => {
       reads.push(sourceId);
       return sources[sourceId];
     },
@@ -699,8 +699,8 @@ test("linker consumes a recursive graph with a shared transitive module", async 
     entryId: "/src/entry.ts",
     entry,
     getImports: moduleImports,
-    resolve: async (importer, specifier) => resolutions[importer + ":" + specifier],
-    readSource: async (sourceId) => sources[sourceId],
+    resolve: (importer, specifier) => resolutions[importer + ":" + specifier],
+    readSource: (sourceId) => sources[sourceId],
     parseSource: (_sourceId, source) => parse(source),
   });
   const ctx = generateModules(entry, graph.modules, createContext(), "/src/entry.ts", graph.imports);
