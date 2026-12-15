@@ -13,6 +13,36 @@ export interface ConditionalExpressionCallbacks {
   resolveCondition: (expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => ResolvedCondition | undefined;
 }
 
+function resolveConditionOrEvaluate(
+  dest: number,
+  conditionExpression: ts.Expression | AstTable,
+  source: ts.Expression | AstTable,
+  ctx: CompilerContext,
+  index: number,
+  callbacks: ConditionalExpressionCallbacks,
+): ResolvedCondition | undefined {
+  const checkpoint = ctx.instructs.length;
+  const condition = index >= 0
+    ? callbacks.resolveCondition(conditionExpression, ctx, index)
+    : callbacks.resolveCondition(conditionExpression, ctx);
+  if (condition) return condition;
+
+  // A resolver may emit part of a comparison before discovering an
+  // unsupported operand. Discard that partial path before evaluating the
+  // complete condition through the general expression evaluator.
+  ctx.instructs.length = checkpoint;
+  const conditionRegister = dest === 10 ? 11 : 10;
+  const evaluated = index >= 0
+    ? callbacks.evaluate(conditionRegister, source, ctx, index)
+    : callbacks.evaluate(conditionRegister, source, ctx);
+  if (!evaluated) return undefined;
+  return {
+    left: { reg: conditionRegister },
+    right: { imm: 0 },
+    jcc: cmpJccFalse(CMP_NE),
+  };
+}
+
 function emitConditionalBranches(
   dest: number,
   condition: ResolvedCondition,
@@ -49,16 +79,10 @@ export function conditionalExpression(
     if (conditionIndex === whenTrue || conditionIndex === whenFalse || whenTrue === whenFalse) return false;
     if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
         table.owners[whenFalse] !== index) return false;
-    let condition = callbacks.resolveCondition(table, ctx, conditionIndex);
-    if (!condition) {
-      const conditionRegister = dest === 10 ? 11 : 10;
-      if (!callbacks.evaluate(conditionRegister, table, ctx, conditionIndex)) return false;
-      condition = {
-        left: { reg: conditionRegister },
-        right: { imm: 0 },
-        jcc: cmpJccFalse(CMP_NE),
-      };
-    }
+    const condition = resolveConditionOrEvaluate(
+      dest, table, table, ctx, conditionIndex, callbacks,
+    );
+    if (!condition) return false;
     return emitConditionalBranches(
       dest, condition,
       () => callbacks.evaluate(dest, table, ctx, whenTrue),
@@ -68,16 +92,10 @@ export function conditionalExpression(
   }
 
   const conditional = expression as ts.ConditionalExpression;
-  let condition = callbacks.resolveCondition(conditional.condition, ctx);
-  if (!condition) {
-    const conditionRegister = dest === 10 ? 11 : 10;
-    if (!callbacks.evaluate(conditionRegister, conditional.condition, ctx)) return false;
-    condition = {
-      left: { reg: conditionRegister },
-      right: { imm: 0 },
-      jcc: cmpJccFalse(CMP_NE),
-    };
-  }
+  const condition = resolveConditionOrEvaluate(
+    dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
+  );
+  if (!condition) return false;
   return emitConditionalBranches(
     dest, condition,
     () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
