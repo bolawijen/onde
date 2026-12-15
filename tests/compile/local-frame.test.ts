@@ -44,7 +44,7 @@ test("native function local stack slots remain distinct across nested shadowing"
   const ctx = compile(`
     function shadow(value) {
       let result = value;
-      {
+      if (true) {
         let value = 9;
         result = value;
       }
