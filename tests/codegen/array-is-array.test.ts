@@ -3,7 +3,7 @@ import createContext from "../../src/codegen/context";
 import { Bytes } from "../../src/bytes";
 import {
   ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
-  readU32, writeU32, writeArg, writeArgList,
+  readArgNumber, readArgValue, readU32, writeU32, writeArg, writeArgList,
 } from "../../src/codegen/args";
 import { isArray } from "../../src/plugins/array";
 import { writeIntern, readIntern } from "../../src/name";
@@ -444,6 +444,23 @@ test("Array.isArray rejects array literals with truncated child metadata tables"
   }
 });
 
+
+test("numeric argument storage must be an array before writes or reads", () => {
+  const ctx = createContext();
+  const args = writeArgList(1, ctx);
+  const originalKinds = Array.from(ctx.argKinds.buffer);
+  const originalValues = Array.from(ctx.argVals.buffer);
+  ctx.argNumbers = Object.assign({ 0: 7 }, { length: 1 }) as unknown as number[];
+
+  expect(() => writeArg(args, 0, ARG_NUMBER, 42, ctx))
+    .toThrow("invalid argument-number storage");
+  expect(ctx.argKinds.buffer).toEqual(new Uint8Array(originalKinds));
+  expect(ctx.argVals.buffer).toEqual(new Uint8Array(originalValues));
+
+  ctx.argKinds.buffer[0] = ARG_NUMBER;
+  expect(readArgNumber(args, 0, ctx)).toBeUndefined();
+  expect(readArgValue(args, 0, ctx)).toBeUndefined();
+});
 
 test("u32 access rejects storage that is not a Bytes instance", () => {
   const backing = new Bytes(4);

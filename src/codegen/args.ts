@@ -94,6 +94,8 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
         typeof length !== "number" || !Number.isSafeInteger(length) || length < 0)
       throw new RangeError(`array argument id out of range: ${value}`);
   }
+  if (kind === ARG_NUMBER && !Array.isArray(ctx.argNumbers))
+    throw new RangeError("invalid argument-number storage");
   const slot = ctx.callArgStarts[list] + index;
   ctx.argKinds.buffer[slot] = kind;
   if (kind === ARG_NUMBER) {
@@ -142,6 +144,7 @@ export function readArgValue(list: number, index: number, ctx: CompilerContext):
   if (slot === undefined) return undefined;
   const kind = ctx.argKinds.getUint8(slot);
   if (kind === ARG_NUMBER) {
+    if (!Array.isArray(ctx.argNumbers)) return undefined;
     const value = ctx.argNumbers[slot];
     return typeof value === "number" ? value : undefined;
   }
@@ -151,7 +154,8 @@ export function readArgValue(list: number, index: number, ctx: CompilerContext):
 
 export function readArgNumber(list: number, index: number, ctx: CompilerContext): number | undefined {
   const slot = argSlot(list, index, ctx);
-  if (slot === undefined || ctx.argKinds.getUint8(slot) !== ARG_NUMBER) return undefined;
+  if (slot === undefined || ctx.argKinds.getUint8(slot) !== ARG_NUMBER ||
+      !Array.isArray(ctx.argNumbers)) return undefined;
   const value = ctx.argNumbers[slot];
   return typeof value === "number" ? value : undefined;
 }
