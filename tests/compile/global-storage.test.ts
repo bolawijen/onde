@@ -52,3 +52,15 @@ test("functions read and update module globals through data slots", () => {
   expect(ctx.globalOffsets).toHaveLength(1);
   expect(ctx.patchIndexes.filter((offset) => offset === ctx.globalOffsets[0]).length).toBeGreaterThanOrEqual(3);
 });
+
+test("global typed-array pointers beyond six register aliases use data slots", () => {
+  const declarations = Array.from({ length: 7 }, (_value, index) => `let global${index} = ${index};`).join("\n");
+  const ctx = compile(`${declarations}\nlet bytes = new Uint8Array(4);\nlet result = bytes[0];`);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.globalNameIds).toHaveLength(9);
+  expect(ctx.vars).toHaveLength(6);
+  expect(ctx.globalOffsets).toHaveLength(9);
+  expect(ctx.patchIndexes).toContain(ctx.globalOffsets[7]);
+  expect(ctx.patchIndexes).toContain(ctx.globalOffsets[8]);
+});
