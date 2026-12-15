@@ -42,63 +42,89 @@ export function initializeArray(name: string, elements: readonly ts.Expression[]
   return true;
 }
 
+function bufferBaseRegister(name: string, ctx: CompilerContext): number | undefined {
+  const location = readNameLocation(readIntern(name, ctx), ctx);
+  if (location?.kind === "global") {
+    if (location.register !== undefined) return location.register;
+    loadNameLocation(8, location, undefined, ctx);
+    return 8;
+  }
+  return readNameId(readIntern(name, ctx), ctx);
+}
+
+function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | undefined {
+  const id = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
+  const location = readNameLocation(id, ctx);
+  if (location?.kind === "global") {
+    loadNameLocation(R10, location, undefined, ctx);
+    return R10;
+  }
+  return readNameId(id, ctx);
+}
+
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
-  name = readNameId(readIntern(name, ctx), ctx);
-  if (name === undefined) return false;
+  const base = bufferBaseRegister(name, ctx);
+  if (base === undefined) return false;
   const signed = bufferSigned(buf, ctx);
   buf = bufferSize(buf, ctx);
   if (numericLiteral(indexExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
-    loadElem(dest, name, indexExpr * buf, buf, signed, ctx);
+    loadElem(dest, base, indexExpr * buf, buf, signed, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  indexExpr = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-  if (indexExpr === undefined || dest === name) return false;
+  indexExpr = bufferIndexRegister(indexExpr, ctx);
+  if (indexExpr === undefined || dest === base) return false;
   if (dest === R10) {
     movReg(R11, indexExpr, ctx);
-    loadElemIndexed(dest, name, R11, buf, signed, ctx);
+    loadElemIndexed(dest, base, R11, buf, signed, ctx);
   } else {
     movReg(R10, indexExpr, ctx);
-    loadElemIndexed(dest, name, R10, buf, signed, ctx);
+    loadElemIndexed(dest, base, R10, buf, signed, ctx);
   }
   return true;
 }
 
 function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: expr): number | undefined {
   if (valueExpr.kind === SyntaxKind.Identifier) {
-    const reg = readNameId(readIntern(identifierText(valueExpr as ts.Identifier), ctx), ctx);
+    const id = readIntern(identifierText(valueExpr as ts.Identifier), ctx);
+    const location = readNameLocation(id, ctx);
+    if (location?.kind === "global") {
+      loadNameLocation(RAX, location, undefined, ctx);
+      return RAX;
+    }
+    const reg = readNameId(id, ctx);
     if (reg !== undefined) return reg;
   }
   return expr(RAX, valueExpr, ctx) ? RAX : undefined;
 }
 
 export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: number, ctx: CompilerContext, expr: expr): boolean {
-  name = readNameId(readIntern(name, ctx), ctx);
-  if (name === undefined) return false;
+  const base = bufferBaseRegister(name, ctx);
+  if (base === undefined) return false;
   buf = bufferSize(buf, ctx);
   if (numericLiteral(indexExpr) !== undefined && numericLiteral(valueExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
     valueExpr = numericLiteral(valueExpr);
-    storeElemImm(name, indexExpr * buf, valueExpr, buf, ctx);
+    storeElemImm(base, indexExpr * buf, valueExpr, buf, ctx);
     return true;
   }
   valueExpr = bufferStoreValueRegister(valueExpr, ctx, expr);
   if (valueExpr === undefined) return false;
   if (numericLiteral(indexExpr) !== undefined) {
     indexExpr = numericLiteral(indexExpr);
-    storeElem(name, indexExpr * buf, valueExpr, buf, ctx);
+    storeElem(base, indexExpr * buf, valueExpr, buf, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  indexExpr = readNameId(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
+  indexExpr = bufferIndexRegister(indexExpr, ctx);
   if (indexExpr === undefined) return false;
   if (valueExpr === R10) {
     movReg(R11, indexExpr, ctx);
-    storeElemIndexed(name, R11, valueExpr, buf, ctx);
+    storeElemIndexed(base, R11, valueExpr, buf, ctx);
   } else {
     movReg(R10, indexExpr, ctx);
-    storeElemIndexed(name, R10, valueExpr, buf, ctx);
+    storeElemIndexed(base, R10, valueExpr, buf, ctx);
   }
   return true;
 }
