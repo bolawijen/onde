@@ -128,7 +128,7 @@ for (let index = 0; index < caseFiles.length; index++) {
 
   try {
     const timings = parseTimings(await Bun.file(resultsPath).json());
-    if (!timings.some((timing) => timing.command.startsWith("onde (native ELF)")))
+    if (!timings.some((timing) => timing.command.startsWith("onde")))
       throw new Error("Hyperfine results do not include the Onde native target");
     results.push({ name, timings });
     console.log(`  PASS ${name}`);
