@@ -177,24 +177,18 @@ function countArrayElements(table: AstTable, index: number): number {
   return count;
 }
 
-function writeArrayElements(
-  childList: number, table: AstTable, index: number, ctx: CompilerContext,
-  evaluate: TableExpressionEvaluator,
-): boolean {
+function writeArrayElements(childList: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   let i = 0;
   for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
-    if (!writeSourceArg(childList, i, table, el, ctx, evaluate)) return false;
+    if (!writeSourceArg(childList, i, table, el, ctx)) return false;
     i++;
   }
   return true;
 }
 
-function writeArrayArg(
-  list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext,
-  evaluate: TableExpressionEvaluator,
-): boolean {
+function writeArrayArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const childList = writeArgList(countArrayElements(table, index), ctx);
-  if (!writeArrayElements(childList, table, index, ctx, evaluate)) return false;
+  if (!writeArrayElements(childList, table, index, ctx)) return false;
   writeArg(list, argIndex, ARG_LIST, childList, ctx);
   return true;
 }
@@ -206,10 +200,7 @@ function writeSourceArgv(list: number, argIndex: number, table: AstTable, index:
   return true;
 }
 
-function writeSourceArg(
-  list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext,
-  evaluate: TableExpressionEvaluator,
-): boolean {
+function writeSourceArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.StringLiteral) {
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
@@ -218,28 +209,14 @@ function writeSourceArg(
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.Identifier) return writeIdentifierArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
-  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx, evaluate);
-  // Conditional arguments are runtime values, not compile-time constants.
-  // Materialize them in their ABI argument register and pass that register to
-  // the plugin emitter through the ordinary argument descriptor.
-  if (table.kinds[index] === SyntaxKind.ConditionalExpression && argIndex < ARG_REG_COUNT) {
-    const register = argRegister(argIndex);
-    for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
-    const supported = evaluate(register, table, ctx, index);
-    for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
-    if (!supported) return false;
-    writeArg(list, argIndex, ARG_REGISTER, register, ctx);
-    return true;
-  }
+  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
   return false;
 }
-function buildSourceCallArguments(
-  table: AstTable, callee: number, ctx: CompilerContext, evaluate: TableExpressionEvaluator,
-): number {
+function buildSourceCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
   const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
   let argIndex = 0;
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
-    if (!writeSourceArg(args, argIndex, table, arg, ctx, evaluate)) {
+    if (!writeSourceArg(args, argIndex, table, arg, ctx)) {
       throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
     }
     argIndex++;
@@ -281,10 +258,10 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
 
 function invokeSourceMember(
   table: AstTable, callee: number, ctx: CompilerContext,
-  resolved: SourceCallResolution, evaluate: TableExpressionEvaluator,
+  resolved: any,
 ): void {
   try {
-    ctx.sourceCallResult = resolved.member!(buildSourceCallArguments(table, callee, ctx, evaluate), ctx);
+    ctx.sourceCallResult = resolved.member!(buildSourceCallArguments(table, callee, ctx), ctx);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     ctx.warnings.push(`source API ${resolved.name}() could not be lowered: ${reason}`);
@@ -295,7 +272,6 @@ function invokeSourceMember(
 
 function pluginCall(
   dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
-  evaluate: TableExpressionEvaluator,
 ): boolean {
   const resolved = resolveSourceCall(table, callee, ctx);
   if (!resolved) return false;
@@ -304,7 +280,7 @@ function pluginCall(
     return false;
   }
   ctx.sourceCallResult = undefined;
-  invokeSourceMember(table, callee, ctx, resolved, evaluate);
+  invokeSourceMember(table, callee, ctx, resolved);
   if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
     movReg(dest, ctx.sourceCallResult, ctx);
   return typeof ctx.sourceCallResult === "number" || statement;
@@ -532,7 +508,7 @@ export function sourceCall(
   return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
     stringStartsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx) ||
-    (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate));
+    pluginCall(dest, table, table.firstChildren[index], ctx, statement);
 }
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
@@ -562,18 +538,10 @@ function userCallArguments(
   expr: (dest: number, table: AstTable, index: number) => boolean,
   argIndex: number,
 ): boolean {
-  if (arg === -1) return true;
-  if (argIndex >= ARG_REG_COUNT) return false;
-
-  // A nested call in a later argument may reuse the ABI argument registers.
-  // Spill earlier evaluated arguments while lowering this expression, then
-  // restore them without disturbing the current argument's result.
-  for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
-  const supported = expr(argRegister(argIndex), table, arg);
-  for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
-  if (!supported) return false;
-
-  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
+  return arg === -1 || (
+    expr(argRegister(argIndex), table, arg) &&
+    userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1)
+  );
 }
 
 export function sourceUserCall(
