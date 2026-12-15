@@ -1147,8 +1147,9 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     let nameNode = list.firstChildren[list.firstChildren[index]];
     nameNode = list.nextSiblings[nameNode];
     const nameId = writeIntern(astText(list, list.firstChildren[list.firstChildren[index]]), ctx);
+    let reg: number | undefined;
     if (nameNode === -1) {
-      const reg = variableDestination(nameId, ctx);
+      reg = variableDestination(nameId, ctx);
       if (reg !== undefined) {
         movImm(reg, 0, ctx);
         commitVariableDestination(nameId, reg, ctx);
@@ -1166,7 +1167,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.ObjectLiteralExpression) {
-      const reg = variableDestination(nameId, ctx);
+      reg = variableDestination(nameId, ctx);
       if (reg === undefined) return;
       const layout = materializeObjectLiteral(reg, list, nameNode, ctx, (valueDest, ast, valueIndex, context) =>
         evalExpression(valueDest, ast, context, valueIndex));
@@ -1183,7 +1184,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
-      const reg = allocArray(astText(list, list.firstChildren[list.firstChildren[index]]), arrayElementTotal(list, nameNode), ctx);
+      reg = allocArray(astText(list, list.firstChildren[list.firstChildren[index]]), arrayElementTotal(list, nameNode), ctx);
       if (reg === undefined) return;
       let i = 0;
       for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el], i++) {
