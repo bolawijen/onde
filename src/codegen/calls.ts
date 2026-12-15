@@ -315,6 +315,24 @@ function writeExprArgv(list: number, index: number, arg: any, ctx: CompilerConte
   else warnUnsupported(arg, "call argument must use a literal Bun.argv index", ctx);
 }
 
+function writeExprArrayItems(
+  childList: number,
+  elements: any,
+  ctx: CompilerContext,
+  expr: Exprter,
+  index: number,
+): void {
+  if (index >= elements.length) return;
+  writeExprArg(childList, index, elements[index], ctx, expr);
+  writeExprArrayItems(childList, elements, ctx, expr, index + 1);
+}
+
+function writeExprArrayList(elements: any, ctx: CompilerContext, expr: Exprter): number {
+  const childList = writeArgList(elements.length, ctx);
+  writeExprArrayItems(childList, elements, ctx, expr, 0);
+  return childList;
+}
+
 function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
   const kind = arg.kind;
   if (kind === SyntaxKind.StringLiteral) {
@@ -334,10 +352,7 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
     return;
   }
   if (kind === SyntaxKind.ArrayLiteralExpression) {
-    const elements = (arg).elements;
-    const childList = writeArgList(elements.length, ctx);
-    for (let i = 0; i < elements.length; i++) writeExprArg(childList, i, elements[i], ctx, expr);
-    writeArg(list, index, ARG_LIST, childList, ctx);
+    writeArg(list, index, ARG_LIST, writeExprArrayList((arg).elements, ctx, expr), ctx);
     return;
   }
   if (kind === SyntaxKind.AwaitExpression) {
