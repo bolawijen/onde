@@ -14,7 +14,7 @@ type LoopStepCallbacks = {
   updateProperty: (expression: ts.Expression, increment: boolean, ctx: CompilerContext) => boolean;
 };
 
-export function lowerLoopStep(
+export function loopStep(
   expression: ts.Expression | AstTable,
   ctx: CompilerContext,
   index: number,
@@ -46,10 +46,10 @@ export function lowerLoopStep(
         return;
     }
   }
-  lowerTableLoopStep(expression as AstTable, index, ctx, callbacks);
+  tableLoopStep(expression as AstTable, index, ctx, callbacks);
 }
 
-export function lowerTableLoopStep(
+export function tableLoopStep(
   table: AstTable,
   index: number,
   ctx: CompilerContext,
