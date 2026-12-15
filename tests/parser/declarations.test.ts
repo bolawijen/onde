@@ -130,6 +130,19 @@ test("parses typed function parameters with default initializers", () => {
   expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Identifier);
 });
 
+test("parses generic function declarations", () => {
+  const source = "function grow<T extends Uint8Array | Uint16Array>(column: T): T { return column; }";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.FunctionDeclaration);
+  expect(nodeLength(ast, declaration)).toBe(source.length);
+});
+
+test("rejects incomplete generic function parameters", () => {
+  expect(() => parse(toBytes("function grow<T(value: T) { return value; }")))
+    .toThrow(/expected '>' in function type parameters/);
+});
+
 test("parses function declarations with object return types", () => {
   const source = "function location(): { kind: string; offset: number } { return { kind: 'global', offset: 0 }; }";
   const ast = parse(toBytes(source));

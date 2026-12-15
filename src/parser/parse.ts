@@ -1010,6 +1010,21 @@ export function parse(source: Bytes): AstTable {
       throw new SyntaxError(`expected function name at byte ${tokens.starts[token]}`);
     appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
     token++;
+    if (tokens.kinds[token] === SyntaxKind.LessThanToken) {
+      let angle = 0;
+      do {
+        const kind = tokens.kinds[token];
+        if (kind === SyntaxKind.LessThanToken) angle++;
+        else if (kind === SyntaxKind.GreaterThanToken) angle--;
+        else if (kind === SyntaxKind.GreaterThanGreaterThanToken) angle -= 2;
+        else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) angle -= 3;
+        if (kind === SyntaxKind.EndOfFileToken)
+          throw new SyntaxError(`expected '>' in function type parameters at byte ${tokens.starts[token]}`);
+        token++;
+      } while (angle > 0);
+      if (angle < 0)
+        throw new SyntaxError(`unexpected '>' in function type parameters at byte ${tokens.starts[token - 1]}`);
+    }
     if (tokens.kinds[token] !== SyntaxKind.OpenParenToken)
       throw new SyntaxError(`expected '(' after function name at byte ${tokens.starts[token]}`);
     token++;
