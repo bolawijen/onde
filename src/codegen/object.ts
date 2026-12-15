@@ -39,10 +39,10 @@ function objectAccessPath(
 ): ObjectAccess | undefined {
   const slot = objectPropertySlot(layout, properties[index], ctx);
   if (slot < 0) return undefined;
-  const offset = (slot - ctx.objectPropStarts[layout]) * 8;
-  if (index === properties.length - 1) return { base, offset, slot };
+  if (index === properties.length - 1)
+    return { base, offset: (slot - ctx.objectPropStarts[layout]) * 8, slot };
   if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return undefined;
-  loadElem(RAX, base, offset, 8, false, ctx);
+  loadElem(RAX, base, (slot - ctx.objectPropStarts[layout]) * 8, 8, false, ctx);
   layout = ctx.objectPropObjectIds[slot] ?? -1;
   if (layout < 0) return undefined;
   return objectAccessPath(RAX, layout, properties, index + 1, ctx);
