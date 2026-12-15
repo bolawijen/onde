@@ -6,8 +6,9 @@ import { utf8ByteLength } from "../name";
 import { patchImm32 } from "../codegen/patch";
 
 const STDOUT = 0x01;
+const STDERR = 0x02;
 
-export function log(argList: number, ctx: CompilerContext): void {
+function writeConsole(argList: number, ctx: CompilerContext, fd: number): void {
   let length = 0;
   const count = readArgCount(argList, ctx);
   if (count === undefined) return;
@@ -37,7 +38,7 @@ export function log(argList: number, ctx: CompilerContext): void {
   if (count) { ctx.internPool.length -= 1; ctx.internPool.push(0x0a); }
   ctx.instructs.push(
     0xb8, SYS_WRITE, 0x00, 0x00, 0x00,
-    0xbf, STDOUT, 0x00, 0x00, 0x00,
+    0xbf, fd, 0x00, 0x00, 0x00,
     0xbe,
   );
   patchImm32(ctx, index);
@@ -47,9 +48,17 @@ export function log(argList: number, ctx: CompilerContext): void {
   )
 }
 
+export function log(argList: number, ctx: CompilerContext): void {
+  writeConsole(argList, ctx, STDOUT);
+}
+
+export function error(argList: number, ctx: CompilerContext): void {
+  writeConsole(argList, ctx, STDERR);
+}
+
 plugin({
   name: "console",
   setup(build) {
-    build.module("console", "object", { log });
+    build.module("console", "object", { log, error });
   },
 });
