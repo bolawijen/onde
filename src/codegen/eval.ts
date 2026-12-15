@@ -271,7 +271,7 @@ function nativeSafeIntegerBound(dest: number, ctx: CompilerContext, limit: numbe
   return jccFalse(cmpJccFalse(condition), ctx);
 }
 
-function emitNativeSafeIntegerRange(dest: number, ctx: CompilerContext): void {
+function checkNativeSafeIntegerRange(dest: number, ctx: CompilerContext): void {
   const tooHigh = nativeSafeIntegerBound(dest, ctx, Number.MAX_SAFE_INTEGER, CMP_LE);
   const tooLow = nativeSafeIntegerBound(dest, ctx, Number.MIN_SAFE_INTEGER, CMP_GE);
   movImm(dest, 1, ctx);
@@ -288,7 +288,7 @@ function lowerNativeIsSafeInteger(dest: number, table: AstTable, index: number, 
   if (argument === undefined) return false;
   if (lowerNativeSafeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
   if (!nativeIntegerExpression(table, argument, ctx) || !evalExpression(dest, table, ctx, argument)) return false;
-  emitNativeSafeIntegerRange(dest, ctx);
+  checkNativeSafeIntegerRange(dest, ctx);
   return true;
 }
 
@@ -390,7 +390,7 @@ function finishArgvStringEquals(dest: number, mismatches: number[], ctx: Compile
   patchJump(done, ctx.instructs.length, ctx);
 }
 
-function emitArgvStringComparison(dest: number, argvIndex: number, value: string, ctx: CompilerContext): void {
+function compareArgvString(dest: number, argvIndex: number, value: string, ctx: CompilerContext): void {
   bunArg(R_R10, argvIndex, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < value.length; i++) {
@@ -404,11 +404,11 @@ function emitArgvStringComparison(dest: number, argvIndex: number, value: string
   finishArgvStringEquals(dest, mismatches, ctx);
 }
 
-function emitArgvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
+function argvStringEquals(dest: number, table: AstTable, argvIndex: number, literalIndex: number, ctx: CompilerContext): boolean {
   if (dest === R_R10 || dest === R_R11) return false;
   const value = astStringLiteralValue(table, literalIndex);
   if (value === undefined) return false;
-  emitArgvStringComparison(dest, argvIndex, value, ctx);
+  compareArgvString(dest, argvIndex, value, ctx);
   return true;
 }
 
@@ -532,9 +532,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const leftArgv = astArgvIndex(table, left);
           const rightArgv = astArgvIndex(table, right);
           if (leftArgv !== undefined && table.kinds[right] === SyntaxKind.StringLiteral)
-            return emitArgvStringEquals(dest, table, leftArgv, right, ctx);
+            return argvStringEquals(dest, table, leftArgv, right, ctx);
           if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
-            return emitArgvStringEquals(dest, table, rightArgv, left, ctx);
+            return argvStringEquals(dest, table, rightArgv, left, ctx);
         }
         if (operator !== "??") {
           const op = nativeBinOp(operator);
