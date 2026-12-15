@@ -31,6 +31,7 @@ import { maxExpressions, maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
 import type { AstTable } from "../parser/ast";
+import { expr as evaluateSourceExpression } from "./eval";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 
@@ -210,6 +211,12 @@ function writeSourceArg(list: number, argIndex: number, table: AstTable, index: 
   if (table.kinds[index] === SyntaxKind.Identifier) return writeIdentifierArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.ConditionalExpression && argIndex < ARG_REG_COUNT) {
+    const register = argRegister(argIndex);
+    if (!evaluateSourceExpression(register, table, ctx, index)) return false;
+    writeArg(list, argIndex, ARG_REGISTER, register, ctx);
+    return true;
+  }
   return false;
 }
 function buildSourceCallArguments(table: AstTable, callee: number, ctx: CompilerContext): number {
