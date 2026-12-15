@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
+import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
@@ -21,8 +22,15 @@ export function conditionalExpression(
   if (index >= 0) {
     const table = expression as AstTable;
     const conditionIndex = table.firstChildren[index];
-    const whenTrue = table.nextSiblings[conditionIndex];
-    const whenFalse = table.nextSiblings[whenTrue];
+    let whenTrue = table.nextSiblings[conditionIndex];
+    if (whenTrue >= 0 && table.kinds[whenTrue] === SyntaxKind.QuestionToken) {
+      whenTrue = table.nextSiblings[whenTrue];
+    }
+    let whenFalse = whenTrue >= 0 ? table.nextSiblings[whenTrue] : -1;
+    if (whenFalse >= 0 && table.kinds[whenFalse] === SyntaxKind.ColonToken) {
+      whenFalse = table.nextSiblings[whenFalse];
+    }
+    if (whenTrue < 0 || whenFalse < 0) return false;
     const condition = callbacks.resolveCondition(table, ctx, conditionIndex);
     if (!condition) return false;
     cmp(condition.left, condition.right, ctx);
