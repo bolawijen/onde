@@ -23,8 +23,8 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     node = table.firstChildren[node];
   const kind = table.kinds[node];
   if (kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.TrueKeyword ||
-      kind === SyntaxKind.ArrayLiteralExpression ||
-      kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.FunctionExpression ||
+      kind === SyntaxKind.ArrayLiteralExpression || kind === SyntaxKind.ObjectLiteralExpression ||
+      kind === SyntaxKind.NewExpression || kind === SyntaxKind.FunctionExpression ||
       kind === SyntaxKind.ArrowFunction || kind === SyntaxKind.RegularExpressionLiteral) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
       kind === SyntaxKind.VoidExpression) return false;
