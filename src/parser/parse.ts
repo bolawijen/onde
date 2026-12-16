@@ -941,7 +941,8 @@ export function parse(source: Bytes): AstTable {
       if (isIdentifierName(tokens.kinds[token])) {
         const bindingStart = tokens.starts[token];
         const bindingEnd = bindingStart + tokenLength(tokens, tokenLengths, token++);
-        addBinding(bindingStart, bindingEnd, bindingStart, bindingEnd);
+        const defaultClause = appendNode(ast, SyntaxKind.DefaultClause, declaration, bindingStart, bindingEnd - bindingStart);
+        appendNode(ast, SyntaxKind.Identifier, defaultClause, bindingStart, bindingEnd - bindingStart);
         if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
       }
 
