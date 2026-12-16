@@ -784,6 +784,15 @@ test("namespace imports are shadowed by local declarations inside functions", ()
   expect(ctx.warnings).toEqual([]);
 });
 
+test("namespace imports respect var hoisting from nested blocks", () => {
+  const ctx = link(
+    'import * as math from "./math"; function read() { { var math = { privateValue: 1 }; } return math.privateValue; }',
+    [{ specifier: "./math", source: "export function publicValue() { return 1; } function privateValue() { return 2; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("namespace imports are shadowed by destructured local declarations", () => {
   const ctx = link(
     'import * as math from "./math"; function read() { const { math } = { math: { privateValue: 1 } }; return math.privateValue; }',
