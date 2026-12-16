@@ -12,6 +12,20 @@ self-host gate remains the earlier checkpoint described below; the new run
 does not establish a newer self-host result. Do not retire the TypeScript
 parser or mark this checkpoint complete.
 
+The latest verified branch head for this update is
+`d39d76a8f8167eb4bc4a7ee23d3874ef902f3924` (2026-12-16). Its compile-test
+run completed with **207 passed, 4 failed** (211 tests across 57 files).
+The new source-table optional `ElementAccessExpression` regression test passed.
+The four failures are unchanged in scope from the run log:
+- table property assignments reuse nested object layout offsets;
+- namespace factory property access unwraps typed namespace receivers;
+- ElementAccessExpression literal-left computed arithmetic byte assertion;
+- bufferLoad signedness metadata byte assertion.
+
+The CI job stopped at compile tests, so the self-host gate did not run on this
+head. This is not evidence of a successful or failed new self-host build.
+Keep the TypeScript parser as bootstrap until the full self-host gate passes.
+
 The latest branch head inspected for this update is
 `18247d5f7d2ddeb993b979c52065f6896185dbac` (2026-12-16). It includes the
 float evaluator callback fix. The latest inspected self-host lowering result
