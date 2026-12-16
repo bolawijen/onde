@@ -151,6 +151,7 @@ export const SyntaxKind = {
   SwitchStatement: 256,
   CaseClause: 297,
   FunctionDeclaration: 263,
+  Parameter: 169,
   Parameter: 170,
   PropertyDeclaration: 173,
   MethodDeclaration: 175,

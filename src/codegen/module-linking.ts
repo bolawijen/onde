@@ -117,6 +117,32 @@ export function resolveExportBinding(
   dependencies: LinkedSource[],
   imports: LinkedImport[] | undefined,
 ): ResolvedExportBinding | undefined {
+  // Index canonical graph identities once. Resolving each re-export edge by
+  // scanning every dependency/import record makes a deep barrel chain quadratic.
+  const dependencyById = new Map<string, LinkedSource | null>();
+  for (const dependency of dependencies) {
+    if (dependency.sourceId === undefined) continue;
+    dependencyById.set(
+      dependency.sourceId,
+      dependencyById.has(dependency.sourceId) ? null : dependency,
+    );
+  }
+  const edgesByImporter = new Map<string, Map<string, string | null>>();
+  for (const edge of imports ?? []) {
+    let edges = edgesByImporter.get(edge.importerId);
+    if (edges === undefined) edgesByImporter.set(edge.importerId, edges = new Map());
+    edges.set(edge.specifier, edges.has(edge.specifier) ? null : edge.sourceId);
+  }
+  const resolveExportDependency = (ownerId: string | undefined, owner: AstTable, specifier: string): LinkedSource | undefined => {
+    if (imports === undefined || ownerId === undefined) {
+      return linkedDependency(owner, specifier, entry, entryId, dependencies, imports);
+    }
+    const edges = edgesByImporter.get(ownerId);
+    if (edges === undefined || !edges.has(specifier)) return undefined;
+    const targetId = edges.get(specifier);
+    if (targetId === null || targetId === undefined) return undefined;
+    return dependencyById.get(targetId) ?? undefined;
+  };
   const pending: { ast: AstTable; sourceId: string | undefined; name: string }[] =
     [{ ast: source, sourceId: sourceIdFor(source, entry, entryId, dependencies), name }];
   const visited = new Map<AstTable, Set<string>>();
@@ -166,7 +192,7 @@ export function resolveExportBinding(
           specifier = decodeStringLiteral(readUtf8(current.ast.source, current.ast.starts[child], nodeLength(current.ast, child)));
       }
       if (specifier === undefined) continue;
-      const dependency = linkedDependency(current.ast, specifier, entry, entryId, dependencies, imports);
+      const dependency = resolveExportDependency(current.sourceId, current.ast, specifier);
       if (!dependency) continue;
       if (namedExports !== -1) {
         for (let item = current.ast.firstChildren[namedExports]; item !== -1; item = current.ast.nextSiblings[item]) {

@@ -5,7 +5,7 @@ import { parse } from "../harness";
 import { Bytes } from "../../src/bytes";
 import { parse as parseSource } from "../../src/parser/parse";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
-import { checkImports, exportsFor, importInfo, sourceIdFor } from "../../src/codegen/module-linking";
+import { checkImports, exportsFor, importInfo, resolveExportBinding, sourceIdFor } from "../../src/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../src/codegen/module-symbols";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
@@ -16,6 +16,30 @@ test("named export aliases resolve to their local symbol", () => {
 
   expect(exportedLocalName(source, "public")).toBe("internal");
   expect(exportedLocalName(source, "internal")).toBe("internal");
+});
+
+test("export binding resolution traverses deep star re-export chains", () => {
+  const depth = 2400;
+  const entry = parse("");
+  const dependencies = Array.from({ length: depth }, (_, index) => ({
+    specifier: "./next",
+    sourceId: `/src/${index}.ts`,
+    ast: parse(index + 1 === depth
+      ? "export function terminal() { return 1; }"
+      : 'export * from "./next";'),
+  }));
+  const imports = [
+    { importerId: "/src/entry.ts", specifier: "./0", sourceId: "/src/0.ts" },
+    ...Array.from({ length: depth - 1 }, (_, index) => ({
+      importerId: `/src/${index}.ts`,
+      specifier: "./next",
+      sourceId: `/src/${index + 1}.ts`,
+    })),
+  ];
+
+  const resolved = resolveExportBinding(dependencies[0].ast, "terminal", entry, "/src/entry.ts", dependencies, imports);
+  expect(resolved?.source).toBe(dependencies[depth - 1].ast);
+  expect(resolved?.localName).toBe("terminal");
 });
 
 test("star re-export discovery traverses deep chains without recursive stack growth", () => {
