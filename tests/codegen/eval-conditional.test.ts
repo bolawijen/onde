@@ -106,6 +106,41 @@ test("conditional expression rolls back resolver instructions when resolution th
   expect(ctx.instructs.getUint8(0)).toBe(0xcc);
 });
 
+test("conditional expression rolls back fallback instructions when evaluation throws", () => {
+  const { ast, index } = conditional("const value = flag && other ? 1 : 2;");
+  const ctx = createContext();
+  ctx.instructs.push(0xcc);
+  const checkpoint = ctx.instructs.length;
+  const conditionIndex = ast.firstChildren[index];
+  const failure = new Error("condition fallback failed");
+  let fallbackCheckpoint = -1;
+  let thrown: unknown;
+
+  try {
+    conditionalExpression(12, ast, ctx, index, {
+      resolveCondition: (_expression, context, childIndex) => {
+        expect(childIndex).toBe(conditionIndex);
+        context.instructs.push(0x90, 0x91);
+        return undefined;
+      },
+      evaluate: (_dest, _expression, context, childIndex) => {
+        expect(childIndex).toBe(conditionIndex);
+        // Resolver output must be gone before fallback evaluation starts.
+        fallbackCheckpoint = context.instructs.length;
+        context.instructs.push(0x92, 0x93);
+        throw failure;
+      },
+    });
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(fallbackCheckpoint).toBe(checkpoint);
+  expect(thrown).toBe(failure);
+  expect(ctx.instructs.length).toBe(checkpoint);
+  expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+});
+
 test("conditional expression rolls back a failed condition fallback", () => {
   const { ast, index } = conditional("const value = flag ? 1 : 2;");
   const ctx = createContext();
