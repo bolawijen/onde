@@ -88,6 +88,12 @@ function sourceImport(index: number, table: AstTable): { spec: string; bindings:
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
     if (table.kinds[child] === SyntaxKind.StringLiteral) {
       spec = readUtf8(table.source, table.starts[child], nodeLength(table, child)).slice(1, -1);
+    } else if (table.kinds[child] === SyntaxKind.DefaultClause) {
+      const local = table.firstChildren[child];
+      if (local !== -1) bindings.push({
+        imported: "default",
+        local: readUtf8(table.source, table.starts[local], nodeLength(table, local)),
+      });
     } else if (table.kinds[child] === SyntaxKind.NamespaceImport) {
       const local = table.firstChildren[child];
       if (local !== -1) namespace = readUtf8(table.source, table.starts[local], nodeLength(table, local));
