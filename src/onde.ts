@@ -107,7 +107,7 @@ if (isInlineInvocation()) sourceText = Bun.argv[3];
 else sourceText = readFileSync(sourcePath, "utf8");
 const selfhost = isSelfhostBuildInvocation();
 if (selfhost) codegen.configureSelfhostContext(context);
-const useNative = usesNativeParser(Bun.argv);
+const useNative = usesNativeParser(Bun.argv[1]);
 if (selfhost) {
   const entryId = pathResolve(sourcePath);
   const parsed = parseSelfhostText(entryId, sourceText, useNative);

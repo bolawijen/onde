@@ -1,14 +1,18 @@
 export function isCompilerSource(input: string): boolean {
-  return input === "src/onde.ts" || input.endsWith("/src/onde.ts") || input.endsWith("\\src\\onde.ts");
+  if (input.endsWith("src/onde.ts")) return true;
+  return input.endsWith("src\\onde.ts");
 }
 
-export function usesNativeParser(argv: readonly string[]): boolean {
-  const launcher = argv[1] ?? "";
-  const runningBootstrap = launcher.endsWith(".ts") ||
-    launcher.endsWith("bin/onde") || launcher.endsWith("\\bin\\onde");
-  return !runningBootstrap;
+export function usesNativeParser(launcher: string | undefined): boolean {
+  if (launcher === undefined) return true;
+  if (launcher.endsWith(".ts")) return false;
+  if (launcher.endsWith("bin/onde")) return false;
+  if (launcher.endsWith("\\bin\\onde")) return false;
+  return true;
 }
 
 export function isSelfhostBuildInvocation(): boolean {
-  return isCompilerSource(Bun.argv[2] ?? "");
+  const source = Bun.argv[2];
+  if (source === undefined) return false;
+  return isCompilerSource(source);
 }
