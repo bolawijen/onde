@@ -252,3 +252,37 @@ test("conditional expression rolls back resolver short-circuit jumps when fallba
     expect(ctx.instructs.getUint8(0)).toBe(0xcc);
   }
 });
+
+test("conditional expression rolls back resolver short-circuit jumps when a branch fails", () => {
+  for (const operator of ["&&", "||"]) {
+    const { ast, index } = conditional(`const value = flag ${operator} other ? 1 : 2;`);
+    const ctx = createContext();
+    ctx.instructs.push(0xcc);
+    const checkpoint = ctx.instructs.length;
+    const conditionIndex = ast.firstChildren[index];
+    const falseArm = ast.nextSiblings[ast.nextSiblings[conditionIndex]];
+    const visited: number[] = [];
+
+    const lowered = conditionalExpression(12, ast, ctx, index, {
+      resolveCondition: (_expression, context, childIndex) => {
+        expect(childIndex).toBe(conditionIndex);
+        // Keep resolver-owned control flow in the output until branch lowering fails.
+        context.instructs.push(0x0f, 0x84, 0, 0, 0, 0, 0x90);
+        return { left: { reg: 10 }, right: { imm: 0 }, jcc: 0x84 };
+      },
+      evaluate: (_dest, _expression, context, childIndex) => {
+        visited.push(childIndex!);
+        context.instructs.push(0x91);
+        return childIndex !== falseArm;
+      },
+    });
+
+    expect(lowered).toBe(false);
+    expect(visited).toEqual([
+      ast.nextSiblings[conditionIndex],
+      falseArm,
+    ]);
+    expect(ctx.instructs.length).toBe(checkpoint);
+    expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+  }
+});
