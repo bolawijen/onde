@@ -129,8 +129,9 @@ export function tableElementAccess(
   }
 
   const obj = table.firstChildren[index];
+  if (obj < 0) return false;
   const arg = table.nextSiblings[obj];
-  if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
+  if (arg < 0 || table.kinds[obj] !== SyntaxKind.Identifier) return false;
 
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;
