@@ -65,6 +65,12 @@ test("source postfix increment and decrement update object properties", () => {
     state.angle--;
   `);
 
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const angleSlot = objectPropertySlot(layout, "angle", ctx);
+
+  expect(ctx.objectPropValueTypes[angleSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[angleSlot]).toBeUndefined();
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
