@@ -4,7 +4,7 @@ import { assertNoUnsupported } from "../../src/diagnostic";
 
 test("selfhost diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
-  ctx.warnings.push("src/a.ts:1:2: warning: unsupported expression (CallExpression)");
+  ctx.warnings.add("src/a.ts:1:2: warning: unsupported expression (CallExpression)");
 
   expect(() => assertNoUnsupported(ctx)).toThrow(
     "selfhost lowering reached 1 unsupported construct(s)\n" +
@@ -14,7 +14,7 @@ test("selfhost diagnostics include the unsupported lowering details", () => {
 
 test("selfhost diagnostics cap the detail list without hiding the total", () => {
   const ctx = createContext();
-  for (let i = 0; i < 25; i++) ctx.warnings.push(`unsupported #${i + 1}`);
+  for (let i = 0; i < 25; i++) ctx.warnings.add(`unsupported #${i + 1}`);
 
   let message = "";
   try {
