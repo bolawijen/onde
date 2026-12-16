@@ -589,7 +589,8 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (identifierText(expr) === "undefined") return "undefined";
     if (identifierText(expr) === "NaN" || identifierText(expr) === "Infinity") return "number";
     if (identifierText(expr) === "console" || identifierText(expr) === "process" || identifierText(expr) === "Bun") return "object";
-    if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
+    if (id !== -1 && (ctx.runtimeStringVars[id] ||
+        (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
     if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
