@@ -122,7 +122,8 @@ if (!selfhost) {
 }
 if (selfhost) assertNoUnsupported(context);
 if (!selfhost && process.env.NODE_ENV !== "test") {
-  for (const warning of context.warnings) console.warn(warning);
+  for (let warningIndex = 0; warningIndex < context.warnings.length; warningIndex++)
+    console.warn(context.warnings[warningIndex]);
 }
 
 
