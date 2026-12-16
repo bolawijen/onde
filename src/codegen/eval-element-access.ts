@@ -110,6 +110,9 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
     const operator = operatorText(table, node);
     return right !== -1 && ["+", "-", "*", "/", "%", "&", "|", "^"].includes(operator) &&
       !(operator === "/" && tableIndexConstant(table, right, ctx) === 0) &&
+      !(operator === "/" && tableIndexConstant(table, child, ctx) !== undefined &&
+        tableIndexConstant(table, right, ctx) !== undefined &&
+        safeIndexDivision(tableIndexConstant(table, child, ctx)!, tableIndexConstant(table, right, ctx)!) === undefined) &&
       !(operator === "%" && !isSafeTableModuloDivisor(table, right, ctx)) &&
       canLowerTableElementIndex(table, child, ctx) &&
       canLowerTableElementIndex(table, right, ctx);
@@ -246,6 +249,9 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
         operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
         operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
         !(operator === SyntaxKind.SlashToken && elementIndexConstant(binary.right, ctx) === 0) &&
+        !(operator === SyntaxKind.SlashToken && elementIndexConstant(binary.left, ctx) !== undefined &&
+          elementIndexConstant(binary.right, ctx) !== undefined &&
+          safeIndexDivision(elementIndexConstant(binary.left, ctx)!, elementIndexConstant(binary.right, ctx)!) === undefined) &&
         !(operator === SyntaxKind.PercentToken && !isSafeElementModuloDivisor(binary.right, ctx)) &&
         canLowerElementIndex(binary.left, ctx) && canLowerElementIndex(binary.right, ctx);
     }
