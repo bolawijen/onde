@@ -2,7 +2,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { NAME_VAR_COUNT, nameVarRegister, readIntern, readInternText, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeArg, writeArgList } from "./args";
 import { resolveMember } from "../plugin";
-import { movReg, popReg, pushReg } from "./control-flow";
+import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -384,6 +384,17 @@ export function pluginCall(
   dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
   evaluate: TableExpressionEvaluator, resolveNamespaceFunction: NamespaceFunctionResolver,
 ): boolean {
+  // The Bun bootstrap can use TypeScript's parser, but that parser module is
+  // intentionally absent from the generated selfhost dependency graph. Native
+  // selfhost binaries always take the other parseSelfhostText branch, so erase
+  // these bootstrap-only calls instead of treating them as missing plugins.
+  if (ctx.deferPluginErrors && table.kinds[callee] === SyntaxKind.Identifier) {
+    const name = astText(table, callee);
+    if (name === "parseTypeScriptSource" || name === "typeScriptAstTable") {
+      movImm(dest, 0, ctx);
+      return true;
+    }
+  }
   const resolved = resolveSourceCall(table, callee, ctx, resolveNamespaceFunction);
   if (!resolved) return false;
   if (!resolved.member) {
