@@ -99,6 +99,7 @@ export function assignTableAssignment(
     ctx.objectPropValueTypes[access.slot] = operator !== "="
       ? operator === "+=" && (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) ? PROP_STRING
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
+      : operator === "+=" && previousType === PROP_BOOLEAN && kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
       : operator === "+=" && previousType === PROP_NUMBER ? PROP_NUMBER
       : operator !== "+=" ? PROP_NUMBER : PROP_UNKNOWN
       : assignedLayout >= 0 ? PROP_OBJECT
