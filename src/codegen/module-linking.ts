@@ -119,12 +119,13 @@ export function resolveExportBinding(
 ): ResolvedExportBinding | undefined {
   const pending: { ast: AstTable; sourceId: string | undefined; name: string }[] =
     [{ ast: source, sourceId: sourceIdFor(source, entry, entryId, dependencies), name }];
-  const visited = new Set<string>();
+  const visited = new Map<AstTable, Set<string>>();
   while (pending.length > 0) {
     const current = pending.pop()!;
-    const key = `${current.sourceId ?? "<anonymous>"}\0${current.name}`;
-    if (visited.has(key)) continue;
-    visited.add(key);
+    let names = visited.get(current.ast);
+    if (names === undefined) visited.set(current.ast, names = new Set<string>());
+    if (names.has(current.name)) continue;
+    names.add(current.name);
 
     const local = exportedLocalName(current.ast, current.name);
     if (local !== undefined && (current.name === "default"
