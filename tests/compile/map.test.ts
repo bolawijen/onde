@@ -19,7 +19,7 @@ test("Map construction, methods, and size lower through the native source path",
     values.delete("alpha");
     values.clear();
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -29,6 +29,6 @@ test("Set construction and add/has lower through the native source path", () => 
     seen.add("alpha");
     const present = seen.has("alpha");
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
