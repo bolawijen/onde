@@ -9,8 +9,8 @@ import type { LinkedImport, LinkedSource } from "./module-resolution";
 
 export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
   if (source === entry) return entryId;
-  const exact = dependencies.find((dependency) => dependency.ast === source);
-  if (exact) return exact.sourceId;
+  for (const dependency of dependencies)
+    if (dependency.ast === source) return dependency.sourceId;
   let match: LinkedSource | undefined;
   for (const dependency of dependencies) {
     if (dependency.ast.source !== undefined && dependency.ast.source === source.source) {
@@ -23,6 +23,32 @@ export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string |
 
 export function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
   return resolveLinkedSource(sourceIdFor(source, entry, entryId, dependencies), specifier, dependencies, imports);
+}
+
+function indexedExportDependency(
+  ownerId: string | undefined, specifier: string,
+  dependencies: LinkedSource[], imports: LinkedImport[] | undefined,
+  dependencyById: Map<string, LinkedSource | null>,
+  edgesByImporter: Map<string, Map<string, string | null>>,
+): LinkedSource | undefined {
+  if (ownerId === undefined || imports === undefined)
+    return resolveLinkedSource(ownerId, specifier, dependencies, imports);
+  const edges = edgesByImporter.get(ownerId);
+  if (edges === undefined || !edges.has(specifier)) return undefined;
+  const targetId = edges.get(specifier);
+  if (targetId === null || targetId === undefined) return undefined;
+  return dependencyById.get(targetId) ?? undefined;
+}
+
+function hasPluginModule(specifier: string, ctx: CompilerContext): boolean {
+  for (const module of ctx.modules)
+    if (module.specifier === specifier) return true;
+  return false;
+}
+
+function addImportedNames(info: ImportInfo, names: string[]): void {
+  for (const binding of info.bindings) names.push(binding.local);
+  if (info.namespace !== undefined) names.push(info.namespace);
 }
 
 function collectExportedNames(
@@ -55,16 +81,7 @@ function collectExportedNames(
       edges.has(edge.specifier) ? null : edge.sourceId,
     );
   }
-  const resolveExportDependency = (ownerId: string | undefined, specifier: string): LinkedSource | undefined => {
-    if (ownerId === undefined || imports === undefined) {
-      return resolveLinkedSource(ownerId, specifier, dependencies, imports);
-    }
-    const edges = edgesByImporter.get(ownerId);
-    if (edges === undefined || !edges.has(specifier)) return undefined;
-    const targetId = edges.get(specifier);
-    if (targetId === null || targetId === undefined) return undefined;
-    return dependencyById.get(targetId) ?? undefined;
-  };
+
   const pending: { ast: AstTable; sourceId: string | undefined }[] = [{ ast: source, sourceId }];
 
   // Star re-exports can form long chains or cycles. Walk them iteratively so
@@ -96,7 +113,9 @@ function collectExportedNames(
       }
       // Only a bare `export *` traverses the dependency; namespace exports are explicit names.
       if (hasExportClause || specifier === undefined) continue;
-      const dependency = resolveExportDependency(current.sourceId, specifier);
+      const dependency = indexedExportDependency(
+        current.sourceId, specifier, dependencies, imports, dependencyById, edgesByImporter,
+      );
       if (dependency !== undefined && !visited.has(dependency.ast)) {
         pending.push({ ast: dependency.ast, sourceId: dependency.sourceId });
       }
@@ -133,16 +152,7 @@ export function resolveExportBinding(
     if (edges === undefined) edgesByImporter.set(edge.importerId, edges = new Map());
     edges.set(edge.specifier, edges.has(edge.specifier) ? null : edge.sourceId);
   }
-  const resolveExportDependency = (ownerId: string | undefined, owner: AstTable, specifier: string): LinkedSource | undefined => {
-    if (imports === undefined || ownerId === undefined) {
-      return linkedDependency(owner, specifier, entry, entryId, dependencies, imports);
-    }
-    const edges = edgesByImporter.get(ownerId);
-    if (edges === undefined || !edges.has(specifier)) return undefined;
-    const targetId = edges.get(specifier);
-    if (targetId === null || targetId === undefined) return undefined;
-    return dependencyById.get(targetId) ?? undefined;
-  };
+
   const pending: { ast: AstTable; sourceId: string | undefined; name: string }[] =
     [{ ast: source, sourceId: sourceIdFor(source, entry, entryId, dependencies), name }];
   const visited = new Map<AstTable, Set<string>>();
@@ -192,7 +202,9 @@ export function resolveExportBinding(
           specifier = decodeStringLiteral(readUtf8(current.ast.source, current.ast.starts[child], nodeLength(current.ast, child)));
       }
       if (specifier === undefined) continue;
-      const dependency = resolveExportDependency(current.sourceId, current.ast, specifier);
+      const dependency = current.sourceId === undefined || imports === undefined
+        ? linkedDependency(current.ast, specifier, entry, entryId, dependencies, imports)
+        : indexedExportDependency(current.sourceId, specifier, dependencies, imports, dependencyById, edgesByImporter);
       if (!dependency) continue;
       if (namedExports !== -1) {
         for (let item = current.ast.firstChildren[namedExports]; item !== -1; item = current.ast.nextSiblings[item]) {
@@ -304,30 +316,30 @@ function addBindingNames(source: AstTable, node: number, names: Set<string>): vo
 function checkImportLocalConflicts(source: AstTable, node: number, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
   if (info.bindings.length === 0 && info.namespace === undefined) return true;
   const localDeclarations = new Set<string>();
-  const addName = (node: number): void => {
-    const name = source.firstChildren[node];
-    if (name !== -1) addBindingNames(source, name, localDeclarations);
-  };
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ClassDeclaration ||
         kind === SyntaxKind.EnumDeclaration) {
-      addName(node);
+      const name = source.firstChildren[node];
+      if (name !== -1) addBindingNames(source, name, localDeclarations);
     } else if (kind === SyntaxKind.VariableStatement) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] === SyntaxKind.VariableDeclaration) {
-          addName(child);
+          const name = source.firstChildren[child];
+          if (name !== -1) addBindingNames(source, name, localDeclarations);
         } else if (source.kinds[child] === SyntaxKind.VariableDeclarationList) {
           for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
-            if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) addName(declaration);
+            if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) {
+              const name = source.firstChildren[declaration];
+              if (name !== -1) addBindingNames(source, name, localDeclarations);
+            }
           }
         }
       }
     }
   }
-  const importedNames = info.namespace === undefined
-    ? info.bindings.map((binding) => binding.local)
-    : [...info.bindings.map((binding) => binding.local), info.namespace];
+  const importedNames: string[] = [];
+  addImportedNames(info, importedNames);
   const seenImports = new Set<string>();
   for (const name of importedNames) {
     if (seenImports.has(name)) {
@@ -338,9 +350,8 @@ function checkImportLocalConflicts(source: AstTable, node: number, info: ImportI
     for (let other = source.firstChildren[0]; other !== -1; other = source.nextSiblings[other]) {
       if (other === node || source.kinds[other] !== SyntaxKind.ImportDeclaration) continue;
       const otherInfo = importInfo(source, other);
-      const otherNames = otherInfo.namespace === undefined
-        ? otherInfo.bindings.map((binding) => binding.local)
-        : [...otherInfo.bindings.map((binding) => binding.local), otherInfo.namespace];
+      const otherNames: string[] = [];
+      addImportedNames(otherInfo, otherNames);
       if (otherNames.includes(name)) {
         ctx.warnings.add(`linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
         return false;
@@ -368,7 +379,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
   if (ctx.ignoredImports.includes(info.spec)) return true;
   const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
   if (info.namespace) {
-    if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
+    if (!exports && !hasPluginModule(info.spec, ctx)) {
       ctx.warnings.add(`source selfhost cannot resolve linked namespace module "${info.spec}"`);
       return false;
     }
@@ -378,7 +389,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
   }
   if (info.bindings.length === 0) return true;
   if (!exports) {
-    if (ctx.modules.some((module) => module.specifier === info.spec)) return true;
+    if (hasPluginModule(info.spec, ctx)) return true;
     ctx.warnings.add(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
     return false;
   }
@@ -396,22 +407,6 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
     receiver = source.firstChildren[receiver];
   }
   return receiver;
-}
-
-function forEachVariableDeclaration(
-  source: AstTable,
-  statement: number,
-  visit: (declaration: number, declarationList: number) => void,
-): void {
-  for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
-    if (source.kinds[child] === SyntaxKind.VariableDeclaration) {
-      visit(child, statement);
-    } else if (source.kinds[child] === SyntaxKind.VariableDeclarationList) {
-      for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
-        if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) visit(declaration, child);
-      }
-    }
-  }
 }
 
 function isShadowedByLocalBinding(source: AstTable, node: number, name: string): boolean {
@@ -432,14 +427,23 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
               childKind === SyntaxKind.Constructor) continue;
           if (childKind === SyntaxKind.VariableStatement) {
             let shadowed = false;
-            forEachVariableDeclaration(source, child, (declaration, declarationList) => {
-              const isVar = ((source.flags[child] | source.flags[declarationList]) & AST_FLAG_VAR) !== 0;
-              if (current.nestedBlock && !isVar) return;
-              const binding = source.firstChildren[declaration];
-              const names = new Set<string>();
-              if (binding !== -1) addBindingNames(source, binding, names);
-              if (names.has(name)) shadowed = true;
-            });
+            for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+              let declarationList = child;
+              let currentDeclaration = declaration;
+              if (source.kinds[declaration] === SyntaxKind.VariableDeclarationList) {
+                declarationList = declaration;
+                currentDeclaration = source.firstChildren[declarationList];
+              } else if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
+              for (; currentDeclaration !== -1; currentDeclaration = source.nextSiblings[currentDeclaration]) {
+                if (source.kinds[currentDeclaration] !== SyntaxKind.VariableDeclaration) continue;
+                const isVar = ((source.flags[child] | source.flags[declarationList]) & AST_FLAG_VAR) !== 0;
+                if (current.nestedBlock && !isVar) continue;
+                const binding = source.firstChildren[currentDeclaration];
+                const names = new Set<string>();
+                if (binding !== -1) addBindingNames(source, binding, names);
+                if (names.has(name)) shadowed = true;
+              }
+            }
             if (shadowed) return true;
             continue;
           }
