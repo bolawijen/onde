@@ -40,6 +40,7 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
     if (value === undefined) return undefined;
     if (operator === "+") return value;
     if (operator === "-") return -value;
+    if (operator === "~") return ~value;
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const right = table.nextSiblings[child];
