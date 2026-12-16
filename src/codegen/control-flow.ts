@@ -228,6 +228,13 @@ export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
   );
 }
 
+// shl r/m64, imm8 -> REX.W c1 /4 ib
+export function shiftLeftImm(reg: number, amount: number, ctx: CompilerContext): void {
+  if (!Number.isInteger(amount) || amount < 1 || amount > 63)
+    throw new RangeError(`invalid 64-bit shift amount: ${amount}`);
+  ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xe0 | (reg & 7), amount);
+}
+
 // neg r/m64 -> REX.W f7 /3
 export function neg(reg: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xc0 | (3 << 3) | (reg & 7));
