@@ -263,7 +263,13 @@ export function shiftRightArithmeticImm(reg: number, amount: number, ctx: Compil
 
 // lea r64, [r64 + r64*scale] computes (scale + 1) * reg without changing flags.
 export function leaScaleAdd(reg: number, scale: 2 | 4 | 8, ctx: CompilerContext): void {
+  if (!Number.isInteger(reg) || reg < 0 || reg > 15) {
+    throw new RangeError("scaled LEA register must be in the range rax-r15");
+  }
   if ((reg & 7) === 4 && reg < 8) throw new RangeError("stack pointer cannot be used as an index");
+  if (scale !== 2 && scale !== 4 && scale !== 8) {
+    throw new RangeError("scaled LEA scale must be 2, 4, or 8");
+  }
   const scaleBits = scale === 2 ? 1 : scale === 4 ? 2 : 3;
   // Use the arithmetic register as both SIB base and index. REX.X extends
   // the index to r8-r15; REX.B independently extends the base.
