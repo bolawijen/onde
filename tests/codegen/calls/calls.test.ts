@@ -1205,3 +1205,38 @@ test("self-hosted namespace CallExpr rejects calls exceeding the ABI register li
     "source function call at byte 0 has too many arguments",
   ]);
 });
+
+
+test("self-hosted namespace CallExpr restores saved ABI arguments when a later argument fails", () => {
+  const file = createSourceFile(
+    "self-hosted-namespace-failed-nested-argument.ts",
+    "ns.run(7, unsupported());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(2);
+
+  expect(sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+    if (table.kinds[expression] !== SyntaxKind.NumericLiteral) return false;
+    movImm(dest, 7, ctx);
+    return true;
+  })).toBe(false);
+
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  expect(ctx.callFuncs).toEqual([]);
+  expect(ctx.warnings).toEqual([
+    `source function argument at byte ${table.starts[callIndex]} cannot be lowered`,
+  ]);
+  expect(bytes).toContain(0x57); // saved before attempting the second argument
+  expect(bytes).toContain(0x5f); // restored even though the second argument failed
+});
