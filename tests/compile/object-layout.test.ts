@@ -111,6 +111,32 @@ test("object return layouts propagate through a returned object's nested member"
 });
 
 
+test("wrapped callees preserve object return parameter layouts", async () => {
+  const { parse } = await import("../harness");
+  const { objectReturnLayout } = await import("../../src/codegen/eval-object-layout");
+  const declarations = `
+    function identity(value) { return value; }
+    const holder = { child: { value: 30 } };
+  `;
+  const source = `${declarations}
+    identity(holder);
+    (identity)(holder);
+    ((identity))(holder);
+    (identity as any)(holder);
+    (identity!)(holder);
+  `;
+  const ctx = compile(declarations);
+  const ast = parse(source);
+  const calls = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .filter((index) => ast.kinds[index] === SyntaxKind.CallExpression);
+  const holderId = readIntern("holder", ctx);
+  const expectedLayout = ctx.objectLayouts[holderId];
+
+  expect(calls).toHaveLength(5);
+  expect(calls.map((call) => objectReturnLayout(ast, call, ctx)))
+    .toEqual(Array(5).fill(expectedLayout));
+});
+
 test("table property assignments reuse nested object layout offsets", async () => {
   const ctx = compile(`
     let state = { value: 1, nested: { value: 2 } };
