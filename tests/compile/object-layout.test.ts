@@ -486,3 +486,22 @@ test("string identifier addition widens a numeric property to string", () => {
   expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("conditional string identifier addition widens a numeric property to string", () => {
+  const ctx = compile(`
+    let state = { label: 4 };
+    let flag = true;
+    let first = argv[2];
+    let second = argv[3];
+    state.label += flag ? first : second;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
+  expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
