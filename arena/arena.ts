@@ -61,9 +61,9 @@ async function captureDiagnostic(cmd: string[]): Promise<string> {
       new Response(proc.stderr).text(),
       proc.exited,
     ]);
-    return [`$ ${cmd.join(" ")} (exit ${exitCode})`, stdout, stderr].filter(Boolean).join("\\n").slice(-24000);
+    return [`$ ${cmd.join(" ")} (exit ${exitCode})`, stdout, stderr].filter(Boolean).join("\n").slice(-24000);
   } catch (error) {
-    return `$ ${cmd.join(" ")}\\nnot available: ${String(error)}`;
+    return `$ ${cmd.join(" ")}\nnot available: ${String(error)}`;
   }
 }
 
@@ -80,10 +80,10 @@ async function diagnoseElf(cmd: string[], details: string): Promise<string> {
     "=== ELF CRASH DIAGNOSTICS ===",
     `executable: ${executable}`,
     ...sections,
-  ].join("\\n\\n");
+  ].join("\n\n");
   const diagnosticPath = join(binDir, `${basename(executable)}.diagnostics.txt`);
   writeFileSync(diagnosticPath, diagnostic);
-  return `${details}\\n\\nDiagnostics saved: ${diagnosticPath}\\n\\n${diagnostic}`;
+  return `${details}\n\nDiagnostics saved: ${diagnosticPath}\n\n${diagnostic}`;
 }
 
 // Run `cmd` once under /usr/bin/time -v and harvest the resource profile:
