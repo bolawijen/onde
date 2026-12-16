@@ -348,6 +348,19 @@ test("bufferLoad: rejects unsupported indexes before loading a local base", () =
 });
 
 
+test("source-table ElementAccessExpression lowers computed indexes through the self-host evaluator", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
+  const table = parse(`values[(index + 1) * 2];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table parser preserves optional ElementAccess metadata", () => {
   const table = parse(`values?.[index];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
