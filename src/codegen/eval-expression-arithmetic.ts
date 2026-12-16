@@ -73,7 +73,19 @@ export function applyExpressionBinaryOperation(
       if ("imm" in rhs) subImm(dest, rhs.imm, ctx); else subReg(dest, rhs.reg, ctx);
       return true;
     case BIN_MUL:
-      if ("imm" in rhs) imulImm(dest, rhs.imm, ctx); else imulReg(dest, rhs.reg, ctx);
+      if ("imm" in rhs) {
+        if (rhs.imm >= -0x80000000 && rhs.imm <= 0x7fffffff) {
+          imulImm(dest, rhs.imm, ctx);
+        } else {
+          // IMUL's immediate form sign-extends imm32; preserve wider safe
+          // integers by materializing the full value with MOVABS first.
+          const scratch = dest === R_R10 ? R_R11 : R_R10;
+          movImm(scratch, rhs.imm, ctx);
+          imulReg(dest, scratch, ctx);
+        }
+      } else {
+        imulReg(dest, rhs.reg, ctx);
+      }
       return true;
   }
   return false;
