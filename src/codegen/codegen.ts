@@ -17,7 +17,7 @@ import {
 import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import type { IterationValue } from "./iteration";
 import { switchStatement, switchStatementTable } from "./switch";
-import { notLowered, warnUnsupported } from "../diagnostic";
+import { addWarning, notLowered, warnUnsupported } from "../diagnostic";
 import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
@@ -78,7 +78,7 @@ function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): v
     if (!(key in checkpoint)) delete (ctx as any)[key];
   for (const [key, value] of Object.entries(checkpoint))
     (ctx as any)[key] = value;
-  for (const warning of warnings) ctx.warnings.add(warning);
+  for (const warning of warnings) addWarning(ctx, warning);
   ctx.pluginErrors.push(...pluginErrors);
 }
 
@@ -451,7 +451,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         // The self-hosted compiler cannot retain arbitrary Error objects yet,
         // but a throw must still terminate its generated program.
         if (ctx.deferPluginErrors) emitThrowMessage("uncaught exception", ctx);
-        else ctx.warnings.add(`source ThrowStatement at byte ${table.starts[index]} is not lowered`);
+        else addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} is not lowered`);
       } else {
         emitThrowMessage(message, ctx);
       }
@@ -477,7 +477,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const specModule = isModule(spec, ctx);
       const localModule = isSourceTable && isLocalModuleImport(table, spec, ctx);
       if (!specModule && !localModule) {
-        if (isSourceTable) ctx.warnings.add(`source selfhost cannot lower import from \"${spec}\"`);
+        if (isSourceTable) addWarning(ctx, `source selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
         return;
       }
@@ -488,7 +488,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (source?.namespace && specModule) {
         const module = ctx.modules.find((item) => item.specifier === spec);
         if (!module) {
-          ctx.warnings.add(`source namespace import from "${spec}" is not a registered plugin module`);
+          addWarning(ctx, `source namespace import from "${spec}" is not a registered plugin module`);
           return;
         }
         for (const member of Object.keys(module.members)) {
@@ -564,7 +564,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (condition) {
         const cond = source ? resolveCondition(table, ctx, conditionIndex) : resolveCondition(fs!.condition!, ctx);
         if (!cond) {
-          if (source) ctx.warnings.add(`source for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          if (source) addWarning(ctx, `source for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
           else warnUnsupported(fs!.condition!, "for-loop condition is not supported; loop omitted", ctx);
           return;
         }
@@ -596,7 +596,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const table = node as AstTable;
         const loop = forOfValues(table, index, ctx);
         if (!loop) {
-          ctx.warnings.add(`source ForOfStatement at byte ${table.starts[index]} is not lowered`);
+          addWarning(ctx, `source ForOfStatement at byte ${table.starts[index]} is not lowered`);
           return;
         }
         beginLoop(ctx);
@@ -655,7 +655,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           endLoop(ctx.instructs.length, ctx);
           return;
         }
-        ctx.warnings.add(`source ForInStatement at byte ${table.starts[index]} is not lowered`);
+        addWarning(ctx, `source ForInStatement at byte ${table.starts[index]} is not lowered`);
         return;
       }
       const fi = node as ts.ForInStatement;
@@ -699,7 +699,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const head = ctx.instructs.length;
       const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
       if (!condition) {
-        ctx.warnings.add(`source WhileStatement condition at byte ${table.starts[index]} is not lowered`);
+        addWarning(ctx, `source WhileStatement condition at byte ${table.starts[index]} is not lowered`);
         return;
       }
 
@@ -725,7 +725,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const cond = resolveCondition(table, ctx, conditionIndex);
         if (!cond) {
           rollbackCodegen(ctx, checkpoint);
-          ctx.warnings.add(notLowered(table, index, {
+          addWarning(ctx, notLowered(table, index, {
             what: `source IfStatement condition at byte ${table.starts[conditionIndex]}`,
             kindNames: syntaxKindName,
           }).message);
@@ -806,9 +806,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const expression = table.firstChildren[index];
         if (!visitExpressionStatement(expression, table, ctx)) {
           if (table.kinds[expression] === SyntaxKind.CallExpression)
-            ctx.warnings.add(`source call at byte ${table.starts[expression]} is not lowered`);
+            addWarning(ctx, `source call at byte ${table.starts[expression]} is not lowered`);
           else
-            ctx.warnings.add(`source expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
+            addWarning(ctx, `source expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
         }
         return;
       }
@@ -831,7 +831,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     default:
       if ((node as AstTable).source)
-        ctx.warnings.add(`source ${syntaxKindName((node as AstTable).kinds[index])} at byte ${(node as AstTable).starts[index]} is not lowered`);
+        addWarning(ctx, `source ${syntaxKindName((node as AstTable).kinds[index])} at byte ${(node as AstTable).starts[index]} is not lowered`);
       else
         warnUnsupported(node, "statement or declaration is not implemented and was ignored", ctx);
       return;
