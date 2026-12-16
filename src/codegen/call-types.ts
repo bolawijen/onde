@@ -478,8 +478,14 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
           const nameNode = table.firstChildren[current];
           const initializer = nameNode === -1 ? -1 : table.nextSiblings[nameNode];
           if (nameNode !== -1 && readIntern(astText(table, nameNode), ctx) === id &&
-              initializer !== -1 && tableTypeof(table, initializer, ctx) === "string")
-            return "string";
+              initializer !== -1) {
+            const initialKind = table.kinds[unwrapTableExpression(table, initializer)];
+            if (initialKind === SyntaxKind.StringLiteral ||
+                initialKind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+                initialKind === SyntaxKind.TemplateExpression ||
+                tableTypeof(table, initializer, ctx) === "string")
+              return "string";
+          }
         }
         for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
           pending.push(child);
