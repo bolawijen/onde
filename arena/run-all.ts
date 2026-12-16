@@ -127,7 +127,7 @@ for (let index = 0; index < caseFiles.length; index++) {
   const output = [stdout, stderr].filter(Boolean).join("\n");
 
   const missingTargets = output
-    .split("\\n")
+    .split("\n")
     .filter((line) => line.startsWith("  ✗ "))
     .map((line) => line.slice(4));
 
