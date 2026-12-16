@@ -6,7 +6,7 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 export { sourceUserCall } from "./call-user";
 import { readIntern, readNameLocation, readNumericConstant } from "../name";
-import { writeU32, writeArg } from "./args";
+import { ARG_LIST, writeU32, writeArg, writeArgList } from "./args";
 import {
   cmpJccFalse, addImm, addReg, call, cmp, cvtsi2sd, divMod, imulImm,
   imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
