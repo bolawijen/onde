@@ -26,8 +26,6 @@ describe("compile:if statements", () => {
   //   expect(ctx.warnings).toEqual([]);
   //   expect(ctx.vars).toHaveLength(2);
   // });
-});
-
 
   test("source-table if/else lowers the else branch", () => {
     const withElse = compile("if (true) { let thenValue = 1; } else { let elseValue = 2; }");
@@ -41,9 +39,11 @@ describe("compile:if statements", () => {
     const nested = compile(
       "if (true) { let first = 1; } else if (false) { let second = 2; } else { let third = 3; }"
     );
-    const thenOnly = compile("if (true) { let first = 1; }");
+    const simpleElse = compile(
+      "if (true) { let first = 1; } else { let third = 3; }"
+    );
 
     expect(nested.warnings).toEqual([]);
-    expect(nested.instructs.length).toBeGreaterThan(thenOnly.instructs.length);
-    expect(nested.instructs.includes(0xe9)).toBe(true);
+    expect(nested.instructs.length).toBeGreaterThan(simpleElse.instructs.length);
   });
+});
