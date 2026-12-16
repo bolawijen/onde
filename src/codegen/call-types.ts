@@ -518,23 +518,37 @@ function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext):
   if (!ts.isIdentifier(expr.expression)) return false;
   const fi = funcIndex(expr.expression.text, ctx);
   if (fi < 0) return false;
-  const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
-  if (!source || !ts.isSourceFile(source)) return false;
-  const statement = source.statements[ctx.funcStmts[fi]];
-  if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
-  let sawReturn = false;
-  let allTruthy = true;
-  const visit = (node: ts.Node): void => {
-    if (node !== statement.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
-    if (ts.isReturnStatement(node)) {
-      sawReturn = true;
-      if (!node.expression || staticExpressionTruthiness(node.expression, ctx) !== true) allTruthy = false;
-      return;
+  const source = ctx.funcSources[fi];
+  if (source && ts.isSourceFile(source)) {
+    const statement = source.statements[ctx.funcStmts[fi]];
+    if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
+    let sawReturn = false;
+    let allTruthy = true;
+    const visit = (node: ts.Node): void => {
+      if (node !== statement.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
+      if (ts.isReturnStatement(node)) {
+        sawReturn = true;
+        if (!node.expression || staticExpressionTruthiness(node.expression, ctx) !== true) allTruthy = false;
+        return;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(statement.body);
+    return sawReturn && allTruthy;
+  }
+  // Native-compiler functions retain their source as an AstTable, not a
+  // TypeScript SourceFile. Use the same conservative return analysis there.
+  if (source && "kinds" in source) {
+    const callName = expr.expression.text;
+    for (let index = 0; index < source.kinds.length; index++) {
+      if (source.kinds[index] !== SyntaxKind.CallExpression) continue;
+      const callee = source.firstChildren[index];
+      if (callee === -1 || source.kinds[callee] !== SyntaxKind.Identifier ||
+          astText(source, callee) !== callName) continue;
+      if (knownCallReturnsTruthyString(source, index, ctx)) return true;
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(statement.body);
-  return sawReturn && allTruthy;
+  }
+  return false;
 }
 
 function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
