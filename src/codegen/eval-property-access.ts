@@ -158,7 +158,9 @@ export function tableObjectAccess(
       const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
       for (let parameter = 0; parameter < count; parameter++) {
         if (ctx.funcParamNames[start + parameter] !== rootId) continue;
-        layout = ctx.funcParamLayouts.get(ctx.activeFunction)?.[parameter] ?? layout;
+        const layoutIndex = start + parameter;
+        if (ctx.funcParamLayoutStates[layoutIndex] === 1)
+          layout = ctx.funcParamLayoutIds[layoutIndex];
         break;
       }
     }
