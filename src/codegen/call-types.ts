@@ -46,14 +46,26 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     const operator = operatorText(table, node);
     const left = table.firstChildren[node];
     const right = table.nextSiblings[left];
-    const leftKind = table.kinds[left];
-    const rightKind = table.kinds[right];
+    let leftValue = left;
+    let rightValue = right;
+    while (table.kinds[leftValue] === SyntaxKind.ParenthesizedExpression ||
+        table.kinds[leftValue] === SyntaxKind.AsExpression ||
+        table.kinds[leftValue] === SyntaxKind.NonNullExpression ||
+        table.kinds[leftValue] === SyntaxKind.SatisfiesExpression)
+      leftValue = table.firstChildren[leftValue];
+    while (table.kinds[rightValue] === SyntaxKind.ParenthesizedExpression ||
+        table.kinds[rightValue] === SyntaxKind.AsExpression ||
+        table.kinds[rightValue] === SyntaxKind.NonNullExpression ||
+        table.kinds[rightValue] === SyntaxKind.SatisfiesExpression)
+      rightValue = table.firstChildren[rightValue];
+    const leftKind = table.kinds[leftValue];
+    const rightKind = table.kinds[rightValue];
     if (leftKind === rightKind &&
         (leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral ||
          leftKind === SyntaxKind.TrueKeyword || leftKind === SyntaxKind.FalseKeyword ||
          leftKind === SyntaxKind.NullKeyword)) {
-      const leftText = astText(table, left).replaceAll("_", "");
-      const rightText = astText(table, right).replaceAll("_", "");
+      const leftText = astText(table, leftValue).replaceAll("_", "");
+      const rightText = astText(table, rightValue).replaceAll("_", "");
       const a = leftKind === SyntaxKind.BigIntLiteral ? BigInt(leftText.slice(0, -1)) :
         leftKind === SyntaxKind.NumericLiteral ? Number(leftText) :
         leftKind === SyntaxKind.NullKeyword ? null : leftKind === SyntaxKind.TrueKeyword;
