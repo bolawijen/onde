@@ -17,6 +17,51 @@ function conditional(source: string): { ast: AstTable; index: number } {
   return { ast, index };
 }
 
+test("conditional expression rejects invalid resolved condition operands atomically", () => {
+  const invalidConditions = [
+    {
+      condition: { left: { reg: -1 }, right: { imm: 0 }, jcc: 0x84 },
+      message: "invalid conditional comparison register: -1",
+    },
+    {
+      condition: { left: { reg: 10 }, right: { reg: 16 }, jcc: 0x84 },
+      message: "invalid conditional comparison register: 16",
+    },
+    {
+      condition: { left: { reg: 10 }, right: { imm: 0x80000000 }, jcc: 0x84 },
+      message: "conditional comparison immediate out of signed 32-bit range: 2147483648",
+    },
+    {
+      condition: { left: { reg: 10 }, right: { imm: 0 }, jcc: 0x100 },
+      message: "invalid conditional jump opcode: 256",
+    },
+  ];
+
+  for (const { condition, message } of invalidConditions) {
+    const { ast, index } = conditional("const value = flag ? 1 : 2;");
+    const ctx = createContext();
+    ctx.instructs.push(0xcc);
+    const checkpoint = ctx.instructs.length;
+    let thrown: unknown;
+
+    try {
+      conditionalExpression(12, ast, ctx, index, {
+        resolveCondition: () => condition,
+        evaluate: () => {
+          throw new Error("branches must not run for an invalid condition");
+        },
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(RangeError);
+    expect((thrown as Error).message).toBe(message);
+    expect(ctx.instructs.length).toBe(checkpoint);
+    expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+  }
+});
+
 test("conditional expression rolls back both arms when the false arm fails", () => {
   const { ast, index } = conditional("const value = flag ? 1 : 2;");
   const ctx = createContext();
