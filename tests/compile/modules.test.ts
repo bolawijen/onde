@@ -727,27 +727,25 @@ test("linker lowers identical relative imports against each owning source", () =
 
 
 test("module graph keeps distinct edges separate when identities contain NUL characters", () => {
-  const entryId = "a\\0b";
-  const sources: Record<string, string> = {
-    a: 'import "b\\0c";',
-    different: "",
-  };
+  const nul = String.fromCharCode(0);
+  const entryId = `a${nul}b`;
+  let discovered = 0;
   const graph = loadModuleGraph({
     entryId,
-    entry: parse('import "c";'),
-    getImports: moduleImports,
+    entry: parse(""),
+    getImports: () => discovered++ === 0 ? ["c"] : discovered === 2 ? [`b${nul}c`] : [],
     resolve: (importerId, specifier) => {
       if (importerId === entryId && specifier === "c") return "a";
-      if (importerId === "a" && specifier === "b\\0c") return "different";
+      if (importerId === "a" && specifier === `b${nul}c`) return "different";
       return undefined;
     },
-    readSource: (sourceId) => sources[sourceId],
+    readSource: () => "",
     parseSource: (_sourceId, source) => parse(source),
   });
 
   expect(graph.imports).toEqual([
     { importerId: entryId, specifier: "c", sourceId: "a" },
-    { importerId: "a", specifier: "b\\0c", sourceId: "different" },
+    { importerId: "a", specifier: `b${nul}c`, sourceId: "different" },
   ]);
 });
 
