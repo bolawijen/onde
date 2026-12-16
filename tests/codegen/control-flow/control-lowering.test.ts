@@ -38,6 +38,21 @@ test("unsupported if conditions discard partial short-circuit code", () => {
   expect(unsupported.warnings.length).toBeGreaterThan(0);
 });
 
+test("TypeScript AST unsupported short-circuit conditions roll back partial code", () => {
+  function compileTypeScript(source: string) {
+    const file = ts.createSourceFile("condition.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+    const ctx = createContext();
+    generateModules(typeScriptAstTable(file), [], ctx);
+    return ctx;
+  }
+
+  const baseline = compileTypeScript("let a = 1;");
+  const unsupported = compileTypeScript("let a = 1; if ((a + 1) && missing()) a = 2;");
+
+  expect(unsupported.instructs).toEqual(baseline.instructs);
+  expect(unsupported.warnings.length).toBeGreaterThan(0);
+});
+
 test("conditional expressions lower", () => {
   expectLowered("const check = 1; const value = check === 1 ? 23 : 42;");
 });
