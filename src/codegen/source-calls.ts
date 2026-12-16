@@ -5,7 +5,7 @@ import {
   cmpJccFalse, cmp, cvtsi2sd, jccFalse, jmp, movImm, movQRegFromXmm,
   movQXmmFromReg, movReg, patchJump, ucomisd,
 } from "./control-flow";
-import { CmpOp } from "./ops";
+import { CMP_LE, CMP_GE, CMP_NE, CMP_LT } from "./ops";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { cStringEndsWith, cStringStartsWith } from "./string";
@@ -180,10 +180,10 @@ function numberPredicate(
     movImm(dest, 1, ctx);
     movImm(bound, Number.MAX_SAFE_INTEGER, ctx);
     cmp({ reg: valueRegister }, { reg: bound }, ctx);
-    const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
+    const tooHigh = jccFalse(cmpJccFalse(CMP_LE), ctx);
     movImm(bound, -Number.MAX_SAFE_INTEGER, ctx);
     cmp({ reg: valueRegister }, { reg: bound }, ctx);
-    const tooLow = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+    const tooLow = jccFalse(cmpJccFalse(CMP_GE), ctx);
     const done = jmp(ctx);
     const fail = ctx.instructs.length;
     patchJump(tooHigh, fail, ctx);
@@ -200,7 +200,7 @@ function numberPredicate(
     emitFloatExponent(valueRegister, ctx);
     movImm(dest, 1, ctx);
     cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
-    const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    const notFinite = jccFalse(cmpJccFalse(CMP_NE), ctx);
     const done = jmp(ctx);
     const fail = ctx.instructs.length;
     patchJump(notFinite, fail, ctx);
@@ -213,9 +213,9 @@ function numberPredicate(
     movImm(dest, 0, ctx);
     emitFloatExponent(valueRegister, ctx);
     cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
-    const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    const notFinite = jccFalse(cmpJccFalse(CMP_NE), ctx);
     cmp({ reg: valueRegister }, { imm: 1075 }, ctx);
-    const integralMagnitude = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+    const integralMagnitude = jccFalse(cmpJccFalse(CMP_LT), ctx);
     emitFloatToInteger(integerRegister, 0, ctx);
     cvtsi2sd(1, integerRegister, ctx);
     ucomisd(0, 1, ctx);
@@ -242,7 +242,7 @@ function numberPredicate(
   movImm(dest, 0, ctx);
   emitFloatExponent(valueRegister, ctx);
   cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
-  const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const notFinite = jccFalse(cmpJccFalse(CMP_NE), ctx);
   emitFloatToInteger(integerRegister, 0, ctx);
   cvtsi2sd(1, integerRegister, ctx);
   ucomisd(0, 1, ctx);
@@ -250,10 +250,10 @@ function numberPredicate(
   const fractional = conditionalJump(0x85, ctx);
   movImm(valueRegister, Number.MAX_SAFE_INTEGER, ctx);
   cmp({ reg: integerRegister }, { reg: valueRegister }, ctx);
-  const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
+  const tooHigh = jccFalse(cmpJccFalse(CMP_LE), ctx);
   movImm(valueRegister, -Number.MAX_SAFE_INTEGER, ctx);
   cmp({ reg: integerRegister }, { reg: valueRegister }, ctx);
-  const tooLow = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  const tooLow = jccFalse(cmpJccFalse(CMP_GE), ctx);
   movImm(dest, 1, ctx);
   const done = jmp(ctx);
   const fail = ctx.instructs.length;
