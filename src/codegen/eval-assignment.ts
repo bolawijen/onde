@@ -79,14 +79,11 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
     if (operator === "&&" || operator === "||" || operator === "??") {
       const left = table.firstChildren[index];
       const right = left >= 0 ? table.nextSiblings[left] : -1;
-      const known = left >= 0 ? knownTruthiness(table, left, ctx) : undefined;
-      if (right >= 0 && known !== undefined) {
-        const selected = operator === "&&" ? (known ? right : left)
-          : operator === "||" ? (known ? left : right)
-          : known ? left : right;
-        return isNumericPropertyAdditionOperand(table, selected, ctx);
-      }
-      return false;
+      // A non-literal logical operand can select either side at runtime.
+      // Only classify the result as numeric when both possible values are numeric.
+      return left >= 0 && right >= 0 &&
+        isNumericPropertyAdditionOperand(table, left, ctx) &&
+        isNumericPropertyAdditionOperand(table, right, ctx);
     }
     // Folded numeric expressions are numeric regardless of whether the
     // parser/backend has a dedicated lowering path for their operator.
