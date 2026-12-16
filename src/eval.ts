@@ -561,6 +561,33 @@ export function emitAssignment(be: ts.BinaryExpression, ctx: CompilerContext): b
 // conditional-jump opcode taken when that comparison is false.
 export function resolveCondition(expr: ts.Expression, ctx: CompilerContext)
   : { left: Operand; right: Operand; jcc: number } | undefined {
+  if (expr.kind === ts.SyntaxKind.ParenthesizedExpression)
+    return resolveCondition((expr as ts.ParenthesizedExpression).expression, ctx);
+
+  // JavaScript truthiness for the scalar values this compiler can represent.
+  // A false branch is taken when the value is zero.
+  if (expr.kind === ts.SyntaxKind.PrefixUnaryExpression) {
+    const unary = expr as ts.PrefixUnaryExpression;
+    if (unary.operator !== ts.SyntaxKind.ExclamationToken) return undefined;
+    const inner = resolveCondition(unary.operand, ctx);
+    if (!inner) return undefined;
+    return { ...inner, jcc: inner.jcc === 0x84 ? 0x85 : 0x84 };
+  }
+
+  if (expr.kind === ts.SyntaxKind.Identifier) {
+    const value = resolveOperand(expr, ctx);
+    if (!value) return undefined;
+    return { left: value, right: { imm: 0 }, jcc: 0x84 }; // je: zero is false
+  }
+
+  if (expr.kind === ts.SyntaxKind.TrueKeyword || expr.kind === ts.SyntaxKind.FalseKeyword ||
+      expr.kind === ts.SyntaxKind.NumericLiteral) {
+    const value = expr.kind === ts.SyntaxKind.TrueKeyword ? 1 :
+      expr.kind === ts.SyntaxKind.FalseKeyword ? 0 : Number((expr as ts.NumericLiteral).text);
+    emitMovImm(R_R10, value, ctx);
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: 0x84 };
+  }
+
   if (expr.kind !== ts.SyntaxKind.BinaryExpression) return undefined;
   const be = expr as ts.BinaryExpression;
 
