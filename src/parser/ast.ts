@@ -16,6 +16,7 @@ export const AST_FLAG_EXPORTED = 1;
 export const AST_FLAG_CONST = 2;
 export const AST_FLAG_LET = 4;
 export const AST_FLAG_VAR = 8;
+export const AST_FLAG_OPTIONAL_ACCESS = 16;
 
 export type AstTable = {
   source: Bytes;
