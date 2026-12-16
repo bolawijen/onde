@@ -3,8 +3,8 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation, readNumericConstant } from "../name";
-import { movImm, movFloatImm, loadNameLocation, pushReg, popReg, call } from "./control-flow";
-import { ARG_REG_COUNT, argRegister, recordCall } from "./functions";
+import { addImm, movImm, movFloatImm, loadNameLocation, pushReg, popReg, call, store, subImm } from "./control-flow";
+import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, argRegister, recordCall, stackArgumentAreaSize } from "./functions";
 import { warnUnsupported } from "../diagnostic";
 import { bunArg, bunArgIndex } from "./call-arguments";
 import { containsCall } from "./call-analysis";
@@ -64,8 +64,8 @@ function callArgument(reg: number, expression: ts.Expression, ctx: CompilerConte
 // near `call rel32` (patched later), result in rax.
 export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
   const args = callExpr.arguments;
-  if (args.length > ARG_REG_COUNT) {
-    warnUnsupported(callExpr, `functions support at most ${ARG_REG_COUNT} arguments`, ctx);
+  if (args.length > MAX_FUNCTION_PARAM_COUNT) {
+    warnUnsupported(callExpr, `functions support at most ${MAX_FUNCTION_PARAM_COUNT} arguments`, ctx);
     return undefined;
   }
   const parameterCount = ctx.funcParamCounts[fi] ?? 0;
@@ -74,25 +74,37 @@ export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: Compi
     return undefined;
   }
 
+  const stackSize = stackArgumentAreaSize(args.length);
+  if (stackSize > 0) subImm(4, stackSize, ctx);
   for (let i = 0; i < args.length; i++) {
-    // A nested call in a later argument may reuse every ABI argument register.
-    // Keep earlier, already-evaluated arguments live across that evaluation.
+    // A nested call may reuse all six ABI registers. Preserve earlier register
+    // arguments and add an eight-byte pad when needed to retain call alignment.
     const preservePrevious = containsCall(args[i]);
+    const preserveCount = Math.min(i, ARG_REG_COUNT);
+    const alignmentPad = preservePrevious && (preserveCount & 1) !== 0;
     if (preservePrevious) {
-      for (let previous = 0; previous < i; previous++)
+      if (alignmentPad) subImm(4, 8, ctx);
+      for (let previous = 0; previous < preserveCount; previous++)
         pushReg(argRegister(previous), ctx);
     }
-    const supported = callArgument(argRegister(i), args[i], ctx, expr);
+    const stackArgument = i >= ARG_REG_COUNT;
+    const destination = stackArgument ? CALL_CALL_R_RAX : argRegister(i);
+    const supported = callArgument(destination, args[i], ctx, expr);
     if (preservePrevious) {
-      for (let previous = i - 1; previous >= 0; previous--)
+      for (let previous = preserveCount - 1; previous >= 0; previous--)
         popReg(argRegister(previous), ctx);
+      if (alignmentPad) addImm(4, 8, ctx);
     }
     if (!supported) {
+      if (stackSize > 0) addImm(4, stackSize, ctx);
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
     }
+    if (stackArgument)
+      store(4, (i - ARG_REG_COUNT) * 8, CALL_CALL_R_RAX, ctx);
   }
 
   recordCall(call(ctx), fi, ctx);
+  if (stackSize > 0) addImm(4, stackSize, ctx);
   return CALL_CALL_R_RAX;
 }
