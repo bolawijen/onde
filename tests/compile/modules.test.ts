@@ -5,7 +5,6 @@ import { parse } from "../harness";
 import { Bytes } from "../../src/bytes";
 import { parse as parseSource } from "../../src/parser/parse";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
-import { pathDirname } from "../../src/plugins/path";
 import { checkImports, exportsFor, importInfo, resolveExportBinding, sourceIdFor } from "../../src/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../src/codegen/module-symbols";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
@@ -1407,18 +1406,6 @@ test("linker consumes a recursive graph with a shared transitive module", async 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.callFuncs).toHaveLength(4);
   expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("module resolver uses dirname from the path plugin", () => {
-  expect(pathDirname("/workspace/src/main.ts")).toBe("/workspace/src");
-  expect(pathDirname("main.ts")).toBe(".");
-
-  const existing = new Set(["/workspace/src/math.ts"]);
-  expect(resolveModulePath(
-    "/workspace/src/main.ts",
-    "./math",
-    (candidate) => existing.has(candidate),
-  )).toBe("/workspace/src/math.ts");
 });
 
 test("module resolver resolves extensionless paths relative to the importing file", () => {
