@@ -226,7 +226,7 @@ export function createContext(): CompilerContext {
     funcOffsets: [],
     funcReturnLayouts: [],
     funcReturnParamIndices: [],
-    funcParamLayouts: new Map(),
+    funcParamLayouts: [],
     activeFunction: -1,
     callOperands: [],
     callFuncs: [],
