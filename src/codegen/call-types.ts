@@ -135,7 +135,7 @@ function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: C
       if (table.kinds[current] === SyntaxKind.ReturnStatement) {
         sawReturn = true;
         const value = table.firstChildren[current];
-        if (value === -1 || table.kinds[unwrapTableExpression(table, value)] !== SyntaxKind.StringLiteral ||
+        if (value === -1 || tableTypeof(table, value, ctx) !== "string" ||
             astText(table, unwrapTableExpression(table, value)).length <= 2) return false;
         continue;
       }
