@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
+import { Bytes } from "../../src/bytes";
+import { parse as parseSource } from "../../src/parser/parse";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
 import { exportsFor, importInfo, sourceIdFor } from "../../src/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../src/codegen/module-symbols";
@@ -1086,7 +1088,11 @@ test("TypeScript frontend excludes type-only specifiers from runtime exports", (
 });
 
 test("module graph decodes all JavaScript line continuation characters", () => {
-  const ast = parse('import "./line\\\nfeed"; import "./paragraph\\\u2028separator"; import "./line\\\r\nending";');
+  // This fixture includes U+2028, so encode it as UTF-8 rather than using
+  // the ASCII-only convenience parser used by most compile tests.
+  const source = new Bytes(128);
+  source.writeUtf8('import "./line\\\nfeed"; import "./paragraph\\\u2028separator"; import "./line\\\r\nending";');
+  const ast = parseSource(source);
 
   expect(moduleImports(ast)).toEqual(["./linefeed", "./paragraphseparator", "./lineending"]);
 });
