@@ -55,7 +55,13 @@ export function generate(ast: AstTable, ctx) {
 
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   ctx.moduleEntryId = entryId;
-  ctx.moduleImports = imports ?? [];
+  ctx.moduleImports = imports ?? (dependencies.some((dependency) =>
+    dependency.importerId !== undefined || dependency.sourceId !== undefined
+  ) ? dependencies.flatMap((dependency) =>
+    dependency.importerId !== undefined && dependency.sourceId !== undefined
+      ? [{ importerId: dependency.importerId, specifier: dependency.specifier, sourceId: dependency.sourceId }]
+      : []
+  ) : undefined);
   if (entryId !== undefined) {
     for (const dependency of dependencies) {
       if (dependency.sourceId !== entryId) continue;
