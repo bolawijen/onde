@@ -240,7 +240,7 @@ export function leaScaleAdd(reg: number, scale: 2 | 4 | 8, ctx: CompilerContext)
   if ((reg & 7) === 4 && reg < 8) throw new RangeError("stack pointer cannot be used as an index");
   const scaleBits = scale === 2 ? 1 : scale === 4 ? 2 : 3;
   ctx.instructs.push(
-    rex(true, reg >= 8, reg >= 8),
+    rex4(true, reg >= 8, reg >= 8, reg >= 8),
     0x8d,
     0x04 | ((reg & 7) << 3),
     (scaleBits << 6) | ((reg & 7) << 3) | (reg & 7),
