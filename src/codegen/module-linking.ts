@@ -288,6 +288,22 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
   return receiver;
 }
 
+function forEachVariableDeclaration(
+  source: AstTable,
+  statement: number,
+  visit: (declaration: number, declarationList: number) => void,
+): void {
+  for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
+    if (source.kinds[child] === SyntaxKind.VariableDeclaration) {
+      visit(child, statement);
+    } else if (source.kinds[child] === SyntaxKind.VariableDeclarationList) {
+      for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+        if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) visit(declaration, child);
+      }
+    }
+  }
+}
+
 function isShadowedByLocalBinding(source: AstTable, node: number, name: string): boolean {
   for (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
     const kind = source.kinds[parent];
@@ -302,21 +318,23 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
             continue;
           }
           if (childKind === SyntaxKind.FunctionDeclaration || childKind === SyntaxKind.FunctionExpression ||
-              childKind === SyntaxKind.ArrowFunction) continue;
+              childKind === SyntaxKind.ArrowFunction || childKind === SyntaxKind.MethodDeclaration ||
+              childKind === SyntaxKind.Constructor) continue;
           if (childKind === SyntaxKind.VariableStatement) {
-            if (!current.nestedBlock || (source.flags[child] & AST_FLAG_VAR) !== 0) {
-              for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
-                if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
-                const binding = source.firstChildren[declaration];
-                const names = new Set<string>();
-                if (binding !== -1) addBindingNames(source, binding, names);
-                if (names.has(name)) return true;
-              }
-            }
+            forEachVariableDeclaration(source, child, (declaration, declarationList) => {
+              const isVar = ((source.flags[child] | source.flags[declarationList]) & AST_FLAG_VAR) !== 0;
+              if (current.nestedBlock && !isVar) return;
+              const binding = source.firstChildren[declaration];
+              const names = new Set<string>();
+              if (binding !== -1) addBindingNames(source, binding, names);
+              if (names.has(name)) pending.push({ node: -1, nestedBlock: false });
+            });
+            if (pending.some((frame) => frame.node === -1)) return true;
             continue;
           }
           if (!current.nestedBlock && (childKind === SyntaxKind.VariableDeclaration ||
-              childKind === SyntaxKind.ClassDeclaration || childKind === SyntaxKind.EnumDeclaration)) {
+              childKind === SyntaxKind.ClassDeclaration || childKind === SyntaxKind.EnumDeclaration ||
+              childKind === SyntaxKind.FunctionDeclaration)) {
             const binding = source.firstChildren[child];
             const names = new Set<string>();
             if (binding !== -1) addBindingNames(source, binding, names);
@@ -329,17 +347,25 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.FunctionExpression &&
         kind !== SyntaxKind.ArrowFunction && kind !== SyntaxKind.MethodDeclaration &&
         kind !== SyntaxKind.Constructor) continue;
+
+    // Parameter nodes may be nested below a ParameterList in source-table ASTs.
+    // Walk only the function header; stop before entering its body.
+    const header: number[] = [];
     for (let child = source.firstChildren[parent]; child !== -1; child = source.nextSiblings[child]) {
-      const childKind = source.kinds[child];
-      if (childKind === SyntaxKind.Block) break;
-      if (childKind === SyntaxKind.Parameter) {
+      if (source.kinds[child] === SyntaxKind.Block) break;
+      header.push(child);
+    }
+    while (header.length > 0) {
+      const child = header.pop()!;
+      if (source.kinds[child] === SyntaxKind.Parameter) {
         const parameterNames = new Set<string>();
         const parameterName = source.firstChildren[child];
         if (parameterName !== -1) addBindingNames(source, parameterName, parameterNames);
         if (parameterNames.has(name)) return true;
-      } else if (kind === SyntaxKind.FunctionDeclaration && childKind === SyntaxKind.Identifier &&
-          readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) {
-        return true;
+        continue;
+      }
+      for (let nested = source.firstChildren[child]; nested !== -1; nested = source.nextSiblings[nested]) {
+        header.push(nested);
       }
     }
   }
