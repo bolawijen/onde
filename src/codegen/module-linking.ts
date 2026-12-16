@@ -78,7 +78,7 @@ function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer:
 function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: string, ctx: CompilerContext): boolean {
   for (const binding of info.bindings) {
     if (!exports.has(binding.imported)) {
-      ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export function "${binding.imported}"`);
+      ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export member "${binding.imported}"`);
       return false;
     }
   }
