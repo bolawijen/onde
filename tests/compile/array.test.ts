@@ -1038,4 +1038,5 @@ test("source-table ElementAccessExpression: rejects a missing index before loadi
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
+  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
