@@ -597,6 +597,21 @@ test("source-table ElementAccessExpression: rejects modulo divisors with unsafe 
 });
 
 
+test("bufferStore: lowers bitwise computed indexes through the shared index path", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const id = getBuffer("values", ctx);
+  const source = ts.createSourceFile("index.ts", "values[(index | 1) & 3] = 9;", ts.ScriptTarget.Latest, true);
+  const assignment = (source.statements[0] as ts.ExpressionStatement).expression as ts.BinaryExpression;
+  const access = assignment.left as ts.ElementAccessExpression;
+  const before = ctx.instructs.length;
+
+  expect(bufferStore("values", access.argumentExpression, assignment.right, id, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("bufferStore: lowers modulo indexes with a safe constant divisor", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const id = getBuffer("values", ctx);
