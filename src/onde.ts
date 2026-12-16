@@ -2,7 +2,7 @@ import { resolve as pathResolve, basename as pathBasename } from "path";
 import { parseTypeScriptSource, typeScriptAstTable } from "./parser/typescript";
 import { isSelfhostBuildInvocation, usesNativeParser } from "./parser/selfhost-mode";
 import { Bytes } from "./bytes";
-import { openSync, closeSync, chmodSync, writeSync, existsSync, readFileSync } from "fs";
+import { openSync, closeSync, chmodSync, writeSync, readFileSync } from "fs";
 import "./plugins/index";
 import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } from "./codegen/elf.ts";
 
@@ -13,25 +13,6 @@ import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
-function resolveSelfhostModule(importerId, specifier) {
-  return codegen.resolveModulePath(importerId, specifier, existsSync);
-}
-
-function selfhostModuleImports(source) {
-  const imports = codegen.moduleImports(source);
-  const result = [];
-  for (let i = 0; i < imports.length; i++) {
-    if (imports[i] !== "./parser/typescript" && imports[i] !== "./plugins/index" && imports[i] !== "typescript") result.push(imports[i]);
-  }
-  return result;
-}
-
-function readSelfhostModule(sourceId) {
-  return readFileSync(sourceId, "utf8");
-}
-
-let selfhostUseNative = false;
-
 function parseSelfhostText(fileName, source, useNative) {
   if (!useNative) {
     const parsed = parseTypeScriptSource(fileName, source);
@@ -40,15 +21,6 @@ function parseSelfhostText(fileName, source, useNative) {
   const bytes = new Bytes(source.length);
   bytes.writeUtf8(source);
   return parseTypeScriptSource(bytes);
-}
-
-function parseSelfhostModule(sourceId, source) {
-  try {
-    return parseSelfhostText(sourceId, source, selfhostUseNative);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new SyntaxError(`failed to parse linked module "${sourceId}": ${message}`);
-  }
 }
 
 const context = codegen.createContext();
@@ -70,18 +42,10 @@ else sourceText = readFileSync(sourcePath, "utf8");
 const selfhost = isSelfhostBuildInvocation();
 if (selfhost) codegen.configureSelfhostContext(context);
 const useNative = usesNativeParser(Bun.argv);
-selfhostUseNative = useNative;
 if (selfhost) {
   const entryId = pathResolve(sourcePath);
   const parsed = parseSelfhostText(entryId, sourceText, useNative);
-  const graph = codegen.loadModuleGraph({
-    entryId,
-    entry: parsed,
-    getImports: selfhostModuleImports,
-    resolve: resolveSelfhostModule,
-    readSource: readSelfhostModule,
-    parseSource: parseSelfhostModule,
-  });
+  const graph = codegen.loadSelfhostModuleGraph(entryId, parsed);
 
   codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
 }
