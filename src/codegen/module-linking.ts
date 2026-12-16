@@ -251,6 +251,18 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
   return receiver;
 }
 
+function isShadowedByFunctionParameter(source: AstTable, node: number, name: string): boolean {
+  for (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
+    if (source.kinds[parent] !== SyntaxKind.FunctionDeclaration) continue;
+    for (let child = source.firstChildren[parent]; child !== -1; child = source.nextSiblings[child]) {
+      if (source.kinds[child] === SyntaxKind.Block) break;
+      if (source.kinds[child] === SyntaxKind.Identifier &&
+          readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) return true;
+    }
+  }
+  return false;
+}
+
 function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const receiver = source.firstChildren[node];
   let property = receiver === -1 ? -1 : source.nextSiblings[receiver];
@@ -262,9 +274,11 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   const namespaceReceiver = unwrapNamespaceReceiver(source, receiver);
   if (receiver === -1 || property === -1 || namespaceReceiver === -1 ||
       source.kinds[namespaceReceiver] !== SyntaxKind.Identifier) return true;
-  const namespace = ctx.namespaceImports.get(readUtf8(
+  const namespaceName = readUtf8(
     source.source, source.starts[namespaceReceiver], nodeLength(source, namespaceReceiver),
-  ));
+  );
+  if (isShadowedByFunctionParameter(source, node, namespaceName)) return true;
+  const namespace = ctx.namespaceImports.get(namespaceName);
   if (!namespace) return true;
   const elementAccess = source.kinds[node] === SyntaxKind.ElementAccessExpression;
   const memberNode = elementAccess ? source.firstChildren[property] : property;
