@@ -14,6 +14,8 @@ test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
     let added = value + (2 * 3);
     let subtracted = value - (9 - 4);
     let multiplied = value * (1 + 2);
+    let multipliedByFour = value * 4;
+    let multipliedByThirtyTwo = value * 32;
   `);
 
   expect(ctx.warnings).toEqual([]);
