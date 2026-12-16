@@ -113,6 +113,21 @@ test("includes empty element-access brackets in the source span", () => {
   }
 });
 
+test("keeps nested and chained element-access source spans", () => {
+  for (const [source, expected] of [
+    ["values[][1];", ["values[]", "values[][1]"]],
+    ["values[0][1];", ["values[0]", "values[0][1]"]],
+  ] as const) {
+    const ast = parse(toBytes(source));
+    const spans = Array.from(ast.kinds).flatMap((kind, index) =>
+      kind === SyntaxKind.ElementAccessExpression
+        ? [readUtf8(ast.source, ast.starts[index], nodeLength(ast, index))]
+        : [],
+    );
+    expect(spans.sort((left, right) => left.length - right.length)).toEqual(expected);
+  }
+});
+
 test("preserves optional element access without an index for compiler diagnostics", () => {
   const ast = parse(toBytes("const count = values?.[];"));
   const access = Array.from(ast.kinds).findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
