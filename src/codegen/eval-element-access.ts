@@ -146,7 +146,28 @@ export function tableElementAccess(
   const obj = table.firstChildren[index];
   if (obj < 0) return false;
   const arg = table.nextSiblings[obj];
-  if (arg < 0 || table.kinds[obj] !== SyntaxKind.Identifier) return false;
+  if (arg < 0) return false;
+
+  // Selfhost code indexes context-owned arrays and Bytes buffers through
+  // receivers such as ctx.patchIndexes and ctx.instructs.buffer.
+  if (table.kinds[obj] !== SyntaxKind.Identifier) {
+    if (!canLowerTableElementIndex(table, arg, ctx)) return false;
+    const baseReg = dest === 8 ? 9 : 8;
+    const indexReg = dest === 10 ? 11 : 10;
+    if (!evaluate(baseReg, table, ctx, obj)) return false;
+    pushReg(baseReg, ctx);
+    if (!evaluate(indexReg, table, ctx, arg)) {
+      popReg(baseReg, ctx);
+      return false;
+    }
+    popReg(baseReg, ctx);
+    const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
+      ? table.nextSiblings[table.firstChildren[obj]] : -1;
+    const size = receiver !== -1 && astText(table, receiver) === "buffer" ? 1 : 8;
+    loadElemIndexed(dest, baseReg, indexReg, size, false, ctx);
+    return true;
+  }
+  if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
 
   const objectId = readIntern(astText(table, obj), ctx);
   if (ctx.arrayVars[objectId] === 2) {

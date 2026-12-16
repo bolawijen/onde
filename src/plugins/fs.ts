@@ -112,7 +112,8 @@ export function openSync(args: number, ctx: CompilerContext): number | undefined
   // path, flags='r', mode=0o666
   const path = readArgString(args, 0, ctx);
   const pathKind = readArgKind(args, 0, ctx);
-  const pathReg = pathKind === ARG_CSTRING_REGISTER ? readArgValue(args, 0, ctx) : undefined;
+  const pathReg = pathKind === ARG_CSTRING_REGISTER || pathKind === ARG_REGISTER
+    ? readArgValue(args, 0, ctx) : undefined;
   if (path === undefined && (pathReg === undefined || !isNameVarRegister(pathReg)))
     throw new TypeError("openSync path must be a compile-time string or argv string variable");
   if (path !== undefined && path.includes("\0")) throw new TypeError("openSync path cannot contain a null byte");
@@ -374,8 +375,8 @@ export function chmodSync(args: number, ctx: CompilerContext): void {
 
 export function writeSync(args: number, ctx: CompilerContext): void {
   const count = readArgCount(args, ctx);
-  if (count !== 2 && count !== 3)
-    throw new TypeError("writeSync accepts fd, byte data, and an optional length");
+  if (count !== 2 && count !== 3 && count !== 4)
+    throw new TypeError("writeSync accepts fd, byte data, and optional offset/length");
   if (!validFd(args, 0, ctx)) throw new TypeError("writeSync fd must be a numeric literal or supported fd variable");
 
   const bufferKind = readArgKind(args, 1, ctx);
@@ -387,11 +388,25 @@ export function writeSync(args: number, ctx: CompilerContext): void {
 
     let length = bufferId === undefined ? undefined : ctx.bufferLengths[bufferId];
     let lengthReg: number | undefined;
-    if (count === 3) {
-      const lengthKind = readArgKind(args, 2, ctx);
-      if (lengthKind === ARG_NUMBER) length = readArgNumber(args, 2, ctx);
+    let offset = 0;
+    let offsetReg: number | undefined;
+    const lengthIndex = count === 4 ? 3 : 2;
+    if (count === 4) {
+      const offsetKind = readArgKind(args, 2, ctx);
+      if (offsetKind === ARG_NUMBER) offset = readArgNumber(args, 2, ctx)!;
+      else if (offsetKind === ARG_REGISTER) {
+        offsetReg = readArgValue(args, 2, ctx);
+        if (offsetReg === undefined || !isNameVarRegister(offsetReg))
+          throw new TypeError("writeSync offset must be a non-negative integer or supported integer register");
+      } else throw new TypeError("writeSync offset must be a non-negative integer or supported integer register");
+      if (offset < 0 || !Number.isSafeInteger(offset))
+        throw new RangeError("writeSync offset must be a non-negative safe integer");
+    }
+    if (count >= 3) {
+      const lengthKind = readArgKind(args, lengthIndex, ctx);
+      if (lengthKind === ARG_NUMBER) length = readArgNumber(args, lengthIndex, ctx);
       else if (lengthKind === ARG_REGISTER) {
-        lengthReg = readArgValue(args, 2, ctx);
+        lengthReg = readArgValue(args, lengthIndex, ctx);
         length = undefined;
         if (lengthReg === undefined || !isNameVarRegister(lengthReg))
           throw new TypeError("writeSync length must be a numeric literal or supported integer register");
@@ -399,13 +414,16 @@ export function writeSync(args: number, ctx: CompilerContext): void {
     }
     if (length !== undefined && (!Number.isSafeInteger(length) || length < 0 || length > 0x7ffff000))
       throw new RangeError("writeSync byte length is outside the Linux syscall limit");
-    if (bufferId !== undefined && length !== undefined && length > ctx.bufferLengths[bufferId])
-      throw new RangeError("writeSync length exceeds byte buffer capacity");
+    if (bufferId !== undefined && length !== undefined &&
+        (offset > ctx.bufferLengths[bufferId] || length > ctx.bufferLengths[bufferId] - offset))
+      throw new RangeError("writeSync range exceeds byte buffer capacity");
     if (length === 0) return;
 
     ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0);
     resolveFd(args, 0, ctx);
     movReg(6, bufferReg, ctx);
+    if (offsetReg !== undefined) addReg(6, offsetReg, ctx);
+    else if (offset !== 0) addImm(6, offset, ctx);
     if (lengthReg !== undefined) movReg(2, lengthReg, ctx);
     else {
       if (length === undefined) throw new TypeError("writeSync byte buffer length is unknown");

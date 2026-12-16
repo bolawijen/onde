@@ -80,7 +80,34 @@ export function assignTableElement(
 ): boolean {
   const obj = table.firstChildren[left];
   const arg = table.nextSiblings[obj];
-  if (table.kinds[obj] !== SyntaxKind.Identifier || !canLowerTableElementIndex(table, arg, ctx)) return false;
+  if (obj < 0 || arg < 0 || !canLowerTableElementIndex(table, arg, ctx)) return false;
+  if (table.kinds[obj] !== SyntaxKind.Identifier) {
+    if (unsafeNumericLiteral(table, right)) return false;
+    const baseReg = 8;
+    const indexReg = 10;
+    const valueReg = 0;
+    if (!evaluate(baseReg, table, ctx, obj)) return false;
+    pushReg(baseReg, ctx);
+    if (!evaluate(indexReg, table, ctx, arg)) {
+      popReg(baseReg, ctx);
+      return false;
+    }
+    pushReg(indexReg, ctx);
+    if (table.kinds[right] === SyntaxKind.NumericLiteral)
+      movImm(valueReg, numericLiteralValue(table, right), ctx);
+    else if (!evaluate(valueReg, table, ctx, right)) {
+      popReg(indexReg, ctx);
+      popReg(baseReg, ctx);
+      return false;
+    }
+    popReg(indexReg, ctx);
+    popReg(baseReg, ctx);
+    const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
+      ? table.nextSiblings[table.firstChildren[obj]] : -1;
+    const size = receiver !== -1 && astText(table, receiver) === "buffer" ? 1 : 8;
+    storeElemIndexed(baseReg, indexReg, valueReg, size, ctx);
+    return true;
+  }
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;
   // Array slots are 64-bit integer values. Reject literals that cannot be

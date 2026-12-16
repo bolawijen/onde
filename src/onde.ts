@@ -122,32 +122,32 @@ if (selfhost) assertNoUnsupported(context);
 // Warning-array iteration is intentionally omitted from this self-host entrypoint;
 // the native source backend does not yet lower dynamic for-of loops.
 
-function writeOndeElfImage(context, out): void {
+function writeOndeElfImage(ctx, out): void {
   // Keep code RX and place interned/runtime data in a separate RW, NX segment.
-  const codeSize = ELF_CODE_OFFSET + context.instructs.length;
+  const codeSize = ELF_CODE_OFFSET + ctx.instructs.length;
   const dataOffset = alignElfDataOffset(codeSize);
-  if (dataOffset + context.internPool.length > 0xffffffff ||
-      ELF_BASE_ADDRESS + dataOffset + context.internPool.length > 0x1_0000_0000)
+  if (dataOffset + ctx.internPool.length > 0xffffffff ||
+      ELF_BASE_ADDRESS + dataOffset + ctx.internPool.length > 0x1_0000_0000)
     throw new RangeError("compiled image exceeds the ELF/imm32 address range");
   validatePatches(context, ELF_BASE_ADDRESS + dataOffset);
 
-  for (let patchIndex = 0; patchIndex < context.patchOffsets.length; patchIndex++) {
-    const address = ELF_BASE_ADDRESS + dataOffset + context.patchIndexes[patchIndex];
-    context.instructs.buffer[context.patchOffsets[patchIndex]] = address & 0xff;
-    context.instructs.buffer[context.patchOffsets[patchIndex] + 1] = (address >>> 8) & 0xff;
-    context.instructs.buffer[context.patchOffsets[patchIndex] + 2] = (address >>> 16) & 0xff;
-    context.instructs.buffer[context.patchOffsets[patchIndex] + 3] = (address >>> 24) & 0xff;
+  for (let patchIndex = 0; patchIndex < ctx.patchOffsets.length; patchIndex++) {
+    const address = ELF_BASE_ADDRESS + dataOffset + ctx.patchIndexes[patchIndex];
+    ctx.instructs.buffer[ctx.patchOffsets[patchIndex]] = address & 0xff;
+    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 1] = (address >>> 8) & 0xff;
+    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 2] = (address >>> 16) & 0xff;
+    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 3] = (address >>> 24) & 0xff;
   }
 
   const fd = openSync(out, "w");
-  writeHeader(fd, codeSize, dataOffset, context.internPool.length);
-  const codeBuffer = context.instructs.buffer;
-  const codeLength = context.instructs.length;
+  writeHeader(fd, codeSize, dataOffset, ctx.internPool.length);
+  const codeBuffer = ctx.instructs.buffer;
+  const codeLength = ctx.instructs.length;
   writeSync(fd, codeBuffer, 0, codeLength);
   if (dataOffset > codeSize)
     writeSync(fd, ELF_PADDING, 0, dataOffset - codeSize);
-  const dataBuffer = context.internPool.buffer;
-  const dataLength = context.internPool.length;
+  const dataBuffer = ctx.internPool.buffer;
+  const dataLength = ctx.internPool.length;
   writeSync(fd, dataBuffer, 0, dataLength);
   closeSync(fd);
   chmodSync(out, 0o755);

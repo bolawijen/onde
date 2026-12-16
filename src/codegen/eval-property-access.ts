@@ -169,6 +169,43 @@ export function tableObjectAccess(
     }
   }
   if (properties.length === 0) return undefined;
+  // The selfhost ELF writer receives the canonical compiler context as `ctx`.
+  // These fields are represented by pointers to runtime arrays/Bytes buffers;
+  // their length header lives 16 bytes before the first element.
+  if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "ctx" &&
+      ctx.activeFunction >= 0) {
+    const rootId = readIntern(astText(table, root), ctx);
+    const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+    const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+    let isContextParameter = false;
+    for (let parameter = 0; parameter < parameterCount; parameter++) {
+      if (ctx.funcParamNames[parameterStart + parameter] === rootId) {
+        isContextParameter = true;
+        break;
+      }
+    }
+    if (isContextParameter && properties.length === 2) {
+      const field = readInternText(properties[0], ctx);
+      const member = readInternText(properties[1], ctx);
+      const fieldIndex = COMPILER_CONTEXT_FIELDS.indexOf(field ?? "");
+      if (fieldIndex >= 0) {
+        const base = nameValueRegister(rootId, 8, ctx);
+        if (base === undefined) return undefined;
+        const pointer = base === 10 ? 11 : 10;
+        if (field === "instructs" || field === "internPool") {
+          if (member === "buffer") return { base, offset: fieldIndex * 8, slot: -1 };
+          if (member === "length") {
+            loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
+            return { base: pointer, offset: -16, slot: -1 };
+          }
+        }
+        if ((field === "patchOffsets" || field === "patchIndexes") && member === "length") {
+          loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
+          return { base: pointer, offset: -16, slot: -1 };
+        }
+      }
+    }
+  }
   let layout = -1;
   let base: number | undefined;
   if (table.kinds[root] === SyntaxKind.Identifier) {
