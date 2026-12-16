@@ -326,6 +326,17 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       writeU32(ctx.stringVals, nameId, writeIntern(astText(list, nameNode).slice(1, -1), ctx) + 1);
       return;
     }
+    // Propagate compile-time string bindings through local aliases. These
+    // bindings live in stringVals rather than a machine register, so the
+    // generic identifier evaluator cannot materialize them.
+    if (list.kinds[nameNode] === SyntaxKind.Identifier) {
+      const sourceId = readIntern(astText(list, nameNode), ctx);
+      const sourceString = sourceId === -1 ? undefined : readU32(ctx.stringVals, sourceId);
+      if (sourceString !== undefined && sourceString !== 0) {
+        writeU32(ctx.stringVals, nameId, sourceString);
+        return;
+      }
+    }
     if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
       reg = allocArray(astText(list, binding), arrayElementTotal(list, nameNode), ctx);
       if (reg === undefined) return;
