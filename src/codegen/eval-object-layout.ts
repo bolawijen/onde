@@ -48,20 +48,22 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     const rootId = readIntern(astText(table, root), ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
   } else if (table.kinds[root] === SyntaxKind.ConditionalExpression) {
-    // A conditional receiver has a stable object shape only when both
-    // possible values resolve to the same layout. This also supports nested
-    // property chains rooted in a conditional object expression.
+    // Branches may have different root layouts while exposing the same
+    // object layout through the requested property path.
     const condition = table.firstChildren[root];
     const whenTrue = condition === -1 ? -1 : table.nextSiblings[condition];
     const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
     if (whenTrue !== -1 && whenFalse !== -1) {
-      const trueLayout = objectValueLayout(table, whenTrue, ctx);
-      const falseLayout = objectValueLayout(table, whenFalse, ctx);
-      if (trueLayout >= 0 && trueLayout === falseLayout) layout = trueLayout;
+      const trueLayout = resolveObjectPropertyPath(objectValueLayout(table, whenTrue, ctx), properties, ctx);
+      const falseLayout = resolveObjectPropertyPath(objectValueLayout(table, whenFalse, ctx), properties, ctx);
+      return trueLayout >= 0 && trueLayout === falseLayout ? trueLayout : -1;
     }
   }
-  if (layout < 0) return -1;
+  return resolveObjectPropertyPath(layout, properties, ctx);
+}
 
+function resolveObjectPropertyPath(layout: number, properties: number[], ctx: CompilerContext): number {
+  if (layout < 0) return -1;
   for (let i = 0; i < properties.length; i++) {
     const slot = objectPropertySlotById(layout, properties[i], ctx);
     if (slot < 0 || ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return -1;
