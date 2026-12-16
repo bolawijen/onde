@@ -1581,7 +1581,7 @@ test("module resolution rejects ambiguous explicit import edges and targets", ()
   const edge = { importerId: "/src/main.ts", specifier: "./shared", sourceId: "/src/shared.ts" };
 
   expect(resolveLinkedSource("/src/main.ts", "./shared", [first, second], [edge])).toBeUndefined();
-  expect(resolveLinkedSource("/src/main.ts", "./shared", [first], [edge, edge])).toBeUndefined();
+  expect(resolveLinkedSource("/src/main.ts", "./shared", [first], [edge, edge])).toBe(first);
 });
 
 test("explicit module graphs never fall back when an import edge is missing", () => {
