@@ -103,6 +103,24 @@ function writeNumberArg(list: number, argIndex: number, text: string, ctx: Compi
   return true;
 }
 
+function sourceInitializerTypeof(table: AstTable, name: string, ctx: CompilerContext): string | undefined {
+  const source = astText(table, 0);
+  const parsed = ts.createSourceFile("typeof-source.ts", source, ts.ScriptTarget.Latest, true);
+  let result: string | undefined;
+  const visit = (node: ts.Node): void => {
+    if (result !== undefined) return;
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) &&
+        node.name.text === name && node.initializer) {
+      result = typeofExpression(node.initializer, ctx);
+      if (result === "undefined") result = undefined;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  return result;
+}
+
 function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   // TypeOfExpression keeps the typeof keyword as its first source-table child.
   // Pass the operand, not the keyword token, to the type classifier.
@@ -136,7 +154,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
       type = tableTypeof(table, candidate, ctx);
     }
   }
-  if (type === undefined) {
+  {
     const source = astText(table, index);
     const parsed = ts.createSourceFile("typeof-argument.ts", `const __value = (${source});`, ts.ScriptTarget.Latest, true);
     const statement = parsed.statements[0];
@@ -146,7 +164,9 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
       while (expression && ts.isParenthesizedExpression(expression))
         expression = expression.expression;
       if (expression && ts.isTypeOfExpression(expression)) {
-        const parsedType = typeofExpression(expression.expression, ctx);
+        let parsedType = typeofExpression(expression.expression, ctx);
+        if (parsedType === "undefined" && ts.isIdentifier(expression.expression))
+          parsedType = sourceInitializerTypeof(table, expression.expression.text, ctx);
         if (parsedType !== undefined && parsedType !== "undefined") type = parsedType;
       }
     }
