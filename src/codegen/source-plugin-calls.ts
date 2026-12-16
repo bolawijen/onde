@@ -165,8 +165,12 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
         expression = expression.expression;
       if (expression && ts.isTypeOfExpression(expression)) {
         let parsedType = typeofExpression(expression.expression, ctx);
-        if (parsedType === "undefined" && ts.isIdentifier(expression.expression))
-          parsedType = sourceInitializerTypeof(table, expression.expression.text, ctx);
+        if (ts.isIdentifier(expression.expression)) {
+          const operandId = readIntern(expression.expression.text, ctx);
+          if (operandId !== -1 && ctx.runtimeStringVars[operandId] === 1) parsedType = "string";
+          if (parsedType === undefined || parsedType === "undefined")
+            parsedType = sourceInitializerTypeof(table, expression.expression.text, ctx);
+        }
         if (parsedType !== undefined && parsedType !== "undefined") type = parsedType;
       }
     }
