@@ -134,7 +134,7 @@ function loadPathArgument(argument: { kind: number; value: number }, ctx: Compil
   else movReg(R14, argument.value, ctx);
 }
 
-function dirnameValue(path: string): string {
+export function pathDirname(path: string): string {
   if (path.length === 0) return ".";
   let end = path.length;
   while (end > 1 && path.charCodeAt(end - 1) === 0x2f) end--;
@@ -153,7 +153,7 @@ function extnameValue(path: string): string {
 
 export function dirname(args: number, ctx: CompilerContext): number {
   const argument = pathArgument(args, ctx, "dirname");
-  if ("path" in argument) return emitStaticPathResult(dirnameValue(argument.path), ctx);
+  if ("path" in argument) return emitStaticPathResult(pathDirname(argument.path), ctx);
   loadPathArgument(argument, ctx);
 
   // The result is copied into writable storage; never insert a NUL into the
