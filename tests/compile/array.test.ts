@@ -630,6 +630,21 @@ test("bufferStore: rejects modulo indexes with unsafe intermediate divisor arith
   expect(ctx.warnings).toEqual([]);
 });
 
+test("source-table array assignment: preserves operands through nested unary and binary indexes", () => {
+  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 2; }`);
+  const table = parse(`values[(2 + ~index) * (index - 1)] = 9;`);
+  const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  const before = ctx.instructs.length;
+
+  expect(assignTableElement(table, left, right, ctx,
+    (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table array assignment: lowers computed bitwise indexes", () => {
   const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 1; }`);
   const table = parse(`values[(index | 1) & 3] = 9;`);
