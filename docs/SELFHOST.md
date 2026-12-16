@@ -114,7 +114,31 @@ Treat this only as historical evidence. It is not the self-host status of
 `0c2d7da`. A new self-host measurement requires a CI run that reaches the
 self-host gate on the current revision.
 
- emitters.
+## Blockers, ordered by dependency
+
+The order below follows the dependency graph: the compiler must first understand
+its source and modules, then represent and lower values/control flow, then
+allocate machine resources and connect the host. These are work areas, not a
+claim that there are exactly eight independent bugs. Re-scan the latest
+self-host diagnostics after each foundational fix; old diagnostic counts are
+not a current inventory.
+
+1. **Frontend completeness and parser boundary**
+   - The TypeScript/Bun bootstrap parser remains the seed path.
+   - The SoA frontend must parse every compiler source file needed by the
+     build and expose all syntax/semantic information required downstream.
+   - The self-host path must not depend on the legacy TypeScript parser
+     adapter or `lib/typescript.js`.
+   - Keep the bootstrap parser until the replacement path passes the full
+     compiler-source parse, bootstrap, self-build, and rebuild checks.
+
+2. **Module graph, symbols, and linking**
+   - Resolve runtime imports and exported symbols through the module graph;
+     do not guess from names or raw import text.
+   - Imported function aliases now copy local-frame metadata, keeping parallel
+     function tables aligned.
+   - Native call resolution defers known local and namespace functions to the
+     user-function linker rather than treating them as plugin emitters.
    - Preserve type-only import erasure, dependency deduplication, transitive
      dependencies, and cycle handling. Remaining missing emitters must be
      classified as actual builtin/plugin gaps.
