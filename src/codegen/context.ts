@@ -119,6 +119,7 @@ export type CompilerContext = {
   warnings: Set<string>,
   warningKeys: Set<string>,
   pluginErrors: string[],
+  sourceCallResult: unknown,
   deferPluginErrors: boolean,
 
   // Source named imports resolved from the in-memory function-module linker.
@@ -261,6 +262,7 @@ export function createContext(): CompilerContext {
     warnings: new Set<string>(),
     warningKeys: new Set<string>(),
     pluginErrors: [],
+    sourceCallResult: undefined,
     deferPluginErrors: false,
     localModuleSpecs: [],
     localModuleImportTables: [],
