@@ -15,7 +15,7 @@ test("scaled LEA sets REX.X for extended arithmetic registers", () => {
 
 function expectLowered(source: string) {
   const ctx = compile(source);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 }
 
@@ -36,7 +36,7 @@ test("unsupported if conditions discard partial short-circuit code", () => {
   const baseline = compile("let a = 1;");
   const unsupported = compile("let a = 1; if ((a + 1) && missing()) a = 2;");
   expect(unsupported.instructs).toEqual(baseline.instructs);
-  expect(unsupported.warnings.length).toBeGreaterThan(0);
+  expect(unsupported.warnings.size).toBeGreaterThan(0);
 });
 
 test("TypeScript AST unsupported short-circuit conditions roll back partial code", () => {
@@ -51,7 +51,7 @@ test("TypeScript AST unsupported short-circuit conditions roll back partial code
   const unsupported = compileTypeScript("let a = 1; if ((a + 1) && missing()) a = 2;");
 
   expect(unsupported.instructs).toEqual(baseline.instructs);
-  expect(unsupported.warnings.length).toBeGreaterThan(0);
+  expect(unsupported.warnings.size).toBeGreaterThan(0);
 });
 
 test("TypeScript AST if conditions lower truthy binary values", () => {
@@ -65,7 +65,7 @@ test("TypeScript AST if conditions lower truthy binary values", () => {
   const ctx = createContext();
   visit(0, file, ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -82,6 +82,6 @@ test("switch clauses lower", () => {
   const file = ts.createSourceFile("switch.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const ctx = createContext();
   generateModules(typeScriptAstTable(file), [], ctx);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
