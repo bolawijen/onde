@@ -69,7 +69,14 @@ function emitConditionalExpression(
   checkpoint: number,
   ctx: CompilerContext,
 ): boolean {
-  if (emitConditionalBranches(condition, evaluateTrue, evaluateFalse, ctx)) return true;
+  try {
+    if (emitConditionalBranches(condition, evaluateTrue, evaluateFalse, ctx)) return true;
+  } catch (error) {
+    // Exceptions during branch evaluation or jump patching must not leave
+    // a partially emitted conditional in the output.
+    ctx.instructs.length = checkpoint;
+    throw error;
+  }
   // A failed condition or arm must not leave a partial conditional in the output.
   ctx.instructs.length = checkpoint;
   return false;
