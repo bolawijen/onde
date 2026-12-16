@@ -232,6 +232,33 @@ test("source-table ElementAccessExpression: folds constant binary indexes into f
   expect(ctx.warnings).toEqual([]);
 });
 
+test("ElementAccessExpression: folds bitwise constant indexes into fixed displacements", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
+  const source = ts.createSourceFile("index.ts", "values[(~(-4) & 7) | 0];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  const emitted = ctx.instructs.slice(before);
+  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x18])).toBeGreaterThanOrEqual(0);
+  expect(hasScaledArrayLoad(emitted)).toBe(false);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source-table ElementAccessExpression: folds bitwise constant indexes into fixed displacements", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
+  const table = parse("values[(~(-4) & 7) | 0];");
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(true);
+  const emitted = ctx.instructs.slice(before);
+  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x18])).toBeGreaterThanOrEqual(0);
+  expect(hasScaledArrayLoad(emitted)).toBe(false);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression: lowers binary indexes with numeric separators", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
   const source = ts.createSourceFile("index.ts", "values[index + 1_0];", ts.ScriptTarget.Latest, true);
