@@ -9,6 +9,7 @@ import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_POW, CMP_NE } from "./
 const R_RAX = 0;
 const R_R10 = 10;
 const R_R11 = 11;
+const R_R11 = 11;
 
 type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
 type OperandResolver = (expression: ts.Expression, ctx: CompilerContext) => Operand | undefined;
