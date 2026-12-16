@@ -13,7 +13,7 @@ import { objectValueLayout } from "./eval-object-layout";
 import { loadElem, popReg, pushReg, storeElem } from "./control-flow";
 import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
-import { operatorText } from "../parser/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, operatorText } from "../parser/ast";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
 
@@ -166,26 +166,22 @@ export function assignTableAssignment(
         ["-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"]
           .includes(operatorText(table, right)));
     let compoundRight = right;
-    if (operator === "+=" && table.kinds[right] === SyntaxKind.BinaryExpression) {
-      const logicalLeft = table.firstChildren[right];
-      const logicalRight = logicalLeft >= 0 ? table.nextSiblings[logicalLeft] : -1;
-      const logicalOperator = operatorText(table, right);
-      const known = logicalLeft >= 0 ? knownTruthiness(table, logicalLeft, ctx) : undefined;
-      if (logicalRight >= 0 && known !== undefined &&
-          (logicalOperator === "&&" || logicalOperator === "||")) {
-        compoundRight = logicalOperator === "&&"
-          ? (known ? logicalRight : logicalLeft)
-          : (known ? logicalLeft : logicalRight);
-      }
+    const logicalFlags = table.flags?.[right] ?? 0;
+    const logicalLeft = table.firstChildren[right];
+    const logicalRight = logicalLeft >= 0 ? table.nextSiblings[logicalLeft] : -1;
+    const known = logicalLeft >= 0 ? knownTruthiness(table, logicalLeft, ctx) : undefined;
+    if (operator === "+=" && table.kinds[right] === SyntaxKind.BinaryExpression &&
+        logicalRight >= 0 && known !== undefined &&
+        (logicalFlags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR))) {
+      compoundRight = logicalFlags & AST_FLAG_LOGICAL_AND
+        ? (known ? logicalRight : logicalLeft)
+        : (known ? logicalLeft : logicalRight);
     }
     const stringAdditionOperand = operator === "+=" && isStringValue(table, compoundRight, ctx);
-    const rightText = astText(table, right);
-    const logicalOperator = operatorText(table, right) ||
-      (rightText.includes("&&") ? "&&" : rightText.includes("||") ? "||" : "");
-    const logicalLeft = table.firstChildren[right];
     const unresolvedLogicalOperand = operator === "+=" &&
-      (logicalOperator === "&&" || logicalOperator === "||") &&
-      (logicalLeft < 0 || knownTruthiness(table, logicalLeft, ctx) === undefined);
+      table.kinds[right] === SyntaxKind.BinaryExpression &&
+      (logicalFlags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) !== 0 &&
+      (logicalLeft < 0 || known === undefined);
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
