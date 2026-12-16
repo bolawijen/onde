@@ -35,6 +35,7 @@ function binaryPrecedence(tokens: TokenTable, token: number): number {
   if (tokens.kinds[token] === SyntaxKind.LessThanLessThanToken || tokens.kinds[token] === SyntaxKind.GreaterThanGreaterThanToken ||
       tokens.kinds[token] === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) return 9;
   if (tokens.kinds[token] === SyntaxKind.PlusToken || tokens.kinds[token] === SyntaxKind.MinusToken) return 10;
+  if (tokens.kinds[token] === SyntaxKind.AsteriskAsteriskToken) return 12;
   if (tokens.kinds[token] === SyntaxKind.AsteriskToken || tokens.kinds[token] === SyntaxKind.SlashToken ||
       tokens.kinds[token] === SyntaxKind.PercentToken) return 11;
   return 0;
@@ -676,7 +677,7 @@ export function parse(source: Bytes): AstTable {
       if (precedence < minimum) return left;
       token++;
       const assignment = isAssignmentOperator(tokens.kinds[token - 1]);
-      const right = parseBinary(precedence + (assignment ? 0 : 1), allowIn);
+      const right = parseBinary(precedence + (assignment || tokens.kinds[token - 1] === SyntaxKind.AsteriskAsteriskToken ? 0 : 1), allowIn);
       const start = ast.starts[left];
       const end = ast.starts[right] + nodeLength(ast, right);
       const expression = appendNode(ast, SyntaxKind.BinaryExpression,
