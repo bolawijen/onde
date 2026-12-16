@@ -132,15 +132,18 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
     ? readIntern(astText(table, operand), ctx) : -1;
   let type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
     ? "string" : tableTypeof(table, operand, ctx);
-  // Resolve the runtime-string flag by its interned spelling as well. Source
-  // AST adapters can assign a different identifier node while retaining the
-  // same source operand text.
-  const sourceOperand = astText(table, index).trim().match(/^typeof\\s+([A-Za-z_$][\\w$]*)$/)?.[1];
-  if (type === undefined && sourceOperand !== undefined) {
-    for (let id = 0; id < ctx.runtimeStringVars.length; id++) {
-      if (ctx.runtimeStringVars[id] === 1 && readInternText(id, ctx) === sourceOperand) {
-        type = "string";
-        break;
+  // Match the exact source identifier against runtime-string names before
+  // trusting a possibly stale source-table type classification.
+  const sourceOperand = astText(table, index).trim().match(/^typeof\s+([A-Za-z_$][\w$]*)$/)?.[1];
+  if (sourceOperand !== undefined) {
+    const sourceId = readIntern(sourceOperand, ctx);
+    if (sourceId !== -1 && ctx.runtimeStringVars[sourceId] === 1) type = "string";
+    else {
+      for (let id = 0; id < ctx.runtimeStringVars.length; id++) {
+        if (ctx.runtimeStringVars[id] === 1 && readInternText(id, ctx) === sourceOperand) {
+          type = "string";
+          break;
+        }
       }
     }
   }
