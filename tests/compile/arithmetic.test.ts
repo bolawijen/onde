@@ -314,6 +314,24 @@ test("if conditions preserve nested Bytes layouts returned from functions", () =
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("comparisons use sign-extended byte immediates when possible", () => {
+  const compact = compile(`
+    let value = 0;
+    if (value >= -128) {}
+    if (value <= 127) {}
+  `);
+  expect(compact.warnings).toEqual([]);
+  expect(hasBytes(compact, [0x49, 0x83]) || hasBytes(compact, [0x48, 0x83])).toBe(true);
+
+  const wide = compile(`
+    let value = 0;
+    if (value >= -129) {}
+    if (value <= 128) {}
+  `);
+  expect(wide.warnings).toEqual([]);
+  expect(hasBytes(wide, [0x49, 0x81]) || hasBytes(wide, [0x48, 0x81])).toBe(true);
+});
+
 test("if comparisons keep signed 32-bit immediate boundaries", () => {
   for (const source of [
     "let value = 0; if (value >= -2147483648) {}",

@@ -32,12 +32,7 @@ export function cmp(left: Operand, right: Operand, ctx: CompilerContext): void {
 
   if ("reg" in left && "imm" in right) {
     // cmp r/m64, imm32 -> REX.W 81 /7 id
-    const imm = right.imm;
-    assertSigned32(imm, "compare immediate");
-    ins.push(
-      rex(true, false, left.reg >= 8), 0x81, 0xc0 | (7 << 3) | (left.reg & 7),
-      imm & 0xff, (imm >> 8) & 0xff, (imm >> 16) & 0xff, (imm >> 24) & 0xff,
-    );
+    immOp(7, left.reg, right.imm, ctx);
   }
 }
 
