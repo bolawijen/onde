@@ -34,11 +34,15 @@ test("function return expression writes its value to rax before the epilogue", (
   expect(bytes).toContain(0xc3);
 });
 
-test("function return lowers a binary expression before returning", () => {
-  const ctx = compile("function sum() { return 20 + 22; }");
+test("function return lowers a binary expression into an arithmetic result before returning", () => {
+  const ctx = compile("function sum() { let value = 20; return value + 22; }");
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const hasImmediateAdd = bytes.some((byte, index) =>
+    (byte === 0x48 || byte === 0x49) &&
+    (bytes[index + 1] === 0x83 || bytes[index + 1] === 0x81)
+  );
 
   expect(ctx.warnings).toEqual([]);
+  expect(hasImmediateAdd).toBe(true);
   expect(bytes).toContain(0xc3);
-  expect(bytes.length).toBeGreaterThan(5);
 });
