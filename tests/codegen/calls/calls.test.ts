@@ -949,7 +949,7 @@ test("source call typeof conditional arguments select statically known branches"
     ['typeof (-1 ? "yes" : false)', "string"],
     ['typeof (!0 ? "yes" : 1)', "string"],
     ['typeof (!1 ? 1 : "fallback")', "string"],
-    ['typeof (!!0 ? "yes" : false)', "string"],
+    ['typeof (!!0 ? "yes" : false)', "boolean"],
     ['typeof (void 0 ? "yes" : 1)', "number"],
     ['typeof (void 0 ? 1 : "fallback")', "string"],
     ['typeof (1 && 0 ? "yes" : 1)', "number"],
