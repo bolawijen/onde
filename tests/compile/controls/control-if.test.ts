@@ -38,6 +38,17 @@ describe("compile:if statement jump patching", () => {
     expect(rel32Target(bytes, jumps.unconditional[0])).toBe(bytes.length);
   });
 
+  test("if without else patches its false edge to the end", () => {
+    const ctx = compile("if (1 < 2) { let onlyThen = 1; }");
+    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+    const jumps = findJumps(bytes);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(jumps.conditional).toHaveLength(1);
+    expect(jumps.unconditional).toHaveLength(0);
+    expect(rel32Target(bytes, jumps.conditional[0])).toBe(bytes.length);
+  });
+
   test("nested else-if patches every branch exit", () => {
     const ctx = compile(
       "if (1 < 2) { let a = 1; } else if (2 < 3) { let b = 2; } else { let c = 3; }"
