@@ -48,10 +48,21 @@ jobs:
           echo "SCRIPTC_BIN=$SCRIPTC_BIN" >> "$GITHUB_ENV"
           "$SCRIPTC_BIN" --version
 
+      - name: Install Perry v0.5.1665
+        run: |
+          curl -fsSL https://github.com/PerryTS/perry/releases/download/v0.5.1665/perry-linux-x86_64.tar.gz -o /tmp/perry.tar.gz
+          mkdir -p /tmp/perry
+          tar -xzf /tmp/perry.tar.gz -C /tmp/perry
+          PERRY_BIN="$(find /tmp/perry -type f -name perry -perm -u+x -print -quit)"
+          test -n "$PERRY_BIN"
+          echo "$(dirname "$PERRY_BIN")" >> "$GITHUB_PATH"
+          echo "PERRY_BIN=$PERRY_BIN" >> "$GITHUB_ENV"
+          "$PERRY_BIN" --version
+
       - name: Install Hyperfine
         run: |
           sudo apt-get update
-          sudo apt-get install --yes hyperfine gdb binutils
+          sudo apt-get install --yes hyperfine gdb binutils clang
 
       - name: Run all Arena benchmarks
         run: bun run arena:all
