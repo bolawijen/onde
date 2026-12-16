@@ -4,7 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { exportedNames } from "./module-symbols";
-import { resolveLinkedSource } from "./module-resolution";
+import { decodeStringLiteral, resolveLinkedSource } from "./module-resolution";
 import type { LinkedImport, LinkedSource } from "./module-resolution";
 
 export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
@@ -41,7 +41,7 @@ export function importInfo(source: AstTable, node: number): { spec: string; name
   const bindings: { imported: string; local: string }[] = [];
   for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
     if (source.kinds[child] === SyntaxKind.StringLiteral) {
-      spec = readUtf8(source.source, source.starts[child], nodeLength(source, child)).slice(1, -1);
+      spec = decodeStringLiteral(readUtf8(source.source, source.starts[child], nodeLength(source, child)));
     } else if (source.kinds[child] === SyntaxKind.NamespaceImport) {
       const local = source.firstChildren[child];
       if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));

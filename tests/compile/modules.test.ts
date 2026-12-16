@@ -3,7 +3,7 @@ import { generate, generateModules, moduleImports, resolveLinkedSource } from ".
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
-import { sourceIdFor } from "../../src/codegen/module-linking";
+import { importInfo, sourceIdFor } from "../../src/codegen/module-linking";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import type * as ts from "typescript";
@@ -680,6 +680,13 @@ test("linker preserves return layout and parameter metadata for aliased imports"
   expect(parameterResult.funcReturnParamIndices[1]).toBe(parameterResult.funcReturnParamIndices[0]);
 });
 
+
+test("module graph decodes escaped import specifiers to their JavaScript string values", () => {
+  const ast = parse('import "./\\x6eamed"; export * from "./\\u{6e}amespace";');
+
+  expect(moduleImports(ast)).toEqual(["./named", "./namespace"]);
+  expect(importInfo(ast, ast.firstChildren[0]).spec).toBe("./named");
+});
 
 test("module graph reads dependency specifiers from import AST nodes", () => {
   const ast = parse(`

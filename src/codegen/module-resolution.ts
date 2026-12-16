@@ -3,6 +3,73 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 
+/**
+ * Decode the escape sequences in a JavaScript string literal. Import and
+ * export specifiers use the literal's cooked value, not its source spelling.
+ */
+export function decodeStringLiteral(literal: string): string {
+  if (literal.length < 2) return literal;
+  const quote = literal[0];
+  if ((quote !== "\"" && quote !== "'") || literal[literal.length - 1] !== quote) return literal;
+  let value = "";
+  for (let i = 1; i < literal.length - 1; i++) {
+    const char = literal[i];
+    if (char !== "\\") {
+      value += char;
+      continue;
+    }
+    if (++i >= literal.length - 1) break;
+    const escaped = literal[i];
+    switch (escaped) {
+      case "b": value += "\b"; break;
+      case "f": value += "\f"; break;
+      case "n": value += "\n"; break;
+      case "r": value += "\r"; break;
+      case "t": value += "\t"; break;
+      case "v": value += "\v"; break;
+      case "0": value += "\0"; break;
+      case "\n": break;
+      case "\r":
+        if (literal[i + 1] === "\n") i++;
+        break;
+      case "x": {
+        const digits = literal.slice(i + 1, i + 3);
+        if (!/^[\da-fA-F]{2}$/.test(digits)) {
+          value += "x";
+          break;
+        }
+        value += String.fromCharCode(Number.parseInt(digits, 16));
+        i += 2;
+        break;
+      }
+      case "u": {
+        if (literal[i + 1] === "{") {
+          const end = literal.indexOf("}", i + 2);
+          const digits = end === -1 ? "" : literal.slice(i + 2, end);
+          const point = /^[\da-fA-F]{1,6}$/.test(digits) ? Number.parseInt(digits, 16) : -1;
+          if (point >= 0 && point <= 0x10ffff) {
+            value += String.fromCodePoint(point);
+            i = end;
+          } else {
+            value += "u";
+          }
+        } else {
+          const digits = literal.slice(i + 1, i + 5);
+          if (/^[\da-fA-F]{4}$/.test(digits)) {
+            value += String.fromCharCode(Number.parseInt(digits, 16));
+            i += 4;
+          } else {
+            value += "u";
+          }
+        }
+        break;
+      }
+      default: value += escaped;
+    }
+  }
+  return value;
+}
+
 export type LinkedSource = {
   specifier: string;
   ast: AstTable;
@@ -77,7 +144,7 @@ export function moduleImports(source: AstTable): string[] {
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
       const literal = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-      if (literal.length >= 2) specifiers.push(literal.slice(1, -1));
+      specifiers.push(decodeStringLiteral(literal));
       break;
     }
   }
