@@ -71,12 +71,30 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     }
     if (operator === "-" && table.kinds[operand] === SyntaxKind.BigIntLiteral)
       return BigInt(astText(table, operand).replaceAll("_", "").slice(0, -1)) !== 0n;
-    if (operator === "~" && table.kinds[operand] === SyntaxKind.BigIntLiteral)
-      return BigInt(astText(table, operand).replaceAll("_", "").slice(0, -1)) !== -1n;
+    if (operator === "~") {
+      let valueNode = operand;
+      let negative = false;
+      if (table.kinds[valueNode] === SyntaxKind.PrefixUnaryExpression &&
+          operatorText(table, valueNode) === "-") {
+        negative = true;
+        valueNode = table.firstChildren[valueNode];
+        while (table.kinds[valueNode] === SyntaxKind.ParenthesizedExpression ||
+            table.kinds[valueNode] === SyntaxKind.AsExpression ||
+            table.kinds[valueNode] === SyntaxKind.NonNullExpression ||
+            table.kinds[valueNode] === SyntaxKind.SatisfiesExpression)
+          valueNode = table.firstChildren[valueNode];
+      }
+      if (table.kinds[valueNode] === SyntaxKind.BigIntLiteral) {
+        const value = BigInt(astText(table, valueNode).replaceAll("_", "").slice(0, -1));
+        return ~(negative ? -value : value) !== 0n;
+      }
+      if (table.kinds[valueNode] === SyntaxKind.NumericLiteral) {
+        const value = Number(astText(table, valueNode).replaceAll("_", ""));
+        return ~(negative ? -value : value) !== 0;
+      }
+    }
     if ((operator === "+" || operator === "-") && table.kinds[operand] === SyntaxKind.NumericLiteral)
       return Number(astText(table, operand).replaceAll("_", "")) !== 0;
-    if (operator === "~" && table.kinds[operand] === SyntaxKind.NumericLiteral)
-      return ~Number(astText(table, operand).replaceAll("_", "")) !== 0;
   }
   return undefined;
 }
