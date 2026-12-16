@@ -7,7 +7,6 @@ import { readIntern, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
-import { operatorText } from "../parser/ast";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
