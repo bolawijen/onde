@@ -60,9 +60,13 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   return layout;
 }
 
-function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: number, ctx: CompilerContext): number {
+function objectReturnParamLayout(table: AstTable, call: number, paramIndex: number, ctx: CompilerContext): number {
   if (paramIndex < 0) return -1;
-  let argument = table.nextSiblings[callee];
+  // Arguments are siblings of the original callee node. Do not start from the
+  // unwrapped identifier/property node: wrappers own that node as a child, so
+  // its sibling chain does not lead to the CallExpression arguments.
+  const callee = table.firstChildren[call];
+  let argument = callee === -1 ? -1 : table.nextSiblings[callee];
   for (let i = 0; i < paramIndex && argument !== -1; i++) argument = table.nextSiblings[argument];
   return argument === -1 ? -1 : objectValueLayout(table, argument, ctx);
 }
@@ -104,5 +108,5 @@ export function objectReturnLayout(table: AstTable, call: number, ctx: CompilerC
   }
   if (fi < 0) return -1;
   if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
-  return objectReturnParamLayout(table, callee, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
+  return objectReturnParamLayout(table, call, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
 }
