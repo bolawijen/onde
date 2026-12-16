@@ -9,6 +9,7 @@ import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { getBuffer, bufferSize } from "./tables";
+import { evalSourceString } from "./eval-source-strings";
 import { tableTypeof, typeofExpression } from "./call-types";
 import * as ts from "typescript";
 
@@ -265,8 +266,18 @@ function writeSourceArg(
   savedRegisters: number[],
   evaluate: TableExpressionEvaluator,
 ): boolean {
-  if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
-  if (table.kinds[index] === SyntaxKind.StringLiteral) {
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.Identifier || kind === SyntaxKind.BinaryExpression ||
+      kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.ParenthesizedExpression) {
+    const staticString = evalSourceString(table, index, ctx);
+    if (staticString !== undefined) {
+      writeArg(list, argIndex, ARG_STRING, writeIntern(staticString, ctx), ctx);
+      return true;
+    }
+  }
+  if (kind === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
+  if (kind === SyntaxKind.StringLiteral) {
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
   }

@@ -33,6 +33,7 @@ import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
 import { literalNullishness, isStringValue, isBooleanConditionSupported } from "./eval-predicates";
 import { argvIndex } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
+import { evalSourceString } from "./eval-source-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableAssignment, applyTableCompound } from "./eval-assignment";
@@ -299,6 +300,13 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       }
       return;
     }
+    // Fold every compile-time string form before allocating a runtime slot:
+    // literals, aliases, chained concatenation, and interpolated templates.
+    const staticString = evalSourceString(list, nameNode, ctx);
+    if (staticString !== undefined) {
+      writeU32(ctx.stringVals, nameId, writeIntern(staticString, ctx) + 1);
+      return;
+    }
     if ((flags & AST_FLAG_CONST) !== 0 && (flags & AST_FLAG_EXPORTED) === 0 &&
         list.kinds[nameNode] === SyntaxKind.NumericLiteral) {
       const value = Number(astText(list, nameNode));
@@ -321,21 +329,6 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       commitVariableDestination(nameId, reg, ctx);
       ctx.objectLayouts[nameId] = layout;
       return;
-    }
-    if (list.kinds[nameNode] === SyntaxKind.StringLiteral) {
-      writeU32(ctx.stringVals, nameId, writeIntern(astText(list, nameNode).slice(1, -1), ctx) + 1);
-      return;
-    }
-    // Propagate compile-time string bindings through local aliases. These
-    // bindings live in stringVals rather than a machine register, so the
-    // generic identifier evaluator cannot materialize them.
-    if (list.kinds[nameNode] === SyntaxKind.Identifier) {
-      const sourceId = readIntern(astText(list, nameNode), ctx);
-      const sourceString = sourceId === -1 ? undefined : readU32(ctx.stringVals, sourceId);
-      if (sourceString !== undefined && sourceString !== 0) {
-        writeU32(ctx.stringVals, nameId, sourceString);
-        return;
-      }
     }
     if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
       reg = allocArray(astText(list, binding), arrayElementTotal(list, nameNode), ctx);
