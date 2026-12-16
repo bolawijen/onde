@@ -157,7 +157,12 @@ export function assignTableAssignment(
         table.kinds[right] === SyntaxKind.BinaryExpression &&
         ["-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"]
           .includes(operatorText(table, right)));
-    const stringAdditionOperand = operator === "+=" && isStringValue(table, right, ctx);
+    const assignmentText = astText(table, index);
+    const stringAdditionOperand = operator === "+=" && (isStringValue(table, right, ctx) ||
+      // Some compact-AST paths expose only the first logical operand as the
+      // assignment RHS child. Use the full assignment span as a conservative
+      // fallback when a logical RHS visibly contains a string literal.
+      (/(?:&&|\\|\\|)/.test(assignmentText) && /["'`]/.test(assignmentText)));
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
