@@ -34,6 +34,19 @@ test("arithmetic strength-reduces signed 2^n plus-or-minus one multipliers", () 
   }
 });
 
+test("arithmetic prefers direct signed-digit multiplication over factor chains", () => {
+  for (const multiplier of [33, 63, 65, -33, -63, -65]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+    expect(
+      hasBytes(ctx, [0x49, 0xc1, 0xe2, 5]) || hasBytes(ctx, [0x49, 0xc1, 0xe3, 5]) ||
+      hasBytes(ctx, [0x49, 0xc1, 0xe2, 6]) || hasBytes(ctx, [0x49, 0xc1, 0xe3, 6]),
+    ).toBe(true);
+  }
+});
+
 test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
   const ctx = compile(`
     let value = 10;

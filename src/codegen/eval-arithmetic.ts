@@ -132,6 +132,24 @@ export function applyBinaryOperation(
     }
     if (op === BIN_MUL) {
       const multiplier = Math.abs(value.imm);
+
+      // Prefer a single signed-digit sequence over multi-factor decompositions.
+      // For example, 33x and 65x are cheaper as (2^n + 1)x than 11*3x or 13*5x.
+      let directShift = 2;
+      while (directShift <= 30 && multiplier !== 2 ** directShift - 1 && multiplier !== 2 ** directShift + 1) {
+        directShift++;
+      }
+      if (directShift <= 30) {
+        const scratch = dest === R10 ? R11 : R10;
+        movReg(scratch, dest, ctx);
+        shiftLeftImm(scratch, directShift, ctx);
+        if (multiplier === 2 ** directShift + 1) addReg(scratch, dest, ctx);
+        else subReg(scratch, dest, ctx);
+        movReg(dest, scratch, ctx);
+        if (value.imm < 0) neg(dest, ctx);
+        return true;
+      }
+
       let remaining = multiplier;
       const scales: (2 | 4 | 8)[] = [];
       let sevens = 0;
