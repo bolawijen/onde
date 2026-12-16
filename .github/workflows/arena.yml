@@ -26,6 +26,17 @@ jobs:
       - name: Build compiler namespace
         run: bun build ./src/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js
 
+      - name: Install tsn v0.5.2
+        run: |
+          curl -fsSL https://github.com/typenoon/tsn/releases/download/v0.5.2/tsn-linux-x86_64.tar.gz -o /tmp/tsn.tar.gz
+          mkdir -p /tmp/tsn
+          tar -xzf /tmp/tsn.tar.gz -C /tmp/tsn
+          TSN_BIN="$(find /tmp/tsn -type f -name tsn -perm -u+x -print -quit)"
+          test -n "$TSN_BIN"
+          echo "$(dirname "$TSN_BIN")" >> "$GITHUB_PATH"
+          echo "TSN_BIN=$TSN_BIN" >> "$GITHUB_ENV"
+          "$TSN_BIN" --version
+
       - name: Install Hyperfine
         run: |
           sudo apt-get update
