@@ -11,7 +11,7 @@ test("source compiler generates code for switch cases and default", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -25,12 +25,12 @@ test("source compiler preserves fallthrough and empty clauses", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("source switch reports a condition it cannot evaluate", () => {
   const ctx = compile("switch (state.ready) { case 1: break; }");
 
-  expect(ctx.warnings.some((warning) => warning.includes("cannot be lowered"))).toBe(true);
+  expect(Array.from(ctx.warnings).some((warning) => warning.includes("cannot be lowered"))).toBe(true);
 });
