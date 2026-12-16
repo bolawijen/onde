@@ -170,9 +170,7 @@ test("TypeScript frontend inlines linked numeric constants without consuming var
 test("TypeScript frontend omits nested type nodes from runtime AST tables", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(
     "typed-callback.ts",
-    "type Callback = (value: string | undefined) => string;\\n" +
-      "function identity(value: string | undefined) { return value; }\\n" +
-      "const wrap = (value: string | undefined) => value;",
+    `type Callback = (value: string | undefined) => string;\nfunction identity(value: string | undefined) { return value; }\nconst wrap = (value: string | undefined) => value;`,
   ) as import("typescript").SourceFile);
   const identifiers: string[] = [];
   for (let node = 0; node < source.nodeCount; node++) {
