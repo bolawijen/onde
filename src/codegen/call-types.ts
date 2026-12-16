@@ -190,8 +190,19 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
     for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
       if (table.kinds[child] === SyntaxKind.TemplateSpan) {
         const expression = unwrapTableExpression(table, table.firstChildren[child]);
-        if (expression === -1 || table.kinds[expression] !== SyntaxKind.CallExpression ||
-            !knownCallReturnsTruthyString(table, expression, ctx)) return undefined;
+        if (expression === -1 || table.kinds[expression] !== SyntaxKind.CallExpression)
+          return undefined;
+        if (!knownCallReturnsTruthyString(table, expression, ctx)) {
+          const parsed = ts.createSourceFile(
+            "template-truthiness.ts", `const __value = (${astText(table, expression)});`,
+            ts.ScriptTarget.Latest, true,
+          );
+          const statement = parsed.statements[0];
+          const initializer = statement && ts.isVariableStatement(statement)
+            ? statement.declarationList.declarations[0]?.initializer : undefined;
+          if (!initializer || !ts.isCallExpression(initializer) ||
+              !staticCallReturnsTruthy(initializer, ctx)) return undefined;
+        }
       }
     }
     return true;
