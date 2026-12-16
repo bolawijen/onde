@@ -297,6 +297,15 @@ export function readNameId(id: number, ctx: CompilerContext): number | undefined
   return readGlobalNameRegister(id, ctx);
 }
 
+/** Resolve a legacy register-backed name argument without allocating a binding. */
+export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
+  const id = readIntern(val, ctx);
+  if (id === -1 || ctx.localNames) return undefined;
+  const index = ctx.identifiers.indexOf(id);
+  if (index < 0 || index >= NAME_VAR_COUNT) return undefined;
+  return nameVarRegister(index);
+}
+
 
 export function readNumericConstant(id: number, ctx: CompilerContext): number | undefined {
   const index = ctx.constantIds.indexOf(id);
