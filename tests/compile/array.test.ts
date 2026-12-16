@@ -850,3 +850,19 @@ test("source-table array assignment: accepts signed numeric separators in indexe
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("source-table array assignment: rejects unsafe unary-positive numeric values before emitting", () => {
+  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; }`);
+  const table = parse(`values[1] = +9007199254740992;`);
+  const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  const before = ctx.instructs.length;
+
+  expect(assignTableElement(table, left, right, ctx,
+    (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+  expect(ctx.warnings).toEqual([]);
+});
