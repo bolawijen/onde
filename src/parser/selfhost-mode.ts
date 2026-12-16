@@ -1,5 +1,5 @@
 export function isCompilerSource(input: string): boolean {
-  return input.endsWith("src/onde.ts") || input.endsWith("\\src\\onde.ts");
+  return input === "src/onde.ts" || input.endsWith("/src/onde.ts") || input.endsWith("\\src\\onde.ts");
 }
 
 export function usesNativeParser(argv: readonly string[]): boolean {
