@@ -92,9 +92,18 @@ export function assignTableAssignment(
     storeElem(10, access.offset, 11, 8, ctx);
     ctx.objectPropValues[access.slot] = undefined;
     ctx.objectPropObjectIds[access.slot] = assignedLayout;
-    ctx.objectPropValueTypes[access.slot] = assignedLayout >= 0 ? PROP_OBJECT
+    // Compound assignment updates the existing value; its result type is
+    // not necessarily the RHS type. In particular, string += identifier is
+    // still a string even though the RHS AST node is only an Identifier.
+    const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
+    ctx.objectPropValueTypes[access.slot] = operator !== "="
+      ? operator === "+=" && previousType === PROP_STRING ? PROP_STRING
+      : operator === "+=" && kind === SyntaxKind.StringLiteral ? PROP_STRING
+      : operator === "+=" && kind === SyntaxKind.NoSubstitutionTemplateLiteral ? PROP_STRING
+      : operator !== "+=" ? PROP_NUMBER : PROP_UNKNOWN
+      : assignedLayout >= 0 ? PROP_OBJECT
       : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
-      : kind === SyntaxKind.StringLiteral ? PROP_STRING
+      : kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ? PROP_STRING
       : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
     return true;
   }
