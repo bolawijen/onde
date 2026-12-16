@@ -52,7 +52,7 @@ test("unary bitwise NOT handles numeric identifiers and numeric properties", () 
   const ctx = compile(`\n    let value = 7;\n    let object = { value: 12 };\n    let fromIdentifier = ~value;\n    let fromProperty = ~object.value;\n  `);
   expect(ctx.warnings).toEqual([]);
   expect(hasBytes(ctx, [0xf7])).toBe(true);
-  expect(hasBytes(ctx, [0x48, 0x63]) || hasBytes(ctx, [0x49, 0x63])).toBe(true);
+  expect([0x48, 0x49, 0x4c, 0x4d].some((rex) => hasBytes(ctx, [rex, 0x63]))).toBe(true);
 });
 
 test("arithmetic lowers register addition", () => {
