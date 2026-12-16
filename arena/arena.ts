@@ -288,20 +288,12 @@ async function runArena(testCasePath: string) {
     ? await build("bun --compile", ["bun", "build", "--compile", caseAbs, "--outfile", bunCcPath], bunCcPath)
     : 0;
 
-  // C baseline: only when a sibling .c source exists next to the case.
-  const cSource = join(casesDir, caseName.replace(/\.ts$/, ".c"));
-  const ccPath = join(binDir, `${caseName}.cc`);
-  const ccSize = existsSync(cSource)
-    ? await build("cc -O2", ["cc", "-O2", "-o", ccPath, cSource], ccPath)
-    : 0;
-
   // 2. Assemble targets
   const targets: BenchTarget[] = [
     { name: "onde", cmd: [elfDisplay], size: elfSize },
   ];
   if (bunAotSize > 0) targets.push({ name: `bun --aot`, cmd: [toDisplayPath(bunAotPath)], size: bunAotSize });
   if (bunCcSize > 0) targets.push({ name: `bun --compile`, cmd: [toDisplayPath(bunCcPath)], size: bunCcSize });
-  if (ccSize > 0) targets.push({ name: `cc -O2 (C)`, cmd: [toDisplayPath(ccPath)], size: ccSize });
   targets.push({ name: `bun run`, cmd: ["bun", caseDisplay], size: statSync(process.execPath).size });
   if (nodeBin) {
     const nodeCmd = ["node"];
