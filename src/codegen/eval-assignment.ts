@@ -1,5 +1,5 @@
 import type { AstTable } from "../parser/ast";
-import { readIntern } from "../name";
+import { readIntern, readUtf8 } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -158,11 +158,14 @@ export function assignTableAssignment(
         ["-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"]
           .includes(operatorText(table, right)));
     const assignmentText = astText(table, index);
+    const assignmentSource = readUtf8(
+      table.source, table.starts[index], table.source.length - table.starts[index],
+    ).split(/[;\\n]/, 1)[0];
     const stringAdditionOperand = operator === "+=" && (isStringValue(table, right, ctx) ||
-      // Some compact-AST paths expose only the first logical operand as the
-      // assignment RHS child. Use the full assignment span as a conservative
-      // fallback when a logical RHS visibly contains a string literal.
-      (/(?:&&|\\|\\|)/.test(assignmentText) && /["'`]/.test(assignmentText)));
+      // Compact-AST spans may truncate a logical RHS to its first operand.
+      // Read the enclosing source statement to retain the string alternative.
+      ((assignmentText.includes("&&") || assignmentSource.includes("&&") ||
+        assignmentSource.includes("||")) && /["'`]/.test(assignmentSource)));
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
