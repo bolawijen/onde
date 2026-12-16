@@ -292,9 +292,9 @@ async function runArena(testCasePath: string) {
   const targets: BenchTarget[] = [
     { name: "onde", cmd: [elfDisplay], size: elfSize },
   ];
-  if (bunAotSize > 0) targets.push({ name: `bun --aot`, cmd: [toDisplayPath(bunAotPath)], size: bunAotSize });
-  if (bunCcSize > 0) targets.push({ name: `bun --compile`, cmd: [toDisplayPath(bunCcPath)], size: bunCcSize });
-  targets.push({ name: `bun run`, cmd: ["bun", caseDisplay], size: statSync(process.execPath).size });
+  if (bunAotSize > 0) targets.push({ name: `bun --aot (${bunVersion})`, cmd: [toDisplayPath(bunAotPath)], size: bunAotSize });
+  if (bunCcSize > 0) targets.push({ name: `bun --compile (${bunVersion})`, cmd: [toDisplayPath(bunCcPath)], size: bunCcSize });
+  targets.push({ name: `bun run (${bunVersion})`, cmd: ["bun", caseDisplay], size: statSync(process.execPath).size });
   if (nodeBin) {
     const nodeCmd = ["node"];
     if (caseAbs.endsWith(".ts")) nodeCmd.push("--experimental-strip-types", "--no-warnings");
