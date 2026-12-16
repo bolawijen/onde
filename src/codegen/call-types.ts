@@ -7,7 +7,8 @@ import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import type * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
-import { evalString } from "./tables";
+import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "./tables";
+import { objectValueLayout } from "./eval-object-layout";
 import { funcIndex } from "./functions";
 import { funcIndexById } from "./functions";
 
@@ -287,6 +288,29 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.TypeOfExpression) return "string";
   if (kind === SyntaxKind.VoidExpression) return "undefined";
+  if (kind === SyntaxKind.PropertyAccessExpression) {
+    // Preserve the declared primitive type of statically-known object fields.
+    // Arithmetic consumers can then widen boolean properties to number rather
+    // than treating the property as an unknown/non-numeric value.
+    if (operatorText(table, index) === "?.") return undefined;
+    const receiver = table.firstChildren[index];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (receiver !== -1 && property !== -1) {
+      const layout = objectValueLayout(table, receiver, ctx);
+      const propertyId = readIntern(astText(table, property), ctx);
+      if (layout >= 0 && propertyId >= 0) {
+        const slot = objectPropertySlotById(layout, propertyId, ctx);
+        if (slot >= 0) {
+          const propertyType = ctx.objectPropValueTypes[slot];
+          if (propertyType === PROP_BOOLEAN) return "boolean";
+          if (propertyType === PROP_NUMBER) return "number";
+          if (propertyType === PROP_STRING) return "string";
+          if (propertyType === PROP_OBJECT) return "object";
+        }
+      }
+    }
+    return undefined;
+  }
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[index];
     const whenTrue = table.nextSiblings[condition];
