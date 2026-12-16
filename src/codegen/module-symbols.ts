@@ -80,7 +80,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement &&
         kind !== SyntaxKind.ClassDeclaration) continue;
     if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0) {
-      if (!add("default")) return false;
+      if (!addUniqueExport("default", seen, specifier, ctx)) return false;
       continue;
     }
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
@@ -90,7 +90,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
     }
     const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
-        !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) return false;
+        !addUniqueExport(readUtf8(source.source, source.starts[name], nodeLength(source, name)), seen, specifier, ctx)) return false;
   }
   return true;
 }
