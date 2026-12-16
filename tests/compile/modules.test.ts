@@ -709,6 +709,30 @@ test("linker rejects a namespace element read of a non-exported member", () => {
   ]);
 });
 
+test("linker rejects a private namespace member through optional property access", () => {
+  const ctx = link(
+    'import * as math from "./math"; let result = math?.SECRET;',
+    [{ specifier: "./math", source: "export const VALUE = 42;" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./math" does not export namespace member "SECRET"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("linker rejects a private namespace member through optional element access", () => {
+  const ctx = link(
+    'import * as math from "./math"; let result = math?.["SECRET"];',
+    [{ specifier: "./math", source: "export const VALUE = 42;" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./math" does not export namespace member "SECRET"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker rejects a namespace call of a non-exported member", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math.SECRET();',

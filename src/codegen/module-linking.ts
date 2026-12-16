@@ -248,7 +248,12 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
 
 function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const receiver = source.firstChildren[node];
-  const property = receiver === -1 ? -1 : source.nextSiblings[receiver];
+  let property = receiver === -1 ? -1 : source.nextSiblings[receiver];
+  // Optional-chain nodes place QuestionDotToken between the receiver and
+  // the property/element argument in the TypeScript AST.
+  if (property !== -1 && source.kinds[property] === SyntaxKind.QuestionDotToken) {
+    property = source.nextSiblings[property];
+  }
   const namespaceReceiver = unwrapNamespaceReceiver(source, receiver);
   if (receiver === -1 || property === -1 || namespaceReceiver === -1 ||
       source.kinds[namespaceReceiver] !== SyntaxKind.Identifier) return true;
