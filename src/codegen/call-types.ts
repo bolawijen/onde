@@ -23,6 +23,7 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
   const kind = table.kinds[node];
   if (kind === SyntaxKind.TrueKeyword) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
+  if (kind === SyntaxKind.VoidExpression) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return astText(table, node).length > 2;
   if (kind === SyntaxKind.NumericLiteral)
