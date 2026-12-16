@@ -13,6 +13,10 @@ const R8 = 8;
 const R9 = 9;
 const R10 = 10;
 const R11 = 11;
+const R12 = 12;
+const R13 = 13;
+const R14 = 14;
+const R15 = 15;
 
 export function basename(args: number, ctx: CompilerContext) {
   if (readArgCount(args, ctx) !== 1)
@@ -161,7 +165,7 @@ export function dirname(args: number, ctx: CompilerContext): number {
   void emptyPath;
   void emptyJump;
   patchJump(emptyJump, ctx.instructs.length, ctx);
-  mmap(4096, 12, ctx);
+  mmap(4096, R12, ctx);
   movReg(R13, R14, ctx);
   const scan = ctx.instructs.length;
   loadByte(R15, R13, 0, ctx);
@@ -218,7 +222,7 @@ export function dirname(args: number, ctx: CompilerContext): number {
   patchJump(prepareRoot, copy, ctx);
 
   movReg(R8, R14, ctx);
-  movReg(R9, 12, ctx);
+  movReg(R9, R12, ctx);
   const copyLoop = ctx.instructs.length;
   cmp({ reg: R8 }, { reg: R13 }, ctx);
   const copyDone = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
@@ -231,7 +235,7 @@ export function dirname(args: number, ctx: CompilerContext): number {
   patchJump(copyDone, terminate, ctx);
   movImm(R15, 0, ctx);
   storeByte(R9, 0, R15, ctx);
-  movReg(RAX, 12, ctx);
+  movReg(RAX, R12, ctx);
   const successDone = jmp(ctx);
   const noSlashTarget = ctx.instructs.length;
   patchJump(noSlash, noSlashTarget, ctx);
@@ -245,7 +249,7 @@ export function extname(args: number, ctx: CompilerContext): number {
   const argument = pathArgument(args, ctx, "extname");
   if ("path" in argument) return emitStaticPathResult(extnameValue(argument.path), ctx);
   loadPathArgument(argument, ctx);
-  mmap(4096, 12, ctx);
+  mmap(4096, R12, ctx);
   movReg(R13, R14, ctx); // scan cursor and end pointer
   movReg(R8, R14, ctx);  // start of the basename
   movImm(R9, 0, ctx);    // last dot in the basename, or zero
@@ -294,9 +298,9 @@ export function extname(args: number, ctx: CompilerContext): number {
   patchJump(noExtension, empty, ctx);
   patchJump(dotfile, empty, ctx);
   movImm(R15, 0, ctx);
-  storeByte(12, 0, R15, ctx);
+  storeByte(R12, 0, R15, ctx);
   patchJump(successDone, ctx.instructs.length, ctx);
-  movReg(RAX, 12, ctx);
+  movReg(RAX, R12, ctx);
   return RAX;
 }
 
