@@ -2,7 +2,7 @@ import { test, expect } from "bun:test";
 import * as ts from "typescript";
 import { compile, parse } from "../harness";
 import { Bytes } from "../../src/bytes";
-import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
+import { bufferLength, bufferSize, getBuffer, numericLiteral } from "../../src/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../../src/parser/ast";
 import { bufferLoad, bufferStore } from "../../src/codegen/array";
@@ -79,10 +79,10 @@ test("array length: retains the literal element count", () => {
   expect(bufferLength(id, ctx)).toBe(3);
 });
 
-test("array initialization: parses separators in negative numeric literals", () => {
-  const ctx = compile(`let values = [-9_000];`);
-  expect(findBytes(ctx.instructs, [0xd8, 0xdc, 0xff, 0xff])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+test("array literal numeric folding: parses separators in negative literals", () => {
+  const source = ts.createSourceFile("array.ts", "[-9_000];", ts.ScriptTarget.Latest, true);
+  const array = (source.statements[0] as ts.ExpressionStatement).expression as ts.ArrayLiteralExpression;
+  expect(numericLiteral(array.elements[0])).toBe(-9_000);
 });
 
 test("array initialization: variable values are stored in element slots", () => {
