@@ -23,8 +23,7 @@ export function visitExpressionStatement(index: number, expression: ts.Expressio
       const setCall = setTableCall(dest, table, literal, ctx, expr);
       if (setCall !== undefined) return setCall;
       return sourceUserCall(dest, table, literal, ctx, expr) ||
-        sourceCall(dest, table, literal, ctx, true,
-          (target, source, context, argument) => expr(target, source, context, argument));
+        sourceCall(dest, table, literal, ctx, true, expr);
     }
     if (table.kinds[literal] === SyntaxKind.ObjectLiteralExpression)
       return registerObjectLiteral(table, literal, ctx) !== undefined;
