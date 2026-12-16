@@ -353,7 +353,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         const argument = callee === -1 ? -1 : list.nextSiblings[callee];
         if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
             list.kinds[argument] === SyntaxKind.NumericLiteral && list.nextSiblings[argument] === -1 &&
-            allocTypedArrayByName(astText(list, list.firstChildren[list.firstChildren[index]]), astText(list, callee), Number(astText(list, argument)), ctx))
+            allocTypedArrayByName(astText(list, binding), astText(list, callee), Number(astText(list, argument)), ctx))
           return;
       }
     }
