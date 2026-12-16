@@ -56,9 +56,16 @@ export function funcIndex(name: string, ctx: CompilerContext): number {
 export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerContext): number {
   const id = readIntern(name, ctx);
   if (id < 0) return -1;
-  for (let i = 0; i < ctx.funcNames.length; i++)
-    if (ctx.funcNames[i] === id && ctx.funcSources[i] === source) return i;
-  return -1;
+  let unique = -1;
+  for (let i = 0; i < ctx.funcNames.length; i++) {
+    if (ctx.funcNames[i] !== id) continue;
+    if (ctx.funcSources[i] === source) return i;
+    // Named imports share the dependency body but are called from the importer.
+    // Until ownership is stored separately, accept only an unambiguous fallback.
+    if (unique !== -1) return -1;
+    unique = i;
+  }
+  return unique;
 }
 
 // Record a call site: the rel32 operand to patch, and the callee it targets.
