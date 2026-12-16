@@ -17,9 +17,8 @@ export function linkedDependency(source: AstTable, specifier: string, entry: Ast
 }
 
 export function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
-  return linkedDependency(source, specifier, entry, entryId, dependencies, imports)
-    ? exportedNames((linkedDependency(source, specifier, entry, entryId, dependencies, imports) as LinkedSource).ast)
-    : undefined;
+  const dependency = linkedDependency(source, specifier, entry, entryId, dependencies, imports);
+  return dependency === undefined ? undefined : exportedNames(dependency.ast);
 }
 
 function importBinding(source: AstTable, child: number): { imported: string; local: string } {
@@ -89,31 +88,24 @@ function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: s
 function checkImportAtNode(source: AstTable, node: number, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   const info = importInfo(source, node);
   if (ctx.ignoredImports.includes(info.spec)) return true;
+  const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
   if (info.namespace) {
-    if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) &&
-        !ctx.modules.some((module) => module.specifier === info.spec)) {
+    if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
       ctx.warnings.push(`source selfhost cannot resolve linked namespace module "${info.spec}"`);
       return false;
     }
-    const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
     if (exports) ctx.namespaceImports.set(info.namespace, { spec: info.spec, exports });
   }
   if (info.bindings.length === 0) return true;
-  if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports)) {
+  if (!exports) {
     if (ctx.modules.some((module) => module.specifier === info.spec)) return true;
     ctx.warnings.push(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
     return false;
   }
   const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
   if (!checkImportLocalConflicts(source, info, importer, ctx)) return false;
-  return checkImportBindings(
-    info,
-    exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) as Set<string>,
-    importer,
-    ctx,
-  );
+  return checkImportBindings(info, exports, importer, ctx);
 }
-
 function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const receiver = source.firstChildren[node];
   const property = receiver === -1 ? -1 : source.nextSiblings[receiver];
