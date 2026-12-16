@@ -46,5 +46,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: arena-debug-artifacts
-          path: arena/bin/
+          path: |
+            arena/bin/arena-report.md
+            arena/bin/*.diagnostics.txt
           if-no-files-found: warn
