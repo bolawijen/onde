@@ -152,6 +152,12 @@ function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
 export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: number, ctx: CompilerContext, expr: expr): boolean {
   // Validate before resolving the base: loading a local array base may emit code.
   if (!canLowerBufferIndex(indexExpr, ctx)) return false;
+  const fixedIndex = numericLiteral(indexExpr);
+  if (fixedIndex !== undefined) {
+    const byteOffset = fixedIndex * bufferSize(buf, ctx);
+    if (!Number.isSafeInteger(fixedIndex) || !Number.isSafeInteger(byteOffset) ||
+      byteOffset < -0x80000000 || byteOffset > 0x7fffffff) return false;
+  }
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
   buf = bufferSize(buf, ctx);
