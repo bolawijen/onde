@@ -114,10 +114,9 @@ export function tableElementAccess(
 
   const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);
-  const displacement = table.kinds[arg] === SyntaxKind.NumericLiteral
-    ? elementDisplacement(numericIndexLiteral(astText(table, arg)) ?? Number.NaN, size)
-    : undefined;
-  if (table.kinds[arg] === SyntaxKind.NumericLiteral && displacement === undefined) return false;
+  const constantIndex = tableIndexConstant(table, arg, ctx);
+  const displacement = constantIndex === undefined ? undefined : elementDisplacement(constantIndex, size);
+  if (constantIndex !== undefined && displacement === undefined) return false;
   const reg = nameValueRegister(buf, 8, ctx);
   if (reg === undefined) return false;
 
@@ -288,9 +287,9 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
     if (buffer !== -1 && canLowerElementIndex(expression.argumentExpression, ctx)) {
       const size = bufferSize(buffer, ctx);
       const signed = bufferSigned(buffer, ctx);
-      const literalIndex = expression.argumentExpression;
-      if (literalIndex && literalIndex.kind === SyntaxKind.NumericLiteral) {
-        const displacement = elementDisplacement(numericIndexLiteral((literalIndex as ts.NumericLiteral).text) ?? Number.NaN, size);
+      const constantIndex = elementIndexConstant(expression.argumentExpression!, ctx);
+      if (constantIndex !== undefined) {
+        const displacement = elementDisplacement(constantIndex, size);
         if (displacement === undefined) return false;
         const base = nameValueRegister(buffer, 8, ctx);
         if (base === undefined) return false;
