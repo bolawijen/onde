@@ -184,7 +184,6 @@ export function assignTableAssignment(
       (rightText.includes("&&") ? "&&" : rightText.includes("||") ? "||" : "");
     const logicalLeft = table.firstChildren[right];
     const unresolvedLogicalOperand = operator === "+=" &&
-      table.kinds[right] === SyntaxKind.BinaryExpression &&
       (logicalOperator === "&&" || logicalOperator === "||") &&
       (logicalLeft < 0 || knownTruthiness(table, logicalLeft, ctx) === undefined);
 
