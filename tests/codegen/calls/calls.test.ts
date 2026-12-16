@@ -143,6 +143,37 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
 });
 
 
+test("function calls preserve floating-point argument bits across a nested call", () => {
+  const file = createSourceFile(
+    "nested-float-function-argument.ts",
+    "target(1.5, inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(2);
+
+  expect(evalUserCall(call, 0, ctx, (dest, expression, context) => {
+    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
+    movImm(dest, 42, context);
+    return true;
+  })).toBe(0);
+
+  const expected = createContext();
+  movFloatImm(argRegister(0), 1.5, expected);
+  expected.instructs.push(0x57); // preserve the raw floating-point bits in rdi
+  movImm(argRegister(1), 42, expected);
+  expected.instructs.push(0x5f); // restore rdi before the outer call
+
+  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
+  expect(actualBytes.slice(0, expectedBytes.length)).toEqual(expectedBytes);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("TypeScript function calls preserve multiple earlier arguments across nested calls", () => {
   const file = createSourceFile(
     "nested-multiple-function-arguments.ts",
