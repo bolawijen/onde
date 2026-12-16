@@ -58,12 +58,9 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     if (left < 0 || right < 0) return false;
-    const operator = operatorText(table, index);
-    const andAt = source.indexOf("&&");
-    const orAt = source.indexOf("||");
-    const logical = operator === "&&" || operator === "||" ? operator
-      : andAt >= 0 ? "&&" : orAt >= 0 ? "||" : "";
-    if (logical !== "") {
+    const flags = table.flags[index];
+    if (flags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) {
+      const operator = flags & AST_FLAG_LOGICAL_AND ? "&&" : "||";
       const known = knownTruthiness(table, left, ctx);
       if (known !== undefined)
         return isStringValue(table, logical === "&&" ? (known ? right : left) : (known ? left : right), ctx);
