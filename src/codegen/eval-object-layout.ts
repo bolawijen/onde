@@ -5,6 +5,7 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { funcIndex } from "./functions";
 import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 import { objectPropertySlot, PROP_OBJECT } from "./tables";
 
 /**
@@ -25,6 +26,8 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     if (root === -1) return -1;
   }
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
+    // Optional chains have a nullable result; never infer a definite object layout.
+    if (operatorText(table, root) === "?.") return -1;
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return -1;
@@ -65,6 +68,7 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
 }
 
 function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
+  if (operatorText(table, callee) === "?.") return -1;
   const receiverNode = table.firstChildren[callee];
   const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];
   const receiver = unwrapExpression(table, receiverNode);
