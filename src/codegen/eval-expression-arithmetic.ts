@@ -6,7 +6,7 @@ import { addImm, addReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, m
 import type { BinOp } from "./ops";
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_POW, CMP_NE } from "./ops";
 
-const R_RAX = 0;
+const ARITH_RAX = 0;
 const R_R10 = 10;
 const R_R11 = 11;
 
@@ -28,9 +28,9 @@ function resolveRightOperand(
   const simple = resolveOperand(expression, ctx);
   if (simple) return simple;
 
-  const scratch = dest === R_RAX ? R_R11 : R_RAX;
+  const scratch = dest === ARITH_RAX ? R_R11 : ARITH_RAX;
   if (expression.kind === SyntaxKind.BinaryExpression || expression.kind === SyntaxKind.ParenthesizedExpression) {
-    const guarded = containsDivMod(expression) && (dest === R_RAX || dest === R_R10 || dest === R_R11);
+    const guarded = containsDivMod(expression) && (dest === ARITH_RAX || dest === R_R10 || dest === R_R11);
     if (guarded) pushReg(dest, ctx);
     const ok = evaluate(scratch, expression, ctx);
     if (guarded) popReg(dest, ctx);
@@ -66,7 +66,7 @@ export function applyExpressionBinaryOperation(
   if (!rhs) return false;
 
   if (op === BIN_POW) {
-    if (dest === R_RAX) return false;
+    if (dest === ARITH_RAX) return false;
     const exponent = dest === R_R10 ? R_R11 : R_R10;
     if ("imm" in rhs) {
       if (!Number.isSafeInteger(rhs.imm) || rhs.imm < 0) return false;
@@ -74,18 +74,18 @@ export function applyExpressionBinaryOperation(
     } else if (rhs.reg !== exponent) {
       movReg(exponent, rhs.reg, ctx);
     }
-    pushReg(R_RAX, ctx);
-    movImm(R_RAX, 1, ctx);
+    pushReg(ARITH_RAX, ctx);
+    movImm(ARITH_RAX, 1, ctx);
     const loop = ctx.instructs.length;
     cmp({ reg: exponent }, { imm: 0 }, ctx);
     const done = jccFalse(CMP_NE, ctx);
-    imulReg(R_RAX, dest, ctx);
+    imulReg(ARITH_RAX, dest, ctx);
     subImm(exponent, 1, ctx);
     const repeat = jmp(ctx);
     patchJump(repeat, loop, ctx);
     patchJump(done, ctx.instructs.length, ctx);
-    movReg(dest, R_RAX, ctx);
-    popReg(R_RAX, ctx);
+    movReg(dest, ARITH_RAX, ctx);
+    popReg(ARITH_RAX, ctx);
     return true;
   }
 
