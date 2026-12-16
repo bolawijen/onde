@@ -15,6 +15,7 @@ export type OndeModule = {
 };
 
 export type CompilerContext = {
+  [key: string]: unknown,
   instructLength: number,
   instructs: Bytes,
 
