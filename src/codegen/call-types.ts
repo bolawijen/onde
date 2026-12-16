@@ -42,6 +42,18 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     return BigInt(astText(table, node).replaceAll("_", "").slice(0, -1)) !== 0n;
   if (kind === SyntaxKind.NumericLiteral)
     return Number(astText(table, node).replaceAll("_", "")) !== 0;
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const condition = table.firstChildren[node];
+    const whenTrue = table.nextSiblings[condition];
+    const whenFalse = table.nextSiblings[whenTrue];
+    const conditionTruthiness = literalTruthiness(table, condition);
+    if (conditionTruthiness === true) return literalTruthiness(table, whenTrue);
+    if (conditionTruthiness === false) return literalTruthiness(table, whenFalse);
+    const trueTruthiness = literalTruthiness(table, whenTrue);
+    const falseTruthiness = literalTruthiness(table, whenFalse);
+    return trueTruthiness !== undefined && trueTruthiness === falseTruthiness
+      ? trueTruthiness : undefined;
+  }
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, node);
     const left = table.firstChildren[node];
