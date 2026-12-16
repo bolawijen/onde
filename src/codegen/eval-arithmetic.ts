@@ -148,15 +148,17 @@ export function applyBinaryOperation(
       neg(dest, ctx);
       return true;
     }
-    if (op === BIN_DIV && value.imm > 1 && value.imm <= 0x40000000 &&
-        Number.isInteger(Math.log2(value.imm))) {
-      const shift = Math.log2(value.imm);
+    if (op === BIN_DIV && Math.abs(value.imm) > 1 && Math.abs(value.imm) <= 0x40000000 &&
+        Number.isInteger(Math.log2(Math.abs(value.imm)))) {
+      const divisorMagnitude = Math.abs(value.imm);
+      const shift = Math.log2(divisorMagnitude);
       const scratch = dest === R10 ? R11 : R10;
       movReg(scratch, dest, ctx);
       shiftRightArithmeticImm(scratch, 63, ctx);
-      bitwiseImm("and", scratch, value.imm - 1, ctx);
+      bitwiseImm("and", scratch, divisorMagnitude - 1, ctx);
       addReg(dest, scratch, ctx);
       shiftRightArithmeticImm(dest, shift, ctx);
+      if (value.imm < 0) neg(dest, ctx);
       return true;
     }
     if ((op === BIN_MUL || op === BIN_DIV) && value.imm === 1) return true;
