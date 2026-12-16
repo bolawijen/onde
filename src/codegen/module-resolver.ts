@@ -27,8 +27,12 @@ export function resolveModulePath(
         : [
             base + ".ts",
             base + ".tsx",
+            base + ".mts",
+            base + ".cts",
             path.join(base, "index.ts"),
             path.join(base, "index.tsx"),
+            path.join(base, "index.mts"),
+            path.join(base, "index.cts"),
             base,
           ];
 
