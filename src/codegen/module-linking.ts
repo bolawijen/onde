@@ -292,10 +292,43 @@ function checkNamespaceMembers(source: AstTable, ctx: CompilerContext): boolean 
   return true;
 }
 
+
+function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
+  for (let node = 0; node < source.kinds.length; node++) {
+    if (source.kinds[node] !== SyntaxKind.Identifier) continue;
+    const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
+    const namespace = ctx.namespaceImports.get(name);
+    if (!namespace) continue;
+
+    let current = node;
+    let parent = source.owners[current];
+    while (parent !== -1) {
+      const kind = source.kinds[parent];
+      if (kind === SyntaxKind.ImportDeclaration) break;
+      if (kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.AsExpression ||
+          kind === SyntaxKind.TypeAssertionExpression || kind === SyntaxKind.NonNullExpression ||
+          kind === SyntaxKind.SatisfiesExpression) {
+        current = parent;
+        parent = source.owners[current];
+        continue;
+      }
+      if ((kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.ElementAccessExpression) &&
+          source.firstChildren[parent] === current) break;
+      ctx.warnings.push(`linked module "${namespace.spec}" uses namespace import "${name}" as a value; namespace objects are unsupported`);
+      return false;
+    }
+    if (parent === -1) {
+      ctx.warnings.push(`linked module "${namespace.spec}" uses namespace import "${name}" as a value; namespace objects are unsupported`);
+      return false;
+    }
+  }
+  return true;
+}
+
 export function checkImports(source: AstTable, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   ctx.namespaceImports.clear();
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     if (source.kinds[node] === SyntaxKind.ImportDeclaration && !checkImportAtNode(source, node, entry, dependencies, ctx)) return false;
   }
-  return checkNamespaceMembers(source, ctx);
+  return checkNamespaceMembers(source, ctx) && checkNamespaceValues(source, ctx);
 }
