@@ -291,3 +291,18 @@ export function endsWith(
   movImm(dest, value.endsWith(suffix) ? 1 : 0, ctx);
   return true;
 }
+
+
+// Fold startsWith when both strings are available during compilation.
+export function stringStartsWith(
+  dest: number,
+  valueExpr: ts.Expression,
+  prefixExpr: ts.Expression,
+  ctx: CompilerContext,
+): boolean {
+  const value = evalString(valueExpr, ctx);
+  const prefix = evalString(prefixExpr, ctx);
+  if (value === null || prefix === null) return false;
+  movImm(dest, value.startsWith(prefix) ? 1 : 0, ctx);
+  return true;
+}
