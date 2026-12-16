@@ -76,6 +76,10 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case "&": return safeIndexBitwise(leftValue, rightValue, "&");
       case "|": return safeIndexBitwise(leftValue, rightValue, "|");
       case "^": return safeIndexBitwise(leftValue, rightValue, "^");
+      // JavaScript shifts coerce both operands to signed/unsigned 32-bit values.
+      case "<<": return leftValue << rightValue;
+      case ">>": return leftValue >> rightValue;
+      case ">>>": return leftValue >>> rightValue;
       default: return undefined;
     }
   }
@@ -210,6 +214,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, "&");
         case SyntaxKind.BarToken: return safeIndexBitwise(left, right, "|");
         case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, "^");
+        case SyntaxKind.LessThanLessThanToken: return left << right;
+        case SyntaxKind.GreaterThanGreaterThanToken: return left >> right;
+        case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return left >>> right;
         default: return undefined;
       }
     }
