@@ -1037,6 +1037,18 @@ test("linker preserves return layout and parameter metadata for aliased imports"
 });
 
 
+test("native parser links default imports through export default identifier", () => {
+  const ctx = link('import remote from "./remote"; let result = remote();', [
+    {
+      specifier: "./remote",
+      source: "function remote() { return 2; } export default remote;",
+    },
+  ]);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("TypeScript frontend links default imports to default exports", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
