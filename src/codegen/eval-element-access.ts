@@ -84,7 +84,16 @@ export function tableElementAccess(
     ? nameValueRegister(readIntern(astText(table, arg), ctx), idx, ctx)
     : undefined;
   if (idxReg !== undefined) movReg(idx, idxReg, ctx);
-  else if (!evaluate(idx, table, ctx, arg)) return false;
+  else {
+    // Keep the resolved buffer base live while lowering an expression index;
+    // nested index arithmetic may reuse the base register as scratch storage.
+    pushReg(reg, ctx);
+    if (!evaluate(idx, table, ctx, arg)) {
+      popReg(reg, ctx);
+      return false;
+    }
+    popReg(reg, ctx);
+  }
   loadElemIndexed(dest, reg, idx, size, signed, ctx);
   return true;
 }

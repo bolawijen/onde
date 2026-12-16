@@ -379,6 +379,21 @@ test("source-table ElementAccessExpression lowers computed indexes through the s
 });
 
 
+test("source-table ElementAccessExpression: preserves the buffer base while lowering a computed index", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 1; }`);
+  const table = parse(`values[(index + 1) * 2];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(true);
+  const emitted = ctx.instructs.slice(before);
+  expect(findBytes(emitted, [0x41, 0x50])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x41, 0x58])).toBeGreaterThanOrEqual(0);
+  expect(hasScaledArrayLoad(emitted)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table ElementAccessExpression: rejects unsupported indexes before loading the base", () => {
   const ctx = compile(`function read() { let values = [3, 4, 5]; let index = 1; }`);
   const table = parse(`values[index ** 2];`);
