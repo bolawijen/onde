@@ -21,11 +21,15 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
     node = table.firstChildren[node];
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.TrueKeyword) return true;
-  if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
-  if (kind === SyntaxKind.VoidExpression) return false;
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.FunctionExpression ||
+      kind === SyntaxKind.ArrowFunction || kind === SyntaxKind.RegularExpressionLiteral) return true;
+  if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
+      kind === SyntaxKind.VoidExpression) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return astText(table, node).length > 2;
+  if (kind === SyntaxKind.BigIntLiteral)
+    return BigInt(astText(table, node).replaceAll("_", "").slice(0, -1)) !== 0n;
   if (kind === SyntaxKind.NumericLiteral)
     return Number(astText(table, node).replaceAll("_", "")) !== 0;
   if (kind === SyntaxKind.PrefixUnaryExpression) {
