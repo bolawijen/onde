@@ -633,6 +633,39 @@ test("source-table ElementAccessExpression: rejects unsupported indexes before l
   expect(ctx.instructs.length).toBe(before);
 });
 
+test("ElementAccessExpression: folds 64-bit OR before modulo", () => {
+  const ctx = compile(`let values = [0, 1, 2, 3, 4];`);
+  const source = ts.createSourceFile("index.ts", "values[(4294967296 | 3) % 5];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x20], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("ElementAccessExpression: folds 64-bit AND before modulo", () => {
+  const ctx = compile(`let values = [0, 1, 2, 3, 4];`);
+  const source = ts.createSourceFile("index.ts", "values[(4294967297 & 4294967296) % 5];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x08], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("ElementAccessExpression: folds 64-bit XOR before modulo", () => {
+  const ctx = compile(`let values = [0, 1, 2, 3, 4];`);
+  const source = ts.createSourceFile("index.ts", "values[(4294967296 ^ 3) % 5];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x20], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression: folds bitwise constants with native 64-bit semantics", () => {
   const ctx = compile(`let values = [3, 4, 5, 6];`);
   const source = ts.createSourceFile(
