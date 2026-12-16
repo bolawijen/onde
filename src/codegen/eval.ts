@@ -284,10 +284,10 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 }
 
 // Emit register allocation / initialization for a variable declaration list.
-function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
-    let nameNode = list.firstChildren[list.firstChildren[index]];
-    nameNode = list.nextSiblings[nameNode];
-    const nameId = writeIntern(astText(list, list.firstChildren[list.firstChildren[index]]), ctx);
+function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration: number, flags: number): void {
+    const binding = list.firstChildren[declaration];
+    let nameNode = list.nextSiblings[binding];
+    const nameId = writeIntern(astText(list, binding), ctx);
     let reg: number | undefined;
     if (nameNode === -1) {
       reg = variableDestination(nameId, ctx);
@@ -297,7 +297,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
       }
       return;
     }
-    if ((list.flags[index] & AST_FLAG_CONST) !== 0 && (list.flags[index] & AST_FLAG_EXPORTED) === 0 &&
+    if ((flags & AST_FLAG_CONST) !== 0 && (flags & AST_FLAG_EXPORTED) === 0 &&
         list.kinds[nameNode] === SyntaxKind.NumericLiteral) {
       const value = Number(astText(list, nameNode));
       const constantIndex = ctx.constantIds.indexOf(nameId);
@@ -325,7 +325,7 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
-      reg = allocArray(astText(list, list.firstChildren[list.firstChildren[index]]), arrayElementTotal(list, nameNode), ctx);
+      reg = allocArray(astText(list, binding), arrayElementTotal(list, nameNode), ctx);
       if (reg === undefined) return;
       let i = 0;
       for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el], i++) {
@@ -373,6 +373,20 @@ function declareTableVariables(list: AstTable, ctx: CompilerContext, index: numb
     }
     return;
 
+}
+
+function declareTableVariables(list: AstTable, ctx: CompilerContext, index: number): void {
+  const flags = list.flags[index];
+  for (let child = list.firstChildren[index]; child !== -1; child = list.nextSiblings[child]) {
+    if (list.kinds[child] === SyntaxKind.VariableDeclaration) {
+      declareTableVariable(list, ctx, child, flags);
+    } else if (list.kinds[child] === SyntaxKind.VariableDeclarationList) {
+      for (let declaration = list.firstChildren[child]; declaration !== -1; declaration = list.nextSiblings[declaration]) {
+        if (list.kinds[declaration] === SyntaxKind.VariableDeclaration)
+          declareTableVariable(list, ctx, declaration, flags);
+      }
+    }
+  }
 }
 
 export function declareVariables(list: ts.VariableDeclarationList | AstTable, ctx: CompilerContext, index = -1): void {
