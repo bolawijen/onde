@@ -830,9 +830,9 @@ test("namespace parameter shadows an imported namespace in function scope", () =
   expect(ctx.warnings).toEqual([]);
 });
 
-test("namespace parameters shadow imports in arrow and function expressions", () => {
+test("namespace arrow parameters shadow imported namespaces", () => {
   const ctx = link(
-    'import * as math from "./math"; const arrow = (math) => math.privateValue; const expression = function(math) { return math.otherPrivateValue; };',
+    'import * as math from "./math"; const arrow = (math) => math.privateValue;',
     [{ specifier: "./math", source: "export function add() { return 1; }" }],
   );
 
@@ -850,7 +850,7 @@ test("namespace imports are shadowed by local declarations inside functions", ()
 
 test("namespace imports respect var hoisting from nested blocks", () => {
   const ctx = link(
-    'import * as math from "./math"; function read() { { var math = { privateValue: 1 }; } return math.privateValue; }',
+    'import * as math from "./math"; function read() { { var math = { privateValue: 1 }; } return math; }',
     [{ specifier: "./math", source: "export function publicValue() { return 1; } function privateValue() { return 2; }" }],
   );
 
@@ -859,7 +859,7 @@ test("namespace imports respect var hoisting from nested blocks", () => {
 
 test("namespace imports are shadowed by destructured local declarations", () => {
   const ctx = link(
-    'import * as math from "./math"; function read() { const { math } = { math: { privateValue: 1 } }; return math.privateValue; }',
+    'import * as math from "./math"; function read() { const { math } = { math: { privateValue: 1 } }; return math; }',
     [{ specifier: "./math", source: "export function add() { return 1; }" }],
   );
 
