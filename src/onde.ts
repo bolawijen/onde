@@ -129,7 +129,7 @@ function writeOndeElfImage(ctx, out): void {
   if (dataOffset + ctx.internPool.length > 0xffffffff ||
       ELF_BASE_ADDRESS + dataOffset + ctx.internPool.length > 0x1_0000_0000)
     throw new RangeError("compiled image exceeds the ELF/imm32 address range");
-  validatePatches(context, ELF_BASE_ADDRESS + dataOffset);
+  validatePatches(ctx, ELF_BASE_ADDRESS + dataOffset);
 
   for (let patchIndex = 0; patchIndex < ctx.patchOffsets.length; patchIndex++) {
     const address = ELF_BASE_ADDRESS + dataOffset + ctx.patchIndexes[patchIndex];
