@@ -59,13 +59,25 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     if (left < 0 || right < 0) return false;
     const operator = operatorText(table, index);
-    if (operator === "&&" || operator === "||") {
+    const andAt = source.indexOf("&&");
+    const orAt = source.indexOf("||");
+    const logical = operator === "&&" || operator === "||" ? operator
+      : andAt >= 0 ? "&&" : orAt >= 0 ? "||" : "";
+    if (logical !== "") {
       const known = knownTruthiness(table, left, ctx);
       if (known !== undefined)
-        return isStringValue(table, operator === "&&" ? (known ? right : left) : (known ? left : right), ctx);
-      // A logical expression returns one of its operands. If either operand is
-      // string-valued, the result can be a string even when the other operand
-      // is not statically known to be truthy/falsy.
+        return isStringValue(table, logical === "&&" ? (known ? right : left) : (known ? left : right), ctx);
+      // If compact operator metadata is unavailable, still resolve a literal
+      // left operand against the source-backed right operand.
+      const split = logical === "&&" ? andAt : orAt;
+      const leftText = source.slice(0, split).trim();
+      const rightText = source.slice(split + 2).trim();
+      if (leftText === "true" || leftText === "false") {
+        const selectsRight = logical === "&&" ? leftText === "true" : leftText === "false";
+        const selectedText = selectsRight ? rightText : leftText;
+        return selectedText.startsWith('"') || selectedText.startsWith("'") ||
+          selectedText.startsWith("`") || isStringValue(table, selectsRight ? right : left, ctx);
+      }
       return isStringValue(table, left, ctx) || isStringValue(table, right, ctx);
     }
   }
