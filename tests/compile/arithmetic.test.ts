@@ -35,6 +35,23 @@ test("arithmetic prefers one immediate multiply for signed-digit constants in im
   }
 });
 
+test("arithmetic uses compact signed 8-bit IMUL immediates", () => {
+  for (const multiplier of [-128, -127, -17, 7, 63, 127]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+    expect(ctx.warnings).toEqual([]);
+    expect(hasBytes(ctx, [0x49, 0x6b]) || hasBytes(ctx, [0x48, 0x6b])).toBe(true);
+    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+  }
+});
+
+test("arithmetic keeps full-width IMUL immediates outside signed 8-bit range", () => {
+  for (const multiplier of [-129, 128, 129, -2147483648, 2147483647]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+    expect(ctx.warnings).toEqual([]);
+    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(true);
+  }
+});
+
 test("arithmetic retains signed-digit lowering when the multiplier exceeds imm32", () => {
   for (const multiplier of [2147483649, -2147483649, 4294967295, -4294967295]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
