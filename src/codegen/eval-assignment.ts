@@ -160,13 +160,12 @@ export function assignTableAssignment(
     const assignmentText = astText(table, index);
     const assignmentSource = readUtf8(
       table.source, table.starts[index], table.source.length - table.starts[index],
-    ).split(/[;\\n]/, 1)[0];
+    ).split(/[;\r\n]/, 1)[0];
     const stringAdditionOperand = operator === "+=" && (isStringValue(table, right, ctx) ||
       // Compact-AST spans may truncate a logical RHS to its first operand.
       // Read the enclosing source statement to retain the string alternative.
       ((assignmentText.includes("&&") || assignmentSource.includes("&&") ||
         assignmentSource.includes("||")) && /["'`]/.test(assignmentSource)));
-    if (astText(table, index).includes("label")) console.log("logical-debug", { operator, index, right, rhs: astText(table, right), assignment: astText(table, index), assignmentSource, stringAdditionOperand, previousType });
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
