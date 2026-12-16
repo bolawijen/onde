@@ -35,10 +35,12 @@ export function applyTableCompound(
 
 function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[index];
-  if (kind === SyntaxKind.NumericLiteral) return true;
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword) return true;
   if (kind === SyntaxKind.Identifier) {
     const nameId = readIntern(astText(table, index), ctx);
-    return nameId >= 0 && (ctx.integerVars[nameId] === 1 || ctx.floatVars[nameId] === 1);
+    return nameId >= 0 && (ctx.integerVars[nameId] === 1 || ctx.floatVars[nameId] === 1 ||
+      ctx.booleanVars[nameId] === 1);
   }
   if (kind === SyntaxKind.ParenthesizedExpression) {
     const expression = table.firstChildren[index];
