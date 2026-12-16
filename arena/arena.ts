@@ -248,6 +248,8 @@ async function runArena(testCasePath: string) {
   const nodeVersion = nodeBin ? await getVersion("node") : "";
   const tsgoBin = process.env.TSGO_BIN || (await Bun.which("tsgo"));
   const tsgoVersion = tsgoBin && existsSync(tsgoBin) ? await getVersion(tsgoBin, ["version"]) : "";
+  const tsnBin = process.env.TSN_BIN || (await Bun.which("tsn"));
+  const tsnVersion = tsnBin && existsSync(tsnBin) ? await getVersion(tsnBin) : "";
   const denoBin = await Bun.which("deno");
   const denoVersion = denoBin ? (await getVersion("deno", ["--version"])).split("\n")[0] : "";
   const perfOk = await hasPerf();
@@ -260,6 +262,7 @@ async function runArena(testCasePath: string) {
   if (nodeVersion) console.log(`  • node:  ${nodeVersion}`);
   if (denoVersion) console.log(`  • deno:  ${denoVersion}`);
   if (tsgoVersion) console.log(`  • tsgo:  ${tsgoVersion}`);
+  if (tsnVersion) console.log(`  • tsn:   ${tsnVersion}`);
   console.log(`  • perf:  ${perfOk ? "retired instructions enabled" : "unavailable (skipping)"}`);
   console.log(`------------------------------------------------------`);
 
@@ -288,6 +291,11 @@ async function runArena(testCasePath: string) {
     ? await build("bun --compile", ["bun", "build", "--compile", caseAbs, "--outfile", bunCcPath], bunCcPath)
     : 0;
 
+  const tsnPath = join(binDir, `${caseName}.tsn.elf`);
+  const tsnSize = tsnBin
+    ? await build("tsn", [tsnBin, "build", caseAbs, "-o", tsnPath], tsnPath)
+    : 0;
+
   // 2. Assemble targets
   const targets: BenchTarget[] = [
     { name: "onde", cmd: [elfDisplay], size: elfSize },
@@ -306,6 +314,7 @@ async function runArena(testCasePath: string) {
     cmd: [denoBin, "run", "--allow-all", caseDisplay],
     size: statSync(denoBin).size,
   });
+  if (tsnSize > 0) targets.push({ name: `tsn (${tsnVersion || "unknown version"})`, cmd: [toDisplayPath(tsnPath)], size: tsnSize });
   if (tsgoBin && existsSync(tsgoBin)) targets.push({ name: `tsgo`, cmd: [tsgoBin, caseDisplay], size: statSync(tsgoBin).size });
 
   // 3. Cold-start + resource profile
