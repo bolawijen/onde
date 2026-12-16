@@ -20,6 +20,8 @@ type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, inde
 export function tablePropertyAccess(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
+  // Do this before namespace/Bytes fast paths too: they must not erase ?.
+  if (operatorText(table, index) === "?.") return false;
   const obj = table.firstChildren[index];
   const prop = table.nextSiblings[obj];
   if (table.kinds[obj] === SyntaxKind.Identifier) {
@@ -62,6 +64,8 @@ export function tablePropertyAccess(
 export function expressionPropertyAccess(
   dest: number, pa: ts.PropertyAccessExpression, ctx: CompilerContext,
 ): boolean {
+  // Legacy TypeScript-AST path must reject optional access before fast paths.
+  if (pa.questionDotToken) return false;
   if (pa.expression.kind === SyntaxKind.Identifier) {
     const namespaceId = readIntern(identifierText(pa.expression as ts.Identifier), ctx);
     const memberId = readIntern(identifierText(pa.name), ctx);
