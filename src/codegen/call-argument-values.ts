@@ -113,11 +113,14 @@ function writeCallPrefixUnaryArg(list: number, index: number, arg: any, ctx: Com
 
 function writeCallTypeOfArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
   const type = typeofExpression(arg.expression, ctx);
+  console.log("typeof-result-debug", { innerKind: arg.expression.kind, expected: ts.SyntaxKind.TypeOfExpression, type });
   if (type !== undefined) writeArg(list, index, ARG_STRING, writeIntern(type, ctx), ctx);
 }
 
 export function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
   const kind = arg.kind;
+  if (typeof arg.getText === "function" && arg.getText().includes("typeof"))
+    console.log("typeof-arg-debug", { kind, expected: ts.SyntaxKind.TypeOfExpression, text: arg.getText() });
   if (kind === SyntaxKind.StringLiteral) {
     writeArg(list, index, ARG_STRING, writeIntern((arg).text, ctx), ctx);
     return;
