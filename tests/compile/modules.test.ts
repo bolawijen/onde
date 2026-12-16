@@ -82,6 +82,21 @@ test("compiler rejects a seventh positional function argument", () => {
   expect(ctx.funcNames).toHaveLength(0);
 });
 
+test("linker rejects duplicate local names across import declarations", () => {
+  const ctx = link(
+    'import { first as value } from "./first"; import { second as value } from "./second"; let result = value();',
+    [
+      { specifier: "./first", source: "export function first() { return 1; }" },
+      { specifier: "./second", source: "export function second() { return 2; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./first" imported by "<entry>" binds "value" more than once',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker rejects duplicate local names within one named import", () => {
   const ctx = link(
     'import { first as value, second as value } from "./remote"; let result = value();',
