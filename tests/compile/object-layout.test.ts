@@ -474,7 +474,7 @@ test("optional property access bypasses neither Bytes nor legacy fast paths", as
 test("string identifier addition widens a numeric property to string", () => {
   const ctx = compile(`
     let state = { label: 4 };
-    let suffix = argv[2];
+    let suffix = Bun.argv[2];
     state.label += suffix;
   `);
 
