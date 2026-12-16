@@ -433,25 +433,25 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
         kind !== SyntaxKind.ArrowFunction && kind !== SyntaxKind.MethodDeclaration &&
         kind !== SyntaxKind.Constructor) continue;
 
-    // Parameter nodes may be nested below a ParameterList in source-table ASTs.
-    // Walk only the function header; stop before entering its body.
-    const header: number[] = [];
-    for (let child = source.firstChildren[parent]; child !== -1; child = source.nextSiblings[child]) {
-      if (source.kinds[child] === SyntaxKind.Block) break;
-      header.push(child);
-    }
-    while (header.length > 0) {
-      const child = header.pop()!;
-      if (source.kinds[child] === SyntaxKind.Parameter) {
-        const parameterNames = new Set<string>();
-        const parameterName = source.firstChildren[child];
-        if (parameterName !== -1) addBindingNames(source, parameterName, parameterNames);
-        if (parameterNames.has(name)) return true;
-        continue;
+    // Search parameter declarations whose nearest function-like ancestor
+    // is this function. This avoids depending on a particular ParameterList
+    // shape in either parser frontend and does not mistake nested-function
+    // parameters for bindings in the outer function.
+    for (let candidate = 0; candidate < source.kinds.length; candidate++) {
+      if (source.kinds[candidate] !== SyntaxKind.Parameter) continue;
+      let owner = source.owners[candidate];
+      while (owner !== -1 && owner !== parent) {
+        const ownerKind = source.kinds[owner];
+        if (ownerKind === SyntaxKind.FunctionDeclaration || ownerKind === SyntaxKind.FunctionExpression ||
+            ownerKind === SyntaxKind.ArrowFunction || ownerKind === SyntaxKind.MethodDeclaration ||
+            ownerKind === SyntaxKind.Constructor) break;
+        owner = source.owners[owner];
       }
-      for (let nested = source.firstChildren[child]; nested !== -1; nested = source.nextSiblings[nested]) {
-        header.push(nested);
-      }
+      if (owner !== parent) continue;
+      const parameterNames = new Set<string>();
+      const parameterName = source.firstChildren[candidate];
+      if (parameterName !== -1) addBindingNames(source, parameterName, parameterNames);
+      if (parameterNames.has(name)) return true;
     }
   }
   return false;
