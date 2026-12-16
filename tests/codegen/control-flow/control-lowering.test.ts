@@ -5,6 +5,7 @@ import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { createContext } from "../../../src/codegen/context";
 import { leaScaleAdd } from "../../../src/codegen/control-flow";
 import { generateModules } from "../../../src/codegen";
+import { visit } from "../../../src/codegen/codegen";
 
 test("scaled LEA sets REX.X for extended arithmetic registers", () => {
   const ctx = createContext();
@@ -51,6 +52,21 @@ test("TypeScript AST unsupported short-circuit conditions roll back partial code
 
   expect(unsupported.instructs).toEqual(baseline.instructs);
   expect(unsupported.warnings.length).toBeGreaterThan(0);
+});
+
+test("TypeScript AST if conditions lower truthy binary values", () => {
+  const file = ts.createSourceFile(
+    "condition.ts",
+    "let value = 1; if (value + 1) { value = 2; }",
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const ctx = createContext();
+  visit(0, file, ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("conditional expressions lower", () => {
