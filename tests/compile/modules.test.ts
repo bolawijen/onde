@@ -642,6 +642,25 @@ test("module graph deduplicates repeated imports from the same source", async ()
   }]);
 });
 
+test("module graph traverses deep dependency chains without recursive stack growth", () => {
+  const depth = 6000;
+  let discovered = 0;
+  const empty = parse("");
+  const graph = loadModuleGraph({
+    entryId: "0",
+    entry: empty,
+    getImports: () => discovered++ < depth ? ["./next"] : [],
+    resolve: (importerId) => String(Number(importerId) + 1),
+    readSource: () => "",
+    parseSource: () => empty,
+  });
+
+  expect(graph.modules).toHaveLength(depth);
+  expect(graph.modules[0].sourceId).toBe("1");
+  expect(graph.modules[depth - 1].sourceId).toBe(String(depth));
+  expect(graph.imports).toHaveLength(depth);
+});
+
 test("module graph loads transitive dependencies once and preserves cyclic import edges", async () => {
   const sources: Record<string, string> = {
     "/src/a.ts": 'import "./shared";',
