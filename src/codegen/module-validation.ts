@@ -78,23 +78,6 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           }
           stateNames.set(stateName, { specifier: dependency.specifier, numericValue, exported });
         }
-      } else if (kind === SyntaxKind.ExportDeclaration) {
-        let reexportSpecifier = -1;
-        for (let child = dependency.ast.firstChildren[node]; child !== -1; child = dependency.ast.nextSiblings[child]) {
-          if (dependency.ast.kinds[child] === SyntaxKind.StringLiteral) {
-            reexportSpecifier = child;
-            break;
-          }
-        }
-        if (reexportSpecifier !== -1) {
-          const specifier = readUtf8(
-            dependency.ast.source,
-            dependency.ast.starts[reexportSpecifier],
-            nodeLength(dependency.ast, reexportSpecifier),
-          );
-          ctx.warnings.push(`linked module "${dependency.specifier}" uses unsupported re-export from ${specifier}`);
-          return false;
-        }
       } else if (kind === SyntaxKind.ExpressionStatement) {
         const expression = dependency.ast.firstChildren[node];
         const callee = expression === -1 ? -1 : dependency.ast.firstChildren[expression];
