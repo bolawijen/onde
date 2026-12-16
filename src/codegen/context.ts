@@ -115,7 +115,7 @@ export type CompilerContext = {
   // Packed global compile-time flags: a bitset over the FLAG_* bit masks below.
   // Test a flag with `flags & FLAG_X`, set it with `flags |= FLAG_X`.
   flags: number,
-  warnings: string[],
+  warnings: Set<string>,
   pluginErrors: string[],
   deferPluginErrors: boolean,
 
@@ -256,7 +256,7 @@ export function createContext(): CompilerContext {
     returnJumps: null,
 
     flags: 0,
-    warnings: [],
+    warnings: new Set<string>(),
     pluginErrors: [],
     deferPluginErrors: false,
     localModuleSpecs: [],
