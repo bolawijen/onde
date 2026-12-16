@@ -125,44 +125,11 @@ function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: ex
 }
 
 
-function canLowerBufferModuloDivisor(indexExpr: any, ctx: CompilerContext): boolean {
-  const literal = numericLiteral(indexExpr);
-  if (literal !== undefined) return Number.isSafeInteger(literal) && literal !== 0 && literal !== -1;
-  if (indexExpr?.kind === SyntaxKind.Identifier) {
-    const value = readNumericConstant(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
-    return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
-  }
-  if (indexExpr?.kind === SyntaxKind.ParenthesizedExpression)
-    return canLowerBufferModuloDivisor(indexExpr.expression, ctx);
-  if (indexExpr?.kind === SyntaxKind.PrefixUnaryExpression &&
-      (indexExpr.operator === SyntaxKind.PlusToken || indexExpr.operator === SyntaxKind.MinusToken))
-    return canLowerBufferModuloDivisor(indexExpr.operand, ctx);
-  return false;
-}
-
-function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
-  if (numericLiteral(indexExpr) !== undefined) return true;
-  if (indexExpr && canLowerElementIndex(indexExpr, ctx)) return true;
-  if (!indexExpr) return false;
-  if (indexExpr.kind === SyntaxKind.Identifier) {
-    const id = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
-    return id >= 0 && !ctx.floatVars[id] &&
-      (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
-  }
-  if (indexExpr.kind === SyntaxKind.ParenthesizedExpression)
-    return canLowerBufferIndex(indexExpr.expression, ctx);
-  if (indexExpr.kind === SyntaxKind.PrefixUnaryExpression) {
-    return (indexExpr.operator === SyntaxKind.PlusToken || indexExpr.operator === SyntaxKind.MinusToken) &&
-      canLowerBufferIndex(indexExpr.operand, ctx);
-  }
-  if (indexExpr.kind === SyntaxKind.BinaryExpression) {
-    const operator = indexExpr.operatorToken.kind;
-    return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
-      operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken) &&
-      (operator !== SyntaxKind.PercentToken || canLowerBufferModuloDivisor(indexExpr.right, ctx)) &&
-      canLowerBufferIndex(indexExpr.left, ctx) && canLowerBufferIndex(indexExpr.right, ctx);
-  }
-  return false;
+function canLowerBufferIndex(indexExpr: ts.Expression | undefined, ctx: CompilerContext): boolean {
+  // Keep buffer stores on the same validation path as indexed loads. In
+  // particular, this prevents legacy fallback rules from accepting indexes
+  // that the shared lowering implementation cannot safely evaluate.
+  return canLowerElementIndex(indexExpr, ctx);
 }
 
 export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: number, ctx: CompilerContext, expr: expr): boolean {
