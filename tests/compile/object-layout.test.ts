@@ -104,6 +104,37 @@ test("numeric identifier addition widens a boolean property to number", () => {
   expect(ctx.warnings).toEqual([]);
 });
 
+test("boolean literal addition widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    state.enabled += false;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("boolean identifier addition widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    let delta = false;
+    state.enabled += delta;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("signed numeric literal addition widens a boolean property to number", () => {
   const ctx = compile(`
     let state = { enabled: true };
