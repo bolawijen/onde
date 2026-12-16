@@ -86,6 +86,9 @@ export type CompilerContext = {
   funcOffsets: number[],
   funcReturnLayouts: number[],
   funcReturnParamIndices: number[],
+  // Statically inferred object layouts for each function's object parameters.
+  // -1 means unknown; -2 means call sites disagree.
+  funcParamLayouts: Map<number, number[]>,
   activeFunction: number,
   callOperands: number[],
   callFuncs: number[],
@@ -223,6 +226,7 @@ export function createContext(): CompilerContext {
     funcOffsets: [],
     funcReturnLayouts: [],
     funcReturnParamIndices: [],
+    funcParamLayouts: new Map(),
     activeFunction: -1,
     callOperands: [],
     callFuncs: [],
