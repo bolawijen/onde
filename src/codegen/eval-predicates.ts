@@ -21,7 +21,7 @@ export function literalNullishness(expr: ts.Expression): boolean | undefined {
   return undefined;
 }
 
-function knownTruthiness(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
+export function knownTruthiness(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.TrueKeyword) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
