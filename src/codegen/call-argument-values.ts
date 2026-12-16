@@ -1,4 +1,4 @@
-import type * as ts from "typescript";
+import * as ts from "../../lib/typescript.js";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -154,7 +154,7 @@ export function writeExprArg(list: number, index: number, arg: any, ctx: Compile
     writeCallPrefixUnaryArg(list, index, arg, ctx);
     return;
   }
-  if (kind === SyntaxKind.TypeOfExpression) {
+  if (kind === ts.SyntaxKind.TypeOfExpression) {
     writeCallTypeOfArg(list, index, arg, ctx);
     return;
   }
