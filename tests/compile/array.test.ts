@@ -633,6 +633,34 @@ test("source-table ElementAccessExpression: rejects unsupported indexes before l
   expect(ctx.instructs.length).toBe(before);
 });
 
+test("ElementAccessExpression: folds bitwise constants with native 64-bit semantics", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
+  const source = ts.createSourceFile(
+    "index.ts",
+    "values[(~4294967296) - (-4294967297)];",
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x00], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source-table ElementAccessExpression: folds bitwise constants with native 64-bit semantics", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
+  const table = parse(`values[(~4294967296) - (-4294967297)];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(true);
+  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x00], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression: folds bitwise-not constant indexes into fixed displacements", () => {
   const ctx = compile(`let values = [3, 4, 5, 6];`);
   const source = ts.createSourceFile("index.ts", "values[~0];", ts.ScriptTarget.Latest, true);
