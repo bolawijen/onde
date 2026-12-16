@@ -75,7 +75,9 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
       isNumericPropertyAdditionOperand(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, index);
+    const source = astText(table, index);
+    const operator = operatorText(table, index) ||
+      (source.includes("&&") ? "&&" : source.includes("||") ? "||" : source.includes("??") ? "??" : "");
     if (operator === "&&" || operator === "||" || operator === "??") {
       const left = table.firstChildren[index];
       const right = left >= 0 ? table.nextSiblings[left] : -1;
