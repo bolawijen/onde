@@ -11,7 +11,7 @@ import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { evalSourceString, getBuffer, bufferSize } from "./tables";
 import { tableTypeof, typeofExpression } from "./call-types";
-import * as ts from "typescript";
+import type * as ts from "typescript";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
@@ -105,21 +105,23 @@ function writeNumberArg(list: number, argIndex: number, text: string, ctx: Compi
 }
 
 function sourceInitializerTypeof(table: AstTable, name: string, ctx: CompilerContext): string | undefined {
-  const source = astText(table, 0);
-  const parsed = ts.createSourceFile("typeof-source.ts", source, ts.ScriptTarget.Latest, true);
-  let result: string | undefined;
-  const visit = (node: ts.Node): void => {
-    if (result !== undefined) return;
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) &&
-        node.name.text === name && node.initializer) {
-      result = typeofExpression(node.initializer, ctx);
-      if (result === "undefined") result = undefined;
-      return;
+  const pending: number[] = [];
+  for (let child = table.firstChildren[0]; child !== -1; child = table.nextSiblings[child])
+    pending.push(child);
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
+      const nameNode = table.firstChildren[node];
+      const initializer = nameNode === -1 ? -1 : table.nextSiblings[nameNode];
+      if (nameNode !== -1 && initializer !== -1 && astText(table, nameNode) === name) {
+        const result = tableTypeof(table, initializer, ctx);
+        return result === "undefined" ? undefined : result;
+      }
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(parsed);
-  return result;
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+      pending.push(child);
+  }
+  return undefined;
 }
 
 function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
