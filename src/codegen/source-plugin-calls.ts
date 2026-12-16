@@ -1,4 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
+import { addWarning } from "../diagnostic";
 import { NAME_VAR_COUNT, nameVarRegister, readIntern, readInternText, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeArg, writeArgList } from "./args";
 import { resolveMember } from "../plugin";
