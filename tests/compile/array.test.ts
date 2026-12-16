@@ -322,7 +322,7 @@ test("bufferLoad: preserves signedness metadata when resolving element width", (
   const before = ctx.instructs.length;
 
   expect(bufferLoad(0, "values", index, id, ctx)).toBe(true);
-  expect(findBytes(ctx.instructs, [0x48, 0x0f, 0xbe], before)).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0x49, 0x0f, 0xbe], before)).toBeGreaterThanOrEqual(0);
 });
 
 test("bufferLoad: rejects a destination that aliases a local array base before emitting instructions", () => {
