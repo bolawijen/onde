@@ -169,6 +169,7 @@ export function parse(source: Bytes): AstTable {
         const start = ast.starts[expression];
         const end = ast.starts[property] + nodeLength(ast, property);
         const access = appendNode(ast, SyntaxKind.PropertyAccessExpression, -1, start, end - start);
+        addAstFlags(ast, access, AST_FLAG_OPTIONAL_ACCESS);
         attachChild(ast, access, expression);
         attachChild(ast, access, property);
         expression = access;
