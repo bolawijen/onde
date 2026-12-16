@@ -9,7 +9,7 @@ test("compiler lowers omitted classic for clauses", () => {
   ]) {
     const ctx = compile(source);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
@@ -17,14 +17,14 @@ test("compiler lowers omitted classic for clauses", () => {
 test("compiler still rejects unresolved loop conditions", () => {
   const ctx = compile("for (let index = 0; state.ready; index++) {}");
 
-  expect(ctx.warnings.some((warning) => warning.includes("for-loop condition"))).toBe(true);
+  expect(Array.from(ctx.warnings).some((warning) => warning.includes("for-loop condition"))).toBe(true);
 });
 
 test("an omitted condition emits an unconditional loop back-edge", () => {
   const ctx = compile("for (;;) {}");
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(code)).toEqual([0xe9, 0xfb, 0xff, 0xff, 0xff]);
 });
 
@@ -36,7 +36,7 @@ test("prefix increment and decrement update the variable", () => {
     const ctx = compile(`let index = 0; ${operator}index;`);
     const code = Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(code).not.toEqual(baselineCode);
   }
 });
