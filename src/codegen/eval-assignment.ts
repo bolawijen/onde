@@ -97,10 +97,9 @@ export function assignTableAssignment(
     // still a string even though the RHS AST node is only an Identifier.
     const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
     ctx.objectPropValueTypes[access.slot] = operator !== "="
-      ? operator === "+=" && previousType === PROP_STRING ? PROP_STRING
+      ? operator === "+=" && (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) ? PROP_STRING
+      : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
       : operator === "+=" && previousType === PROP_NUMBER ? PROP_NUMBER
-      : operator === "+=" && kind === SyntaxKind.StringLiteral ? PROP_STRING
-      : operator === "+=" && kind === SyntaxKind.NoSubstitutionTemplateLiteral ? PROP_STRING
       : operator !== "+=" ? PROP_NUMBER : PROP_UNKNOWN
       : assignedLayout >= 0 ? PROP_OBJECT
       : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
