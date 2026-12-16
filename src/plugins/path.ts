@@ -239,7 +239,7 @@ export function dirname(args: number, ctx: CompilerContext): number {
   const successDone = jmp(ctx);
   const noSlashTarget = ctx.instructs.length;
   patchJump(noSlash, noSlashTarget, ctx);
-  emitStaticPathResult(".");
+  emitStaticPathResult(".", ctx);
   patchJump(successDone, ctx.instructs.length, ctx);
   void dynamicStart;
   return RAX;
