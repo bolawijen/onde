@@ -4,7 +4,7 @@ import { addWarning, assertNoUnsupported } from "../../src/diagnostic";
 
 test("selfhost diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
-  ctx.warnings.add("src/a.ts:1:2: warning: unsupported expression (CallExpression)");
+  ctx.warnings.add("src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
 
   expect(() => assertNoUnsupported(ctx)).toThrow(
     "selfhost lowering reached 1 unsupported construct(s)\n" +
@@ -39,8 +39,9 @@ test("unsupported diagnostics deduplicate by rule instead of source offset", () 
   addWarning(ctx, "src/syscall.ts: source CallExpression at byte 2846 cannot be lowered");
 
   expect(ctx.warnings.size).toBe(2);
+  expect(Array.from(ctx.warnings).every((warning) => !warning.includes("byte"))).toBe(true);
   expect(Array.from(ctx.warnings)).toEqual([
-    "src/plugin.ts: source CallExpression at byte 1593 cannot be lowered",
-    "src/syscall.ts: source CallExpression at byte 2846 cannot be lowered",
+    "src/plugin.ts: source CallExpression cannot be lowered",
+    "src/syscall.ts: source CallExpression cannot be lowered",
   ]);
 });
