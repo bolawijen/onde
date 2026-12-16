@@ -57,7 +57,7 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     if (left < 0 || right < 0) return false;
-    const flags = table.flags[index];
+    const flags = table.flags?.[index] ?? 0;
     if (flags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) {
       const isAnd = (flags & AST_FLAG_LOGICAL_AND) !== 0;
       const known = knownTruthiness(table, left, ctx);
