@@ -908,6 +908,33 @@ test("source call typeof arguments classify runtime string variables", () => {
 });
 
 
+test("source call typeof arguments infer initialized primitive locals", () => {
+  const file = createSourceFile(
+    "typeof-initialized-source-locals.ts",
+    "import { accept } from 'test'; const count = 42; const enabled = true; accept(typeof count, typeof enabled);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const ctx = createContext();
+  const values: string[] = [];
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    members: {
+      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+        for (let i = 0; i < 2; i++) {
+          expect(readArgKind(args, i, context)).toBe(ARG_STRING);
+          values.push(readArgString(args, i, context)!);
+        }
+      },
+    },
+  });
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(ctx.warnings).toEqual([]);
+  expect(values).toEqual(["number", "boolean"]);
+});
+
+
 test("source call typeof conditional arguments infer matching branch types", () => {
   const cases = [
     ['typeof (flag ? "yes" : "no")', "string"],
