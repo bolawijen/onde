@@ -25,6 +25,8 @@ function resolveModuleEdge(
 ): string | undefined {
   const targetId = state.resolve(sourceId, specifier);
   if (targetId === undefined) return undefined;
+  if (targetId.length === 0)
+    throw new Error(`module resolver returned an empty identity for "${specifier}" from "${sourceId}"`);
   const edgeKey = sourceId + "\0" + specifier;
   const previousTarget = state.edgeTargets.get(edgeKey);
   if (previousTarget !== undefined && previousTarget !== targetId)

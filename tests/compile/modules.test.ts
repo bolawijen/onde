@@ -726,6 +726,17 @@ test("linker lowers identical relative imports against each owning source", () =
 });
 
 
+test("module graph rejects empty resolved module identities", () => {
+  expect(() => loadModuleGraph({
+    entryId: "/src/entry.ts",
+    entry: parse('import "./empty";'),
+    getImports: moduleImports,
+    resolve: () => "",
+    readSource: () => { throw new Error("must not read an empty identity"); },
+    parseSource: (_sourceId, source) => parse(source),
+  })).toThrow('module resolver returned an empty identity for "./empty" from "/src/entry.ts"');
+});
+
 test("module graph deduplicates repeated imports from the same source", async () => {
   const graph = await loadModuleGraph({
     entryId: "/src/entry.ts",
