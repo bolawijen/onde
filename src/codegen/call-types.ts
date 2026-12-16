@@ -274,6 +274,9 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
     }
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const numericValue = literalNumberValue(table, node);
+    if (typeof numericValue === "number") return numericValue !== 0;
+    if (typeof numericValue === "bigint") return numericValue !== 0n;
     const operator = operatorText(table, node);
     let operand = table.firstChildren[node];
     while (table.kinds[operand] === SyntaxKind.ParenthesizedExpression ||
