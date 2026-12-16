@@ -14,7 +14,7 @@ import { loadElem, popReg, pushReg, storeElem } from "./control-flow";
 import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
 import { operatorText } from "../parser/ast";
-import { isStringValue } from "./eval-predicates";
+import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
 
 
@@ -154,7 +154,20 @@ export function assignTableAssignment(
         table.kinds[right] === SyntaxKind.BinaryExpression &&
         ["-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"]
           .includes(operatorText(table, right)));
-    const stringAdditionOperand = operator === "+=" && isStringValue(table, right, ctx);
+    let compoundRight = right;
+    if (operator === "+=" && table.kinds[right] === SyntaxKind.BinaryExpression) {
+      const logicalLeft = table.firstChildren[right];
+      const logicalRight = logicalLeft >= 0 ? table.nextSiblings[logicalLeft] : -1;
+      const logicalOperator = operatorText(table, right);
+      const known = logicalLeft >= 0 ? knownTruthiness(table, logicalLeft, ctx) : undefined;
+      if (logicalRight >= 0 && known !== undefined &&
+          (logicalOperator === "&&" || logicalOperator === "||")) {
+        compoundRight = logicalOperator === "&&"
+          ? (known ? logicalRight : logicalLeft)
+          : (known ? logicalLeft : logicalRight);
+      }
+    }
+    const stringAdditionOperand = operator === "+=" && isStringValue(table, compoundRight, ctx);
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
@@ -164,7 +177,7 @@ export function assignTableAssignment(
       if (!callbacks.evaluate(11, table, ctx, right)) { popReg(10, ctx); return false; }
     } else {
       loadElem(11, access.base, access.offset, 8, false, ctx);
-      if (!callbacks.applyCompound(11, operator, table, right, ctx)) { popReg(10, ctx); return false; }
+      if (!callbacks.applyCompound(11, operator, table, compoundRight, ctx)) { popReg(10, ctx); return false; }
     }
     popReg(10, ctx);
     storeElem(10, access.offset, 11, 8, ctx);
