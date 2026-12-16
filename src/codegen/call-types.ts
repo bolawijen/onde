@@ -86,6 +86,8 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
       const leftNullish = literalNullish(table, left);
       if (leftNullish === true) return literalNullish(table, right);
       if (leftNullish === false) return false;
+      // A truthy value cannot be nullish, even when its exact value is unknown.
+      if (literalTruthiness(table, left) === true) return false;
       // If the fallback is always non-nullish, either branch is non-nullish.
       if (literalNullish(table, right) === false) return false;
     }
@@ -301,7 +303,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       const right = table.nextSiblings[left];
       const leftNullish = literalNullish(table, left);
       if (leftNullish === true) return tableTypeof(table, right, ctx);
-      if (leftNullish === false) return tableTypeof(table, left, ctx);
+      if (leftNullish === false || literalTruthiness(table, left) === true)
+        return tableTypeof(table, left, ctx);
       const leftType = tableTypeof(table, left, ctx);
       const rightType = tableTypeof(table, right, ctx);
       return leftType !== undefined && leftType === rightType ? leftType : undefined;
