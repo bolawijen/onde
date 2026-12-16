@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { bunArg, bunArgIndex, callExpression, containsCall, containsDivMod, evalUserCall } from "../../../src/codegen/calls";
+import { bunArg, bunArgIndex, callExpression, containsCall, containsDivMod } from "../../../src/codegen/calls";
+import { evalUserCall } from "../../../src/codegen/call-user-arguments";
 import { createContext } from "../../../src/codegen/context";
 import { tableTypeof } from "../../../src/codegen/call-types";
 import { SyntaxKind } from "../../../src/parser/syntax";
