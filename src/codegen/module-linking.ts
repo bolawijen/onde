@@ -241,7 +241,10 @@ export function importInfo(source: AstTable, node: number): { spec: string; name
   for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
     if (source.kinds[child] === SyntaxKind.DefaultClause) {
       const local = source.firstChildren[child];
-      if (local !== -1) defaultLocal = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+      if (local !== -1) {
+        defaultLocal = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+        bindings.push({ imported: "default", local: defaultLocal });
+      }
     } else if (source.kinds[child] === SyntaxKind.StringLiteral) {
       spec = decodeStringLiteral(readUtf8(source.source, source.starts[child], nodeLength(source, child)));
     } else if (source.kinds[child] === SyntaxKind.NamespaceImport) {
@@ -363,10 +366,6 @@ function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: s
 function checkImportAtNode(source: AstTable, node: number, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   const info = importInfo(source, node);
   if (ctx.ignoredImports.includes(info.spec)) return true;
-  if (info.defaultLocal !== undefined) {
-    ctx.warnings.push(`linked module \"${info.spec}\" imported by \"${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}\" uses unsupported default import \"${info.defaultLocal}\"`);
-    return false;
-  }
   const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
   if (info.namespace) {
     if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
