@@ -13,6 +13,7 @@ import { stringChar } from "./string";
 import { nameValueRegister } from "./eval-storage";
 import { loadNameLocation } from "./local-storage";
 import { argvIndex } from "./eval-strings";
+import { elementDisplacement } from "./element-displacement";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
@@ -67,9 +68,7 @@ export function tableElementAccess(
   const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);
   if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-    const displacement = Number(astText(table, arg)) * size;
-    if (!Number.isSafeInteger(displacement) || displacement < -0x80000000 || displacement > 0x7fffffff)
-      return false;
+    if (elementDisplacement(Number(astText(table, arg)), size) === undefined) return false;
   }
   const reg = nameValueRegister(buf, 8, ctx);
   if (reg === undefined) return false;
@@ -198,9 +197,8 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
       const signed = bufferSigned(buffer, ctx);
       const literalIndex = expression.argumentExpression;
       if (literalIndex && literalIndex.kind === SyntaxKind.NumericLiteral) {
-        const displacement = Number((literalIndex as ts.NumericLiteral).text) * size;
-        if (!Number.isSafeInteger(displacement) || displacement < -0x80000000 || displacement > 0x7fffffff)
-          return false;
+        const displacement = elementDisplacement(Number((literalIndex as ts.NumericLiteral).text), size);
+        if (displacement === undefined) return false;
         const base = nameValueRegister(buffer, 8, ctx);
         if (base === undefined) return false;
         loadElem(dest, base, displacement, size, signed, ctx);

@@ -5,6 +5,7 @@ import type { CompilerContext } from "./context";
 import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { getBuffer, bufferSize } from "./tables";
 import { nameValueRegister } from "./eval-storage";
+import { elementDisplacement } from "./element-displacement";
 
 const R_RAX = 0;
 const R_R10 = 10;
@@ -64,9 +65,7 @@ export function assignTableElement(
   if (buf === -1) return false;
   const size = bufferSize(buf, ctx);
   if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-    const displacement = Number(astText(table, arg)) * size;
-    if (!Number.isSafeInteger(displacement) || displacement < -0x80000000 || displacement > 0x7fffffff)
-      return false;
+    if (elementDisplacement(Number(astText(table, arg)), size) === undefined) return false;
   }
   const reg = nameValueRegister(buf, 8, ctx);
   return reg !== undefined && assignBufferValue(table, arg, right, { register: reg, size }, ctx, evaluate);
