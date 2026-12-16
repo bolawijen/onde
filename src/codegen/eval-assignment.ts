@@ -179,6 +179,14 @@ export function assignTableAssignment(
       }
     }
     const stringAdditionOperand = operator === "+=" && isStringValue(table, compoundRight, ctx);
+    const rightText = astText(table, right);
+    const logicalOperator = operatorText(table, right) ||
+      (rightText.includes("&&") ? "&&" : rightText.includes("||") ? "||" : "");
+    const logicalLeft = table.firstChildren[right];
+    const unresolvedLogicalOperand = operator === "+=" &&
+      table.kinds[right] === SyntaxKind.BinaryExpression &&
+      (logicalOperator === "&&" || logicalOperator === "||") &&
+      (logicalLeft < 0 || knownTruthiness(table, logicalLeft, ctx) === undefined);
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
@@ -198,7 +206,8 @@ export function assignTableAssignment(
     // not necessarily the RHS type. In particular, string += identifier is
     // still a string even though the RHS AST node is only an Identifier.
     ctx.objectPropValueTypes[access.slot] = operator !== "="
-      ? stringAdditionOperand ? PROP_STRING
+      ? unresolvedLogicalOperand ? PROP_UNKNOWN
+      : stringAdditionOperand ? PROP_STRING
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
       : operator === "+=" && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) &&
         numericAdditionOperand ? PROP_NUMBER
