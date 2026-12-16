@@ -162,28 +162,38 @@ export function conditionalExpression(
     if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
         table.owners[whenFalse] !== index) return false;
     const checkpoint = ctx.instructs.length;
+    try {
+      const condition = resolveConditionOrEvaluate(
+        dest, table, table, ctx, conditionIndex, callbacks,
+      );
+      if (!condition) {
+        ctx.instructs.length = checkpoint;
+        return false;
+      }
+      return emitConditionalExpression(
+        condition, dest, table, whenTrue, whenFalse, ctx, callbacks, index, checkpoint,
+      );
+    } catch (error) {
+      ctx.instructs.length = checkpoint;
+      throw error;
+    }
+  }
+
+  const conditional = expression as ts.ConditionalExpression;
+  const checkpoint = ctx.instructs.length;
+  try {
     const condition = resolveConditionOrEvaluate(
-      dest, table, table, ctx, conditionIndex, callbacks,
+      dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
     );
     if (!condition) {
       ctx.instructs.length = checkpoint;
       return false;
     }
     return emitConditionalExpression(
-      condition, dest, table, whenTrue, whenFalse, ctx, callbacks, index, checkpoint,
+      condition, dest, conditional, 0, 1, ctx, callbacks, -1, checkpoint,
     );
-  }
-
-  const conditional = expression as ts.ConditionalExpression;
-  const checkpoint = ctx.instructs.length;
-  const condition = resolveConditionOrEvaluate(
-    dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
-  );
-  if (!condition) {
+  } catch (error) {
     ctx.instructs.length = checkpoint;
-    return false;
+    throw error;
   }
-  return emitConditionalExpression(
-    condition, dest, conditional, 0, 1, ctx, callbacks, -1, checkpoint,
-  );
 }
