@@ -6,6 +6,35 @@ import { astText } from "./ast-text";
 import { movImm, movFloatImm } from "./control-flow";
 import { stringAddr } from "./tables";
 
+function decodeStringEscapes(text: string): string {
+  let result = "";
+  for (let index = 0; index < text.length; index++) {
+    const current = text[index];
+    if (current !== "\\" || index + 1 >= text.length) {
+      result += current;
+      continue;
+    }
+    const escaped = text[index + 1];
+    if (escaped === "\\" || escaped === "'" || escaped === '"') {
+      result += escaped;
+      index++;
+    } else if (escaped === "n") {
+      result += "\n";
+      index++;
+    } else if (escaped === "r") {
+      result += "\r";
+      index++;
+    } else if (escaped === "t") {
+      result += "\t";
+      index++;
+    } else if (escaped === "0") {
+      result += "\0";
+      index++;
+    } else result += current;
+  }
+  return result;
+}
+
 export function stringLiteral(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
@@ -13,16 +42,13 @@ export function stringLiteral(
   if (table) {
     const text = astText(table, index).slice(1, -1);
     const value = table.kinds[index] === SyntaxKind.StringLiteral
-      ? text.replace(/\\([\\'"nrt0])/g, (_, char: string) =>
-          ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char)
-      : text;
+      ? decodeStringEscapes(text) : text;
     stringAddr(dest, value, ctx);
     return true;
   }
   if (expression.kind === SyntaxKind.StringLiteral) {
     const text = (expression as ts.StringLiteral).text;
-    stringAddr(dest, text.replace(/\\([\\'"nrt0])/g, (_, char: string) =>
-      ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char), ctx);
+    stringAddr(dest, decodeStringEscapes(text), ctx);
     return true;
   }
   if (expression.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
