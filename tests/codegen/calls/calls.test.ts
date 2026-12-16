@@ -1003,3 +1003,37 @@ test("typeof inference follows the truthy branch of a constructor condition", ()
   expect(conditionalIndex).toBeGreaterThanOrEqual(0);
   expect(tableTypeof(table, conditionalIndex, createContext())).toBe("number");
 });
+
+
+test("namespace function calls lower nested call arguments exactly once", () => {
+  const file = createSourceFile(
+    "namespace-nested-call-argument.ts",
+    "ns.run(inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(1);
+  let nestedEvaluations = 0;
+
+  const result = callExpression(call, ctx, (dest, expression, context) => {
+    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
+    nestedEvaluations++;
+    movImm(dest, 7, context);
+    return true;
+  });
+
+  expect(result).toBe(0);
+  expect(nestedEvaluations).toBe(1);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+});
