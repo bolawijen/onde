@@ -113,8 +113,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         isFloat: isFloatExpression,
         updateName: updateNameByOne,
         updateProperty: updateObjectPropertyByOne,
-        updateTableProperty: (ast, node, increment, context, evaluate) =>
-          updateTableObjectPropertyByOne(ast, node, increment, context, evaluate),
+        updateTableProperty: updateTableObjectPropertyByOne,
       });
 
     case SyntaxKind.BinaryExpression: {
@@ -200,16 +199,13 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (table) {
         const byteCall = bytesTableCall(dest, table, index, ctx);
         if (byteCall !== undefined) return byteCall;
-        const mapCall = mapTableCall(dest, table, index, ctx, (target, source, context, argument) =>
-          exprImpl(target, source, context, argument));
+        const mapCall = mapTableCall(dest, table, index, ctx, exprImpl);
         if (mapCall !== undefined) return mapCall;
-        const setCall = setTableCall(dest, table, index, ctx, (target, source, context, argument) =>
-          exprImpl(target, source, context, argument));
+        const setCall = setTableCall(dest, table, index, ctx, exprImpl);
         if (setCall !== undefined) return setCall;
         return safeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
-          sourceUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
-          sourceCall(dest, table, index, ctx, false, (target, source, context, argument) =>
-            exprImpl(target, source, context, argument));
+          sourceUserCall(dest, table, index, ctx, exprImpl) ||
+          sourceCall(dest, table, index, ctx, false, exprImpl);
       }
       const result = callExpression(expr as ts.CallExpression, ctx, evalExpression);
       if (result === undefined) return false;
@@ -258,13 +254,27 @@ export function expr(dest: number, expr: ts.Expression | AstTable, ctx: Compiler
 
 const evalExpression = expr;
 
+function applyTableCompoundWithExpr(
+  dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
+): boolean {
+  return applyTableCompound(dest, operator, table, right, ctx, evalExpression);
+}
+
+function evaluateFloatValue(source: ts.Expression, ctx: CompilerContext): boolean {
+  return floatValue(source, ctx, evalExpression, callExpression);
+}
+
+function evaluateMaterializedObjectValue(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+): boolean {
+  return evalExpression(dest, table, ctx, index);
+}
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
   if (index >= 0) return assignTableAssignment(be as AstTable, index, ctx, {
     evaluate: evalExpression,
-    applyCompound: (dest, operator, table, right, context) =>
-      applyTableCompound(dest, operator, table, right, context, evalExpression),
+    applyCompound: applyTableCompoundWithExpr,
     setInteger: setIntegerVariable,
     isInteger: isIntegerExpression,
   });
@@ -296,8 +306,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   if (plain !== undefined && plain !== BIN_MOD &&
       (ctx.floatVars[nameId] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
-    if (!floatAssignment(dest, floatOp, be.left, be.right, ctx,
-      (source, context) => floatValue(source, context, evalExpression, callExpression))) return false;
+    if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, evaluateFloatValue)) return false;
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = 1;
     return true;
@@ -370,8 +379,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     if (list.kinds[nameNode] === SyntaxKind.ObjectLiteralExpression) {
       reg = variableDestination(nameId, ctx);
       if (reg === undefined) return;
-      const layout = materializeObjectLiteral(reg, list, nameNode, ctx, (valueDest, ast, valueIndex, context) =>
-        evalExpression(valueDest, ast, context, valueIndex));
+      const layout = materializeObjectLiteral(reg, list, nameNode, ctx, evaluateMaterializedObjectValue);
       if (layout === undefined) {
         addWarning(ctx, `object literal at byte ${list.starts[nameNode]} is not lowered`);
         return;
@@ -511,7 +519,10 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
 
     if (decl.initializer.kind === SyntaxKind.ArrayLiteralExpression) {
       const elements = (decl.initializer as ts.ArrayLiteralExpression).elements;
-      if (elements.some((element) => element.kind === SyntaxKind.OmittedExpression)) {
+      let hasHole = false;
+      for (const element of elements)
+        if (element.kind === SyntaxKind.OmittedExpression) { hasHole = true; break; }
+      if (hasHole) {
         warnUnsupported(decl.initializer, "array holes are not supported", ctx);
         continue;
       }
@@ -565,9 +576,9 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
 //  an increment step: i++, ++i, i--, --i, i += n, i = i + n, ...
 export function step(expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1): void {
   loopStep(expression, ctx, index, {
-    assignment: (node, context, nodeIndex) => assignment(node, context, nodeIndex),
+    assignment,
     updateName: updateNameByOne,
-    updateProperty: (node, increment, context) => updateObjectPropertyByOne(node, increment, context),
+    updateProperty: updateObjectPropertyByOne,
   });
 }
 
