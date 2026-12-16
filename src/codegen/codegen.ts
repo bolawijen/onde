@@ -23,7 +23,10 @@ import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 
-type CodegenCheckpoint = Record<string, unknown>;
+type CodegenCheckpoint = Record<string, unknown> & {
+  warnings: Set<string>;
+  pluginErrors: string[];
+};
 
 function cloneCheckpointValue(value: unknown, seen = new Map<object, unknown>()): unknown {
   if (value === null || typeof value !== "object") return value;
@@ -71,13 +74,13 @@ function checkpointCodegen(ctx: CompilerContext): CodegenCheckpoint {
 }
 
 function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): void {
-  const checkpointWarnings = checkpoint.warnings as Set<string>;
+  const checkpointWarnings = checkpoint.warnings;
   const warnings = Array.from(ctx.warnings).filter((warning) => !checkpointWarnings.has(warning));
-  const pluginErrors = ctx.pluginErrors.slice((checkpoint.pluginErrors as string[]).length);
+  const pluginErrors = ctx.pluginErrors.slice(checkpoint.pluginErrors.length);
   for (const key of Object.keys(ctx))
-    if (!(key in checkpoint)) delete (ctx as any)[key];
+    if (!(key in checkpoint)) delete ctx[key];
   for (const [key, value] of Object.entries(checkpoint))
-    (ctx as any)[key] = value;
+    ctx[key] = value;
   for (const warning of warnings) addWarning(ctx, warning);
   ctx.pluginErrors.push(...pluginErrors);
 }
