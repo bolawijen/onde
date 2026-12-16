@@ -45,7 +45,7 @@ test("negative signed-32-bit constants use sign-extending immediate MOV", () => 
 test("negative constants below signed-32-bit range retain MOVABS", () => {
   const ctx = compile("let result = -2147483649;");
   expect(ctx.warnings).toEqual([]);
-  expect(hasBytes(ctx, [0x49, 0xb8]) || hasBytes(ctx, [0x48, 0xb8])).toBe(true);
+  expect(hasRexWOpcodeRange(ctx, 0xb8, 0xbf)).toBe(true);
 });
 
 test("arithmetic lowers register addition", () => {
@@ -62,8 +62,7 @@ test("arithmetic prefers one immediate multiply for signed-digit constants in im
 
     expect(ctx.warnings).toEqual([]);
     expect(
-      hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69]) ||
-      hasBytes(ctx, [0x4d, 0x6b]) || hasBytes(ctx, [0x48, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]),
+      hasRexWOpcode(ctx, [0x69, 0x6b]),
     ).toBe(true);
   }
 });
@@ -112,7 +111,7 @@ test("arithmetic keeps full-width IMUL immediates outside signed 8-bit range", (
   for (const multiplier of [-129, 128, 129, -2147483648, 2147483647]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
     expect(ctx.warnings).toEqual([]);
-    expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(true);
+    expect(hasRexWOpcode(ctx, [0x69])).toBe(true);
   }
 });
 
@@ -133,8 +132,7 @@ test("arithmetic uses one immediate multiply instead of factor chains", () => {
 
     expect(ctx.warnings).toEqual([]);
     expect(
-      hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69]) ||
-      hasBytes(ctx, [0x48, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]),
+      hasRexWOpcode(ctx, [0x69, 0x6b]),
     ).toBe(true);
   }
 });
