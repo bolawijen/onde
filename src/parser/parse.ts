@@ -1628,7 +1628,10 @@ export function parse(source: Bytes): AstTable {
       parseEnumDeclaration(parent);
       return;
     }
-    if (tokens.kinds[token] === SyntaxKind.TypeKeyword) {
+    if (tokens.kinds[token] === SyntaxKind.TypeKeyword &&
+        isIdentifierName(tokens.kinds[token + 1]) &&
+        (tokens.kinds[token + 2] === SyntaxKind.EqualsToken ||
+         tokens.kinds[token + 2] === SyntaxKind.LessThanToken)) {
       parseTypeAlias(parent);
       return;
     }
