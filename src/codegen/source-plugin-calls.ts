@@ -9,6 +9,7 @@ import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { getBuffer, bufferSize } from "./tables";
+import { tableTypeof } from "./call-types";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
@@ -92,6 +93,20 @@ function writeIdentifierArg(
   if (writeIdentifierRuntimeStringArg(list, argIndex, text, id, ctx)) return true;
   if (writeIdentifierStringArg(list, argIndex, id, ctx)) return true;
   return writeIdentifierRegisterArg(list, argIndex, text, id, ctx, savedRegisters);
+}
+
+function writeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
+  const value = Number(text.replaceAll("_", ""));
+  if (!Number.isFinite(value)) return false;
+  writeArg(list, argIndex, ARG_NUMBER, value, ctx);
+  return true;
+}
+
+function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const type = tableTypeof(table, table.firstChildren[index], ctx);
+  if (type === undefined) return false;
+  writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
+  return true;
 }
 
 function siblingCount(table: AstTable, node: number): number {
