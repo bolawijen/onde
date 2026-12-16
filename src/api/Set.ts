@@ -1,16 +1,16 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
-import type { CompilerContext } from "./context";
+import { astText } from "../codegen/ast-text";
+import type { CompilerContext } from "../codegen/context";
 import { readIntern } from "../name";
-import { nameValueRegister } from "./eval-storage";
+import { nameValueRegister } from "../codegen/eval-storage";
 import {
   addImm, cmp, cmpJccFalse, jccFalse, jmp, loadElem, loadElemIndexed, movImm, movReg,
   patchJump, popReg, pushReg, storeElem, storeElemIndexed,
-} from "./control-flow";
-import { CMP_EQ, CMP_LT } from "./ops";
-import { exitProcess, mmap } from "./syscall";
+} from "../codegen/control-flow";
+import { CMP_EQ, CMP_LT } from "../codegen/ops";
+import { exitProcess, mmap } from "../codegen/syscall";
 
 const RAX = 0;
 const RCX = 1;
