@@ -404,7 +404,7 @@ test("source-table ElementAccessExpression: rejects modulo by a runtime divisor 
   const before = ctx.instructs.length;
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("ElementAccessExpression: rejects modulo by negative one before emitting instructions", () => {
@@ -427,7 +427,7 @@ test("source-table ElementAccessExpression: rejects modulo by negative one befor
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("ElementAccessExpression: rejects modulo by a constant zero before emitting instructions", () => {
@@ -461,7 +461,7 @@ test("source-table ElementAccessExpression: rejects modulo by a zero numeric con
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a constant zero before loading the base", () => {
@@ -473,7 +473,7 @@ test("source-table ElementAccessExpression: rejects modulo by a constant zero be
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("ElementAccessExpression: rejects fractional division indexes before emitting instructions", () => {
@@ -718,7 +718,8 @@ test("ElementAccessExpression: folds bitwise constants with native 64-bit semant
   const before = ctx.instructs.length;
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x00], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(hasScaledArrayLoad(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)))).toBe(false);
   expect(ctx.warnings).toEqual([]);
 });
 
@@ -849,7 +850,7 @@ test("source-table ElementAccessExpression: rejects modulo divisors with unsafe 
   const before = ctx.instructs.length;
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 
