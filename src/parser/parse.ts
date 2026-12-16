@@ -151,7 +151,7 @@ export function parse(source: Bytes): AstTable {
         token++;
         if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
           token++;
-          const index = parseBinary(1);
+          const index = tokens.kinds[token] === SyntaxKind.CloseBracketToken ? -1 : parseBinary(1);
           if (tokens.kinds[token] !== SyntaxKind.CloseBracketToken)
             throw new SyntaxError(`expected ']' after optional element access at byte ${tokens.starts[token]}`);
           const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
@@ -159,7 +159,7 @@ export function parse(source: Bytes): AstTable {
             ast.starts[expression], end - ast.starts[expression]);
           addAstFlags(ast, access, AST_FLAG_OPTIONAL_ACCESS);
           attachChild(ast, access, expression);
-          attachChild(ast, access, index);
+          if (index !== -1) attachChild(ast, access, index);
           expression = access;
           token++;
           continue;
@@ -193,13 +193,13 @@ export function parse(source: Bytes): AstTable {
       }
       if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
         token++;
-        const index = parseBinary(1);
+        const index = tokens.kinds[token] === SyntaxKind.CloseBracketToken ? -1 : parseBinary(1);
         if (tokens.kinds[token] !== SyntaxKind.CloseBracketToken)
           throw new SyntaxError(`expected ']' at byte ${tokens.starts[token]}`);
         const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
         const access = appendNode(ast, SyntaxKind.ElementAccessExpression, -1, ast.starts[expression], end - ast.starts[expression]);
         attachChild(ast, access, expression);
-        attachChild(ast, access, index);
+        if (index !== -1) attachChild(ast, access, index);
         expression = access;
         token++;
         continue;
