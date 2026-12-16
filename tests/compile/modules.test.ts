@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../src/codegen";
+import { visit } from "../../src/codegen/codegen";
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { Bytes } from "../../src/bytes";
@@ -108,6 +109,21 @@ test("module identity survives equivalent source-table wrappers", () => {
   expect(sourceIdFor(wrapped, entry, "/src/entry.ts", [
     { specifier: "./remote", sourceId: "/src/remote.ts", ast: dependency },
   ])).toBe("/src/remote.ts");
+});
+
+test("source import lowering accepts equivalent source-table wrappers", () => {
+  const source = parse('import { value } from "./dependency";');
+  const wrapped = { ...source };
+  const ctx = createContext();
+  ctx.localModuleImportTables.push(source);
+  ctx.localModuleImportSpecs.push("./dependency");
+
+  const importNode = source.firstChildren[0];
+  expect(importNode).not.toBe(-1);
+  visit(importNode, wrapped, ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.localImportNames).toHaveLength(1);
 });
 
 test("linker rejects a dependency that aliases the entry module identity", () => {

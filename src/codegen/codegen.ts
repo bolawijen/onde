@@ -103,6 +103,26 @@ function sourceImport(index: number, table: AstTable): { spec: string; bindings:
   return { spec, bindings, namespace };
 }
 
+function isLocalModuleImport(table: AstTable, spec: string, ctx: CompilerContext): boolean {
+  // Prefer the exact AST object. Parsers may create equivalent source-table
+  // wrappers for the same source buffer, so fall back to source identity only
+  // when that buffer identifies one unambiguous owning module.
+  for (let i = 0; i < ctx.localModuleImportTables.length; i++) {
+    if (ctx.localModuleImportTables[i] === table && ctx.localModuleImportSpecs[i] === spec)
+      return true;
+  }
+
+  let owner: AstTable | undefined;
+  for (let i = 0; i < ctx.localModuleImportTables.length; i++) {
+    const candidate = ctx.localModuleImportTables[i];
+    if (ctx.localModuleImportSpecs[i] !== spec || table.source === undefined ||
+        candidate.source !== table.source) continue;
+    if (owner !== undefined && owner !== candidate) return false;
+    owner = candidate;
+  }
+  return owner !== undefined;
+}
+
 function throwMessage(table: AstTable, index: number): string | undefined {
   let value = table.firstChildren[index];
   if (value === -1) return undefined;
@@ -444,9 +464,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
            (spec === "./plugins/index" && source.bindings.length === 0))) return;
 
       const specModule = isModule(spec, ctx);
-      const localModule = isSourceTable && ctx.localModuleImportTables.some(
-        (source, i) => source === table && ctx.localModuleImportSpecs[i] === spec,
-      );
+      const localModule = isSourceTable && isLocalModuleImport(table, spec, ctx);
       if (!specModule && !localModule) {
         if (isSourceTable) ctx.warnings.push(`source selfhost cannot lower import from \"${spec}\"`);
         else warnUnsupported(node, `import from unsupported module \"${spec}\" is ignored`, ctx);
