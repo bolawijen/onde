@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { writeU32 } from "./args";
-import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
+import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
 import { allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
@@ -110,6 +110,16 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         const left = table.firstChildren[index];
         const right = table.nextSiblings[left];
         const operator = operatorText(table, index);
+        // Exponentiation is not part of the register-operation set yet. Fold
+        // it here when both operands are compile-time numeric constants so
+        // compound property assignments can still lower their numeric RHS.
+        if (operator === "**") {
+          const folded = constantNumber(table, index, ctx);
+          if (folded === undefined) return false;
+          if (Number.isSafeInteger(folded)) movImm(dest, folded, ctx);
+          else movFloatImm(dest, folded, ctx);
+          return true;
+        }
         if (operator === "===" || operator === "==") {
           const leftArgv = argvIndex(table, left);
           const rightArgv = argvIndex(table, right);
