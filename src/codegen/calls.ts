@@ -78,7 +78,6 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
       (identifierText(callee.name) === "endsWith" || identifierText(callee.name) === "includes"))
     return stringMethodCall(callExpr, callee, ctx);
 
-  const args = resolveArgList(callExpr, ctx, expr);
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
     const pa = callee;
     if (pa.expression.kind === SyntaxKind.Identifier) {
@@ -108,6 +107,7 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
       warnUnsupported(callee, `API ${mod}.${method}() is not implemented or its plugin is disabled`, ctx);
       return undefined;
     }
+    const args = resolveArgList(callExpr, ctx, expr);
     try {
       return member(args, ctx);
     } catch (error) {
@@ -126,6 +126,7 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
     if (id !== -1 && ctx.imports.includes(id)) {
       const builtin = ctx.builtins[id];
       if (builtin) {
+        const args = resolveArgList(callExpr, ctx, expr);
         try {
           return builtin(args, ctx);
         } catch (error) {
