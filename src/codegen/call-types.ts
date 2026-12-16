@@ -25,7 +25,8 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
   if (kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.ArrayLiteralExpression || kind === SyntaxKind.ObjectLiteralExpression ||
       kind === SyntaxKind.NewExpression || kind === SyntaxKind.FunctionExpression ||
-      kind === SyntaxKind.ArrowFunction || kind === SyntaxKind.RegularExpressionLiteral) return true;
+      kind === SyntaxKind.ArrowFunction || kind === SyntaxKind.ClassExpression ||
+      kind === SyntaxKind.RegularExpressionLiteral) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
       kind === SyntaxKind.VoidExpression) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
@@ -79,7 +80,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
       kind === SyntaxKind.ObjectLiteralExpression) return "object";
   if (kind === SyntaxKind.CallExpression) return "number";
-  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
+  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction ||
+      kind === SyntaxKind.ClassExpression) return "function";
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.TypeOfExpression) return "string";
   if (kind === SyntaxKind.VoidExpression) return "undefined";
