@@ -47,6 +47,15 @@ function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContex
 // Lower calls to functions declared in the current source AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.
+function containsSourceCall(table: AstTable, index: number): boolean {
+  if (index === -1) return false;
+  if (table.kinds[index] === SyntaxKind.CallExpression) return true;
+  for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
+    if (containsSourceCall(table, child)) return true;
+  }
+  return false;
+}
+
 function userCallArguments(
   table: AstTable,
   arg: number,
