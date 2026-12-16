@@ -16,53 +16,69 @@ import { assertNoUnsupported } from "./diagnostic";
 function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   const modules = [];
   const imports = [];
-  const loaded = new Map();
-  const edgeTargets = new Map();
-  const stack = [{
-    sourceId: entryId,
-    imports: codegen.moduleImports(entry, true),
-    next: 0,
-  }];
-  loaded.set(entryId, entry);
+  const loadedIds = [entryId];
+  const edgeImporters = [];
+  const edgeSpecifiers = [];
+  const edgeTargets = [];
+  const stackSources = [entryId];
+  const stackImports = [codegen.moduleImports(entry, true)];
+  const stackIndexes = [0];
 
-  // Keep depth-first discovery order without consuming the JavaScript call stack.
-  while (stack.length > 0) {
-    const frame = stack[stack.length - 1];
-    if (frame.next >= frame.imports.length) {
-      stack.pop();
+  // Keep depth-first discovery order without Map/Set runtime dependencies or
+  // consuming the JavaScript call stack. Parallel arrays also keep frame
+  // state directly addressable by the native self-host backend.
+  while (stackSources.length > 0) {
+    const depth = stackSources.length - 1;
+    const sourceId = stackSources[depth];
+    const sourceImports = stackImports[depth];
+    const next = stackIndexes[depth];
+    if (next >= sourceImports.length) {
+      stackSources.pop();
+      stackImports.pop();
+      stackIndexes.pop();
       continue;
     }
 
-    const specifier = frame.imports[frame.next];
-    frame.next = frame.next + 1;
+    const specifier = sourceImports[next];
+    stackIndexes[depth] = next + 1;
     if (specifier.length === 0)
-      throw new Error(`module import specifier from "${frame.sourceId}" must not be empty`);
+      throw new Error(`module import specifier from "${sourceId}" must not be empty`);
 
-    const targetId = codegen.resolveModulePathSync(frame.sourceId, specifier);
-    let sourceEdges = edgeTargets.get(frame.sourceId);
-    if (sourceEdges === undefined) {
-      sourceEdges = new Map();
-      edgeTargets.set(frame.sourceId, sourceEdges);
+    const targetId = codegen.resolveModulePathSync(sourceId, specifier);
+    let edgeIndex = -1;
+    for (let i = 0; i < edgeImporters.length; i++) {
+      if (edgeImporters[i] === sourceId && edgeSpecifiers[i] === specifier) {
+        edgeIndex = i;
+        break;
+      }
     }
-    if (sourceEdges.has(specifier)) {
-      if (sourceEdges.get(specifier) !== targetId)
-        throw new Error(`ambiguous module resolution for "${specifier}" from "${frame.sourceId}"`);
+    if (edgeIndex !== -1) {
+      if (edgeTargets[edgeIndex] !== targetId)
+        throw new Error(`ambiguous module resolution for "${specifier}" from "${sourceId}"`);
       continue;
     }
-    sourceEdges.set(specifier, targetId);
+    edgeImporters.push(sourceId);
+    edgeSpecifiers.push(specifier);
+    edgeTargets.push(targetId);
     if (targetId === undefined) continue;
-    imports.push({ importerId: frame.sourceId, specifier, sourceId: targetId });
-    if (loaded.has(targetId)) continue;
+
+    imports.push({ importerId: sourceId, specifier, sourceId: targetId });
+    let isLoaded = false;
+    for (let i = 0; i < loadedIds.length; i++) {
+      if (loadedIds[i] === targetId) {
+        isLoaded = true;
+        break;
+      }
+    }
+    if (isLoaded) continue;
 
     const source = readFileSync(targetId, "utf8");
     const ast = parseSelfhostText(targetId, source, useNative);
-    loaded.set(targetId, ast);
+    loadedIds.push(targetId);
     modules.push({ specifier, sourceId: targetId, ast });
-    stack.push({
-      sourceId: targetId,
-      imports: codegen.moduleImports(ast, true),
-      next: 0,
-    });
+    stackSources.push(targetId);
+    stackImports.push(codegen.moduleImports(ast, true));
+    stackIndexes.push(0);
   }
 
   codegen.generateModules(entry, modules, context, entryId, imports);
