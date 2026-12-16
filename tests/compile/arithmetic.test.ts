@@ -46,7 +46,10 @@ test("arithmetic uses one immediate multiply instead of factor chains", () => {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
 
     expect(ctx.warnings).toEqual([]);
-    expect(hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69])).toBe(true);
+    expect(
+      hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69]) ||
+      hasBytes(ctx, [0x48, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]),
+    ).toBe(true);
   }
 });
 
