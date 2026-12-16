@@ -30,13 +30,15 @@ export function resolveLinkedSource(
   imports?: LinkedImport[],
 ): LinkedSource | undefined {
   if (sourceId !== undefined && imports !== undefined) {
-    let importedSourceId: string | undefined;
+    let importedSourceId = "";
+    let hasImportEdge = false;
     for (const entry of imports) {
       if (entry.importerId !== sourceId || entry.specifier !== specifier) continue;
-      if (importedSourceId !== undefined) return undefined;
+      if (hasImportEdge) return undefined;
       importedSourceId = entry.sourceId;
+      hasImportEdge = true;
     }
-    if (importedSourceId !== undefined) {
+    if (hasImportEdge) {
       let resolved: LinkedSource | undefined;
       for (const dependency of dependencies) {
         if (dependency.sourceId !== importedSourceId) continue;
