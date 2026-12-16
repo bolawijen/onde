@@ -10,7 +10,7 @@ import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } fro
 import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
 import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
-import { warnUnsupported } from "../diagnostic";
+import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray } from "./array";
@@ -242,7 +242,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 export function expr(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
   const supported = exprImpl(dest, expr, ctx, index);
   if (!supported) {
-    if (index >= 0) ctx.warnings.add(`expression ${syntaxKindName((expr as AstTable).kinds[index])} at byte ${(expr as AstTable).starts[index]} cannot be lowered`);
+    if (index >= 0) addWarning(ctx, `expression ${syntaxKindName((expr as AstTable).kinds[index])} at byte ${(expr as AstTable).starts[index]} cannot be lowered`);
     else warnUnsupported(expr as ts.Expression, "expression form is not implemented or cannot be lowered", ctx);
   }
   return supported;
@@ -365,7 +365,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       const layout = materializeObjectLiteral(reg, list, nameNode, ctx, (valueDest, ast, valueIndex, context) =>
         evalExpression(valueDest, ast, context, valueIndex));
       if (layout === undefined) {
-        ctx.warnings.add(`object literal at byte ${list.starts[nameNode]} is not lowered`);
+        addWarning(ctx, `object literal at byte ${list.starts[nameNode]} is not lowered`);
         return;
       }
       commitVariableDestination(nameId, reg, ctx);
