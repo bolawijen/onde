@@ -1109,3 +1109,40 @@ test("self-hosted namespace CallExpr unwraps parenthesized callees and receivers
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("self-hosted namespace CallExpr preserves earlier ABI arguments", () => {
+  const file = createSourceFile(
+    "self-hosted-namespace-nested-registers.ts",
+    "ns.run(7, inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  expect(callIndex).toBeGreaterThanOrEqual(0);
+
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(2);
+
+  const lowered = sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+    if (table.kinds[expression] !== SyntaxKind.CallExpression) return false;
+    movImm(argRegister(0), 99, ctx);
+    movImm(dest, 42, ctx);
+    return true;
+  });
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+
+  expect(lowered).toBe(true);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+  expect(bytes).toContain(0x57);
+  expect(bytes).toContain(0x5f);
+});
