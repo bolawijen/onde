@@ -4,6 +4,7 @@ import { identifierText } from "../parser/identifier";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
+import { operatorText } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { addReg, bitwiseReg, divMod, imulReg, loadElem, loadElemIndexed, movImm, movReg, neg, popReg, pushReg, subReg } from "./control-flow";
@@ -15,6 +16,34 @@ import { loadNameLocation } from "./local-storage";
 import { argvIndex } from "./eval-strings";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+
+function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) return Number.isSafeInteger(Number(astText(table, node)));
+  if (kind === SyntaxKind.Identifier) {
+    const id = readIntern(astText(table, node), ctx);
+    const constant = readNumericConstant(id, ctx);
+    return constant !== undefined ? Number.isSafeInteger(constant) :
+      id >= 0 && !ctx.floatVars[id] &&
+      (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
+  }
+  const child = table.firstChildren[node];
+  if (child === -1) return false;
+  if (kind === SyntaxKind.ParenthesizedExpression) return canLowerTableElementIndex(table, child, ctx);
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operator = operatorText(table, node);
+    return (operator === "+" || operator === "-" || operator === "~") &&
+      canLowerTableElementIndex(table, child, ctx);
+  }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const right = table.nextSiblings[child];
+    const operator = operatorText(table, node);
+    return right !== -1 && ["+", "-", "*", "%", "&", "|", "^"].includes(operator) &&
+      canLowerTableElementIndex(table, child, ctx) &&
+      canLowerTableElementIndex(table, right, ctx);
+  }
+  return false;
+}
 
 export function tableElementAccess(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evaluate: TableEvaluator,
@@ -33,6 +62,8 @@ export function tableElementAccess(
 
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;
+
+  if (!canLowerTableElementIndex(table, arg, ctx)) return false;
 
   const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);

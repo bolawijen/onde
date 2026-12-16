@@ -365,6 +365,18 @@ test("source-table ElementAccessExpression lowers computed indexes through the s
   expect(ctx.warnings).toEqual([]);
 });
 
+
+test("source-table ElementAccessExpression: rejects unsupported indexes before loading the base", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5]; let index = 1; }`);
+  const table = parse(`values[index ** 2];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+});
+
 test("source-table parser preserves optional ElementAccess metadata", () => {
   const table = parse(`values?.[index];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
