@@ -5,8 +5,6 @@ import { compile } from "../harness";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { expr } from "../../src/codegen/eval";
 
 test("bare function return writes the undefined value to rax", () => {
   const ctx = compile("function empty() { return; }");
@@ -137,26 +135,22 @@ test("source typeof call arguments select a known truthy template conditional br
   expect(data).toContain("string");
 });
 
-test("self-host inline invocation flag lowers with the bootstrap TypeScript parser", () => {
+test("self-host inline invocation helper lowers a runtime argv prefix", () => {
   const source = parseTypeScriptSource(
     "src/onde.ts",
     `
-      const isInlineInvocation = Bun.argv[2] === "-e";
-      const out = isInlineInvocation ? Bun.argv[5] : Bun.argv[4];
-      if (isInlineInvocation) {
+      const invocationArg = Bun.argv[2];
+      function isInlineInvocation(): boolean { return invocationArg.startsWith("-e"); }
+      const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
+      if (isInlineInvocation()) {
         let sourcePath = "inline.ts";
         let sourceText = Bun.argv[3];
       }
     `,
   ) as Parameters<typeof typeScriptAstTable>[0];
-  const table = typeScriptAstTable(source);
-  const comparison = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
-  const expressionContext = createContext();
-  expect(comparison).toBeGreaterThanOrEqual(0);
-  expect(expr(0, table, expressionContext, comparison)).toBe(true);
-  expect(expressionContext.warnings).toEqual([]);
+  const ctx = codegen.generate(typeScriptAstTable(source), createContext());
 
-  const ctx = codegen.generate(table, createContext());
   expect(ctx.warnings).toEqual([]);
-  expect(ctx.callFuncs).toEqual([]);
+  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.callFuncs).toHaveLength(3);
 });
