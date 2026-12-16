@@ -190,6 +190,18 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
     const name = identifierText(expression.expression as ts.Identifier);
     const buffer = getBuffer(name, ctx);
     if (buffer !== -1 && canLowerElementIndex(expression.argumentExpression, ctx)) {
+      const size = bufferSize(buffer, ctx);
+      const signed = bufferSigned(buffer, ctx);
+      const literalIndex = expression.argumentExpression;
+      if (literalIndex && literalIndex.kind === SyntaxKind.NumericLiteral) {
+        const displacement = Number((literalIndex as ts.NumericLiteral).text) * size;
+        if (!Number.isSafeInteger(displacement) || displacement < -0x80000000 || displacement > 0x7fffffff)
+          return false;
+        const base = nameValueRegister(buffer, 8, ctx);
+        if (base === undefined) return false;
+        loadElem(dest, base, displacement, size, signed, ctx);
+        return true;
+      }
       const base = nameValueRegister(buffer, 8, ctx);
       if (base === undefined) return false;
       const indexReg = [10, 11, 8].find((reg) => reg !== dest && reg !== base);
@@ -197,7 +209,7 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
       pushReg(base, ctx);
       lowerElementIndex(indexReg, expression.argumentExpression!, ctx, base);
       popReg(base, ctx);
-      loadElemIndexed(dest, base, indexReg, bufferSize(buffer, ctx), bufferSigned(buffer, ctx), ctx);
+      loadElemIndexed(dest, base, indexReg, size, signed, ctx);
       return true;
     }
   }
