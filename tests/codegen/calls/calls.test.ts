@@ -914,6 +914,9 @@ test("source call typeof conditional arguments select statically known branches"
     ['typeof (0 ? 1 : "fallback")', "string"],
     ['typeof ("" ? 1 : 2)', "number"],
     ['typeof (1_000 ? "yes" : false)', "string"],
+    ['typeof (-0 ? "yes" : 1)', "number"],
+    ['typeof (+0 ? 1 : "fallback")', "string"],
+    ['typeof (-1 ? "yes" : false)', "string"],
   ] as const;
 
   for (const [expression, expected] of cases) {

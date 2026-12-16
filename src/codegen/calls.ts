@@ -52,6 +52,26 @@ function declaresFunction(table: AstTable, name: string): boolean {
   return false;
 }
 
+function literalTruthiness(table: AstTable, index: number): boolean | undefined {
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.TrueKeyword) return true;
+  if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
+    return astText(table, node).length > 2;
+  if (kind === SyntaxKind.NumericLiteral)
+    return Number(astText(table, node).replaceAll("_", "")) !== 0;
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operator = operatorText(table, node);
+    const operand = table.firstChildren[node];
+    if ((operator === "+" || operator === "-") && table.kinds[operand] === SyntaxKind.NumericLiteral)
+      return Number(astText(table, operand).replaceAll("_", "")) !== 0;
+  }
+  return undefined;
+}
+
 export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.ParenthesizedExpression)
@@ -76,18 +96,9 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     let test = condition;
     while (table.kinds[test] === SyntaxKind.ParenthesizedExpression)
       test = table.firstChildren[test];
-    const testKind = table.kinds[test];
-    const testText = astText(table, test);
-    const knownTruthy = testKind === SyntaxKind.TrueKeyword ||
-      ((testKind === SyntaxKind.StringLiteral || testKind === SyntaxKind.NoSubstitutionTemplateLiteral) &&
-       testText.length > 2) ||
-      (testKind === SyntaxKind.NumericLiteral && Number(testText.replaceAll("_", "")) !== 0);
-    const knownFalsy = testKind === SyntaxKind.FalseKeyword || testKind === SyntaxKind.NullKeyword ||
-      ((testKind === SyntaxKind.StringLiteral || testKind === SyntaxKind.NoSubstitutionTemplateLiteral) &&
-       testText.length === 2) ||
-      (testKind === SyntaxKind.NumericLiteral && Number(testText.replaceAll("_", "")) === 0);
-    if (knownTruthy) return tableTypeof(table, whenTrue, ctx);
-    if (knownFalsy) return tableTypeof(table, whenFalse, ctx);
+    const knownCondition = literalTruthiness(table, test);
+    if (knownCondition === true) return tableTypeof(table, whenTrue, ctx);
+    if (knownCondition === false) return tableTypeof(table, whenFalse, ctx);
     const trueType = tableTypeof(table, whenTrue, ctx);
     const falseType = tableTypeof(table, whenFalse, ctx);
     return trueType !== undefined && trueType === falseType ? trueType : undefined;
