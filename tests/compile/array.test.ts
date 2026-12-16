@@ -257,7 +257,7 @@ test("ElementAccessExpression: folds exact constant division indexes into fixed 
 });
 
 test("source-table ElementAccessExpression: folds exact constant division indexes into fixed displacements", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
   const table = parse(`values[12 / 3];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -295,7 +295,7 @@ test("ElementAccessExpression: lowers binary indexes with numeric separators", (
 });
 
 test("source-table ElementAccessExpression: lowers binary indexes with numeric separators", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 1; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
   const table = parse("values[index + 1_0];");
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -375,7 +375,7 @@ test("ElementAccessExpression: lowers modulo by a folded constant divisor", () =
 });
 
 test("source-table ElementAccessExpression: lowers modulo by a folded constant divisor", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const table = parse(`values[index % (1 + 1)];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -417,7 +417,7 @@ test("ElementAccessExpression: rejects modulo by negative one before emitting in
 });
 
 test("source-table ElementAccessExpression: rejects modulo by negative one before loading the base", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const table = parse(`values[index % (-1)];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -463,7 +463,7 @@ test("source-table ElementAccessExpression: rejects modulo by a zero numeric con
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a constant zero before loading the base", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const table = parse(`values[index % (-0)];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -646,7 +646,7 @@ test("source-table ElementAccessExpression lowers computed indexes through the s
 
 
 test("source-table ElementAccessExpression: preserves the buffer base while lowering a computed index", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 1; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
   const table = parse(`values[(index + 1) * 2];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -721,7 +721,7 @@ test("ElementAccessExpression: folds bitwise constants with native 64-bit semant
 });
 
 test("source-table ElementAccessExpression: folds bitwise constants with native 64-bit semantics", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
   const table = parse(`values[(~4294967296) - (-4294967297)];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -744,7 +744,7 @@ test("ElementAccessExpression: folds bitwise-not constant indexes into fixed dis
 });
 
 test("source-table ElementAccessExpression: folds bitwise-not constant indexes into fixed displacements", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
   const table = parse(`values[~0];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -756,7 +756,7 @@ test("source-table ElementAccessExpression: folds bitwise-not constant indexes i
 });
 
 test("source-table ElementAccessExpression: accepts bitwise-not constant modulo divisors", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const table = parse(`values[index % ~1];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -820,7 +820,7 @@ test("ElementAccessExpression: rejects fractional constant division indexes", ()
 });
 
 test("source-table ElementAccessExpression: rejects fractional constant division indexes", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
   const table = parse(`values[3 / 2];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -840,7 +840,7 @@ test("ElementAccessExpression: rejects modulo divisors with unsafe intermediate 
 });
 
 test("source-table ElementAccessExpression: rejects modulo divisors with unsafe intermediate constant arithmetic", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const table = parse(`values[index % ((9007199254740991 * 2) - 9007199254740991)];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -881,7 +881,7 @@ test("bufferStore: lowers modulo indexes with a safe constant divisor", () => {
 });
 
 test("bufferStore: rejects modulo indexes with unsafe intermediate divisor arithmetic before emitting", () => {
-  const ctx = compile(`function write() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const id = getBuffer("values", ctx);
   const source = ts.createSourceFile(
     "index.ts",
@@ -900,7 +900,7 @@ test("bufferStore: rejects modulo indexes with unsafe intermediate divisor arith
 });
 
 test("source-table array assignment: rejects modulo divisors with unsafe intermediate arithmetic before emitting", () => {
-  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 7; }`);
+  const ctx = compile(`let values = [1, 2, 3, 4]; let index = 7;`);
   const table = parse(`values[index % ((9007199254740991 * 2) - 9007199254740991)] = 9;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
@@ -916,7 +916,7 @@ test("source-table array assignment: rejects modulo divisors with unsafe interme
 
 test("source-table array assignment: rejects unsafe numeric values before emitting", () => {
   for (const expression of ["values[1] = 9007199254740992;", "values[index] = 9007199254740992;"]) {
-    const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 1; }`);
+    const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
     const table = parse(expression);
     const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
     expect(assignment).toBeGreaterThanOrEqual(0);
@@ -933,7 +933,7 @@ test("source-table array assignment: rejects unsafe numeric values before emitti
 
 test("source-table array assignment: rejects unsafe negative numeric values before emitting", () => {
   for (const expression of ["values[1] = -9007199254740992;", "values[index] = -9007199254740992;"]) {
-    const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 1; }`);
+    const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
     const table = parse(expression);
     const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
     expect(assignment).toBeGreaterThanOrEqual(0);
@@ -950,7 +950,7 @@ test("source-table array assignment: rejects unsafe negative numeric values befo
 
 test("source-table array assignment: accepts numeric separators in indexes and values", () => {
   for (const expression of ["values[1_0] = 9_000;", "values[index] = 9_000;"]) {
-    const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 1; }`);
+    const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
     const table = parse(expression);
     const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
     expect(assignment).toBeGreaterThanOrEqual(0);
@@ -966,7 +966,7 @@ test("source-table array assignment: accepts numeric separators in indexes and v
 });
 
 test("source-table array assignment: uses an immediate store for a literal index and value", () => {
-  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; }`);
+  const ctx = compile(`let values = [1, 2, 3, 4];`);
   const table = parse(`values[1] = 9;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
@@ -1014,7 +1014,7 @@ test("source-table array assignment: preserves operands through nested unary and
 });
 
 test("source-table array assignment: lowers computed bitwise indexes", () => {
-  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 1; }`);
+  const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
   const table = parse(`values[(index | 1) & 3] = 9;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
@@ -1030,7 +1030,7 @@ test("source-table array assignment: lowers computed bitwise indexes", () => {
 
 
 test("source-table array assignment: accepts signed numeric separators in indexes and values", () => {
-  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; }`);
+  const ctx = compile(`let values = [1, 2, 3, 4];`);
   const table = parse(`values[-1_0] = -9_000;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
@@ -1046,7 +1046,7 @@ test("source-table array assignment: accepts signed numeric separators in indexe
 
 
 test("source-table array assignment: rejects unsafe unary-positive numeric values before emitting", () => {
-  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; }`);
+  const ctx = compile(`let values = [1, 2, 3, 4];`);
   const table = parse(`values[1] = +9007199254740992;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
