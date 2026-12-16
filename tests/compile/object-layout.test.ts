@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
+import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../../src/codegen/tables";
 import { readIntern } from "../../src/name";
 import * as ts from "typescript";
 import { objectAccess } from "../../src/codegen/object";
@@ -53,7 +53,7 @@ test("compound string property assignment preserves the receiver property type",
   const layout = ctx.objectLayouts[stateId];
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
-  expect(ctx.objectPropValueTypes[labelSlot]).toBe(2);
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
   expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
   expect(ctx.warnings).toEqual([]);
 });
