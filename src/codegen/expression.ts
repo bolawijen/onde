@@ -3,6 +3,7 @@ import type { CompilerContext } from "./context";
 import { registerObjectLiteral } from "./object-literal";
 import { expr, assignment } from "./eval";
 import { sourceCall, sourceUserCall } from "./calls";
+import { mapTableCall } from "./map";
 import type { AstTable } from "../parser/ast";
 import type * as ts from "typescript";
 
@@ -15,10 +16,14 @@ export function visitExpressionStatement(index: number, expression: ts.Expressio
     let literal = index;
     while (table.kinds[literal] === SyntaxKind.ParenthesizedExpression)
       literal = table.firstChildren[literal];
-    if (table.kinds[literal] === SyntaxKind.CallExpression)
+    if (table.kinds[literal] === SyntaxKind.CallExpression) {
+      const mapCall = mapTableCall(dest, table, literal, ctx, (target, source, context, argument) =>
+        expr(target, source, context, argument));
+      if (mapCall !== undefined) return mapCall;
       return sourceUserCall(dest, table, literal, ctx, (target, source, argument) => expr(target, source, ctx, argument)) ||
         sourceCall(dest, table, literal, ctx, true,
           (target, source, context, argument) => expr(target, source, context, argument));
+    }
     if (table.kinds[literal] === SyntaxKind.ObjectLiteralExpression)
       return registerObjectLiteral(table, literal, ctx) !== undefined;
     if (table.kinds[index] === SyntaxKind.BinaryExpression) {
