@@ -123,6 +123,96 @@ export function recordReturn(operand: number, ctx: CompilerContext): void {
 // Register every top-level `function f(a, b) { ... }` by its statement index.
 // Destructured or default parameters are outside the supported subset and make
 // the function invisible to call resolution.
+type TableReturnInfo = { layout: number; paramIndex: number };
+
+function scanTableLocals(
+  table: AstTable, node: number, ctx: CompilerContext, params: number[],
+  localLayouts: Map<number, number>, localParamIndices: Map<number, number>,
+): number {
+  let localCount = 1;
+  if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
+    const name = table.firstChildren[node];
+    const initializer = name === -1 ? -1 : table.nextSiblings[name];
+    if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier) {
+      const localId = writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx);
+      if (table.kinds[initializer] === SyntaxKind.ObjectLiteralExpression) {
+        const layout = registerObjectLiteral(table, initializer, ctx);
+        if (layout !== undefined) localLayouts.set(localId, layout);
+      } else if (table.kinds[initializer] === SyntaxKind.Identifier) {
+        const sourceId = writeIntern(readUtf8(table.source, table.starts[initializer], nodeLength(table, initializer)), ctx);
+        const layout = localLayouts.get(sourceId);
+        if (layout !== undefined) localLayouts.set(localId, layout);
+        else {
+          const paramIndex = localParamIndices.get(sourceId) ?? params.indexOf(sourceId);
+          if (paramIndex >= 0) localParamIndices.set(localId, paramIndex);
+        }
+      }
+    }
+  }
+  for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested])
+    localCount += scanTableLocals(table, nested, ctx, params, localLayouts, localParamIndices);
+  return localCount;
+}
+
+function tableReturnBranchLayout(
+  table: AstTable, branch: number, ctx: CompilerContext, localLayouts: Map<number, number>,
+): number {
+  if (table.kinds[branch] === SyntaxKind.ObjectLiteralExpression) return -2;
+  if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
+  const id = writeIntern(readUtf8(table.source, table.starts[branch], nodeLength(table, branch)), ctx);
+  return localLayouts.get(id) ?? -1;
+}
+
+function tableReturnBranchParamIndex(
+  table: AstTable, branch: number, ctx: CompilerContext, params: number[],
+  localParamIndices: Map<number, number>,
+): number {
+  if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
+  const id = writeIntern(readUtf8(table.source, table.starts[branch], nodeLength(table, branch)), ctx);
+  return localParamIndices.get(id) ?? params.indexOf(id);
+}
+
+function scanTableReturns(
+  table: AstTable, node: number, ctx: CompilerContext, params: number[],
+  localLayouts: Map<number, number>, localParamIndices: Map<number, number>, result: TableReturnInfo,
+): void {
+  if (table.kinds[node] === SyntaxKind.ReturnStatement && result.layout < 0 && result.paramIndex < 0) {
+    const value = table.firstChildren[node];
+    if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression) {
+      result.layout = registerObjectLiteral(table, value, ctx) ?? -1;
+    } else if (value !== -1 && table.kinds[value] === SyntaxKind.ConditionalExpression) {
+      const condition = table.firstChildren[value];
+      const whenTrue = condition === -1 ? -1 : table.nextSiblings[condition];
+      const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
+      if (whenTrue !== -1 && whenFalse !== -1) {
+        const trueLayout = tableReturnBranchLayout(table, whenTrue, ctx, localLayouts);
+        const falseLayout = tableReturnBranchLayout(table, whenFalse, ctx, localLayouts);
+        const trueParamIndex = tableReturnBranchParamIndex(table, whenTrue, ctx, params, localParamIndices);
+        const falseParamIndex = tableReturnBranchParamIndex(table, whenFalse, ctx, params, localParamIndices);
+        if (trueParamIndex >= 0 && trueParamIndex === falseParamIndex)
+          result.paramIndex = trueParamIndex;
+        if (trueLayout === -2 && falseLayout === -2) {
+          const shared = registerObjectLiteral(table, whenTrue, ctx);
+          if (shared !== undefined && registerObjectLiteral(table, whenFalse, ctx, shared) !== undefined)
+            result.layout = shared;
+        } else if (trueLayout === -2 && falseLayout >= 0) {
+          result.layout = registerObjectLiteral(table, whenTrue, ctx, falseLayout) ?? -1;
+        } else if (falseLayout === -2 && trueLayout >= 0) {
+          result.layout = registerObjectLiteral(table, whenFalse, ctx, trueLayout) ?? -1;
+        } else if (trueLayout >= 0 && trueLayout === falseLayout) {
+          result.layout = trueLayout;
+        }
+      }
+    } else if (value !== -1 && table.kinds[value] === SyntaxKind.Identifier) {
+      const id = writeIntern(readUtf8(table.source, table.starts[value], nodeLength(table, value)), ctx);
+      result.layout = localLayouts.get(id) ?? -1;
+      if (result.layout < 0) result.paramIndex = localParamIndices.get(id) ?? params.indexOf(id);
+    }
+  }
+  for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested])
+    scanTableReturns(table, nested, ctx, params, localLayouts, localParamIndices, result);
+}
+
 export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append = false): void {
   if (!append) {
     ctx.funcNames.length = 0;
@@ -178,81 +268,12 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       const localLayouts = new Map<number, number>();
       const localParamIndices = new Map<number, number>();
       let localSlotCount = 0;
-      const scanLocals = (node: number): void => {
-        localSlotCount++;
-        if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
-          const name = table.firstChildren[node];
-          const initializer = name === -1 ? -1 : table.nextSiblings[name];
-          if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier) {
-            const localId = writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx);
-            if (table.kinds[initializer] === SyntaxKind.ObjectLiteralExpression) {
-              const layout = registerObjectLiteral(table, initializer, ctx);
-              if (layout !== undefined) localLayouts.set(localId, layout);
-            } else if (table.kinds[initializer] === SyntaxKind.Identifier) {
-              const sourceId = writeIntern(readUtf8(table.source, table.starts[initializer], nodeLength(table, initializer)), ctx);
-              const layout = localLayouts.get(sourceId);
-              if (layout !== undefined) localLayouts.set(localId, layout);
-              else {
-                const paramIndex = localParamIndices.get(sourceId) ?? params.indexOf(sourceId);
-                if (paramIndex >= 0) localParamIndices.set(localId, paramIndex);
-              }
-            }
-          }
-        }
-        for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scanLocals(nested);
-      };
-      const scanReturns = (node: number): void => {
-        if (table.kinds[node] === SyntaxKind.ReturnStatement && returnLayout < 0 && returnParamIndex < 0) {
-          const value = table.firstChildren[node];
-          if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression) {
-            returnLayout = registerObjectLiteral(table, value, ctx) ?? -1;
-          } else if (value !== -1 && table.kinds[value] === SyntaxKind.ConditionalExpression) {
-            const condition = table.firstChildren[value];
-            const whenTrue = condition === -1 ? -1 : table.nextSiblings[condition];
-            const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
-            if (whenTrue !== -1 && whenFalse !== -1) {
-              const branchLayout = (branch: number): number => {
-                if (table.kinds[branch] === SyntaxKind.ObjectLiteralExpression) return -2;
-                if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
-                const id = writeIntern(readUtf8(table.source, table.starts[branch], nodeLength(table, branch)), ctx);
-                return localLayouts.get(id) ?? -1;
-              };
-              const branchParamIndex = (branch: number): number => {
-                if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
-                const id = writeIntern(readUtf8(table.source, table.starts[branch], nodeLength(table, branch)), ctx);
-                return localParamIndices.get(id) ?? params.indexOf(id);
-              };
-              const trueLayout = branchLayout(whenTrue);
-              const falseLayout = branchLayout(whenFalse);
-              const trueParamIndex = branchParamIndex(whenTrue);
-              const falseParamIndex = branchParamIndex(whenFalse);
-              if (trueParamIndex >= 0 && trueParamIndex === falseParamIndex) {
-                returnParamIndex = trueParamIndex;
-              }
-              if (trueLayout === -2 && falseLayout === -2) {
-                const shared = registerObjectLiteral(table, whenTrue, ctx);
-                if (shared !== undefined && registerObjectLiteral(table, whenFalse, ctx, shared) !== undefined)
-                  returnLayout = shared;
-              } else if (trueLayout === -2 && falseLayout >= 0) {
-                returnLayout = registerObjectLiteral(table, whenTrue, ctx, falseLayout) ?? -1;
-              } else if (falseLayout === -2 && trueLayout >= 0) {
-                returnLayout = registerObjectLiteral(table, whenFalse, ctx, trueLayout) ?? -1;
-              } else if (trueLayout >= 0 && trueLayout === falseLayout) {
-                returnLayout = trueLayout;
-              }
-            }
-          } else if (value !== -1 && table.kinds[value] === SyntaxKind.Identifier) {
-            const id = writeIntern(readUtf8(table.source, table.starts[value], nodeLength(table, value)), ctx);
-            returnLayout = localLayouts.get(id) ?? -1;
-            if (returnLayout < 0) returnParamIndex = localParamIndices.get(id) ?? params.indexOf(id);
-          }
-        }
-        for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested]) scanReturns(nested);
-      };
       if (body !== -1) {
-        scanLocals(body);
-        scanReturns(body);
-
+        localSlotCount = scanTableLocals(table, body, ctx, params, localLayouts, localParamIndices);
+        const returnInfo = { layout: -1, paramIndex: -1 };
+        scanTableReturns(table, body, ctx, params, localLayouts, localParamIndices, returnInfo);
+        returnLayout = returnInfo.layout;
+        returnParamIndex = returnInfo.paramIndex;
       }
       ctx.funcLocalCounts.push(localSlotCount);
       ctx.funcReturnLayouts.push(returnLayout);
