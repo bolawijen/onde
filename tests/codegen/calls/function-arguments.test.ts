@@ -67,3 +67,24 @@ test("source AST calls preserve mixed earlier arguments across a nested function
   expect(bytes.slice(nestedCall - 2, nestedCall)).toEqual([0x57, 0x56]);
   expect(bytes.slice(nestedCall + 5, nestedCall + 7)).toEqual([0x5e, 0x5f]);
 });
+
+test("source AST failed nested argument restores earlier ABI registers without recording a call", () => {
+  const file = createSourceFile(
+    "source-failed-nested-function-arguments.ts",
+    "function target(a, b, c) {} target(11, 1.25, unsupported());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const ctx = createContext();
+
+  generateModules(typeScriptAstTable(file), [], ctx);
+
+  expect(ctx.callFuncs).toEqual([]);
+  expect(ctx.callOperands).toEqual([]);
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const restore = bytes.findIndex((byte, index) =>
+    byte === 0x5e && bytes[index + 1] === 0x5f);
+  expect(restore).toBeGreaterThanOrEqual(2);
+  expect(bytes.slice(restore - 2, restore)).toEqual([0x57, 0x56]);
+  expect(ctx.warnings.some((warning) => warning.includes("cannot be lowered"))).toBe(true);
+});
