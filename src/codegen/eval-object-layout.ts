@@ -52,7 +52,9 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
       const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
       for (let parameter = 0; parameter < count; parameter++) {
         if (ctx.funcParamNames[start + parameter] !== rootId) continue;
-        layout = ctx.funcParamLayouts[start + parameter] ?? layout;
+        const layoutIndex = start + parameter;
+        if (ctx.funcParamLayoutStates[layoutIndex] === 1)
+          layout = ctx.funcParamLayoutIds[layoutIndex];
         break;
       }
     }
