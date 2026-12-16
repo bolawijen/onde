@@ -484,7 +484,13 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
               initializer !== -1) {
             const initial = unwrapTableExpression(table, initializer);
             const initialKind = table.kinds[initial];
-            if (initialKind !== SyntaxKind.Identifier) {
+            if (initialKind === SyntaxKind.Identifier) {
+              const initialId = readIntern(astText(table, initial), ctx);
+              if (initialId !== -1 && (ctx.runtimeStringVars[initialId] ||
+                  (readU32(ctx.stringVals, initialId) !== undefined &&
+                   readU32(ctx.stringVals, initialId) !== 0)))
+                return "string";
+            } else {
               const initialType = tableTypeof(table, initial, ctx);
               if (initialType !== undefined) return initialType;
             }
