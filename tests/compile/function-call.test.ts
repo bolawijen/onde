@@ -2,7 +2,7 @@
 
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
-import { isSelfhostBuildInvocation } from "../../src/parser/selfhost-mode";
+import { isCompilerSource } from "../../src/parser/selfhost-mode";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
@@ -155,8 +155,9 @@ test("self-host inline invocation helper lowers a runtime argv prefix", () => {
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(2);
 });
-test("self-host build invocation accepts the source path directly", () => {
-  expect(isSelfhostBuildInvocation("src/onde.ts")).toBe(true);
-  expect(isSelfhostBuildInvocation("/workspace/onde/src/onde.ts")).toBe(true);
-  expect(isSelfhostBuildInvocation("src/other.ts")).toBe(false);
+test("self-host compiler source detection accepts supported path forms", () => {
+  expect(isCompilerSource("src/onde.ts")).toBe(true);
+  expect(isCompilerSource("/workspace/onde/src/onde.ts")).toBe(true);
+  expect(isCompilerSource("C:\\workspace\\onde\\src\\onde.ts")).toBe(true);
+  expect(isCompilerSource("src/other.ts")).toBe(false);
 });
