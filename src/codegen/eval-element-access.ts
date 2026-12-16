@@ -17,6 +17,11 @@ import { elementDisplacement } from "./element-displacement";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
+function safeIndexArithmetic(left: number, right: number, operator: "+" | "-" | "*"): number | undefined {
+  const value = operator === "+" ? left + right : operator === "-" ? left - right : left * right;
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
 function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node));
@@ -38,9 +43,9 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
     const rightValue = tableIndexConstant(table, right, ctx);
     if (leftValue === undefined || rightValue === undefined) return undefined;
     switch (operatorText(table, node)) {
-      case "+": return leftValue + rightValue;
-      case "-": return leftValue - rightValue;
-      case "*": return leftValue * rightValue;
+      case "+": return safeIndexArithmetic(leftValue, rightValue, "+");
+      case "-": return safeIndexArithmetic(leftValue, rightValue, "-");
+      case "*": return safeIndexArithmetic(leftValue, rightValue, "*");
       default: return undefined;
     }
   }
@@ -162,9 +167,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
       const right = elementIndexConstant(binary.right, ctx);
       if (left === undefined || right === undefined) return undefined;
       switch (binary.operatorToken.kind) {
-        case SyntaxKind.PlusToken: return left + right;
-        case SyntaxKind.MinusToken: return left - right;
-        case SyntaxKind.AsteriskToken: return left * right;
+        case SyntaxKind.PlusToken: return safeIndexArithmetic(left, right, "+");
+        case SyntaxKind.MinusToken: return safeIndexArithmetic(left, right, "-");
+        case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
         default: return undefined;
       }
     }
