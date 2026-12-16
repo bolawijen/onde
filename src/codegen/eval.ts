@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
-import { allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
+import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
 import { allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
@@ -33,7 +33,7 @@ import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
 import { literalNullishness, isStringValue, isBooleanConditionSupported } from "./eval-predicates";
 import { argvIndex } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
-import { evalSourceString } from "./eval-source-strings";
+
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableAssignment, applyTableCompound } from "./eval-assignment";

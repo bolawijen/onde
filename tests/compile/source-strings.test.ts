@@ -5,7 +5,7 @@ import { loadModules } from "../../src/plugin";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { evalSourceString } from "../../src/codegen/eval-source-strings";
+import { evalSourceString } from "../../src/codegen/tables";
 
 function compileWithPlugins(source: string) {
   const ctx = createContext();

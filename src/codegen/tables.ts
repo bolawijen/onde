@@ -1,7 +1,10 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
+import type { AstTable } from "../parser/ast";
+import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
+import { astText } from "./ast-text";
 import { readU32, writeU32 } from "./args";
 import { readNameId, readNameLocation, readIntern, readInternText, writeIntern, writeNameLocation } from "../name";
 import { mmap } from "./syscall";
@@ -50,6 +53,64 @@ export function evalString(expr: ts.Expression, ctx: CompilerContext): string | 
     default:
       return null;
   }
+}
+
+function decodeSourceString(value: string): string {
+  return value.replace(/\\([\\'"nrt0])/g, (_, char: string) =>
+    ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char);
+}
+
+// Evaluate compile-time strings directly from the native AST table. Only
+// constant string '+' trees are folded; runtime arithmetic remains rejected.
+export function evalSourceString(
+  table: AstTable, index: number, ctx: CompilerContext, depth = 0,
+): string | undefined {
+  if (index < 0 || depth > 64) return undefined;
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+  const kind = table.kinds[node];
+
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
+    return decodeSourceString(astText(table, node).slice(1, -1));
+
+  if (kind === SyntaxKind.Identifier) {
+    const id = readIntern(astText(table, node), ctx);
+    const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
+    return stored === undefined || stored === 0 ? undefined : readInternText(stored - 1, ctx);
+  }
+
+  if (kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "+") {
+    const left = table.firstChildren[node];
+    const right = left === -1 ? -1 : table.nextSiblings[left];
+    if (left === -1 || right === -1) return undefined;
+    const a = evalSourceString(table, left, ctx, depth + 1);
+    const b = a === undefined ? undefined : evalSourceString(table, right, ctx, depth + 1);
+    return a === undefined || b === undefined ? undefined : a + b;
+  }
+
+  if (kind === SyntaxKind.TemplateExpression) {
+    const head = table.firstChildren[node];
+    if (head === -1 || table.kinds[head] !== SyntaxKind.TemplateHead) return undefined;
+    let result = decodeSourceString(astText(table, head).slice(1, -2));
+    for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
+      if (table.kinds[span] !== SyntaxKind.TemplateSpan) return undefined;
+      const expression = table.firstChildren[span];
+      const tail = expression === -1 ? -1 : table.nextSiblings[expression];
+      if (expression === -1 || tail === -1) return undefined;
+      const value = evalSourceString(table, expression, ctx, depth + 1);
+      if (value === undefined) return undefined;
+      const tailText = astText(table, tail);
+      const tailKind = table.kinds[tail];
+      const segment = tailKind === SyntaxKind.TemplateTail ? tailText.slice(1, -1) :
+        tailKind === SyntaxKind.TemplateMiddle ? tailText.slice(1, -2) : undefined;
+      if (segment === undefined) return undefined;
+      result += value + decodeSourceString(segment);
+    }
+    return result;
+  }
+
+  return undefined;
 }
 
 // ─── buffer metadata ────────────────────────────────────────────────────

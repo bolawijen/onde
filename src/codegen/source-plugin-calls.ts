@@ -8,8 +8,7 @@ import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
-import { getBuffer, bufferSize } from "./tables";
-import { evalSourceString } from "./eval-source-strings";
+import { evalSourceString, getBuffer, bufferSize } from "./tables";
 import { tableTypeof, typeofExpression } from "./call-types";
 import * as ts from "typescript";
 
