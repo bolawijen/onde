@@ -1,7 +1,7 @@
 import type { CompilerContext } from "./context";
 import { cmpJccFalse, cmp, jccFalse, jmp, loadByte, movImm, patchJump } from "./control-flow";
 import { CMP_EQ } from "./ops";
-import { bunArg } from "./calls";
+import { bunArg } from "./call-arguments";
 import type { AstTable } from "../parser/ast";
 import { stringLiteralValue } from "./eval-strings";
 

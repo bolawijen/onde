@@ -10,6 +10,8 @@ import type { Operand } from "./control-flow";
 import { cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patchJump } from "./control-flow";
 import type { CmpOp } from "./ops";
 import { CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from "./ops";
+import { argvIndex, stringLiteralValue } from "./eval-strings";
+import { compareArgvString } from "./eval-argv";
 import { stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset } from "./tables";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
@@ -231,6 +233,24 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
   if (op === undefined) {
     if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+  }
+  if (op === CMP_EQ || op === CMP_NE) {
+    const leftNode = table.firstChildren[index];
+    const rightNode = table.nextSiblings[leftNode];
+    const leftArgv = argvIndex(table, leftNode);
+    const rightArgv = argvIndex(table, rightNode);
+    const rightValue = leftArgv === undefined ? undefined : stringLiteralValue(table, rightNode);
+    const leftValue = rightArgv === undefined ? undefined : stringLiteralValue(table, leftNode);
+    const argv = leftArgv ?? rightArgv;
+    const value = rightValue ?? leftValue;
+    if (argv !== undefined && value !== undefined) {
+      if (!compareArgvString(CONDITION_R_RAX, argv, value, ctx)) return undefined;
+      return {
+        left: { reg: CONDITION_R_RAX },
+        right: { imm: op === CMP_EQ ? 1 : 0 },
+        jcc: cmpJccFalse(CMP_EQ),
+      };
+    }
   }
   let left = resolveTableOperand(table, table.firstChildren[index], R_R10, ctx);
   let right = resolveTableOperand(table, table.nextSiblings[table.firstChildren[index]], R_R11, ctx);

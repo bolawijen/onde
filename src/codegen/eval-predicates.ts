@@ -6,6 +6,7 @@ import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, nodeLength, operatorText } f
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
+import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
 
 export function literalNullishness(expr: ts.Expression): boolean | undefined {
@@ -76,7 +77,10 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
     index = table.firstChildren[index];
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
-      kind === SyntaxKind.FalseKeyword) return true;
+      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.StringLiteral ||
+      kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
+  if (kind === SyntaxKind.ElementAccessExpression) return argvIndex(table, index) !== undefined;
+  if (kind === SyntaxKind.CallExpression) return true;
   if (kind === SyntaxKind.Identifier) {
     const name = astText(table, index);
     const id = readIntern(name, ctx);
