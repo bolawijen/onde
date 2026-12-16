@@ -1,5 +1,5 @@
 import type { AstTable } from "../parser/ast";
-import type { LinkedImport, LinkedSource } from "./index";
+import type { LinkedImport, LinkedSource } from "./module-resolution";
 
 export type ModuleGraph = {
   modules: LinkedSource[];
