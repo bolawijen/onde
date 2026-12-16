@@ -47,6 +47,15 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   } else if (table.kinds[root] === SyntaxKind.Identifier) {
     const rootId = readIntern(astText(table, root), ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+    if (rootId >= 0 && ctx.activeFunction >= 0) {
+      const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+      const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+      for (let parameter = 0; parameter < count; parameter++) {
+        if (ctx.funcParamNames[start + parameter] !== rootId) continue;
+        layout = ctx.funcParamLayouts.get(ctx.activeFunction)?.[parameter] ?? layout;
+        break;
+      }
+    }
   } else if (table.kinds[root] === SyntaxKind.ConditionalExpression) {
     // Branches may have different root layouts while exposing the same
     // object layout through the requested property path.
