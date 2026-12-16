@@ -172,6 +172,19 @@ test("ElementAccessExpression: lowers computed TypeScript array indexes", () => 
   expect(ctx.warnings).toEqual([]);
 });
 
+test("ElementAccessExpression: uses a direct displacement for a literal index", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
+  const source = ts.createSourceFile("index.ts", "values[1];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  const emitted = ctx.instructs.slice(before);
+  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x08])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x41, 0xba, 1, 0, 0, 0])).toBe(-1);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression: rejects optional access before emitting instructions", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
   const source = ts.createSourceFile("index.ts", "values?.[index];", ts.ScriptTarget.Latest, true);
