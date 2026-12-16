@@ -84,6 +84,9 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
     const indexId = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
     if (indexId < 0 || (readNameLocation(indexId, ctx) === undefined && readNameId(indexId, ctx) === undefined)) return false;
   }
+  const size = bufferSize(buf, ctx);
+  const byteOffset = fixedIndex === undefined ? undefined : fixedIndex * size;
+  if (byteOffset !== undefined && (!Number.isSafeInteger(byteOffset) || byteOffset < -0x80000000 || byteOffset > 0x7fffffff)) return false;
   const baseId = readIntern(name, ctx);
   const baseLocation = readNameLocation(baseId, ctx);
   const baseRegister = baseLocation?.kind === "global" && baseLocation.register !== undefined
@@ -92,10 +95,9 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
   if (baseRegister === undefined || dest === baseRegister) return false;
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
-  const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);
-  if (fixedIndex !== undefined) {
-    loadElem(dest, name, fixedIndex * size, size, signed, ctx);
+  if (byteOffset !== undefined) {
+    loadElem(dest, name, byteOffset, size, signed, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;
