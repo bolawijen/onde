@@ -1177,7 +1177,7 @@ test("self-hosted namespace CallExpr unwraps parenthesized callees and receivers
   ctx.funcParamCounts.push(1);
   let nestedEvaluations = 0;
 
-  const lowered = sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+  const lowered = sourceUserCall(0, table, callIndex, ctx, (dest, _table, _ctx, expression) => {
     if (table.kinds[expression] !== SyntaxKind.CallExpression) return false;
     nestedEvaluations++;
     movImm(dest, 17, ctx);
@@ -1212,7 +1212,7 @@ test("self-hosted namespace CallExpr preserves earlier ABI arguments", () => {
   ctx.namespaceImportFunctions.push(0);
   ctx.funcParamCounts.push(2);
 
-  const lowered = sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+  const lowered = sourceUserCall(0, table, callIndex, ctx, (dest, _table, _ctx, expression) => {
     if (table.kinds[expression] !== SyntaxKind.CallExpression) return false;
     movImm(argRegister(0), 99, ctx);
     movImm(dest, 42, ctx);
@@ -1402,7 +1402,7 @@ test("self-hosted namespace CallExpr restores saved ABI arguments when a later a
   ctx.namespaceImportFunctions.push(0);
   ctx.funcParamCounts.push(2);
 
-  expect(sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+  expect(sourceUserCall(0, table, callIndex, ctx, (dest, _table, _ctx, expression) => {
     if (table.kinds[expression] !== SyntaxKind.NumericLiteral) return false;
     movImm(dest, 7, ctx);
     return true;
@@ -1454,7 +1454,7 @@ test("self-hosted namespace CallExpr balances saved ABI registers for failures a
     ctx.namespaceImportFunctions.push(0);
     ctx.funcParamCounts.push(argumentCount);
 
-    expect(sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+    expect(sourceUserCall(0, table, callIndex, ctx, (dest, _table, _ctx, expression) => {
       if (table.kinds[expression] !== SyntaxKind.NumericLiteral) return false;
       movImm(dest, table.starts[expression], ctx);
       return true;
