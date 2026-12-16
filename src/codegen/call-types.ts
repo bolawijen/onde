@@ -502,6 +502,29 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
 }
 
 
+function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext): boolean {
+  if (!ts.isIdentifier(expr.expression)) return false;
+  const fi = funcIndex(expr.expression.text, ctx);
+  if (fi < 0) return false;
+  const source = ctx.funcSources[fi];
+  if (!source || !ts.isSourceFile(source)) return false;
+  const statement = source.statements[ctx.funcStmts[fi]];
+  if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
+  let sawReturn = false;
+  let allTruthy = true;
+  const visit = (node: ts.Node): void => {
+    if (node !== statement.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
+    if (ts.isReturnStatement(node)) {
+      sawReturn = true;
+      if (!node.expression || staticExpressionTruthiness(node.expression, ctx) !== true) allTruthy = false;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(statement.body);
+  return sawReturn && allTruthy;
+}
+
 function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
   const kind = expr.kind;
   if (kind === ts.SyntaxKind.ParenthesizedExpression ||
@@ -517,7 +540,8 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
     const template = expr as ts.TemplateExpression;
     if (template.head.text.length > 0) return true;
     return template.templateSpans.some(span =>
-      span.literal.text.length > 0 || staticExpressionTruthiness(span.expression, ctx) === true);
+      span.literal.text.length > 0 || staticExpressionTruthiness(span.expression, ctx) === true ||
+      ts.isCallExpression(span.expression) && staticCallReturnsTruthy(span.expression, ctx));
   }
   if (kind === ts.SyntaxKind.NumericLiteral)
     return Number((expr as ts.NumericLiteral).text.replaceAll("_", "")) !== 0;
