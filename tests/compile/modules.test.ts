@@ -106,6 +106,18 @@ test("linker rejects an imported alias that shadows a local const", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("linker rejects a namespace import that shadows a local const", () => {
+  const ctx = link(
+    'import * as values from "./values"; const values = 1;',
+    [{ specifier: "./values", source: "export const answer = 42;" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./values" imported by "<entry>" binds "values", which conflicts with a local declaration',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker keeps same-named private functions distinct across modules", () => {
   const ctx = link(
     'import { first } from "./first"; import { second } from "./second"; let a = first(); let b = second();',
