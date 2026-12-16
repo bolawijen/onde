@@ -26,47 +26,58 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
       const kind = dependency.ast.kinds[node];
       if (kind === SyntaxKind.VariableStatement) {
-        const declaration = dependency.ast.firstChildren[node];
-        const name = declaration === -1 ? -1 : dependency.ast.firstChildren[declaration];
-        const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
-        // Module state is a single const binding with an initializer. Whether
-        // the initializer itself can be lowered is decided by the ordinary
-        // variable lowering, which reports its own warning.
-        //
-        // let/var are rejected: variables live in r12-r15 and every function
-        // restores the caller's registers on return, so writes would be lost.
         const flags = dependency.ast.flags[node];
         const isConst = (flags & AST_FLAG_CONST) !== 0;
         if ((flags & (AST_FLAG_LET | AST_FLAG_VAR)) !== 0) {
           ctx.warnings.push(`linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
-        if (!isConst || declaration === -1 ||
-            dependency.ast.nextSiblings[declaration] !== -1 || name === -1 ||
-            dependency.ast.kinds[name] !== SyntaxKind.Identifier || initializer === -1) {
+        if (!isConst) {
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
-        // Linked modules share one flat name table, so two bindings with the
-        // same name would silently alias each other.
-        const stateName = readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
-        const numericValue = dependency.ast.kinds[initializer] === SyntaxKind.NumericLiteral
-          ? readUtf8(dependency.ast.source, dependency.ast.starts[initializer], nodeLength(dependency.ast, initializer))
-          : undefined;
-        const exported = (flags & AST_FLAG_EXPORTED) !== 0;
-        const previousState = stateNames.get(stateName);
-        if (previousState !== undefined) {
-          // Equal numeric constants can share one flat binding only when
-          // at most one declaration is exported. Two same-named exports remain
-          // ambiguous even when their values happen to match.
-          if (!(exported && previousState.exported) &&
-              numericValue !== undefined && previousState.numericValue === numericValue) continue;
-          ctx.warnings.push(
-            `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
-          );
+
+        // A TypeScript VariableStatement contains a VariableDeclarationList,
+        // which can hold multiple declarations. Validate every binding rather
+        // than mistaking the list node for a single declaration.
+        const declarations: number[] = [];
+        for (let child = dependency.ast.firstChildren[node]; child !== -1; child = dependency.ast.nextSiblings[child]) {
+          if (dependency.ast.kinds[child] === SyntaxKind.VariableDeclaration) {
+            declarations.push(child);
+          } else if (dependency.ast.kinds[child] === SyntaxKind.VariableDeclarationList) {
+            for (let declaration = dependency.ast.firstChildren[child]; declaration !== -1; declaration = dependency.ast.nextSiblings[declaration]) {
+              if (dependency.ast.kinds[declaration] === SyntaxKind.VariableDeclaration) declarations.push(declaration);
+            }
+          }
+        }
+        if (declarations.length === 0) {
+          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
-        stateNames.set(stateName, { specifier: dependency.specifier, numericValue, exported });
+        for (const declaration of declarations) {
+          const name = dependency.ast.firstChildren[declaration];
+          const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
+          if (name === -1 || dependency.ast.kinds[name] !== SyntaxKind.Identifier ||
+              initializer === -1 || dependency.ast.nextSiblings[initializer] !== -1) {
+            ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+            return false;
+          }
+          const stateName = readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
+          const numericValue = dependency.ast.kinds[initializer] === SyntaxKind.NumericLiteral
+            ? readUtf8(dependency.ast.source, dependency.ast.starts[initializer], nodeLength(dependency.ast, initializer))
+            : undefined;
+          const exported = (flags & AST_FLAG_EXPORTED) !== 0;
+          const previousState = stateNames.get(stateName);
+          if (previousState !== undefined) {
+            if (!(exported && previousState.exported) &&
+                numericValue !== undefined && previousState.numericValue === numericValue) continue;
+            ctx.warnings.push(
+              `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
+            );
+            return false;
+          }
+          stateNames.set(stateName, { specifier: dependency.specifier, numericValue, exported });
+        }
       } else if (kind === SyntaxKind.ExportDeclaration) {
         let reexportSpecifier = -1;
         for (let child = dependency.ast.firstChildren[node]; child !== -1; child = dependency.ast.nextSiblings[child]) {
