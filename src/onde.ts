@@ -118,7 +118,7 @@ if (!selfhost) {
   const parsed = parseSelfhostText(sourceName, sourceText, useNative);
   codegen.generate(parsed, context);
 }
-if (selfhost) assertNoUnsupported(context);
+if (selfhost) assertNoUnsupported(context, 700);
 // Warning-array iteration is intentionally omitted from this self-host entrypoint;
 // the native source backend does not yet lower dynamic for-of loops.
 
