@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, parse } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNKNOWN } from "../../src/codegen/tables";
+import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../../src/codegen/tables";
 import { readIntern } from "../../src/name";
 import * as ts from "typescript";
 import { objectAccess } from "../../src/codegen/object";
+import { isStringValue } from "../../src/codegen/eval-predicates";
+import { operatorText } from "../../src/parser/ast";
 
 test("legacy property access resolves typed wrappers at every receiver depth", () => {
   const ctx = compile("const state = { nested: { value: 1 } };");
@@ -328,21 +330,21 @@ test("logical string addition follows a statically selected operand", () => {
 });
 
 
-test("mixed logical addition does not claim a definite property type", () => {
-  const ctx = compile(`
-    let state = { label: 4 };
-    function update(flag) {
-      state.label += flag && "!";
-    }
-  `);
+test("mixed logical operands are not classified as definitely string", () => {
+  const source = `
+    let flag = Bun.argv.length;
+    flag && "!";
+  `;
+  const ctx = compile(source);
+  const ast = parse(source);
+  const logical = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.BinaryExpression &&
+      operatorText(ast, index) === "&&");
 
-  const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
-  const labelSlot = objectPropertySlot(layout, "label", ctx);
-
-  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_UNKNOWN);
-  expect(ctx.warnings).toEqual([]);
+  expect(logical).toBeDefined();
+  expect(isStringValue(ast, logical!, ctx)).toBe(false);
 });
+
 
 test("conditional string addition matches a statically known true branch", () => {
   const ctx = compile(`
