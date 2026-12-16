@@ -48,7 +48,7 @@ function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx:
   // Direct Bun.argv[n] is a runtime C string even though its receiver is an
   // ElementAccessExpression rather than a plugin namespace identifier.
   const receiverText = astText(table, receiver);
-  const argvMatch = /^Bun\\.argv\\[(\\d+)\\]$/.exec(receiverText);
+  const argvMatch = /^Bun\.argv\[(\d+)\]$/.exec(receiverText);
   if (argvMatch) {
     const index = Number(argvMatch[1]);
     if (!Number.isSafeInteger(index) || index < 2) return false;
