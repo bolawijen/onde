@@ -117,6 +117,8 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
       return false;
     }
     if (exports) ctx.namespaceImports.set(info.namespace, { spec: info.spec, exports });
+    const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
+    if (!checkImportLocalConflicts(source, info, importer, ctx)) return false;
   }
   if (info.bindings.length === 0) return true;
   if (!exports) {
