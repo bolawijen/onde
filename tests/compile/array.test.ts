@@ -37,6 +37,13 @@ function hasScaledArrayLoad(bytes: { length: number; load?: (index: number) => n
   return false;
 }
 
+test("numeric literals: lowers positive and negative numeric separators", () => {
+  const ctx = compile(`let positive = 9_000; let negative = -9_000;`);
+  expect(findBytes(ctx.instructs, [0x48, 0xb8, 0x28, 0x23, 0, 0, 0, 0, 0, 0])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0x48, 0xb8, 0xd8, 0xdc, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("array literal: allocates eight bytes per element", () => {
   const ctx = compile(`let values = [7, 12];`);
   const id = getBuffer("values", ctx);
