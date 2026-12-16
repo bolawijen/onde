@@ -6,7 +6,7 @@ import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { validateLinkedDependencies } from "./module-validation";
 import { exportedLocalName } from "./module-symbols";
-import { checkImports, exportsFor, importInfo, linkedDependency, sourceIdFor } from "./module-linking";
+import { checkImports, exportsFor, importInfo, linkedDependency, resolveExportBinding, sourceIdFor } from "./module-linking";
 import { moduleImports } from "./module-resolution";
 import type { LinkedImport, LinkedSource } from "./module-resolution";
 export { moduleImports, resolveLinkedSource } from "./module-resolution";
@@ -304,9 +304,9 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         ctx.namespaceImportStarts.push(ctx.namespaceImportMemberIds.length);
         let count = 0;
         for (const member of exports) {
-          const localName = exportedLocalName(dependency.ast, member);
-          if (localName === undefined) continue;
-          const target = funcIndexInSource(localName, dependency.ast, ctx);
+          const resolved = resolveExportBinding(dependency.ast, member, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+          if (resolved === undefined) continue;
+          const target = funcIndexInSource(resolved.localName, resolved.source, ctx);
           if (target === -1) continue;
           ctx.namespaceImportMemberIds.push(writeIntern(member, ctx));
           ctx.namespaceImportFunctions.push(target);
@@ -327,7 +327,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           }
           continue;
         }
-        const target = funcIndexInSource(exportedName, dependency.ast, ctx);
+        const target = funcIndexInSource(exportedName, resolved.source, ctx);
         if (target === -1) continue;
         if (ctx.funcNames.some((nameId, index) =>
           nameId === localId && ctx.funcOwnerSources[index] === source)) continue;
@@ -392,9 +392,9 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
       let count = 0;
       for (const member of exports) {
-        const localName = exportedLocalName(dependency.ast, member);
-        if (localName === undefined || funcIndexInSource(localName, dependency.ast, ctx) !== -1) continue;
-        const id = readIntern(localName, ctx);
+        const resolved = resolveExportBinding(dependency.ast, member, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+        if (resolved === undefined || funcIndexInSource(resolved.localName, resolved.source, ctx) !== -1) continue;
+        const id = readIntern(resolved.localName, ctx);
         if (id === -1 || (readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined)) continue;
         ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));
         ctx.namespaceConstantValueIds.push(id);
