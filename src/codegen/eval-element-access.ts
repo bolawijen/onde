@@ -52,6 +52,9 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case "+": return safeIndexArithmetic(leftValue, rightValue, "+");
       case "-": return safeIndexArithmetic(leftValue, rightValue, "-");
       case "*": return safeIndexArithmetic(leftValue, rightValue, "*");
+      case "&": return leftValue & rightValue;
+      case "|": return leftValue | rightValue;
+      case "^": return leftValue ^ rightValue;
       default: return undefined;
     }
   }
@@ -175,6 +178,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.PlusToken: return safeIndexArithmetic(left, right, "+");
         case SyntaxKind.MinusToken: return safeIndexArithmetic(left, right, "-");
         case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
+        case SyntaxKind.AmpersandToken: return left & right;
+        case SyntaxKind.BarToken: return left | right;
+        case SyntaxKind.CaretToken: return left ^ right;
         default: return undefined;
       }
     }
