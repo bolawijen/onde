@@ -4,21 +4,25 @@ import type { CompilerContext } from "./codegen/context";
 import { nodeLength } from "./parser/ast";
 import type { AstTable } from "./parser/ast";
 import { decodeUtf8 } from "./name";
+
+function withoutByteOffsets(warning: string): string {
+  return warning.replace(/\s+at byte\s+\d+/gi, "");
+}
 // import { Bytes } from "./bytes";
 
 // Source offsets identify occurrences, not distinct unsupported lowering rules.
 // Keep the first location while deduplicating the same rule within a source file.
 export function warningKey(warning: string): string {
-  return warning
-    .replace(/ at byte \d+/g, "")
-    .replace(/^(.*?):\d+:\d+: warning:/, "$1: warning:");
+  return withoutByteOffsets(warning)
+    .replace(/^(.*?):\\d+:\\d+: warning:/, "$1: warning:");
 }
 
 export function addWarning(ctx: CompilerContext, warning: string): void {
-  const key = warningKey(warning);
+  const normalized = withoutByteOffsets(warning);
+  const key = warningKey(normalized);
   if (ctx.warningKeys.has(key)) return;
   ctx.warningKeys.add(key);
-  ctx.warnings.add(warning);
+  ctx.warnings.add(normalized);
 }
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
@@ -45,9 +49,9 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
 // A self-host artifact must not silently omit code after any unsupported
 // lowering diagnostic. Normal compilation can still surface these as warnings.
 export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number): void {
-  if (ctx.warnings.size === 0) return;
+  const warnings = Array.from(new Set(Array.from(ctx.warnings, withoutByteOffsets)));
+  if (warnings.length === 0) return;
   const limit = detailLimit === undefined ? 20 : detailLimit;
-  const warnings = Array.from(ctx.warnings);
   const details = warnings.slice(0, limit)
     .map((warning, index) => `${index + 1}. ${warning}`)
     .join("\n");
