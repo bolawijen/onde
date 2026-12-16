@@ -136,6 +136,17 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   const operandSource = operand === -1 ? "" : astText(table, operand).trim();
   const sourceText = astText(table, index).trim();
   const candidateNames = [operandSource, sourceText.startsWith("typeof") ? sourceText.slice(6).trim() : ""];
+  // Resolve tracked runtime strings by their interned names as well. The
+  // source-table child span can include the keyword, so its child identifier
+  // is not always a reliable lookup key.
+  for (let id = 0; id < ctx.runtimeStringVars.length; id++) {
+    if (ctx.runtimeStringVars[id] !== 1) continue;
+    const name = readInternText(id, ctx);
+    if (name !== undefined && candidateNames.includes(name)) {
+      type = "string";
+      break;
+    }
+  }
   for (const candidate of candidateNames) {
     if (!candidate || !/^[A-Za-z_$][\w$]*$/.test(candidate)) continue;
     const id = readIntern(candidate, ctx);
