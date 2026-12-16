@@ -1,5 +1,5 @@
 import type { CompilerContext } from "./context";
-import { movReg } from "./control-flow";
+import { movImm, movReg } from "./control-flow";
 import { isNameVarRegister } from "../name";
 
 export const SYS_READ          = 0x00;
@@ -43,6 +43,30 @@ const MAP_ANON_PRIVATE = MAP_PRIVATE | MAP_ANONYMOUS;
 // Sizes are passed through `mov esi, imm32`; keep requested allocations within
 // a conservative positive signed-32-bit limit.
 export const MAX_MMAP_SIZE = 0x7ffff000;
+
+
+/** Anonymous mmap whose byte length is held in a runtime register. */
+export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerContext): void {
+  if (!Number.isInteger(sizeRegister) || sizeRegister < 0 || sizeRegister > 15 ||
+      !Number.isInteger(dest) || dest < 0 || dest > 15)
+    throw new RangeError("mmap register index is outside the x86-64 general-purpose register range");
+
+  ctx.instructs.push(0xb8, SYS_MMAP, 0, 0, 0, 0x31, 0xff);
+  movReg(6, sizeRegister, ctx);
+  movImm(2, PROT_RW, ctx);
+  movImm(10, MAP_ANON_PRIVATE, ctx);
+  movImm(8, -1, ctx);
+  movImm(9, 0, ctx);
+  ctx.instructs.push(
+    0x0f, 0x05,
+    0x48, 0x85, 0xc0,
+    0x79, 0x0c,
+    0xbf, 0x01, 0, 0, 0,
+    0xb8, SYS_EXIT, 0, 0, 0,
+    0x0f, 0x05,
+  );
+  if (dest !== 0) movReg(dest, 0, ctx);
+}
 
 // exit(code): mov eax, SYS_exit ; mov edi, code ; syscall
 export function exitProcess(ctx: CompilerContext, code = 0): void {

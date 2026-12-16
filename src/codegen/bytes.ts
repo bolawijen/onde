@@ -3,13 +3,15 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
-import { readNameLocation, writeIntern, writeNameLocation } from "../name";
+import { readIntern, readNameLocation, writeIntern, writeNameLocation } from "../name";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { mmap } from "./syscall";
+import { mmap, mmapRegister } from "./syscall";
 import { registerBuffer, numericLiteral } from "./tables";
-import { storeNameLocation } from "./local-storage";
+import { loadNameLocation, storeNameLocation } from "./local-storage";
+import { addImm, cmp, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
+import { CMP_NE, cmpJccFalse } from "./ops";
 
 function astName(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
@@ -54,6 +56,53 @@ export function ensureByteInstanceLayout(ctx: CompilerContext, existing = -1): n
   ctx.objectPropValueTypes[start + 1] = PROP_NUMBER;
   ctx.objectPropValues[start + 1] = 0;
   return layout;
+}
+
+
+/**
+ * Lower `new Bytes(source.length)` when source is a runtime NUL-terminated
+ * UTF-8 string. Bytes uses the same 16-byte length/capacity header as dynamic
+ * arrays, with one byte per element and an initially empty logical length.
+ */
+export function allocBytesFromCString(name: string, sourceName: string, ctx: CompilerContext): boolean {
+  const sourceId = readIntern(sourceName, ctx);
+  const sourceLocation = readNameLocation(sourceId, ctx);
+  if (!sourceLocation) return false;
+
+  const sourceRegister = sourceLocation.kind === "global" && sourceLocation.register !== undefined
+    ? sourceLocation.register : 8;
+  if (!(sourceLocation.kind === "global" && sourceLocation.register !== undefined))
+    loadNameLocation(sourceRegister, sourceLocation, ctx.functionFrame ?? undefined, ctx);
+
+  const destination = typedArrayRegister(name, ctx);
+  if (destination === undefined) return false;
+
+  // readFileSync returns a NUL-terminated UTF-8 byte string. Count its bytes,
+  // not JavaScript UTF-16 code units, so the capacity is suitable for encoding.
+  movImm(10, 0, ctx);
+  const scan = ctx.instructs.length;
+  loadByteIndexed(11, sourceRegister, 10, ctx);
+  cmp({ reg: 11 }, { imm: 0 }, ctx);
+  const end = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  addImm(10, 1, ctx);
+  patchJump(jmp(ctx), scan, ctx);
+  patchJump(end, ctx.instructs.length, ctx);
+
+  // Reserve the 16-byte header followed by exactly enough byte capacity.
+  addImm(10, 16, ctx);
+  pushReg(10, ctx);
+  mmapRegister(10, 0, ctx);
+  popReg(10, ctx);
+  storeElemImm(0, 0, 0, 8, ctx);
+  storeElem(0, 8, 10, 8, ctx);
+  addImm(0, 16, ctx);
+  movReg(destination, 0, ctx);
+  commitTypedArrayRegister(name, destination, ctx);
+
+  const id = writeIntern(name, ctx);
+  registerBuffer(name, 1, false, 0, ctx);
+  ctx.arrayVars[id] = 1;
+  return true;
 }
 
 function typedArraySize(name: string): number {

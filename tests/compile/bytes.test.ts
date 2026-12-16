@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { byteInstanceCapacity } from "../../src/codegen/bytes";
+import { allocBytesFromCString, byteInstanceCapacity } from "../../src/codegen/bytes";
 import { bufferLoad } from "../../src/codegen/array";
 import { createContext } from "../../src/codegen/context";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { writeIntern } from "../../src/name";
+import { writeIntern, writeNameLocation } from "../../src/name";
 import { parse } from "../harness";
 
 function capacity(source: string): number | undefined {
@@ -44,5 +44,21 @@ test("buffer lowering resolves dynamic index names through the active compiler c
 
   expect(access).toBeDefined();
   expect(bufferLoad(0, "buffer", access!.argumentExpression, bufferName, ctx)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+
+test("Bytes(source.length) emits a runtime-sized byte buffer", () => {
+  const ctx = createContext();
+  const sourceId = writeIntern("source", ctx);
+  ctx.vars.push(sourceId);
+  const sourceLocation = writeNameLocation(sourceId, ctx);
+  expect(sourceLocation).toBeDefined();
+
+  expect(allocBytesFromCString("bytes", "source", ctx)).toBe(true);
+  const bytesId = writeIntern("bytes", ctx);
+  expect(ctx.bufferSizes[bytesId]).toBe(1);
+  expect(ctx.bufferLengths[bytesId]).toBe(0);
+  expect(ctx.arrayVars[bytesId]).toBe(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });

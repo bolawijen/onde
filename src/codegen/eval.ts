@@ -8,7 +8,7 @@ import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
-import { allocTypedArray, allocTypedArrayByName } from "./bytes";
+import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
@@ -420,6 +420,17 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
           (list.kinds[argument] === SyntaxKind.TypeReference ||
            list.kinds[argument] === SyntaxKind.TypeArgument)) argument = list.nextSiblings[argument];
       const lastArgument = argument === -1 ? -1 : list.nextSiblings[argument];
+      if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
+          lastArgument === -1 && astText(list, callee) === "Bytes" &&
+          list.kinds[argument] === SyntaxKind.PropertyAccessExpression) {
+        const receiver = list.firstChildren[argument];
+        const property = receiver === -1 ? -1 : list.nextSiblings[receiver];
+        if (receiver !== -1 && property !== -1 &&
+            list.kinds[receiver] === SyntaxKind.Identifier &&
+            astText(list, property) === "length" &&
+            allocBytesFromCString(astText(list, binding), astText(list, receiver), ctx))
+          return;
+      }
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
           lastArgument === -1 && list.kinds[argument] === SyntaxKind.NumericLiteral &&
           allocTypedArrayByName(astText(list, binding), astText(list, callee), Number(astText(list, argument)), ctx))
