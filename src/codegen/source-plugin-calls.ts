@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { NAME_VAR_COUNT, nameVarRegister, readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
+import { NAME_VAR_COUNT, nameVarRegister, readIntern, readInternText, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeArg, writeArgList } from "./args";
 import { resolveMember } from "../plugin";
 import { movReg, popReg, pushReg } from "./control-flow";
@@ -132,6 +132,18 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
     ? readIntern(astText(table, operand), ctx) : -1;
   let type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
     ? "string" : tableTypeof(table, operand, ctx);
+  // Resolve the runtime-string flag by its interned spelling as well. Source
+  // AST adapters can assign a different identifier node while retaining the
+  // same source operand text.
+  const sourceOperand = astText(table, index).trim().match(/^typeof\\s+([A-Za-z_$][\\w$]*)$/)?.[1];
+  if (type === undefined && sourceOperand !== undefined) {
+    for (let id = 0; id < ctx.runtimeStringVars.length; id++) {
+      if (ctx.runtimeStringVars[id] === 1 && readInternText(id, ctx) === sourceOperand) {
+        type = "string";
+        break;
+      }
+    }
+  }
   // Some source-table TypeOfExpression nodes include the keyword in their
   // child span. Resolve the exact operand span as a fallback before giving up.
   if (type === undefined) {
