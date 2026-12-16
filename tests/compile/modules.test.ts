@@ -748,6 +748,20 @@ test("module graph rejects empty import specifiers before resolution", () => {
   })).toThrow('module import specifier from "/src/entry.ts" must not be empty');
 });
 
+test("module graph rejects inconsistent resolution for a repeated unresolved edge", () => {
+  let calls = 0;
+
+  expect(() => loadModuleGraph({
+    entryId: "/src/entry.ts",
+    entry: parse('import "./optional"; import "./optional";'),
+    getImports: moduleImports,
+    resolve: () => calls++ === 0 ? undefined : "/src/optional.ts",
+    readSource: () => { throw new Error("must not read an inconsistently resolved edge"); },
+    parseSource: (_sourceId, source) => parse(source),
+  })).toThrow('ambiguous module resolution for "./optional" from "/src/entry.ts"');
+  expect(calls).toBe(2);
+});
+
 test("module graph rejects empty resolved module identities", () => {
   expect(() => loadModuleGraph({
     entryId: "/src/entry.ts",

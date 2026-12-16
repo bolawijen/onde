@@ -17,7 +17,7 @@ export type ModuleGraphOptions = {
 
 type ModuleGraphState = ModuleGraphOptions & ModuleGraph & {
   loaded: Map<string, AstTable>;
-  edgeTargets: Map<string, string>;
+  edgeTargets: Map<string, string | undefined>;
 };
 
 function resolveModuleEdge(
@@ -25,18 +25,18 @@ function resolveModuleEdge(
 ): string | undefined {
   if (specifier.length === 0)
     throw new Error(`module import specifier from "${sourceId}" must not be empty`);
-  const targetId = state.resolve(sourceId, specifier);
-  if (targetId === undefined) return undefined;
-  if (targetId.length === 0)
-    throw new Error(`module resolver returned an empty identity for "${specifier}" from "${sourceId}"`);
   const edgeKey = sourceId + "\0" + specifier;
-  const previousTarget = state.edgeTargets.get(edgeKey);
-  if (previousTarget !== undefined && previousTarget !== targetId)
-    throw new Error(`ambiguous module resolution for "${specifier}" from "${sourceId}"`);
-  if (previousTarget === undefined) {
-    state.edgeTargets.set(edgeKey, targetId);
-    state.imports.push({ importerId: sourceId, specifier, sourceId: targetId });
+  const targetId = state.resolve(sourceId, specifier);
+  if (state.edgeTargets.has(edgeKey)) {
+    if (state.edgeTargets.get(edgeKey) !== targetId)
+      throw new Error(`ambiguous module resolution for "${specifier}" from "${sourceId}"`);
+    return targetId;
   }
+  if (targetId !== undefined && targetId.length === 0)
+    throw new Error(`module resolver returned an empty identity for "${specifier}" from "${sourceId}"`);
+  state.edgeTargets.set(edgeKey, targetId);
+  if (targetId !== undefined)
+    state.imports.push({ importerId: sourceId, specifier, sourceId: targetId });
   return targetId;
 }
 
