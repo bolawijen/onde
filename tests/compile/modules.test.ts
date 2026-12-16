@@ -882,6 +882,12 @@ test("module resolution rejects ambiguous explicit import edges and targets", ()
   expect(resolveLinkedSource("/src/main.ts", "./shared", [first], [edge, edge])).toBeUndefined();
 });
 
+test("explicit module graphs never fall back when an import edge is missing", () => {
+  const unowned = { specifier: "./shared", ast: parse("export function unrelated() {}") };
+
+  expect(resolveLinkedSource("/src/main.ts", "./shared", [unowned], [])).toBeUndefined();
+});
+
 test("module resolution falls back only to a unique unowned dependency", () => {
   const first = { specifier: "./shared", ast: parse("export function first() {}") };
   const second = { specifier: "./shared", ast: parse("export function second() {}") };

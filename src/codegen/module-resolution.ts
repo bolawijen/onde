@@ -47,6 +47,9 @@ export function resolveLinkedSource(
       }
       return resolved;
     }
+    // A supplied graph is authoritative: a missing edge must not fall
+    // through to a same-named specifier elsewhere in the dependency list.
+    return undefined;
   }
   if (sourceId !== undefined) {
     let resolved: LinkedSource | undefined;
