@@ -136,6 +136,17 @@ test("source typeof call arguments select a known truthy template conditional br
   expect(data).toContain("string");
 });
 
+
+test("String.startsWith folds compile-time string literals", () => {
+  const ctx = compile('let matched = "onde".startsWith("on");');
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("String.startsWith lowers runtime Bun.argv strings through the string plugin", () => {
+  const ctx = compile('let matched = Bun.argv[2].startsWith("-e");');
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("self-host inline invocation helper lowers a runtime argv prefix", () => {
   const source = parseTypeScriptSource(
     "src/onde.ts",
