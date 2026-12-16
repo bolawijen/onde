@@ -6,20 +6,28 @@ Version **0.1.0** can compile and run a simple program such as `hi.ts`.
 Version **0.2.0** targets a compiler that can compile its own source, then
 rebuild itself successfully.
 
-**Current status: BLOCKED.** The current branch head has one failing compile
-test. The self-host gate did not run because CI stopped during compile tests.
-There is no new self-host build/rebuild evidence for this revision. Keep the
+**Current status: BLOCKED.** The native compiler is not yet proven to
+self-host. The latest branch CI is blocked in compile tests, so the bootstrap
+executable/self-host gates have not run on the current revision. Keep the
 TypeScript/Bun implementation as the bootstrap seed; do not retire its parser.
 
 Current branch head:
-`0c2d7daef44522547162ce6a2a4b4b746eb5f7bd` (2026-12-16).
+`3fb5c349e6584f351a913cda79e365c4585b8d02` (2026-12-16).
 
-The latest CI run reports **215 passed, 1 failed** (216 tests across 57 files).
-The remaining failure is in nested object property access after a wrapped
-function callee. The optional-property-layout unit test now passes because it
-inspects the packed AST independently instead of sending that expression
-through the still-failing lowering path. This test isolation is not a fix for
-the remaining lowering failure.
+The latest inspected CI run reports **237 passed, 30 failed** (267 tests
+across 57 files; 4,776 `expect()` calls). The dominant regression is
+`CallExpression` lowering in linked/module compilation. Additional failures
+cover source-table `ElementAccessExpression`, indexed array stores, module
+specifier resolution, one arithmetic lowering assertion, and TypeScript
+frontend export handling.
+
+The latest successful Arena run is #28 at commit
+`44094052f762cdbd7c75cf8c1970495d0911740e`, with **17/17 benchmark cases
+passing**. It predates the current branch head and is not current-revision
+benchmark evidence. Its results show Onde ahead in most measured cases, but
+the loop case remains slower than scriptc. Several scriptc case results are
+absent; Arena must expose compiler build failures rather than silently omit
+those targets.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -59,40 +67,52 @@ bun build --compile ./src/onde.ts --outfile ./bin/onde
 This only verifies the Bun-built bootstrap executable and its output program.
 It does **not** prove that the self-host compiler works.
 
-## Latest CI evidence
+## Latest CI and Arena evidence
 
-### Current branch head: `0c2d7daef44522547162ce6a2a4b4b746eb5f7bd`
+### Current branch head: `3fb5c349e6584f351a913cda79e365c4585b8d02`
 
-GitHub Actions run [49701041887](https://github.com/bolawijen/onde/actions/runs/49701041887)
-(2026-12-16) is the latest inspected CI run for this branch head.
+GitHub Actions CI run [49731665781](https://github.com/bolawijen/onde/actions/runs/49731665781)
+(#2058, 2026-12-16) is the latest inspected CI run for this branch head.
 
 - Workflow conclusion: **failed**.
-- Unit tests: passed.
-- Parser tests: passed.
-- Compile tests: **215 passed, 1 failed** (216 tests across 57 files;
-  4,635 `expect()` calls).
-- Codegen tests: skipped because compile tests failed.
-- Bootstrap executable and self-host bootstrap steps: skipped.
-- The only failing test is
-  `table property assignments reuse nested object layout offsets` in
-  `tests/compile/object-layout.test.ts:153`.
-- The failure leaves **8 warning entries**: two diagnostics for each of four
-  property-access expressions whose callee is wrapped:
-  `(identity)(holder.child)`,
-  `((identity))(holder.child)`,
-  `(identity as any)(holder.child)`, and
-  `(identity!)(holder.child)`.
-- Each pair reports that a `PropertyAccessExpression` cannot be lowered.
-  The warning byte offsets in this run are 862, 898, 936, and 979.
-- The test
-  `optional property results never inherit a definite nested object layout`
-  now passes. Its change compiles declarations only and inspects optional
-  access in the parsed AST directly; it does not prove optional call-result
-  property access can be lowered.
+- Test suites job: **failed**.
+- Test result: **237 passed, 30 failed** (267 tests across 57 files;
+  4,776 `expect()` calls).
+- The failure cluster includes 18 module/linker and function-call cases that
+  report `expression CallExpression ... cannot be lowered`. This blocks
+  linked function calls, private module symbols/constants, namespace imports,
+  plugin imports, and transitive module calls.
+- Seven array/element-access cases fail: indexed assignment evaluation,
+  computed indexes, modulo divisor validation, and buffer-base preservation.
+  The source-table expression path reports
+  `ElementAccessExpression ... cannot be lowered`.
+- One module resolver test mishandles a trailing directory separator for an
+  explicit `.json` path, resolving
+  `/workspace/src/config.json/index.ts` instead of
+  `/workspace/src/config.json`.
+- The immediate-multiply arithmetic assertion fails.
+- TypeScript frontend default-export assignment handling fails.
+- Bootstrap executable and self-host bootstrap/rebuild gates were not reached.
+  This run therefore provides no new self-host success evidence.
 
-This is one failing test and one active CI failure category, not eight
-independent bugs. The eight warning entries are diagnostic events. CI did not
-reach codegen or the self-host gate, so this run gives no new result for either.
+These 30 failing tests are not necessarily 30 independent root causes. The
+largest shared blocker is the call-lowering regression; fix and rerun that
+cluster before treating the remaining categories as independent.
+
+### Latest successful Arena (not current-head evidence)
+
+Onde Arena run [49730732561](https://github.com/bolawijen/onde/actions/runs/49730732561)
+(#28, 2026-12-16) completed successfully on commit
+`44094052f762cdbd7c75cf8c1970495d0911740e`.
+
+- Benchmark cases: **17/17 passed**.
+- Onde led most measured cases; the loop case was slower than scriptc.
+- The run predates current branch head `3fb5c349`; rerun Arena after CI
+  passes on the current revision.
+- scriptc results are missing for several cases. Treat target omission as an
+  Arena reporting/build-diagnostics issue, not proof that scriptc passed those
+  cases. Make failed builds visible per case instead of silently excluding
+  the target.
 
 ### Historical self-host checkpoint (not current evidence)
 
