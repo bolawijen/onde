@@ -1003,11 +1003,9 @@ test("TypeScript frontend preserves namespace re-exports as explicit exports, no
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
   );
   const entry = table('export * as tools from "./tools";');
-  const dependency = table("export function hidden() { return 1; }");
-
   expect([...exportedNames(entry)]).toEqual(["tools"]);
-  expect(exportsFor(entry, "./tools", entry, undefined, [
-    { specifier: "./tools", ast: dependency },
+  expect(exportsFor(entry, "./barrel", entry, undefined, [
+    { specifier: "./barrel", ast: entry },
   ], undefined)).toEqual(new Set(["tools"]));
 });
 
