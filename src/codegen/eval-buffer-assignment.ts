@@ -103,8 +103,9 @@ export function assignTableElement(
     popReg(indexReg, ctx);
     popReg(baseReg, ctx);
     const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
-      ? table.nextSiblings[table.firstChildren[obj]] : -1;
-    const size = receiver !== -1 && astText(table, receiver) === "buffer" ? 1 : 8;
+      ? table.firstChildren[obj] : -1;
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    const size = property !== -1 && astText(table, property) === "buffer" ? 1 : 8;
     storeElemIndexed(baseReg, indexReg, valueReg, size, ctx);
     return true;
   }
