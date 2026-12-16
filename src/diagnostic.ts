@@ -10,15 +10,15 @@ import { decodeUtf8 } from "./name";
 // Keep the first location while deduplicating the same rule within a source file.
 export function warningKey(warning: string): string {
   return warning
-    .replace(/ at byte \\d+/g, "")
-    .replace(/^(.*?):\\d+:\\d+: warning:/, "$1: warning:");
+    .replace(/ at byte \d+/g, "")
+    .replace(/^(.*?):\d+:\d+: warning:/, "$1: warning:");
 }
 
 export function addWarning(ctx: CompilerContext, warning: string): void {
   const key = warningKey(warning);
   if (ctx.warningKeys.has(key)) return;
   ctx.warningKeys.add(key);
-  addWarning(ctx, warning);
+  ctx.warnings.add(warning);
 }
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
