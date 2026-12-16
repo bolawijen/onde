@@ -132,8 +132,9 @@ export function switchStatementTable(
         return;
       }
       cmp({ reg: 10 }, { reg: 11 }, ctx);
-      patchJump(jccFalse(0x85, ctx), ctx.instructs.length + 5, ctx);
+      const next = jccFalse(0x85, ctx);
       ctx.switchDispatchJumps.push(jmp(ctx));
+      patchJump(next, ctx.instructs.length, ctx);
     } else {
       clearTableSwitch(ctx);
       return;
