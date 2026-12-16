@@ -551,3 +551,28 @@ test("conditional fallback scratch register never aliases its destination", () =
     expect(evaluatedRegisters.slice(1)).toEqual([dest, dest]);
   }
 });
+
+
+test("conditional expression validates destination before inspecting malformed AST nodes", () => {
+  const ast = parse("const value = flag ? 1 : 2;");
+  const ctx = createContext();
+  const checkpoint = ctx.instructs.length;
+  let thrown: unknown;
+
+  try {
+    conditionalExpression(16, ast, ctx, ast.nodeCount, {
+      resolveCondition: () => {
+        throw new Error("resolver must not run");
+      },
+      evaluate: () => {
+        throw new Error("evaluator must not run");
+      },
+    });
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(RangeError);
+  expect((thrown as Error).message).toBe("invalid conditional destination register: 16");
+  expect(ctx.instructs.length).toBe(checkpoint);
+});
