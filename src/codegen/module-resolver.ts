@@ -1,33 +1,4 @@
-// Keep module path handling local: the self-host linker intentionally does not
-// depend on Node's default-import interop for built-in modules.
-function pathResolve(...parts: string[]): string {
-  const input = parts.join("/");
-  const absolute = input.startsWith("/") ? input : "/" + input;
-  const segments: string[] = [];
-  for (const segment of absolute.split("/")) {
-    if (!segment || segment === ".") continue;
-    if (segment === "..") segments.pop();
-    else segments.push(segment);
-  }
-  return "/" + segments.join("/");
-}
-
-function pathDirname(path: string): string {
-  const normalized = path.replace(/\\/g, "/").replace(/\/+$/, "");
-  const slash = normalized.lastIndexOf("/");
-  return slash <= 0 ? "/" : normalized.slice(0, slash);
-}
-
-function pathExtname(path: string): string {
-  const base = path.slice(path.lastIndexOf("/") + 1);
-  if (base === "." || base === "..") return "";
-  const dot = base.lastIndexOf(".");
-  return dot <= 0 ? "" : base.slice(dot);
-}
-
-function pathJoin(...parts: string[]): string {
-  return pathResolve(parts.join("/"));
-}
+import { resolve as pathResolve, dirname as pathDirname, extname as pathExtname, join as pathJoin } from "path";
 
 /**
  * Resolve a relative TypeScript module specifier against its importer.
