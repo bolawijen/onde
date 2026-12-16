@@ -252,7 +252,7 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
 }
 
 function isShadowedByLocalBinding(source: AstTable, node: number, name: string): boolean {
-  for ( (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
+  for (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
     const kind = source.kinds[parent];
     if (kind === SyntaxKind.Block) {
       const pending = [parent];
