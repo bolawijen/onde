@@ -44,7 +44,7 @@ test("source template Arena case folds interpolation, indexing, and conditional 
     'if (c == 104) console.log(msg);',
   ].join("\n"));
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(readArgKind(0, 0, ctx)).toBe(ARG_STRING);
   expect(readArgString(0, 0, ctx)).toBe("hello onde from arena\n");
 });
@@ -60,7 +60,7 @@ test("source string methods fold startsWith, includes, and endsWith on const bin
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -75,6 +75,6 @@ test("source string methods fold false results on const bindings", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
