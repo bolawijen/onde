@@ -1,114 +1,61 @@
-// import { test, expect } from "bun:test";
-// import { compile } from "../../harness";
-// import { readFileSync, rmSync } from "fs";
+import { describe, test, expect } from "bun:test";
+import { compile } from "../harness";
 
-// // ─── End-to-End: branch selection
-// test("if: then branch taken when condition holds", async () => {
-//   const src = `
-//     const x = 3;
-//     if (x < 5) {
-//       console.log("then");
-//     } else {
-//       console.log("else");
-//     }
-//   `;
-//   const out = await compile(src);
-//   const result = (await Bun.$`./${out}`.text()).trim();
-//   rmSync(out, { force: true });
-//   expect(result).toBe("then");
-// });
+function rel32Target(bytes: Uint8Array, operand: number): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return operand + 4 + view.getInt32(operand, true);
+}
 
-// test("if: else branch taken when condition fails", async () => {
-//   const src = `
-//     const x = 10;
-//     if (x < 5) {
-//       console.log("then");
-//     } else {
-//       console.log("else");
-//     }
-//   `;
-//   const out = await compile(src);
-//   const result = (await Bun.$`./${out}`.text()).trim();
-//   rmSync(out, { force: true });
-//   expect(result).toBe("else");
-// });
+function findJumps(bytes: Uint8Array) {
+  const conditional: number[] = [];
+  const unconditional: number[] = [];
+  for (let i = 0; i + 5 < bytes.length; i++) {
+    if (bytes[i] === 0x0f && [0x84, 0x85, 0x8c, 0x8d, 0x8e, 0x8f].includes(bytes[i + 1])) {
+      conditional.push(i + 2);
+      i += 5;
+    } else if (bytes[i] === 0xe9) {
+      unconditional.push(i + 1);
+      i += 4;
+    }
+  }
+  return { conditional, unconditional };
+}
 
-// test("if: if without else skips the body", async () => {
-//   const src = `
-//     const x = 10;
-//     if (x < 5) {
-//       console.log("body");
-//     }
-//     console.log("after");
-//   `;
-//   const out = await compile(src);
-//   const result = (await Bun.$`./${out}`.text()).trim();
-//   rmSync(out, { force: true });
-//   expect(result).toBe("after");
-// });
+describe("compile:if statement jump patching", () => {
+  test("if/else patches the false edge to else and the done edge past else", () => {
+    const ctx = compile("if (1 < 2) { let a = 1; } else { let b = 2; }");
+    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+    const jumps = findJumps(bytes);
 
-// test("if: immediate on the left is normalised", async () => {
-//   const src = `
-//     const x = 3;
-//     if (5 > x) {
-//       console.log("yes");
-//     }
-//   `;
-//   const out = await compile(src);
-//   const result = (await Bun.$`./${out}`.text()).trim();
-//   rmSync(out, { force: true });
-//   expect(result).toBe("yes");
-// });
+    expect(ctx.warnings).toEqual([]);
+    expect(jumps.conditional).toHaveLength(1);
+    expect(jumps.unconditional).toHaveLength(1);
+    for (const operand of [...jumps.conditional, ...jumps.unconditional]) {
+      const target = rel32Target(bytes, operand);
+      expect(target).toBeGreaterThanOrEqual(0);
+      expect(target).toBeLessThanOrEqual(bytes.length);
+    }
+    expect(rel32Target(bytes, jumps.unconditional[0])).toBe(bytes.length);
+  });
 
-// test("if: equality selects the then branch", async () => {
-//   const src = `let value = 7; if (value == 7) console.log("equal");`;
-//   const out = await compile(src);
-//   const result = (await Bun.$`./${out}`.text()).trim();
-//   rmSync(out, { force: true });
+  test("nested else-if patches every branch exit", () => {
+    const ctx = compile(
+      "if (1 < 2) { let a = 1; } else if (2 < 3) { let b = 2; } else { let c = 3; }"
+    );
+    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+    const jumps = findJumps(bytes);
 
-//   expect(result).toBe("equal");
-// });
-
-// test("if: inequality skips the then branch", async () => {
-//   const src = `let value = 7; if (value != 7) console.log("wrong"); else console.log("equal");`;
-//   const out = await compile(src);
-//   const result = (await Bun.$`./${out}`.text()).trim();
-//   rmSync(out, { force: true });
-
-//   expect(result).toBe("equal");
-// });
-
-// test("if: nested branches select the inner else", async () => {
-//   const src = `
-//     let value = 2;
-//     if (value > 0) {
-//       if (value > 3) console.log("large");
-//       else console.log("small");
-//     }
-//   `;
-//   const out = await compile(src);
-//   const result = (await Bun.$`./${out}`.text()).trim();
-//   rmSync(out, { force: true });
-
-//   expect(result).toBe("small");
-// });
-
-// // ─── Bytecode structure
-// test("if: emits cmp followed by a conditional jump", async () => {
-//   const src = `
-//     const x = 3;
-//     if (x < 5) {
-//       console.log("hi");
-//     }
-//   `;
-//   const bin = await compile(src);
-//   const bytes = readFileSync(bin);
-//   rmSync(bin, { force: true });
-
-//   // cmp r12, imm32  -> [0x49, 0x81, 0xfc, 5, 0, 0, 0]
-//   expect(bytes.indexOf(Buffer.from([0x49, 0x81, 0xfc, 5, 0, 0, 0]))).toBeGreaterThanOrEqual(0xb0);
-//   // jge rel32       -> [0x0f, 0x8d, .., .., .., ..]
-//   const cmp = bytes.indexOf(Buffer.from([0x49, 0x81, 0xfc, 5, 0, 0, 0]));
-//   expect(bytes[cmp + 7]).toBe(0x0f);
-//   expect(bytes[cmp + 8]).toBe(0x8d);
-// });
+    expect(ctx.warnings).toEqual([]);
+    expect(jumps.conditional).toHaveLength(2);
+    expect(jumps.unconditional).toHaveLength(2);
+    for (const operand of [...jumps.conditional, ...jumps.unconditional]) {
+      const target = rel32Target(bytes, operand);
+      expect(target).toBeGreaterThanOrEqual(0);
+      expect(target).toBeLessThanOrEqual(bytes.length);
+    }
+    expect(jumps.unconditional.map(operand => rel32Target(bytes, operand))).toEqual([
+      bytes.length,
+      bytes.length
+    ]);
+  });
+});
