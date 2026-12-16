@@ -209,10 +209,10 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
       const first = ctx.instructs.getUint8(offset);
       const second = ctx.instructs.getUint8(offset + 1);
       if (first === 0x0f && second === 0x84) {
-        outerJumps.push(offset + 6 + ctx.instructs.getInt32(offset + 2));
+        outerJumps.push(offset + 6 + readInt32(ctx.instructs, offset + 2));
         offset += 5;
       } else if (first === 0xe9) {
-        outerJumps.push(offset + 5 + ctx.instructs.getInt32(offset + 1));
+        outerJumps.push(offset + 5 + readInt32(ctx.instructs, offset + 1));
         offset += 4;
       }
     }
