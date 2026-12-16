@@ -1033,6 +1033,17 @@ test("TypeScript export assignments expose the default name to named imports", (
   expect(ctx.warnings).toEqual([]);
 });
 
+test("star re-exports do not forward a dependency default assignment", () => {
+  const ctx = link('import { default as value } from "./barrel";', [
+    { specifier: "./barrel", source: 'export * from "./values";' },
+    { specifier: "./values", source: "const value = 42; export default value;" },
+  ]);
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./barrel" imported by "<entry>" does not export member "default"',
+  ]);
+});
+
 test("linker rejects TypeScript namespace re-exports until module namespace storage is supported", () => {
   const ast = typeScriptAstTable(
     parseTypeScriptSource("barrel.ts", 'export * as tools from "./tools";') as ts.SourceFile,
