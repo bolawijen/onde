@@ -285,8 +285,26 @@ export function functionBlobs(
 
   // Main body ends here: skip over the function blobs, then lay them out.
   const over = jmp(ctx);
-  for (let i = 0; i < ctx.funcNames.length; i++)
+  // Imported aliases point at an existing function body. Emit that body only
+  // once; every alias receives the canonical owner's code offset afterwards.
+  for (let i = 0; i < ctx.funcNames.length; i++) {
+    if (ctx.funcOwnerSources[i] !== ctx.funcSources[i]) continue;
     compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
+  }
+  for (let i = 0; i < ctx.funcNames.length; i++) {
+    if (ctx.funcOwnerSources[i] === ctx.funcSources[i]) continue;
+    const bodySource = ctx.funcSources[i];
+    let owner = -1;
+    for (let candidate = 0; candidate < ctx.funcNames.length; candidate++) {
+      if (ctx.funcOwnerSources[candidate] === bodySource &&
+          ctx.funcSources[candidate] === bodySource &&
+          ctx.funcStmts[candidate] === ctx.funcStmts[i]) {
+        owner = candidate;
+        break;
+      }
+    }
+    if (owner !== -1) ctx.funcOffsets[i] = ctx.funcOffsets[owner];
+  }
   patchJump(over, ctx.instructs.length, ctx);
 
   for (let i = 0; i < ctx.callOperands.length; i++)
