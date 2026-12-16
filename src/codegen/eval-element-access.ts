@@ -76,10 +76,10 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case "&": return safeIndexBitwise(leftValue, rightValue, "&");
       case "|": return safeIndexBitwise(leftValue, rightValue, "|");
       case "^": return safeIndexBitwise(leftValue, rightValue, "^");
-      // JavaScript shifts coerce both operands to signed/unsigned 32-bit values.
-      case "<<": return leftValue << rightValue;
-      case ">>": return leftValue >> rightValue;
-      case ">>>": return leftValue >>> rightValue;
+      // JavaScript masks every shift count to the low five bits, including negatives.
+      case "<<": return leftValue << (rightValue & 31);
+      case ">>": return leftValue >> (rightValue & 31);
+      case ">>>": return leftValue >>> (rightValue & 31);
       default: return undefined;
     }
   }
@@ -218,9 +218,10 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, "&");
         case SyntaxKind.BarToken: return safeIndexBitwise(left, right, "|");
         case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, "^");
-        case SyntaxKind.LessThanLessThanToken: return left << right;
-        case SyntaxKind.GreaterThanGreaterThanToken: return left >> right;
-        case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return left >>> right;
+        // Match JavaScript ToUint32 shift-count coercion explicitly.
+        case SyntaxKind.LessThanLessThanToken: return left << (right & 31);
+        case SyntaxKind.GreaterThanGreaterThanToken: return left >> (right & 31);
+        case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return left >>> (right & 31);
         default: return undefined;
       }
     }
