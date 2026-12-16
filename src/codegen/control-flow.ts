@@ -265,14 +265,17 @@ export function shiftRightArithmeticImm(reg: number, amount: number, ctx: Compil
 export function leaScaleAdd(reg: number, scale: 2 | 4 | 8, ctx: CompilerContext): void {
   if ((reg & 7) === 4 && reg < 8) throw new RangeError("stack pointer cannot be used as an index");
   const scaleBits = scale === 2 ? 1 : scale === 4 ? 2 : 3;
-  // Keep rdx as the SIB base and use reg as both destination and index.
-  // REX.B therefore stays clear even when the arithmetic register is r8-r15.
+  // Use the arithmetic register as both SIB base and index. REX.X extends
+  // the index to r8-r15; REX.B independently extends the base.
+  const low = reg & 7;
+  const mod = low === 5 ? 1 : 0; // rbp/r13 need disp8=0 instead of RIP-relative.
   ctx.instructs.push(
-    rex4(true, reg >= 8, reg >= 8, false),
+    rex4(true, reg >= 8, reg >= 8, reg >= 8),
     0x8d,
-    0x04 | ((reg & 7) << 3),
-    (scaleBits << 6) | ((reg & 7) << 3) | 2,
+    (mod << 6) | (low << 3) | 4,
+    (scaleBits << 6) | (low << 3) | low,
   );
+  if (mod === 1) ctx.instructs.push(0);
 }
 
 // neg r/m64 -> REX.W f7 /3
