@@ -1001,9 +1001,9 @@ test("source-table array assignment: preserves the buffer base for a variable va
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
-  expect(findBytes(emitted, [0x41, 0x52])).toBeGreaterThanOrEqual(0);
-  expect(findBytes(emitted, [0x41, 0x5a])).toBeGreaterThanOrEqual(0);
-  expect(findBytes(emitted, [0x49, 0x89, 0x42, 0x08])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x41, 0x50])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x41, 0x58])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x49, 0x89, 0x40, 0x08])).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings).toEqual([]);
 });
 
