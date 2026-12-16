@@ -110,6 +110,43 @@ function sameSet(left: Set<number>, right: Set<number>): boolean {
   return true;
 }
 
+function touchInterval(
+  intervals: Map<VirtualRegister, LiveInterval>, value: number, at: number,
+): void {
+  let interval = intervals.get(value);
+  if (!interval) {
+    interval = { value, start: at, end: at };
+    intervals.set(value, interval);
+  } else {
+    interval.start = at < interval.start ? at : interval.start;
+    interval.end = Math.max(interval.end, at);
+  }
+}
+
+function intervalMap(intervals: LiveInterval[]): Map<VirtualRegister, LiveInterval> {
+  const result = new Map<VirtualRegister, LiveInterval>();
+  for (const interval of intervals) result.set(interval.value, interval);
+  return result;
+}
+
+function compareIntervals(left: LiveInterval, right: LiveInterval): number {
+  if (left.start !== right.start) return left.start - right.start;
+  if (left.end !== right.end) return left.end - right.end;
+  return left.value - right.value;
+}
+
+function sortIntervals(intervals: LiveInterval[]): void {
+  for (let index = 1; index < intervals.length; index++) {
+    const value = intervals[index];
+    let position = index;
+    while (position > 0 && compareIntervals(intervals[position - 1], value) > 0) {
+      intervals[position] = intervals[position - 1];
+      position--;
+    }
+    intervals[position] = value;
+  }
+}
+
 /**
  * Build conservative linear intervals in deterministic block order.
  * Values live across a CFG edge span the whole source/target block range;
@@ -122,29 +159,18 @@ export function buildLiveIntervals(
 ): Map<VirtualRegister, LiveInterval> {
   const intervals = new Map<VirtualRegister, LiveInterval>();
   let position = 0;
-  const touch = (value: number, at: number) => {
-    let interval = intervals.get(value);
-    if (!interval) {
-      interval = { value, start: at, end: at };
-      intervals.set(value, interval);
-    } else {
-      interval.start = at < interval.start ? at : interval.start;
-      interval.end = Math.max(interval.end, at);
-    }
-  };
-
   for (const block of blocks) {
     const blockStart = position;
     const fact = liveness.get(block.id);
     if (!fact) throw new RangeError(`missing liveness for block: ${block.id}`);
-    for (const value of fact.liveIn) touch(value, blockStart);
+    for (const value of fact.liveIn) touchInterval(intervals, value, blockStart);
     for (const instruction of block.instructions) {
-      for (const value of instruction.uses) touch(value, position);
+      for (const value of instruction.uses) touchInterval(intervals, value, position);
       for (const value of instruction.defs) touch(value, position);
       position++;
     }
     const blockEnd = Math.max(blockStart, position - 1);
-    for (const value of fact.liveOut) touch(value, blockEnd);
+    for (const value of fact.liveOut) touchInterval(intervals, value, blockEnd);
     position++;
   }
   return intervals;
@@ -170,7 +196,9 @@ export function allocateLinearScan(
   physicalRegisters: readonly number[] = SYSV_CALLEE_SAVED_ALLOCATABLE,
 ): RegisterAllocation {
   validateRegisterPool(physicalRegisters);
-  const ordered = [...intervals].sort((a, b) => a.start - b.start || a.end - b.end || a.value - b.value);
+  const ordered: LiveInterval[] = [];
+  for (const interval of intervals) ordered.push(interval);
+  sortIntervals(ordered);
   const seenValues = new Set<number>();
   for (const interval of ordered) {
     if (!Number.isSafeInteger(interval.value) || interval.value < 0 ||
@@ -186,18 +214,18 @@ export function allocateLinearScan(
   const active: LiveInterval[] = [];
   let nextSpillSlot = 0;
 
-  const spill = (interval: LiveInterval) => {
-    if (!spillSlots.has(interval.value)) spillSlots.set(interval.value, nextSpillSlot++);
-  };
-
   for (const current of ordered) {
     for (let i = active.length - 1; i >= 0; i--) {
       if (active[i].end < current.start) active.splice(i, 1);
     }
-    active.sort((a, b) => a.end - b.end || a.value - b.value);
+    sortIntervals(active);
 
-    const occupied = new Set(active.map(interval => registers.get(interval.value)!));
-    const free = physicalRegisters.find(register => !occupied.has(register));
+    const occupied = new Set<number>();
+    for (const interval of active) occupied.add(registers.get(interval.value)!);
+    let free: number | undefined;
+    for (const register of physicalRegisters) {
+      if (!occupied.has(register)) { free = register; break; }
+    }
     if (free !== undefined) {
       registers.set(current.value, free);
       active.push(current);
@@ -217,19 +245,19 @@ export function allocateLinearScan(
     if (farthest && farthest.end > current.end) {
       const register = registers.get(farthest.value)!;
       registers.delete(farthest.value);
-      spill(farthest);
+      if (!spillSlots.has(farthest.value)) spillSlots.set(farthest.value, nextSpillSlot++);
       active.splice(farthestIndex, 1);
       registers.set(current.value, register);
       active.push(current);
     } else {
-      spill(current);
+      if (!spillSlots.has(current.value)) spillSlots.set(current.value, nextSpillSlot++);
     }
   }
 
   return {
     registers,
     spillSlots,
-    intervals: new Map(ordered.map(interval => [interval.value, interval])),
+    intervals: intervalMap(ordered),
     frameSpillSlots: nextSpillSlot,
   };
 }
