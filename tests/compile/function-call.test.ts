@@ -97,3 +97,25 @@ test("source typeof of a function call infers a boolean return", () => {
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
   expect(data).toContain("boolean");
 });
+
+test("source typeof call arguments lower runtime string variables", () => {
+  const ctx = compile(`
+    function consume(value) { return value; }
+    let message = "ready";
+    consume(typeof message);
+  `);
+  expect(ctx.warnings).toEqual([]);
+  const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
+  expect(data).toContain("string");
+});
+
+test("source typeof call arguments select a known truthy template conditional branch", () => {
+  const ctx = compile(`
+    function target() { return "ready"; }
+    function consume(value) { return value; }
+    consume(typeof (\`${target()}\` ? "yes" : 1));
+  `);
+  expect(ctx.warnings).toEqual([]);
+  const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
+  expect(data).toContain("string");
+});
