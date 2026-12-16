@@ -282,7 +282,38 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
   if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
       kind === SyntaxKind.ObjectLiteralExpression) return "object";
-  if (kind === SyntaxKind.CallExpression) return "number";
+  if (kind === SyntaxKind.CallExpression) {
+    const callee = table.firstChildren[index];
+    if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
+    const functionId = readIntern(astText(table, callee), ctx);
+    if (functionId < 0) return undefined;
+    for (let declaration = table.firstChildren[0]; declaration !== -1; declaration = table.nextSiblings[declaration]) {
+      if (table.kinds[declaration] !== SyntaxKind.FunctionDeclaration) continue;
+      const name = table.firstChildren[declaration];
+      if (name === -1 || readIntern(astText(table, name), ctx) !== functionId) continue;
+      let body = name;
+      while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
+        body = table.nextSiblings[body];
+      if (body === -1) return undefined;
+      let inferred: string | undefined;
+      const pending = [body];
+      while (pending.length) {
+        const current = pending.pop()!;
+        if (current !== body && table.kinds[current] === SyntaxKind.FunctionDeclaration) continue;
+        if (table.kinds[current] === SyntaxKind.ReturnStatement) {
+          const value = table.firstChildren[current];
+          const result = value === -1 ? "undefined" : tableTypeof(table, value, ctx);
+          if (result === undefined || inferred !== undefined && inferred !== result) return undefined;
+          inferred = result;
+          continue;
+        }
+        for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
+          pending.push(child);
+      }
+      return inferred;
+    }
+    return undefined;
+  }
   if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction ||
       kind === SyntaxKind.ClassExpression) return "function";
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
