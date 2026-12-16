@@ -577,3 +577,37 @@ test("source-table ElementAccessExpression: rejects modulo divisors with unsafe 
   expect(ctx.instructs.length).toBe(before);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("bufferStore: lowers modulo indexes with a safe constant divisor", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const id = getBuffer("values", ctx);
+  const source = ts.createSourceFile("index.ts", "values[index % 2] = 9;", ts.ScriptTarget.Latest, true);
+  const assignment = (source.statements[0] as ts.ExpressionStatement).expression as ts.BinaryExpression;
+  const access = assignment.left as ts.ElementAccessExpression;
+  const before = ctx.instructs.length;
+
+  expect(bufferStore("values", access.argumentExpression, assignment.right, id, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("bufferStore: rejects modulo indexes with unsafe intermediate divisor arithmetic before emitting", () => {
+  const ctx = compile(`function write() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const id = getBuffer("values", ctx);
+  const source = ts.createSourceFile(
+    "index.ts",
+    "values[index % ((9007199254740991 * 2) - 9007199254740991)] = 9;",
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const assignment = (source.statements[0] as ts.ExpressionStatement).expression as ts.BinaryExpression;
+  const access = assignment.left as ts.ElementAccessExpression;
+  const before = ctx.instructs.length;
+
+  expect(bufferStore("values", access.argumentExpression, assignment.right, id, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+  expect(ctx.warnings).toEqual([]);
+});
