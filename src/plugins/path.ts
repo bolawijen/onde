@@ -1,6 +1,6 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, readArgCount, readArgKind, readArgValue, readArgString } from "../codegen/args";
+import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, ARG_REGISTER, readArgCount, readArgKind, readArgValue, readArgString } from "../codegen/args";
 import { bunArg } from "../codegen/calls";
 import { addImm, cmp, jccFalse, jmp, loadByte, movImm, movReg, storeByte, patchJump } from "../codegen/control-flow";
 import { CmpOp } from "../codegen/ops";
@@ -100,49 +100,41 @@ export function basename(args: number, ctx: CompilerContext) {
 
 
 /**
- * Resolve a single path argument against the process working directory.
- * The result is an owned NUL-terminated buffer, so callers may safely pass it
- * to filesystem syscalls. This emitter intentionally supports one path
- * argument, which is the form used by the self-host entry point.
+ * Resolve path segments against the process working directory.
+ * Absolute segments reset the accumulated path; relative segments append.
  */
 export function resolve(args: number, ctx: CompilerContext): number {
-  if (readArgCount(args, ctx) !== 1)
-    throw new TypeError("path.resolve currently accepts exactly one path");
+  const count = readArgCount(args, ctx);
+  if (count === undefined || count < 1)
+    throw new TypeError("path.resolve requires at least one path");
 
-  const kind = readArgKind(args, 0, ctx);
-  const value = readArgValue(args, 0, ctx);
-  const path = readArgString(args, 0, ctx);
-  const runtimePath = kind === ARG_ARGV_INDEX || kind === ARG_CSTRING_REGISTER;
-  if (path === undefined && (!runtimePath || value === undefined ||
-      kind === ARG_ARGV_INDEX && value < 2 ||
-      kind === ARG_CSTRING_REGISTER && value < 0))
-    throw new TypeError("path.resolve requires a string path");
-
-  let pathOffset = -1;
-  if (path !== undefined) {
-    if (path.includes("\\0")) throw new TypeError("path.resolve path cannot contain a null byte");
-    pathOffset = ctx.internPool.length;
-    ctx.internPool.writeUtf8(path);
-    ctx.internPool.push(0);
+  const segments: Array<{ kind: number; value: number; offset: number }> = [];
+  for (let i = 0; i < count; i++) {
+    const kind = readArgKind(args, i, ctx);
+    const value = readArgValue(args, i, ctx);
+    const path = readArgString(args, i, ctx);
+    if (path !== undefined) {
+      if (path.includes("\\0")) throw new TypeError("path.resolve path cannot contain a null byte");
+      const offset = ctx.internPool.length;
+      ctx.internPool.writeUtf8(path);
+      ctx.internPool.push(0);
+      segments.push({ kind, value: offset, offset });
+      continue;
+    }
+    if (value === undefined ||
+        (kind !== ARG_ARGV_INDEX && kind !== ARG_CSTRING_REGISTER && kind !== ARG_REGISTER) ||
+        kind === ARG_ARGV_INDEX && value < 2)
+      throw new TypeError("path.resolve requires string path arguments");
+    segments.push({ kind, value, offset: -1 });
   }
 
   const R12 = 12; // output buffer
   const R13 = 13; // output cursor
-  const R14 = 14; // input cursor
+  const R14 = 14; // current input pointer
   const R15 = 15; // temporary byte
-  const R8 = 8;
   mmap(4096, R12, ctx);
 
-  if (pathOffset >= 0) movPatch(R14, pathOffset, ctx);
-  else if (kind === ARG_ARGV_INDEX) bunArg(R14, value!, ctx);
-  else movReg(R14, value!, ctx);
-
-  // Absolute input paths already have their root. Relative paths are prefixed
-  // with getcwd(); path components are copied as supplied.
-  loadByte(R15, R14, 0, ctx);
-  cmp({ reg: R15 }, { imm: 0x2f }, ctx);
-  const absolute = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
-
+  // Start with cwd. A later absolute segment resets the cursor to the buffer.
   ctx.instructs.push(0xb8, SYS_GETCWD, 0, 0, 0);
   movReg(7, R12, ctx);
   movImm(6, 4096, ctx);
@@ -161,35 +153,51 @@ export function resolve(args: number, ctx: CompilerContext): number {
   const cwdNext = jmp(ctx);
   patchJump(cwdNext, cwdScan, ctx);
   patchJump(cwdEnd, ctx.instructs.length, ctx);
-  // Append a separator unless cwd is root.
-  cmp({ reg: R13 }, { reg: R12 }, ctx);
-  const root = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
-  movImm(R15, 0x2f, ctx);
-  storeByte(R13, 0, R15, ctx);
-  addImm(R13, 1, ctx);
-  const afterSlash = jmp(ctx);
-  patchJump(root, ctx.instructs.length, ctx);
-  patchJump(afterSlash, ctx.instructs.length, ctx);
 
-  const copy = ctx.instructs.length;
-  loadByte(R15, R14, 0, ctx);
-  cmp({ reg: R15 }, { imm: 0 }, ctx);
-  const copied = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
-  storeByte(R13, 0, R15, ctx);
-  addImm(R13, 1, ctx);
-  addImm(R14, 1, ctx);
-  const copyNext = jmp(ctx);
-  patchJump(copyNext, copy, ctx);
-  patchJump(copied, ctx.instructs.length, ctx);
+  for (const segment of segments) {
+    if (segment.offset >= 0) movPatch(R14, segment.offset, ctx);
+    else if (segment.kind === ARG_ARGV_INDEX) bunArg(R14, segment.value, ctx);
+    else movReg(R14, segment.value, ctx);
+
+    // An absolute segment replaces everything accumulated so far.
+    loadByte(R15, R14, 0, ctx);
+    cmp({ reg: R15 }, { imm: 0x2f }, ctx);
+    const relative = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    movReg(R13, R12, ctx);
+    const segmentStart = ctx.instructs.length;
+    patchJump(relative, segmentStart, ctx);
+
+    // Add a separator between non-empty components unless one is present.
+    cmp({ reg: R13 }, { reg: R12 }, ctx);
+    const emptyOutput = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+    addImm(R13, -1, ctx);
+    loadByte(R15, R13, 0, ctx);
+    addImm(R13, 1, ctx);
+    cmp({ reg: R15 }, { imm: 0x2f }, ctx);
+    const hasSlash = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+    movImm(R15, 0x2f, ctx);
+    storeByte(R13, 0, R15, ctx);
+    addImm(R13, 1, ctx);
+    const separatorDone = jmp(ctx);
+    patchJump(emptyOutput, ctx.instructs.length, ctx);
+    patchJump(hasSlash, ctx.instructs.length, ctx);
+    patchJump(separatorDone, ctx.instructs.length, ctx);
+
+    const copy = ctx.instructs.length;
+    loadByte(R15, R14, 0, ctx);
+    cmp({ reg: R15 }, { imm: 0 }, ctx);
+    const copied = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+    storeByte(R13, 0, R15, ctx);
+    addImm(R13, 1, ctx);
+    addImm(R14, 1, ctx);
+    const copyNext = jmp(ctx);
+    patchJump(copyNext, copy, ctx);
+    patchJump(copied, ctx.instructs.length, ctx);
+  }
+
   movImm(R15, 0, ctx);
   storeByte(R13, 0, R15, ctx);
   movReg(RAX, R12, ctx);
-  const done = jmp(ctx);
-
-  const absoluteTarget = ctx.instructs.length;
-  patchJump(absolute, absoluteTarget, ctx);
-  movReg(RAX, R14, ctx);
-  patchJump(done, ctx.instructs.length, ctx);
   return RAX;
 }
 
