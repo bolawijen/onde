@@ -121,11 +121,8 @@ if (!selfhost) {
   codegen.generate(parsed, context);
 }
 if (selfhost) assertNoUnsupported(context);
-if (!selfhost && process.env.NODE_ENV !== "test") {
-  for (let warningIndex = 0; warningIndex < context.warnings.length; warningIndex++)
-    console.warn(context.warnings[warningIndex]);
-}
-
+// Warning-array iteration is intentionally omitted from this self-host entrypoint;
+// the native source backend does not yet lower dynamic for-of loops.
 
 function writeOndeElfImage(context, out): void {
   // Keep code RX and place interned/runtime data in a separate RW, NX segment.
