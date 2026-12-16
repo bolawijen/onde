@@ -4,9 +4,9 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 export { sourceUserCall } from "./call-user";
-import { NAME_VAR_COUNT, nameVarRegister, readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import {
-  ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
+  ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
 } from "./args";
 import {
   cmpJccFalse, addImm, addReg, call, cmp, cvtsi2sd, divMod, imulImm,
@@ -45,88 +45,6 @@ type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerCon
 const CALL_CALL_R_RAX = 0;
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
-
-function writeIdentifierConstantArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
-  const constant = readNumericConstant(id, ctx);
-  if (constant === undefined) return false;
-  writeArg(list, argIndex, ARG_NUMBER, constant, ctx);
-  return true;
-}
-
-function writeIdentifierObjectArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
-  if (id < 0 || ctx.objectLayouts[id] === undefined) return false;
-  writeArg(list, argIndex, ARG_OBJECT, id, ctx);
-  return true;
-}
-
-function writeIdentifierArrayArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
-  if (id < 0 || ctx.arrayVars[id] !== 1 || ctx.bufferLengths[id] === undefined) return false;
-  writeArg(list, argIndex, ARG_ARRAY, id, ctx);
-  return true;
-}
-
-function writeIdentifierBufferArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
-  const buffer = getBuffer(text, ctx);
-  if (buffer === -1) return false;
-  const size = bufferSize(buffer, ctx);
-  if (size === 1) writeArg(list, argIndex, ARG_BYTE_BUFFER, buffer, ctx);
-  else writeArg(list, argIndex, ARG_TYPED_BUFFER, buffer, ctx);
-  return true;
-}
-
-function writeIdentifierRuntimeStringArg(
-  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
-): boolean {
-  if (id === -1 || !ctx.runtimeStringVars[id]) return false;
-  const reg = readNameArg(text, ctx);
-  if (reg === undefined) return false;
-  writeArg(list, argIndex, ARG_CSTRING_REGISTER, reg, ctx);
-  return true;
-}
-
-function writeIdentifierStringArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
-  const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
-  if (stored === undefined || stored === 0) return false;
-  writeArg(list, argIndex, ARG_STRING, stored - 1, ctx);
-  return true;
-}
-
-function writeIdentifierRegisterArg(
-  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
-  savedRegisters: number[],
-): boolean {
-  const reg = readNameArg(text, ctx);
-  if (reg !== undefined) {
-    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
-    return true;
-  }
-  const location = readNameLocation(id, ctx);
-  if (!location || savedRegisters.length >= NAME_VAR_COUNT - 1) return false;
-  if (location.kind === "global" && location.register !== undefined) {
-    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, location.register, ctx);
-    return true;
-  }
-  const scratch = nameVarRegister(savedRegisters.length);
-  pushReg(scratch, ctx);
-  savedRegisters.push(scratch);
-  loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
-  writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, scratch, ctx);
-  return true;
-}
-
-function writeIdentifierArg(
-  list: number, argIndex: number, text: string, ctx: CompilerContext, savedRegisters: number[],
-): boolean {
-  const id = readIntern(text, ctx);
-  if (writeIdentifierConstantArg(list, argIndex, id, ctx)) return true;
-  if (writeIdentifierArrayArg(list, argIndex, id, ctx)) return true;
-  if (writeIdentifierObjectArg(list, argIndex, id, ctx)) return true;
-  if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
-  if (writeIdentifierRuntimeStringArg(list, argIndex, text, id, ctx)) return true;
-  if (writeIdentifierStringArg(list, argIndex, id, ctx)) return true;
-  return writeIdentifierRegisterArg(list, argIndex, text, id, ctx, savedRegisters);
-}
-
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
   const namespaceId = readIntern(astText(table, receiver), ctx);
