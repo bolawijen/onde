@@ -14,6 +14,7 @@ import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN } fro
 import { registerObjectLiteral } from "./object-literal";
 import { operatorText } from "../parser/ast";
 import { isStringValue } from "./eval-predicates";
+import { constantNumber } from "./eval-constants";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -73,6 +74,10 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
       isNumericPropertyAdditionOperand(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
+    // Folded numeric expressions are numeric regardless of whether the
+    // parser/backend has a dedicated lowering path for their operator.
+    // This also covers exponentiation with compile-time identifier operands.
+    if (constantNumber(table, index, ctx) !== undefined) return true;
     const operator = operatorText(table, index);
     // JavaScript arithmetic and bitwise operators other than + coerce
     // their operands to Number and produce a numeric result. Do not require
