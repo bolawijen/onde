@@ -46,12 +46,32 @@ function resolveConditionOrEvaluate(
   };
 }
 
+function validateResolvedCondition(condition: ResolvedCondition): void {
+  const validRegister = (register: number): boolean =>
+    Number.isInteger(register) && register >= 0 && register <= 15;
+
+  if (!validRegister(condition.left.reg))
+    throw new RangeError(`invalid conditional comparison register: ${condition.left.reg}`);
+
+  if ("reg" in condition.right) {
+    if (!validRegister(condition.right.reg))
+      throw new RangeError(`invalid conditional comparison register: ${condition.right.reg}`);
+  } else if (!Number.isInteger(condition.right.imm) ||
+      condition.right.imm < -0x80000000 || condition.right.imm > 0x7fffffff) {
+    throw new RangeError(`conditional comparison immediate out of signed 32-bit range: ${condition.right.imm}`);
+  }
+
+  if (!Number.isInteger(condition.jcc) || condition.jcc < 0x80 || condition.jcc > 0x8f)
+    throw new RangeError(`invalid conditional jump opcode: ${condition.jcc}`);
+}
+
 function emitConditionalBranches(
   condition: ResolvedCondition,
   evaluateTrue: () => boolean,
   evaluateFalse: () => boolean,
   ctx: CompilerContext,
 ): boolean {
+  validateResolvedCondition(condition);
   cmp(condition.left, condition.right, ctx);
   const otherwise = jccFalse(condition.jcc, ctx);
   if (!evaluateTrue()) return false;
