@@ -271,7 +271,8 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   if (plain !== undefined && plain !== BIN_MOD &&
       (ctx.floatVars[nameId] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
-    if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, evaluateFloatExpression)) return false;
+    if (!floatAssignment(dest, floatOp, be.left, be.right, ctx,
+      (source, context) => floatValue(source, context, evalExpression, callExpression))) return false;
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = 1;
     return true;
