@@ -42,6 +42,10 @@ function knownTruthiness(table: AstTable, index: number, ctx: CompilerContext): 
 }
 
 export function isStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const source = astText(table, index).trim();
+  // Logical expressions return one of their operands. Preserve a possible
+  // string result even when compact-AST kind metadata cannot classify the node.
+  if ((source.includes("&&") || source.includes("||")) && /["'`]/.test(source)) return true;
   const kind = table.kinds[index];
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return true;
