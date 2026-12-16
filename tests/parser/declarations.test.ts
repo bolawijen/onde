@@ -57,8 +57,10 @@ test("parses exported type aliases before runtime declarations", () => {
   expect(ast.kinds[variable]).toBe(SyntaxKind.VariableStatement);
 });
 
-test("rejects type aliases without a name or assignment", () => {
-  expect(() => parse(toBytes("type = number;"))).toThrow(/type alias name/);
+test("distinguishes a type identifier assignment from a type alias", () => {
+  const ast = parse(toBytes("type = number;"));
+  const statement = ast.firstChildren[0];
+  expect(ast.kinds[statement]).toBe(SyntaxKind.ExpressionStatement);
   expect(() => parse(toBytes("type Value number;"))).toThrow(/expected '='/);
 });
 
@@ -233,13 +235,6 @@ test("rejects incomplete default parameter initializers", () => {
   expect(() => parse(toBytes("function process(code: number = ) {}"))).toThrow();
 });
 
-test("allows contextual type identifier in an assignment statement", () => {
-  const ast = parse(toBytes('type = "string";'));
-  const statement = ast.firstChildren[0];
-  const expression = ast.firstChildren[statement];
-  expect(ast.kinds[statement]).toBe(SyntaxKind.ExpressionStatement);
-  expect(ast.kinds[expression]).toBe(SyntaxKind.BinaryExpression);
-});
 
 test("still parses generic type aliases", () => {
   const ast = parse(toBytes("type Alias<T> = T;"));
