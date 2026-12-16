@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
+import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr } from "./tables";
 import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -86,6 +86,14 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.ArrayLiteralExpression:
       return true;
+
+    case SyntaxKind.TemplateExpression: {
+      if (!table) return false;
+      const value = evalSourceString(table, index, ctx);
+      if (value === undefined) return false;
+      stringAddr(dest, value, ctx);
+      return true;
+    }
 
     case SyntaxKind.ObjectLiteralExpression:
       return objectLiteralExpression(dest, expr, ctx, index, evalExpression);
