@@ -29,7 +29,7 @@ describe("compile:if statement jump patching", () => {
     const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
     const jumps = findJumps(bytes);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(jumps.conditional).toHaveLength(1);
     expect(jumps.unconditional).toHaveLength(1);
     for (const operand of [...jumps.conditional, ...jumps.unconditional]) {
@@ -45,7 +45,7 @@ describe("compile:if statement jump patching", () => {
     const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
     const jumps = findJumps(bytes);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(jumps.conditional).toHaveLength(1);
     expect(jumps.unconditional).toHaveLength(0);
     expect(rel32Target(bytes, jumps.conditional[0])).toBe(bytes.length);
@@ -58,7 +58,7 @@ describe("compile:if statement jump patching", () => {
     const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
     const jumps = findJumps(bytes);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(jumps.conditional).toHaveLength(2);
     expect(jumps.unconditional).toHaveLength(2);
     for (const operand of [...jumps.conditional, ...jumps.unconditional]) {
@@ -78,7 +78,7 @@ describe("compile:if statement jump patching", () => {
     const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
     const jumps = findJumps(bytes);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(jumps.conditional).toHaveLength(2);
     expect(jumps.unconditional).toHaveLength(2);
     for (const operand of [...jumps.conditional, ...jumps.unconditional]) {
@@ -108,7 +108,7 @@ describe("compile:if statement jump patching", () => {
 
     expect(failed.instructs).toEqual(baseline.instructs);
     expect(failed.vars).toEqual(baseline.vars);
-    expect(failed.warnings.length).toBeGreaterThan(0);
+    expect(failed.warnings.size).toBeGreaterThan(0);
   });
 
 });
