@@ -23,6 +23,9 @@ export function literalNullishness(expr: ts.Expression): boolean | undefined {
 
 function knownTruthiness(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
   const kind = table.kinds[index];
+  const source = astText(table, index).trim();
+  if (source === "true") return true;
+  if (source === "false" || source === "null" || source === "undefined") return false;
   if (kind === SyntaxKind.TrueKeyword) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
