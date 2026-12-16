@@ -10,7 +10,7 @@ import { operatorText } from "../parser/ast";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
-import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, objectPropertySlot, PROP_OBJECT } from "./tables";
+import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, objectPropertySlotById, PROP_OBJECT } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
@@ -119,7 +119,7 @@ export function tableObjectAccess(
   table: AstTable, index: number, ctx: CompilerContext,
   evaluate?: TableEvaluator,
 ): { base: number; offset: number; slot: number } | undefined {
-  const properties: string[] = [];
+  const properties: number[] = [];
   let root = index;
   while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
          table.kinds[root] === SyntaxKind.AsExpression ||
@@ -135,7 +135,7 @@ export function tableObjectAccess(
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return undefined;
-    properties.unshift(astText(table, property));
+    properties.unshift(readIntern(astText(table, property), ctx));
     root = receiver;
     while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
            table.kinds[root] === SyntaxKind.AsExpression ||
@@ -162,7 +162,7 @@ export function tableObjectAccess(
   }
   if (layout < 0 || base === undefined) return undefined;
   for (let i = 0; i < properties.length; i++) {
-    const slot = objectPropertySlot(layout, properties[i], ctx);
+    const slot = objectPropertySlotById(layout, properties[i], ctx);
     if (slot < 0) return undefined;
     const offset = (slot - ctx.objectPropStarts[layout]) * 8;
     if (i === properties.length - 1) return { base, offset, slot };
