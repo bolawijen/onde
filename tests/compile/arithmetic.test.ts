@@ -1,11 +1,37 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
+function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean {
+  for (let start = 0; start <= ctx.instructs.length - expected.length; start++) {
+    let matches = true;
+    for (let offset = 0; offset < expected.length; offset++) {
+      if (ctx.instructs.getUint8(start + offset) !== expected[offset]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return true;
+  }
+  return false;
+}
+
 test("arithmetic lowers register addition", () => {
   const ctx = compile("let left = 7; let right = 5; let result = left + right;");
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+
+test("arithmetic strength-reduces signed 2^n plus-or-minus one multipliers", () => {
+  for (const multiplier of [127, 129, -127, -129]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(
+      hasBytes(ctx, [0x49, 0xc1, 0xe2, 7]) || hasBytes(ctx, [0x49, 0xc1, 0xe3, 7]),
+    ).toBe(true);
+  }
 });
 
 test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
