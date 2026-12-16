@@ -183,7 +183,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
     return false;
   }
   const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-  if (!checkImportLocalConflicts(source, info, importer, ctx)) return false;
+  if (!checkImportLocalConflicts(source, node, info, importer, ctx)) return false;
   return checkImportBindings(info, exports, importer, ctx);
 }
 function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
