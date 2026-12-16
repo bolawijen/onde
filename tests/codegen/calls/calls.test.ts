@@ -1146,3 +1146,62 @@ test("self-hosted namespace CallExpr preserves earlier ABI arguments", () => {
   expect(bytes).toContain(0x57);
   expect(bytes).toContain(0x5f);
 });
+
+
+test("self-hosted namespace CallExpr rejects mismatched arity before emitting code", () => {
+  const file = createSourceFile(
+    "self-hosted-namespace-arity-mismatch.ts",
+    "ns.run(7);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(2);
+
+  expect(sourceUserCall(0, table, callIndex, ctx, () => {
+    throw new Error("arguments must not be lowered after an arity mismatch");
+  })).toBe(false);
+  expect(ctx.callFuncs).toEqual([]);
+  expect(ctx.instructs.length).toBe(0);
+  expect(ctx.warnings).toEqual([
+    "source function call at byte 0 expects 2 arguments but got 1",
+  ]);
+});
+
+test("self-hosted namespace CallExpr rejects calls exceeding the ABI register limit", () => {
+  const file = createSourceFile(
+    "self-hosted-namespace-too-many-arguments.ts",
+    "ns.run(1, 2, 3, 4, 5, 6, 7);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(7);
+
+  expect(sourceUserCall(0, table, callIndex, ctx, () => {
+    throw new Error("arguments must not be lowered beyond the ABI register limit");
+  })).toBe(false);
+  expect(ctx.callFuncs).toEqual([]);
+  expect(ctx.instructs.length).toBe(0);
+  expect(ctx.warnings).toEqual([
+    "source function call at byte 0 has too many arguments",
+  ]);
+});
