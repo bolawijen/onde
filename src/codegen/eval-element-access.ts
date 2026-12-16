@@ -105,18 +105,6 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
       id >= 0 && !ctx.floatVars[id] &&
       (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
   }
-  if (kind === SyntaxKind.ElementAccessExpression) {
-    if ((table.flags[node] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
-    const object = table.firstChildren[node];
-    const argument = object === -1 ? -1 : table.nextSiblings[object];
-    if (object === -1 || argument === -1 ||
-        !canLowerTableElementIndex(table, argument, ctx)) return false;
-    const objectKind = table.kinds[object];
-    if (objectKind === SyntaxKind.Identifier)
-      return getBuffer(astText(table, object), ctx) !== -1 || argvIndex(table, node) !== undefined;
-    return objectKind === SyntaxKind.PropertyAccessExpression ||
-      objectKind === SyntaxKind.ElementAccessExpression;
-  }
   const child = table.firstChildren[node];
   if (child === -1) return false;
   if (kind === SyntaxKind.ParenthesizedExpression) return canLowerTableElementIndex(table, child, ctx);
@@ -174,9 +162,8 @@ export function tableElementAccess(
     }
     popReg(baseReg, ctx);
     const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
-      ? table.firstChildren[obj] : -1;
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    const size = property !== -1 && astText(table, property) === "buffer" ? 1 : 8;
+      ? table.nextSiblings[table.firstChildren[obj]] : -1;
+    const size = receiver !== -1 && astText(table, receiver) === "buffer" ? 1 : 8;
     loadElemIndexed(dest, baseReg, indexReg, size, false, ctx);
     return true;
   }

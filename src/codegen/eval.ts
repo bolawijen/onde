@@ -433,10 +433,9 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
             allocBytesFromCString(astText(list, binding), astText(list, receiver), ctx))
           return;
       }
-      const capacity = argument === -1 ? undefined : constantNumber(list, argument, ctx);
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
-          lastArgument === -1 && capacity !== undefined && Number.isSafeInteger(capacity) && capacity >= 0 &&
-          allocTypedArrayByName(astText(list, binding), astText(list, callee), capacity, ctx))
+          lastArgument === -1 && list.kinds[argument] === SyntaxKind.NumericLiteral &&
+          allocTypedArrayByName(astText(list, binding), astText(list, callee), Number(astText(list, argument)), ctx))
         return;
     }
     reg = variableDestination(nameId, ctx);

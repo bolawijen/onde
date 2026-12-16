@@ -6,8 +6,7 @@ import { operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
-import { cmp, cmpJccFalse, jccFalse, jmp, movImm, movFloatImm, neg, floatNeg, bitwiseNot32, patchJump } from "./control-flow";
-import { CMP_NE } from "./ops";
+import { movImm, movFloatImm, neg, floatNeg, bitwiseNot32 } from "./control-flow";
 
 export interface UnaryExpressionCallbacks {
   evaluate: (dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
@@ -41,17 +40,6 @@ export function unaryExpression(
       if (operator === "~") {
         if (!callbacks.evaluate(dest, table, ctx, operand)) return false;
         bitwiseNot32(dest, ctx);
-        return true;
-      }
-      if (operator === "!") {
-        if (!callbacks.evaluate(dest, table, ctx, operand)) return false;
-        cmp({ reg: dest }, { imm: 0 }, ctx);
-        const falsy = jccFalse(cmpJccFalse(CMP_NE), ctx);
-        movImm(dest, 0, ctx);
-        const done = jmp(ctx);
-        patchJump(falsy, ctx.instructs.length, ctx);
-        movImm(dest, 1, ctx);
-        patchJump(done, ctx.instructs.length, ctx);
         return true;
       }
       if (operator !== "-") return false;
