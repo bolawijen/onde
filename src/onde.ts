@@ -44,7 +44,7 @@ function parseSelfhostText(fileName, source, useNative) {
 
 function parseSelfhostModule(sourceId, source) {
   try {
-    return parseSelfhostText(source, selfhostUseNative);
+    return parseSelfhostText(sourceId, source, selfhostUseNative);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new SyntaxError(`failed to parse linked module "${sourceId}": ${message}`);
