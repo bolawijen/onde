@@ -3,6 +3,8 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
+import { sourceUserCall } from "./call-user";
+export { sourceUserCall } from "./call-user";
 import { NAME_VAR_COUNT, nameVarRegister, readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import {
   ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeU32, writeArg, writeArgList,
@@ -161,80 +163,6 @@ export function sourceCall(
   return lowerSourceCall(dest, table, index, ctx, statement, evaluate, resolveNamespaceFunction);
 }
 
-function unwrapExpression(table: AstTable, node: number): number {
-  while (node !== -1 && (
-    table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
-    table.kinds[node] === SyntaxKind.AsExpression ||
-    table.kinds[node] === SyntaxKind.NonNullExpression ||
-    table.kinds[node] === SyntaxKind.SatisfiesExpression
-  )) node = table.firstChildren[node];
-  return node;
-}
-
-function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
-  const callee = unwrapExpression(table, table.firstChildren[index]);
-  if (callee === -1) return -1;
-  if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndexInSource(astText(table, callee), table, ctx);
-  if (table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return -1;
-  const receiverNode = table.firstChildren[callee];
-  const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];
-  const receiver = unwrapExpression(table, receiverNode);
-  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return -1;
-  return resolveNamespaceFunction(table, receiver, property, ctx);
-}
-
-// Lower calls to functions declared in the current source AST. Arguments are
-// evaluated directly into the platform argument registers, then the shared
-// rel32 call record is patched after function bodies are emitted.
-function userCallArguments(
-  table: AstTable,
-  arg: number,
-  ctx: CompilerContext,
-  expr: (dest: number, table: AstTable, index: number) => boolean,
-  argIndex: number,
-): boolean {
-  if (arg === -1) return true;
-  if (argIndex >= ARG_REG_COUNT) return false;
-
-  // Later arguments may contain calls. Preserve already evaluated ABI values
-  // across those calls, which are free to reuse every argument register.
-  for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
-  const supported = expr(argRegister(argIndex), table, arg);
-  for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
-  if (!supported) return false;
-
-  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
-}
-
-export function sourceUserCall(
-  dest: number,
-  table: AstTable,
-  index: number,
-  ctx: CompilerContext,
-  expr: (dest: number, table: AstTable, index: number) => boolean,
-): boolean {
-  const fi = resolveUserFunction(table, index, ctx);
-  if (fi === -1) return false;
-  const argumentCount = siblingCount(table, table.nextSiblings[table.firstChildren[index]]);
-  if (argumentCount > ARG_REG_COUNT) {
-    ctx.warnings.push(`source function call at byte ${table.starts[index]} has too many arguments`);
-    return false;
-  }
-  const parameterCount = ctx.funcParamCounts[fi] ?? 0;
-  if (argumentCount !== parameterCount) {
-    ctx.warnings.push(
-      `source function call at byte ${table.starts[index]} expects ${parameterCount} arguments but got ${argumentCount}`,
-    );
-    return false;
-  }
-  if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
-    ctx.warnings.push(`source function argument at byte ${table.starts[index]} cannot be lowered`);
-    return false;
-  }
-  recordCall(call(ctx), fi, ctx);
-  if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
-  return true;
-}
 
 function writeExprArgv(list: number, index: number, arg: any, ctx: CompilerContext): void {
   const argvIndex = bunArgIndex(arg);
