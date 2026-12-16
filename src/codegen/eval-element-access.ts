@@ -1,6 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
 import { astText } from "./ast-text";
@@ -18,6 +19,8 @@ type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, inde
 export function tableElementAccess(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
+  if ((table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
+
   const argumentIndex = argvIndex(table, index);
   if (argumentIndex !== undefined) {
     bunArg(dest, argumentIndex, ctx);
