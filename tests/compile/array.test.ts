@@ -594,6 +594,19 @@ test("source-table ElementAccessExpression: rejects unsupported indexes before l
   expect(ctx.instructs.length).toBe(before);
 });
 
+test("source-table ElementAccessExpression: accepts bitwise-not constant modulo divisors", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const table = parse(`values[index % ~1];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table ElementAccessExpression: rejects out-of-range literal displacement before loading the base", () => {
   const ctx = compile(`function read() { let values = [3, 4, 5]; }`);
   const table = parse(`values[0x40000000];`);
