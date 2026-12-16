@@ -1,14 +1,15 @@
-import { resolve as pathResolve, dirname as pathDirname, extname as pathExtname, join as pathJoin } from "path";
+import { resolve as pathResolve, extname as pathExtname, join as pathJoin } from "path";
 import { existsSync } from "fs";
 
-// The compiler registers this "path" module through src/plugins/path.ts; keep
-// dirname as a plugin call so it is lowered by the plugin during self-hosting.
+// The compiler registers this "path" module through src/plugins/path.ts.
+// Resolve from the importer file and step to its parent in the same path call.
+// Avoid a nested dirname plugin call when building the runtime candidate.
 
 function moduleCandidates(importerPath: string, specifier: string): string[] | undefined {
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) return undefined;
 
   const directoryOnly = specifier.endsWith("/");
-  const base = pathResolve(pathDirname(importerPath), specifier);
+  const base = pathResolve(importerPath, "..", specifier);
   const extension = pathExtname(base);
   const importerExtension = pathExtname(importerPath);
   const preferredNodeExtension = importerExtension === ".mts" || importerExtension === ".mjs"
