@@ -498,6 +498,35 @@ test("import lowers a plugin namespace and member call", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
+test("linker resolves named imports through transitive star re-exports", () => {
+  const ctx = link(
+    'import { answer } from "./barrel"; const result = answer();',
+    [
+      { specifier: "./barrel", source: 'export * from "./middle";' },
+      { specifier: "./middle", source: 'export * from "./values";' },
+      { specifier: "./values", source: "export function answer() { return 42; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("star re-exports traverse cyclic module graphs without recursion loops", () => {
+  const ctx = link(
+    'import { answer } from "./a"; answer();',
+    [
+      { specifier: "./a", source: 'export * from "./b";' },
+      { specifier: "./b", source: 'export * from "./a"; export * from "./values";' },
+      { specifier: "./values", source: "export function answer() { return 42; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(1);
+});
+
 test("namespace imports resolve named re-exports to factory functions", () => {
   const reexport = parse('export { createContext } from "./context";');
   expect(reexport.kinds[reexport.firstChildren[0]]).toBe(279);

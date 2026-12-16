@@ -25,9 +25,48 @@ export function linkedDependency(source: AstTable, specifier: string, entry: Ast
   return resolveLinkedSource(sourceIdFor(source, entry, entryId, dependencies), specifier, dependencies, imports);
 }
 
+function collectExportedNames(
+  source: AstTable,
+  sourceId: string | undefined,
+  entry: AstTable,
+  entryId: string | undefined,
+  dependencies: LinkedSource[],
+  imports: LinkedImport[] | undefined,
+  visited: Set<AstTable>,
+): Set<string> {
+  const names = exportedNames(source);
+  if (visited.has(source)) return names;
+  visited.add(source);
+
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] !== SyntaxKind.ExportDeclaration) continue;
+    let hasNamedExports = false;
+    let specifier: string | undefined;
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+      if (source.kinds[child] === SyntaxKind.NamedExports) hasNamedExports = true;
+      else if (source.kinds[child] === SyntaxKind.StringLiteral) {
+        specifier = decodeStringLiteral(readUtf8(source.source, source.starts[child], nodeLength(source, child)));
+      }
+    }
+    // A star export has a module specifier but no NamedExports clause.
+    if (hasNamedExports || specifier === undefined) continue;
+    const dependency = resolveLinkedSource(sourceId, specifier, dependencies, imports);
+    if (dependency === undefined) continue;
+    const targetNames = collectExportedNames(
+      dependency.ast, dependency.sourceId, entry, entryId, dependencies, imports, visited,
+    );
+    for (const name of targetNames) {
+      if (name !== "default") names.add(name);
+    }
+  }
+  return names;
+}
+
 export function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
   const dependency = linkedDependency(source, specifier, entry, entryId, dependencies, imports);
-  return dependency === undefined ? undefined : exportedNames(dependency.ast);
+  return dependency === undefined
+    ? undefined
+    : collectExportedNames(dependency.ast, dependency.sourceId, entry, entryId, dependencies, imports, new Set<AstTable>());
 }
 
 function importBinding(source: AstTable, child: number): { imported: string; local: string } {
