@@ -67,13 +67,46 @@ type ImportInfo = {
   bindings: { imported: string; local: string }[];
 };
 
+function addBindingNames(source: AstTable, node: number, names: Set<string>): void {
+  const kind = source.kinds[node];
+  if (kind === SyntaxKind.Identifier) {
+    names.add(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
+    return;
+  }
+  if (kind === SyntaxKind.BindingElement) {
+    let binding = -1;
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+      const childKind = source.kinds[child];
+      if (childKind !== SyntaxKind.Identifier && childKind !== SyntaxKind.ObjectBindingPattern &&
+          childKind !== SyntaxKind.ArrayBindingPattern) continue;
+      if (binding !== -1) {
+        const from = source.starts[binding] + nodeLength(source, binding);
+        const to = source.starts[child];
+        for (let at = from; at < to; at++) {
+          if (source.source.getUint8(at) === 0x3d) {
+            addBindingNames(source, binding, names);
+            return;
+          }
+        }
+      }
+      binding = child;
+    }
+    if (binding !== -1) addBindingNames(source, binding, names);
+    return;
+  }
+  if (kind === SyntaxKind.ObjectBindingPattern || kind === SyntaxKind.ArrayBindingPattern) {
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+      if (source.kinds[child] === SyntaxKind.BindingElement) addBindingNames(source, child, names);
+    }
+  }
+}
+
 function checkImportLocalConflicts(source: AstTable, node: number, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
   if (info.bindings.length === 0 && info.namespace === undefined) return true;
   const localDeclarations = new Set<string>();
   const addName = (node: number): void => {
     const name = source.firstChildren[node];
-    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-      localDeclarations.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+    if (name !== -1) addBindingNames(source, name, localDeclarations);
   };
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
