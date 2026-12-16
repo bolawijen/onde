@@ -32,6 +32,8 @@ export function decodeStringLiteral(literal: string): string {
       case "\r":
         if (literal[i + 1] === "\n") i++;
         break;
+      case "\u2028":
+      case "\u2029": break;
       case "x": {
         const digits = literal.slice(i + 1, i + 3);
         if (!/^[\da-fA-F]{2}$/.test(digits)) {

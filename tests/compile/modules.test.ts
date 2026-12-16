@@ -681,6 +681,12 @@ test("linker preserves return layout and parameter metadata for aliased imports"
 });
 
 
+test("module graph decodes all JavaScript line continuation characters", () => {
+  const ast = parse('import "./line\\\nfeed"; import "./paragraph\\\u2028separator"; import "./line\\\r\nending";');
+
+  expect(moduleImports(ast)).toEqual(["./linefeed", "./paragraphseparator", "./lineending"]);
+});
+
 test("module graph decodes escaped import specifiers to their JavaScript string values", () => {
   const ast = parse('import "./\\x6eamed"; export * from "./\\u{6e}amespace";');
 
