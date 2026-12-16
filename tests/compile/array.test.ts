@@ -834,3 +834,19 @@ test("source-table array assignment: lowers computed bitwise indexes", () => {
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("source-table array assignment: accepts signed numeric separators in indexes and values", () => {
+  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; }`);
+  const table = parse(`values[-1_0] = -9_000;`);
+  const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  const before = ctx.instructs.length;
+
+  expect(assignTableElement(table, left, right, ctx,
+    (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(ctx.warnings).toEqual([]);
+});
