@@ -27,3 +27,12 @@ describe("compile:if statements", () => {
   //   expect(ctx.vars).toHaveLength(2);
   // });
 });
+
+
+  test("source-table if/else lowers the else branch", () => {
+    const withElse = compile("if (true) { let thenValue = 1; } else { let elseValue = 2; }");
+    const withoutElse = compile("if (true) { let thenValue = 1; }");
+
+    expect(withElse.warnings).toEqual([]);
+    expect(withElse.instructs.length).toBeGreaterThan(withoutElse.instructs.length);
+  });
