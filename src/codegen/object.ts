@@ -162,7 +162,7 @@ export function initializeObject(
       storeElem(base, offset, RAX, 8, ctx);
     } else if (value.kind === SyntaxKind.ObjectLiteralExpression) {
       const children = objectAssignments(value as ts.ObjectLiteralExpression);
-      if (!children) return false;
+      if (!children) { ctx.objectInitIndices.pop(); return false; }
       const childNames: number[] = [];
       for (const property of children)
         childNames.push(writeIntern(identifierText(property.name as ts.Identifier), ctx));
@@ -176,11 +176,10 @@ export function initializeObject(
       storeElem(base, offset, childBase, 8, ctx);
       pushReg(base, ctx);
       ctx.objectDepth++;
-      let ok = false;
-      ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression);
+      const ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression);
       ctx.objectDepth--;
       popReg(base, ctx);
-      if (!ok) return false;
+      if (!ok) { ctx.objectInitIndices.pop(); return false; }
     } else {
       pushReg(base, ctx);
       if (expr(RAX, value, ctx)) {
