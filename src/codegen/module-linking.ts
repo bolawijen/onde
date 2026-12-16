@@ -67,7 +67,7 @@ type ImportInfo = {
   bindings: { imported: string; local: string }[];
 };
 
-function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
+function checkImportLocalConflicts(source: AstTable, node: number, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
   if (info.bindings.length === 0 && info.namespace === undefined) return true;
   const localDeclarations = new Set<string>();
   const addName = (node: number): void => {
@@ -102,6 +102,17 @@ function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer:
       return false;
     }
     seenImports.add(name);
+    for (let other = source.firstChildren[0]; other !== -1; other = source.nextSiblings[other]) {
+      if (other === node || source.kinds[other] !== SyntaxKind.ImportDeclaration) continue;
+      const otherInfo = importInfo(source, other);
+      const otherNames = otherInfo.namespace === undefined
+        ? otherInfo.bindings.map((binding) => binding.local)
+        : [...otherInfo.bindings.map((binding) => binding.local), otherInfo.namespace];
+      if (otherNames.includes(name)) {
+        ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
+        return false;
+      }
+    }
     if (!localDeclarations.has(name)) continue;
     ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}", which conflicts with a local declaration`);
     return false;
@@ -130,7 +141,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
     }
     if (exports) ctx.namespaceImports.set(info.namespace, { spec: info.spec, exports });
     const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-    if (!checkImportLocalConflicts(source, info, importer, ctx)) return false;
+    if (!checkImportLocalConflicts(source, node, info, importer, ctx)) return false;
   }
   if (info.bindings.length === 0) return true;
   if (!exports) {
