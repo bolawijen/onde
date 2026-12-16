@@ -122,11 +122,12 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
           typeof a === "boolean" && typeof b === "boolean" || a === null && b === null) {
         if (operator === "===" || operator === "==") return a === b;
         if (operator === "!==" || operator === "!=") return a !== b;
-        if (typeof a === "number" || typeof a === "bigint") {
-          if (operator === "<") return a < (b as number & bigint);
-          if (operator === "<=") return a <= (b as number & bigint);
-          if (operator === ">") return a > (b as number & bigint);
-          if (operator === ">=") return a >= (b as number & bigint);
+        if (typeof a === "number" && typeof b === "number" ||
+            typeof a === "bigint" && typeof b === "bigint") {
+          if (operator === "<") return a < b;
+          if (operator === "<=") return a <= b;
+          if (operator === ">") return a > b;
+          if (operator === ">=") return a >= b;
         }
       }
     }
