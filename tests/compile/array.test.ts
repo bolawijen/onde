@@ -41,7 +41,7 @@ test("numeric literals: lowers positive and negative numeric separators", () => 
   const ctx = compile(`let positive = 9_000; let negative = -9_000;`);
   expect(findBytes(ctx.instructs, [0x28, 0x23, 0, 0])).toBeGreaterThanOrEqual(0);
   expect(findBytes(ctx.instructs, [0xd8, 0xdc, 0xff, 0xff])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("array literal: allocates eight bytes per element", () => {
@@ -54,7 +54,7 @@ test("array literal: allocates eight bytes per element", () => {
 
 test("runtime arrays support push, pop, and dynamic length", () => {
   const ctx = compile(`let values = [7]; values.push(12); let size = values.length; let last = values.pop();`);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table arrays lower push, pop, and dynamic length", () => {
@@ -68,7 +68,7 @@ test("source-table arrays lower push, pop, and dynamic length", () => {
   const access = property.kinds.findIndex((kind) => kind === SyntaxKind.PropertyAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
   expect(expr(0, property, ctx, access)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("array read: fixed index emits a 64-bit load", () => {
@@ -89,7 +89,7 @@ test("array indexed access: variable index uses the scaled slot address", () => 
 test("array indexed access: computed index lowers to a scaled slot address", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1; let selected = values[index + 1];`);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
+  expect(Array.from(ctx.warnings).some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
 });
 
 test("array length: retains the literal element count", () => {
@@ -128,7 +128,7 @@ test("array initialization: string constants are emitted into the intern pool", 
 test("array indexed write: computed index and value use the scaled slot address", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1; values[index + 1] = index + 2;`);
   expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings.some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
+  expect(Array.from(ctx.warnings).some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
 });
 test("array indexed write: unresolved identifier index does not lower the value", () => {
   const ctx = compile(`let values = [1];`);
@@ -209,7 +209,7 @@ test("source AST Math.max: lowers arithmetic argument expressions", () => {
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(findBytes(ctx.instructs, [0xf2, 0x48, 0x0f, 0x2a, 0xc0])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -222,7 +222,7 @@ test("ElementAccessExpression: lowers computed TypeScript array indexes", () => 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: uses a direct displacement for a literal index", () => {
@@ -235,7 +235,7 @@ test("ElementAccessExpression: uses a direct displacement for a literal index", 
   const emitted = new Bytes(ctx.instructs.buffer.slice(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x08])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x41, 0xba, 1, 0, 0, 0])).toBe(-1);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -249,7 +249,7 @@ test("ElementAccessExpression: folds constant binary indexes into fixed displace
   const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x28])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds bitwise constant indexes into fixed displacements", () => {
@@ -262,7 +262,7 @@ test("ElementAccessExpression: folds bitwise constant indexes into fixed displac
   const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x18])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds exact constant division indexes into fixed displacements", () => {
@@ -274,7 +274,7 @@ test("ElementAccessExpression: folds exact constant division indexes into fixed 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(findBytes(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)), [0x49, 0x8b, 0x40, 0x20])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: folds exact constant division indexes into fixed displacements", () => {
@@ -287,7 +287,7 @@ test("source-table ElementAccessExpression: folds exact constant division indexe
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(findBytes(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)), [0x49, 0x8b, 0x40, 0x20])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds constant modulo indexes into fixed displacements", () => {
@@ -300,7 +300,7 @@ test("ElementAccessExpression: folds constant modulo indexes into fixed displace
   const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x18])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds JavaScript shift indexes with 32-bit semantics", () => {
@@ -321,7 +321,7 @@ test("ElementAccessExpression: folds JavaScript shift indexes with 32-bit semant
     expect(findBytes(emitted, [0x49, 0x8b, 0x40, expectedDisplacements[i]])).toBeGreaterThanOrEqual(0);
     expect(hasScaledArrayLoad(emitted)).toBe(false);
   }
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: folds JavaScript shift indexes with 32-bit semantics", () => {
@@ -339,7 +339,7 @@ test("source-table ElementAccessExpression: folds JavaScript shift indexes with 
     expect(findBytes(emitted, [0x49, 0x8b, 0x40, expectedDisplacements[i]])).toBeGreaterThanOrEqual(0);
     expect(hasScaledArrayLoad(emitted)).toBe(false);
   }
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: lowers binary indexes with numeric separators", () => {
@@ -351,7 +351,7 @@ test("ElementAccessExpression: lowers binary indexes with numeric separators", (
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: lowers binary indexes with numeric separators", () => {
@@ -364,7 +364,7 @@ test("source-table ElementAccessExpression: lowers binary indexes with numeric s
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: accepts numeric separators in TypeScript AST literal indexes", () => {
@@ -375,7 +375,7 @@ test("ElementAccessExpression: accepts numeric separators in TypeScript AST lite
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: rejects optional access before emitting instructions", () => {
@@ -408,7 +408,7 @@ test("ElementAccessExpression assignment: accepts numeric separators in indexes 
   expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
     (dest, expression, context) => expr(dest, expression, context))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression assignment: lowers computed indexes before the value", () => {
@@ -421,7 +421,7 @@ test("ElementAccessExpression assignment: lowers computed indexes before the val
     (dest, expression, context) => expr(dest, expression, context))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -431,7 +431,7 @@ test("ElementAccessExpression: lowers modulo by a folded constant divisor", () =
   const statement = source.statements[0] as ts.ExpressionStatement;
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: lowers modulo by a folded constant divisor", () => {
@@ -441,7 +441,7 @@ test("source-table ElementAccessExpression: lowers modulo by a folded constant d
   expect(access).toBeGreaterThanOrEqual(0);
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: rejects modulo by a runtime divisor before emitting instructions", () => {
@@ -451,7 +451,7 @@ test("ElementAccessExpression: rejects modulo by a runtime divisor before emitti
   const before = ctx.instructs.length;
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a runtime divisor before loading the base", () => {
@@ -462,7 +462,7 @@ test("source-table ElementAccessExpression: rejects modulo by a runtime divisor 
   const before = ctx.instructs.length;
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
+  expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("ElementAccessExpression: rejects modulo by negative one before emitting instructions", () => {
@@ -473,7 +473,7 @@ test("ElementAccessExpression: rejects modulo by negative one before emitting in
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo by negative one before loading the base", () => {
@@ -485,7 +485,7 @@ test("source-table ElementAccessExpression: rejects modulo by negative one befor
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
+  expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("ElementAccessExpression: rejects modulo by a constant zero before emitting instructions", () => {
@@ -496,7 +496,7 @@ test("ElementAccessExpression: rejects modulo by a constant zero before emitting
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: rejects modulo by a zero numeric constant before emitting instructions", () => {
@@ -507,7 +507,7 @@ test("ElementAccessExpression: rejects modulo by a zero numeric constant before 
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a zero numeric constant before loading the base", () => {
@@ -519,7 +519,7 @@ test("source-table ElementAccessExpression: rejects modulo by a zero numeric con
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
+  expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a constant zero before loading the base", () => {
@@ -531,7 +531,7 @@ test("source-table ElementAccessExpression: rejects modulo by a constant zero be
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
+  expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 test("ElementAccessExpression: rejects fractional division indexes before emitting instructions", () => {
@@ -542,7 +542,7 @@ test("ElementAccessExpression: rejects fractional division indexes before emitti
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression assignment: rejects fractional division indexes before emitting instructions", () => {
@@ -554,7 +554,7 @@ test("ElementAccessExpression assignment: rejects fractional division indexes be
   expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
     (dest, expression, context) => expr(dest, expression, context))).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: lowers bitwise computed TypeScript AST indexes", () => {
@@ -563,7 +563,7 @@ test("ElementAccessExpression: lowers bitwise computed TypeScript AST indexes", 
   const statement = source.statements[0] as ts.ExpressionStatement;
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -574,7 +574,7 @@ test("ElementAccessExpression assignment: lowers bitwise indexes through the sha
   expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
     (dest, expression, context) => expr(dest, expression, context))).toBe(true);
   expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: lowers bitwise-not computed indexes", () => {
@@ -583,7 +583,7 @@ test("ElementAccessExpression: lowers bitwise-not computed indexes", () => {
   const statement = source.statements[0] as ts.ExpressionStatement;
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: emits the literal left operand before computed arithmetic", () => {
@@ -599,7 +599,7 @@ test("ElementAccessExpression: emits the literal left operand before computed ar
     findBytes(ctx.instructs, [0x41, 0xb8, 2, 0, 0, 0], before) >= 0,
   ).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: preserves operands through nested unary and binary indexes", () => {
@@ -609,7 +609,7 @@ test("ElementAccessExpression: preserves operands through nested unary and binar
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("bufferStore: rejects fixed indexes outside signed displacement range before loading a local base", () => {
@@ -701,7 +701,7 @@ test("source-table ElementAccessExpression lowers computed indexes through the s
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -717,7 +717,7 @@ test("source-table ElementAccessExpression: preserves the buffer base while lowe
   expect(findBytes(emitted, [0x41, 0x50])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x41, 0x58])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects unsupported indexes before loading the base", () => {
@@ -739,7 +739,7 @@ test("ElementAccessExpression: folds 64-bit OR before modulo", () => {
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x20], before)).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds 64-bit AND before modulo", () => {
@@ -750,7 +750,7 @@ test("ElementAccessExpression: folds 64-bit AND before modulo", () => {
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x08], before)).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds 64-bit XOR before modulo", () => {
@@ -761,7 +761,7 @@ test("ElementAccessExpression: folds 64-bit XOR before modulo", () => {
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x20], before)).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds bitwise constants with native 64-bit semantics", () => {
@@ -778,7 +778,7 @@ test("ElementAccessExpression: folds bitwise constants with native 64-bit semant
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(hasScaledArrayLoad(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)))).toBe(false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: folds bitwise constants with native 64-bit semantics", () => {
@@ -791,7 +791,7 @@ test("source-table ElementAccessExpression: folds bitwise constants with native 
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(hasScaledArrayLoad(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)))).toBe(false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ElementAccessExpression: folds bitwise-not constant indexes into fixed displacements", () => {
@@ -802,7 +802,7 @@ test("ElementAccessExpression: folds bitwise-not constant indexes into fixed dis
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0xf8], before)).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: folds bitwise-not constant indexes into fixed displacements", () => {
@@ -814,7 +814,7 @@ test("source-table ElementAccessExpression: folds bitwise-not constant indexes i
 
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0xf8], before)).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: accepts bitwise-not constant modulo divisors", () => {
@@ -827,7 +827,7 @@ test("source-table ElementAccessExpression: accepts bitwise-not constant modulo 
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects out-of-range literal displacement before loading the base", () => {
@@ -850,7 +850,7 @@ test("source-table ElementAccessExpression: accepts numeric separators in litera
 
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table parser preserves optional ElementAccess metadata", () => {
@@ -898,7 +898,7 @@ test("ElementAccessExpression: rejects modulo divisors with unsafe intermediate 
   const before = ctx.instructs.length;
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo divisors with unsafe intermediate constant arithmetic", () => {
@@ -909,7 +909,7 @@ test("source-table ElementAccessExpression: rejects modulo divisors with unsafe 
   const before = ctx.instructs.length;
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
+  expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 
@@ -925,7 +925,7 @@ test("bufferStore: lowers bitwise computed indexes through the shared index path
     (dest, expression, context) => expr(dest, expression, context))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("bufferStore: lowers modulo indexes with a safe constant divisor", () => {
@@ -939,7 +939,7 @@ test("bufferStore: lowers modulo indexes with a safe constant divisor", () => {
   expect(bufferStore("values", access.argumentExpression, assignment.right, id, ctx,
     (dest, expression, context) => expr(dest, expression, context))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("bufferStore: rejects modulo indexes with unsafe intermediate divisor arithmetic before emitting", () => {
@@ -958,7 +958,7 @@ test("bufferStore: rejects modulo indexes with unsafe intermediate divisor arith
   expect(bufferStore("values", access.argumentExpression, assignment.right, id, ctx,
     (dest, expression, context) => expr(dest, expression, context))).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table array assignment: rejects modulo divisors with unsafe intermediate arithmetic before emitting", () => {
@@ -974,7 +974,7 @@ test("source-table array assignment: rejects modulo divisors with unsafe interme
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table array assignment: rejects unsafe numeric values before emitting", () => {
@@ -991,7 +991,7 @@ test("source-table array assignment: rejects unsafe numeric values before emitti
     expect(assignTableElement(table, left, right, ctx,
       (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(false);
     expect(ctx.instructs.length).toBe(before);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
 
@@ -1009,7 +1009,7 @@ test("source-table array assignment: rejects unsafe negative numeric values befo
     expect(assignTableElement(table, left, right, ctx,
       (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(false);
     expect(ctx.instructs.length).toBe(before);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
 
@@ -1027,7 +1027,7 @@ test("source-table array assignment: accepts numeric separators in indexes and v
     expect(assignTableElement(table, left, right, ctx,
       (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
     expect(ctx.instructs.length).toBeGreaterThan(before);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
 
@@ -1044,7 +1044,7 @@ test("source-table array assignment: uses an immediate store for a literal index
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   expect(findBytes(ctx.instructs, [0x49, 0xc7, 0x40, 0x08, 0x09, 0, 0, 0], before)).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table array assignment: preserves the buffer base for a variable value at a literal index", () => {
@@ -1063,7 +1063,7 @@ test("source-table array assignment: preserves the buffer base for a variable va
   expect(findBytes(emitted, [0x41, 0x50])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x41, 0x58])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x49, 0x89, 0x40, 0x08])).toBeGreaterThanOrEqual(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table array assignment: preserves operands through nested unary and binary indexes", () => {
@@ -1079,7 +1079,7 @@ test("source-table array assignment: preserves operands through nested unary and
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table array assignment: lowers computed bitwise indexes", () => {
@@ -1095,7 +1095,7 @@ test("source-table array assignment: lowers computed bitwise indexes", () => {
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -1112,7 +1112,7 @@ test("source-table array assignment: accepts signed numeric separators in indexe
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -1129,7 +1129,7 @@ test("source-table array assignment: rejects unsafe unary-positive numeric value
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -1142,7 +1142,7 @@ test("source-table ElementAccessExpression: rejects a missing index before loadi
 
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-  expect(ctx.warnings).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
+  expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression at byte ${table.starts[access]} cannot be lowered`]);
 });
 
 
@@ -1160,7 +1160,7 @@ test("ElementAccessExpression: applies JavaScript 32-bit shift coercion to const
     expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
     expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, displacement & 0xff], before)).toBeGreaterThanOrEqual(0);
     expect(hasScaledArrayLoad(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)))).toBe(false);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
 
@@ -1179,7 +1179,7 @@ test("source-table ElementAccessExpression: applies JavaScript 32-bit shift coer
     expect(expr(0, table, ctx, access)).toBe(true);
     expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, displacement & 0xff], before)).toBeGreaterThanOrEqual(0);
     expect(hasScaledArrayLoad(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)))).toBe(false);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
 
@@ -1200,7 +1200,7 @@ test("ElementAccessExpression: masks negative JavaScript shift counts to five bi
       ? [0x49, 0x8b, 0x00]
       : [0x49, 0x8b, 0x40, displacement & 0xff];
     expect(findBytes(ctx.instructs, loadPattern, before)).toBeGreaterThanOrEqual(0);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
 
@@ -1221,6 +1221,6 @@ test("source-table ElementAccessExpression: masks negative JavaScript shift coun
       ? [0x49, 0x8b, 0x00]
       : [0x49, 0x8b, 0x40, displacement & 0xff];
     expect(findBytes(ctx.instructs, loadPattern, before)).toBeGreaterThanOrEqual(0);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
