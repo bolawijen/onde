@@ -106,7 +106,8 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   // TypeOfExpression keeps the typeof keyword as its first source-table child.
   // Pass the operand, not the keyword token, to the type classifier.
   let operand = table.firstChildren[index];
-  if (operand !== -1 && table.kinds[operand] === SyntaxKind.TypeOfKeyword)
+  if (operand !== -1 && (table.kinds[operand] === SyntaxKind.TypeOfKeyword ||
+      astText(table, operand) === "typeof"))
     operand = table.nextSiblings[operand];
   if (operand === -1) return false;
   const runtimeStringId = table.kinds[operand] === SyntaxKind.Identifier
