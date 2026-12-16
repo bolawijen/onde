@@ -164,16 +164,17 @@ export function applyBinaryOperation(
       movImm(dest, 0, ctx);
       return true;
     }
-    if (op === BIN_MOD && value.imm > 1 && value.imm <= 0x40000000 &&
-        Number.isInteger(Math.log2(value.imm))) {
+    if (op === BIN_MOD && Math.abs(value.imm) > 1 && Math.abs(value.imm) <= 0x40000000 &&
+        Number.isInteger(Math.log2(Math.abs(value.imm)))) {
+      const divisorMagnitude = Math.abs(value.imm);
       const scratch = dest === R10 ? R11 : R10;
       movReg(scratch, dest, ctx);
-      bitwiseImm("and", scratch, value.imm - 1, ctx);
+      bitwiseImm("and", scratch, divisorMagnitude - 1, ctx);
       cmp({ reg: dest }, { imm: 0 }, ctx);
       const nonNegative = jccFalse(CMP_LT, ctx);
       cmp({ reg: scratch }, { imm: 0 }, ctx);
       const zeroRemainder = jccFalse(CMP_NE, ctx);
-      subImm(scratch, value.imm, ctx);
+      subImm(scratch, divisorMagnitude, ctx);
       const end = ctx.instructs.length;
       patchJump(nonNegative, end, ctx);
       patchJump(zeroRemainder, end, ctx);
