@@ -283,7 +283,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         }
         const target = funcIndexInSource(binding.imported, dependency.ast, ctx);
         if (target === -1) continue;
-        if (localId === importedId || ctx.funcNames.some((nameId, index) =>
+        if (ctx.funcNames.some((nameId, index) =>
           nameId === localId && ctx.funcOwnerSources[index] === source)) continue;
         ctx.funcNames.push(localId);
         // Imported aliases share the original function body and therefore its
