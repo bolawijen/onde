@@ -68,6 +68,17 @@ test("arithmetic keeps signed power-of-two multipliers on the shift path", () =>
   }
 });
 
+test("arithmetic lowers signed-digit constants at the safe-integer boundary", () => {
+  for (const multiplier of [4503599627370497, 9007199254740991,
+    -4503599627370497, -9007199254740991]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
+    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+  }
+});
+
 test("arithmetic uses shifts for safe power-of-two multipliers beyond imm32", () => {
   for (const multiplier of [2147483648, 4294967296, 1099511627776, 4503599627370496,
     -2147483648, -4294967296, -1099511627776, -4503599627370496]) {
