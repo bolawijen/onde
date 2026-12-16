@@ -262,6 +262,23 @@ test("nested parenthesized numeric binary expression widens a boolean property t
   expect(ctx.warnings).toEqual([]);
 });
 
+test("conditional numeric addition widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    let flag = true;
+    let delta = 2;
+    state.enabled += flag ? delta : 3;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source postfix increment and decrement update object properties", () => {
   const ctx = compile(`
     let state = { angle: 0 };
