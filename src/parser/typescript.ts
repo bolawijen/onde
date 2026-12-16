@@ -1,5 +1,5 @@
 import * as ts from "../../lib/typescript.js";
-import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, appendNode, createAstTable } from "./ast";
+import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, appendNode, createAstTable } from "./ast";
 import type { AstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
@@ -249,6 +249,8 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
       if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
         table.flags[index] |= AST_FLAG_EXPORTED;
+      if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword))
+        table.flags[index] |= AST_FLAG_DEFAULT_EXPORT;
       if (node.kind === ts.SyntaxKind.VariableStatement) {
         const declarationFlags = (node as ts.VariableStatement).declarationList.flags;
         if (declarationFlags & ts.NodeFlags.Const) table.flags[index] |= AST_FLAG_CONST;
