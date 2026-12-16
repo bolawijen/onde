@@ -4,10 +4,17 @@ import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
 import { exportsFor, importInfo, sourceIdFor } from "../../src/codegen/module-linking";
-import { exportedNames } from "../../src/codegen/module-symbols";
+import { exportedLocalName, exportedNames } from "../../src/codegen/module-symbols";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import type * as ts from "typescript";
+
+test("named export aliases resolve to their local symbol", () => {
+  const source = parse("function internal() { return 1; } export { internal as public };");
+
+  expect(exportedLocalName(source, "public")).toBe("internal");
+  expect(exportedLocalName(source, "internal")).toBe("internal");
+});
 
 test("star re-export discovery traverses deep chains without recursive stack growth", () => {
   const depth = 6000;
