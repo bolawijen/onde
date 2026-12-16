@@ -8,6 +8,7 @@ import { astText } from "./ast-text";
 import { readU32, writeU32 } from "./args";
 import { readNameId, readNameLocation, readIntern, readInternText, writeIntern, writeNameLocation } from "../name";
 import { mmap } from "./syscall";
+import { addImm, storeElemImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 
@@ -143,14 +144,19 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
   return undefined;
 }
 
-// `let values = [..]` uses the same indexed-memory representation as typed
-// arrays, with one 64-bit slot per element.
+// Runtime arrays keep length and capacity in a 16-byte header immediately
+// before the element pointer. This preserves the existing indexed-element ABI.
+const ARRAY_DEFAULT_CAPACITY = 8192;
 export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
   const id = writeIntern(name, ctx);
   const location = writeNameLocation(id, ctx);
   const reg = location?.kind === "global" ? location.register ?? 8 : location ? 10 : undefined;
   if (reg === undefined) return undefined;
-  mmap(Math.max(8, len * 8), reg, ctx);
+  const capacity = Math.max(ARRAY_DEFAULT_CAPACITY, len + 16);
+  mmap((capacity + 2) * 8, reg, ctx);
+  storeElemImm(reg, 0, len, 8, ctx);
+  storeElemImm(reg, 8, capacity, 8, ctx);
+  addImm(reg, 16, ctx);
   if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
   registerBuffer(name, 8, false, len, ctx);
   ctx.arrayVars[id] = 1;

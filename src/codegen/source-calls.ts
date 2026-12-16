@@ -15,6 +15,7 @@ import type { CompilerContext } from "./context";
 import { loadNameLocation } from "./local-storage";
 import { bunArg } from "./call-arguments";
 import { pluginCall } from "./source-plugin-calls";
+import { sourceArrayMethodCall } from "./array";
 
 type TableExpressionEvaluator = (
   dest: number, table: AstTable, ctx: CompilerContext, index: number,
@@ -358,6 +359,7 @@ export function sourceCall(
     stringIncludes(dest, table, index, ctx) ||
     stringEndsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx, evaluate) ||
+    (!!evaluate && sourceArrayMethodCall(dest, table, index, ctx, statement, evaluate)) ||
     (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate, resolveNamespaceFunction));
 }
 

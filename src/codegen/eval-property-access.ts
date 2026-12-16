@@ -48,7 +48,13 @@ export function tablePropertyAccess(
   if (table.kinds[obj] === SyntaxKind.Identifier && astText(table, prop) === "length") {
     const buf = getBuffer(astText(table, obj), ctx);
     if (buf !== -1) {
-      movImm(dest, bufferLength(buf, ctx), ctx);
+      if (ctx.arrayVars[buf] === 1) {
+        const base = nameValueRegister(buf, dest === 8 ? 9 : 8, ctx);
+        if (base === undefined) return false;
+        loadElem(dest, base, -16, 8, false, ctx);
+      } else {
+        movImm(dest, bufferLength(buf, ctx), ctx);
+      }
       return true;
     }
   }
@@ -110,7 +116,16 @@ export function expressionPropertyAccess(
   if (identifierText(pa.name) === "length") {
     if (pa.expression.kind === SyntaxKind.Identifier) {
       const buf = getBuffer(identifierText(pa.expression as ts.Identifier), ctx);
-      if (buf !== -1) { movImm(dest, bufferLength(buf, ctx), ctx); return true; }
+      if (buf !== -1) {
+        if (ctx.arrayVars[buf] === 1) {
+          const base = nameValueRegister(buf, dest === 8 ? 9 : 8, ctx);
+          if (base === undefined) return false;
+          loadElem(dest, base, -16, 8, false, ctx);
+        } else {
+          movImm(dest, bufferLength(buf, ctx), ctx);
+        }
+        return true;
+      }
     }
     const str = evalString(pa.expression, ctx);
     if (str !== null) { movImm(dest, [...str].length, ctx); return true; }

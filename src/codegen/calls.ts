@@ -6,6 +6,7 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 export { sourceUserCall } from "./call-user";
 import { readIntern } from "../name";
+import { arrayMethodCall } from "./array";
 import {
   cmpJccFalse, addImm, addReg, call, cmp, cvtsi2sd, divMod, imulImm,
   imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
@@ -49,6 +50,8 @@ import { stringMethodCall } from "./call-string-methods";
 import { evalUserCall } from "./call-user-arguments";
 
 export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
+  const arrayResult = arrayMethodCall(callExpr, ctx, expr);
+  if (arrayResult !== undefined) return arrayResult;
   const callee = callExpr.expression;
   const mapCall = mapExpressionCall(CALL_CALL_R_RAX, callExpr, ctx, expr);
   if (mapCall !== undefined) return mapCall ? CALL_CALL_R_RAX : undefined;

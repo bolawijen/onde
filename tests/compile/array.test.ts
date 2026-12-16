@@ -52,6 +52,25 @@ test("array literal: allocates eight bytes per element", () => {
   expect(bufferLength(id, ctx)).toBe(2);
 });
 
+test("runtime arrays support push, pop, and dynamic length", () => {
+  const ctx = compile(`let values = [7]; values.push(12); let size = values.length; let last = values.pop();`);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source-table arrays lower push, pop, and dynamic length", () => {
+  const ctx = compile(`let values = [7];`);
+  const calls = parse(`values.push(12); values.pop();`);
+  for (let node = 0; node < calls.nodeCount; node++) {
+    if (calls.kinds[node] === SyntaxKind.CallExpression)
+      expect(expr(0, calls, ctx, node)).toBe(true);
+  }
+  const property = parse(`values.length;`);
+  const access = property.kinds.findIndex((kind) => kind === SyntaxKind.PropertyAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  expect(expr(0, property, ctx, access)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("array read: fixed index emits a 64-bit load", () => {
   const ctx = compile(`let values = [7, 12]; let first = values[0];`);
   expect(findBytes(ctx.instructs, [0x4d, 0x8b, 0x28])).toBeGreaterThanOrEqual(0);

@@ -1,13 +1,18 @@
 import type * as ts from "typescript";
+import type { AstTable } from "../parser/ast";
+import { astText } from "./ast-text";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
 import {
-  loadElem, loadElemIndexed, movReg, popReg, pushReg, storeElem, storeElemImm,
-  storeElemIndexed,
+  addImm, cmp, cmpJccFalse, jccFalse, jmp, loadElem, loadElemIndexed,
+  movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed, subImm,
 } from "./control-flow";
-import { allocArray, bufferSize, bufferSigned, evalString, numericLiteral, stringAddr } from "./tables";
+import { allocArray, bufferSize, bufferSigned, evalString, getBuffer, numericLiteral, stringAddr } from "./tables";
+import { nameValueRegister } from "./eval-storage";
+import { CMP_GT, CMP_LT } from "./ops";
+import { exitProcess } from "./syscall";
 import { loadNameLocation } from "./local-storage";
 import { canLowerElementIndex, lowerElementIndex } from "./eval-element-access";
 
@@ -173,4 +178,109 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
   popReg(name, ctx);
   storeElemIndexed(name, indexReg, RAX, buf, ctx);
   return true;
+}
+
+
+type SourceArrayEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+
+function arrayReceiverRegister(name: string, avoid: number, ctx: CompilerContext): number | undefined {
+  const id = readIntern(name, ctx);
+  if (id < 0 || ctx.arrayVars[id] !== 1 || getBuffer(name, ctx) < 0) return undefined;
+  return nameValueRegister(id, avoid === 8 ? 9 : 8, ctx);
+}
+
+function emitArrayLength(dest: number, base: number, ctx: CompilerContext): void {
+  loadElem(dest, base, -16, 8, false, ctx);
+}
+
+function emitArrayPush(dest: number, base: number, ctx: CompilerContext): boolean {
+  emitArrayLength(R10, base, ctx);
+  loadElem(R11, base, -8, 8, false, ctx);
+  cmp({ reg: R10 }, { reg: R11 }, ctx);
+  const full = jccFalse(cmpJccFalse(CMP_LT), ctx);
+  movReg(R11, R10, ctx);
+  storeElemIndexed(base, R11, RAX, 8, ctx);
+  addImm(R10, 1, ctx);
+  storeElem(base, -16, R10, 8, ctx);
+  if (dest !== R10) movReg(dest, R10, ctx);
+  const done = jmp(ctx);
+  patchJump(full, ctx.instructs.length, ctx);
+  exitProcess(ctx, 1);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
+
+function emitArrayPop(dest: number, base: number, ctx: CompilerContext): boolean {
+  emitArrayLength(R10, base, ctx);
+  cmp({ reg: R10 }, { imm: 0 }, ctx);
+  const empty = jccFalse(cmpJccFalse(CMP_GT), ctx);
+  subImm(R10, 1, ctx);
+  storeElem(base, -16, R10, 8, ctx);
+  loadElemIndexed(dest, base, R10, 8, false, ctx);
+  const done = jmp(ctx);
+  patchJump(empty, ctx.instructs.length, ctx);
+  movImm(dest, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
+
+export function arrayMethodCall(
+  callExpr: ts.CallExpression, ctx: CompilerContext, evaluate: expr,
+): number | undefined {
+  const callee = callExpr.expression;
+  if (callee.kind !== SyntaxKind.PropertyAccessExpression) return undefined;
+  const access = callee as ts.PropertyAccessExpression;
+  if (access.expression.kind !== SyntaxKind.Identifier) return undefined;
+  const method = identifierText(access.name);
+  if (method !== "push" && method !== "pop") return undefined;
+  const argumentsList = callExpr.arguments;
+  const count = argumentsList ? argumentsList.length : 0;
+  if (method === "pop" && count !== 0 || method === "push" && count > 1) return undefined;
+  const name = identifierText(access.expression as ts.Identifier);
+  const base = arrayReceiverRegister(name, RAX, ctx);
+  if (base === undefined) return undefined;
+  if (method === "pop") {
+    emitArrayPop(RAX, base, ctx);
+    return RAX;
+  }
+  if (count === 0) {
+    emitArrayLength(RAX, base, ctx);
+    return RAX;
+  }
+  if (!argumentsList) return undefined;
+  pushReg(base, ctx);
+  const lowered = evaluate(RAX, argumentsList[0], ctx);
+  popReg(base, ctx);
+  if (!lowered) return undefined;
+  return emitArrayPush(RAX, base, ctx) ? RAX : undefined;
+}
+
+export function sourceArrayMethodCall(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+  _statement: boolean, evaluate: SourceArrayEvaluator,
+): boolean {
+  const callee = table.firstChildren[index];
+  if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+  if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+  const method = astText(table, property);
+  if (method !== "push" && method !== "pop") return false;
+  const name = astText(table, receiver);
+  const id = readIntern(name, ctx);
+  if (id < 0 || ctx.arrayVars[id] !== 1 || getBuffer(name, ctx) < 0) return false;
+  const argument = table.nextSiblings[callee];
+  if (method === "pop" ? argument !== -1 : argument !== -1 && table.nextSiblings[argument] !== -1) return false;
+  const base = arrayReceiverRegister(name, dest, ctx);
+  if (base === undefined) return false;
+  if (method === "pop") return emitArrayPop(dest, base, ctx);
+  if (argument === -1) {
+    emitArrayLength(dest, base, ctx);
+    return true;
+  }
+  pushReg(base, ctx);
+  const lowered = evaluate(RAX, table, ctx, argument);
+  popReg(base, ctx);
+  if (!lowered) return false;
+  return emitArrayPush(dest, base, ctx);
 }

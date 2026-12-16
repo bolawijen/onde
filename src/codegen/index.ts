@@ -8,7 +8,7 @@ import { validateLinkedDependencies } from "./module-validation";
 import { checkImports, exportsFor, importInfo, linkedDependency, resolveExportBinding, sourceIdFor } from "./module-linking";
 import { moduleImports } from "./module-resolution";
 import type { LinkedImport, LinkedSource } from "./module-resolution";
-export { moduleImports, resolveLinkedSource } from "./module-resolution";
+export { moduleImportAt, moduleImportCount, moduleImports, resolveLinkedSource } from "./module-resolution";
 export type { LinkedImport, LinkedSource } from "./module-resolution";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";

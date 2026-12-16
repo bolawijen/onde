@@ -19,9 +19,8 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   const loadedIds = [entryId];
   const edgeImporters = [];
   const edgeSpecifiers = [];
-  const edgeTargets = [];
   const stackSources = [entryId];
-  const stackImports = [codegen.moduleImports(entry, true)];
+  const stackAsts = [entry];
   const stackIndexes = [0];
 
   // Keep depth-first discovery order without Map/Set runtime dependencies or
@@ -30,19 +29,18 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   while (stackSources.length > 0) {
     const depth = stackSources.length - 1;
     const sourceId = stackSources[depth];
-    const sourceImports = stackImports[depth];
+    const sourceAst = stackAsts[depth];
     const next = stackIndexes[depth];
-    if (next >= sourceImports.length) {
+    if (next >= codegen.moduleImportCount(sourceAst, true)) {
       stackSources.pop();
-      stackImports.pop();
+      stackAsts.pop();
       stackIndexes.pop();
       continue;
     }
 
-    const specifier = sourceImports[next];
+    const specifier = codegen.moduleImportAt(sourceAst, next, true);
     stackIndexes[depth] = next + 1;
-    if (specifier.length === 0)
-      throw new Error(`module import specifier from "${sourceId}" must not be empty`);
+    if (specifier === undefined) continue;
 
     const targetId = codegen.resolveModulePathSync(sourceId, specifier);
     let edgeIndex = -1;
@@ -52,14 +50,9 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
         break;
       }
     }
-    if (edgeIndex !== -1) {
-      if (edgeTargets[edgeIndex] !== targetId)
-        throw new Error(`ambiguous module resolution for "${specifier}" from "${sourceId}"`);
-      continue;
-    }
+    if (edgeIndex !== -1) continue;
     edgeImporters.push(sourceId);
     edgeSpecifiers.push(specifier);
-    edgeTargets.push(targetId);
     if (targetId === undefined) continue;
 
     imports.push({ importerId: sourceId, specifier, sourceId: targetId });
@@ -77,7 +70,7 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
     loadedIds.push(targetId);
     modules.push({ specifier, sourceId: targetId, ast });
     stackSources.push(targetId);
-    stackImports.push(codegen.moduleImports(ast, true));
+    stackAsts.push(ast);
     stackIndexes.push(0);
   }
 
