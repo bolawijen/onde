@@ -504,6 +504,12 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
   if (kind === ts.SyntaxKind.TrueKeyword) return true;
   if (kind === ts.SyntaxKind.FalseKeyword || kind === ts.SyntaxKind.NullKeyword ||
       kind === ts.SyntaxKind.VoidExpression) return false;
+  if (kind === ts.SyntaxKind.TemplateExpression) {
+    const template = expr as ts.TemplateExpression;
+    if (template.head.text.length > 0) return true;
+    return template.templateSpans.some(span =>
+      span.literal.text.length > 0 || staticExpressionTruthiness(span.expression, ctx) === true);
+  }
   if (kind === ts.SyntaxKind.NumericLiteral)
     return Number((expr as ts.NumericLiteral).text.replaceAll("_", "")) !== 0;
   if (kind === ts.SyntaxKind.StringLiteral || kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)
