@@ -46,6 +46,11 @@ function resolveConditionOrEvaluate(
   };
 }
 
+function validateDestinationRegister(dest: number): void {
+  if (!Number.isInteger(dest) || dest < 0 || dest > 15)
+    throw new RangeError(`invalid conditional destination register: ${dest}`);
+}
+
 function validateResolvedCondition(condition: ResolvedCondition): void {
   const validRegister = (register: number): boolean =>
     Number.isInteger(register) && register >= 0 && register <= 15;
@@ -121,6 +126,7 @@ export function conditionalExpression(
     if (conditionIndex === whenTrue || conditionIndex === whenFalse || whenTrue === whenFalse) return false;
     if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
         table.owners[whenFalse] !== index) return false;
+    validateDestinationRegister(dest);
     const checkpoint = ctx.instructs.length;
     try {
       const condition = resolveConditionOrEvaluate(
@@ -144,6 +150,7 @@ export function conditionalExpression(
     }
   }
 
+  validateDestinationRegister(dest);
   const conditional = expression as ts.ConditionalExpression;
   const checkpoint = ctx.instructs.length;
   try {
