@@ -103,7 +103,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (name === "console" || name === "process" || name === "Bun") return "object";
     if (declaresFunction(table, name) || funcIndex(name, ctx) !== -1) return "function";
     const id = readIntern(name, ctx);
-    if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
+    if (id !== -1 && (ctx.runtimeStringVars[id] ||
+        (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";

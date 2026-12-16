@@ -709,3 +709,25 @@ test("source call typeof logical expressions infer the selected operand type", (
     expect(argumentValue).toBe(writeIntern(expected, ctx));
   }
 });
+
+
+test("source call typeof arguments classify runtime string variables", () => {
+  const file = createSourceFile("typeof-runtime-string-call.ts", "import { accept } from 'test'; accept(typeof message);", ScriptTarget.Latest, true);
+  const ctx = createContext();
+  const messageId = writeIntern("message", ctx);
+  ctx.runtimeStringVars[messageId] = 1;
+  let argumentValue: number | undefined;
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    members: {
+      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+        expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
+        argumentValue = readArgNumber(args, 0, context);
+      },
+    },
+  });
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(ctx.warnings).toEqual([]);
+  expect(argumentValue).toBe(writeIntern("string", ctx));
+});
