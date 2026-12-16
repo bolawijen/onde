@@ -52,6 +52,15 @@ export function funcIndex(name: string, ctx: CompilerContext): number {
   return funcIndexById(readIntern(name, ctx), ctx);
 }
 
+/** Resolve a function name in the module that owns the call site. */
+export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerContext): number {
+  const id = readIntern(name, ctx);
+  if (id < 0) return -1;
+  for (let i = 0; i < ctx.funcNames.length; i++)
+    if (ctx.funcNames[i] === id && ctx.funcSources[i] === source) return i;
+  return -1;
+}
+
 // Record a call site: the rel32 operand to patch, and the callee it targets.
 export function recordCall(operand: number, fi: number, ctx: CompilerContext): void {
   ctx.callOperands.push(operand);

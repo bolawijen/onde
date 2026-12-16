@@ -1,5 +1,5 @@
 import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, writeIntern } from "../name";
-import { funcIndex } from "./functions";
+import { funcIndex, funcIndexInSource } from "./functions";
 import { visit } from "./codegen";
 import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
@@ -224,7 +224,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         ctx.namespaceImportStarts.push(ctx.namespaceImportMemberIds.length);
         let count = 0;
         for (const member of exports) {
-          const target = funcIndex(member, ctx);
+          const target = funcIndexInSource(member, dependency.ast, ctx);
           if (target === -1) continue;
           ctx.namespaceImportMemberIds.push(writeIntern(member, ctx));
           ctx.namespaceImportFunctions.push(target);
@@ -243,7 +243,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           }
           continue;
         }
-        const target = ctx.funcNames.indexOf(importedId);
+        const target = funcIndexInSource(binding.imported, dependency.ast, ctx);
         if (target === -1) continue;
         if (localId === importedId || ctx.funcNames.includes(localId)) continue;
         ctx.funcNames.push(localId);
@@ -265,19 +265,10 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     }
   }
 
-  for (let i = 0; i < ctx.funcNames.length; i++) {
-    const previous = ctx.funcNames.indexOf(ctx.funcNames[i]);
-    if (previous !== i) {
-      const name = readInternText(ctx.funcNames[i], ctx);
-      const firstSource = sourceIdFor(ctx.funcSources[previous] as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-      const secondSource = sourceIdFor(ctx.funcSources[i] as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-      // Multiple import edges may expose the same source identity. The first
-      // function-table entry remains canonical; do not reject that duplicate.
-      if (firstSource === secondSource) continue;
-      ctx.warnings.push(`linked modules declare function "${name}" in both "${firstSource}" and "${secondSource}"`);
-      return ctx;
-    }
-  }
+  // Function names are scoped to their declaring source. Calls and imports
+  // resolve through funcIndexInSource, so equal private names in separate
+  // modules remain distinct symbols instead of colliding in a global name table.
+
 
   const visitTopLevel = (source: AstTable, importsOnly: boolean): void => {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {

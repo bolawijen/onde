@@ -24,7 +24,7 @@ import {
   bufferSize, numericLiteral, objectPropertyOffset,
 } from "./tables";
 import { allocTypedArray } from "./bytes";
-import { ARG_REG_COUNT, argRegister, funcIndex, funcIndexById, readNameArg, recordCall } from "./functions";
+import { ARG_REG_COUNT, argRegister, funcIndex, funcIndexById, funcIndexInSource, readNameArg, recordCall } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { pluginCall } from "./source-plugin-calls";
 import { sourceCall as lowerSourceCall } from "./source-calls";
@@ -167,7 +167,7 @@ function unwrapExpression(table: AstTable, node: number): number {
 function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
   const callee = unwrapExpression(table, table.firstChildren[index]);
   if (callee === -1) return -1;
-  if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndexById(readIntern(astText(table, callee), ctx), ctx);
+  if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndexInSource(astText(table, callee), table, ctx);
   if (table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return -1;
   const receiverNode = table.firstChildren[callee];
   const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];

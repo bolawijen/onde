@@ -62,6 +62,21 @@ test("linker rejects an imported alias that shadows a local function", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("linker keeps same-named private functions distinct across modules", () => {
+  const ctx = link(
+    'import { first } from "./first"; import { second } from "./second"; let a = first(); let b = second();',
+    [
+      { specifier: "./first", source: "function helper() { return 11; } export function first() { return helper(); }" },
+      { specifier: "./second", source: "function helper() { return 22; } export function second() { return helper(); }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcNames).toHaveLength(6);
+  expect(ctx.callFuncs).toEqual(expect.arrayContaining([0, 1, 2, 3]));
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("linker resolves a named function import from another source", () => {
   const ctx = link(
     'import { double } from "./math"; let result = double(21);',
