@@ -232,3 +232,16 @@ test("rejects malformed enum declarations and members", () => {
 test("rejects incomplete default parameter initializers", () => {
   expect(() => parse(toBytes("function process(code: number = ) {}"))).toThrow();
 });
+
+test("allows contextual type identifier in an assignment statement", () => {
+  const ast = parse(toBytes('type = "string";'));
+  const statement = ast.firstChildren[0];
+  const expression = ast.firstChildren[statement];
+  expect(ast.kinds[statement]).toBe(SyntaxKind.ExpressionStatement);
+  expect(ast.kinds[expression]).toBe(SyntaxKind.BinaryExpression);
+});
+
+test("still parses generic type aliases", () => {
+  const ast = parse(toBytes("type Alias<T> = T;"));
+  expect(ast.kinds[ast.firstChildren[0]]).toBe(SyntaxKind.TypeAliasDeclaration);
+});
