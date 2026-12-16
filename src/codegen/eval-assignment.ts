@@ -136,6 +136,14 @@ export function assignTableAssignment(
       assignedLayout = objectValueLayout(table, right, ctx);
     }
 
+    // Snapshot property metadata before lowering the RHS. RHS evaluation can
+    // itself touch object-layout metadata, so compound-assignment inference must
+    // use the type that was present before the operation.
+    const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
+    const numericAdditionOperand = operator === "+=" &&
+      isNumericPropertyAdditionOperand(table, right, ctx);
+    const stringAdditionOperand = operator === "+=" && isStringValue(table, right, ctx);
+
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
     // restored to r10 for the final store.
@@ -153,13 +161,11 @@ export function assignTableAssignment(
     // Compound assignment updates the existing value; its result type is
     // not necessarily the RHS type. In particular, string += identifier is
     // still a string even though the RHS AST node is only an Identifier.
-    const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
     ctx.objectPropValueTypes[access.slot] = operator !== "="
-      ? operator === "+=" && isStringValue(table, right, ctx) ? PROP_STRING
+      ? stringAdditionOperand ? PROP_STRING
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
-      : operator === "+=" && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) && (
-          isNumericPropertyAdditionOperand(table, right, ctx)
-        ) ? PROP_NUMBER
+      : operator === "+=" && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) &&
+        numericAdditionOperand ? PROP_NUMBER
       : operator === "+=" && previousType === PROP_NUMBER ? PROP_NUMBER
       : operator !== "+=" ? PROP_NUMBER : PROP_UNKNOWN
       : assignedLayout >= 0 ? PROP_OBJECT
