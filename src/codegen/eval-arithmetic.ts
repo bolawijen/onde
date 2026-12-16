@@ -7,7 +7,7 @@ import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
   addImm, addReg, bitwiseImm, bitwiseReg, divMod, imulImm, imulReg, movImm, movReg,
-  bitwiseNot, neg, popReg, pushReg, subImm, subReg,
+  bitwiseNot, neg, popReg, pushReg, shiftLeftImm, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
@@ -125,6 +125,14 @@ export function applyBinaryOperation(
     if (op === BIN_MUL && value.imm === -1) {
       neg(dest, ctx);
       return true;
+    }
+    if (op === BIN_MUL && value.imm > 1 && value.imm <= 0x40000000 &&
+        Number.isInteger(Math.log2(value.imm))) {
+      const shift = Math.log2(value.imm);
+      if (shift >= 2) {
+        shiftLeftImm(dest, shift, ctx);
+        return true;
+      }
     }
     if (op === BIN_DIV && value.imm === -1) {
       neg(dest, ctx);
