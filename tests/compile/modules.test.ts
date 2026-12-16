@@ -757,6 +757,15 @@ test("linker rejects namespace imports used as runtime values", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("namespace parameter shadows an imported namespace in function scope", () => {
+  const ctx = link(
+    'import * as math from "./math"; function read(math) { return math.privateValue; }',
+    [{ specifier: "./math", source: "export function add() { return 1; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("linker rejects a private namespace member through optional property access", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math?.SECRET;',
