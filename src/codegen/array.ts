@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readNameId, readNameLocation } from "../name";
+import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
 import {
   loadElem, loadElemIndexed, movReg, popReg, pushReg, storeElem, storeElemImm,
   storeElemIndexed,
@@ -72,8 +72,14 @@ function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | und
 }
 
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
+  const literalIndex = numericLiteral(indexExpr);
+  const constantIndex = literalIndex === undefined && indexExpr?.kind === SyntaxKind.Identifier
+    ? readNumericConstant(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx)
+    : undefined;
+  const fixedIndex = literalIndex ?? constantIndex;
+  if (fixedIndex !== undefined && !Number.isSafeInteger(fixedIndex)) return false;
   // Preflight every register/symbol failure before resolving a local base, which emits code.
-  if (numericLiteral(indexExpr) === undefined) {
+  if (fixedIndex === undefined) {
     if (indexExpr?.kind !== SyntaxKind.Identifier) return false;
     const indexId = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
     if (indexId < 0 || (readNameLocation(indexId, ctx) === undefined && readNameId(indexId, ctx) === undefined)) return false;
@@ -88,9 +94,8 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
   if (name === undefined) return false;
   const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);
-  if (numericLiteral(indexExpr) !== undefined) {
-    indexExpr = numericLiteral(indexExpr);
-    loadElem(dest, name, indexExpr * size, size, signed, ctx);
+  if (fixedIndex !== undefined) {
+    loadElem(dest, name, fixedIndex * size, size, signed, ctx);
     return true;
   }
   if (indexExpr.kind !== SyntaxKind.Identifier) return false;

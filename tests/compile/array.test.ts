@@ -285,6 +285,16 @@ test("ElementAccessExpression: preserves operands through nested unary and binar
   expect(ctx.warnings).toEqual([]);
 });
 
+test("bufferLoad: resolves numeric constant identifiers as fixed indexes", () => {
+  const ctx = compile(`const index = 0; let values = [7];`);
+  const id = getBuffer("values", ctx);
+  expect(id).toBeGreaterThanOrEqual(0);
+  const index = ts.factory.createIdentifier("index");
+  const before = ctx.instructs.length;
+  expect(bufferLoad(0, "values", index, id, ctx)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+});
+
 test("bufferLoad: preserves signedness metadata when resolving element width", () => {
   const ctx = compile(`let padding = 0; let values = [1];`);
   const id = getBuffer("values", ctx);
