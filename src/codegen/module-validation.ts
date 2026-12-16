@@ -73,6 +73,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
             if (!exported && !previousState.exported &&
                 numericValue !== undefined && previousState.numericValue === numericValue) continue;
             if (!exported && !previousState.exported &&
+                stateName.toUpperCase() === stateName &&
                 numericValue !== undefined && previousState.numericValue !== undefined) {
               ctx.warnings.push(
                 `linked modules "${previousState.specifier}" and "${dependency.specifier}" declare duplicate constant "${stateName}"; module-scoped constant storage is required`,
