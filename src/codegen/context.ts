@@ -86,9 +86,10 @@ export type CompilerContext = {
   funcOffsets: number[],
   funcReturnLayouts: number[],
   funcReturnParamIndices: number[],
-  // Statically inferred object layouts for each function's object parameters.
-  // -1 means unknown; -2 means call sites disagree.
-  funcParamLayouts: Map<number, number[]>,
+  // Byte state per parameter: 0 unknown, 1 known, 2 conflicting call sites.
+  // Keep byte metadata before the numeric layout-id array (SoA, bytes first).
+  funcParamLayoutStates: Uint8Array,
+  funcParamLayoutIds: number[],
   activeFunction: number,
   callOperands: number[],
   callFuncs: number[],
@@ -226,7 +227,8 @@ export function createContext(): CompilerContext {
     funcOffsets: [],
     funcReturnLayouts: [],
     funcReturnParamIndices: [],
-    funcParamLayouts: [],
+    funcParamLayoutStates: new Uint8Array(0),
+    funcParamLayoutIds: [],
     activeFunction: -1,
     callOperands: [],
     callFuncs: [],
