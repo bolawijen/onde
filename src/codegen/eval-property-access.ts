@@ -309,8 +309,7 @@ export function tableObjectAccess(
     layout = objectReturnLayout(table, root, ctx);
     if (layout >= 0) {
       base = 10;
-      if (!sourceUserCall(base, table, root, ctx, (target, ast, argument) =>
-        evaluate(target, ast, ctx, argument))) return undefined;
+      if (!sourceUserCall(base, table, root, ctx, evaluate)) return undefined;
     }
   }
   if (base === undefined) return undefined;
