@@ -104,8 +104,13 @@ test("rejects a trailing comma in a parenthesized expression", () => {
   expect(() => parse(toBytes("const result = (load(),);"))).toThrow(/expected expression after ','/);
 });
 
-test("rejects optional element access without an index", () => {
-  expect(() => parse(toBytes("const count = values?.[];"))).toThrow(/expected literal or identifier/);
+test("preserves optional element access without an index for compiler diagnostics", () => {
+  const ast = parse(toBytes("const count = values?.[];"));
+  const access = Array.from(ast.kinds).findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const base = ast.firstChildren[access];
+  expect(base).toBeGreaterThanOrEqual(0);
+  expect(ast.nextSiblings[base]).toBe(-1);
 });
 
 test("rejects a type assertion without a type", () => {
