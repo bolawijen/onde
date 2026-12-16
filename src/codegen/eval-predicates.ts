@@ -21,6 +21,23 @@ export function literalNullishness(expr: ts.Expression): boolean | undefined {
   return undefined;
 }
 
+function knownTruthiness(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.TrueKeyword) return true;
+  if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const raw = astText(table, index);
+    return raw.length > 2;
+  }
+  if (kind === SyntaxKind.NumericLiteral) {
+    const value = constantNumber(table, index, ctx);
+    return value === undefined ? undefined : !!value;
+  }
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return knownTruthiness(table, table.firstChildren[index], ctx);
+  return undefined;
+}
+
 export function isStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
@@ -31,8 +48,23 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const condition = table.firstChildren[index];
     const whenTrue = condition >= 0 ? table.nextSiblings[condition] : -1;
     const whenFalse = whenTrue >= 0 ? table.nextSiblings[whenTrue] : -1;
-    return whenTrue >= 0 && whenFalse >= 0 &&
-      isStringValue(table, whenTrue, ctx) && isStringValue(table, whenFalse, ctx);
+    if (whenTrue < 0 || whenFalse < 0) return false;
+    const known = knownTruthiness(table, condition, ctx);
+    return known === true ? isStringValue(table, whenTrue, ctx)
+      : known === false ? isStringValue(table, whenFalse, ctx)
+      : isStringValue(table, whenTrue, ctx) && isStringValue(table, whenFalse, ctx);
+  }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, index);
+    if (operator === "&&" || operator === "||") {
+      const left = table.firstChildren[index];
+      const right = left >= 0 ? table.nextSiblings[left] : -1;
+      if (left < 0 || right < 0) return false;
+      const known = knownTruthiness(table, left, ctx);
+      if (known !== undefined)
+        return isStringValue(table, operator === "&&" ? (known ? right : left) : (known ? left : right), ctx);
+      return isStringValue(table, left, ctx) && isStringValue(table, right, ctx);
+    }
   }
   if (kind === SyntaxKind.Identifier)
     return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
