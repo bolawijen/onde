@@ -1,5 +1,7 @@
-import { resolve as pathResolve, extname as pathExtname, join as pathJoin } from "path";
-import { pathDirname } from "../plugins/path";
+import { resolve as pathResolve, dirname as pathDirname, extname as pathExtname, join as pathJoin } from "path";
+
+// The compiler registers this "path" module through src/plugins/path.ts; keep
+// dirname as a plugin call so it is lowered by the plugin during self-hosting.
 
 /**
  * Resolve a relative TypeScript module specifier against its importer.
