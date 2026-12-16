@@ -58,6 +58,12 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
     return operand >= 0 && (operator === "-" || operator === "+" || operator === "~") &&
       isNumericPropertyAdditionOperand(table, operand, ctx);
   }
+  if (kind === SyntaxKind.PostfixUnaryExpression) {
+    const operand = table.firstChildren[index];
+    const operator = operatorText(table, index);
+    return operand >= 0 && (operator === "++" || operator === "--") &&
+      isNumericPropertyAdditionOperand(table, operand, ctx);
+  }
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[index];
     const whenTrue = condition >= 0 ? table.nextSiblings[condition] : -1;
