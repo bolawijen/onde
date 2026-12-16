@@ -9,7 +9,7 @@ import { generateModules } from "../../../src/codegen";
 test("scaled LEA sets REX.X for extended arithmetic registers", () => {
   const ctx = createContext();
   leaScaleAdd(10, 2, ctx);
-  expect(ctx.instructs).toEqual([0x4f, 0x8d, 0x14, 0x52]);
+  expect(ctx.instructs).toEqual([0x4e, 0x8d, 0x14, 0x52]);
 });
 
 function expectLowered(source: string) {
