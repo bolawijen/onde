@@ -126,7 +126,6 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcParamNames.push(...params);
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
-    ctx.funcOwnerSources.push(sf);
       ctx.funcOwnerSources.push(sf);
       ctx.funcOffsets.push(-1);
       let returnLayout = -1;
@@ -248,6 +247,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcLocalCounts.push(fn.body.end - fn.body.pos);
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
+    ctx.funcOwnerSources.push(sf);
     ctx.funcOffsets.push(-1);
     ctx.funcReturnLayouts.push(-1);
     ctx.funcReturnParamIndices.push(-1);
