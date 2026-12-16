@@ -126,13 +126,30 @@ export function exportedNames(source: AstTable): Set<string> {
 
 /** Resolve a public export name to the local declaration it refers to. */
 export function exportedLocalName(source: AstTable, name: string): string | undefined {
-  if (name !== "default") return name;
+  // Resolve explicit export aliases before looking up the local declaration.
+  // For `export { internal as public }`, the public name is not a local
+  // identifier; lowering must bind the imported public name to `internal`.
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-    if (source.kinds[node] !== SyntaxKind.ExportAssignment) continue;
-    const expression = source.firstChildren[node];
-    if (expression !== -1 && source.kinds[expression] === SyntaxKind.Identifier) {
-      return readUtf8(source.source, source.starts[expression], nodeLength(source, expression));
+    const kind = source.kinds[node];
+    if (kind === SyntaxKind.ExportDeclaration) {
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
+        for (let item = source.firstChildren[child]; item !== -1; item = source.nextSiblings[item]) {
+          if (source.kinds[item] !== SyntaxKind.ExportSpecifier) continue;
+          const local = source.firstChildren[item];
+          if (local === -1) continue;
+          const exported = source.nextSiblings[local] === -1 ? local : source.nextSiblings[local];
+          if (readUtf8(source.source, source.starts[exported], nodeLength(source, exported)) !== name) continue;
+          return readUtf8(source.source, source.starts[local], nodeLength(source, local));
+        }
+      }
+    }
+    if (name === "default" && kind === SyntaxKind.ExportAssignment) {
+      const expression = source.firstChildren[node];
+      if (expression !== -1 && source.kinds[expression] === SyntaxKind.Identifier) {
+        return readUtf8(source.source, source.starts[expression], nodeLength(source, expression));
+      }
     }
   }
-  return undefined;
+  return name === "default" ? undefined : name;
 }
