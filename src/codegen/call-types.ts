@@ -22,7 +22,7 @@ function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerCont
   return false;
 }
 
-function literalNumberValue(table: AstTable, index: number): number | bigint | undefined {
+function literalNumberValue(table: AstTable, index: number): number | undefined {
   let node = index;
   let sign = 1;
   let unaryPlus = false;
@@ -42,8 +42,10 @@ function literalNumberValue(table: AstTable, index: number): number | bigint | u
   const kind = table.kinds[node];
   const source = astText(table, node).replaceAll("_", "");
   if (kind === SyntaxKind.NumericLiteral) return sign * Number(source);
-  if (kind === SyntaxKind.BigIntLiteral && !unaryPlus)
-    return BigInt(source.slice(0, -1)) * BigInt(sign);
+  if (kind === SyntaxKind.BigIntLiteral && !unaryPlus) {
+    const value = Number(source.slice(0, -1));
+    return Number.isSafeInteger(value) ? sign * value : undefined;
+  }
   return undefined;
 }
 
@@ -293,8 +295,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const numericValue = literalNumberValue(table, node);
-    if (typeof numericValue === "number") return numericValue !== 0;
-    if (typeof numericValue === "bigint") return numericValue !== 0n;
+    if (numericValue !== undefined) return numericValue !== 0;
     const operator = operatorText(table, node);
     let operand = table.firstChildren[node];
     while (table.kinds[operand] === SyntaxKind.ParenthesizedExpression ||
@@ -308,8 +309,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
     }
     if (operator === "+" || operator === "-") {
       const numericValue = literalNumberValue(table, node);
-      if (typeof numericValue === "bigint") return numericValue !== 0n;
-      if (typeof numericValue === "number") return numericValue !== 0;
+      if (numericValue !== undefined) return numericValue !== 0;
     }
     if (operator === "~") {
       let valueNode = operand;
@@ -325,8 +325,9 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
           valueNode = table.firstChildren[valueNode];
       }
       if (table.kinds[valueNode] === SyntaxKind.BigIntLiteral) {
-        const value = BigInt(astText(table, valueNode).replaceAll("_", "").slice(0, -1));
-        return ~(negative ? -value : value) !== 0n;
+        const value = Number(astText(table, valueNode).replaceAll("_", "").slice(0, -1));
+        if (!Number.isSafeInteger(value)) return undefined;
+        return negative ? value !== 1 : value !== -1;
       }
       if (table.kinds[valueNode] === SyntaxKind.NumericLiteral) {
         const value = Number(astText(table, valueNode).replaceAll("_", ""));
@@ -606,8 +607,9 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
         return result !== 0;
       }
       if (ts.isBigIntLiteral(operand) && unary.operator !== ts.SyntaxKind.PlusToken) {
-        const number = BigInt(operand.text.replaceAll("_", "").slice(0, -1));
-        return (unary.operator === ts.SyntaxKind.MinusToken ? -number : ~number) !== 0n;
+        const number = Number(operand.text.replaceAll("_", "").slice(0, -1));
+        if (!Number.isSafeInteger(number)) return undefined;
+        return unary.operator === ts.SyntaxKind.MinusToken ? number !== 1 : number !== -1;
       }
     }
     return undefined;
