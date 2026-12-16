@@ -469,3 +469,20 @@ test("optional property access bypasses neither Bytes nor legacy fast paths", as
   expect(tablePropertyAccess(0, ast, tableAccess!, ctx, () => false)).toBe(false);
   expect(expressionPropertyAccess(0, expression, ctx)).toBe(false);
 });
+
+
+test("string identifier addition widens a numeric property to string", () => {
+  const ctx = compile(`
+    let state = { label: 4 };
+    let suffix = argv[2];
+    state.label += suffix;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
+  expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
