@@ -4,63 +4,63 @@ import { compile } from "../harness";
 test("if conditions accept truthy value expressions", () => {
   const ctx = compile("if (1 + 2) { let value = 3; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if conditions accept negated value expressions", () => {
   const ctx = compile("if (!(1 + 2)) { let value = 3; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if comparisons lower arithmetic expressions on the left", () => {
   const ctx = compile("let left = 1; let right = 2; if (left + right > 2) { let value = 3; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if comparisons lower arithmetic expressions on the right", () => {
   const ctx = compile("let left = 1; let right = 2; if (3 < left + right) { let value = 3; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if conditions lower logical OR with short-circuit branches", () => {
   const ctx = compile("let left = 1; let right = 2; if (left > right || right > left) { let value = 3; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if conditions lower logical AND with short-circuit branches", () => {
   const ctx = compile("let left = 1; let right = 2; if (left < right && right > left) { let value = 3; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if conditions lower nested logical expressions", () => {
   const ctx = compile("let value = 1; if ((value > 0 || value < -1) && value !== 2) { let result = 3; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if conditions lower safe-integer checks over object length properties", () => {
   const ctx = compile("const values = { length: 3 }; if (!Number.isSafeInteger(values.length) || values.length > 4) { let result = 1; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("if conditions lower length reads from Bytes instances nested in objects", () => {
   const ctx = compile("const context = { instructs: new Bytes(32), internPool: new Bytes(16) }; if (!Number.isSafeInteger(context.instructs.length + context.internPool.length)) { let result = 1; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -77,7 +77,7 @@ test("constant numeric comparisons materialize boolean values", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -93,7 +93,7 @@ test("boolean comparison expressions materialize values outside conditions", () 
     let greaterOrEqual = left >= right;
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -105,7 +105,7 @@ test("logical expressions materialize short-circuit boolean values", () => {
     let either = left > right || right > left;
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -119,6 +119,6 @@ test("nested comparison values can be used as conditions", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
