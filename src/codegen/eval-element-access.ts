@@ -31,6 +31,19 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
     if (operator === "+") return value;
     if (operator === "-") return -value;
   }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const right = table.nextSiblings[child];
+    if (right === -1) return undefined;
+    const leftValue = tableIndexConstant(table, child, ctx);
+    const rightValue = tableIndexConstant(table, right, ctx);
+    if (leftValue === undefined || rightValue === undefined) return undefined;
+    switch (operatorText(table, node)) {
+      case "+": return leftValue + rightValue;
+      case "-": return leftValue - rightValue;
+      case "*": return leftValue * rightValue;
+      default: return undefined;
+    }
+  }
   return undefined;
 }
 
@@ -142,6 +155,18 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
       if (unary.operator === SyntaxKind.PlusToken) return value;
       if (unary.operator === SyntaxKind.MinusToken) return -value;
       return undefined;
+    }
+    case SyntaxKind.BinaryExpression: {
+      const binary = expression as ts.BinaryExpression;
+      const left = elementIndexConstant(binary.left, ctx);
+      const right = elementIndexConstant(binary.right, ctx);
+      if (left === undefined || right === undefined) return undefined;
+      switch (binary.operatorToken.kind) {
+        case SyntaxKind.PlusToken: return left + right;
+        case SyntaxKind.MinusToken: return left - right;
+        case SyntaxKind.AsteriskToken: return left * right;
+        default: return undefined;
+      }
     }
     default: return undefined;
   }

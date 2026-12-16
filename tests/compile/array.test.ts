@@ -221,6 +221,25 @@ test("ElementAccessExpression assignment: lowers computed indexes before the val
 });
 
 
+test("ElementAccessExpression: lowers modulo by a folded constant divisor", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[index % (1 + 1)];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source-table ElementAccessExpression: lowers modulo by a folded constant divisor", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const table = parse(`values[index % (1 + 1)];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  expect(expr(0, table, ctx, access)).toBe(true);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression: rejects modulo by a runtime divisor before emitting instructions", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; let divisor = 2;`);
   const source = ts.createSourceFile("index.ts", "values[index % divisor];", ts.ScriptTarget.Latest, true);
