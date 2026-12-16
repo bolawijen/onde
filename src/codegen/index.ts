@@ -227,26 +227,32 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   // The current constant table is keyed by interned name, not module identity.
   // Reject duplicate module-level names rather than silently letting the last
   // dependency overwrite the value observed by every other module.
-  const constantOwners = new Map<number, AstTable>();
+  const constantOwners = new Map<number, { source: AstTable; numericValue: number | undefined }>();
   for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.VariableStatement ||
           (source.flags[node] & AST_FLAG_CONST) === 0) continue;
       for (const declaration of variableDeclarations(source, node)) {
         const name = source.firstChildren[declaration];
+        const initializer = name === -1 ? -1 : source.nextSiblings[name];
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
         const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
+        const numericValue = initializer === -1 ? undefined : numericConstant(source, initializer);
         const owner = constantOwners.get(id);
-        if (owner && owner !== source) {
+        if (owner && owner.source !== source) {
+          // Identical private numeric constants are value-equivalent and are
+          // already represented by the shared constant table. Keep rejecting
+          // different values and non-numeric state, which need module storage.
+          if (numericValue !== undefined && owner.numericValue === numericValue) continue;
           const symbol = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-          const firstOwner = sourceIdFor(owner, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
+          const firstOwner = sourceIdFor(owner.source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
           const secondOwner = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
           ctx.warnings.push(
             `linked modules "${firstOwner}" and "${secondOwner}" declare duplicate constant "${symbol}"; module-scoped constant storage is required`,
           );
           return ctx;
         }
-        constantOwners.set(id, source);
+        constantOwners.set(id, { source, numericValue });
       }
     }
   }
