@@ -1059,6 +1059,19 @@ test("module resolver prefers explicit files but honors trailing directory separ
     .toBe("/workspace/src/config.json/index.ts");
 });
 
+test("module resolver prefers dotted source files over same-named directory indexes", () => {
+  const existing = new Set([
+    "/workspace/src/foo.test.ts",
+    "/workspace/src/foo.test/index.ts",
+  ]);
+
+  expect(resolveModulePath(
+    "/workspace/src/main.ts",
+    "./foo.test",
+    (candidate) => existing.has(candidate),
+  )).toBe("/workspace/src/foo.test.ts");
+});
+
 test("module resolver resolves dotted directories when no explicit file exists", () => {
   const existing = new Set(["/workspace/src/package.v2/index.ts"]);
 

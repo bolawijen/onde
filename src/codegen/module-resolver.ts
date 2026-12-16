@@ -43,8 +43,8 @@ export function resolveModulePath(
             : extension
               ? [
                   base,
-                  ...sourceExtensions.map((item) => path.join(base, "index" + item)),
                   ...sourceExtensions.map((item) => base + item),
+                  ...sourceExtensions.map((item) => path.join(base, "index" + item)),
                 ]
               : [
                   ...sourceExtensions.map((item) => base + item),
