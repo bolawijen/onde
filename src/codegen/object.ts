@@ -88,6 +88,11 @@ export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.Property
 }
 
 function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpression: ValueType): number {
+  // Exponentiation is a numeric operation even when its operands are
+  // identifiers whose value types are not statically tracked.
+  if (expr.kind === SyntaxKind.BinaryExpression &&
+      (expr as ts.BinaryExpression).operatorToken.kind === SyntaxKind.AsteriskAsteriskToken)
+    return PROP_NUMBER;
   switch (typeofExpression(expr, ctx)) {
     case "number": return PROP_NUMBER;
     case "string": return PROP_STRING;
