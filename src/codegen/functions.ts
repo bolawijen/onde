@@ -52,7 +52,21 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames[i] !== id) continue;
     const owner = ctx.funcOwnerSources[i] as AstTable | undefined;
-    if (owner === source) return i;
+    if (owner === source) {
+      // An unaliased named import has the same local and exported symbol
+      // name. Resolve it to the original function record instead of creating
+      // a second call target for an otherwise identical body.
+      const bodySource = ctx.funcSources[i] as AstTable | undefined;
+      if (bodySource && bodySource !== source) {
+        for (let original = 0; original < ctx.funcNames.length; original++) {
+          if (original !== i && ctx.funcNames[original] === id &&
+              ctx.funcOwnerSources[original] === bodySource &&
+              ctx.funcSources[original] === bodySource &&
+              ctx.funcStmts[original] === ctx.funcStmts[i]) return original;
+        }
+      }
+      return i;
+    }
     // A parser wrapper can preserve the backing source object. Use that
     // identity only when it identifies one owner: distinct modules may have
     // byte-for-byte identical contents and must not share private functions.
