@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { compile } from "../harness";
+import { compile } from "../../harness";
 
 function rel32Target(bytes: Uint8Array, operand: number): number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
