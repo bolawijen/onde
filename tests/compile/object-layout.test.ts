@@ -42,19 +42,19 @@ test("conditional object returns reuse the nested Bytes layout", () => {
 });
 
 
-test("compound string property assignment preserves the receiver property type", () => {
+test("compound numeric property assignment preserves the receiver property type", () => {
   const ctx = compile(`
-    let state = { label: "before" };
-    let suffix = " after";
-    state.label += suffix;
+    let state = { count: 4 };
+    let delta = 3;
+    state.count += delta;
   `);
 
   const stateId = readIntern("state", ctx);
   const layout = ctx.objectLayouts[stateId];
-  const labelSlot = objectPropertySlot(layout, "label", ctx);
+  const countSlot = objectPropertySlot(layout, "count", ctx);
 
-  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
-  expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
+  expect(ctx.objectPropValueTypes[countSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[countSlot]).toBeUndefined();
   expect(ctx.warnings).toEqual([]);
 });
 
