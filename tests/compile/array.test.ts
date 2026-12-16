@@ -675,6 +675,24 @@ test("source-table array assignment: uses an immediate store for a literal index
   expect(ctx.warnings).toEqual([]);
 });
 
+test("source-table array assignment: preserves the buffer base for a variable value at a literal index", () => {
+  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let value = 9; }`);
+  const table = parse(`values[1] = value;`);
+  const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  const before = ctx.instructs.length;
+
+  expect(assignTableElement(table, left, right, ctx,
+    (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
+  const emitted = ctx.instructs.slice(before);
+  expect(findBytes(emitted, [0x41, 0x52])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x41, 0x5a])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x49, 0x89, 0x42, 0x08])).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table array assignment: preserves operands through nested unary and binary indexes", () => {
   const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 2; }`);
   const table = parse(`values[(2 + ~index) * (index - 1)] = 9;`);
