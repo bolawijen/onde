@@ -88,6 +88,9 @@ export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.Property
 }
 
 function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
+  const source = expr.getText().trim();
+  if (source === "true") return true;
+  if (source === "false" || source === "null" || source === "undefined") return false;
   if (expr.kind === ts.SyntaxKind.ParenthesizedExpression)
     return staticExpressionTruthiness((expr as ts.ParenthesizedExpression).expression, ctx);
   if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
@@ -116,6 +119,8 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
         const selected = operator === "&&"
           ? (known ? binary.right : binary.left)
           : (known ? binary.left : binary.right);
+        const selectedText = selected.getText().trim();
+        if (selectedText.startsWith('"') || selectedText.startsWith("`")) return PROP_STRING;
         return objectPropType(selected, ctx, typeofExpression);
       }
       const leftType = typeofExpression(binary.left, ctx);
