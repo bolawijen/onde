@@ -104,8 +104,12 @@ export function assignTableAssignment(
           kind === SyntaxKind.PrefixUnaryExpression && (() => {
             const operand = table.firstChildren[right];
             const expression = astText(table, right);
-            return operand >= 0 && table.kinds[operand] === SyntaxKind.NumericLiteral &&
-              (expression.startsWith("-") || expression.startsWith("+"));
+            if (operand < 0 || (!expression.startsWith("-") && !expression.startsWith("+"))) return false;
+            if (table.kinds[operand] === SyntaxKind.NumericLiteral) return true;
+            if (table.kinds[operand] !== SyntaxKind.Identifier) return false;
+            const operandId = readIntern(astText(table, operand), ctx);
+            return operandId >= 0 &&
+              (ctx.integerVars[operandId] === 1 || ctx.floatVars[operandId] === 1);
           })() ||
           kind === SyntaxKind.Identifier && (() => {
             const rightId = readIntern(astText(table, right), ctx);
