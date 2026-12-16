@@ -14,8 +14,6 @@ import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
 function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
-  if (entryId.length === 0) throw new Error("module graph entry identity must not be empty");
-
   const modules = [];
   const imports = [];
   const loaded = new Map();
