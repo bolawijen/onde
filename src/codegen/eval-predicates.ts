@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { operatorText } from "../parser/ast";
+import { nodeLength, operatorText } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
@@ -23,14 +23,10 @@ export function literalNullishness(expr: ts.Expression): boolean | undefined {
 
 function knownTruthiness(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
   const kind = table.kinds[index];
-  const source = astText(table, index).trim();
-  if (source === "true") return true;
-  if (source === "false" || source === "null" || source === "undefined") return false;
   if (kind === SyntaxKind.TrueKeyword) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const raw = astText(table, index);
-    return raw.length > 2;
+    return nodeLength(table, index) > 2;
   }
   if (kind === SyntaxKind.NumericLiteral) {
     const value = constantNumber(table, index, ctx);
@@ -62,11 +58,7 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     if (left < 0 || right < 0) return false;
-    // Logical operators can be absent from the compact AST's operator metadata
-    // in older parser paths. Recover them from the source expression as well.
-    const expressionText = astText(table, index);
-    const operator = operatorText(table, index) ||
-      (expressionText.includes("&&") ? "&&" : expressionText.includes("||") ? "||" : "");
+    const operator = operatorText(table, index);
     if (operator === "&&" || operator === "||") {
       const known = knownTruthiness(table, left, ctx);
       if (known !== undefined)
