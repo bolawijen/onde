@@ -45,3 +45,23 @@ test("unsupported diagnostics deduplicate by rule instead of source offset", () 
     "src/syscall.ts: source CallExpression cannot be lowered",
   ]);
 });
+
+test("selfhost diagnostics deduplicate repeated source locations within each file", () => {
+  const ctx = createContext();
+  ctx.warnings.add("src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
+  ctx.warnings.add("src/a.ts:8:4: warning: unsupported expression at byte 9821 (CallExpression)");
+  ctx.warnings.add("src/b.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
+
+  let message = "";
+  try {
+    assertNoUnsupported(ctx);
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+
+  expect(message).toContain("selfhost lowering reached 2 unsupported construct(s)");
+  expect(message).toContain("src/a.ts:1:2: warning: unsupported expression (CallExpression)");
+  expect(message).toContain("src/b.ts:1:2: warning: unsupported expression (CallExpression)");
+  expect(message).not.toContain("byte");
+  expect(message).not.toContain("src/a.ts:8:4");
+});
