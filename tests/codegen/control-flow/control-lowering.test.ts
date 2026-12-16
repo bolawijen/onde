@@ -3,7 +3,14 @@ import { compile } from "../../harness";
 import * as ts from "../../../lib/typescript.js";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { createContext } from "../../../src/codegen/context";
+import { leaScaleAdd } from "../../../src/codegen/control-flow";
 import { generateModules } from "../../../src/codegen";
+
+test("scaled LEA sets REX.X for extended arithmetic registers", () => {
+  const ctx = createContext();
+  leaScaleAdd(10, 2, ctx);
+  expect(ctx.instructs).toEqual([0x4e, 0x8d, 0x14, 0x52]);
+});
 
 function expectLowered(source: string) {
   const ctx = compile(source);
