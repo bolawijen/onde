@@ -34,14 +34,7 @@ export function argRegister(index: number): number {
   }
 }
 
-export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
-  const id = readIntern(val, ctx);
-  if (id === -1) return undefined;
-  if (ctx.localNames) return undefined;
-  const i = ctx.identifiers.indexOf(id);
-  if (i < 0 || i >= NAME_VAR_COUNT) return undefined;
-  return nameVarRegister(i);
-}
+export { readNameArg } from "../name";
 
 // Index of a top-level function by name, or -1 when it is not one.
 export function funcIndexById(id: number, ctx: CompilerContext): number {
