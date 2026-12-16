@@ -223,18 +223,6 @@ export function applyBinaryOperation(
         return true;
       }
 
-      let shift = 2;
-      while (shift <= 30 && multiplier !== 2 ** shift - 1 && multiplier !== 2 ** shift + 1) shift++;
-      if (shift <= 30) {
-        const scratch = dest === R10 ? R11 : R10;
-        movReg(scratch, dest, ctx);
-        shiftLeftImm(scratch, shift, ctx);
-        if (multiplier === 2 ** shift + 1) addReg(scratch, dest, ctx);
-        else subReg(scratch, dest, ctx);
-        movReg(dest, scratch, ctx);
-        if (value.imm < 0) neg(dest, ctx);
-        return true;
-      }
     }
     if (op === BIN_MUL && value.imm > 1 && value.imm <= 0x40000000 &&
         Number.isInteger(Math.log2(value.imm))) {
