@@ -21,7 +21,7 @@ function selfhostModuleImports(source) {
   const imports = codegen.moduleImports(source);
   const result = [];
   for (let i = 0; i < imports.length; i++) {
-    if (imports[i] !== "./parser/typescript" && imports[i] !== "./plugins/index") result.push(imports[i]);
+    if (imports[i] !== "./parser/typescript" && imports[i] !== "./plugins/index" && imports[i] !== "typescript") result.push(imports[i]);
   }
   return result;
 }
@@ -83,7 +83,7 @@ if (selfhost) {
   });
   // The bootstrap parser is provided by Bun/TypeScript, not linked into the
   // generated compiler. Keep this intentional external import out of linker validation.
-  context.ignoredImports = ["./parser/typescript"];
+  context.ignoredImports = ["./parser/typescript", "typescript"];
   codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
 }
 if (!selfhost) {
