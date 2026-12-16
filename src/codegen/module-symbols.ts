@@ -4,50 +4,66 @@ import type { AstTable } from "../parser/ast";
 import { AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
 
-function forEachVariableDeclaration(source: AstTable, statement: number, visit: (declaration: number) => void): void {
+function addVariableExportNames(source: AstTable, statement: number, names: Set<string>): void {
   for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
-    if (source.kinds[child] === SyntaxKind.VariableDeclaration) {
-      visit(child);
-    } else if (source.kinds[child] === SyntaxKind.VariableDeclarationList) {
-      for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
-        if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) visit(declaration);
-      }
+    let declaration = child;
+    const list = source.kinds[child] === SyntaxKind.VariableDeclarationList;
+    if (list) declaration = source.firstChildren[child];
+    else if (source.kinds[child] !== SyntaxKind.VariableDeclaration) continue;
+    for (; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+      if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
+      const name = source.firstChildren[declaration];
+      if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
+        names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+      if (!list) break;
     }
   }
 }
 
-function addVariableExportNames(source: AstTable, statement: number, add: (name: string) => boolean): boolean {
-  let valid = true;
-  forEachVariableDeclaration(source, statement, (declaration) => {
-    const name = source.firstChildren[declaration];
-    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
-        !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) valid = false;
-  });
-  return valid;
+function addUniqueExport(name: string, seen: Set<string>, specifier: string, ctx: CompilerContext): boolean {
+  if (!seen.has(name)) {
+    seen.add(name);
+    return true;
+  }
+  ctx.warnings.add(`linked module "${specifier}" declares duplicate export "${name}"`);
+  return false;
+}
+
+function validateVariableExportNames(
+  source: AstTable, statement: number, seen: Set<string>, specifier: string, ctx: CompilerContext,
+): boolean {
+  for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
+    let declaration = child;
+    const list = source.kinds[child] === SyntaxKind.VariableDeclarationList;
+    if (list) declaration = source.firstChildren[child];
+    else if (source.kinds[child] !== SyntaxKind.VariableDeclaration) continue;
+    for (; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+      if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
+      const name = source.firstChildren[declaration];
+      if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
+          !addUniqueExport(readUtf8(source.source, source.starts[name], nodeLength(source, name)), seen, specifier, ctx))
+        return false;
+      if (!list) break;
+    }
+  }
+  return true;
 }
 
 export function validateUniqueExports(source: AstTable, specifier: string, ctx: CompilerContext): boolean {
   const seen = new Set<string>();
-  const add = (name: string): boolean => {
-    if (!seen.has(name)) {
-      seen.add(name);
-      return true;
-    }
-    ctx.warnings.add(`linked module "${specifier}" declares duplicate export "${name}"`);
-    return false;
-  };
+
 
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
     if (kind === SyntaxKind.ExportAssignment) {
-      if (!add("default")) return false;
+      if (!addUniqueExport("default", seen, specifier, ctx)) return false;
       continue;
     }
     if (kind === SyntaxKind.ExportDeclaration) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] === SyntaxKind.NamespaceExport) {
           const name = source.firstChildren[child];
-          if (name !== -1 && !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) return false;
+          if (name !== -1 && !addUniqueExport(readUtf8(source.source, source.starts[name], nodeLength(source, name)), seen, specifier, ctx)) return false;
           continue;
         }
         if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
@@ -56,7 +72,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
           const imported = source.firstChildren[item];
           if (imported === -1) continue;
           const exported = source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported];
-          if (!add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)))) return false;
+          if (!addUniqueExport(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)), seen, specifier, ctx)) return false;
         }
       }
       continue;
@@ -69,7 +85,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
     }
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
     if (kind === SyntaxKind.VariableStatement) {
-      if (!addVariableExportNames(source, node, add)) return false;
+      if (!validateVariableExportNames(source, node, seen, specifier, ctx)) return false;
       continue;
     }
     const name = source.firstChildren[node];
@@ -122,7 +138,7 @@ export function exportedNames(source: AstTable): Set<string> {
     }
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
     if (kind === SyntaxKind.VariableStatement) {
-      addVariableExportNames(source, node, (name) => { names.add(name); return true; });
+      addVariableExportNames(source, node, names);
       continue;
     }
     const name = source.firstChildren[node];
