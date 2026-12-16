@@ -41,6 +41,15 @@ test("arithmetic uses direct signed-digit lowering for positive and negative mul
   }
 });
 
+test("arithmetic uses one immediate multiply instead of factor chains", () => {
+  for (const multiplier of [11, 13, 17, 19, 21, 35, 51, 57, 121, 143, 169, -11, -21, -51]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69])).toBe(true);
+  }
+});
+
 test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
   const ctx = compile(`
     let value = 10;
