@@ -327,7 +327,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           }
           continue;
         }
-        const target = funcIndexInSource(binding.imported, dependency.ast, ctx);
+        const target = funcIndexInSource(exportedName, dependency.ast, ctx);
         if (target === -1) continue;
         if (ctx.funcNames.some((nameId, index) =>
           nameId === localId && ctx.funcOwnerSources[index] === source)) continue;
@@ -392,8 +392,9 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
       let count = 0;
       for (const member of exports) {
-        if (funcIndexInSource(member, dependency.ast, ctx) !== -1) continue;
-        const id = readIntern(member, ctx);
+        const localName = exportedLocalName(dependency.ast, member);
+        if (localName === undefined || funcIndexInSource(localName, dependency.ast, ctx) !== -1) continue;
+        const id = readIntern(localName, ctx);
         if (id === -1 || (readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined)) continue;
         ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));
         ctx.namespaceConstantValueIds.push(id);
