@@ -1056,6 +1056,17 @@ test("native parser represents and links default imports as the default binding"
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("native parser keeps default and named imports distinct in one clause", () => {
+  const entry = parse('import remote, { value as local } from "./remote";');
+  const info = importInfo(entry, entry.firstChildren[0]);
+
+  expect(info.defaultLocal).toBe("remote");
+  expect(info.bindings).toEqual([
+    { imported: "default", local: "remote" },
+    { imported: "value", local: "local" },
+  ]);
+});
+
 test("TypeScript frontend links default imports to default exports", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
