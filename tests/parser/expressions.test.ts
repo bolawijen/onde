@@ -97,3 +97,10 @@ test("TypeScript adapter erases runtime type assertion wrappers", () => {
     expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
   }
 });
+
+test("parses delete as a dedicated unary expression", () => {
+  const ast = parse("delete object.member;");
+  const expression = ast.firstChildren[0];
+  expect(ast.kinds[expression]).toBe(SyntaxKind.DeleteExpression);
+  expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.PropertyAccessExpression);
+});
