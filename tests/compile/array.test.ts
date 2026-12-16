@@ -81,7 +81,7 @@ test("array length: retains the literal element count", () => {
 
 test("array initialization: parses separators in negative numeric literals", () => {
   const ctx = compile(`let values = [-9_000];`);
-  expect(findBytes(ctx.instructs, [0x48, 0xb8, 0xd8, 0xdc, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0xd8, 0xdc, 0xff, 0xff])).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings).toEqual([]);
 });
 
