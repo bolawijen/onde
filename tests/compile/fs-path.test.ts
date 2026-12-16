@@ -5,6 +5,7 @@ import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
+import { SYS_ACCESS } from "../../src/codegen/syscall";
 
 function compileNative(source: string) {
   const ctx = createContext();
@@ -76,6 +77,41 @@ test("source openSync accepts the empty string as a compile-time path edge case"
   expect(ctx.warnings).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("source existsSync lowers literal paths through access(F_OK)", () => {
+  const ctx = compileNative(`
+    import { existsSync } from "fs";
+    const sourceExists = existsSync("src/onde.ts");
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const syscall = [0xb8, SYS_ACCESS, 0, 0, 0];
+  expect(code.some((_, index) =>
+    index + syscall.length <= code.length &&
+    syscall.every((byte, offset) => code[index + offset] === byte),
+  )).toBe(true);
+  expect(code.some((byte, index) => byte === 0x0f && code[index + 1] === 0x05)).toBe(true);
+});
+
+test("source existsSync accepts runtime string path variables", () => {
+  const ctx = compileNative(`
+    import { existsSync } from "fs";
+    function sourceExists(candidate: string) {
+      return existsSync(candidate);
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const syscall = [0xb8, SYS_ACCESS, 0, 0, 0];
+  expect(code.some((_, index) =>
+    index + syscall.length <= code.length &&
+    syscall.every((byte, offset) => code[index + offset] === byte),
+  )).toBe(true);
 });
 
 test("source readFileSync is registered in the fs plugin and lowers UTF-8 reads", () => {

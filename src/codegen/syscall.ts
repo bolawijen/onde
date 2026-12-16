@@ -6,6 +6,7 @@ export const SYS_READ          = 0x00;
 export const SYS_WRITE         = 0x01;
 export const SYS_OPEN          = 0x02;
 export const SYS_CLOSE         = 0x03;
+export const SYS_ACCESS        = 0x15;
 export const SYS_LSEEK         = 0x08;
 export const SYS_MMAP          = 0x09;
 export const SYS_MUNMAP        = 0x0B;

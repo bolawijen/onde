@@ -1,6 +1,6 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT, SYS_LSEEK, SYS_MMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE } from "../codegen/syscall";
+import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT, SYS_LSEEK, SYS_MMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, patchJump, popReg, pushReg, storeElemIndexed, subReg } from "../codegen/control-flow";
 import { CmpOp } from "../codegen/ops";
@@ -69,6 +69,43 @@ function resolveFd(argList: number, argIndex: number, ctx: CompilerContext): voi
     ctx.instructs.push(0xbf);
     pushU32(readArgNumber(argList, argIndex, ctx)!, ctx);
   }
+}
+
+// Check path existence with access(F_OK), without opening the target.
+export function existsSync(args: number, ctx: CompilerContext): number {
+  if (readArgCount(args, ctx) !== 1)
+    throw new TypeError("existsSync accepts exactly one path");
+
+  const kind = readArgKind(args, 0, ctx);
+  const value = readArgValue(args, 0, ctx);
+  const path = readArgString(args, 0, ctx);
+  let pathOffset = -1;
+  if (path !== undefined) {
+    if (path.includes("\0")) throw new TypeError("existsSync path cannot contain a null byte");
+    pathOffset = ctx.internPool.length;
+    ctx.internPool.writeUtf8(path);
+    ctx.internPool.push(0);
+  } else if (value === undefined ||
+      (kind !== ARG_CSTRING_REGISTER && kind !== ARG_REGISTER) ||
+      !isNameVarRegister(value)) {
+    throw new TypeError("existsSync path must be a compile-time string or runtime string pointer");
+  }
+
+  ctx.instructs.push(0xb8, SYS_ACCESS, 0, 0, 0);
+  if (pathOffset >= 0) movPatch(7, pathOffset, ctx);
+  else movReg(7, value!, ctx);
+  movImm(6, 0, ctx); // F_OK: test existence without a permission check.
+  ctx.instructs.push(0x0f, 0x05);
+
+  // access returns zero on success and a negative errno on failure.
+  cmp({ reg: REG_RAX }, { imm: 0 }, ctx);
+  const missing = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  movImm(REG_RAX, 1, ctx);
+  const done = jmp(ctx);
+  patchJump(missing, ctx.instructs.length, ctx);
+  movImm(REG_RAX, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return REG_RAX;
 }
 
 export function openSync(args: number, ctx: CompilerContext): number | undefined {
@@ -452,6 +489,6 @@ export function writevSync(args: number, ctx: CompilerContext): void {
 plugin({
   name: "fs",
   setup(build) {
-    build.module("fs", "object", { openSync, closeSync, readSync, readFileSync, chmodSync, writeSync, writevSync });
+    build.module("fs", "object", { openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync });
   },
 });
