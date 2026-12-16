@@ -32,6 +32,21 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     return BigInt(astText(table, node).replaceAll("_", "").slice(0, -1)) !== 0n;
   if (kind === SyntaxKind.NumericLiteral)
     return Number(astText(table, node).replaceAll("_", "")) !== 0;
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, node);
+    if (operator === "&&" || operator === "||") {
+      const left = table.firstChildren[node];
+      const right = table.nextSiblings[left];
+      const leftTruthiness = literalTruthiness(table, left);
+      if (operator === "&&") {
+        if (leftTruthiness === false) return false;
+        if (leftTruthiness === true) return literalTruthiness(table, right);
+      } else {
+        if (leftTruthiness === true) return true;
+        if (leftTruthiness === false) return literalTruthiness(table, right);
+      }
+    }
+  }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operator = operatorText(table, node);
     const operand = table.firstChildren[node];
