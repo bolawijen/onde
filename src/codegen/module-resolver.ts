@@ -12,6 +12,7 @@ export function resolveModulePath(
 ): string | undefined {
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) return undefined;
 
+  const directoryOnly = specifier.endsWith("/");
   const base = path.resolve(path.dirname(importerPath), specifier);
   const extension = path.extname(base);
   const importerExtension = path.extname(importerPath);
@@ -27,8 +28,10 @@ export function resolveModulePath(
       : [".ts", ".tsx", ".mts", ".cts"];
   const sourceExtension = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]
     .includes(extension);
-  const candidates = extension === ".js"
-    ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
+  const candidates = directoryOnly
+    ? sourceExtensions.map((item) => path.join(base, "index" + item))
+    : extension === ".js"
+      ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
     : extension === ".jsx"
       ? [base.slice(0, -4) + ".tsx", base]
       : extension === ".mjs"

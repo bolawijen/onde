@@ -1034,18 +1034,28 @@ test("module resolver supports dotted extensionless files and directory names", 
 });
 
 
-test("module resolver preserves explicit non-source files beside dotted source names", () => {
+test("module resolver prefers explicit files but honors trailing directory separators", () => {
   const existing = new Set([
     "/workspace/src/config.json",
+    "/workspace/src/config.json/index.ts",
     "/workspace/src/config.json.ts",
-    "/workspace/src/package.v2/index.ts",
   ]);
   const exists = (candidate: string) => existing.has(candidate);
 
   expect(resolveModulePath("/workspace/src/main.ts", "./config.json", exists))
     .toBe("/workspace/src/config.json");
-  expect(resolveModulePath("/workspace/src/main.ts", "./package.v2", exists))
-    .toBe("/workspace/src/package.v2/index.ts");
+  expect(resolveModulePath("/workspace/src/main.ts", "./config.json/", exists))
+    .toBe("/workspace/src/config.json/index.ts");
+});
+
+test("module resolver resolves dotted directories when no explicit file exists", () => {
+  const existing = new Set(["/workspace/src/package.v2/index.ts"]);
+
+  expect(resolveModulePath(
+    "/workspace/src/main.ts",
+    "./package.v2",
+    (candidate) => existing.has(candidate),
+  )).toBe("/workspace/src/package.v2/index.ts");
 });
 
 test("module resolver leaves bare specifiers for plugin resolution", () => {
