@@ -253,6 +253,37 @@ test("function calls restore all five earlier ABI arguments when the sixth fails
   expect(contains([0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f])).toBe(true);
 });
 
+
+test("function calls balance saved ABI registers for failures at every later argument position", () => {
+  const pushOpcodes = [0x57, 0x56, 0x52, 0x51, 0x41, 0x50];
+  const popOpcodes = [0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f];
+
+  for (let argumentCount = 2; argumentCount <= 6; argumentCount++) {
+    const argumentsList = Array.from({ length: argumentCount - 1 }, (_, index) => String(index + 1));
+    argumentsList.push("unsupported()");
+    const file = createSourceFile(
+      "failed-function-argument-position.ts",
+      `target(${argumentsList.join(", ")});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const call = (file.statements[0] as import("typescript").ExpressionStatement)
+      .expression as import("typescript").CallExpression;
+    const ctx = createContext();
+    ctx.funcParamCounts.push(argumentCount);
+
+    expect(evalUserCall(call, 0, ctx, () => false)).toBeUndefined();
+    const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+    const contains = (sequence: number[]) =>
+      bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
+
+    expect(ctx.callFuncs).toEqual([]);
+    expect(ctx.warnings).toHaveLength(1);
+    expect(contains(pushOpcodes.slice(0, argumentCount - 1))).toBe(true);
+    expect(contains(popOpcodes.slice(6 - (argumentCount - 1)))).toBe(true);
+  }
+});
+
 test("function calls reject invalid argument counts before lowering any argument", () => {
   const cases = [
     { source: "target(1, 2);", parameterCount: 1 },
