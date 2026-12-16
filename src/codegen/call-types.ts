@@ -22,7 +22,8 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
     node = table.firstChildren[node];
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+  if (kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.TemplateExpression ||
+      kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
       kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.FunctionExpression ||
       kind === SyntaxKind.ArrowFunction || kind === SyntaxKind.RegularExpressionLiteral) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||

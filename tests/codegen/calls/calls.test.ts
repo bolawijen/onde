@@ -926,6 +926,8 @@ test("source call typeof conditional arguments select statically known branches"
     ['typeof (0 || 1 ? "yes" : 1)', "string"],
     ['typeof ("" || 0 ? "yes" : 1)', "number"],
     ['typeof ("x" && 0 ? "yes" : 1)', "number"],
+    ['typeof (typeof missingValue ? "yes" : 1)', "string"],
+    ['typeof (`${target()}` ? "yes" : 1)', "string"],
   ] as const;
 
   for (const [expression, expected] of cases) {
