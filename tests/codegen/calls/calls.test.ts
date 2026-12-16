@@ -1016,7 +1016,8 @@ test("source call typeof conditional arguments select statically known branches"
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(ctx.warnings).toEqual([]);
-    expect(argumentValue).toBe(expected);
+    if (argumentValue !== expected)
+      throw new Error(`${expression}: expected ${expected}, received ${argumentValue}`);
   }
 });
 
