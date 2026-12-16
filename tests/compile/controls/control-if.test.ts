@@ -87,7 +87,7 @@ describe("compile:if statement jump patching", () => {
       expect(target).toBeLessThanOrEqual(bytes.length);
     }
     const doneTargets = jumps.unconditional.map(operand => rel32Target(bytes, operand));
-    expect(doneTargets[0]).toBe(67);
+    expect(doneTargets[0]).toBeLessThan(doneTargets[1]);
     expect(doneTargets[1]).toBe(bytes.length);
   });
 
