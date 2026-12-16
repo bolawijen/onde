@@ -1,0 +1,124 @@
+import { readUtf8 } from "../name";
+import { SyntaxKind } from "../parser/syntax";
+import type { AstTable } from "../parser/ast";
+import { nodeLength } from "../parser/ast";
+import type { CompilerContext } from "./context";
+import { exportedNames } from "./module-symbols";
+import { resolveLinkedSource } from "./module-resolution";
+import type { LinkedImport, LinkedSource } from "./module-resolution";
+
+export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
+  if (source === entry) return entryId;
+  return dependencies.find((dependency) => dependency.ast === source)?.sourceId;
+}
+
+export function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
+  return resolveLinkedSource(sourceIdFor(source, entry, entryId, dependencies), specifier, dependencies, imports);
+}
+
+export function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
+  return linkedDependency(source, specifier, entry, entryId, dependencies, imports)
+    ? exportedNames((linkedDependency(source, specifier, entry, entryId, dependencies, imports) as LinkedSource).ast)
+    : undefined;
+}
+
+function importBinding(source: AstTable, child: number): { imported: string; local: string } {
+  const imported = source.firstChildren[child];
+  const local = source.nextSiblings[imported];
+  return {
+    imported: readUtf8(source.source, source.starts[imported], nodeLength(source, imported)),
+    local: local === -1
+      ? readUtf8(source.source, source.starts[imported], nodeLength(source, imported))
+      : readUtf8(source.source, source.starts[local], nodeLength(source, local)),
+  };
+}
+
+export function importInfo(source: AstTable, node: number): { spec: string; namespace: string | undefined; bindings: { imported: string; local: string }[] } {
+  let spec = "";
+  let namespace: string | undefined;
+  const bindings: { imported: string; local: string }[] = [];
+  for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+    if (source.kinds[child] === SyntaxKind.StringLiteral) {
+      spec = readUtf8(source.source, source.starts[child], nodeLength(source, child)).slice(1, -1);
+    } else if (source.kinds[child] === SyntaxKind.NamespaceImport) {
+      const local = source.firstChildren[child];
+      if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+    } else if (source.kinds[child] === SyntaxKind.ImportSpecifier) {
+      bindings.push(importBinding(source, child));
+    }
+  }
+  return { spec, namespace, bindings };
+}
+
+// Link named imports between source source tables when every dependency has
+// function-only module scope. Runtime module state and re-exports need a real
+// module storage model and are rejected here instead of being flattened.
+type ImportInfo = {
+  spec: string;
+  namespace: string | undefined;
+  bindings: { imported: string; local: string }[];
+};
+
+function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: string, ctx: CompilerContext): boolean {
+  for (const binding of info.bindings) {
+    if (!exports.has(binding.imported)) {
+      ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export function "${binding.imported}"`);
+      return false;
+    }
+  }
+  return true;
+}
+
+function checkImportAtNode(source: AstTable, node: number, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
+  const info = importInfo(source, node);
+  if (ctx.ignoredImports.includes(info.spec)) return true;
+  if (info.namespace) {
+    if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) &&
+        !ctx.modules.some((module) => module.specifier === info.spec)) {
+      ctx.warnings.push(`source selfhost cannot resolve linked namespace module "${info.spec}"`);
+      return false;
+    }
+    const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+    if (exports) ctx.namespaceImports.set(info.namespace, { spec: info.spec, exports });
+  }
+  if (info.bindings.length === 0) return true;
+  if (!exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports)) {
+    if (ctx.modules.some((module) => module.specifier === info.spec)) return true;
+    ctx.warnings.push(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
+    return false;
+  }
+  return checkImportBindings(
+    info,
+    exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) as Set<string>,
+    sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>",
+    ctx,
+  );
+}
+
+function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
+  const receiver = source.firstChildren[node];
+  const property = receiver === -1 ? -1 : source.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || source.kinds[receiver] !== SyntaxKind.Identifier) return true;
+  const namespace = ctx.namespaceImports.get(readUtf8(source.source, source.starts[receiver], nodeLength(source, receiver)));
+  if (!namespace) return true;
+  if (!namespace.exports.has(readUtf8(source.source, source.starts[property], nodeLength(source, property)))) {
+    ctx.warnings.push(`linked module "${namespace.spec}" does not export namespace member "${readUtf8(source.source, source.starts[property], nodeLength(source, property))}"`);
+    return false;
+  }
+  return true;
+}
+
+function checkNamespaceMembers(source: AstTable, ctx: CompilerContext): boolean {
+  for (let node = 0; node < source.kinds.length; node++) {
+    if (source.kinds[node] === SyntaxKind.PropertyAccessExpression && !checkNamespaceProperty(source, node, ctx)) return false;
+  }
+  return true;
+}
+
+export function checkImports(source: AstTable, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
+  ctx.namespaceImports.clear();
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] === SyntaxKind.ImportDeclaration && !checkImportAtNode(source, node, entry, dependencies, ctx)) return false;
+  }
+  return checkNamespaceMembers(source, ctx);
+}
