@@ -1,7 +1,7 @@
 import { readUtf8 } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { nodeLength } from "../parser/ast";
+import { AST_FLAG_VAR, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { exportedNames } from "./module-symbols";
 import { decodeStringLiteral, resolveLinkedSource } from "./module-resolution";
@@ -256,21 +256,37 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
   for (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
     const kind = source.kinds[parent];
     if (kind === SyntaxKind.Block) {
-      const pending = [parent];
+      const pending: { node: number; nestedBlock: boolean }[] = [{ node: parent, nestedBlock: false }];
       while (pending.length > 0) {
         const current = pending.pop()!;
-        for (let child = source.firstChildren[current]; child !== -1; child = source.nextSiblings[child]) {
+        for (let child = source.firstChildren[current.node]; child !== -1; child = source.nextSiblings[child]) {
           const childKind = source.kinds[child];
-          if (childKind === SyntaxKind.Block || childKind === SyntaxKind.FunctionDeclaration ||
-              childKind === SyntaxKind.FunctionExpression || childKind === SyntaxKind.ArrowFunction) continue;
-          if (childKind === SyntaxKind.VariableDeclaration || childKind === SyntaxKind.ClassDeclaration ||
-              childKind === SyntaxKind.EnumDeclaration) {
+          if (childKind === SyntaxKind.Block) {
+            pending.push({ node: child, nestedBlock: true });
+            continue;
+          }
+          if (childKind === SyntaxKind.FunctionDeclaration || childKind === SyntaxKind.FunctionExpression ||
+              childKind === SyntaxKind.ArrowFunction) continue;
+          if (childKind === SyntaxKind.VariableStatement) {
+            if (!current.nestedBlock || (source.flags[child] & AST_FLAG_VAR) !== 0) {
+              for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+                if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
+                const binding = source.firstChildren[declaration];
+                const names = new Set<string>();
+                if (binding !== -1) addBindingNames(source, binding, names);
+                if (names.has(name)) return true;
+              }
+            }
+            continue;
+          }
+          if (!current.nestedBlock && (childKind === SyntaxKind.VariableDeclaration ||
+              childKind === SyntaxKind.ClassDeclaration || childKind === SyntaxKind.EnumDeclaration)) {
             const binding = source.firstChildren[child];
             const names = new Set<string>();
             if (binding !== -1) addBindingNames(source, binding, names);
             if (names.has(name)) return true;
           }
-          pending.push(child);
+          pending.push({ node: child, nestedBlock: current.nestedBlock });
         }
       }
     }
