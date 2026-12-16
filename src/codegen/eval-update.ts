@@ -4,6 +4,7 @@ import { addImm, loadElem, storeElem, subImm } from "./control-flow";
 import type { CompilerContext } from "./context";
 import { objectAccess } from "./object";
 import { tableObjectAccess } from "./eval-property-access";
+import { PROP_NUMBER } from "./tables";
 
 const R_RAX = 0;
 const R_R10 = 10;
@@ -15,6 +16,9 @@ export function updateObjectPropertyByOne(expression: ts.Expression, increment: 
   if (increment) addImm(R_R10, 1, ctx);
   else subImm(R_R10, 1, ctx);
   storeElem(access.base, access.offset, R_R10, 8, ctx);
+  ctx.objectPropValues[access.slot] = undefined;
+  ctx.objectPropObjectIds[access.slot] = -1;
+  ctx.objectPropValueTypes[access.slot] = PROP_NUMBER;
   return true;
 }
 
@@ -28,5 +32,8 @@ export function updateTableObjectPropertyByOne(
   if (increment) addImm(R_RAX, 1, ctx);
   else subImm(R_RAX, 1, ctx);
   storeElem(access.base, access.offset, R_RAX, 8, ctx);
+  ctx.objectPropValues[access.slot] = undefined;
+  ctx.objectPropObjectIds[access.slot] = -1;
+  ctx.objectPropValueTypes[access.slot] = PROP_NUMBER;
   return true;
 }
