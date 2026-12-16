@@ -31,6 +31,10 @@ test("conditional expression rejects invalid resolved condition operands atomica
       condition: { left: { reg: 10 }, right: { imm: 0x80000000 }, jcc: 0x84 },
       message: "conditional comparison immediate out of signed 32-bit range: 2147483648",
     },
+    ...[0x80, 0x81, 0x82, 0x83, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b].map((jcc) => ({
+      condition: { left: { reg: 10 }, right: { imm: 0 }, jcc },
+      message: `invalid conditional jump opcode: ${jcc}`,
+    })),
     {
       condition: { left: { reg: 10 }, right: { imm: 0 }, jcc: 0x100 },
       message: "invalid conditional jump opcode: 256",
