@@ -103,16 +103,20 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
       rightValue = table.firstChildren[rightValue];
     const leftKind = table.kinds[leftValue];
     const rightKind = table.kinds[rightValue];
-    if (leftKind === rightKind &&
-        (leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral ||
-         leftKind === SyntaxKind.TrueKeyword || leftKind === SyntaxKind.FalseKeyword ||
-         leftKind === SyntaxKind.NullKeyword)) {
-      const a = leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral
-        ? literalNumberValue(table, left) : leftKind === SyntaxKind.NullKeyword ? null :
-          leftKind === SyntaxKind.TrueKeyword;
-      const b = rightKind === SyntaxKind.NumericLiteral || rightKind === SyntaxKind.BigIntLiteral
-        ? literalNumberValue(table, right) : rightKind === SyntaxKind.NullKeyword ? null :
-          rightKind === SyntaxKind.TrueKeyword;
+    const leftNumeric = leftKind === SyntaxKind.NumericLiteral ||
+      leftKind === SyntaxKind.BigIntLiteral || leftKind === SyntaxKind.PrefixUnaryExpression;
+    const rightNumeric = rightKind === SyntaxKind.NumericLiteral ||
+      rightKind === SyntaxKind.BigIntLiteral || rightKind === SyntaxKind.PrefixUnaryExpression;
+    const leftComparable = leftNumeric || leftKind === SyntaxKind.TrueKeyword ||
+      leftKind === SyntaxKind.FalseKeyword || leftKind === SyntaxKind.NullKeyword;
+    const rightComparable = rightNumeric || rightKind === SyntaxKind.TrueKeyword ||
+      rightKind === SyntaxKind.FalseKeyword || rightKind === SyntaxKind.NullKeyword;
+    if (leftComparable && rightComparable &&
+        (leftNumeric && rightNumeric || leftKind === rightKind)) {
+      const a = leftNumeric ? literalNumberValue(table, left) :
+        leftKind === SyntaxKind.NullKeyword ? null : leftKind === SyntaxKind.TrueKeyword;
+      const b = rightNumeric ? literalNumberValue(table, right) :
+        rightKind === SyntaxKind.NullKeyword ? null : rightKind === SyntaxKind.TrueKeyword;
       if (typeof a === "number" && typeof b === "number" ||
           typeof a === "bigint" && typeof b === "bigint" ||
           typeof a === "boolean" && typeof b === "boolean" || a === null && b === null) {
