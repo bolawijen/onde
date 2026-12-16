@@ -143,7 +143,7 @@ test("array indexed write: unsupported index does not lower the value", () => {
 
 
 test("source-table array assignment: rejects runtime modulo divisors before evaluating operands", () => {
-  const ctx = compile(`function write() { let values = [1, 2]; let index = 1; let divisor = 2; let value = 9; }`);
+  const ctx = compile(`let values = [1, 2]; let index = 1; let divisor = 2; let value = 9;`);
   const table = parse(`values[index % divisor] = value;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
@@ -395,7 +395,7 @@ test("ElementAccessExpression: rejects modulo by a runtime divisor before emitti
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a runtime divisor before loading the base", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; let divisor = 2; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; let divisor = 2;`);
   const table = parse(`values[index % divisor];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -451,7 +451,7 @@ test("ElementAccessExpression: rejects modulo by a zero numeric constant before 
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a zero numeric constant before loading the base", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; const zero = 0; }`);
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; const zero = 0;`);
   const table = parse(`values[index % zero];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -553,7 +553,7 @@ test("ElementAccessExpression: preserves operands through nested unary and binar
 });
 
 test("bufferStore: rejects fixed indexes outside signed displacement range before loading a local base", () => {
-  const ctx = compile(`function write() { let values = [1]; }`);
+  const ctx = compile(`let values = [1];`);
   const id = getBuffer("values", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
   const index = ts.factory.createNumericLiteral("0x40000000");
@@ -605,7 +605,7 @@ test("bufferLoad: preserves signedness metadata when resolving element width", (
 });
 
 test("bufferLoad: rejects a destination that aliases a local array base before emitting instructions", () => {
-  const ctx = compile(`function read() { let values = [1]; let index = 0; }`);
+  const ctx = compile(`let values = [1]; let index = 0;`);
   const id = getBuffer("values", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
   const index = ts.factory.createIdentifier("index");
@@ -616,7 +616,7 @@ test("bufferLoad: rejects a destination that aliases a local array base before e
 });
 
 test("bufferLoad: rejects unsupported indexes before loading a local base", () => {
-  const ctx = compile(`function read() { let values = [1]; }`);
+  const ctx = compile(`let values = [1];`);
   const id = getBuffer("values", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
   const unsupportedIndex = ts.factory.createBinaryExpression(
@@ -661,7 +661,7 @@ test("source-table ElementAccessExpression: preserves the buffer base while lowe
 });
 
 test("source-table ElementAccessExpression: rejects unsupported indexes before loading the base", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5]; let index = 1; }`);
+  const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
   const table = parse(`values[index ** 2];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -769,7 +769,7 @@ test("source-table ElementAccessExpression: accepts bitwise-not constant modulo 
 });
 
 test("source-table ElementAccessExpression: rejects out-of-range literal displacement before loading the base", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5]; }`);
+  const ctx = compile(`let values = [3, 4, 5];`);
   const table = parse(`values[0x40000000];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -780,7 +780,7 @@ test("source-table ElementAccessExpression: rejects out-of-range literal displac
 });
 
 test("source-table ElementAccessExpression: accepts numeric separators in literal indexes", () => {
-  const ctx = compile(`function read() { let values = [3, 4]; }`);
+  const ctx = compile(`let values = [3, 4];`);
   const table = parse(`values[1_000];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
@@ -981,7 +981,7 @@ test("source-table array assignment: uses an immediate store for a literal index
 });
 
 test("source-table array assignment: preserves the buffer base for a variable value at a literal index", () => {
-  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let value = 9; }`);
+  const ctx = compile(`let values = [1, 2, 3, 4]; let value = 9;`);
   const table = parse(`values[1] = value;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
@@ -999,7 +999,7 @@ test("source-table array assignment: preserves the buffer base for a variable va
 });
 
 test("source-table array assignment: preserves operands through nested unary and binary indexes", () => {
-  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 2; }`);
+  const ctx = compile(`let values = [1, 2, 3, 4]; let index = 2;`);
   const table = parse(`values[(2 + ~index) * (index - 1)] = 9;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
