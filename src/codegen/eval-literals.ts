@@ -37,7 +37,7 @@ export function literalNumber(
   const text = index >= 0
     ? astText(expression as AstTable, index)
     : (expression as ts.NumericLiteral).text;
-  const value = Number(text);
+  const value = Number(text.replace(/_/g, ""));
   if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
   else movFloatImm(dest, value, ctx);
   return true;
