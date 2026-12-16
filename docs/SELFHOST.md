@@ -6,42 +6,20 @@ Version **0.1.0** can compile and run a simple program such as `hi.ts`.
 Version **0.2.0** targets a compiler that can compile its own source, then
 rebuild itself successfully.
 
-**Current status: BLOCKED.** The latest CI run has four compile-test
-regressions, so the test suite is not currently green. The latest inspected
-self-host gate remains the earlier checkpoint described below; the new run
-does not establish a newer self-host result. Do not retire the TypeScript
-parser or mark this checkpoint complete.
+**Current status: BLOCKED.** The current branch head has one failing compile
+test. The self-host gate did not run because CI stopped during compile tests.
+There is no new self-host build/rebuild evidence for this revision. Keep the
+TypeScript/Bun implementation as the bootstrap seed; do not retire its parser.
 
-The latest verified branch head for this update is
-`d39d76a8f8167eb4bc4a7ee23d3874ef902f3924` (2026-12-16). Its compile-test
-run completed with **207 passed, 4 failed** (211 tests across 57 files).
-The new source-table optional `ElementAccessExpression` regression test passed.
-The four failures are unchanged in scope from the run log:
-- table property assignments reuse nested object layout offsets;
-- namespace factory property access unwraps typed namespace receivers;
-- ElementAccessExpression literal-left computed arithmetic byte assertion;
-- bufferLoad signedness metadata byte assertion.
+Current branch head:
+`0c2d7daef44522547162ce6a2a4b4b746eb5f7bd` (2026-12-16).
 
-The CI job stopped at compile tests, so the self-host gate did not run on this
-head. This is not evidence of a successful or failed new self-host build.
-Keep the TypeScript parser as bootstrap until the full self-host gate passes.
-
-The latest branch head inspected for this update is
-`18247d5f7d2ddeb993b979c52065f6896185dbac` (2026-12-16). It includes the
-float evaluator callback fix. The latest inspected self-host lowering result
-is still the earlier checkpoint below; no newer self-host gate result has
-been established for this head. The most recent compile-test failure set
-inspected before this update was four failures in compile tests; those must
-be rerun on this head before treating them as current. Do not carry forward
-older byte-pattern failures as the current blocker inventory.
-
-The latest inspected self-host lowering result is still commit
-`b94f65274fa55e158f9286d58450eec357011316` (Actions run
-`49507598291`): its lowering gate reported thousands of unsupported
-construct diagnostics and stage 2 was not reached. Do not combine the
-unsupported-diagnostic event count with the unique number of unsupported
-construct kinds. The current `c2afaaf` CI run fails earlier in the test job
-and provides no new self-host measurement.
+The latest CI run reports **215 passed, 1 failed** (216 tests across 57 files).
+The remaining failure is in nested object property access after a wrapped
+function callee. The optional-property-layout unit test now passes because it
+inspects the packed AST independently instead of sending that expression
+through the still-failing lowering path. This test isolation is not a fix for
+the remaining lowering failure.
 
 ## Scope boundary: self-host versus UI targets
 
@@ -62,7 +40,7 @@ to the self-host blocker list unless compiler source itself explicitly depends
 on them.
 
 The platform/UI architecture and its phased work belong in
-[`docs/COMPILER_ROADMAP.md`](docs/COMPILER_ROADMAP.md).
+[`docs/COMPILER_ROADMAP.md`](./COMPILER_ROADMAP.md).
 
 ## Bootstrap compiler and smoke check
 
@@ -83,70 +61,60 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest CI evidence
 
-### Current branch head: `c2afaaf214f894f37de3ca8ccefbaee3d034dded`
+### Current branch head: `0c2d7daef44522547162ce6a2a4b4b746eb5f7bd`
 
-Branch head `18247d5f7d2ddeb993b979c52065f6896185dbac` (2026-12-16); the
-latest self-host gate evidence remains the earlier checkpoint below. No
-self-host result is claimed for this newer head.
+GitHub Actions run [49701041887](https://github.com/bolawijen/onde/actions/runs/49701041887)
+(2026-12-16) is the latest inspected CI run for this branch head.
 
-- Compile tests: **172 passed, 4 failed** (176 tests across 56 files).
-- All four failures are in `tests/compile/array.test.ts`:
-  - fixed-index array read: expected 64-bit load byte sequence absent;
-  - fixed-index array write: expected 64-bit immediate-store sequence absent;
-  - variable-index array read: expected scaled-slot load sequence absent;
-  - computed-index array read: expected scaled-slot load sequence absent.
-- Each failure is a byte-pattern assertion where `findBytes` returned
-  `-1`. Array initialization, array length, and computed-index array write
-  tests in the same file passed.
-- The CI job failed in the compile-test step. No passing full-suite or newer
-  self-host result is established by this run.
+- Workflow conclusion: **failed**.
+- Unit tests: passed.
+- Parser tests: passed.
+- Compile tests: **215 passed, 1 failed** (216 tests across 57 files;
+  4,635 `expect()` calls).
+- Codegen tests: skipped because compile tests failed.
+- Bootstrap executable and self-host bootstrap steps: skipped.
+- The only failing test is
+  `table property assignments reuse nested object layout offsets` in
+  `tests/compile/object-layout.test.ts:153`.
+- The failure leaves **8 warning entries**: two diagnostics for each of four
+  property-access expressions whose callee is wrapped:
+  `(identity)(holder.child)`,
+  `((identity))(holder.child)`,
+  `(identity as any)(holder.child)`, and
+  `(identity!)(holder.child)`.
+- Each pair reports that a `PropertyAccessExpression` cannot be lowered.
+  The warning byte offsets in this run are 862, 898, 936, and 979.
+- The test
+  `optional property results never inherit a definite nested object layout`
+  now passes. Its change compiles declarations only and inspects optional
+  access in the parsed AST directly; it does not prove optional call-result
+  property access can be lowered.
 
-### Previous self-host checkpoint: `b94f65274fa55e158f9286d58450eec357011316`
+This is one failing test and one active CI failure category, not eight
+independent bugs. The eight warning entries are diagnostic events. CI did not
+reach codegen or the self-host gate, so this run gives no new result for either.
 
-Actions run `49507598291`:
+### Historical self-host checkpoint (not current evidence)
+
+The last inspected self-host lowering result remains commit
+`b94f65274fa55e158f9286d58450eec357011316`, Actions run
+[49507598291](https://github.com/bolawijen/onde/actions/runs/49507598291):
 
 - Unit tests: **passed** (3 tests).
 - Parser tests: **passed** (92 tests across 16 files).
 - Compile tests: **passed** (166 tests across 53 files).
 - Codegen tests: **passed** (64 tests across 17 files).
 - Bootstrap executable build: **passed**.
-- `Verify self-host bootstrap`: **failed** at the lowering gate, before
-  stage 2 could be verified.
-- The gate output reported `2999 unsupported construct(s)`; the log
-  inventory also contained 3,007 diagnostic events. These are diagnostic
-  counts, not a reliable count of unique unsupported construct kinds.
+- Self-host lowering gate: **failed** before stage 2/rebuild.
+- The gate reported 2,999 unsupported constructs; the log inventory
+  contained 3,007 diagnostic events. These are not counts of unique
+  unsupported construct kinds.
 
-At that checkpoint, `Array.isArray` compile and codegen coverage passed.
-That is limited evidence for the supported argument kinds, not proof that
-all array operations or all runtime pointer shapes are supported. Re-scan
-the diagnostics after each lowering change and do not carry category counts
-forward from older runs.
+Treat this only as historical evidence. It is not the self-host status of
+`0c2d7da`. A new self-host measurement requires a CI run that reaches the
+self-host gate on the current revision.
 
-## Blockers, ordered by dependency
-
-The order below follows the dependency graph: the compiler must first understand
-its source and modules, then represent and lower values/control flow, then
-allocate machine resources and connect the host. These are work areas, not a
-claim that there are exactly eight independent bugs. Re-scan the latest
-self-host diagnostics after each foundational fix; old diagnostic counts are
-not a current inventory.
-
-1. **Frontend completeness and parser boundary**
-   - The TypeScript/Bun bootstrap parser remains the seed path.
-   - The SoA frontend must parse every compiler source file needed by the
-     build and expose all syntax/semantic information required downstream.
-   - The self-host path must not depend on the legacy TypeScript parser
-     adapter or `lib/typescript.js`.
-   - Keep the bootstrap parser until the replacement path passes the full
-     compiler-source parse, bootstrap, self-build, and rebuild checks.
-
-2. **Module graph, symbols, and linking**
-   - Resolve runtime imports and exported symbols through the module graph;
-     do not guess from names or raw import text.
-   - Imported function aliases now copy local-frame metadata, keeping parallel
-     function tables aligned.
-   - Native call resolution defers known local and namespace functions to the
-     user-function linker rather than treating them as plugin emitters.
+ emitters.
    - Preserve type-only import erasure, dependency deduplication, transitive
      dependencies, and cycle handling. Remaining missing emitters must be
      classified as actual builtin/plugin gaps.
