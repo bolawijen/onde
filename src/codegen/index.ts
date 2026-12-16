@@ -56,6 +56,13 @@ export function generate(ast: AstTable, ctx) {
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
   ctx.moduleEntryId = entryId;
   ctx.moduleImports = imports ?? [];
+  if (entryId !== undefined) {
+    for (const dependency of dependencies) {
+      if (dependency.sourceId !== entryId) continue;
+      ctx.warnings.push(`linked module identity "${entryId}" duplicates the entry module`);
+      return ctx;
+    }
+  }
   return generateModulesInternal(entry, dependencies, ctx);
 }
 function eraseTypeIdentifiers(source: AstTable, node: number, ctx: CompilerContext): void {

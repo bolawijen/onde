@@ -15,6 +15,26 @@ function link(entry: string, dependencies: { specifier: string; source: string }
   })), ctx);
 }
 
+test("linker rejects a dependency that aliases the entry module identity", () => {
+  const ctx = generateModules(
+    parse('export function entry() { return 1; }'),
+    [{
+      specifier: "./entry",
+      sourceId: "/src/entry.ts",
+      ast: parse("export function duplicate() { return 2; }"),
+    }],
+    createContext(),
+    "/src/entry.ts",
+    [],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module identity "/src/entry.ts" duplicates the entry module',
+  ]);
+  expect(ctx.funcNames).toHaveLength(0);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("function overload signatures are ignored while compiling the implementation", () => {
   const ctx = generate(
     parse("function format(value: string): string; function format(value: number): number; function format(value: any): any { return value; } let result = format(42);"),
