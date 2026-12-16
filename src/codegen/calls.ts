@@ -5,8 +5,7 @@ import { resolveArgList } from "./call-argument-list";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 export { sourceUserCall } from "./call-user";
-import { readIntern, readNameLocation, readNumericConstant } from "../name";
-import { writeU32 } from "./args";
+import { readIntern } from "../name";
 import {
   cmpJccFalse, addImm, addReg, call, cmp, cvtsi2sd, divMod, imulImm,
   imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
@@ -24,8 +23,7 @@ import {
   numericLiteral, objectPropertyOffset,
 } from "./tables";
 import { allocTypedArray } from "./bytes";
-import { ARG_REG_COUNT, argRegister, funcIndex, funcIndexById, funcIndexInSource, readNameArg, recordCall } from "./functions";
-import { loadNameLocation } from "./local-storage";
+import { funcIndex, funcIndexById, funcIndexInSource, readNameArg } from "./functions";
 import { pluginCall } from "./source-plugin-calls";
 import { sourceCall as lowerSourceCall } from "./source-calls";
 import { warnUnsupported } from "../diagnostic";
@@ -62,93 +60,10 @@ export function sourceCall(
 // A source onde process has only its own executable at argv[0], so Bun.argv[n]
 // for n >= 2 maps to the source process stack's argv[n - 1].
 export { bunArg, bunArgIndex } from "./call-arguments";
-import { bunArg, bunArgIndex } from "./call-arguments";
+
 import { argvStringIncludes } from "./call-argv-includes";
 
-// TypeScript AST nodes can be plain structural objects in the bootstrap
-// frontend; getChildren() is not guaranteed to exist. Shared traversal supports
-// both nested-call checks and division/modulo checks.
-// Marshal one call argument into `reg`. Returns false (ting nothing) for
-// anything we cannot materialise into a single register.
-function identifierArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
-  const constant = readNumericConstant(readIntern(identifierText(expression), ctx), ctx);
-  if (constant !== undefined) {
-    if (Number.isSafeInteger(constant)) movImm(reg, constant, ctx);
-    else movFloatImm(reg, constant, ctx);
-    return true;
-  }
-  const location = readNameLocation(readIntern(identifierText(expression), ctx), ctx);
-  if (!location) return false;
-  loadNameLocation(reg, location, ctx.functionFrame ?? undefined, ctx);
-  return true;
-}
-
-function bunArgFromExpression(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
-  const index = bunArgIndex(expression);
-  if (index === undefined) return false;
-  bunArg(reg, index, ctx);
-  return true;
-}
-
-function callArgument(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
-  const kind = expression.kind;
-  if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number((expression as ts.NumericLiteral).text.replaceAll("_", ""));
-    if (Number.isSafeInteger(value)) movImm(reg, value, ctx);
-    else movFloatImm(reg, value, ctx);
-    return true;
-  }
-  if (kind === SyntaxKind.Identifier)
-    return identifierArg(reg, expression, ctx);
-  if (kind === SyntaxKind.ElementAccessExpression)
-    return bunArgFromExpression(reg, expression, ctx);
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return callArgument(reg, (expression).expression, ctx, expr);
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = expression as ts.PrefixUnaryExpression;
-    if ((unary.operator !== SyntaxKind.PlusToken && unary.operator !== SyntaxKind.MinusToken) ||
-        unary.operand.kind !== SyntaxKind.NumericLiteral)
-      return false;
-    const value = Number((unary.operand as ts.NumericLiteral).text.replaceAll("_", ""));
-    const signed = unary.operator === SyntaxKind.MinusToken ? -value : value;
-    if (Number.isSafeInteger(signed)) movImm(reg, signed, ctx);
-    else movFloatImm(reg, signed, ctx);
-    return true;
-  }
-  return expr(reg, expression, ctx);
-}
-
-//  a call to a user-defined function: arguments into rdi/rsi/rdx/rcx/r8/r9,
-// near `call rel32` (patched later), result in rax.
-export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
-  const args = callExpr.arguments;
-  if (args.length > ARG_REG_COUNT) {
-    warnUnsupported(callExpr, `functions support at most ${ARG_REG_COUNT} arguments`, ctx);
-    return undefined;
-  }
-  const parameterCount = ctx.funcParamCounts[fi] ?? 0;
-  if (args.length !== parameterCount) {
-    warnUnsupported(callExpr, `function expects ${parameterCount} arguments but got ${args.length}`, ctx);
-    return undefined;
-  }
-
-  for (let i = 0; i < args.length; i++) {
-    // A nested call in a later argument may reuse every ABI argument register.
-    // Keep earlier, already-evaluated arguments live across that evaluation.
-    for (let previous = 0; previous < i; previous++)
-      pushReg(argRegister(previous), ctx);
-    const supported = callArgument(argRegister(i), args[i], ctx, expr);
-    for (let previous = i - 1; previous >= 0; previous--)
-      popReg(argRegister(previous), ctx);
-    if (!supported) {
-      warnUnsupported(args[i], "function argument cannot be lowered", ctx);
-      return undefined;
-    }
-  }
-
-  recordCall(call(ctx), fi, ctx);
-  return CALL_CALL_R_RAX;
-}
+import { evalUserCall } from "./call-user-arguments";
 
 export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const callee = callExpr.expression;
