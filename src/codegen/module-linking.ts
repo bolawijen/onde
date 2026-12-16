@@ -268,7 +268,11 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   if (!namespace) return true;
   const elementAccess = source.kinds[node] === SyntaxKind.ElementAccessExpression;
   const memberNode = elementAccess ? source.firstChildren[property] : property;
-  if (memberNode === -1 || (elementAccess && source.kinds[memberNode] !== SyntaxKind.StringLiteral)) return true;
+  if (memberNode === -1) return true;
+  if (elementAccess && source.kinds[memberNode] !== SyntaxKind.StringLiteral) {
+    ctx.warnings.push(`linked module "${namespace.spec}" uses unsupported computed namespace member access`);
+    return false;
+  }
   const member = elementAccess
     ? decodeStringLiteral(readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode)))
     : readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode));
