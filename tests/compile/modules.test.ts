@@ -998,6 +998,18 @@ test("TypeScript export assignments expose the default name to named imports", (
   expect(ctx.warnings).toEqual([]);
 });
 
+test("linker rejects TypeScript namespace re-exports until module namespace storage is supported", () => {
+  const ast = typeScriptAstTable(
+    parseTypeScriptSource("barrel.ts", 'export * as tools from "./tools";') as ts.SourceFile,
+  );
+  const ctx = generateModules(parse(""), [{ specifier: "./barrel", ast }], createContext());
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./barrel" uses unsupported re-export from "./tools"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("TypeScript frontend preserves namespace re-exports as explicit exports, not star exports", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
