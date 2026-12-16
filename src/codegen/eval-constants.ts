@@ -27,6 +27,7 @@ function constantBinaryValue(left: number, right: number, operator: string): num
   if (operator === "*") return left * right;
   if (operator === "/") return left / right;
   if (operator === "%") return left % right;
+  if (operator === "**") return left ** right;
   if (operator === "|") return left | right;
   if (operator === "&") return left & right;
   if (operator === "^") return left ^ right;
