@@ -541,7 +541,8 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
     if (template.head.text.length > 0) return true;
     return template.templateSpans.some(span =>
       span.literal.text.length > 0 || staticExpressionTruthiness(span.expression, ctx) === true ||
-      ts.isCallExpression(span.expression) && staticCallReturnsTruthy(span.expression, ctx));
+      ts.isCallExpression(span.expression) &&
+        (staticCallReturnsTruthy(span.expression, ctx) || typeofExpression(span.expression, ctx) === "string"));
   }
   if (kind === ts.SyntaxKind.NumericLiteral)
     return Number((expr as ts.NumericLiteral).text.replaceAll("_", "")) !== 0;
