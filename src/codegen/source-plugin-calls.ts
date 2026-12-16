@@ -103,7 +103,13 @@ function writeNumberArg(list: number, argIndex: number, text: string, ctx: Compi
 }
 
 function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const type = tableTypeof(table, table.firstChildren[index], ctx);
+  // TypeOfExpression keeps the typeof keyword as its first source-table child.
+  // Pass the operand, not the keyword token, to the type classifier.
+  let operand = table.firstChildren[index];
+  if (operand !== -1 && table.kinds[operand] === SyntaxKind.TypeOfKeyword)
+    operand = table.nextSiblings[operand];
+  if (operand === -1) return false;
+  const type = tableTypeof(table, operand, ctx);
   if (type === undefined) return false;
   writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
   return true;
