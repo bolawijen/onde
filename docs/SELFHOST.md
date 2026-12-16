@@ -6,20 +6,22 @@ Version **0.1.0** can compile and run a simple program such as `hi.ts`.
 Version **0.2.0** targets a compiler that can compile its own source, then
 rebuild itself successfully.
 
-**Current status: BLOCKED.** The native compiler is not yet proven to
+**Current status: BLOCKED. The native compiler is not yet proven to
 self-host. The latest branch CI is blocked in compile tests, so the bootstrap
 executable/self-host gates have not run on the current revision. Keep the
 TypeScript/Bun implementation as the bootstrap seed; do not retire its parser.
 
-Current branch head at the latest documentation update:
-`3c8bd81c776565925c32a6a48fe6538cdb358e56` (2026-12-16).
+Current branch head:
+`203d0a731772988b33dcb608907dcfb1f525890a` (2026-12-16).
 
-The latest inspected CI run reports **331 passed, 37 failed** (368 tests
-across 57 files; 5,183 `expect()` calls). Thirty-three failures cluster in module
-graph/linker resolution (star re-export traversal, symbol identity, namespace
-imports/shadowing, transitive dependencies, and import specifier handling).
-The remaining four are three arithmetic/property-typing/codegen failures
-and one TypeScript frontend default-export assignment failure. The self-host gate is skipped.
+The latest inspected CI run reports **331 passed, 37 failed**. The failures
+are concentrated in the module graph/linker (deep star re-exports, symbol
+identity, named and namespace imports, and transitive dependencies), plus
+three arithmetic/property-typing cases and one TypeScript frontend export
+case. The compile-test job fails before codegen, bootstrap, or self-host
+verification can run. No current-revision self-host diagnostic inventory is
+available; the historical unsupported-construct count below must not be
+treated as current.
 
 The latest successful Arena run is #28 at commit
 `44094052f762cdbd7c75cf8c1970495d0911740e`, with **17/17 benchmark cases
@@ -67,43 +69,32 @@ bun build --compile ./src/onde.ts --outfile ./bin/onde
 This only verifies the Bun-built bootstrap executable and its output program.
 It does **not** prove that the self-host compiler works.
 
-## Latest CI and Arena evidence
+## Late### Current branch head: `203d0a731772988b33dcb608907dcfb1f525890a`
 
-### Current branch head: `203d0a731772988b33dcb608907dcfb1f525890a`
+GitHub Actions CI run [49745183363](https://github.com/bolawijen/onde/actions/runs/49745183363)
+(#2270, 2026-12-16) is the latest inspected CI run for this branch head.
 
-GitHub Actions CI run [49745395674](https://github.com/bolawijen/onde/actions/runs/49745395674)
-(2026-12-16) is the latest completed diagnostic scan inspected here, for
-commit `c2851c9f866b050a2bc33d94c7f55ff351d67516`. It still reports 331
-passed and 37 failed compile tests; codegen tests and the bootstrap/self-host
-gate were skipped. The branch has since advanced with documentation-only
-updates, so this scan remains the latest compiler-code evidence.
+- Workflow conclusion: **failed** in compile tests.
+- Test result: **331 passed, 37 failed**.
+- Thirty-three failures are in module graph/linking: deep star re-export
+  traversal, same-named private symbols, imported aliases, named imports,
+  transitive imports, namespace factories, namespace validation/shadowing,
+  and recursive module graphs.
+- Three failures are arithmetic/property typing regressions: boolean-property
+  widening during exponentiation, unary bitwise NOT over identifiers and
+  numeric properties, and wide immediate multiplication.
+- One failure is TypeScript frontend default-export assignment handling.
+- Unit and parser tests pass. Codegen tests, bootstrap executable build, and
+  self-host bootstrap/rebuild were skipped because compile tests failed.
+- ElementAccess/array/numeric-separator tests pass in this run.
 
-- Workflow conclusion: **failed**.
-- Unit tests: **passed**.
-- Parser tests: **passed**.
-- Compile tests: **331 passed, 37 failed** (368 tests across 57 files;
-  5,183 `expect()` calls).
-- The largest dependency blocker is the module graph/linker cluster: 33 tests
-  fail across deep/cyclic star re-exports, cross-module private symbol
-  identity, imported aliases, named/transitive imports, multi-declarator
-  exports, namespace factories and member validation, lexical namespace
-  shadowing (including parameters, nested declarations, `var` hoisting and
-  destructuring), and per-owner relative import resolution.
-- Arithmetic/property/codegen failures: exponentiation as a numeric
-  `+=` operand leaves a boolean property at an unknown type; unary bitwise
-  NOT does not emit the expected sign-extension path for identifier/property
-  operands; and wide expression multiply does not materialize the expected
-  MOVABS immediate.
-- TypeScript frontend default-export assignment handling still disagrees
-  with the named-export linking expectation.
-- Codegen tests, bootstrap executable preparation, and
-  `Verify self-host bootstrap` were **skipped** because compile tests failed.
-  This run provides no new bootstrap or self-host success evidence.
+The 33 module failures are likely shared-root-cause clusters, not 33 separate
+features. Fix the module graph/linker cluster first: self-host compiler sources
+cannot be reliably assembled from their imports until this gate is green.
+Only then can a current-revision self-host diagnostic scan establish the next
+unsupported syntax/lowering inventory.
 
-The 37 failures are not 37 independent root causes. Fix the module graph/linker
-cluster first because expression and call resolution depend on correct module
-identity and symbol ownership. Then rerun compile tests to establish the
-remaining independent arithmetic, codegen, and frontend blockers.
+, and frontend blockers.
 
 ### Latest successful Arena (not current-head evidence)
 
