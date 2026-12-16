@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import * as ts from "typescript";
 import { compile, parse } from "../harness";
+import { Bytes } from "../../src/bytes";
 import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../../src/parser/ast";
@@ -179,7 +180,7 @@ test("ElementAccessExpression: uses a direct displacement for a literal index", 
   const before = ctx.instructs.length;
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  const emitted = ctx.instructs.slice(before);
+  const emitted = new Bytes(ctx.instructs.buffer.slice(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x08])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x41, 0xba, 1, 0, 0, 0])).toBe(-1);
   expect(ctx.warnings).toEqual([]);
