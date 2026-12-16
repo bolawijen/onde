@@ -115,8 +115,11 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         let namespaceExport = false;
         let specifier = "";
         for (let child = dependency.ast.firstChildren[node]; child !== -1; child = dependency.ast.nextSiblings[child]) {
-          if (dependency.ast.kinds[child] === SyntaxKind.NamespaceExport) namespaceExport = true;
-          else if (dependency.ast.kinds[child] === SyntaxKind.StringLiteral) {
+          if (dependency.ast.kinds[child] === SyntaxKind.NamespaceExport) {
+            const exportedName = dependency.ast.firstChildren[child];
+            namespaceExport = exportedName !== -1 &&
+              dependency.ast.kinds[exportedName] === SyntaxKind.Identifier;
+          } else if (dependency.ast.kinds[child] === SyntaxKind.StringLiteral) {
             specifier = decodeStringLiteral(readUtf8(
               dependency.ast.source, dependency.ast.starts[child], nodeLength(dependency.ast, child),
             ));
