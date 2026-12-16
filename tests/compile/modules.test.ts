@@ -41,6 +41,32 @@ function link(entry: string, dependencies: { specifier: string; source: string }
   })), ctx);
 }
 
+test("module resolver accepts repeated identical graph edges", () => {
+  const dependency = parse("export function value() { return 1; }");
+  const resolved = resolveLinkedSource("/src/entry.ts", "./value", [
+    { specifier: "./value", sourceId: "/src/value.ts", ast: dependency },
+  ], [
+    { importerId: "/src/entry.ts", specifier: "./value", sourceId: "/src/value.ts" },
+    { importerId: "/src/entry.ts", specifier: "./value", sourceId: "/src/value.ts" },
+  ]);
+
+  expect(resolved?.ast).toBe(dependency);
+});
+
+test("module resolver rejects conflicting duplicate graph edges", () => {
+  const first = parse("export function first() { return 1; }");
+  const second = parse("export function second() { return 2; }");
+  const resolved = resolveLinkedSource("/src/entry.ts", "./value", [
+    { specifier: "./value", sourceId: "/src/first.ts", ast: first },
+    { specifier: "./value", sourceId: "/src/second.ts", ast: second },
+  ], [
+    { importerId: "/src/entry.ts", specifier: "./value", sourceId: "/src/first.ts" },
+    { importerId: "/src/entry.ts", specifier: "./value", sourceId: "/src/second.ts" },
+  ]);
+
+  expect(resolved).toBeUndefined();
+});
+
 test("module identity survives equivalent source-table wrappers", () => {
   const entry = parse("export function entry() { return 1; }");
   const dependency = parse("export function remote() { return 2; }");
