@@ -81,8 +81,14 @@ function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer:
         kind === SyntaxKind.EnumDeclaration) {
       addName(node);
     } else if (kind === SyntaxKind.VariableStatement) {
-      for (let declaration = source.firstChildren[node]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
-        if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) addName(declaration);
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        if (source.kinds[child] === SyntaxKind.VariableDeclaration) {
+          addName(child);
+        } else if (source.kinds[child] === SyntaxKind.VariableDeclarationList) {
+          for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+            if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) addName(declaration);
+          }
+        }
       }
     }
   }
