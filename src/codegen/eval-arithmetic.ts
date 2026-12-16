@@ -129,7 +129,7 @@ export function applyBinaryOperation(
     if (op === BIN_MUL && value.imm > 1 && value.imm <= 0x40000000 &&
         Number.isInteger(Math.log2(value.imm))) {
       const shift = Math.log2(value.imm);
-      if (shift >= 2) {
+      if (shift >= 1) {
         shiftLeftImm(dest, shift, ctx);
         return true;
       }
