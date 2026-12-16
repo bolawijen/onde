@@ -660,6 +660,21 @@ test("source-table array assignment: rejects modulo divisors with unsafe interme
   expect(ctx.warnings).toEqual([]);
 });
 
+test("source-table array assignment: uses an immediate store for a literal index and value", () => {
+  const ctx = compile(`function write() { let values = [1, 2, 3, 4]; }`);
+  const table = parse(`values[1] = 9;`);
+  const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  const before = ctx.instructs.length;
+
+  expect(assignTableElement(table, left, right, ctx,
+    (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
+  expect(findBytes(ctx.instructs, [0x49, 0xc7, 0x40, 0x08, 0x09, 0, 0, 0], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table array assignment: preserves operands through nested unary and binary indexes", () => {
   const ctx = compile(`function write() { let values = [1, 2, 3, 4]; let index = 2; }`);
   const table = parse(`values[(2 + ~index) * (index - 1)] = 9;`);
