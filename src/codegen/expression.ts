@@ -18,13 +18,11 @@ export function visitExpressionStatement(index: number, expression: ts.Expressio
     while (table.kinds[literal] === SyntaxKind.ParenthesizedExpression)
       literal = table.firstChildren[literal];
     if (table.kinds[literal] === SyntaxKind.CallExpression) {
-      const mapCall = mapTableCall(dest, table, literal, ctx, (target, source, context, argument) =>
-        expr(target, source, context, argument));
+      const mapCall = mapTableCall(dest, table, literal, ctx, expr);
       if (mapCall !== undefined) return mapCall;
-      const setCall = setTableCall(dest, table, literal, ctx, (target, source, context, argument) =>
-        expr(target, source, context, argument));
+      const setCall = setTableCall(dest, table, literal, ctx, expr);
       if (setCall !== undefined) return setCall;
-      return sourceUserCall(dest, table, literal, ctx, (target, source, argument) => expr(target, source, ctx, argument)) ||
+      return sourceUserCall(dest, table, literal, ctx, expr) ||
         sourceCall(dest, table, literal, ctx, true,
           (target, source, context, argument) => expr(target, source, context, argument));
     }
