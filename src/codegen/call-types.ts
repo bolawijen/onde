@@ -130,8 +130,19 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       return "string";
     return "number";
   }
-  if (kind === SyntaxKind.PrefixUnaryExpression)
-    return operatorText(table, index) === "!" ? "boolean" : "number";
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operator = operatorText(table, index);
+    if (operator === "!") return "boolean";
+    let operand = table.firstChildren[index];
+    while (operand !== -1 && (table.kinds[operand] === SyntaxKind.ParenthesizedExpression ||
+        table.kinds[operand] === SyntaxKind.AsExpression ||
+        table.kinds[operand] === SyntaxKind.NonNullExpression ||
+        table.kinds[operand] === SyntaxKind.SatisfiesExpression))
+      operand = table.firstChildren[operand];
+    if ((operator === "-" || operator === "~") && operand !== -1 &&
+        table.kinds[operand] === SyntaxKind.BigIntLiteral) return "bigint";
+    return "number";
+  }
   if (kind === SyntaxKind.Identifier) {
     const name = astText(table, index);
     if (name === "undefined") return "undefined";
