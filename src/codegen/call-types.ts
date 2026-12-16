@@ -325,6 +325,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     const falseType = tableTypeof(table, whenFalse, ctx);
     return trueType !== undefined && trueType === falseType ? trueType : undefined;
   }
+  if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, index);
     if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
