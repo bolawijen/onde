@@ -55,38 +55,6 @@ export function resolveLinkedSource(
   return matches.length === 1 ? matches[0] as LinkedSource : undefined;
 }
 
-export function resolveLinkedSource(
-  sourceId: string | undefined,
-  specifier: string,
-  dependencies: LinkedSource[],
-  imports?: LinkedImport[],
-): LinkedSource | undefined {
-  let matches: (LinkedImport | LinkedSource)[];
-  let importedSourceId: string;
-  if (sourceId !== undefined && imports !== undefined) {
-    matches = imports.filter(
-      (entry) => entry.importerId === sourceId && entry.specifier === specifier,
-    );
-    if (matches.length > 1) return undefined;
-    if (matches.length === 1) {
-      importedSourceId = (matches[0] as LinkedImport).sourceId;
-      matches = dependencies.filter((dependency) => dependency.sourceId === importedSourceId);
-      return matches.length === 1 ? matches[0] as LinkedSource : undefined;
-    }
-  }
-  if (sourceId !== undefined) {
-    matches = dependencies.filter(
-      (dependency) => dependency.importerId === sourceId && dependency.specifier === specifier,
-    );
-    if (matches.length > 1) return undefined;
-    if (matches.length === 1) return matches[0] as LinkedSource;
-  }
-  matches = dependencies.filter(
-    (dependency) => dependency.importerId === undefined && dependency.specifier === specifier,
-  );
-  return matches.length === 1 ? matches[0] as LinkedSource : undefined;
-}
-
 export function moduleImports(source: AstTable): string[] {
   const specifiers: string[] = [];
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
