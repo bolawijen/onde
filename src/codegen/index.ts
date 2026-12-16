@@ -4,9 +4,10 @@ import { visit } from "./codegen";
 import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
+import { exportedNames, validateUniqueExports } from "./module-symbols";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, nodeLength, operatorText } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, nodeLength, operatorText } from "../parser/ast";
 
 export type LinkedSource = {
   specifier: string;
@@ -114,43 +115,6 @@ export function generate(ast: AstTable, ctx) {
   return ctx
 }
 
-function validateUniqueExports(source: AstTable, specifier: string, ctx: CompilerContext): boolean {
-  const seen = new Set<string>();
-  const add = (name: string): boolean => {
-    if (!seen.has(name)) {
-      seen.add(name);
-      return true;
-    }
-    ctx.warnings.push(`linked module "${specifier}" declares duplicate export "${name}"`);
-    return false;
-  };
-
-  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-    const kind = source.kinds[node];
-    if (kind === SyntaxKind.ExportDeclaration) {
-      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-        if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
-        for (let item = source.firstChildren[child]; item !== -1; item = source.nextSiblings[item]) {
-          if (source.kinds[item] !== SyntaxKind.ExportSpecifier) continue;
-          const imported = source.firstChildren[item];
-          if (imported === -1) continue;
-          const exported = source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported];
-          if (!add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)))) return false;
-        }
-      }
-      continue;
-    }
-    if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement &&
-        kind !== SyntaxKind.ClassDeclaration) continue;
-    if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
-    const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
-    const name = declaration === -1 ? -1 : source.firstChildren[declaration];
-    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
-        !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) return false;
-  }
-  return true;
-}
-
 function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   ctx.localModuleSpecs.length = 0;
   const sourceIds = new Set<string>();
@@ -247,43 +211,6 @@ function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerC
     }
   }
   return true;
-}
-
-function addExportSpecifiers(source: AstTable, child: number, names: Set<string>): void {
-  for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
-    if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
-    const imported = source.firstChildren[specifier];
-    if (imported === -1) continue;
-    names.add(readUtf8(
-      source.source,
-      source.starts[source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported]],
-      nodeLength(source, source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported]),
-    ));
-  }
-}
-
-function addNamedExports(source: AstTable, node: number, names: Set<string>): void {
-  for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-    if (source.kinds[child] === SyntaxKind.NamedExports) addExportSpecifiers(source, child, names);
-  }
-}
-
-function exportedNames(source: AstTable): Set<string> {
-  const names = new Set<string>();
-  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-    const kind = source.kinds[node];
-    if (kind === SyntaxKind.ExportDeclaration) {
-      addNamedExports(source, node, names);
-      continue;
-    }
-    if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
-    if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
-    const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
-    const name = declaration === -1 ? -1 : source.firstChildren[declaration];
-    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-      names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
-  }
-  return names;
 }
 
 function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
