@@ -298,6 +298,29 @@ test("function calls balance saved ABI registers for failures at every later arg
   }
 });
 
+
+test("zero-argument function calls record the call without touching ABI argument registers", () => {
+  const file = createSourceFile(
+    "zero-argument-function-call.ts",
+    "target();",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(0);
+
+  const result = evalUserCall(call, 0, ctx, () => {
+    throw new Error("zero-argument calls must not lower any arguments");
+  });
+
+  expect(result).toBe(0);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("function calls reject invalid argument counts before lowering any argument", () => {
   const cases = [
     { source: "target(1, 2);", parameterCount: 1 },
