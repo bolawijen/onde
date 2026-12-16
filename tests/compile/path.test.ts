@@ -67,8 +67,8 @@ test("source path.extname and join are registered for module resolution", () => 
     import { dirname as pathDirname, extname as pathExtname, join as pathJoin, resolve as pathResolve } from "path";
     function candidate(importerPath: string, specifier: string) {
       const base = pathResolve(pathDirname(importerPath), specifier);
-      const extension = pathExtname(base);
-      return pathJoin(base, "index" + extension);
+      const joined = pathJoin(base, "index.ts");
+      return pathExtname(joined);
     }
   `);
 
