@@ -47,7 +47,7 @@ function literalNumberValue(table: AstTable, index: number): number | bigint | u
   return undefined;
 }
 
-function literalNullish(table: AstTable, index: number): boolean | undefined {
+function literalNullish(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
       table.kinds[node] === SyntaxKind.AsExpression ||
@@ -71,16 +71,16 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
     const condition = table.firstChildren[node];
     const whenTrue = table.nextSiblings[condition];
     const whenFalse = table.nextSiblings[whenTrue];
-    const conditionTruthiness = literalTruthiness(table, condition);
-    if (conditionTruthiness === true) return literalNullish(table, whenTrue);
-    if (conditionTruthiness === false) return literalNullish(table, whenFalse);
-    const trueNullish = literalNullish(table, whenTrue);
-    const falseNullish = literalNullish(table, whenFalse);
+    const conditionTruthiness = literalTruthiness(table, condition, ctx);
+    if (conditionTruthiness === true) return literalNullish(table, whenTrue, ctx);
+    if (conditionTruthiness === false) return literalNullish(table, whenFalse, ctx);
+    const trueNullish = literalNullish(table, whenTrue, ctx);
+    const falseNullish = literalNullish(table, whenFalse, ctx);
     if (trueNullish !== undefined && trueNullish === falseNullish)
       return trueNullish;
     // Both branches being truthy proves the conditional can never yield nullish.
-    if (literalTruthiness(table, whenTrue) === true &&
-        literalTruthiness(table, whenFalse) === true) return false;
+    if (literalTruthiness(table, whenTrue, ctx) === true &&
+        literalTruthiness(table, whenFalse, ctx) === true) return false;
     return undefined;
   }
   if (kind === SyntaxKind.BinaryExpression) {
@@ -88,29 +88,29 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
     const left = table.firstChildren[node];
     const right = table.nextSiblings[left];
     if (operator === "??") {
-      const leftNullish = literalNullish(table, left);
-      if (leftNullish === true) return literalNullish(table, right);
+      const leftNullish = literalNullish(table, left, ctx);
+      if (leftNullish === true) return literalNullish(table, right, ctx);
       if (leftNullish === false) return false;
       // A truthy value cannot be nullish, even when its exact value is unknown.
-      if (literalTruthiness(table, left) === true) return false;
+      if (literalTruthiness(table, left, ctx) === true) return false;
       // If the fallback is always non-nullish, either branch is non-nullish.
-      if (literalNullish(table, right) === false) return false;
+      if (literalNullish(table, right, ctx) === false) return false;
     }
     if (operator === "&&" || operator === "||") {
-      const leftTruthiness = literalTruthiness(table, left);
+      const leftTruthiness = literalTruthiness(table, left, ctx);
       if (operator === "&&") {
-        if (leftTruthiness === true) return literalNullish(table, right);
-        if (leftTruthiness === false) return literalNullish(table, left);
+        if (leftTruthiness === true) return literalNullish(table, right, ctx);
+        if (leftTruthiness === false) return literalNullish(table, left, ctx);
       } else {
-        if (leftTruthiness === true) return literalNullish(table, left);
-        if (leftTruthiness === false) return literalNullish(table, right);
+        if (leftTruthiness === true) return literalNullish(table, left, ctx);
+        if (leftTruthiness === false) return literalNullish(table, right, ctx);
         // A truthy left operand is non-nullish; otherwise the fallback wins.
-        if (literalNullish(table, right) === false) return false;
+        if (literalNullish(table, right, ctx) === false) return false;
       }
     }
     // Truthiness is a stronger guarantee than a known non-nullish operand:
     // every expression that is definitely truthy is necessarily non-nullish.
-    if (literalTruthiness(table, node) === true) return false;
+    if (literalTruthiness(table, node, ctx) === true) return false;
   }
   return undefined;
 }
@@ -154,7 +154,7 @@ function unwrapTableExpression(table: AstTable, index: number): number {
   return node;
 }
 
-function literalTruthiness(table: AstTable, index: number): boolean | undefined {
+function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
       table.kinds[node] === SyntaxKind.AsExpression ||
@@ -191,11 +191,11 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     const condition = table.firstChildren[node];
     const whenTrue = table.nextSiblings[condition];
     const whenFalse = table.nextSiblings[whenTrue];
-    const conditionTruthiness = literalTruthiness(table, condition);
-    if (conditionTruthiness === true) return literalTruthiness(table, whenTrue);
-    if (conditionTruthiness === false) return literalTruthiness(table, whenFalse);
-    const trueTruthiness = literalTruthiness(table, whenTrue);
-    const falseTruthiness = literalTruthiness(table, whenFalse);
+    const conditionTruthiness = literalTruthiness(table, condition, ctx);
+    if (conditionTruthiness === true) return literalTruthiness(table, whenTrue, ctx);
+    if (conditionTruthiness === false) return literalTruthiness(table, whenFalse, ctx);
+    const trueTruthiness = literalTruthiness(table, whenTrue, ctx);
+    const falseTruthiness = literalTruthiness(table, whenFalse, ctx);
     return trueTruthiness !== undefined && trueTruthiness === falseTruthiness
       ? trueTruthiness : undefined;
   }
@@ -246,12 +246,12 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
       }
     }
     if (operator === "??") {
-      const leftNullish = literalNullish(table, left);
-      if (leftNullish === true) return literalTruthiness(table, right);
-      if (leftNullish === false) return literalTruthiness(table, left);
+      const leftNullish = literalNullish(table, left, ctx);
+      if (leftNullish === true) return literalTruthiness(table, right, ctx);
+      if (leftNullish === false) return literalTruthiness(table, left, ctx);
       // A nullish left value is falsy; a non-nullish left value is returned.
-      const leftTruthiness = literalTruthiness(table, left);
-      const rightTruthiness = literalTruthiness(table, right);
+      const leftTruthiness = literalTruthiness(table, left, ctx);
+      const rightTruthiness = literalTruthiness(table, right, ctx);
       if (leftTruthiness === true) return true;
       if (leftTruthiness !== undefined && leftTruthiness === rightTruthiness)
         return leftTruthiness;
@@ -259,17 +259,17 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     if (operator === "&&" || operator === "||") {
       const left = table.firstChildren[node];
       const right = table.nextSiblings[left];
-      const leftTruthiness = literalTruthiness(table, left);
+      const leftTruthiness = literalTruthiness(table, left, ctx);
       if (operator === "&&") {
         if (leftTruthiness === false) return false;
-        if (leftTruthiness === true) return literalTruthiness(table, right);
+        if (leftTruthiness === true) return literalTruthiness(table, right, ctx);
         // Either the left side is falsy, or the right side is returned.
-        if (literalTruthiness(table, right) === false) return false;
+        if (literalTruthiness(table, right, ctx) === false) return false;
       } else {
         if (leftTruthiness === true) return true;
-        if (leftTruthiness === false) return literalTruthiness(table, right);
+        if (leftTruthiness === false) return literalTruthiness(table, right, ctx);
         // Either the left side is truthy, or the right side is returned.
-        if (literalTruthiness(table, right) === true) return true;
+        if (literalTruthiness(table, right, ctx) === true) return true;
       }
     }
   }
@@ -282,7 +282,7 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
         table.kinds[operand] === SyntaxKind.SatisfiesExpression)
       operand = table.firstChildren[operand];
     if (operator === "!") {
-      const operandTruthiness = literalTruthiness(table, operand);
+      const operandTruthiness = literalTruthiness(table, operand, ctx);
       return operandTruthiness === undefined ? undefined : !operandTruthiness;
     }
     if (operator === "+" || operator === "-") {
@@ -400,7 +400,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     let test = condition;
     while (table.kinds[test] === SyntaxKind.ParenthesizedExpression)
       test = table.firstChildren[test];
-    const knownCondition = literalTruthiness(table, test);
+    const knownCondition = literalTruthiness(table, test, ctx);
     if (knownCondition === true) return tableTypeof(table, whenTrue, ctx);
     if (knownCondition === false) return tableTypeof(table, whenFalse, ctx);
     const trueType = tableTypeof(table, whenTrue, ctx);
@@ -415,9 +415,9 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (operator === "??") {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
-      const leftNullish = literalNullish(table, left);
+      const leftNullish = literalNullish(table, left, ctx);
       if (leftNullish === true) return tableTypeof(table, right, ctx);
-      if (leftNullish === false || literalTruthiness(table, left) === true)
+      if (leftNullish === false || literalTruthiness(table, left, ctx) === true)
         return tableTypeof(table, left, ctx);
       const leftType = tableTypeof(table, left, ctx);
       const rightType = tableTypeof(table, right, ctx);
@@ -426,7 +426,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (operator === "&&" || operator === "||") {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
-      const leftTruthiness = literalTruthiness(table, left);
+      const leftTruthiness = literalTruthiness(table, left, ctx);
       if (operator === "&&" && leftTruthiness === true) return tableTypeof(table, right, ctx);
       if (operator === "&&" && leftTruthiness === false) return tableTypeof(table, left, ctx);
       if (operator === "||" && leftTruthiness === true) return tableTypeof(table, left, ctx);
