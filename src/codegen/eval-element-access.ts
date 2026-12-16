@@ -167,6 +167,7 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
       if (value === undefined) return undefined;
       if (unary.operator === SyntaxKind.PlusToken) return value;
       if (unary.operator === SyntaxKind.MinusToken) return -value;
+      if (unary.operator === SyntaxKind.TildeToken) return ~value;
       return undefined;
     }
     case SyntaxKind.BinaryExpression: {
