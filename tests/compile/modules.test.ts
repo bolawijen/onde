@@ -998,6 +998,19 @@ test("TypeScript export assignments expose the default name to named imports", (
   expect(ctx.warnings).toEqual([]);
 });
 
+test("TypeScript frontend preserves namespace re-exports as explicit exports, not star exports", () => {
+  const table = (source: string) => typeScriptAstTable(
+    parseTypeScriptSource("test.ts", source) as ts.SourceFile,
+  );
+  const entry = table('export * as tools from "./tools";');
+  const dependency = table("export function hidden() { return 1; }");
+
+  expect([...exportedNames(entry)]).toEqual(["tools"]);
+  expect(exportsFor(entry, "./tools", entry, undefined, [
+    { specifier: "./tools", ast: dependency },
+  ], undefined)).toEqual(new Set(["tools"]));
+});
+
 test("TypeScript frontend excludes type-only specifiers from runtime exports", () => {
   const source = parseTypeScriptSource(
     "mixed.ts",
