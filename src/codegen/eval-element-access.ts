@@ -39,57 +39,6 @@ function isSafeTableModuloDivisor(table: AstTable, node: number, ctx: CompilerCo
   return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
 }
 
-function isZeroTableIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
-  const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node)) === 0;
-  if (kind === SyntaxKind.Identifier) {
-    const value = readNumericConstant(readIntern(astText(table, node), ctx), ctx);
-    return value !== undefined && value === 0;
-  }
-  const child = table.firstChildren[node];
-  if (child === -1) return false;
-  if (kind === SyntaxKind.ParenthesizedExpression) return isZeroTableIndex(table, child, ctx);
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, node);
-    return (operator === "+" || operator === "-") && isZeroTableIndex(table, child, ctx);
-  }
-  return false;
-}
-
-function isMinusOneTableIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
-  const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node)) === -1;
-  if (kind === SyntaxKind.Identifier) {
-    const value = readNumericConstant(readIntern(astText(table, node), ctx), ctx);
-    return value !== undefined && value === -1;
-  }
-  const child = table.firstChildren[node];
-  if (child === -1) return false;
-  if (kind === SyntaxKind.ParenthesizedExpression) return isMinusOneTableIndex(table, child, ctx);
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, node);
-    if (operator === "-") return isOneTableIndex(table, child, ctx);
-    if (operator === "+") return isMinusOneTableIndex(table, child, ctx);
-  }
-  return false;
-}
-
-function isOneTableIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
-  const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node)) === 1;
-  if (kind === SyntaxKind.Identifier) {
-    const value = readNumericConstant(readIntern(astText(table, node), ctx), ctx);
-    return value !== undefined && value === 1;
-  }
-  const child = table.firstChildren[node];
-  if (child === -1) return false;
-  if (kind === SyntaxKind.ParenthesizedExpression) return isOneTableIndex(table, child, ctx);
-  if (kind === SyntaxKind.PrefixUnaryExpression && operatorText(table, node) === "+") {
-    return isOneTableIndex(table, child, ctx);
-  }
-  return false;
-}
-
 function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return Number.isSafeInteger(Number(astText(table, node)));
@@ -203,54 +152,7 @@ function isSafeElementModuloDivisor(expression: ts.Expression, ctx: CompilerCont
   return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
 }
 
-function isZeroElementIndex(expression: ts.Expression, ctx: CompilerContext): boolean {
-  switch (expression.kind) {
-    case SyntaxKind.NumericLiteral:
-      return Number((expression as ts.NumericLiteral).text) === 0;
-    case SyntaxKind.Identifier: {
-      const value = readNumericConstant(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
-      return value !== undefined && value === 0;
-    }
-    case SyntaxKind.ParenthesizedExpression:
-      return isZeroElementIndex((expression as ts.ParenthesizedExpression).expression, ctx);
-    case SyntaxKind.PrefixUnaryExpression: {
-      const unary = expression as ts.PrefixUnaryExpression;
-      return (unary.operator === SyntaxKind.PlusToken || unary.operator === SyntaxKind.MinusToken) &&
-        isZeroElementIndex(unary.operand, ctx);
-    }
-    default:
-      return false;
-  }
-}
-
-function isMinusOneElementIndex(expression: ts.Expression, ctx: CompilerContext): boolean {
-  switch (expression.kind) {
-    case SyntaxKind.NumericLiteral:
-      return Number((expression as ts.NumericLiteral).text) === -1;
-    case SyntaxKind.Identifier: {
-      const value = readNumericConstant(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
-      return value !== undefined && value === -1;
-    }
-    case SyntaxKind.ParenthesizedExpression:
-      return isMinusOneElementIndex((expression as ts.ParenthesizedExpression).expression, ctx);
-    case SyntaxKind.PrefixUnaryExpression: {
-      const unary = expression as ts.PrefixUnaryExpression;
-      if (unary.operator === SyntaxKind.MinusToken) {
-        const operand = unary.operand;
-        if (operand.kind === SyntaxKind.NumericLiteral) return Number((operand as ts.NumericLiteral).text) === 1;
-        if (operand.kind === SyntaxKind.Identifier) {
-          const value = readNumericConstant(readIntern(identifierText(operand as ts.Identifier), ctx), ctx);
-          return value !== undefined && value === 1;
-        }
-      }
-      return unary.operator === SyntaxKind.PlusToken && isMinusOneElementIndex(unary.operand, ctx);
-    }
-    default:
-      return false;
-  }
-}
-
-export function canLowerElementIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
+function canLowerElementIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
   if (!expression) return false;
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
