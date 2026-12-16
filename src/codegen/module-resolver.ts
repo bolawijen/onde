@@ -1,4 +1,4 @@
-import path from "path";
+import { resolve as pathResolve, dirname as pathDirname, extname as pathExtname, join as pathJoin } from "path";
 
 /**
  * Resolve a relative TypeScript module specifier against its importer.
@@ -13,9 +13,9 @@ export function resolveModulePath(
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) return undefined;
 
   const directoryOnly = specifier.endsWith("/");
-  const base = path.resolve(path.dirname(importerPath), specifier);
-  const extension = path.extname(base);
-  const importerExtension = path.extname(importerPath);
+  const base = pathResolve(pathDirname(importerPath), specifier);
+  const extension = pathExtname(base);
+  const importerExtension = pathExtname(importerPath);
   const preferredNodeExtension = importerExtension === ".mts" || importerExtension === ".mjs"
     ? ".mts"
     : importerExtension === ".cts" || importerExtension === ".cjs"
@@ -29,7 +29,7 @@ export function resolveModulePath(
   const sourceExtension = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]
     .includes(extension);
   const candidates = directoryOnly
-    ? sourceExtensions.map((item) => path.join(base, "index" + item))
+    ? sourceExtensions.map((item) => pathJoin(base, "index" + item))
     : extension === ".js"
       ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
     : extension === ".jsx"
@@ -44,16 +44,16 @@ export function resolveModulePath(
               ? [
                   base,
                   ...sourceExtensions.map((item) => base + item),
-                  ...sourceExtensions.map((item) => path.join(base, "index" + item)),
+                  ...sourceExtensions.map((item) => pathJoin(base, "index" + item)),
                 ]
               : [
                   ...sourceExtensions.map((item) => base + item),
-                  ...sourceExtensions.map((item) => path.join(base, "index" + item)),
+                  ...sourceExtensions.map((item) => pathJoin(base, "index" + item)),
                   base,
                 ];
 
   for (const candidate of candidates) {
-    const canonical = path.resolve(candidate);
+    const canonical = pathResolve(candidate);
     if (exists(canonical)) return canonical;
   }
   return undefined;
