@@ -1,4 +1,4 @@
-import path from "path";
+import { resolve as pathResolve, basename as pathBasename } from "path";
 import { parseCompilerSource, parseTypeScriptSource, typeScriptAstTable } from "./parser/typescript";
 import { isSelfhostBuildInvocation, usesNativeParser } from "./parser/selfhost-mode";
 import { Bytes } from "./bytes";
@@ -71,7 +71,7 @@ if (selfhost) context.deferPluginErrors = true;
 const useNative = usesNativeParser(Bun.argv);
 selfhostUseNative = useNative;
 if (selfhost) {
-  const entryId = path.resolve(sourcePath);
+  const entryId = pathResolve(sourcePath);
   const parsed = parseSelfhostText(sourceText, useNative);
   const graph = codegen.loadModuleGraph({
     entryId,
@@ -87,7 +87,7 @@ if (selfhost) {
   codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
 }
 if (!selfhost) {
-  const parsed = parseCompilerSource(path.basename(sourcePath), sourceText, useNative);
+  const parsed = parseCompilerSource(pathBasename(sourcePath), sourceText, useNative);
   codegen.generate(parsed, context);
 }
 if (selfhost) assertNoUnsupported(context);
