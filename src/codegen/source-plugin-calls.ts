@@ -110,8 +110,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   if (operand !== -1 && (table.kinds[operand] === SyntaxKind.TypeOfKeyword ||
       astText(table, operand) === "typeof"))
     operand = table.nextSiblings[operand];
-  if (operand === -1) return false;
-  const runtimeStringId = table.kinds[operand] === SyntaxKind.Identifier
+  const runtimeStringId = operand !== -1 && table.kinds[operand] === SyntaxKind.Identifier
     ? readIntern(astText(table, operand), ctx) : -1;
   let type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
     ? "string" : tableTypeof(table, operand, ctx);
