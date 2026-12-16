@@ -1,4 +1,4 @@
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, CMP_LT, CMP_NE } from "./ops";
 import type { BinOp } from "./ops";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
@@ -6,7 +6,7 @@ import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
-  addImm, addReg, bitwiseImm, bitwiseReg, divMod, imulImm, imulReg, movImm, movReg,
+  addImm, addReg, bitwiseImm, bitwiseReg, cmp, divMod, imulImm, imulReg, jccFalse, movImm, movReg, patchJump,
   bitwiseNot, leaScaleAdd, neg, popReg, pushReg, shiftLeftImm, shiftRightArithmeticImm, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
@@ -162,6 +162,22 @@ export function applyBinaryOperation(
     if ((op === BIN_MUL || op === BIN_DIV) && value.imm === 1) return true;
     if (op === BIN_MOD && (value.imm === 1 || value.imm === -1)) {
       movImm(dest, 0, ctx);
+      return true;
+    }
+    if (op === BIN_MOD && value.imm > 1 && value.imm <= 0x40000000 &&
+        Number.isInteger(Math.log2(value.imm))) {
+      const scratch = dest === R10 ? R11 : R10;
+      movReg(scratch, dest, ctx);
+      bitwiseImm("and", scratch, value.imm - 1, ctx);
+      cmp({ reg: dest }, { imm: 0 }, ctx);
+      const nonNegative = jccFalse(CMP_LT, ctx);
+      cmp({ reg: scratch }, { imm: 0 }, ctx);
+      const zeroRemainder = jccFalse(CMP_NE, ctx);
+      subImm(scratch, value.imm, ctx);
+      const end = ctx.instructs.length;
+      patchJump(nonNegative, end, ctx);
+      patchJump(zeroRemainder, end, ctx);
+      movReg(dest, scratch, ctx);
       return true;
     }
   }
