@@ -112,8 +112,24 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   if (operand === -1) return false;
   const runtimeStringId = table.kinds[operand] === SyntaxKind.Identifier
     ? readIntern(astText(table, operand), ctx) : -1;
-  const type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
+  let type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
     ? "string" : tableTypeof(table, operand, ctx);
+  // Some source-table TypeOfExpression nodes include the keyword in their
+  // child span. Resolve the exact operand span as a fallback before giving up.
+  if (type === undefined) {
+    const source = astText(table, index);
+    const operandText = source.replace(/^typeof\\s+/, "").trim();
+    for (let candidate = 0; candidate < table.kinds.length; candidate++) {
+      if (candidate === index || astText(table, candidate).trim() !== operandText) continue;
+      const candidateKind = table.kinds[candidate];
+      if (candidateKind === SyntaxKind.Identifier) {
+        const id = readIntern(astText(table, candidate), ctx);
+        if (id !== -1 && ctx.runtimeStringVars[id] === 1) type = "string";
+      }
+      if (type === undefined) type = tableTypeof(table, candidate, ctx);
+      if (type !== undefined) break;
+    }
+  }
   if (type === undefined) return false;
   writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
   return true;
