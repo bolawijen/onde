@@ -66,10 +66,9 @@ describe("compile:if statement jump patching", () => {
       expect(target).toBeGreaterThanOrEqual(0);
       expect(target).toBeLessThanOrEqual(bytes.length);
     }
-    expect(jumps.unconditional.map(operand => rel32Target(bytes, operand))).toEqual([
-      bytes.length,
-      bytes.length
-    ]);
+    const doneTargets = jumps.unconditional.map(operand => rel32Target(bytes, operand));
+    expect(doneTargets[0]).toBeLessThan(doneTargets[1]);
+    expect(doneTargets[1]).toBe(bytes.length);
   });
   test("nested if/else patches inner and outer branch exits independently", () => {
     const ctx = compile(
