@@ -5,7 +5,6 @@ import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { validateLinkedDependencies } from "./module-validation";
-import { exportedLocalName } from "./module-symbols";
 import { checkImports, exportsFor, importInfo, linkedDependency, resolveExportBinding, sourceIdFor } from "./module-linking";
 import { moduleImports } from "./module-resolution";
 import type { LinkedImport, LinkedSource } from "./module-resolution";
@@ -316,8 +315,9 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       }
       for (const binding of info.bindings) {
         const localId = writeIntern(binding.local, ctx);
-        const exportedName = exportedLocalName(dependency.ast, binding.imported);
-        if (exportedName === undefined) continue;
+        const resolved = resolveExportBinding(dependency.ast, binding.imported, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+        if (resolved === undefined) continue;
+        const exportedName = resolved.localName;
         const importedId = readIntern(exportedName, ctx);
         const constant = readNumericConstant(importedId, ctx);
         if (constant !== undefined) {
