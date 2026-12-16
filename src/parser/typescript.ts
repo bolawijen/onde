@@ -126,7 +126,7 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const clause = declaration.importClause;
     if (clause && !clause.isTypeOnly) {
       if (clause.name)
-        result.push(synthetic(SyntaxKind.ImportSpecifier, clause.name, text, [clause.name]));
+        result.push(synthetic(SyntaxKind.DefaultClause, clause.name, text, [clause.name]));
       if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
         result.push(synthetic(SyntaxKind.NamespaceImport, clause.namedBindings, text, [clause.namedBindings.name]));
       } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
