@@ -1027,3 +1027,15 @@ test("source-table array assignment: rejects unsafe unary-positive numeric value
   expect(ctx.instructs.length).toBe(before);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("source-table ElementAccessExpression: rejects a missing index before loading the buffer", () => {
+  const ctx = compile(`let values = [1, 2, 3];`);
+  const table = parse(`values[];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+});
