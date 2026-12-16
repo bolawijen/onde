@@ -41,12 +41,17 @@ export function createFunctionFrameLayout(
   // therefore be 8 mod 16 so rsp is aligned before every call.
   const unalignedFrameSize = (FUNCTION_SAVED_REGISTER_SLOTS + slotCount) * 8;
   const frameSize = unalignedFrameSize + (16 - unalignedFrameSize % 16) % 16;
+  const stackAllocationSize = frameSize - FUNCTION_SAVED_REGISTER_SLOTS * 8;
+  // sub rsp, imm32 sign-extends its immediate. Reject frames that cannot be
+  // represented instead of silently emitting a negative/wrapped allocation.
+  if (stackAllocationSize > 0x7fffffff)
+    throw new RangeError("function frame stack allocation exceeds signed 32-bit immediate");
   return {
     localSlots,
     spillSlots,
     slotCount,
     frameSize,
-    stackAllocationSize: frameSize - FUNCTION_SAVED_REGISTER_SLOTS * 8,
+    stackAllocationSize,
   };
 }
 
