@@ -30,7 +30,6 @@ type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, inde
 type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
 
 function allocateMap(dest: number, ctx: CompilerContext): boolean {
-  // Anonymous mmap storage is zero-filled: used=0, size=0, all slots empty.
   mmap(MAP_BYTES, dest, ctx);
   return true;
 }
@@ -65,10 +64,7 @@ export function mapConstruction(
   return allocateMap(dest, ctx);
 }
 
-type SearchResult = { foundJump: number };
-
-function emitSearch(ctx: CompilerContext): SearchResult {
-  // r8=map, r9=key, r11=index. Compare stored key words by identity/value.
+function emitSearch(ctx: CompilerContext): number {
   loadElem(RDX, R8, 0, 8, false, ctx);
   movImm(R11, 0, ctx);
   const loop = ctx.instructs.length;
@@ -86,7 +82,7 @@ function emitSearch(ctx: CompilerContext): SearchResult {
   loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
   cmp({ reg: RAX }, { reg: R9 }, ctx);
   const skipDifferentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
-  const foundJump = jmp(ctx);
+  const found = jmp(ctx);
 
   const next = ctx.instructs.length;
   patchJump(skipInactive, next, ctx);
@@ -94,9 +90,8 @@ function emitSearch(ctx: CompilerContext): SearchResult {
   addImm(R11, 1, ctx);
   patchJump(jmp(ctx), loop, ctx);
 
-  const miss = ctx.instructs.length;
-  patchJump(exhausted, miss, ctx);
-  return { foundJump };
+  patchJump(exhausted, ctx.instructs.length, ctx);
+  return found;
 }
 
 function storeAt(baseOffset: number, valueReg: number, ctx: CompilerContext): void {
@@ -112,10 +107,8 @@ function loadAt(dest: number, baseOffset: number, ctx: CompilerContext): void {
 }
 
 function emitAppend(dest: number, ctx: CompilerContext): void {
-  // At the miss label r11 equals the current used-slot count.
   cmp({ reg: R11 }, { imm: MAP_CAPACITY }, ctx);
   const overflow = jccFalse(cmpJccFalse(CMP_LT), ctx);
-
   storeAt(MAP_KEYS_OFFSET, R9, ctx);
   storeAt(MAP_VALUES_OFFSET, R10, ctx);
   movImm(RAX, 1, ctx);
@@ -130,9 +123,7 @@ function emitAppend(dest: number, ctx: CompilerContext): void {
   movReg(dest, R8, ctx);
   const appended = jmp(ctx);
 
-  const fail = ctx.instructs.length;
-  patchJump(overflow, fail, ctx);
-  // Fail closed rather than writing past the mmap allocation.
+  patchJump(overflow, ctx.instructs.length, ctx);
   exitProcess(ctx, 1);
   patchJump(appended, ctx.instructs.length, ctx);
 }
@@ -146,27 +137,21 @@ function emitMapOperation(dest: number, method: string, ctx: CompilerContext): v
     return;
   }
 
-  const search = emitSearch(ctx);
+  const found = emitSearch(ctx);
   if (method === "set" || method === "add") {
     emitAppend(dest, ctx);
-    const found = ctx.instructs.length;
-    patchJump(search.foundJump, found, ctx);
+    patchJump(found, ctx.instructs.length, ctx);
     storeAt(MAP_VALUES_OFFSET, R10, ctx);
     movReg(dest, R8, ctx);
     return;
   }
 
-  // Missing keys produce undefined/false; the value representation for
-  // undefined is zero in this compiler's native ABI.
   movImm(dest, 0, ctx);
   const missed = jmp(ctx);
-  const found = ctx.instructs.length;
-  patchJump(search.foundJump, found, ctx);
-  if (method === "get") {
-    loadAt(dest, MAP_VALUES_OFFSET, ctx);
-  } else if (method === "has") {
-    movImm(dest, 1, ctx);
-  } else if (method === "delete") {
+  patchJump(found, ctx.instructs.length, ctx);
+  if (method === "get") loadAt(dest, MAP_VALUES_OFFSET, ctx);
+  else if (method === "has") movImm(dest, 1, ctx);
+  else if (method === "delete") {
     movImm(RAX, 2, ctx);
     storeAt(MAP_STATES_OFFSET, RAX, ctx);
     loadElem(RAX, R8, 8, 8, false, ctx);
@@ -177,38 +162,11 @@ function emitMapOperation(dest: number, method: string, ctx: CompilerContext): v
   patchJump(missed, ctx.instructs.length, ctx);
 }
 
-function mapMethod(method: string): boolean {
-  return method === "get" || method === "set" || method === "has" ||
-    method === "delete" || method === "clear" || method === "add";
-}
-
-function emitEvaluatedCall(
-  dest: number, method: string, receiver: (reg: number) => boolean,
-  args: readonly ((reg: number) => boolean)[], ctx: CompilerContext,
-): boolean {
-  if (!mapMethod(method)) return false;
-  const expected = method === "clear" ? 0 : method === "set" ? 2 : 1;
-  if (args.length !== expected) return false;
-
-  if (!receiver(R8)) return false;
-  pushReg(R8, ctx);
-  if (expected > 0) {
-    if (!args[0](R9)) { popReg(R8, ctx); return false; }
-    pushReg(R9, ctx);
-  }
-  if (method === "set") {
-    if (!args[1](R10)) { popReg(R9, ctx); popReg(R8, ctx); return false; }
-    pushReg(R10, ctx);
-  } else if (method === "add") {
-    movReg(R10, R9, ctx);
-    pushReg(R10, ctx);
-  }
-
-  if (method === "add" || method === "set") popReg(R10, ctx);
-  if (expected > 0) popReg(R9, ctx);
-  popReg(R8, ctx);
-  emitMapOperation(dest, method, ctx);
-  return true;
+function expectedArguments(method: string): number {
+  if (method === "clear") return 0;
+  if (method === "set") return 2;
+  if (method === "get" || method === "has" || method === "delete" || method === "add") return 1;
+  return -1;
 }
 
 export function mapTableCall(
@@ -220,16 +178,34 @@ export function mapTableCall(
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (receiver === -1 || property === -1) return undefined;
   const method = astText(table, property);
-  if (!mapMethod(method)) return undefined;
+  const expected = expectedArguments(method);
+  if (expected === -1) return undefined;
 
-  const args: number[] = [];
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) args.push(arg);
-  return emitEvaluatedCall(
-    dest, method,
-    (reg) => evaluate(reg, table, ctx, receiver),
-    args.map((arg) => (reg: number) => evaluate(reg, table, ctx, arg)),
-    ctx,
-  );
+  const firstArg = table.nextSiblings[callee];
+  const secondArg = firstArg === -1 ? -1 : table.nextSiblings[firstArg];
+  if (expected === 0 ? firstArg !== -1 :
+      expected === 1 ? firstArg === -1 || secondArg !== -1 :
+      firstArg === -1 || secondArg === -1 || table.nextSiblings[secondArg] !== -1) return false;
+
+  if (!evaluate(R8, table, ctx, receiver)) return false;
+  pushReg(R8, ctx);
+  if (firstArg !== -1) {
+    if (!evaluate(R9, table, ctx, firstArg)) { popReg(R8, ctx); return false; }
+    pushReg(R9, ctx);
+  }
+  if (method === "set") {
+    if (!evaluate(R10, table, ctx, secondArg)) { popReg(R9, ctx); popReg(R8, ctx); return false; }
+    pushReg(R10, ctx);
+  } else if (method === "add") {
+    movReg(R10, R9, ctx);
+    pushReg(R10, ctx);
+  }
+
+  if (method === "set" || method === "add") popReg(R10, ctx);
+  if (firstArg !== -1) popReg(R9, ctx);
+  popReg(R8, ctx);
+  emitMapOperation(dest, method, ctx);
+  return true;
 }
 
 export function mapExpressionCall(
@@ -237,15 +213,30 @@ export function mapExpressionCall(
 ): boolean | undefined {
   if (call.expression.kind !== SyntaxKind.PropertyAccessExpression) return undefined;
   const callee = call.expression as ts.PropertyAccessExpression;
-  if (callee.expression.kind === SyntaxKind.SuperKeyword) return undefined;
   const method = (callee.name as ts.Identifier).text;
-  if (!mapMethod(method)) return undefined;
-  return emitEvaluatedCall(
-    dest, method,
-    (reg) => evaluate(reg, callee.expression, ctx),
-    call.arguments.map((arg) => (reg: number) => evaluate(reg, arg, ctx)),
-    ctx,
-  );
+  const expected = expectedArguments(method);
+  if (expected === -1) return undefined;
+  if ((call.arguments?.length ?? 0) !== expected) return false;
+
+  if (!evaluate(R8, callee.expression, ctx)) return false;
+  pushReg(R8, ctx);
+  if (expected > 0) {
+    if (!evaluate(R9, call.arguments[0], ctx)) { popReg(R8, ctx); return false; }
+    pushReg(R9, ctx);
+  }
+  if (method === "set") {
+    if (!evaluate(R10, call.arguments[1], ctx)) { popReg(R9, ctx); popReg(R8, ctx); return false; }
+    pushReg(R10, ctx);
+  } else if (method === "add") {
+    movReg(R10, R9, ctx);
+    pushReg(R10, ctx);
+  }
+
+  if (method === "set" || method === "add") popReg(R10, ctx);
+  if (expected > 0) popReg(R9, ctx);
+  popReg(R8, ctx);
+  emitMapOperation(dest, method, ctx);
+  return true;
 }
 
 export function mapTableSize(
