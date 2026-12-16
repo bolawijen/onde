@@ -299,6 +299,30 @@ test("function calls balance saved ABI registers for failures at every later arg
 });
 
 
+test("function calls place six integer arguments in their corresponding ABI registers", () => {
+  const values = [11, 22, 33, 44, 55, 66];
+  const file = createSourceFile(
+    "six-function-arguments.ts",
+    `target(${values.join(", ")});`,
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(values.length);
+
+  expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+
+  const expected = createContext();
+  values.forEach((value, index) => movImm(argRegister(index), value, expected));
+  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
+  expect(actualBytes.slice(0, expectedBytes.length)).toEqual(expectedBytes);
+});
+
 test("zero-argument function calls record the call without touching ABI argument registers", () => {
   const file = createSourceFile(
     "zero-argument-function-call.ts",
