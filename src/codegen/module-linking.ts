@@ -41,12 +41,16 @@ function importBinding(source: AstTable, child: number): { imported: string; loc
   };
 }
 
-export function importInfo(source: AstTable, node: number): { spec: string; namespace: string | undefined; bindings: { imported: string; local: string }[] } {
+export function importInfo(source: AstTable, node: number): { spec: string; namespace: string | undefined; defaultLocal: string | undefined; bindings: { imported: string; local: string }[] } {
   let spec = "";
   let namespace: string | undefined;
+  let defaultLocal: string | undefined;
   const bindings: { imported: string; local: string }[] = [];
   for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-    if (source.kinds[child] === SyntaxKind.StringLiteral) {
+    if (source.kinds[child] === SyntaxKind.DefaultClause) {
+      const local = source.firstChildren[child];
+      if (local !== -1) defaultLocal = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+    } else if (source.kinds[child] === SyntaxKind.StringLiteral) {
       spec = decodeStringLiteral(readUtf8(source.source, source.starts[child], nodeLength(source, child)));
     } else if (source.kinds[child] === SyntaxKind.NamespaceImport) {
       const local = source.firstChildren[child];
@@ -55,7 +59,7 @@ export function importInfo(source: AstTable, node: number): { spec: string; name
       bindings.push(importBinding(source, child));
     }
   }
-  return { spec, namespace, bindings };
+  return { spec, namespace, defaultLocal, bindings };
 }
 
 // Link named imports between source source tables when every dependency has
@@ -64,6 +68,7 @@ export function importInfo(source: AstTable, node: number): { spec: string; name
 type ImportInfo = {
   spec: string;
   namespace: string | undefined;
+  defaultLocal: string | undefined;
   bindings: { imported: string; local: string }[];
 };
 
@@ -166,6 +171,10 @@ function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: s
 function checkImportAtNode(source: AstTable, node: number, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   const info = importInfo(source, node);
   if (ctx.ignoredImports.includes(info.spec)) return true;
+  if (info.defaultLocal !== undefined) {
+    ctx.warnings.push(`linked module \"${info.spec}\" imported by \"${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}\" uses unsupported default import \"${info.defaultLocal}\"`);
+    return false;
+  }
   const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
   if (info.namespace) {
     if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
