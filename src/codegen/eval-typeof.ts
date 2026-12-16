@@ -1,4 +1,4 @@
-import type * as ts from "typescript";
+import * as ts from "../../lib/typescript.js";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
@@ -12,7 +12,7 @@ export function typeofValue(
   const table = index >= 0 ? expression as AstTable : undefined;
   const type = table
     ? tableTypeof(table, table.firstChildren[index], ctx)
-    : (expression as ts.TypeOfExpression).kind === SyntaxKind.TypeOfExpression
+    : (expression as ts.TypeOfExpression).kind === ts.SyntaxKind.TypeOfExpression
       ? typeofExpression((expression as ts.TypeOfExpression).expression, ctx)
       : undefined;
   if (type === undefined) return false;
