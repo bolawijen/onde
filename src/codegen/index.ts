@@ -25,7 +25,7 @@ function registerPluginFunctions(ctx: CompilerContext): void {
 
 export * from "./string";
 export * from "./type";
-export { createContext } from "./context";
+export { createContext, configureSelfhostContext } from "./context";
 export { loadModuleGraph } from "./module-graph";
 export { resolveModulePath } from "./module-resolver";
 
