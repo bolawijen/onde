@@ -1037,3 +1037,38 @@ test("namespace function calls lower nested call arguments exactly once", () => 
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.warnings).toEqual([]);
 });
+
+
+test("namespace CallExpr preserves earlier arguments across nested calls", () => {
+  const file = createSourceFile(
+    "namespace-nested-call-registers.ts",
+    "ns.run(7, inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(2);
+
+  const result = callExpression(call, ctx, (dest, expression, context) => {
+    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
+    movImm(argRegister(0), 99, context);
+    movImm(dest, 42, context);
+    return true;
+  });
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+
+  expect(result).toBe(0);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+  expect(bytes).toContain(0x57); // preserve rdi while lowering the second argument
+  expect(bytes).toContain(0x5f); // restore rdi before the outer call
+});
