@@ -84,7 +84,8 @@ test("source typeof of a function call infers a string return", () => {
     let kind = typeof label();
   `);
   expect(ctx.warnings).toEqual([]);
-  expect(ctx.stringVals.length).toBeGreaterThan(0);
+  const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
+  expect(data).toContain("string");
 });
 
 test("source typeof of a function call infers a boolean return", () => {
@@ -93,5 +94,6 @@ test("source typeof of a function call infers a boolean return", () => {
     let kind = typeof enabled();
   `);
   expect(ctx.warnings).toEqual([]);
-  expect(ctx.stringVals.length).toBeGreaterThan(0);
+  const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
+  expect(data).toContain("boolean");
 });
