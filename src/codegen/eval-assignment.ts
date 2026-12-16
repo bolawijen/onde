@@ -76,7 +76,7 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
     const operator = operatorText(table, index);
     if (operator !== "+" && operator !== "-" && operator !== "*" &&
         operator !== "/" && operator !== "%" && operator !== "&" &&
-        operator !== "|" && operator !== "^" && operator !== "<<" &&
+        operator !== "|" && operator !== "^" && operator !== "**" && operator !== "<<" &&
         operator !== ">>" && operator !== ">>>") return false;
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
