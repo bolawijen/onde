@@ -153,3 +153,22 @@ test("optional property chains are not lowered as unconditional object loads", a
     accesses.map(() => undefined),
   );
 });
+
+
+test("optional property access bypasses neither Bytes nor legacy fast paths", async () => {
+  const { parse } = await import("../harness");
+  const { tablePropertyAccess, expressionPropertyAccess } = await import("../../src/codegen/eval-property-access");
+  const { operatorText } = await import("../../src/parser/ast");
+  const source = "const data = new Bytes(4); data?.length;";
+  const ctx = compile(source);
+  const ast = parse(source);
+  const tableAccess = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression &&
+      operatorText(ast, index) === "?.");
+  const tsSource = ts.createSourceFile("optional-property.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const expression = (tsSource.statements[1] as ts.ExpressionStatement).expression as ts.PropertyAccessExpression;
+
+  expect(tableAccess).toBeDefined();
+  expect(tablePropertyAccess(0, ast, tableAccess!, ctx, () => false)).toBe(false);
+  expect(expressionPropertyAccess(0, expression, ctx)).toBe(false);
+});
