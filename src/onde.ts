@@ -116,12 +116,12 @@ function writeOndeElfImage(context, out): void {
   writeHeader(fd, codeSize, dataOffset, context.internPool.length);
   const codeBuffer = context.instructs.buffer;
   const codeLength = context.instructs.length;
-  writeSync(fd, codeBuffer, codeLength);
+  writeSync(fd, codeBuffer, 0, codeLength);
   if (dataOffset > codeSize)
-    writeSync(fd, ELF_PADDING, dataOffset - codeSize);
+    writeSync(fd, ELF_PADDING, 0, dataOffset - codeSize);
   const dataBuffer = context.internPool.buffer;
   const dataLength = context.internPool.length;
-  writeSync(fd, dataBuffer, dataLength);
+  writeSync(fd, dataBuffer, 0, dataLength);
   closeSync(fd);
   chmodSync(out, 0o755);
 }
