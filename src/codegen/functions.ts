@@ -4,10 +4,10 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { NAME_VAR_COUNT, nameVarRegister, readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
+import { readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
-import { jmp, ret, patchJump } from "./control-flow";
+import { jmp, ret, patchJump, load } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 
@@ -21,6 +21,12 @@ import { registerObjectLiteral } from "./object-literal";
 // indexed by function id, so there is one home for the record and no module
 // level mutable globals.
 export const ARG_REG_COUNT = 6;
+export const MAX_FUNCTION_PARAM_COUNT = 64;
+
+export function stackArgumentAreaSize(argumentCount: number): number {
+  const stackArgumentCount = Math.max(0, argumentCount - ARG_REG_COUNT);
+  return Math.ceil(stackArgumentCount / 2) * 16;
+}
 
 function appendUnknownParameterLayouts(ctx: CompilerContext, count: number): void {
   const previous = ctx.funcParamLayoutStates;
@@ -150,9 +156,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         params.push(writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx));
         child = table.nextSiblings[child];
       }
-      if (params.length > NAME_VAR_COUNT) {
+      if (params.length > MAX_FUNCTION_PARAM_COUNT) {
         const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
-        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${NAME_VAR_COUNT}`);
+        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
@@ -263,9 +269,9 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     }
 
     const params: number[] = [];
-    let supported = fn.parameters.length <= NAME_VAR_COUNT;
+    let supported = fn.parameters.length <= MAX_FUNCTION_PARAM_COUNT;
     if (!supported)
-      warnUnsupported(fn, `functions support at most ${NAME_VAR_COUNT} parameters`, ctx);
+      warnUnsupported(fn, `functions support at most ${MAX_FUNCTION_PARAM_COUNT} parameters`, ctx);
     for (const param of fn.parameters) {
       if (param.name.kind !== SyntaxKind.Identifier || param.initializer || param.dotDotDotToken) {
         supported = false;
@@ -329,7 +335,15 @@ export function functionBlobs(
 function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
   for (let i = 0; i < ctx.funcParamCounts[fi]; i++) {
     const location = writeNameLocation(ctx.funcParamNames[ctx.funcParamStarts[fi] + i], ctx);
-    if (location !== undefined) storeNameLocation(location, argRegister(i), ctx.functionFrame ?? undefined, ctx);
+    if (location === undefined) continue;
+    let source: number;
+    if (i < ARG_REG_COUNT) {
+      source = argRegister(i);
+    } else {
+      source = 0;
+      load(source, 5, 16 + (i - ARG_REG_COUNT) * 8, ctx);
+    }
+    storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
   }
 }
 
