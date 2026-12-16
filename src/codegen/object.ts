@@ -87,12 +87,42 @@ export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.Property
   return expr.properties as unknown as ts.PropertyAssignment[];
 }
 
+function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
+  if (expr.kind === ts.SyntaxKind.ParenthesizedExpression)
+    return staticExpressionTruthiness((expr as ts.ParenthesizedExpression).expression, ctx);
+  if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (expr.kind === ts.SyntaxKind.FalseKeyword || expr.kind === ts.SyntaxKind.NullKeyword) return false;
+  if (expr.kind === ts.SyntaxKind.NumericLiteral) {
+    const value = numericLiteral(expr);
+    return value === undefined ? undefined : value !== 0;
+  }
+  if (expr.kind === ts.SyntaxKind.StringLiteral || expr.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const value = evalString(expr, ctx);
+    return value === null ? undefined : value.length !== 0;
+  }
+  return undefined;
+}
+
 function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpression: ValueType): number {
   // Exponentiation is a numeric operation even when its operands are
   // identifiers whose value types are not statically tracked.
-  if (expr.kind === ts.SyntaxKind.BinaryExpression &&
-      (expr as ts.BinaryExpression).operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskToken)
-    return PROP_NUMBER;
+  if (expr.kind === ts.SyntaxKind.BinaryExpression) {
+    const binary = expr as ts.BinaryExpression;
+    if (binary.operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskToken)
+      return PROP_NUMBER;
+    if (binary.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+        binary.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      const known = staticExpressionTruthiness(binary.left, ctx);
+      const isAnd = binary.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken;
+      if (known !== undefined) {
+        const selected = isAnd ? (known ? binary.right : binary.left) : (known ? binary.left : binary.right);
+        return objectPropType(selected, ctx, typeofExpression);
+      }
+      const leftType = typeofExpression(binary.left, ctx);
+      const rightType = typeofExpression(binary.right, ctx);
+      if (leftType === "string" && rightType === "string") return PROP_STRING;
+    }
+  }
   switch (typeofExpression(expr, ctx)) {
     case "number": return PROP_NUMBER;
     case "string": return PROP_STRING;
