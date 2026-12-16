@@ -11,14 +11,15 @@ const R_RAX = 0;
 const R_R10 = 10;
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
-type BufferTarget = { register: number; size: number };
+type BufferTarget = { register: number; size: number; displacement?: number };
 
 function assignBufferValue(
   table: AstTable, arg: number, right: number, target: BufferTarget,
   ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
   if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-    const offset = Number(astText(table, arg)) * target.size;
+    const offset = target.displacement;
+    if (offset === undefined) return false;
     if (table.kinds[right] === SyntaxKind.NumericLiteral) {
       storeElemImm(target.register, offset, Number(astText(table, right)), target.size, ctx);
       return true;
@@ -64,9 +65,10 @@ export function assignTableElement(
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;
   const size = bufferSize(buf, ctx);
-  if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-    if (elementDisplacement(Number(astText(table, arg)), size) === undefined) return false;
-  }
+  const displacement = table.kinds[arg] === SyntaxKind.NumericLiteral
+    ? elementDisplacement(Number(astText(table, arg)), size)
+    : undefined;
+  if (table.kinds[arg] === SyntaxKind.NumericLiteral && displacement === undefined) return false;
   const reg = nameValueRegister(buf, 8, ctx);
-  return reg !== undefined && assignBufferValue(table, arg, right, { register: reg, size }, ctx, evaluate);
+  return reg !== undefined && assignBufferValue(table, arg, right, { register: reg, size, displacement }, ctx, evaluate);
 }

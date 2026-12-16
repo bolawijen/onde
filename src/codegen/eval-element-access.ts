@@ -67,15 +67,15 @@ export function tableElementAccess(
 
   const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);
-  if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-    if (elementDisplacement(Number(astText(table, arg)), size) === undefined) return false;
-  }
+  const displacement = table.kinds[arg] === SyntaxKind.NumericLiteral
+    ? elementDisplacement(Number(astText(table, arg)), size)
+    : undefined;
+  if (table.kinds[arg] === SyntaxKind.NumericLiteral && displacement === undefined) return false;
   const reg = nameValueRegister(buf, 8, ctx);
   if (reg === undefined) return false;
 
-  if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
-    const slot = Number(astText(table, arg));
-    loadElem(dest, reg, slot * size, size, signed, ctx);
+  if (displacement !== undefined) {
+    loadElem(dest, reg, displacement, size, signed, ctx);
     return true;
   }
 
