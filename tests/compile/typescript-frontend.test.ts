@@ -166,3 +166,23 @@ test("TypeScript frontend inlines linked numeric constants without consuming var
   expect(ctx.constantIds.length).toBe(8);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("TypeScript frontend omits nested type nodes from runtime AST tables", () => {
+  const source = typeScriptAstTable(parseTypeScriptSource(
+    "typed-callback.ts",
+    "type Callback = (value: string | undefined) => string;\\n" +
+      "function identity(value: string | undefined) { return value; }\\n" +
+      "const wrap = (value: string | undefined) => value;",
+  ) as import("typescript").SourceFile);
+  const identifiers: string[] = [];
+  for (let node = 0; node < source.nodeCount; node++) {
+    if (source.kinds[node] !== SyntaxKind.Identifier) continue;
+    identifiers.push(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
+  }
+
+  expect(identifiers).toContain("Callback");
+  expect(identifiers).toContain("identity");
+  expect(identifiers).toContain("wrap");
+  expect(identifiers).toContain("value");
+  expect(identifiers).not.toContain("undefined");
+});

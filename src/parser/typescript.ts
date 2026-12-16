@@ -188,6 +188,7 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   const children: ts.Node[] = [];
   ts.forEachChild(node, (child) => { children.push(child); });
   return children.filter((child) =>
+    !ts.isTypeNode(child) &&
     child.kind !== ts.SyntaxKind.TypeReference &&
     child.kind !== ts.SyntaxKind.TypeLiteral &&
     child.kind !== ts.SyntaxKind.TypeParameter &&
