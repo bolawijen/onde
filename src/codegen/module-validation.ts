@@ -71,9 +71,15 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           if (previousState !== undefined) {
             if (!(exported && previousState.exported) &&
                 numericValue !== undefined && previousState.numericValue === numericValue) continue;
-            ctx.warnings.push(
-              `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
-            );
+            if (numericValue !== undefined && previousState.numericValue !== undefined) {
+              ctx.warnings.push(
+                `linked modules "${previousState.specifier}" and "${dependency.specifier}" declare duplicate constant "${stateName}"; module-scoped constant storage is required`,
+              );
+            } else {
+              ctx.warnings.push(
+                `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
+              );
+            }
             return false;
           }
           stateNames.set(stateName, { specifier: dependency.specifier, numericValue, exported });
