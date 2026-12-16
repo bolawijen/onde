@@ -556,6 +556,18 @@ test("source-table ElementAccessExpression: rejects out-of-range literal displac
   expect(ctx.instructs.length).toBe(before);
 });
 
+test("source-table ElementAccessExpression: accepts numeric separators in literal indexes", () => {
+  const ctx = compile(`function read() { let values = [3, 4]; }`);
+  const table = parse(`values[1_000];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table parser preserves optional ElementAccess metadata", () => {
   const table = parse(`values?.[index];`);
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
