@@ -68,7 +68,7 @@ let sourceText: string;
 if (isInlineInvocation()) sourceText = Bun.argv[3];
 else sourceText = readFileSync(sourcePath, "utf8");
 const selfhost = isSelfhostBuildInvocation();
-if (selfhost) context.deferPluginErrors = true;
+if (selfhost) codegen.configureSelfhostContext(context);
 const useNative = usesNativeParser(Bun.argv);
 selfhostUseNative = useNative;
 if (selfhost) {
@@ -82,9 +82,7 @@ if (selfhost) {
     readSource: readSelfhostModule,
     parseSource: parseSelfhostModule,
   });
-  // The bootstrap parser is provided by Bun/TypeScript, not linked into the
-  // generated compiler. Keep this intentional external import out of linker validation.
-  context.ignoredImports = ["./parser/typescript", "typescript"];
+
   codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
 }
 if (!selfhost) {
