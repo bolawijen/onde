@@ -37,7 +37,22 @@ function unwrapExpression(table: AstTable, node: number): number {
 function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
   const callee = unwrapExpression(table, table.firstChildren[index]);
   if (callee === -1) return -1;
-  if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndexInSource(astText(table, callee), table, ctx);
+  if (table.kinds[callee] === SyntaxKind.Identifier) {
+    const name = astText(table, callee);
+    const resolved = funcIndexInSource(name, table, ctx);
+    if (resolved !== -1) return resolved;
+
+    // Imported aliases can own a call site while sharing the original body.
+    // Resolve recursive/sibling calls against that body source as a fallback;
+    // owner-source lookup remains preferred to avoid cross-module name leaks.
+    const id = readIntern(name, ctx);
+    if (id !== -1) {
+      for (let i = 0; i < ctx.funcNames.length; i++) {
+        if (ctx.funcNames[i] === id && ctx.funcSources[i] === table) return i;
+      }
+    }
+    return -1;
+  }
   if (table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return -1;
   const receiverNode = table.firstChildren[callee];
   const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];
