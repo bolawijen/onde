@@ -55,16 +55,38 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
     node = table.firstChildren[node];
   if (table.kinds[node] === SyntaxKind.NullKeyword ||
       table.kinds[node] === SyntaxKind.VoidExpression) return true;
-  if (table.kinds[node] === SyntaxKind.StringLiteral ||
-      table.kinds[node] === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      table.kinds[node] === SyntaxKind.NumericLiteral ||
-      table.kinds[node] === SyntaxKind.BigIntLiteral ||
-      table.kinds[node] === SyntaxKind.TrueKeyword ||
-      table.kinds[node] === SyntaxKind.FalseKeyword ||
-      table.kinds[node] === SyntaxKind.ArrayLiteralExpression ||
-      table.kinds[node] === SyntaxKind.ObjectLiteralExpression ||
-      table.kinds[node] === SyntaxKind.FunctionExpression ||
-      table.kinds[node] === SyntaxKind.ArrowFunction) return false;
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.StringLiteral ||
+      kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.NumericLiteral ||
+      kind === SyntaxKind.BigIntLiteral ||
+      kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword ||
+      kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression ||
+      kind === SyntaxKind.FunctionExpression ||
+      kind === SyntaxKind.ArrowFunction) return false;
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const condition = table.firstChildren[node];
+    const whenTrue = table.nextSiblings[condition];
+    const whenFalse = table.nextSiblings[whenTrue];
+    const conditionTruthiness = literalTruthiness(table, condition);
+    if (conditionTruthiness === true) return literalNullish(table, whenTrue);
+    if (conditionTruthiness === false) return literalNullish(table, whenFalse);
+    const trueNullish = literalNullish(table, whenTrue);
+    const falseNullish = literalNullish(table, whenFalse);
+    return trueNullish !== undefined && trueNullish === falseNullish
+      ? trueNullish : undefined;
+  }
+  if (kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "??") {
+    const left = table.firstChildren[node];
+    const right = table.nextSiblings[left];
+    const leftNullish = literalNullish(table, left);
+    if (leftNullish === true) return literalNullish(table, right);
+    if (leftNullish === false) return false;
+    // If the fallback is always non-nullish, either branch is non-nullish.
+    if (literalNullish(table, right) === false) return false;
+  }
   return undefined;
 }
 
