@@ -92,6 +92,24 @@ test("object-returning parameter calls preserve nested argument layouts", async 
   expect(ctx.warnings).toEqual([]);
 });
 
+test("object return layouts propagate through a returned object's nested member", async () => {
+  const { parse } = await import("../harness");
+  const { objectValueLayout } = await import("../../src/codegen/eval-object-layout");
+  const { astText } = await import("../../src/codegen/ast-text");
+  const source = `
+    function identity(value) { return value; }
+    const holder = { child: { value: 30 } };
+    identity(holder).child.value;
+  `;
+  const ctx = compile(source.split("identity(holder).child.value;")[0]);
+  const ast = parse(source);
+  const childAccess = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression &&
+      astText(ast, ast.nextSiblings[ast.firstChildren[index]]) === "child");
+  expect(childAccess).toBeDefined();
+  expect(objectValueLayout(ast, childAccess!, ctx)).toBeGreaterThanOrEqual(0);
+});
+
 
 test("table property assignments reuse nested object layout offsets", async () => {
   const ctx = compile(`
