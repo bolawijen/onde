@@ -62,7 +62,7 @@ async function profileRun(cmd: string[], wantInstructions: boolean): Promise<Res
   try {
     proc = Bun.spawn(["/usr/bin/time", "-v", ...cmd], { stdout: "pipe", stderr: "pipe" });
   } catch (error) {
-    throw new Error(`could not start cold-run target (${cmd.join(" ")}): ${String(error)}`);
+    throw new Error(\`could not start cold-run target (\${cmd.join(" ")}): \${String(error)}\`);
   }
 
   const [out, err, exitCode] = await Promise.all([
@@ -71,12 +71,12 @@ async function profileRun(cmd: string[], wantInstructions: boolean): Promise<Res
     proc.exited,
   ]);
 
-  const rss = err.match(/Maximum resident set size \\(kbytes\\):\\s*(\\d+)/);
-  const el = err.match(/Elapsed \\(wall clock\\) time \\(h:mm:ss or m:ss\\):\\s*([\\d:.]+)/);
-  const user = err.match(/User time \\(seconds\\):\\s*([\\d.]+)/);
-  const sys = err.match(/System time \\(seconds\\):\\s*([\\d.]+)/);
-  const minor = err.match(/Minor \\([^)]*\\) page faults:\\s*(\\d+)/);
-  const major = err.match(/Major \\([^)]*\\) page faults:\\s*(\\d+)/);
+  const rss = err.match(/Maximum resident set size \(kbytes\):\s*(\d+)/);
+  const el = err.match(/Elapsed \(wall clock\) time \(h:mm:ss or m:ss\):\s*([\d:.]+)/);
+  const user = err.match(/User time \(seconds\):\s*([\d.]+)/);
+  const sys = err.match(/System time \(seconds\):\s*([\d.]+)/);
+  const minor = err.match(/Minor \([^)]*\) page faults:\s*(\d+)/);
+  const major = err.match(/Major \([^)]*\) page faults:\s*(\d+)/);
 
   if (rss) res.rssKb = parseInt(rss[1], 10);
   if (el) res.coldMs = parseElapsed(el[1]);
@@ -87,10 +87,10 @@ async function profileRun(cmd: string[], wantInstructions: boolean): Promise<Res
   if (exitCode !== 0) {
     const signalCode = (proc as unknown as { signalCode?: number | null }).signalCode;
     const details = [
-      `target exited during cold-run profiling (exit code ${exitCode}${signalCode ? `, signal ${signalCode}` : ""})`,
-      `command: ${cmd.join(" ")}`,
-      out.trim() ? `stdout:\n${out.trim()}` : "",
-      err.trim() ? `stderr:\n${err.trim()}` : "",
+      \`target exited during cold-run profiling (exit code \${exitCode}\${signalCode ? \`, signal \${signalCode}\` : ""})\`,
+      \`command: \${cmd.join(" ")}\`,
+      out.trim() ? \`stdout:\n\${out.trim()}\` : "",
+      err.trim() ? \`stderr:\n\${err.trim()}\` : "",
     ].filter(Boolean).join("\n\n");
     throw new Error(details.slice(-12000));
   }
