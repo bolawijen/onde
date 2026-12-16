@@ -43,7 +43,11 @@ function literalNumberValue(table: AstTable, index: number): number | bigint | u
   const kind = table.kinds[node];
   const source = astText(table, node).replaceAll("_", "");
   if (kind === SyntaxKind.NumericLiteral) return sign * Number(source);
-  if (kind === SyntaxKind.BigIntLiteral) return BigInt(source.slice(0, -1)) * BigInt(sign);
+  if (kind === SyntaxKind.BigIntLiteral && sign === -1)
+    return -BigInt(source.slice(0, -1));
+  if (kind === SyntaxKind.BigIntLiteral && sign === 1 &&
+      table.kinds[index] !== SyntaxKind.PrefixUnaryExpression)
+    return BigInt(source.slice(0, -1));
   return undefined;
 }
 
