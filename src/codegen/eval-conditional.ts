@@ -114,6 +114,7 @@ export function conditionalExpression(
   index: number,
   callbacks: ConditionalExpressionCallbacks,
 ): boolean {
+  validateDestinationRegister(dest);
   if (index >= 0) {
     const table = expression as AstTable;
     if (index >= table.nodeCount || table.kinds[index] !== SyntaxKind.ConditionalExpression) return false;
@@ -126,7 +127,6 @@ export function conditionalExpression(
     if (conditionIndex === whenTrue || conditionIndex === whenFalse || whenTrue === whenFalse) return false;
     if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
         table.owners[whenFalse] !== index) return false;
-    validateDestinationRegister(dest);
     const checkpoint = ctx.instructs.length;
     try {
       const condition = resolveConditionOrEvaluate(
@@ -150,7 +150,6 @@ export function conditionalExpression(
     }
   }
 
-  validateDestinationRegister(dest);
   const conditional = expression as ts.ConditionalExpression;
   const checkpoint = ctx.instructs.length;
   try {
