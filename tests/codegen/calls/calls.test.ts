@@ -40,7 +40,7 @@ test("source user calls forward Bun.argv as an indexed argument vector", () => {
   const accessIndex = accessTable.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
   writeNameLocation(parameterId, ctx);
   expect(tableElementAccess(0, accessTable, accessIndex, ctx, () => false)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source call lowering supports runtime string endsWith arguments", () => {
@@ -57,7 +57,7 @@ test("source call lowering supports runtime string endsWith arguments", () => {
 
   expect(sourceCall(0, table, callIndex, ctx)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("Bun argument access exports and recognizes supported argv indexes", () => {
@@ -139,7 +139,7 @@ test("source plugin calls lower identifier arguments without missing helpers", (
     },
   });
   generateModules(typeScriptAstTable(file), [], ctx);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(argumentKind).toBe(ARG_NUMBER);
   expect(argumentValue).toBe(123);
 });
@@ -163,7 +163,7 @@ test("source plugin calls lower conditional arguments into runtime registers", (
     },
   });
   generateModules(typeScriptAstTable(file), [], ctx);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(argumentKind).toBe(ARG_REGISTER);
 });
 
@@ -185,7 +185,7 @@ test("source call argument counting handles long sibling lists without recursion
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(receivedCount).toBe(count);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -214,7 +214,7 @@ test("TypeScript function calls preserve earlier arguments across nested calls",
   expect(result).toBe(0);
   expect(nestedCalls).toBe(1);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x57); // push rdi
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x5f); // pop rdi
 });
@@ -250,7 +250,7 @@ test("function calls preserve floating-point argument bits across a nested call"
   const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
   expect(actualBytes.slice(0, expectedBytes.length)).toEqual(expectedBytes);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("function calls preserve mixed integer and float arguments across a nested call", () => {
@@ -288,7 +288,7 @@ test("function calls preserve mixed integer and float arguments across a nested 
   const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
   expect(actualBytes).toEqual(expectedBytes);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("TypeScript function calls preserve multiple earlier arguments across nested calls", () => {
@@ -315,7 +315,7 @@ test("TypeScript function calls preserve multiple earlier arguments across neste
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   expect(result).toBe(0);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(bytes).toContain(0x57); // push rdi
   expect(bytes).toContain(0x5f); // pop rdi
   expect(bytes).toContain(0x56); // push rsi
@@ -347,7 +347,7 @@ test("function calls preserve five ABI arguments across a nested sixth argument"
 
   expect(result).toBe(0);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(contains([0x57, 0x56, 0x52, 0x51, 0x41, 0x50])).toBe(true);
   expect(contains([0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f])).toBe(true);
 });
@@ -462,7 +462,7 @@ test("function calls place six integer arguments in their corresponding ABI regi
 
   expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 
   const expected = createContext();
   values.forEach((value, index) => movImm(argRegister(index), value, expected));
@@ -486,7 +486,7 @@ test("function calls place floating-point arguments in every ABI register", () =
 
   expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 
   const expected = createContext();
   values.forEach((value, index) => movFloatImm(argRegister(index), value, expected));
@@ -510,7 +510,7 @@ test("function calls interleave integer and floating-point values across all ABI
 
   expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 
   const expected = createContext();
   values.forEach((value, index) => {
@@ -541,7 +541,7 @@ test("zero-argument function calls record the call without touching ABI argument
 
   expect(result).toBe(0);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -575,7 +575,7 @@ test("function call arguments preserve floating-point literals", () => {
     const ctx = createContext();
     ctx.funcParamCounts.push(1);
     expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     return [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   };
 
@@ -597,7 +597,7 @@ test("function call arguments lower unary plus numeric literals", () => {
   ctx.funcParamCounts.push(1);
 
   expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
     [...(() => {
       const plain = createContext();
@@ -647,7 +647,7 @@ test("source plugin call arguments parse numeric separators", () => {
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     return argumentValue;
   };
 
@@ -675,7 +675,7 @@ test("imported TypeScript call arguments parse numeric separators", () => {
       return undefined;
     };
     expect(callExpression(call, ctx, () => false)).toBeUndefined();
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     return argumentValue;
   };
 
@@ -697,7 +697,7 @@ test("imported TypeScript call arguments parse negative numeric separators", () 
     return undefined;
   };
   callExpression(call, ctx, () => false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(argumentValue).toBe(-1000);
 });
 
@@ -775,7 +775,7 @@ test("imported call typeof arguments classify nested typeof expressions as strin
     return undefined;
   };
   callExpression(call, ctx, () => false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(argumentValue).toBe("string");
 });
 
@@ -792,7 +792,7 @@ test("imported TypeScript call arguments lower unary plus numeric literals", () 
     return undefined;
   };
   callExpression(call, ctx, () => false);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(argumentValue).toBe(1000);
 });
 
@@ -826,7 +826,7 @@ test("source call typeof arguments classify void, function, delete, and nested t
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(argumentValue).toBe(expected);
   }
 });
@@ -862,7 +862,7 @@ test("source call typeof arguments classify binary expression results", () => {
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(argumentValue).toBe(expected);
   }
 });
@@ -895,7 +895,7 @@ test("source call typeof arguments classify bigint and regular expression litera
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(argumentValue).toBe(expected);
   }
 });
@@ -929,7 +929,7 @@ test("source call typeof logical expressions infer the selected operand type", (
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(argumentValue).toBe(expected);
   }
 });
@@ -952,7 +952,7 @@ test("source call typeof arguments classify runtime string variables", () => {
     },
   });
   generateModules(typeScriptAstTable(file), [], ctx);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(argumentValue).toBe("string");
 });
 
@@ -979,7 +979,7 @@ test("source call typeof arguments infer initialized primitive locals", () => {
     },
   });
   generateModules(typeScriptAstTable(file), [], ctx);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(values).toEqual(["number", "boolean"]);
 });
 
@@ -1010,7 +1010,7 @@ test("source call typeof conditional arguments infer matching branch types", () 
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(argumentValue).toBe(expected);
   }
 });
@@ -1064,7 +1064,7 @@ test("source call typeof conditional arguments select statically known branches"
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     if (argumentValue !== expected)
       throw new Error(`${expression}: expected ${expected}, received ${argumentValue}`);
   }
@@ -1116,7 +1116,7 @@ test("namespace function calls lower nested call arguments exactly once", () => 
   expect(result).toBe(0);
   expect(nestedEvaluations).toBe(1);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -1149,7 +1149,7 @@ test("namespace CallExpr preserves earlier arguments across nested calls", () =>
 
   expect(result).toBe(0);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(bytes).toContain(0x57); // preserve rdi while lowering the second argument
   expect(bytes).toContain(0x5f); // restore rdi before the outer call
 });
@@ -1187,7 +1187,7 @@ test("self-hosted namespace CallExpr unwraps parenthesized callees and receivers
   expect(lowered).toBe(true);
   expect(nestedEvaluations).toBe(1);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -1222,7 +1222,7 @@ test("self-hosted namespace CallExpr preserves earlier ABI arguments", () => {
 
   expect(lowered).toBe(true);
   expect(ctx.callFuncs).toEqual([0]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(bytes).toContain(0x57);
   expect(bytes).toContain(0x5f);
 });
@@ -1255,7 +1255,7 @@ test("source calls preserve mixed integer and signed float argument positions", 
   expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
 
   expect(lowered).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
     [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
   );
@@ -1289,7 +1289,7 @@ test("source calls preserve float-first mixed ABI argument positions", () => {
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
     [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
   );
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source calls lower parenthesized signed float arguments in mixed ABI calls", () => {
@@ -1320,7 +1320,7 @@ test("source calls lower parenthesized signed float arguments in mixed ABI calls
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
     [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
   );
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("self-hosted namespace CallExpr rejects mismatched arity before emitting code", () => {
@@ -1347,7 +1347,7 @@ test("self-hosted namespace CallExpr rejects mismatched arity before emitting co
   })).toBe(false);
   expect(ctx.callFuncs).toEqual([]);
   expect(ctx.instructs.length).toBe(0);
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     "source function call at byte 0 expects 2 arguments but got 1",
   ]);
 });
@@ -1377,7 +1377,7 @@ test("self-hosted namespace CallExpr rejects calls above the supported argument 
   })).toBe(false);
   expect(ctx.callFuncs).toEqual([]);
   expect(ctx.instructs.length).toBe(0);
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     "source function call at byte 0 has too many arguments",
   ]);
 });
@@ -1410,7 +1410,7 @@ test("self-hosted namespace CallExpr restores saved ABI arguments when a later a
 
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   expect(ctx.callFuncs).toEqual([]);
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     `source function argument at byte ${table.starts[callIndex]} cannot be lowered`,
   ]);
   expect(bytes).toContain(0x57); // saved before attempting the second argument
@@ -1465,7 +1465,7 @@ test("self-hosted namespace CallExpr balances saved ABI registers for failures a
       bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
 
     expect(ctx.callFuncs).toEqual([]);
-    expect(ctx.warnings).toEqual([
+    expect(Array.from(ctx.warnings)).toEqual([
       `source function argument at byte ${table.starts[callIndex]} cannot be lowered`,
     ]);
     expect(contains(pushSequences[argumentCount - 2])).toBe(true);
