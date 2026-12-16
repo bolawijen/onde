@@ -184,3 +184,19 @@ test("TypeScript frontend omits nested type nodes from runtime AST tables", () =
   expect(identifiers).toContain("value");
   expect(identifiers).not.toContain("undefined");
 });
+ 
+test("TypeScript frontend resolves top-level const aliases to local functions", () => {
+  const entry = typeScriptAstTable(parseTypeScriptSource(
+    "function-alias.ts",
+    `function increment(value: number) { return value + 1; }
+const next = increment;
+let result = next(41);`,
+  ) as import("typescript").SourceFile);
+  const ctx = generateModules(entry, [], createContext());
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcNames).toHaveLength(2);
+  expect(ctx.callFuncs).toEqual([1]);
+  expect(ctx.funcOffsets[1]).toBe(ctx.funcOffsets[0]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
