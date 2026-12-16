@@ -231,6 +231,29 @@ test("ElementAccessExpression: rejects modulo by a constant zero before emitting
   expect(ctx.warnings).toEqual([]);
 });
 
+test("ElementAccessExpression: rejects modulo by a zero numeric constant before emitting instructions", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; const zero = 0;`);
+  const source = ts.createSourceFile("index.ts", "values[index % zero];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source-table ElementAccessExpression: rejects modulo by a zero numeric constant before loading the base", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; const zero = 0; }`);
+  const table = parse(`values[index % zero];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source-table ElementAccessExpression: rejects modulo by a constant zero before loading the base", () => {
   const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
   const table = parse(`values[index % (-0)];`);
