@@ -74,9 +74,13 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, index);
+    // Exponentiation always applies numeric coercion to both operands and
+    // produces a Number (excluding unsupported BigInt lowering). Its result
+    // is therefore numeric even when operand metadata is not tracked.
+    if (operator === "**") return true;
     if (operator !== "+" && operator !== "-" && operator !== "*" &&
         operator !== "/" && operator !== "%" && operator !== "&" &&
-        operator !== "|" && operator !== "^" && operator !== "**" && operator !== "<<" &&
+        operator !== "|" && operator !== "^" && operator !== "<<" &&
         operator !== ">>" && operator !== ">>>") return false;
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
