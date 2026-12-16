@@ -68,7 +68,7 @@ if (isInlineInvocation()) sourcePath = "inline.ts";
 let sourceText: string;
 if (isInlineInvocation()) sourceText = Bun.argv[3];
 else sourceText = readFileSync(sourcePath, "utf8");
-const selfhost = isSelfhostBuildInvocation(Bun.argv);
+const selfhost = isSelfhostBuildInvocation(Bun.argv[2] ?? "");
 if (selfhost) context.deferPluginErrors = true;
 const useNative = usesNativeParser(Bun.argv);
 selfhostUseNative = useNative;
