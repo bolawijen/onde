@@ -72,6 +72,8 @@ function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | und
 }
 
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
+  // Reject unsupported indexes before resolving a local base, which may emit a load.
+  if (numericLiteral(indexExpr) === undefined && indexExpr?.kind !== SyntaxKind.Identifier) return false;
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
   const size = bufferSize(buf, ctx);
