@@ -107,6 +107,9 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
         if (literalNullish(table, right) === false) return false;
       }
     }
+    // Truthiness is a stronger guarantee than a known non-nullish operand:
+    // every expression that is definitely truthy is necessarily non-nullish.
+    if (literalTruthiness(table, node) === true) return false;
   }
   return undefined;
 }
