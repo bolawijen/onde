@@ -3,6 +3,7 @@ import "../../src/plugins/index";
 import { generate } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
+import { dirname as pathPluginDirname } from "../../src/plugins/path";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 
@@ -47,6 +48,11 @@ test("source path.resolve accepts multiple path arguments", () => {
   expect(ctx.warnings).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("module resolver uses dirname from the registered path plugin", () => {
+  const pathModule = loadModules().find((module) => module.specifier === "path");
+  expect(pathModule?.members.dirname).toBe(pathPluginDirname);
 });
 
 test("source path.dirname lowers runtime importer paths", () => {
