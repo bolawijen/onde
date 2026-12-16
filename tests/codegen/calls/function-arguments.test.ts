@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind } from "typescript";
 import { evalUserCall } from "../../../src/codegen/calls";
+import { generateModules } from "../../../src/codegen";
+import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { createContext } from "../../../src/codegen/context";
 import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
 import { argRegister } from "../../../src/codegen/functions";
@@ -39,4 +41,26 @@ test("failed nested argument restores mixed integer and float ABI registers", ()
   expect(actualBytes).toEqual(expectedBytes);
   expect(ctx.callFuncs).toEqual([]);
   expect(ctx.warnings).toHaveLength(1);
+});
+
+
+test("source AST calls preserve mixed earlier arguments across a nested function call", () => {
+  const file = createSourceFile(
+    "source-nested-mixed-function-arguments.ts",
+    "function target(a, b, c) {} function inner() { return 3; } target(11, 1.25, inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const ctx = createContext();
+
+  generateModules(typeScriptAstTable(file), [], ctx);
+
+  expect(ctx.warnings).toEqual([]);
+  // The nested call is emitted while evaluating target's third argument.
+  expect(ctx.callFuncs).toEqual([1, 0]);
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  expect(bytes).toContain(0x57); // save rdi before the nested call
+  expect(bytes).toContain(0x56); // save rsi before the nested call
+  expect(bytes).toContain(0x5e); // restore rsi after the nested call
+  expect(bytes).toContain(0x5f); // restore rdi after the nested call
 });
