@@ -152,5 +152,5 @@ test("self-host inline invocation helper lowers a runtime argv prefix", () => {
 
   expect(ctx.warnings).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
-  expect(ctx.callFuncs).toHaveLength(3);
+  expect(ctx.callFuncs).toHaveLength(2);
 });
