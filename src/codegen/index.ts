@@ -323,7 +323,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         const initializer = name === -1 ? -1 : source.nextSiblings[name];
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
         const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
-        const numericValue = initializer === -1 ? undefined : numericConstant(source, initializer);
+        const numericValue = initializer === -1 ? undefined : numericConstant(source, initializer, ctx);
         const owner = constantOwners.get(id);
         if (owner && owner.source !== source) {
           // Identical private numeric constants are value-equivalent and are
