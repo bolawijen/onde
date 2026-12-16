@@ -300,6 +300,17 @@ test("bufferLoad: preserves signedness metadata when resolving element width", (
   expect(findBytes(emitted, [0x48, 0x0f, 0xbe])).toBeGreaterThanOrEqual(0);
 });
 
+test("bufferLoad: rejects a destination that aliases a local array base before emitting instructions", () => {
+  const ctx = compile(`function read() { let values = [1]; let index = 0; }`);
+  const id = getBuffer("values", ctx);
+  expect(id).toBeGreaterThanOrEqual(0);
+  const index = ts.factory.createIdentifier("index");
+  const before = ctx.instructs.length;
+
+  expect(bufferLoad(8, "values", index, id, ctx)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+});
+
 test("bufferLoad: rejects unsupported indexes before loading a local base", () => {
   const ctx = compile(`function read() { let values = [1]; }`);
   const id = getBuffer("values", ctx);

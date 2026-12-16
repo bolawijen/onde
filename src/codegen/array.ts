@@ -72,8 +72,18 @@ function bufferIndexRegister(indexExpr: any, ctx: CompilerContext): number | und
 }
 
 export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number, ctx: CompilerContext): boolean {
-  // Reject unsupported indexes before resolving a local base, which may emit a load.
-  if (numericLiteral(indexExpr) === undefined && indexExpr?.kind !== SyntaxKind.Identifier) return false;
+  // Preflight every register/symbol failure before resolving a local base, which emits code.
+  if (numericLiteral(indexExpr) === undefined) {
+    if (indexExpr?.kind !== SyntaxKind.Identifier) return false;
+    const indexId = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
+    if (indexId < 0 || (readNameLocation(indexId, ctx) === undefined && readNameId(indexId, ctx) === undefined)) return false;
+  }
+  const baseId = readIntern(name, ctx);
+  const baseLocation = readNameLocation(baseId, ctx);
+  const baseRegister = baseLocation?.kind === "global" && baseLocation.register !== undefined
+    ? baseLocation.register
+    : baseLocation ? 8 : readNameId(baseId, ctx);
+  if (baseRegister === undefined || dest === baseRegister) return false;
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
   const size = bufferSize(buf, ctx);
