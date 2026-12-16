@@ -1,5 +1,5 @@
 import type * as ts from "typescript";
-import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { evalString } from "./tables";
 import { warnUnsupported } from "../diagnostic";
@@ -15,7 +15,7 @@ export function stringMethodCall(
   property: ts.PropertyAccessExpression,
   ctx: CompilerContext,
 ): number | undefined {
-  const method = (property.name as ts.Identifier).text;
+  const method = identifierText(property.name);
   if (callExpr.arguments.length !== 1) {
     warnUnsupported(property, `String.${method}() currently requires exactly one argument`, ctx);
     return undefined;
