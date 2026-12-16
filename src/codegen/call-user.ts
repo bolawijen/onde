@@ -7,6 +7,8 @@ import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT } from "./functions";
 import { argRegister, funcIndexInSource, recordCall } from "./functions";
 import { call, movFloatImm, movImm, movReg, popReg, pushReg } from "./control-flow";
+import { tableTypeof } from "./call-types";
+import { stringAddr } from "./tables";
 
 const CALL_CALL_R_RAX = 0;
 
@@ -68,6 +70,13 @@ function lowerSourceCallArgument(
     if (Number.isNaN(value)) return false;
     if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
     else movFloatImm(dest, value, ctx);
+    return true;
+  }
+  if (table.kinds[index] === SyntaxKind.TypeOfExpression) {
+    const operand = table.firstChildren[index];
+    const type = operand === -1 ? undefined : tableTypeof(table, operand, ctx);
+    if (type === undefined) return false;
+    stringAddr(dest, type, ctx);
     return true;
   }
   return expr(dest, table, index);
