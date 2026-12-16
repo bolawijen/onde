@@ -24,7 +24,7 @@ function selfhostModuleImports(source) {
   return result;
 }
 
-function loadSelfhostModuleGraph(entryId, entry, useNative) {
+function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   if (entryId.length === 0) throw new Error("module graph entry identity must not be empty");
 
   const modules = [];
@@ -78,7 +78,7 @@ function loadSelfhostModuleGraph(entryId, entry, useNative) {
     });
   }
 
-  return { modules, imports };
+  codegen.generateModules(entry, modules, context, entryId, imports);
 }
 
 function parseSelfhostText(fileName, source, useNative) {
@@ -113,12 +113,11 @@ const useNative = usesNativeParser(Bun.argv);
 if (selfhost) {
   const entryId = pathResolve(sourcePath);
   const parsed = parseSelfhostText(entryId, sourceText, useNative);
-  const graph = loadSelfhostModuleGraph(entryId, parsed, useNative);
-
-  codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
+  loadSelfhostModuleGraph(entryId, parsed, useNative, context);
 }
 if (!selfhost) {
-  const parsed = parseSelfhostText(pathBasename(sourcePath), sourceText, useNative);
+  const sourceName = isInlineInvocation() ? "inline.ts" : pathBasename(Bun.argv[2]);
+  const parsed = parseSelfhostText(sourceName, sourceText, useNative);
   codegen.generate(parsed, context);
 }
 if (selfhost) assertNoUnsupported(context);
