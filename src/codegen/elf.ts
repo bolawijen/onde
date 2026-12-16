@@ -12,16 +12,16 @@ export function alignElfDataOffset(codeFileSize: number): number {
 
 function writeElfU16(bytes: Uint8Array, offset: number, value: number): void {
   bytes[offset] = value & 0xff;
-  bytes[offset + 1] = (value >>> 8) & 0xff;
+  bytes[offset + 1] = (value / 256) & 0xff;
 }
 function writeElfU32(bytes: Uint8Array, offset: number, value: number): void {
   bytes[offset] = value & 0xff;
-  bytes[offset + 1] = (value >>> 8) & 0xff;
-  bytes[offset + 2] = (value >>> 16) & 0xff;
-  bytes[offset + 3] = (value >>> 24) & 0xff;
+  bytes[offset + 1] = (value / 256) & 0xff;
+  bytes[offset + 2] = (value / 65536) & 0xff;
+  bytes[offset + 3] = (value / 16777216) & 0xff;
 }
 function writeElfU64(bytes: Uint8Array, offset: number, value: number): void {
-  writeElfU32(bytes, offset, value >>> 0);
+  writeElfU32(bytes, offset, value % 0x1_0000_0000);
   writeElfU32(bytes, offset + 4, value / 0x1_0000_0000);
 }
 function writeProgramHeader(bytes: Uint8Array, offset: number, type: number, flags: number,
