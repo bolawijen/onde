@@ -52,6 +52,7 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case "+": return safeIndexArithmetic(leftValue, rightValue, "+");
       case "-": return safeIndexArithmetic(leftValue, rightValue, "-");
       case "*": return safeIndexArithmetic(leftValue, rightValue, "*");
+      case "%": return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
       case "&": return leftValue & rightValue;
       case "|": return leftValue | rightValue;
       case "^": return leftValue ^ rightValue;
@@ -179,6 +180,7 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.PlusToken: return safeIndexArithmetic(left, right, "+");
         case SyntaxKind.MinusToken: return safeIndexArithmetic(left, right, "-");
         case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
+        case SyntaxKind.PercentToken: return right !== 0 && right !== -1 ? left % right : undefined;
         case SyntaxKind.AmpersandToken: return left & right;
         case SyntaxKind.BarToken: return left | right;
         case SyntaxKind.CaretToken: return left ^ right;
