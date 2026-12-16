@@ -140,7 +140,7 @@ export function resolveLinkedSource(
   return fallback;
 }
 
-export function moduleImports(source: AstTable): string[] {
+export function moduleImports(source: AstTable, selfhost = false): string[] {
   const specifiers: string[] = [];
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     if (source.kinds[node] !== SyntaxKind.ImportDeclaration &&
@@ -148,7 +148,10 @@ export function moduleImports(source: AstTable): string[] {
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
       const literal = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-      specifiers.push(decodeStringLiteral(literal));
+      const specifier = decodeStringLiteral(literal);
+      if (selfhost && (specifier === "./parser/typescript" ||
+          specifier === "./plugins/index" || specifier === "typescript")) break;
+      specifiers.push(specifier);
       break;
     }
   }
