@@ -113,7 +113,7 @@ test("source typeof call arguments select a known truthy template conditional br
   const ctx = compile(`
     function target() { return "ready"; }
     function consume(value) { return value; }
-    consume(typeof (\`${target()}\` ? "yes" : 1));
+    consume(typeof (\`\${target()}\` ? "yes" : 1));
   `);
   expect(ctx.warnings).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
