@@ -13,17 +13,6 @@ import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
-function selfhostModuleImports(source) {
-  const imports = codegen.moduleImports(source);
-  const result = [];
-  for (let i = 0; i < imports.length; i++) {
-    if (imports[i] !== "./parser/typescript" &&
-        imports[i] !== "./plugins/index" &&
-        imports[i] !== "typescript") result.push(imports[i]);
-  }
-  return result;
-}
-
 function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   if (entryId.length === 0) throw new Error("module graph entry identity must not be empty");
 
@@ -33,7 +22,7 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   const edgeTargets = new Map();
   const stack = [{
     sourceId: entryId,
-    imports: selfhostModuleImports(entry),
+    imports: codegen.moduleImports(entry, true),
     next: 0,
   }];
   loaded.set(entryId, entry);
@@ -73,7 +62,7 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
     modules.push({ specifier, sourceId: targetId, ast });
     stack.push({
       sourceId: targetId,
-      imports: selfhostModuleImports(ast),
+      imports: codegen.moduleImports(ast, true),
       next: 0,
     });
   }
