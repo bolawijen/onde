@@ -114,7 +114,7 @@ export function tableElementAccess(
   const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);
   const displacement = table.kinds[arg] === SyntaxKind.NumericLiteral
-    ? elementDisplacement(Number(astText(table, arg)), size)
+    ? elementDisplacement(numericIndexLiteral(astText(table, arg)) ?? Number.NaN, size)
     : undefined;
   if (table.kinds[arg] === SyntaxKind.NumericLiteral && displacement === undefined) return false;
   const reg = nameValueRegister(buf, 8, ctx);
