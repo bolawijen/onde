@@ -53,8 +53,8 @@ function parseSelfhostModule(sourceId, source) {
 
 const context = codegen.createContext();
 
-const invocationArg = Bun.argv[2];
-function isInlineInvocation(): boolean { return invocationArg.startsWith("-e"); }
+const invocationArg = Bun.argv[2] ?? "";
+function isInlineInvocation(): boolean { return invocationArg === "-e" || invocationArg === "--eval"; }
 const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
 if (!out) exitProcess(context, 1);
 
