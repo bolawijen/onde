@@ -1,4 +1,4 @@
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, CMP_LT, CMP_NE } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_POW, CMP_LT, CMP_NE } from "./ops";
 import type { BinOp } from "./ops";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
@@ -104,6 +104,34 @@ export function applyBinaryOperation(
   evaluate: ExpressionEvaluator,
 ): boolean {
   const value = resolveArithmeticOperand(table, right, dest, ctx);
+  if (op === BIN_POW) {
+    // Integer exponentiation by repeated multiplication. Keep the exponent in
+    // the non-aliasing scratch register and preserve RAX, which is the
+    // accumulator; this is the integer fast path until floating pow lowering
+    // is available.
+    if (dest === RAX) return false;
+    const exponent = dest === R10 ? R11 : R10;
+    if (value && "imm" in value) {
+      if (!Number.isSafeInteger(value.imm) || value.imm < 0) return false;
+      movImm(exponent, value.imm, ctx);
+    } else if (value && "reg" in value) {
+      if (value.reg === exponent) { /* already in scratch */ }
+      else movReg(exponent, value.reg, ctx);
+    } else if (!evaluate(exponent, table, ctx, right)) return false;
+    pushReg(RAX, ctx);
+    movImm(RAX, 1, ctx);
+    const loop = ctx.instructs.length;
+    cmp({ reg: exponent }, { imm: 0 }, ctx);
+    const done = jccFalse(CMP_NE, ctx);
+    imulReg(RAX, dest, ctx);
+    subImm(exponent, 1, ctx);
+    const repeat = jmp(ctx);
+    patchJump(repeat, loop, ctx);
+    patchJump(done, ctx.instructs.length, ctx);
+    movReg(dest, RAX, ctx);
+    popReg(RAX, ctx);
+    return true;
+  }
   if (value && "imm" in value) {
     if ((op === BIN_ADD || op === BIN_SUB || op === BIN_OR || op === BIN_XOR) && value.imm === 0) return true;
     if (op === BIN_AND && (value.imm === 0 || value.imm === -1)) {
