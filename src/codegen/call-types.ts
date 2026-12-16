@@ -118,8 +118,30 @@ function literalNullish(table: AstTable, index: number, ctx: CompilerContext): b
 function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
   const callee = table.firstChildren[callIndex];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
-  const nameId = readIntern(astText(table, callee), ctx);
+  const callName = astText(table, callee);
+  const nameId = readIntern(callName, ctx);
   if (nameId < 0) return false;
+  const functionIndex = funcIndex(callName, ctx);
+  const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex];
+  if (functionSource && ts.isSourceFile(functionSource)) {
+    const statement = functionSource.statements[ctx.funcStmts[functionIndex]];
+    if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
+    let sawReturn = false;
+    let allTruthyStrings = true;
+    const visitSource = (node: ts.Node): void => {
+      if (node !== statement.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
+      if (ts.isReturnStatement(node)) {
+        sawReturn = true;
+        if (!node.expression || typeofExpression(node.expression, ctx) !== "string" ||
+            staticExpressionTruthiness(node.expression, ctx) !== true)
+          allTruthyStrings = false;
+        return;
+      }
+      ts.forEachChild(node, visitSource);
+    };
+    visitSource(statement.body);
+    return sawReturn && allTruthyStrings;
+  }
   for (let declaration = table.firstChildren[0]; declaration !== -1; declaration = table.nextSiblings[declaration]) {
     if (table.kinds[declaration] !== SyntaxKind.FunctionDeclaration) continue;
     const name = table.firstChildren[declaration];
