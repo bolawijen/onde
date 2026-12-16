@@ -5,7 +5,7 @@ import type { CompilerContext } from "./context";
 import {
   cmp, cmpJccFalse, jccFalse, jmp, load, movImm, patchJump,
 } from "./control-flow";
-import { CmpOp } from "./ops";
+import { CMP_GE } from "./ops";
 
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
@@ -31,7 +31,7 @@ export function bunArg(dest: number, index: number, ctx: CompilerContext): void 
   // include both the call return address and the six saved variable registers.
   load(dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11, 4, ctx.localNames ? 56 : 0, ctx);
   cmp({ reg: dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11 }, { imm: index }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  const missing = jccFalse(cmpJccFalse(CMP_GE), ctx);
   load(dest, 4, (ctx.localNames ? 56 : 0) + index * 8, ctx);
   const done = jmp(ctx);
   patchJump(missing, ctx.instructs.length, ctx);
