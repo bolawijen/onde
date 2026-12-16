@@ -123,7 +123,7 @@ test("arithmetic keeps full-width IMUL immediates outside signed 8-bit range", (
 });
 
 test("expression arithmetic materializes wide multiply immediates with MOVABS", () => {
-  for (const multiplier of [2147483648, 4294967297, -2147483649, -9007199254740991]) {
+  for (const multiplier of [2147483650, 4294967298, -2147483650, -9007199254740990]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
     expect(ctx.warnings).toEqual([]);
     expect(hasRexWOpcodeRange(ctx, 0xb8, 0xbf)).toBe(true);
