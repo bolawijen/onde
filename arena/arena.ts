@@ -1,4 +1,4 @@
-import { statSync, existsSync, mkdirSync } from "fs";
+import { statSync, existsSync, mkdirSync, writeFileSync } from "fs";
 import { resolve, join, basename, relative } from "path";
 
 const arenaDir = import.meta.dir;
@@ -53,6 +53,39 @@ function parseElapsed(text: string): number {
   return 0;
 }
 
+async function captureDiagnostic(cmd: string[]): Promise<string> {
+  try {
+    const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return [`$ ${cmd.join(" ")} (exit ${exitCode})`, stdout, stderr].filter(Boolean).join("\\n").slice(-24000);
+  } catch (error) {
+    return `$ ${cmd.join(" ")}\\nnot available: ${String(error)}`;
+  }
+}
+
+async function diagnoseElf(cmd: string[], details: string): Promise<string> {
+  const executable = cmd[0];
+  if (!executable || !executable.endsWith(".elf") || !existsSync(executable)) return details;
+  const sections = await Promise.all([
+    captureDiagnostic(["file", executable]),
+    captureDiagnostic(["readelf", "-h", "-l", "-S", executable]),
+    captureDiagnostic(["objdump", "-d", "-Mintel", executable]),
+    captureDiagnostic(["gdb", "--batch", "-ex", "set pagination off", "-ex", "run", "-ex", "bt full", "--args", executable]),
+  ]);
+  const diagnostic = [
+    "=== ELF CRASH DIAGNOSTICS ===",
+    `executable: ${executable}`,
+    ...sections,
+  ].join("\\n\\n");
+  const diagnosticPath = join(binDir, `${basename(executable)}.diagnostics.txt`);
+  writeFileSync(diagnosticPath, diagnostic);
+  return `${details}\\n\\nDiagnostics saved: ${diagnosticPath}\\n\\n${diagnostic}`;
+}
+
 // Run `cmd` once under /usr/bin/time -v and harvest the resource profile:
 // wall time, peak RSS, page faults and user+system CPU time. This first run
 // doubles as the cold-start measurement (no warmup).
@@ -92,7 +125,7 @@ async function profileRun(cmd: string[], wantInstructions: boolean): Promise<Res
       out.trim() ? `stdout:\n${out.trim()}` : "",
       err.trim() ? `stderr:\n${err.trim()}` : "",
     ].filter(Boolean).join("\n\n");
-    throw new Error(details.slice(-12000));
+    throw new Error((await diagnoseElf(cmd, details)).slice(-40000));
   }
 
   if (wantInstructions) res.instructions = await getInstructions(cmd);
