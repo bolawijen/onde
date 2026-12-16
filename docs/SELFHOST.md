@@ -12,7 +12,7 @@ executable/self-host gates have not run on the current revision. Keep the
 TypeScript/Bun implementation as the bootstrap seed; do not retire its parser.
 
 Current branch head at the latest documentation update:
-`2ebf619927afe9aa5d14cd2921832f5e534ccd17` (2026-12-16).
+`3c8bd81c776565925c32a6a48fe6538cdb358e56` (2026-12-16).
 
 The latest inspected CI run reports **331 passed, 37 failed** (368 tests
 across 57 files; 5,183 `expect()` calls). Thirty-three failures cluster in module
@@ -71,12 +71,12 @@ It does **not** prove that the self-host compiler works.
 
 ### Current branch head: `203d0a731772988b33dcb608907dcfb1f525890a`
 
-GitHub Actions CI run [49745183363](https://github.com/bolawijen/onde/actions/runs/49745183363)
+GitHub Actions CI run [49745395674](https://github.com/bolawijen/onde/actions/runs/49745395674)
 (2026-12-16) is the latest completed diagnostic scan inspected here, for
-commit `203d0a731772988b33dcb608907dcfb1f525890a`. The branch has since
-advanced; CI run [49745395674](https://github.com/bolawijen/onde/actions/runs/49745395674)
-for commit `c2851c9f866b050a2bc33d94c7f55ff351d67516` is in progress and has
-not yet provided a newer blocker inventory.
+commit `c2851c9f866b050a2bc33d94c7f55ff351d67516`. It still reports 331
+passed and 37 failed compile tests; codegen tests and the bootstrap/self-host
+gate were skipped. The branch has since advanced with documentation-only
+updates, so this scan remains the latest compiler-code evidence.
 
 - Workflow conclusion: **failed**.
 - Unit tests: **passed**.
