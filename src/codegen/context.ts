@@ -160,6 +160,11 @@ export function namespaceConstant(namespaceId: number, memberId: number, ctx: Co
   return undefined;
 }
 
+export function configureSelfhostContext(ctx: CompilerContext): void {
+  ctx.deferPluginErrors = true;
+  ctx.ignoredImports.push("./parser/typescript", "typescript");
+}
+
 export function createContext(): CompilerContext {
   return {
     instructLength: 0,
