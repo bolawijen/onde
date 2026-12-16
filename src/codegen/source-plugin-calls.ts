@@ -11,7 +11,7 @@ import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { evalSourceString, getBuffer, bufferSize } from "./tables";
 import { tableTypeof, typeofExpression } from "./call-types";
-import type * as ts from "typescript";
+import * as ts from "typescript";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
