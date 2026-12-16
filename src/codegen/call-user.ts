@@ -6,7 +6,7 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT } from "./functions";
 import { argRegister, funcIndexInSource, recordCall } from "./functions";
-import { call, movReg, popReg, pushReg } from "./control-flow";
+import { call, movFloatImm, movImm, movReg, popReg, pushReg } from "./control-flow";
 
 const CALL_CALL_R_RAX = 0;
 
@@ -56,6 +56,23 @@ function containsSourceCall(table: AstTable, index: number): boolean {
   return false;
 }
 
+function lowerSourceCallArgument(
+  dest: number,
+  table: AstTable,
+  index: number,
+  ctx: CompilerContext,
+  expr: (dest: number, table: AstTable, index: number) => boolean,
+): boolean {
+  if (table.kinds[index] === SyntaxKind.NumericLiteral) {
+    const value = Number(astText(table, index).replaceAll("_", ""));
+    if (Number.isNaN(value)) return false;
+    if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
+    else movFloatImm(dest, value, ctx);
+    return true;
+  }
+  return expr(dest, table, index);
+}
+
 function userCallArguments(
   table: AstTable,
   arg: number,
@@ -72,7 +89,7 @@ function userCallArguments(
   if (preservePrevious) {
     for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
   }
-  const supported = expr(argRegister(argIndex), table, arg);
+  const supported = lowerSourceCallArgument(argRegister(argIndex), table, arg, ctx, expr);
   if (preservePrevious) {
     for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
   }
