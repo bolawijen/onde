@@ -45,18 +45,19 @@ function collectExportedNames(
 
     for (let node = current.ast.firstChildren[0]; node !== -1; node = current.ast.nextSiblings[node]) {
       if (current.ast.kinds[node] !== SyntaxKind.ExportDeclaration) continue;
-      let hasNamedExports = false;
+      let hasExportClause = false;
       let specifier: string | undefined;
       for (let child = current.ast.firstChildren[node]; child !== -1; child = current.ast.nextSiblings[child]) {
-        if (current.ast.kinds[child] === SyntaxKind.NamedExports) hasNamedExports = true;
+        if (current.ast.kinds[child] === SyntaxKind.NamedExports ||
+            current.ast.kinds[child] === SyntaxKind.NamespaceExport) hasExportClause = true;
         else if (current.ast.kinds[child] === SyntaxKind.StringLiteral) {
           specifier = decodeStringLiteral(readUtf8(
             current.ast.source, current.ast.starts[child], nodeLength(current.ast, child),
           ));
         }
       }
-      // A star export has a module specifier but no NamedExports clause.
-      if (hasNamedExports || specifier === undefined) continue;
+      // Only a bare `export *` traverses the dependency; namespace exports are explicit names.
+      if (hasExportClause || specifier === undefined) continue;
       const dependency = resolveLinkedSource(current.sourceId, specifier, dependencies, imports);
       if (dependency !== undefined && !visited.has(dependency.ast)) {
         pending.push({ ast: dependency.ast, sourceId: dependency.sourceId });
