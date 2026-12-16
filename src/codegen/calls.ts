@@ -25,36 +25,16 @@ import {
 import { allocTypedArray } from "./bytes";
 import { funcIndex, funcIndexById, funcIndexInSource, readNameArg } from "./functions";
 import { pluginCall } from "./source-plugin-calls";
-import { sourceCall as lowerSourceCall } from "./source-calls";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions, maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
-import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { tableTypeof, typeofExpression } from "./call-types";
 import { resolveMember } from "../plugin";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
-type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
-
-const CALL_CALL_R_RAX = 0;
-
-function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
-  const namespaceId = readIntern(astText(table, receiver), ctx);
-  const memberId = readIntern(astText(table, property), ctx);
-  return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
-}
-
-
-export function sourceCall(
-  dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
-  evaluate?: TableExpressionEvaluator,
-): boolean {
-  return lowerSourceCall(dest, table, index, ctx, statement, evaluate, resolveNamespaceFunction);
-}
-
+export { sourceCall } from "./call-source-dispatch";
 
 // Bun.argv includes the Bun executable and script path before user arguments.
 // A source onde process has only its own executable at argv[0], so Bun.argv[n]

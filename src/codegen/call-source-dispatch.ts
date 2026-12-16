@@ -1,0 +1,22 @@
+import type { AstTable } from "../parser/ast";
+import { astText } from "./ast-text";
+import type { CompilerContext } from "./context";
+import { namespaceFunction } from "./context";
+import { readIntern } from "../name";
+import { sourceCall as lowerSourceCall } from "./source-calls";
+
+type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+
+function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
+  const namespaceId = readIntern(astText(table, receiver), ctx);
+  const memberId = readIntern(astText(table, property), ctx);
+  return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
+}
+
+
+export function sourceCall(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
+  evaluate?: TableExpressionEvaluator,
+): boolean {
+  return lowerSourceCall(dest, table, index, ctx, statement, evaluate, resolveNamespaceFunction);
+}
