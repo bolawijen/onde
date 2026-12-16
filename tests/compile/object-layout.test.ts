@@ -262,6 +262,23 @@ test("nested parenthesized numeric binary expression widens a boolean property t
   expect(ctx.warnings).toEqual([]);
 });
 
+test("exponentiation operand addition widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    let base = 2;
+    let exponent = 3;
+    state.enabled += base ** exponent;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("conditional numeric addition widens a boolean property to number", () => {
   const ctx = compile(`
     let state = { enabled: true };
