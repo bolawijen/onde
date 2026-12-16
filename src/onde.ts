@@ -51,6 +51,8 @@ function parseSelfhostModule(sourceId, source) {
   }
 }
 
+const context = codegen.createContext();
+
 function isInlineInvocation(): boolean { return Bun.argv[2] === "-e"; }
 const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
 if (!out) exitProcess(context, 1);
@@ -59,7 +61,6 @@ if (process.env.NODE_ENV !== 'test')
   console.log("== ONDE ==\nCompiling source...");
 
 // ─── Parse ───────────────────────────────────────────────────────────────
-const context = codegen.createContext()
 context.modules = loadModules()
 let sourcePath = Bun.argv[2];
 if (isInlineInvocation()) sourcePath = "inline.ts";
