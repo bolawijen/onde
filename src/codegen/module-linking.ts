@@ -478,7 +478,7 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   const elementAccess = source.kinds[node] === SyntaxKind.ElementAccessExpression;
   const memberNode = elementAccess &&
     source.kinds[property] !== SyntaxKind.StringLiteral
-    ? source.firstChildren[property]
+    ? (source.firstChildren[property] === -1 ? property : source.firstChildren[property])
     : property;
   if (memberNode === -1) return true;
   if (elementAccess && source.kinds[memberNode] !== SyntaxKind.StringLiteral) {
