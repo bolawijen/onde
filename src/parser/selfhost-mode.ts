@@ -1,5 +1,5 @@
 export function isCompilerSource(input: string): boolean {
-  if (input.length === 11) return input.endsWith("src/onde.ts");
+  if (input.startsWith("src/onde.ts")) return input.endsWith("src/onde.ts");
   if (input.endsWith("/src/onde.ts")) return true;
   return input.endsWith("\\src\\onde.ts");
 }
