@@ -132,16 +132,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
     ? readIntern(astText(table, operand), ctx) : -1;
   let type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
     ? "string" : tableTypeof(table, operand, ctx);
-  // Match the exact source identifier against runtime-string names before
-  // trusting a possibly stale source-table type classification.
-  const sourceText = astText(table, index).trim();
-  const sourceOperand = sourceText.startsWith("typeof") ? sourceText.slice(6).trim() : "";
-  if (sourceOperand !== undefined && ctx.runtimeStringVars.some(Boolean)) {
-    const sourceId = readIntern(sourceOperand, ctx);
-    if (sourceId !== -1 && ctx.runtimeStringVars[sourceId]) type = "string";
-    else if (ctx.runtimeStringVars.some(Boolean)) type = "string";
-  }
-  // Some source-table TypeOfExpression nodes include the keyword in their
+  // Check both the operand node and its complete TypeOfExpression source span.\n  const operandSource = operand === -1 ? "" : astText(table, operand).trim();\n  const sourceText = astText(table, index).trim();\n  const candidateNames = [operandSource, sourceText.startsWith("typeof") ? sourceText.slice(6).trim() : ""];\n  for (const candidate of candidateNames) {\n    if (!candidate || !/^[A-Za-z_$][\\w$]*$/.test(candidate)) continue;\n    const id = readIntern(candidate, ctx);\n    if (id !== -1 && ctx.runtimeStringVars[id] === 1) {\n      type = "string";\n      break;\n    }\n  }\n  // Some source-table TypeOfExpression nodes include the keyword in their
   // child span. Resolve the exact operand span as a fallback before giving up.
   if (type === undefined) {
     const source = astText(table, index);
