@@ -78,21 +78,19 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
     : undefined;
   const fixedIndex = literalIndex ?? constantIndex;
   if (fixedIndex !== undefined && !Number.isSafeInteger(fixedIndex)) return false;
-  // Preflight every register/symbol failure before resolving a local base, which emits code.
-  if (fixedIndex === undefined) {
-    if (indexExpr?.kind !== SyntaxKind.Identifier) return false;
-    const indexId = readIntern(identifierText(indexExpr as ts.Identifier), ctx);
-    if (indexId < 0 || (readNameLocation(indexId, ctx) === undefined && readNameId(indexId, ctx) === undefined)) return false;
-  }
-  const size = bufferSize(buf, ctx);
-  const byteOffset = fixedIndex === undefined ? undefined : fixedIndex * size;
-  if (byteOffset !== undefined && (!Number.isSafeInteger(byteOffset) || byteOffset < -0x80000000 || byteOffset > 0x7fffffff)) return false;
+
   const baseId = readIntern(name, ctx);
   const baseLocation = readNameLocation(baseId, ctx);
   const baseRegister = baseLocation?.kind === "global" && baseLocation.register !== undefined
     ? baseLocation.register
     : baseLocation ? 8 : readNameId(baseId, ctx);
   if (baseRegister === undefined || dest === baseRegister) return false;
+
+  const size = bufferSize(buf, ctx);
+  const byteOffset = fixedIndex === undefined ? undefined : fixedIndex * size;
+  if (byteOffset !== undefined && (!Number.isSafeInteger(byteOffset) || byteOffset < -0x80000000 || byteOffset > 0x7fffffff)) return false;
+  if (byteOffset === undefined && !canLowerElementIndex(indexExpr, ctx)) return false;
+
   name = bufferBaseRegister(name, ctx);
   if (name === undefined) return false;
   const signed = bufferSigned(buf, ctx);
@@ -100,16 +98,15 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
     loadElem(dest, name, byteOffset, size, signed, ctx);
     return true;
   }
-  if (indexExpr.kind !== SyntaxKind.Identifier) return false;
-  indexExpr = bufferIndexRegister(indexExpr, ctx);
-  if (indexExpr === undefined || dest === name) return false;
-  if (dest === R10) {
-    movReg(R11, indexExpr, ctx);
-    loadElemIndexed(dest, name, R11, size, signed, ctx);
-  } else {
-    movReg(R10, indexExpr, ctx);
-    loadElemIndexed(dest, name, R10, size, signed, ctx);
-  }
+
+  // Keep the base alive while evaluating a compound index. The index
+  // evaluator uses scratch registers, so reserve the base and destination.
+  const indexReg = [R10, R11, 8].find((reg) => reg !== dest && reg !== name);
+  if (indexReg === undefined) return false;
+  pushReg(name, ctx);
+  lowerElementIndex(indexReg, indexExpr, ctx, name);
+  popReg(name, ctx);
+  loadElemIndexed(dest, name, indexReg, size, signed, ctx);
   return true;
 }
 
