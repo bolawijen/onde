@@ -37,6 +37,17 @@ jobs:
           echo "TSN_BIN=$TSN_BIN" >> "$GITHUB_ENV"
           "$TSN_BIN" --version
 
+      - name: Install scriptc v0.6.0
+        run: |
+          curl -fsSL https://github.com/vercel-labs/scriptc/releases/download/v0.6.0/scriptc-0.6.0-linux-x64-gnu.tar.gz -o /tmp/scriptc.tar.gz
+          mkdir -p /tmp/scriptc
+          tar -xzf /tmp/scriptc.tar.gz -C /tmp/scriptc
+          SCRIPTC_BIN="$(find /tmp/scriptc -type f -name scriptc -perm -u+x -print -quit)"
+          test -n "$SCRIPTC_BIN"
+          echo "$(dirname "$SCRIPTC_BIN")" >> "$GITHUB_PATH"
+          echo "SCRIPTC_BIN=$SCRIPTC_BIN" >> "$GITHUB_ENV"
+          "$SCRIPTC_BIN" --version
+
       - name: Install Hyperfine
         run: |
           sudo apt-get update
