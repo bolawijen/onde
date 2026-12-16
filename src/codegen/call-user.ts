@@ -4,9 +4,9 @@ import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
-import { ARG_REG_COUNT } from "./functions";
+import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, stackArgumentAreaSize } from "./functions";
 import { argRegister, funcIndexInSource, recordCall } from "./functions";
-import { call, movFloatImm, movImm, movReg, popReg, pushReg } from "./control-flow";
+import { addImm, call, movFloatImm, movImm, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { tableTypeof } from "./call-types";
 import { stringAddr } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
@@ -115,19 +115,30 @@ function userCallArguments(
   argIndex: number,
 ): boolean {
   if (arg === -1) return true;
-  if (argIndex >= ARG_REG_COUNT) return false;
 
-  // Later arguments may contain calls. Preserve already evaluated ABI values
-  // across those calls, which are free to reuse every argument register.
+  // Keep the stack aligned while preserving earlier register arguments across
+  // a nested call. Stack-passed arguments live above this temporary save area.
   const preservePrevious = containsSourceCall(table, arg);
+  const preserveCount = Math.min(argIndex, ARG_REG_COUNT);
+  const alignmentPad = preservePrevious && (preserveCount & 1) !== 0;
   if (preservePrevious) {
-    for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
+    if (alignmentPad) subImm(4, 8, ctx);
+    for (let previous = 0; previous < preserveCount; previous++)
+      pushReg(argRegister(previous), ctx);
   }
-  const supported = lowerSourceCallArgument(argRegister(argIndex), table, arg, ctx, expr);
+
+  const stackArgument = argIndex >= ARG_REG_COUNT;
+  const destination = stackArgument ? CALL_CALL_R_RAX : argRegister(argIndex);
+  const supported = lowerSourceCallArgument(destination, table, arg, ctx, expr);
+
   if (preservePrevious) {
-    for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
+    for (let previous = preserveCount - 1; previous >= 0; previous--)
+      popReg(argRegister(previous), ctx);
+    if (alignmentPad) addImm(4, 8, ctx);
   }
   if (!supported) return false;
+  if (stackArgument)
+    store(4, (argIndex - ARG_REG_COUNT) * 8, CALL_CALL_R_RAX, ctx);
 
   return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
 }
@@ -142,7 +153,7 @@ export function sourceUserCall(
   const fi = resolveUserFunction(table, index, ctx);
   if (fi === -1) return false;
   const argumentCount = siblingCount(table, table.nextSiblings[table.firstChildren[index]]);
-  if (argumentCount > ARG_REG_COUNT) {
+  if (argumentCount > MAX_FUNCTION_PARAM_COUNT) {
     ctx.warnings.push(`source function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
@@ -173,11 +184,15 @@ export function sourceUserCall(
     argument = table.nextSiblings[argument];
   }
 
+  const stackSize = stackArgumentAreaSize(argumentCount);
+  if (stackSize > 0) subImm(4, stackSize, ctx);
   if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
+    if (stackSize > 0) addImm(4, stackSize, ctx);
     ctx.warnings.push(`source function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
   }
   recordCall(call(ctx), fi, ctx);
+  if (stackSize > 0) addImm(4, stackSize, ctx);
   if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
   return true;
 }
