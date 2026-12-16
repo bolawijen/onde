@@ -160,13 +160,23 @@ function emitBooleanResult(dest: number, state: BooleanLoweringState, ctx: Compi
 }
 
 function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const checkpoint = ctx.instructs.length;
   const left = resolveCondition(table, ctx, table.firstChildren[index]);
-  if (!left) return false;
+  if (!left) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
   cmp(left.left, left.right, ctx);
   const state: BooleanLoweringState = { falseJumps: [], doneJumps: [] };
   if (operatorText(table, index) === "&&") {
-    if (!emitAndBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) return false;
-  } else if (!emitOrBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) return false;
+    if (!emitAndBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) {
+      ctx.instructs.length = checkpoint;
+      return false;
+    }
+  } else if (!emitOrBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
   emitBooleanResult(dest, state, ctx);
   return true;
 }
@@ -348,6 +358,7 @@ function isMissingObjectProperty(expr: ts.Expression, ctx: CompilerContext): boo
 // Materialize a condition as 0 or 1. Logical operators branch around the
 // right operand so calls and other side effects obey JavaScript short-circuiting.
 function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): boolean {
+  const checkpoint = ctx.instructs.length;
   if (expr.kind === SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
     const operator = binary.operatorToken.kind;
@@ -358,7 +369,10 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
       const leftFalse = jccFalse(left.jcc, ctx);
 
       const right = resolveCondition(binary.right, ctx);
-      if (!right) return false;
+      if (!right) {
+        ctx.instructs.length = checkpoint;
+        return false;
+      }
       cmp(right.left, right.right, ctx);
       const rightFalse = jccFalse(right.jcc, ctx);
 
@@ -383,7 +397,10 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
       patchJump(testRight, ctx.instructs.length, ctx);
 
       const right = resolveCondition(binary.right, ctx);
-      if (!right) return false;
+      if (!right) {
+        ctx.instructs.length = checkpoint;
+        return false;
+      }
       cmp(right.left, right.right, ctx);
       const rightFalse = jccFalse(right.jcc, ctx);
       movImm(dest, 1, ctx);
@@ -399,7 +416,10 @@ function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): 
   }
 
   const condition = resolveCondition(expr, ctx);
-  if (!condition) return false;
+  if (!condition) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
   cmp(condition.left, condition.right, ctx);
   const falseJump = jccFalse(condition.jcc, ctx);
   movImm(dest, 1, ctx);
