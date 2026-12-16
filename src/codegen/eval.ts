@@ -300,12 +300,15 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       }
       return;
     }
-    // Static interpolated templates are compile-time string bindings too.
-    // Keep binary '+' in the expression lowerer so numeric and string
-    // arithmetic diagnostics retain their existing behavior.
+    // Fold static string expressions into stringVals before call lowering.
+    // This includes grouped '+' concatenations such as (left + middle) + right;
+    // evalSourceString rejects non-string or runtime operands, so numeric
+    // arithmetic remains on the normal expression-lowering path.
     if (list.kinds[nameNode] === SyntaxKind.StringLiteral ||
         list.kinds[nameNode] === SyntaxKind.NoSubstitutionTemplateLiteral ||
-        list.kinds[nameNode] === SyntaxKind.TemplateExpression) {
+        list.kinds[nameNode] === SyntaxKind.TemplateExpression ||
+        list.kinds[nameNode] === SyntaxKind.BinaryExpression ||
+        list.kinds[nameNode] === SyntaxKind.ParenthesizedExpression) {
       const staticString = evalSourceString(list, nameNode, ctx);
       if (staticString !== undefined) {
         writeU32(ctx.stringVals, nameId, writeIntern(staticString, ctx) + 1);
