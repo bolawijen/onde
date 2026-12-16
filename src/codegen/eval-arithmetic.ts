@@ -6,7 +6,7 @@ import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
-  addImm, addReg, bitwiseImm, bitwiseReg, cmp, divMod, imulImm, imulReg, jccFalse, movImm, movReg, patchJump,
+  addImm, addReg, bitwiseImm, bitwiseReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
   bitwiseNot, leaScaleAdd, neg, popReg, pushReg, shiftLeftImm, shiftRightArithmeticImm, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
