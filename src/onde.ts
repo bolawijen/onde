@@ -121,9 +121,8 @@ if (!selfhost) {
   codegen.generate(parsed, context);
 }
 if (selfhost) assertNoUnsupported(context);
-if (process.env.NODE_ENV !== "test") {
-  for (let warningIndex = 0; warningIndex < context.warnings.length; warningIndex++)
-    console.warn(context.warnings[warningIndex]);
+if (!selfhost && process.env.NODE_ENV !== "test") {
+  for (const warning of context.warnings) console.warn(warning);
 }
 
 
