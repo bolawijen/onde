@@ -745,6 +745,18 @@ test("linker rejects dynamic computed namespace member access", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("linker rejects namespace imports used as runtime values", () => {
+  const ctx = link(
+    'import * as math from "./math"; function consume(value) { return value; } consume(math);',
+    [{ specifier: "./math", source: "export function add() { return 1; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./math" uses namespace import "math" as a value; namespace objects are unsupported',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker rejects a private namespace member through optional property access", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math?.SECRET;',
