@@ -196,6 +196,7 @@ export function assignTableAssignment(
       : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
       : kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ? PROP_STRING
       : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
+    if (astText(table, index).includes("label")) console.log("logical-after-debug", { type: ctx.objectPropValueTypes[access.slot], stringAdditionOperand, previousType });
     return true;
   }
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
