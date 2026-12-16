@@ -41,21 +41,26 @@ function enabledNames(): string[] | undefined {
   return Array.isArray(list) ? list : undefined;
 }
 
+let collectingModules: OndeModule[] | undefined;
+
+function collectModule(specifier: string, loader: string, contents: { [name: string]: OndeFunction }): void {
+  if (collectingModules !== undefined)
+    collectingModules.push({ specifier, loader, members: contents });
+}
+
 // Run the enabled plugins setups and collect the modules they contribute.
 export function loadModules(): OndeModule[] {
   const names = enabledNames();
   const modules: OndeModule[] = [];
-  const build: Build = {
-    module: (specifier, loader, contents) => {
-      modules.push({ specifier, loader, members: contents });
-    },
-  };
+  collectingModules = modules;
+  const build: Build = { module: collectModule };
 
   for (let index = 0; index < registry.length; index++) {
     const p = registry[index];
     if (names && !names.includes(p.name)) continue;
     p.setup(build);
   }
+  collectingModules = undefined;
   return modules;
 }
 
