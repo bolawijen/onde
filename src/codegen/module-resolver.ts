@@ -5,6 +5,14 @@ import { existsSync } from "fs";
 // Resolve from the importer file and step to its parent in the same path call.
 // Avoid a nested dirname plugin call when building the runtime candidate.
 
+function appendExtensionCandidates(candidates: string[], base: string, extensions: string[]): void {
+  for (const extension of extensions) candidates.push(base + extension);
+}
+
+function appendIndexCandidates(candidates: string[], base: string, extensions: string[]): void {
+  for (const extension of extensions) candidates.push(pathJoin(base, "index" + extension));
+}
+
 function moduleCandidates(importerPath: string, specifier: string): string[] | undefined {
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) return undefined;
 
@@ -25,29 +33,28 @@ function moduleCandidates(importerPath: string, specifier: string): string[] | u
   const sourceExtension = extension === ".ts" || extension === ".tsx" || extension === ".mts" ||
     extension === ".cts" || extension === ".js" || extension === ".jsx" ||
     extension === ".mjs" || extension === ".cjs";
-  const candidates = directoryOnly
-    ? sourceExtensions.map((item) => pathJoin(base, "index" + item))
-    : extension === ".js"
-      ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
-    : extension === ".jsx"
-      ? [base.slice(0, -4) + ".tsx", base]
-    : extension === ".mjs"
-      ? [base.slice(0, -4) + ".mts", base]
-    : extension === ".cjs"
-      ? [base.slice(0, -4) + ".cts", base]
-    : sourceExtension
-      ? [base]
-      : extension
-        ? [
-            base,
-            ...sourceExtensions.map((item) => base + item),
-            ...sourceExtensions.map((item) => pathJoin(base, "index" + item)),
-          ]
-        : [
-            ...sourceExtensions.map((item) => base + item),
-            ...sourceExtensions.map((item) => pathJoin(base, "index" + item)),
-            base,
-          ];
+  const candidates: string[] = [];
+  if (directoryOnly) {
+    appendIndexCandidates(candidates, base, sourceExtensions);
+  } else if (extension === ".js") {
+    candidates.push(base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base);
+  } else if (extension === ".jsx") {
+    candidates.push(base.slice(0, -4) + ".tsx", base);
+  } else if (extension === ".mjs") {
+    candidates.push(base.slice(0, -4) + ".mts", base);
+  } else if (extension === ".cjs") {
+    candidates.push(base.slice(0, -4) + ".cts", base);
+  } else if (sourceExtension) {
+    candidates.push(base);
+  } else if (extension) {
+    candidates.push(base);
+    appendExtensionCandidates(candidates, base, sourceExtensions);
+    appendIndexCandidates(candidates, base, sourceExtensions);
+  } else {
+    appendExtensionCandidates(candidates, base, sourceExtensions);
+    appendIndexCandidates(candidates, base, sourceExtensions);
+    candidates.push(base);
+  }
   return candidates;
 }
 
