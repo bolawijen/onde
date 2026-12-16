@@ -301,12 +301,14 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
       if (!info.namespace) continue;
+      const dependency = linkedDependency(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+      if (!dependency) continue;
       const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) ?? new Set<string>();
       ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
       ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
       let count = 0;
       for (const member of exports) {
-        if (funcIndex(member, ctx) !== -1) continue;
+        if (funcIndexInSource(member, dependency.ast, ctx) !== -1) continue;
         const id = readIntern(member, ctx);
         if (id === -1 || (readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined)) continue;
         ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));

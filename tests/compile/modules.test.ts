@@ -573,6 +573,19 @@ test("linker resolves exported constants through a local namespace import", () =
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
+test("namespace constants are not hidden by same-named functions in other modules", () => {
+  const ctx = link(
+    'import * as values from "./values"; import { run } from "./runner"; let result = values.VALUE; run();',
+    [
+      { specifier: "./values", source: "export const VALUE = 42;" },
+      { specifier: "./runner", source: "function VALUE() { return 1; } export function run() { return VALUE(); }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
+});
+
 test("linked dependency reads constants through its namespace import", () => {
   const ctx = link(
     'import { read } from "./reader"; let result = read();',
