@@ -1,7 +1,7 @@
 import { readUtf8 } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
+import { AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
 
 function forEachVariableDeclaration(source: AstTable, statement: number, visit: (declaration: number) => void): void {
@@ -43,6 +43,11 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
       if (!add("default")) return false;
       continue;
     }
+    if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0) {
+      const local = source.firstChildren[node];
+      if (local !== -1 && source.kinds[local] === SyntaxKind.Identifier)
+        return readUtf8(source.source, source.starts[local], nodeLength(source, local));
+    }
     if (kind === SyntaxKind.ExportDeclaration) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] === SyntaxKind.NamespaceExport) {
@@ -63,6 +68,10 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
     }
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement &&
         kind !== SyntaxKind.ClassDeclaration) continue;
+    if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0) {
+      if (!add("default")) return false;
+      continue;
+    }
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
     if (kind === SyntaxKind.VariableStatement) {
       if (!addVariableExportNames(source, node, add)) return false;
@@ -112,6 +121,10 @@ export function exportedNames(source: AstTable): Set<string> {
       continue;
     }
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
+    if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0) {
+      names.add("default");
+      continue;
+    }
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
     if (kind === SyntaxKind.VariableStatement) {
       addVariableExportNames(source, node, (name) => { names.add(name); return true; });
