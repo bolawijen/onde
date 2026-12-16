@@ -1,4 +1,4 @@
-import * as ts from "../../lib/typescript.js";
+import * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
