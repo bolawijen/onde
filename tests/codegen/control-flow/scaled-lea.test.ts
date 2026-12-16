@@ -14,7 +14,7 @@ test("scaled LEA sets REX.X and REX.B for r8-r15 base/index", () => {
 });
 
 test("scaled LEA emits a zero displacement for rbp/r13 SIB bases", () => {
-  expect(encode(5, 8)).toEqual([0x4d, 0x8d, 0x6c, 0xed, 0x00]);
+  expect(encode(5, 8)).toEqual([0x48, 0x8d, 0x6c, 0xed, 0x00]);
   expect(encode(13, 8)).toEqual([0x4f, 0x8d, 0x6c, 0xed, 0x00]);
 });
 
