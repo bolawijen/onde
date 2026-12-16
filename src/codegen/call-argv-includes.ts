@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, writeIntern, readNameArg } from "../name";
 import {
@@ -68,7 +69,7 @@ export function argvStringIncludes(callExpr: ts.CallExpression, ctx: CompilerCon
   return CALL_CALL_R_RAX;
 }
 
-function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): number | undefined {
+export function runtimeStringRegister(expr: ts.Expression, ctx: CompilerContext): number | undefined {
   const argvIndex = bunArgIndex(expr);
   if (argvIndex !== undefined) {
     bunArg(CALL_CALL_R_RAX, argvIndex, ctx);

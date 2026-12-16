@@ -43,7 +43,7 @@ export { sourceCall } from "./call-source-dispatch";
 // for n >= 2 maps to the source process stack's argv[n - 1].
 export { bunArg, bunArgIndex } from "./call-arguments";
 
-import { argvStringIncludes } from "./call-argv-includes";
+import { argvStringIncludes, runtimeStringRegister } from "./call-argv-includes";
 
 import { evalUserCall } from "./call-user-arguments";
 
