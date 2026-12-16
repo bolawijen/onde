@@ -189,7 +189,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
     // produce a non-empty string and its literal spans add no falsy value.
     for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
       if (table.kinds[child] === SyntaxKind.TemplateSpan) {
-        const expression = table.firstChildren[child];
+        const expression = unwrapTableExpression(table, table.firstChildren[child]);
         if (expression === -1 || table.kinds[expression] !== SyntaxKind.CallExpression ||
             !knownCallReturnsTruthyString(table, expression, ctx)) return undefined;
       }
