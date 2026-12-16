@@ -572,6 +572,35 @@ test("linker resolves named imports through transitive star re-exports", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("linker lowers function imports through transitive star re-exports", () => {
+  const ctx = link(
+    'import { answer } from "./barrel"; let result = answer();',
+    [
+      { specifier: "./barrel", source: 'export * from "./middle";' },
+      { specifier: "./middle", source: 'export * from "./values";' },
+      { specifier: "./values", source: "export function answer() { return 42; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("linker lowers explicit re-export aliases to the original function", () => {
+  const ctx = link(
+    'import { publicName } from "./barrel"; let result = publicName();',
+    [
+      { specifier: "./barrel", source: 'export { internal as publicName } from "./impl";' },
+      { specifier: "./impl", source: "export function internal() { return 42; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("star re-exports traverse cyclic module graphs without recursion loops", () => {
   const ctx = link(
     'import { answer } from "./a"; answer();',
