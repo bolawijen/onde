@@ -239,7 +239,7 @@ test("ElementAccessExpression: folds constant modulo indexes into fixed displace
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
   const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
-  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x10])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x18])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(false);
   expect(ctx.warnings).toEqual([]);
 });
