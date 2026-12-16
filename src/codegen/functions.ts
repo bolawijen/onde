@@ -109,6 +109,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.length = 0;
     ctx.funcParamCounts.length = 0;
     ctx.funcParamNames.length = 0;
+    ctx.funcParamLayouts.length = 0;
     ctx.funcLocalCounts.length = 0;
     ctx.funcStmts.length = 0;
     ctx.funcSources.length = 0;
@@ -145,6 +146,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcParamStarts.push(ctx.funcParamNames.length);
       ctx.funcParamCounts.push(params.length);
       ctx.funcParamNames.push(...params);
+      for (let parameter = 0; parameter < params.length; parameter++) ctx.funcParamLayouts.push(-1);
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
       ctx.funcOwnerSources.push(sf);
@@ -265,6 +267,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.push(ctx.funcParamNames.length);
     ctx.funcParamCounts.push(params.length);
     ctx.funcParamNames.push(...params);
+    for (let parameter = 0; parameter < params.length; parameter++) ctx.funcParamLayouts.push(-1);
     ctx.funcLocalCounts.push(fn.body.end - fn.body.pos);
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
