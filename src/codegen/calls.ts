@@ -35,7 +35,7 @@ import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, st
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
-import { tableTypeof } from "./call-types";
+import { tableTypeof, typeofExpression } from "./call-types";
 import { resolveMember } from "../plugin";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
@@ -381,56 +381,6 @@ function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContex
     return;
   }
   warnUnsupported(arg, "call argument form is not supported", ctx);
-}
-
-// This compiler lowers a deliberately small, statically known subset. For
-// `typeof`, classify the expression forms whose runtime category is known at
-// compile time and intern the resulting JS typeof string as ordinary data.
-export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | undefined {
-  const kind = expr.kind;
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return typeofExpression((expr).expression, ctx);
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.TemplateExpression) return "string";
-  if (kind === SyntaxKind.NumericLiteral) return "number";
-  if (kind === SyntaxKind.BigIntLiteral) return "bigint";
-  if (kind === SyntaxKind.RegularExpressionLiteral) return "object";
-  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
-  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
-      kind === SyntaxKind.ObjectLiteralExpression) return "object";
-  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
-  if (kind === SyntaxKind.TypeOfExpression) return "string";
-  if (kind === SyntaxKind.VoidExpression) return "undefined";
-  if (kind === SyntaxKind.DeleteExpression) return "boolean";
-  if (kind === SyntaxKind.BinaryExpression) {
-    const be = expr as ts.BinaryExpression;
-    if (be.operatorToken.kind === SyntaxKind.EqualsEqualsToken || be.operatorToken.kind === SyntaxKind.EqualsEqualsEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.ExclamationEqualsToken || be.operatorToken.kind === SyntaxKind.ExclamationEqualsEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.LessThanToken || be.operatorToken.kind === SyntaxKind.LessThanEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.GreaterThanToken || be.operatorToken.kind === SyntaxKind.GreaterThanEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken || be.operatorToken.kind === SyntaxKind.BarBarToken)
-      return "boolean";
-    return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
-      (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
-      ? "string" : "number";
-  }
-  if (kind === SyntaxKind.PrefixUnaryExpression)
-    return (expr as ts.PrefixUnaryExpression).operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
-  if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(identifierText(expr), ctx);
-    if (identifierText(expr) === "undefined") return "undefined";
-    if (identifierText(expr) === "NaN" || identifierText(expr) === "Infinity") return "number";
-    if (identifierText(expr) === "console" || identifierText(expr) === "process" || identifierText(expr) === "Bun") return "object";
-    if (id !== -1 && readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)
-      return "string";
-    if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
-    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
-      return "object";
-    if (readNameLocation(id, ctx) !== undefined) return "number";
-    return "undefined";
-  }
-  if (kind === SyntaxKind.CallExpression) return "number";
-  return undefined;
 }
 
 // Bun.argv includes the Bun executable and script path before user arguments.
