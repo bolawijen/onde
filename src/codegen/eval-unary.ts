@@ -39,7 +39,7 @@ export function unaryExpression(
       }
       if (operator !== "-") return false;
       if (table.kinds[operand] === SyntaxKind.NumericLiteral) {
-        const value = -Number(astText(table, operand));
+        const value = -Number(astText(table, operand).replace(/_/g, ""));
         if (Number.isSafeInteger(value)) {
           movImm(dest, value, ctx);
           return true;
@@ -62,7 +62,7 @@ export function unaryExpression(
     }
     if (unary.operator === SyntaxKind.MinusToken) {
       const literal = unary.operand.kind === SyntaxKind.NumericLiteral
-        ? Number((unary.operand as ts.NumericLiteral).text) : undefined;
+        ? Number((unary.operand as ts.NumericLiteral).text.replace(/_/g, "")) : undefined;
       if (literal !== undefined && (!Number.isSafeInteger(literal) || Object.is(literal, 0))) {
         movFloatImm(dest, literal, ctx);
         floatNeg(dest, ctx);
