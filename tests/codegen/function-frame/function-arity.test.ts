@@ -21,15 +21,14 @@ test("function parameters use all six System V argument registers", () => {
   expect(registers).toEqual([12, 13, 14, 15, 3, 5]);
 });
 
-test("function arity above six is rejected", () => {
-  const ast = parse("function tooMany(a, b, c, d, e, f, g) { return a; }");
+test("function arity above six uses stack-passed parameters", () => {
+  const ast = parse("function sum(a, b, c, d, e, f, g) { return g; }");
   const ctx = createContext();
   collectFunctions(ast, ctx);
 
-  expect(ctx.funcNames).toHaveLength(0);
-  expect(ctx.warnings).toEqual([
-    'function "tooMany" at byte 0 has 7 parameters; the current limit is 6',
-  ]);
+  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcParamCounts).toEqual([7]);
+  expect(ctx.warnings).toEqual([]);
 });
 
 test("source function calls reject missing arguments before emitting a call", () => {
