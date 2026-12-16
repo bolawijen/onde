@@ -118,16 +118,22 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   // child span. Resolve the exact operand span as a fallback before giving up.
   if (type === undefined) {
     const source = astText(table, index);
-    const operandText = source.replace(/^typeof\s+/, "").trim();
-    for (let candidate = 0; candidate < table.kinds.length; candidate++) {
-      if (candidate === index || astText(table, candidate).trim() !== operandText) continue;
+    const operandText = source.replace(/^typeof\\s+/, "").trim();
+    const normalizedOperand = operandText.replace(/[()\\s]/g, "");
+    if (/^[A-Za-z_$][\\w$]*$/.test(normalizedOperand)) {
+      const id = readIntern(normalizedOperand, ctx);
+      if (id !== -1 && ctx.runtimeStringVars[id] === 1) type = "string";
+    }
+    for (let candidate = 0; type === undefined && candidate < table.kinds.length; candidate++) {
+      if (candidate === index) continue;
+      const candidateText = astText(table, candidate).trim();
+      if (!candidateText || !operandText.includes(candidateText)) continue;
       const candidateKind = table.kinds[candidate];
-      if (candidateKind === SyntaxKind.Identifier) {
-        const id = readIntern(astText(table, candidate), ctx);
-        if (id !== -1 && ctx.runtimeStringVars[id] === 1) type = "string";
-      }
-      if (type === undefined) type = tableTypeof(table, candidate, ctx);
-      if (type !== undefined) break;
+      if (candidateKind !== SyntaxKind.ConditionalExpression &&
+          candidateKind !== SyntaxKind.Identifier &&
+          candidateKind !== SyntaxKind.TemplateExpression &&
+          candidateKind !== SyntaxKind.CallExpression) continue;
+      type = tableTypeof(table, candidate, ctx);
     }
   }
   if (type === undefined) return false;
