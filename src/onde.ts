@@ -13,6 +13,74 @@ import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
 
+function selfhostModuleImports(source) {
+  const imports = codegen.moduleImports(source);
+  const result = [];
+  for (let i = 0; i < imports.length; i++) {
+    if (imports[i] !== "./parser/typescript" &&
+        imports[i] !== "./plugins/index" &&
+        imports[i] !== "typescript") result.push(imports[i]);
+  }
+  return result;
+}
+
+function loadSelfhostModuleGraph(entryId, entry, useNative) {
+  if (entryId.length === 0) throw new Error("module graph entry identity must not be empty");
+
+  const modules = [];
+  const imports = [];
+  const loaded = new Map();
+  const edgeTargets = new Map();
+  const stack = [{
+    sourceId: entryId,
+    imports: selfhostModuleImports(entry),
+    next: 0,
+  }];
+  loaded.set(entryId, entry);
+
+  // Keep depth-first discovery order without consuming the JavaScript call stack.
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1];
+    if (frame.next >= frame.imports.length) {
+      stack.pop();
+      continue;
+    }
+
+    const specifier = frame.imports[frame.next];
+    frame.next = frame.next + 1;
+    if (specifier.length === 0)
+      throw new Error(`module import specifier from "${frame.sourceId}" must not be empty`);
+
+    const targetId = codegen.resolveModulePathSync(frame.sourceId, specifier);
+    let sourceEdges = edgeTargets.get(frame.sourceId);
+    if (sourceEdges === undefined) {
+      sourceEdges = new Map();
+      edgeTargets.set(frame.sourceId, sourceEdges);
+    }
+    if (sourceEdges.has(specifier)) {
+      if (sourceEdges.get(specifier) !== targetId)
+        throw new Error(`ambiguous module resolution for "${specifier}" from "${frame.sourceId}"`);
+      continue;
+    }
+    sourceEdges.set(specifier, targetId);
+    if (targetId === undefined) continue;
+    imports.push({ importerId: frame.sourceId, specifier, sourceId: targetId });
+    if (loaded.has(targetId)) continue;
+
+    const source = readFileSync(targetId, "utf8");
+    const ast = parseSelfhostText(targetId, source, useNative);
+    loaded.set(targetId, ast);
+    modules.push({ specifier, sourceId: targetId, ast });
+    stack.push({
+      sourceId: targetId,
+      imports: selfhostModuleImports(ast),
+      next: 0,
+    });
+  }
+
+  return { modules, imports };
+}
+
 function parseSelfhostText(fileName, source, useNative) {
   if (!useNative) {
     const parsed = parseTypeScriptSource(fileName, source);
@@ -45,7 +113,7 @@ const useNative = usesNativeParser(Bun.argv);
 if (selfhost) {
   const entryId = pathResolve(sourcePath);
   const parsed = parseSelfhostText(entryId, sourceText, useNative);
-  const graph = codegen.loadSelfhostModuleGraph(entryId, parsed);
+  const graph = loadSelfhostModuleGraph(entryId, parsed, useNative);
 
   codegen.generateModules(parsed, graph.modules, context, entryId, graph.imports);
 }
