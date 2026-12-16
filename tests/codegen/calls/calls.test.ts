@@ -10,6 +10,7 @@ import { ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber } from
 import { argRegister } from "../../../src/codegen/functions";
 import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
 import { readIntern, writeIntern } from "../../../src/name";
+import { sourceUserCall } from "../../../src/codegen/call-user";
 
 test("Bun argument access exports and recognizes supported argv indexes", () => {
   const valid = createSourceFile("valid.ts", "Bun.argv[2];", ScriptTarget.Latest, true)
@@ -1071,4 +1072,40 @@ test("namespace CallExpr preserves earlier arguments across nested calls", () =>
   expect(ctx.warnings).toEqual([]);
   expect(bytes).toContain(0x57); // preserve rdi while lowering the second argument
   expect(bytes).toContain(0x5f); // restore rdi before the outer call
+});
+
+
+test("self-hosted namespace CallExpr unwraps parenthesized callees and receivers", () => {
+  const file = createSourceFile(
+    "wrapped-namespace-call.ts",
+    "((ns).run)(inner());",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  expect(callIndex).toBeGreaterThanOrEqual(0);
+
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(1);
+  let nestedEvaluations = 0;
+
+  const lowered = sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+    if (table.kinds[expression] !== SyntaxKind.CallExpression) return false;
+    nestedEvaluations++;
+    movImm(dest, 17, ctx);
+    return true;
+  });
+
+  expect(lowered).toBe(true);
+  expect(nestedEvaluations).toBe(1);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
 });
