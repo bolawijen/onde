@@ -79,6 +79,8 @@ function visitModuleGraph(state: ModuleGraphState, sourceId: string, source: Ast
 }
 
 export function loadModuleGraph(options: ModuleGraphOptions): ModuleGraph {
+  if (options.entryId.length === 0)
+    throw new Error("module graph entry identity must not be empty");
   const state: ModuleGraphState = {
     ...options,
     modules: [],

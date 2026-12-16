@@ -726,6 +726,17 @@ test("linker lowers identical relative imports against each owning source", () =
 });
 
 
+test("module graph rejects an empty entry identity before traversal", () => {
+  expect(() => loadModuleGraph({
+    entryId: "",
+    entry: parse('import "./dependency";'),
+    getImports: () => { throw new Error("must not traverse an invalid entry"); },
+    resolve: () => { throw new Error("must not resolve from an invalid entry"); },
+    readSource: () => { throw new Error("must not read dependencies"); },
+    parseSource: (_sourceId, source) => parse(source),
+  })).toThrow("module graph entry identity must not be empty");
+});
+
 test("module graph rejects empty resolved module identities", () => {
   expect(() => loadModuleGraph({
     entryId: "/src/entry.ts",
