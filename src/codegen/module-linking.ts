@@ -321,15 +321,16 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
               childKind === SyntaxKind.ArrowFunction || childKind === SyntaxKind.MethodDeclaration ||
               childKind === SyntaxKind.Constructor) continue;
           if (childKind === SyntaxKind.VariableStatement) {
+            let shadowed = false;
             forEachVariableDeclaration(source, child, (declaration, declarationList) => {
               const isVar = ((source.flags[child] | source.flags[declarationList]) & AST_FLAG_VAR) !== 0;
               if (current.nestedBlock && !isVar) return;
               const binding = source.firstChildren[declaration];
               const names = new Set<string>();
               if (binding !== -1) addBindingNames(source, binding, names);
-              if (names.has(name)) pending.push({ node: -1, nestedBlock: false });
+              if (names.has(name)) shadowed = true;
             });
-            if (pending.some((frame) => frame.node === -1)) return true;
+            if (shadowed) return true;
             continue;
           }
           if (!current.nestedBlock && (childKind === SyntaxKind.VariableDeclaration ||
