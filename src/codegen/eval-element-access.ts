@@ -17,6 +17,11 @@ import { elementDisplacement } from "./element-displacement";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
+function numericIndexLiteral(text: string): number | undefined {
+  const value = Number(text.replaceAll("_", ""));
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
 function safeIndexArithmetic(left: number, right: number, operator: "+" | "-" | "*"): number | undefined {
   const value = operator === "+" ? left + right : operator === "-" ? left - right : left * right;
   return Number.isSafeInteger(value) ? value : undefined;
@@ -24,7 +29,7 @@ function safeIndexArithmetic(left: number, right: number, operator: "+" | "-" | 
 
 function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node));
+  if (kind === SyntaxKind.NumericLiteral) return numericIndexLiteral(astText(table, node));
   if (kind === SyntaxKind.Identifier) return readNumericConstant(readIntern(astText(table, node), ctx), ctx);
   const child = table.firstChildren[node];
   if (child === -1) return undefined;
@@ -59,7 +64,7 @@ function isSafeTableModuloDivisor(table: AstTable, node: number, ctx: CompilerCo
 
 export function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return Number.isSafeInteger(Number(astText(table, node)));
+  if (kind === SyntaxKind.NumericLiteral) return numericIndexLiteral(astText(table, node)) !== undefined;
   if (kind === SyntaxKind.Identifier) {
     const id = readIntern(astText(table, node), ctx);
     const constant = readNumericConstant(id, ctx);
