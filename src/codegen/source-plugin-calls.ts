@@ -118,7 +118,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   // child span. Resolve the exact operand span as a fallback before giving up.
   if (type === undefined) {
     const source = astText(table, index);
-    const operandText = source.replace(/^typeof\\s+/, "").trim();
+    const operandText = source.replace(/^typeof\s+/, "").trim();
     const normalizedOperand = operandText.replace(/[()\\s]/g, "");
     if (/^[A-Za-z_$][\\w$]*$/.test(normalizedOperand)) {
       const id = readIntern(normalizedOperand, ctx);
