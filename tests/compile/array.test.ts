@@ -346,3 +346,15 @@ test("bufferLoad: rejects unsupported indexes before loading a local base", () =
   expect(bufferLoad(0, "values", unsupportedIndex, id, ctx)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
 });
+
+
+test("source-table ElementAccessExpression: rejects optional access before emitting instructions", () => {
+  const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
+  const table = parse(`values?.[index];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+
+  expect(expr(0, table, ctx, access)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+});
