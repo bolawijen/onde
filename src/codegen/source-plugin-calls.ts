@@ -109,7 +109,10 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   if (operand !== -1 && table.kinds[operand] === SyntaxKind.TypeOfKeyword)
     operand = table.nextSiblings[operand];
   if (operand === -1) return false;
-  const type = tableTypeof(table, operand, ctx);
+  const runtimeStringId = table.kinds[operand] === SyntaxKind.Identifier
+    ? readIntern(astText(table, operand), ctx) : -1;
+  const type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
+    ? "string" : tableTypeof(table, operand, ctx);
   if (type === undefined) return false;
   writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
   return true;
