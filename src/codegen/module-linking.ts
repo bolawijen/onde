@@ -28,37 +28,42 @@ export function linkedDependency(source: AstTable, specifier: string, entry: Ast
 function collectExportedNames(
   source: AstTable,
   sourceId: string | undefined,
-  entry: AstTable,
-  entryId: string | undefined,
   dependencies: LinkedSource[],
   imports: LinkedImport[] | undefined,
-  visited: Set<AstTable>,
 ): Set<string> {
-  const names = exportedNames(source);
-  if (visited.has(source)) return names;
-  visited.add(source);
+  const names = new Set<string>();
+  const visited = new Set<AstTable>();
+  const pending: { ast: AstTable; sourceId: string | undefined }[] = [{ ast: source, sourceId }];
 
-  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-    if (source.kinds[node] !== SyntaxKind.ExportDeclaration) continue;
-    let hasNamedExports = false;
-    let specifier: string | undefined;
-    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-      if (source.kinds[child] === SyntaxKind.NamedExports) hasNamedExports = true;
-      else if (source.kinds[child] === SyntaxKind.StringLiteral) {
-        specifier = decodeStringLiteral(readUtf8(source.source, source.starts[child], nodeLength(source, child)));
+  // Star re-exports can form long chains or cycles. Walk them iteratively so
+  // export discovery has the same stack-safety guarantee as graph loading.
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (visited.has(current.ast)) continue;
+    visited.add(current.ast);
+    for (const name of exportedNames(current.ast)) names.add(name);
+
+    for (let node = current.ast.firstChildren[0]; node !== -1; node = current.ast.nextSiblings[node]) {
+      if (current.ast.kinds[node] !== SyntaxKind.ExportDeclaration) continue;
+      let hasNamedExports = false;
+      let specifier: string | undefined;
+      for (let child = current.ast.firstChildren[node]; child !== -1; child = current.ast.nextSiblings[child]) {
+        if (current.ast.kinds[child] === SyntaxKind.NamedExports) hasNamedExports = true;
+        else if (current.ast.kinds[child] === SyntaxKind.StringLiteral) {
+          specifier = decodeStringLiteral(readUtf8(
+            current.ast.source, current.ast.starts[child], nodeLength(current.ast, child),
+          ));
+        }
+      }
+      // A star export has a module specifier but no NamedExports clause.
+      if (hasNamedExports || specifier === undefined) continue;
+      const dependency = resolveLinkedSource(current.sourceId, specifier, dependencies, imports);
+      if (dependency !== undefined && !visited.has(dependency.ast)) {
+        pending.push({ ast: dependency.ast, sourceId: dependency.sourceId });
       }
     }
-    // A star export has a module specifier but no NamedExports clause.
-    if (hasNamedExports || specifier === undefined) continue;
-    const dependency = resolveLinkedSource(sourceId, specifier, dependencies, imports);
-    if (dependency === undefined) continue;
-    const targetNames = collectExportedNames(
-      dependency.ast, dependency.sourceId, entry, entryId, dependencies, imports, visited,
-    );
-    for (const name of targetNames) {
-      if (name !== "default") names.add(name);
-    }
   }
+  names.delete("default");
   return names;
 }
 
@@ -66,7 +71,7 @@ export function exportsFor(source: AstTable, specifier: string, entry: AstTable,
   const dependency = linkedDependency(source, specifier, entry, entryId, dependencies, imports);
   return dependency === undefined
     ? undefined
-    : collectExportedNames(dependency.ast, dependency.sourceId, entry, entryId, dependencies, imports, new Set<AstTable>());
+    : collectExportedNames(dependency.ast, dependency.sourceId, dependencies, imports);
 }
 
 function importBinding(source: AstTable, child: number): { imported: string; local: string } {
