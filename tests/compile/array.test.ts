@@ -1163,3 +1163,39 @@ test("source-table ElementAccessExpression: applies JavaScript 32-bit shift coer
     expect(ctx.warnings).toEqual([]);
   }
 });
+
+
+test("ElementAccessExpression: masks negative JavaScript shift counts to five bits", () => {
+  for (const [expression, displacement] of [
+    ["values[1 << -31];", 0x10],
+    ["values[8 >>> -1];", 0x00],
+    ["values[-8 >> -1];", -0x08],
+  ] as const) {
+    const ctx = compile(`let values = [3, 4, 5, 6];`);
+    const source = ts.createSourceFile("index.ts", expression, ts.ScriptTarget.Latest, true);
+    const statement = source.statements[0] as ts.ExpressionStatement;
+    const before = ctx.instructs.length;
+
+    expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+    expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, displacement & 0xff], before)).toBeGreaterThanOrEqual(0);
+    expect(ctx.warnings).toEqual([]);
+  }
+});
+
+test("source-table ElementAccessExpression: masks negative JavaScript shift counts to five bits", () => {
+  for (const [expression, displacement] of [
+    ["values[1 << -31];", 0x10],
+    ["values[8 >>> -1];", 0x00],
+    ["values[-8 >> -1];", -0x08],
+  ] as const) {
+    const ctx = compile(`let values = [3, 4, 5, 6];`);
+    const table = parse(expression);
+    const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+    expect(access).toBeGreaterThanOrEqual(0);
+    const before = ctx.instructs.length;
+
+    expect(expr(0, table, ctx, access)).toBe(true);
+    expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, displacement & 0xff], before)).toBeGreaterThanOrEqual(0);
+    expect(ctx.warnings).toEqual([]);
+  }
+});
