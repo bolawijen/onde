@@ -62,15 +62,15 @@ export function tableLoopStep(
     if (table.kinds[operand] !== SyntaxKind.Identifier ||
         (operator !== "++" && operator !== "--") ||
         !callbacks.updateName(readIntern(astText(table, operand), ctx), operator === "++", ctx)) {
-      ctx.warnings.push(`source loop increment at byte ${table.starts[index]} is not lowered`);
+      ctx.warnings.add(`source loop increment at byte ${table.starts[index]} is not lowered`);
       return;
     }
     return;
   }
   if (table.kinds[index] === SyntaxKind.BinaryExpression) {
     if (!callbacks.assignment(table, ctx, index))
-      ctx.warnings.push(`source loop assignment at byte ${table.starts[index]} is not lowered`);
+      ctx.warnings.add(`source loop assignment at byte ${table.starts[index]} is not lowered`);
     return;
   }
-  ctx.warnings.push(`source loop step at byte ${table.starts[index]} is not lowered`);
+  ctx.warnings.add(`source loop step at byte ${table.starts[index]} is not lowered`);
 }

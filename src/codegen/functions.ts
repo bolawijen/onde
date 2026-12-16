@@ -160,7 +160,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       }
       if (params.length > MAX_FUNCTION_PARAM_COUNT) {
         const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
-        ctx.warnings.push(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
+        ctx.warnings.add(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
@@ -421,13 +421,8 @@ function compileFunction(
   pushLocalNameScope(ctx);
   bindFunctionParameters(fi, ctx);
   ctx.returnJumps = [];
-  const warningStart = ctx.warnings.length;
+  // Warning collection is a Set in selfhost mode; diagnostics are already
+  // deduplicated at insertion time and are not rewritten by array index.
   walkFunctionBody(index, sf, fi, walkStatement, ctx);
-  if (ctx.deferPluginErrors) {
-    const nameId = ctx.funcNames[fi];
-    const name = readUtf8(ctx.internPool, ctx.internStarts[nameId], ctx.internLengths[nameId]);
-    for (let warning = warningStart; warning < ctx.warnings.length; warning++)
-      ctx.warnings[warning] = `function ${name}: ${ctx.warnings[warning]}`;
-  }
   finishFunction(ctx);
 }

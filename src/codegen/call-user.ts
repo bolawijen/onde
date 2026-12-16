@@ -177,12 +177,12 @@ export function sourceUserCall(
   if (fi === -1) return false;
   const argumentCount = siblingCount(table, table.nextSiblings[table.firstChildren[index]]);
   if (argumentCount > MAX_FUNCTION_PARAM_COUNT) {
-    ctx.warnings.push(`source function call at byte ${table.starts[index]} has too many arguments`);
+    ctx.warnings.add(`source function call at byte ${table.starts[index]} has too many arguments`);
     return false;
   }
   const parameterCount = ctx.funcParamCounts[fi] ?? 0;
   if (argumentCount !== parameterCount) {
-    ctx.warnings.push(
+    ctx.warnings.add(
       `source function call at byte ${table.starts[index]} expects ${parameterCount} arguments but got ${argumentCount}`,
     );
     return false;
@@ -211,7 +211,7 @@ export function sourceUserCall(
   if (stackSize > 0) subImm(4, stackSize, ctx);
   if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0, stackSize)) {
     if (stackSize > 0) addImm(4, stackSize, ctx);
-    ctx.warnings.push(`source function argument at byte ${table.starts[index]} cannot be lowered`);
+    ctx.warnings.add(`source function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
   }
   // Tag the target parameter so its indexed reads use the forwarded argv vector.

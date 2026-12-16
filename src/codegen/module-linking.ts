@@ -331,7 +331,7 @@ function checkImportLocalConflicts(source: AstTable, node: number, info: ImportI
   const seenImports = new Set<string>();
   for (const name of importedNames) {
     if (seenImports.has(name)) {
-      ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
+      ctx.warnings.add(`linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
       return false;
     }
     seenImports.add(name);
@@ -342,12 +342,12 @@ function checkImportLocalConflicts(source: AstTable, node: number, info: ImportI
         ? otherInfo.bindings.map((binding) => binding.local)
         : [...otherInfo.bindings.map((binding) => binding.local), otherInfo.namespace];
       if (otherNames.includes(name)) {
-        ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
+        ctx.warnings.add(`linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
         return false;
       }
     }
     if (!localDeclarations.has(name)) continue;
-    ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}", which conflicts with a local declaration`);
+    ctx.warnings.add(`linked module "${info.spec}" imported by "${importer}" binds "${name}", which conflicts with a local declaration`);
     return false;
   }
   return true;
@@ -356,7 +356,7 @@ function checkImportLocalConflicts(source: AstTable, node: number, info: ImportI
 function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: string, ctx: CompilerContext): boolean {
   for (const binding of info.bindings) {
     if (!exports.has(binding.imported)) {
-      ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" does not export member "${binding.imported}"`);
+      ctx.warnings.add(`linked module "${info.spec}" imported by "${importer}" does not export member "${binding.imported}"`);
       return false;
     }
   }
@@ -369,7 +369,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
   const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
   if (info.namespace) {
     if (!exports && !ctx.modules.some((module) => module.specifier === info.spec)) {
-      ctx.warnings.push(`source selfhost cannot resolve linked namespace module "${info.spec}"`);
+      ctx.warnings.add(`source selfhost cannot resolve linked namespace module "${info.spec}"`);
       return false;
     }
     if (exports) ctx.namespaceImports.set(info.namespace, { spec: info.spec, exports });
@@ -379,7 +379,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
   if (info.bindings.length === 0) return true;
   if (!exports) {
     if (ctx.modules.some((module) => module.specifier === info.spec)) return true;
-    ctx.warnings.push(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
+    ctx.warnings.add(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
     return false;
   }
   const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
@@ -526,14 +526,14 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
     : property;
   if (memberNode === -1) return true;
   if (elementAccess && source.kinds[memberNode] !== SyntaxKind.StringLiteral) {
-    ctx.warnings.push(`linked module "${namespace.spec}" uses unsupported computed namespace member access`);
+    ctx.warnings.add(`linked module "${namespace.spec}" uses unsupported computed namespace member access`);
     return false;
   }
   const member = elementAccess
     ? decodeStringLiteral(readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode)))
     : readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode));
   if (!namespace.exports.has(member)) {
-    ctx.warnings.push(`linked module "${namespace.spec}" does not export namespace member "${member}"`);
+    ctx.warnings.add(`linked module "${namespace.spec}" does not export namespace member "${member}"`);
     return false;
   }
   return true;
@@ -603,11 +603,11 @@ function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
       }
       if ((kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.ElementAccessExpression) &&
           source.firstChildren[parent] === current) break;
-      ctx.warnings.push(`linked module "${namespace.spec}" uses namespace import "${name}" as a value; namespace objects are unsupported`);
+      ctx.warnings.add(`linked module "${namespace.spec}" uses namespace import "${name}" as a value; namespace objects are unsupported`);
       return false;
     }
     if (parent === -1) {
-      ctx.warnings.push(`linked module "${namespace.spec}" uses namespace import "${name}" as a value; namespace objects are unsupported`);
+      ctx.warnings.add(`linked module "${namespace.spec}" uses namespace import "${name}" as a value; namespace objects are unsupported`);
       return false;
     }
   }

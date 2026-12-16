@@ -33,7 +33,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
       seen.add(name);
       return true;
     }
-    ctx.warnings.push(`linked module "${specifier}" declares duplicate export "${name}"`);
+    ctx.warnings.add(`linked module "${specifier}" declares duplicate export "${name}"`);
     return false;
   };
 

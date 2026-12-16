@@ -336,7 +336,7 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
   if (sourceTable.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiver = sourceTable.firstChildren[callee];
     if (sourceTable.kinds[receiver] !== SyntaxKind.Identifier) {
-      ctx.warnings.push(`plugin call receiver at byte ${sourceTable.starts[receiver]} is not an identifier`);
+      ctx.warnings.add(`plugin call receiver at byte ${sourceTable.starts[receiver]} is not an identifier`);
       return undefined;
     }
     const property = sourceTable.nextSiblings[receiver];
@@ -352,12 +352,12 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
     if (funcIndex(name, ctx) !== -1) return undefined;
     const id = readIntern(name, ctx);
     if (id === -1 || !ctx.imports.includes(id)) {
-      ctx.warnings.push(`plugin function "${name}" is not registered as an import`);
+      ctx.warnings.add(`plugin function "${name}" is not registered as an import`);
       return undefined;
     }
     return { name, member: ctx.builtins[id] as SourceCallEmitter | undefined };
   }
-  ctx.warnings.push(`plugin call callee at byte ${sourceTable.starts[callee]} (kind ${sourceTable.kinds[callee]}) is not supported`);
+  ctx.warnings.add(`plugin call callee at byte ${sourceTable.starts[callee]} (kind ${sourceTable.kinds[callee]}) is not supported`);
   return undefined;
 }
 
@@ -371,7 +371,7 @@ function invokeSourceMember(
     ctx.sourceCallResult = resolved.member!(built.list, ctx);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    ctx.warnings.push(`source API ${resolved.name}() could not be lowered: ${reason}`);
+    ctx.warnings.add(`source API ${resolved.name}() could not be lowered: ${reason}`);
     if (ctx.deferPluginErrors) ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
     else throw error;
   } finally {
@@ -398,7 +398,7 @@ export function pluginCall(
   const resolved = resolveSourceCall(table, callee, ctx, resolveNamespaceFunction);
   if (!resolved) return false;
   if (!resolved.member) {
-    ctx.warnings.push(`plugin function "${resolved.name}" has no registered emitter`);
+    ctx.warnings.add(`plugin function "${resolved.name}" has no registered emitter`);
     return false;
   }
   ctx.sourceCallResult = undefined;
