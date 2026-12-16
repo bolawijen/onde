@@ -10,7 +10,7 @@ import {
   addReg, bitwiseReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { CmpOp } from "./ops";
+import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, bufferSize, bufferSigned, evalString } from "./tables";
 import { stringChar } from "./string";
@@ -161,7 +161,7 @@ export function tableElementAccess(
 
     loadElem(dest, base, 0, 8, false, ctx);
     cmp({ reg: dest }, { imm: constantIndex }, ctx);
-    const missing = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+    const missing = jccFalse(cmpJccFalse(CMP_GE), ctx);
     loadElem(dest, base, displacement, 8, false, ctx);
     const done = jmp(ctx);
     patchJump(missing, ctx.instructs.length, ctx);
