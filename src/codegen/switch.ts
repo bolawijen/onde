@@ -4,7 +4,7 @@ import type { CompilerContext } from "./context";
 import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
 import { expr } from "./eval";
 
-type Walk = (node: ts.Node, ctx: CompilerContext) => void;
+type Walk = (index: number, node: ts.Node, ctx: CompilerContext) => void;
 
 function isDefaultClause(clause: ts.CaseOrDefaultClause): clause is ts.DefaultClause {
   return clause.kind === SyntaxKind.DefaultClause;
@@ -37,11 +37,11 @@ function emitTypeScriptSwitchDispatch(sw: ts.SwitchStatement, ctx: CompilerConte
   return true;
 }
 
-function emitTypeScriptSwitchBodies(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext): void {
+function emitTypeScriptSwitchBodies(sw: ts.SwitchStatement, sourceIndex: number, walk: Walk, ctx: CompilerContext): void {
   ctx.loopBreakStarts.push(ctx.loopBreakJumps.length);
   for (let i = 0; i < sw.caseBlock.clauses.length; i++) {
     ctx.switchClauseStarts.push(ctx.instructs.length);
-    for (const stmt of sw.caseBlock.clauses[i].statements) walk(stmt, ctx);
+    for (const stmt of sw.caseBlock.clauses[i].statements) walk(sourceIndex, stmt, ctx);
   }
   const end = ctx.instructs.length;
   for (let i = ctx.loopBreakStarts[ctx.loopBreakStarts.length - 1]; i < ctx.loopBreakJumps.length; i++)
@@ -73,13 +73,13 @@ function emitTypeScriptSwitchBodies(sw: ts.SwitchStatement, walk: Walk, ctx: Com
 }
 
 // Emit numeric/identifier switches with sequential clause bodies for fallthrough.
-export function switchStatement(sw: ts.SwitchStatement, walk: Walk, ctx: CompilerContext): void {
+export function switchStatement(sw: ts.SwitchStatement, sourceIndex: number, walk: Walk, ctx: CompilerContext): void {
   if (!expr(10, sw.expression, ctx)) return;
   if (!emitTypeScriptSwitchDispatch(sw, ctx)) {
     clearTypeScriptSwitch(ctx);
     return;
   }
-  emitTypeScriptSwitchBodies(sw, walk, ctx);
+  emitTypeScriptSwitchBodies(sw, sourceIndex, walk, ctx);
 }
 
 import type { AstTable } from "../parser/ast";
