@@ -77,6 +77,7 @@ export const SyntaxKind = {
   ClassKeyword: 86,
   ConstKeyword: 87,
   ContinueKeyword: 88,
+  DeleteKeyword: 91,
   ElseKeyword: 93,
   FinallyKeyword: 98,
   ForKeyword: 99,
