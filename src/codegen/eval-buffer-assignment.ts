@@ -65,6 +65,10 @@ export function assignTableElement(
   if (table.kinds[obj] !== SyntaxKind.Identifier || !canLowerTableElementIndex(table, arg, ctx)) return false;
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;
+  // Array slots are 64-bit integer values. Reject literals that cannot be
+  // represented exactly before resolving the base (which may emit a load).
+  if (table.kinds[right] === SyntaxKind.NumericLiteral &&
+      !Number.isSafeInteger(Number(astText(table, right)))) return false;
   const size = bufferSize(buf, ctx);
   const displacement = table.kinds[arg] === SyntaxKind.NumericLiteral
     ? elementDisplacement(Number(astText(table, arg)), size)
