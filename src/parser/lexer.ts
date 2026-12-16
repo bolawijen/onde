@@ -55,7 +55,7 @@ Object.assign(kindByText, {
   "as": SyntaxKind.AsKeyword, "await": SyntaxKind.AwaitKeyword,
   "from": SyntaxKind.FromKeyword, "of": SyntaxKind.OfKeyword,
   "async": SyntaxKind.AsyncKeyword, "type": SyntaxKind.TypeKeyword,
-  "interface": SyntaxKind.InterfaceKeyword,
+  "interface": SyntaxKind.InterfaceKeyword, "satisfies": SyntaxKind.SatisfiesKeyword,
 });
 const keywordEntriesByLength = new Map<number, [string, number][]>();
 for (const [text, kind] of Object.entries(kindByText)) {
