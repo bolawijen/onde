@@ -56,11 +56,11 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const exported = (flags & AST_FLAG_EXPORTED) !== 0;
         const previousState = stateNames.get(stateName);
         if (previousState !== undefined) {
-          // Numeric constants with the same literal value can share one flat
-          // binding when at most one declaration is exported. Two exports with
-          // the same name remain ambiguous even when their values match.
-          if (!(exported && previousState.exported) &&
-              numericValue !== undefined && previousState.numericValue === numericValue) continue;
+          // Equal numeric constants can share one flat binding even when
+          // both modules export the same member name: each namespace/import
+          // edge still identifies its owning module, and the runtime value is
+          // identical. Different values remain a hard conflict.
+          if (numericValue !== undefined && previousState.numericValue === numericValue) continue;
           ctx.warnings.push(
             `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
           );
