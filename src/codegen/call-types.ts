@@ -506,7 +506,7 @@ function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext):
   if (!ts.isIdentifier(expr.expression)) return false;
   const fi = funcIndex(expr.expression.text, ctx);
   if (fi < 0) return false;
-  const source = ctx.funcSources[fi];
+  const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
   if (!source || !ts.isSourceFile(source)) return false;
   const statement = source.statements[ctx.funcStmts[fi]];
   if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
