@@ -281,6 +281,16 @@ test("linker resolves a named import of an exported numeric constant", () => {
   );
 });
 
+test("linker resolves every binding in a multi-declarator export", () => {
+  const ctx = link(
+    'import { SECOND } from "./values"; let result = SECOND;',
+    [{ specifier: "./values", source: "export const FIRST = 1, SECOND = 42;" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
+});
+
 test("linker accepts exported constants with expression initializers", () => {
   const ctx = link('import { VALUE } from "./values"; let result = VALUE;', [
     { specifier: "./values", source: "export const VALUE = 40 + 2;" },
