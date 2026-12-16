@@ -12,14 +12,15 @@ executable/self-host gates have not run on the current revision. Keep the
 TypeScript/Bun implementation as the bootstrap seed; do not retire its parser.
 
 Current branch head:
-`3fb5c349e6584f351a913cda79e365c4585b8d02` (2026-12-16).
+`203d0a731772988b33dcb608907dcfb1f525890a` (2026-12-16).
 
-The latest inspected CI run reports **237 passed, 30 failed** (267 tests
-across 57 files; 4,776 `expect()` calls). The dominant regression is
-`CallExpression` lowering in linked/module compilation. Additional failures
-cover source-table `ElementAccessExpression`, indexed array stores, module
-specifier resolution, one arithmetic lowering assertion, and TypeScript
-frontend export handling.
+The latest inspected CI run reports **331 passed, 37 failed** (368 tests
+across 57 files; 5,183 `expect()` calls). Thirty failures cluster in module
+graph/linker resolution (star re-export traversal, symbol identity, namespace
+imports/shadowing, transitive dependencies, and import specifier handling).
+The remaining seven are three arithmetic/property-typing/codegen failures,
+one TypeScript frontend default-export assignment failure, and three
+additional expression/codegen regressions. The self-host gate is skipped.
 
 The latest successful Arena run is #28 at commit
 `44094052f762cdbd7c75cf8c1970495d0911740e`, with **17/17 benchmark cases
@@ -69,35 +70,38 @@ It does **not** prove that the self-host compiler works.
 
 ## Latest CI and Arena evidence
 
-### Current branch head: `3fb5c349e6584f351a913cda79e365c4585b8d02`
+### Current branch head: `203d0a731772988b33dcb608907dcfb1f525890a`
 
-GitHub Actions CI run [49731665781](https://github.com/bolawijen/onde/actions/runs/49731665781)
-(#2058, 2026-12-16) is the latest inspected CI run for this branch head.
+GitHub Actions CI run [49745183363](https://github.com/bolawijen/onde/actions/runs/49745183363)
+(2026-12-16) is the latest inspected CI run for branch head
+`203d0a731772988b33dcb608907dcfb1f525890a`.
 
 - Workflow conclusion: **failed**.
-- Test suites job: **failed**.
-- Test result: **237 passed, 30 failed** (267 tests across 57 files;
-  4,776 `expect()` calls).
-- The failure cluster includes 18 module/linker and function-call cases that
-  report `expression CallExpression ... cannot be lowered`. This blocks
-  linked function calls, private module symbols/constants, namespace imports,
-  plugin imports, and transitive module calls.
-- Seven array/element-access cases fail: indexed assignment evaluation,
-  computed indexes, modulo divisor validation, and buffer-base preservation.
-  The source-table expression path reports
-  `ElementAccessExpression ... cannot be lowered`.
-- One module resolver test mishandles a trailing directory separator for an
-  explicit `.json` path, resolving
-  `/workspace/src/config.json/index.ts` instead of
-  `/workspace/src/config.json`.
-- The immediate-multiply arithmetic assertion fails.
-- TypeScript frontend default-export assignment handling fails.
-- Bootstrap executable and self-host bootstrap/rebuild gates were not reached.
-  This run therefore provides no new self-host success evidence.
+- Unit tests: **passed**.
+- Parser tests: **passed**.
+- Compile tests: **331 passed, 37 failed** (368 tests across 57 files;
+  5,183 `expect()` calls).
+- The largest dependency blocker is the module graph/linker cluster: 30 tests
+  fail across deep/cyclic star re-exports, cross-module private symbol
+  identity, imported aliases, named/transitive imports, multi-declarator
+  exports, namespace factories and member validation, lexical namespace
+  shadowing (including parameters, nested declarations, `var` hoisting and
+  destructuring), and per-owner relative import resolution.
+- Arithmetic/property/codegen failures: exponentiation as a numeric
+  `+=` operand leaves a boolean property at an unknown type; unary bitwise
+  NOT does not emit the expected sign-extension path for identifier/property
+  operands; and wide expression multiply does not materialize the expected
+  MOVABS immediate.
+- TypeScript frontend default-export assignment handling still disagrees
+  with the named-export linking expectation.
+- Codegen tests, bootstrap executable preparation, and
+  `Verify self-host bootstrap` were **skipped** because compile tests failed.
+  This run provides no new bootstrap or self-host success evidence.
 
-These 30 failing tests are not necessarily 30 independent root causes. The
-largest shared blocker is the call-lowering regression; fix and rerun that
-cluster before treating the remaining categories as independent.
+The 37 failures are not 37 independent root causes. Fix the module graph/linker
+cluster first because expression and call resolution depend on correct module
+identity and symbol ownership. Then rerun compile tests to establish the
+remaining independent arithmetic, codegen, and frontend blockers.
 
 ### Latest successful Arena (not current-head evidence)
 
@@ -153,6 +157,8 @@ not a current inventory.
      compiler-source parse, bootstrap, self-build, and rebuild checks.
 
 2. **Module graph, symbols, and linking**
+   - Current CI has 30 failures in this layer; this is the first blocker to
+     resolve before interpreting downstream compile failures.
    - Resolve runtime imports and exported symbols through the module graph;
      do not guess from names or raw import text.
    - Imported function aliases now copy local-frame metadata, keeping parallel
