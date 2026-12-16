@@ -1177,7 +1177,10 @@ test("ElementAccessExpression: masks negative JavaScript shift counts to five bi
     const before = ctx.instructs.length;
 
     expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-    expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, displacement & 0xff], before)).toBeGreaterThanOrEqual(0);
+    const loadPattern = displacement === 0
+      ? [0x49, 0x8b, 0x00]
+      : [0x49, 0x8b, 0x40, displacement & 0xff];
+    expect(findBytes(ctx.instructs, loadPattern, before)).toBeGreaterThanOrEqual(0);
     expect(ctx.warnings).toEqual([]);
   }
 });
@@ -1195,7 +1198,10 @@ test("source-table ElementAccessExpression: masks negative JavaScript shift coun
     const before = ctx.instructs.length;
 
     expect(expr(0, table, ctx, access)).toBe(true);
-    expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, displacement & 0xff], before)).toBeGreaterThanOrEqual(0);
+    const loadPattern = displacement === 0
+      ? [0x49, 0x8b, 0x00]
+      : [0x49, 0x8b, 0x40, displacement & 0xff];
+    expect(findBytes(ctx.instructs, loadPattern, before)).toBeGreaterThanOrEqual(0);
     expect(ctx.warnings).toEqual([]);
   }
 });
