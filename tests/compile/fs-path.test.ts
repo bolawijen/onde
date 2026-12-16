@@ -12,6 +12,30 @@ function compileNative(source: string) {
   return generate(parse(toBytes(source)), ctx);
 }
 
+test("path.resolve accepts multiple path segments", () => {
+  const ctx = compileNative(`
+    import path from "path";
+    const resolved = path.resolve("src", "plugins", "path.ts");
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("path.resolve accepts a runtime first segment and a string suffix", () => {
+  const ctx = compileNative(`
+    import path from "path";
+    function resolveFrom(importerPath: string) {
+      return path.resolve(importerPath, "index.ts");
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("source openSync accepts an output path selected from argv", () => {
   const ctx = compileNative(`
     import { openSync } from "fs";
