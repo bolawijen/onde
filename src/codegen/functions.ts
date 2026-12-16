@@ -24,8 +24,10 @@ export const ARG_REG_COUNT = 6;
 export const MAX_FUNCTION_PARAM_COUNT = 64;
 
 export function stackArgumentAreaSize(argumentCount: number): number {
-  const stackArgumentCount = Math.max(0, argumentCount - ARG_REG_COUNT);
-  return Math.ceil(stackArgumentCount / 2) * 16;
+  const stackArgumentCount = argumentCount > ARG_REG_COUNT
+    ? argumentCount - ARG_REG_COUNT
+    : 0;
+  return (stackArgumentCount + (stackArgumentCount % 2)) * 8;
 }
 
 function appendUnknownParameterLayouts(ctx: CompilerContext, count: number): void {
