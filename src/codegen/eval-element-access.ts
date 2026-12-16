@@ -27,6 +27,19 @@ function safeIndexArithmetic(left: number, right: number, operator: "+" | "-" | 
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
+function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
+  const a = BigInt(left);
+  const b = BigInt(right);
+  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
+  const result = Number(value);
+  return Number.isSafeInteger(result) ? result : undefined;
+}
+
+function safeIndexNot(value: number): number | undefined {
+  const result = Number(~BigInt(value));
+  return Number.isSafeInteger(result) ? result : undefined;
+}
+
 function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return numericIndexLiteral(astText(table, node));
@@ -40,7 +53,7 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
     if (value === undefined) return undefined;
     if (operator === "+") return value;
     if (operator === "-") return -value;
-    if (operator === "~") return ~value;
+    if (operator === "~") return safeIndexNot(value);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const right = table.nextSiblings[child];
@@ -53,9 +66,9 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case "-": return safeIndexArithmetic(leftValue, rightValue, "-");
       case "*": return safeIndexArithmetic(leftValue, rightValue, "*");
       case "%": return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
-      case "&": return leftValue & rightValue;
-      case "|": return leftValue | rightValue;
-      case "^": return leftValue ^ rightValue;
+      case "&": return safeIndexBitwise(leftValue, rightValue, "&");
+      case "|": return safeIndexBitwise(leftValue, rightValue, "|");
+      case "^": return safeIndexBitwise(leftValue, rightValue, "^");
       default: return undefined;
     }
   }
@@ -168,7 +181,7 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
       if (value === undefined) return undefined;
       if (unary.operator === SyntaxKind.PlusToken) return value;
       if (unary.operator === SyntaxKind.MinusToken) return -value;
-      if (unary.operator === SyntaxKind.TildeToken) return ~value;
+      if (unary.operator === SyntaxKind.TildeToken) return safeIndexNot(value);
       return undefined;
     }
     case SyntaxKind.BinaryExpression: {
@@ -181,9 +194,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.MinusToken: return safeIndexArithmetic(left, right, "-");
         case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
         case SyntaxKind.PercentToken: return right !== 0 && right !== -1 ? left % right : undefined;
-        case SyntaxKind.AmpersandToken: return left & right;
-        case SyntaxKind.BarToken: return left | right;
-        case SyntaxKind.CaretToken: return left ^ right;
+        case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, "&");
+        case SyntaxKind.BarToken: return safeIndexBitwise(left, right, "|");
+        case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, "^");
         default: return undefined;
       }
     }
