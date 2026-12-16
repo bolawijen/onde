@@ -1,39 +1,46 @@
-// import { test, expect } from "bun:test";
-// import { compile } from "../harness";
-// import { rmSync } from "fs";
+import { expect, test } from "bun:test";
+import "../../src/plugins/index";
+import { generate } from "../../src/codegen";
+import { createContext } from "../../src/codegen/context";
+import { loadModules } from "../../src/plugin";
+import { parse } from "../../src/parser/parse";
+import { toBytes } from "../harness";
 
-// test("path.basename: runtime argv path selects the final component", async () => {
-//   const basename = "path_basename_runtime.tmp";
-//   const bin = await compile(`import path from "path"; import { openSync, closeSync } from "fs"; const name = path.basename(Bun.argv[2]); const fd = openSync(name, "r"); closeSync(fd);`);
-//   await Bun.write(basename, "exists");
-//   try {
-//     const proc = Bun.spawn([`./${bin}`, `missing-parent/${basename}`], { stdout: "ignore", stderr: "ignore" });
-//     expect(await proc.exited).toBe(0);
-//   } finally {
-//     rmSync(bin, { force: true });
-//     rmSync(basename, { force: true });
-//   }
-// });
+function compileNative(source: string) {
+  const ctx = createContext();
+  ctx.modules = loadModules();
+  return generate(parse(toBytes(source)), ctx);
+}
 
-// test("path.basename: trailing separators are excluded", async () => {
-//   const basename = "path_basename_trailing.tmp";
-//   const bin = await compile(`import path from "path"; import { openSync, closeSync } from "fs"; const name = path.basename(Bun.argv[2]); const fd = openSync(name, "r"); closeSync(fd);`);
-//   await Bun.write(basename, "exists");
-//   try {
-//     const proc = Bun.spawn([`./${bin}`, `missing-parent/${basename}///`], { stdout: "ignore", stderr: "ignore" });
-//     expect(await proc.exited).toBe(0);
-//   } finally {
-//     rmSync(bin, { force: true });
-//     rmSync(basename, { force: true });
-//   }
-// });
+test("source path.resolve is registered and lowers a relative runtime path", () => {
+  const ctx = compileNative(`
+    import { resolve as pathResolve } from "path";
+    const entry = pathResolve(Bun.argv[2]);
+  `);
 
-// test("path.basename: missing argv is an empty path and does not crash", async () => {
-//   const bin = await compile(`import path from "path"; import { openSync } from "fs"; const name = path.basename(Bun.argv[2]); openSync(name, "r");`);
-//   try {
-//     const proc = Bun.spawn([`./${bin}`], { stdout: "ignore", stderr: "ignore" });
-//     expect(await proc.exited).toBe(1);
-//   } finally {
-//     rmSync(bin, { force: true });
-//   }
-// });
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  // mmap output storage and getcwd prefixing are part of relative resolution.
+  expect(code.some((_, index) => code[index] === 0xb8 && code[index + 1] === 0x09)).toBe(true);
+  expect(code.some((_, index) => code[index] === 0xb8 && code[index + 1] === 0x4f)).toBe(true);
+});
+
+test("source path.resolve accepts an absolute literal path", () => {
+  const ctx = compileNative(`
+    import { resolve } from "path";
+    const entry = resolve("/tmp/onde-entry.ts");
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("source path.resolve rejects multiple arguments until variadic resolution is supported", () => {
+  expect(() => compileNative(`
+    import { resolve } from "path";
+    resolve("src", "onde.ts");
+  `)).toThrow("path.resolve currently accepts exactly one path");
+});
