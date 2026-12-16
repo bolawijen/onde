@@ -199,8 +199,10 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
       kind === SyntaxKind.VoidExpression) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return astText(table, node).length > 2;
-  if (kind === SyntaxKind.BigIntLiteral)
-    return BigInt(astText(table, node).replaceAll("_", "").slice(0, -1)) !== 0n;
+  if (kind === SyntaxKind.BigIntLiteral) {
+    const digits = astText(table, node).replaceAll("_", "").slice(0, -1).replace(/^0[xbo]/i, "");
+    return /[1-9a-f]/i.test(digits);
+  }
   if (kind === SyntaxKind.NumericLiteral)
     return Number(astText(table, node).replaceAll("_", "")) !== 0;
   if (kind === SyntaxKind.ConditionalExpression) {
