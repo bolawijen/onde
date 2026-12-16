@@ -143,11 +143,11 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
     const statement = parsed.statements[0];
     if (statement && ts.isVariableStatement(statement)) {
       const initializer = statement.declarationList.declarations[0]?.initializer;
-      if (initializer && ts.isParenthesizedExpression(initializer)) {
-        const parsedType = typeofExpression(initializer.expression, ctx);
-        if (parsedType !== undefined) type = parsedType;
-      } else if (initializer) {
-        const parsedType = typeofExpression(initializer, ctx);
+      let expression: ts.Expression | undefined = initializer;
+      while (expression && ts.isParenthesizedExpression(expression))
+        expression = expression.expression;
+      if (expression && ts.isTypeOfExpression(expression)) {
+        const parsedType = typeofExpression(expression.expression, ctx);
         if (parsedType !== undefined) type = parsedType;
       }
     }
