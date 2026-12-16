@@ -22,6 +22,14 @@ import { registerObjectLiteral } from "./object-literal";
 // level mutable globals.
 export const ARG_REG_COUNT = 6;
 
+function appendUnknownParameterLayouts(ctx: CompilerContext, count: number): void {
+  const previous = ctx.funcParamLayoutStates;
+  const states = new Uint8Array(previous.length + count);
+  states.set(previous);
+  ctx.funcParamLayoutStates = states;
+  for (let i = 0; i < count; i++) ctx.funcParamLayoutIds.push(0);
+}
+
 export function argRegister(index: number): number {
   switch (index) {
     case 0: return 7;
@@ -109,7 +117,8 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.length = 0;
     ctx.funcParamCounts.length = 0;
     ctx.funcParamNames.length = 0;
-    ctx.funcParamLayouts.length = 0;
+    ctx.funcParamLayoutStates = new Uint8Array(0);
+    ctx.funcParamLayoutIds.length = 0;
     ctx.funcLocalCounts.length = 0;
     ctx.funcStmts.length = 0;
     ctx.funcSources.length = 0;
@@ -146,7 +155,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcParamStarts.push(ctx.funcParamNames.length);
       ctx.funcParamCounts.push(params.length);
       ctx.funcParamNames.push(...params);
-      for (let parameter = 0; parameter < params.length; parameter++) ctx.funcParamLayouts.push(-1);
+      appendUnknownParameterLayouts(ctx, params.length);
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
       ctx.funcOwnerSources.push(sf);
@@ -267,7 +276,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcParamStarts.push(ctx.funcParamNames.length);
     ctx.funcParamCounts.push(params.length);
     ctx.funcParamNames.push(...params);
-    for (let parameter = 0; parameter < params.length; parameter++) ctx.funcParamLayouts.push(-1);
+    appendUnknownParameterLayouts(ctx, params.length);
     ctx.funcLocalCounts.push(fn.body.end - fn.body.pos);
     ctx.funcStmts.push(si);
     ctx.funcSources.push(sf);
