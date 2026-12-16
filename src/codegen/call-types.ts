@@ -479,12 +479,12 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
           const initializer = nameNode === -1 ? -1 : table.nextSiblings[nameNode];
           if (nameNode !== -1 && readIntern(astText(table, nameNode), ctx) === id &&
               initializer !== -1) {
-            const initialKind = table.kinds[unwrapTableExpression(table, initializer)];
-            if (initialKind === SyntaxKind.StringLiteral ||
-                initialKind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-                initialKind === SyntaxKind.TemplateExpression ||
-                tableTypeof(table, initializer, ctx) === "string")
-              return "string";
+            const initial = unwrapTableExpression(table, initializer);
+            const initialKind = table.kinds[initial];
+            if (initialKind !== SyntaxKind.Identifier) {
+              const initialType = tableTypeof(table, initial, ctx);
+              if (initialType !== undefined) return initialType;
+            }
           }
         }
         for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
