@@ -331,7 +331,13 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
   }
   const be = expr as ts.BinaryExpression;
   const op = cmpOpOf(be.operatorToken.kind);
-  if (op === undefined) return undefined;
+  if (op === undefined) {
+    // A non-comparison binary expression is still a valid JavaScript
+    // condition. Materialise its value and branch on truthiness, matching
+    // the AST-table condition path instead of rejecting it as unsupported.
+    if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+  }
   const missing = resolveMissingPropertyComparison(be, op, ctx);
   return missing ?? resolveTypeScriptBinaryOperands(be, op, ctx);
 }
