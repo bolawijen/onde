@@ -815,20 +815,9 @@ export function parse(source: Bytes): AstTable {
         bodyEnd = bodyStart + nodeLength(ast, body);
         token++;
       } else {
-        const bodyStart = tokens.starts[token];
-        const body = appendNode(ast, SyntaxKind.ExpressionStatement, loop, bodyStart, 0);
-        const expression = parseBinary(1);
-        attachChild(ast, body, expression);
-        if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
-          bodyEnd = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
-          setNodeLength(ast, body, bodyEnd - bodyStart);
-          token++;
-        } else if (hasLineBreak(source, ast.starts[expression] + nodeLength(ast, expression), tokens.starts[token])) {
-          bodyEnd = ast.starts[expression] + nodeLength(ast, expression);
-          setNodeLength(ast, body, bodyEnd - bodyStart);
-        } else {
-          throw new SyntaxError(`expected ';' after for-of body at byte ${tokens.starts[token]}`);
-        }
+        parseStatement(loop);
+        const body = lastChild(ast, loop);
+        bodyEnd = ast.starts[body] + nodeLength(ast, body);
       }
       setNodeLength(ast, loop, bodyEnd - start);
       return;
