@@ -48,7 +48,8 @@ function storeArrayElement(
 }
 
 export function initializeArray(name: string, elements: readonly ts.Expression[], ctx: CompilerContext, expr: expr): boolean {
-  if (elements.some((element) => element.kind === SyntaxKind.OmittedExpression)) return false;
+  for (const element of elements)
+    if (element.kind === SyntaxKind.OmittedExpression) return false;
   const base = allocArray(name, elements.length, ctx);
   if (base === undefined) return false;
   for (let i = 0; i < elements.length; i++)
@@ -106,7 +107,8 @@ export function bufferLoad(dest: number, name: any, indexExpr: any, buf: number,
 
   // Keep the base alive while evaluating a compound index. The index
   // evaluator uses scratch registers, so reserve the base and destination.
-  const indexReg = [R10, R11, 8].find((reg) => reg !== dest && reg !== name);
+  const indexReg = R10 !== dest && R10 !== name ? R10 :
+    R11 !== dest && R11 !== name ? R11 : 8 !== dest && 8 !== name ? 8 : undefined;
   if (indexReg === undefined) return false;
   pushReg(name, ctx);
   lowerElementIndex(indexReg, indexExpr, ctx, name);
