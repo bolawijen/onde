@@ -30,6 +30,10 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operator = operatorText(table, node);
     const operand = table.firstChildren[node];
+    if (operator === "!") {
+      const operandTruthiness = literalTruthiness(table, operand);
+      return operandTruthiness === undefined ? undefined : !operandTruthiness;
+    }
     if ((operator === "+" || operator === "-") && table.kinds[operand] === SyntaxKind.NumericLiteral)
       return Number(astText(table, operand).replaceAll("_", "")) !== 0;
   }
