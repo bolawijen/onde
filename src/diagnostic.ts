@@ -46,7 +46,7 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
 // lowering diagnostic. Normal compilation can still surface these as warnings.
 export function assertNoUnsupported(ctx: CompilerContext): void {
   if (ctx.warnings.size === 0) return;
-  const limit = 20;
+  const limit = 700;
   const warnings = Array.from(ctx.warnings);
   const details = warnings.slice(0, limit)
     .map((warning, index) => `${index + 1}. ${warning}`)
