@@ -7,7 +7,7 @@ describe("compile:if statements", () => {
       vars: { flag: true }
     });
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   });
 
@@ -23,7 +23,7 @@ describe("compile:if statements", () => {
   //   const ast = parse(toBytes("let flag = 1; if (flag) { let value = 2; }"));
   //   const ctx = createContext();
   //   zimmerframe(ctx).walk(ast);
-  //   expect(ctx.warnings).toEqual([]);
+  //   expect(Array.from(ctx.warnings)).toEqual([]);
   //   expect(ctx.vars).toHaveLength(2);
   // });
 
@@ -31,7 +31,7 @@ describe("compile:if statements", () => {
     const withElse = compile("if (true) { let thenValue = 1; } else { let elseValue = 2; }");
     const withoutElse = compile("if (true) { let thenValue = 1; }");
 
-    expect(withElse.warnings).toEqual([]);
+    expect(Array.from(withElse.warnings)).toEqual([]);
     expect(withElse.instructs.length).toBeGreaterThan(withoutElse.instructs.length);
   });
 
@@ -43,7 +43,7 @@ describe("compile:if statements", () => {
       "if (true) { let first = 1; } else { let third = 3; }"
     );
 
-    expect(nested.warnings).toEqual([]);
+    expect(Array.from(nested.warnings)).toEqual([]);
     expect(nested.instructs.length).toBeGreaterThan(simpleElse.instructs.length);
   });
 });
