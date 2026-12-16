@@ -559,7 +559,7 @@ test("import lowers a plugin namespace and member call", () => {
 
 test("linker resolves named imports through transitive star re-exports", () => {
   const ctx = link(
-    'import { answer } from "./barrel"; const result = answer();',
+    'import { answer } from "./barrel"; let result = answer();',
     [
       { specifier: "./barrel", source: 'export * from "./middle";' },
       { specifier: "./middle", source: 'export * from "./values";' },
