@@ -17,6 +17,8 @@ import {
 } from "./control-flow";
 import type { Operand } from "./control-flow";
 import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
+import { containsCall, containsDivMod } from "./call-analysis";
+export { containsCall, containsDivMod } from "./call-analysis";
 import {
   allocArray, allocBlob, allocObject, blobCall, dataAddr, stringAddr,
   evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned,
@@ -967,44 +969,6 @@ function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr:
 // TypeScript AST nodes can be plain structural objects in the bootstrap
 // frontend; getChildren() is not guaranteed to exist. Shared traversal supports
 // both nested-call checks and division/modulo checks.
-function visitNodeValue(value: unknown, visit: (child: ts.Node) => boolean): boolean {
-  if (value === null || typeof value !== "object") return false;
-  const child = value as { [key: string]: unknown; kind?: unknown; length?: unknown };
-  if (typeof child.kind === "number") return visit(value as ts.Node);
-  if (typeof child.length !== "number") return false;
-  for (let i = 0; i < (child.length as number); i++) {
-    const item = child[String(i)];
-    if (item !== null && typeof item === "object" &&
-        typeof (item as { kind?: unknown }).kind === "number" &&
-        visit(item as ts.Node)) return true;
-  }
-  return false;
-}
-
-function visitNodeChildren(node: ts.Node, visit: (child: ts.Node) => boolean): boolean {
-  const record = node as unknown as { [key: string]: unknown };
-  for (const key in record) {
-    if (key === "parent" || key === "symbol" || key === "locals" ||
-        key === "flowNode" || key === "emitNode" || key === "original" ||
-        key === "jsDocCache") continue;
-    if (visitNodeValue(record[key], visit)) return true;
-  }
-  return false;
-}
-
-export function containsCall(node: ts.Node): boolean {
-  if (node.kind === SyntaxKind.CallExpression) return true;
-  return visitNodeChildren(node, containsCall);
-}
-
-export function containsDivMod(node: ts.Node): boolean {
-  if (node.kind === SyntaxKind.BinaryExpression) {
-    const op = binOpOf((node as ts.BinaryExpression).operatorToken.kind);
-    if (op === BinOp.Div || op === BinOp.Mod) return true;
-  }
-  return visitNodeChildren(node, containsDivMod);
-}
-
 // Marshal one call argument into `reg`. Returns false (ting nothing) for
 // anything we cannot materialise into a single register.
 function identifierArg(reg: number, expression: ts.Expression, ctx: CompilerContext): boolean {
