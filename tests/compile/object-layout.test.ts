@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../../src/codegen/tables";
+import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNKNOWN } from "../../src/codegen/tables";
 import { readIntern } from "../../src/name";
 import * as ts from "typescript";
 import { objectAccess } from "../../src/codegen/object";
@@ -324,6 +324,22 @@ test("logical string addition follows a statically selected operand", () => {
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
+  expect(ctx.warnings).toEqual([]);
+});
+
+
+test("mixed logical addition does not claim a definite property type", () => {
+  const ctx = compile(`
+    let state = { label: 4 };
+    let flag = state.label;
+    state.label += flag && "!";
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_UNKNOWN);
   expect(ctx.warnings).toEqual([]);
 });
 
