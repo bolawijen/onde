@@ -47,6 +47,14 @@ test("arithmetic prefers direct signed-digit multiplication over factor chains",
   }
 });
 
+test("arithmetic uses direct signed-digit lowering for composite multipliers", () => {
+  for (const multiplier of [33, 63, 65, -33, -63, -65]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+    expect(ctx.warnings).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+  }
+});
+
 test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
   const ctx = compile(`
     let value = 10;

@@ -133,8 +133,8 @@ export function applyBinaryOperation(
     if (op === BIN_MUL) {
       const multiplier = Math.abs(value.imm);
 
-      // Prefer a single signed-digit sequence over multi-factor decompositions.
-      // For example, 33x and 65x are cheaper as (2^n + 1)x than 11*3x or 13*5x.
+      // Select the shortest known lowering before attempting factor chains.
+      // Direct signed-digit forms need one shift, one add/sub, and a register move.
       let directShift = 2;
       while (directShift <= 30 && multiplier !== 2 ** directShift - 1 && multiplier !== 2 ** directShift + 1) {
         directShift++;
