@@ -9,7 +9,8 @@ import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { getBuffer, bufferSize } from "./tables";
-import { tableTypeof } from "./call-types";
+import { tableTypeof, typeofExpression } from "./call-types";
+import * as ts from "typescript";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
@@ -134,6 +135,17 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
           candidateKind !== SyntaxKind.TemplateExpression &&
           candidateKind !== SyntaxKind.CallExpression) continue;
       type = tableTypeof(table, candidate, ctx);
+    }
+  }
+  if (type === undefined) {
+    const source = astText(table, index);
+    const parsed = ts.createSourceFile("typeof-argument.ts", `const __value = (${source});`, ts.ScriptTarget.Latest, true);
+    const statement = parsed.statements[0];
+    if (statement && ts.isVariableStatement(statement)) {
+      const initializer = statement.declarationList.declarations[0]?.initializer;
+      if (initializer && ts.isParenthesizedExpression(initializer))
+        type = typeofExpression(initializer.expression, ctx);
+      else if (initializer) type = typeofExpression(initializer, ctx);
     }
   }
   if (type === undefined) return false;
