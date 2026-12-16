@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { ARG_LIST, writeArg, writeArgList } from "./args";
 import { writeExprArg } from "./call-argument-values";
