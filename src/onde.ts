@@ -19,6 +19,7 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   const loadedIds = [entryId];
   const edgeImporters = [];
   const edgeSpecifiers = [];
+  const edgeTargets = [];
   const stackSources = [entryId];
   const stackAsts = [entry];
   const stackIndexes = [0];
@@ -50,9 +51,14 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
         break;
       }
     }
-    if (edgeIndex !== -1) continue;
+    if (edgeIndex !== -1) {
+      if (edgeTargets[edgeIndex] !== targetId)
+        throw new Error(`ambiguous module resolution for "${specifier}" from "${sourceId}"`);
+      continue;
+    }
     edgeImporters.push(sourceId);
     edgeSpecifiers.push(specifier);
+    edgeTargets.push(targetId);
     if (targetId === undefined) continue;
 
     const importRecord = { importerId: sourceId, specifier: specifier, sourceId: targetId };
