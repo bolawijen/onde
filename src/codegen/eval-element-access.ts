@@ -152,7 +152,7 @@ function isSafeElementModuloDivisor(expression: ts.Expression, ctx: CompilerCont
   return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
 }
 
-function canLowerElementIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
+export function canLowerElementIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
   if (!expression) return false;
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
