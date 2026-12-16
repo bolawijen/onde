@@ -36,7 +36,7 @@ function hasRexWOpcodeRange(ctx: ReturnType<typeof compile>, min: number, max: n
 test("negative signed-32-bit constants use sign-extending immediate MOV", () => {
   for (const value of [-1, -127, -128, -129, -2147483648]) {
     const ctx = compile(`let result = ${value};`);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc7]) || hasBytes(ctx, [0x48, 0xc7])).toBe(true);
     expect(hasRexWOpcodeRange(ctx, 0xb8, 0xbf)).toBe(false);
   }
@@ -44,13 +44,13 @@ test("negative signed-32-bit constants use sign-extending immediate MOV", () => 
 
 test("negative constants below signed-32-bit range retain MOVABS", () => {
   const ctx = compile("let result = -2147483649;");
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(hasRexWOpcodeRange(ctx, 0xb8, 0xbf)).toBe(true);
 });
 
 test("unary bitwise NOT handles numeric identifiers and numeric properties", () => {
   const ctx = compile(`\n    let value = 7;\n    let object = { value: 12 };\n    let fromIdentifier = ~value;\n    let fromProperty = ~object.value;\n  `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(hasBytes(ctx, [0xf7])).toBe(true);
   // r10/r11 destinations encode REX.R/B as 0x4c/0x4d, not only 0x48/0x49.
   expect([0x48, 0x49, 0x4c, 0x4d].some((rex) => hasBytes(ctx, [rex, 0x63]))).toBe(true);
@@ -59,7 +59,7 @@ test("unary bitwise NOT handles numeric identifiers and numeric properties", () 
 test("arithmetic lowers register addition", () => {
   const ctx = compile("let left = 7; let right = 5; let result = left + right;");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -68,7 +68,7 @@ test("arithmetic prefers one immediate multiply for signed-digit constants in im
   for (const multiplier of [7, 15, 17, 31, 33, 63, 65, 127, 129, -7, -15, -17, -31, -33, -63, -65, -127, -129]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(
       hasRexWOpcode(ctx, [0x69, 0x6b]),
     ).toBe(true);
@@ -89,7 +89,7 @@ test("arithmetic uses sign-extended byte immediates for add, subtract, and bitwi
     let xorLow = value ^ -128;
     let xorHigh = value ^ 127;
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(hasBytes(ctx, [0x49, 0x83]) || hasBytes(ctx, [0x48, 0x83])).toBe(true);
 });
 
@@ -102,14 +102,14 @@ test("arithmetic retains 32-bit immediates outside signed-byte range", () => {
     let combined = value | 256;
     let toggled = value ^ -129;
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(hasBytes(ctx, [0x49, 0x81]) || hasBytes(ctx, [0x48, 0x81])).toBe(true);
 });
 
 test("arithmetic uses compact signed 8-bit IMUL immediates", () => {
   for (const multiplier of [-127, -17, 7, 63, 127]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(hasRexWOpcode(ctx, [0x6b])).toBe(true);
     expect(hasRexWOpcode(ctx, [0x69])).toBe(false);
   }
@@ -118,7 +118,7 @@ test("arithmetic uses compact signed 8-bit IMUL immediates", () => {
 test("arithmetic keeps full-width IMUL immediates outside signed 8-bit range", () => {
   for (const multiplier of [-129, 129, 2147483647]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(hasRexWOpcode(ctx, [0x69])).toBe(true);
   }
 });
@@ -126,7 +126,7 @@ test("arithmetic keeps full-width IMUL immediates outside signed 8-bit range", (
 test("expression arithmetic materializes wide multiply immediates with MOVABS", () => {
   for (const multiplier of [2147483650, 4294967298, -2147483650, -9007199254740990]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(hasRexWOpcodeRange(ctx, 0xb8, 0xbf)).toBe(true);
     expect(hasBytes(ctx, [0x0f, 0xaf])).toBe(true);
   }
@@ -136,7 +136,7 @@ test("arithmetic retains signed-digit lowering when the multiplier exceeds imm32
   for (const multiplier of [2147483649, -2147483649, 4294967295, -4294967295]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(
       hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1]),
     ).toBe(true);
@@ -147,7 +147,7 @@ test("arithmetic uses one immediate multiply instead of factor chains", () => {
   for (const multiplier of [11, 13, 17, 19, 21, 35, 51, 57, 121, 143, 169, -11, -21, -51]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(
       hasRexWOpcode(ctx, [0x69, 0x6b]),
     ).toBe(true);
@@ -158,7 +158,7 @@ test("arithmetic keeps signed power-of-two multipliers on the shift path", () =>
   for (const multiplier of [16, 32, 1024, 1073741824, -16, -32, -1024, -1073741824]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
     expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
   }
@@ -169,7 +169,7 @@ test("arithmetic lowers signed-digit constants at the safe-integer boundary", ()
     -4503599627370497, -9007199254740991]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
     expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
   }
@@ -180,7 +180,7 @@ test("arithmetic uses shifts for safe power-of-two multipliers beyond imm32", ()
     -2147483648, -4294967296, -1099511627776, -4503599627370496]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
     expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
   }
@@ -262,7 +262,7 @@ test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
     let remainderByNegativeOneThousandTwentyFour = value % -1024;
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -275,7 +275,7 @@ test("arithmetic compiles negative dividends with signed power-of-two divisors",
     let positiveLargeQuotient = negativeValue / 1073741824;
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -301,7 +301,7 @@ test("arithmetic removes identity operations with constant right operands", () =
     let xorMask = value ^ 255;
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -316,7 +316,7 @@ test("if comparisons materialize wide positive and negative integer operands", (
   ]) {
     const ctx = compile(source);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
@@ -328,7 +328,7 @@ test("if conditions read nested Bytes lengths in safe-integer expressions", () =
         64 + context.instructs.length + context.internPool.length > 0xffffffff) {}
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -342,7 +342,7 @@ test("if conditions lower negated safe-integer checks and chained overflow guard
       throw new RangeError("compiled image exceeds the ELF/imm32 address range");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -358,7 +358,7 @@ test("if conditions preserve nested Bytes layouts returned from functions", () =
       throw new RangeError("compiled image exceeds the ELF/imm32 address range");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -368,7 +368,7 @@ test("comparisons use sign-extended byte immediates when possible", () => {
     if (value >= -128) {}
     if (value <= 127) {}
   `);
-  expect(compact.warnings).toEqual([]);
+  expect(Array.from(compact.warnings)).toEqual([]);
   expect(hasBytes(compact, [0x49, 0x83]) || hasBytes(compact, [0x48, 0x83])).toBe(true);
 
   const wide = compile(`
@@ -376,7 +376,7 @@ test("comparisons use sign-extended byte immediates when possible", () => {
     if (value >= -129) {}
     if (value <= 128) {}
   `);
-  expect(wide.warnings).toEqual([]);
+  expect(Array.from(wide.warnings)).toEqual([]);
   expect(hasBytes(wide, [0x49, 0x81]) || hasBytes(wide, [0x48, 0x81])).toBe(true);
 });
 
@@ -387,7 +387,7 @@ test("if comparisons keep signed 32-bit immediate boundaries", () => {
   ]) {
     const ctx = compile(source);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
@@ -399,7 +399,7 @@ test("arithmetic rejects string concatenation instead of adding pointers", () =>
   ]) {
     const ctx = compile(source);
 
-    expect(ctx.warnings.some((warning) => warning.includes("BinaryExpression"))).toBe(true);
+    expect(Array.from(ctx.warnings).some((warning) => warning.includes("BinaryExpression"))).toBe(true);
     expect(ctx.instructs.length).toBe(0);
   }
 });
@@ -413,7 +413,7 @@ test("arithmetic handles wide immediates, grouped expressions, and division", ()
   ]) {
     const ctx = compile(source);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
