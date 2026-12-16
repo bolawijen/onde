@@ -1,4 +1,5 @@
 import type * as ts from "typescript";
+import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -21,6 +22,64 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
+
+type CodegenCheckpoint = Record<string, unknown>;
+
+function cloneCheckpointValue(value: unknown, seen = new Map<object, unknown>()): unknown {
+  if (value === null || typeof value !== "object") return value;
+  const object = value as object;
+  const previous = seen.get(object);
+  if (previous !== undefined) return previous;
+  if (value instanceof Uint8Array) return value.slice();
+  if (value instanceof Bytes) {
+    const copy = new Bytes(value.buffer.slice(), value.length);
+    seen.set(object, copy);
+    return copy;
+  }
+  if (Array.isArray(value)) {
+    const copy: unknown[] = [];
+    seen.set(object, copy);
+    for (const item of value) copy.push(cloneCheckpointValue(item, seen));
+    return copy;
+  }
+  if (value instanceof Map) {
+    const copy = new Map();
+    seen.set(object, copy);
+    for (const [key, item] of value) copy.set(cloneCheckpointValue(key, seen), cloneCheckpointValue(item, seen));
+    return copy;
+  }
+  if (value instanceof Set) {
+    const copy = new Set();
+    seen.set(object, copy);
+    for (const item of value) copy.add(cloneCheckpointValue(item, seen));
+    return copy;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+  const copy = Object.create(prototype) as Record<string, unknown>;
+  seen.set(object, copy);
+  for (const [key, item] of Object.entries(value as Record<string, unknown>))
+    copy[key] = cloneCheckpointValue(item, seen);
+  return copy;
+}
+
+function checkpointCodegen(ctx: CompilerContext): CodegenCheckpoint {
+  const checkpoint: CodegenCheckpoint = {};
+  for (const [key, value] of Object.entries(ctx))
+    checkpoint[key] = cloneCheckpointValue(value);
+  return checkpoint;
+}
+
+function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): void {
+  const warnings = ctx.warnings.slice((checkpoint.warnings as string[]).length);
+  const pluginErrors = ctx.pluginErrors.slice((checkpoint.pluginErrors as string[]).length);
+  for (const key of Object.keys(ctx))
+    if (!(key in checkpoint)) delete (ctx as any)[key];
+  for (const [key, value] of Object.entries(checkpoint))
+    (ctx as any)[key] = value;
+  ctx.warnings.push(...warnings);
+  ctx.pluginErrors.push(...pluginErrors);
+}
 
 function sourceImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[]; namespace?: string } {
   let spec = "";
@@ -632,29 +691,36 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const is = node as ts.IfStatement;
       const table = node as AstTable;
       if (table.source) {
+        const checkpoint = checkpointCodegen(ctx);
         const conditionIndex = table.firstChildren[index];
-        const conditionStart = ctx.instructs.length;
         const cond = resolveCondition(table, ctx, conditionIndex);
         if (!cond) {
-          // Roll back code emitted by earlier operands when a later short-circuit
-          // operand is unsupported; a failed if must not leak partial instructions.
-          ctx.instructs.length = conditionStart;
-          // ctx.warnings.push(`source IfStatement condition at byte ${table.starts[conditionIndex]} is not lowered`);
+          rollbackCodegen(ctx, checkpoint);
           ctx.warnings.push(notLowered(table, index, {
-            what: `IfStatement condition at byte ${table.starts[conditionIndex]}`,
+            what: `source IfStatement condition at byte ${table.starts[conditionIndex]}`,
             kindNames: syntaxKindNames,
-          }).message)
+          }).message);
           return;
         }
         cmp(cond.left, cond.right, ctx);
         const skip = jccFalse(cond.jcc, ctx);
         const body = table.nextSiblings[conditionIndex];
         const elseBody = body === -1 ? -1 : table.nextSiblings[body];
+        const branchWarnings = ctx.warnings.length;
         if (body !== -1) visit(body, table, ctx);
+        if (ctx.warnings.length !== branchWarnings) {
+          rollbackCodegen(ctx, checkpoint);
+          return;
+        }
         if (elseBody !== -1) {
           const done = jmp(ctx);
           patchJump(skip, ctx.instructs.length, ctx);
+          const elseWarnings = ctx.warnings.length;
           visit(elseBody, table, ctx);
+          if (ctx.warnings.length !== elseWarnings) {
+            rollbackCodegen(ctx, checkpoint);
+            return;
+          }
           patchJump(done, ctx.instructs.length, ctx);
         } else {
           patchJump(skip, ctx.instructs.length, ctx);
@@ -662,10 +728,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
 
-      const conditionStart = ctx.instructs.length;
+      const checkpoint = checkpointCodegen(ctx);
       const cond = resolveCondition(is.expression, ctx);
       if (!cond) {
-        ctx.instructs.length = conditionStart;
+        rollbackCodegen(ctx, checkpoint);
         warnUnsupported(is.expression, "IfStatement condition is not supported; branch omitted", ctx);
         return;
       }
@@ -674,12 +740,22 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       cmp(cond.left, cond.right, ctx);
       const skip = jccFalse(cond.jcc, ctx);
 
+      const thenWarnings = ctx.warnings.length;
       visitStatement(index, is.thenStatement, ctx);
+      if (ctx.warnings.length !== thenWarnings) {
+        rollbackCodegen(ctx, checkpoint);
+        return;
+      }
 
       if (is.elseStatement) {
         const done = jmp(ctx);
         patchJump(skip, ctx.instructs.length, ctx);
+        const elseWarnings = ctx.warnings.length;
         visitStatement(index, is.elseStatement, ctx);
+        if (ctx.warnings.length !== elseWarnings) {
+          rollbackCodegen(ctx, checkpoint);
+          return;
+        }
         patchJump(done, ctx.instructs.length, ctx);
       } else {
         patchJump(skip, ctx.instructs.length, ctx);
