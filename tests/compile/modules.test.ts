@@ -743,6 +743,22 @@ test("linker preserves return layout and parameter metadata for aliased imports"
 });
 
 
+test("TypeScript frontend rejects default imports instead of linking them as named exports", () => {
+  const table = (source: string) => typeScriptAstTable(
+    parseTypeScriptSource("test.ts", source) as ts.SourceFile,
+  );
+  const ctx = generateModules(
+    table('import remote from "./remote"; let result = remote();'),
+    [{ specifier: "./remote", ast: table("export function remote() { return 2; }") }],
+    createContext(),
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./remote" imported by "<entry>" uses unsupported default import "remote"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("TypeScript frontend detects imported names shadowed by destructuring", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
