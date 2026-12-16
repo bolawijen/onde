@@ -36,6 +36,7 @@ import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { tableTypeof } from "./call-types";
+import { resolveMember } from "../plugin";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;

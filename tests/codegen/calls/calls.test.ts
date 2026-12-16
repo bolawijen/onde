@@ -6,7 +6,7 @@ import { tableTypeof } from "../../../src/codegen/call-types";
 import { SyntaxKind } from "../../../src/parser/syntax";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
-import { ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber } from "../../../src/codegen/args";
+import { ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
 import { readIntern, writeIntern } from "../../../src/name";
@@ -68,6 +68,32 @@ test("call analysis detects nested calls in structural AST nodes", () => {
   expect(containsCall(synthetic)).toBe(true);
 });
 
+
+test("source plugin calls lower identifier arguments without missing helpers", () => {
+  const file = createSourceFile(
+    "identifier-plugin-call.ts",
+    "import { accept } from 'test'; const value = 123; accept(value);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const ctx = createContext();
+  let argumentKind = -1;
+  let argumentValue: number | undefined;
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    members: {
+      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+        argumentKind = readArgKind(args, 0, context);
+        argumentValue = readArgNumber(args, 0, context);
+      },
+    },
+  });
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(ctx.warnings).toEqual([]);
+  expect(argumentKind).toBe(ARG_NUMBER);
+  expect(argumentValue).toBe(123);
+});
 
 test("source plugin calls lower conditional arguments into runtime registers", () => {
   const file = createSourceFile(
