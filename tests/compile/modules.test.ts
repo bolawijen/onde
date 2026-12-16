@@ -895,3 +895,18 @@ test("module resolution falls back only to a unique unowned dependency", () => {
   expect(resolveLinkedSource("/src/main.ts", "./shared", [first])).toBe(first);
   expect(resolveLinkedSource("/src/main.ts", "./shared", [first, second])).toBeUndefined();
 });
+
+test("legacy module resolution never treats canonical modules as unowned fallbacks", () => {
+  const canonical = {
+    specifier: "./shared",
+    sourceId: "/src/other/shared.ts",
+    ast: parse("export function unrelated() {}"),
+  };
+  const unowned = {
+    specifier: "./shared",
+    ast: parse("export function expected() {}"),
+  };
+
+  expect(resolveLinkedSource(undefined, "./shared", [canonical, unowned])).toBe(unowned);
+  expect(resolveLinkedSource(undefined, "./shared", [canonical])).toBeUndefined();
+});

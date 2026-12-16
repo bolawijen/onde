@@ -62,7 +62,7 @@ export function resolveLinkedSource(
   }
   let fallback: LinkedSource | undefined;
   for (const dependency of dependencies) {
-    if (dependency.importerId !== undefined || dependency.specifier !== specifier) continue;
+    if (dependency.importerId !== undefined || dependency.sourceId !== undefined || dependency.specifier !== specifier) continue;
     if (fallback !== undefined) return undefined;
     fallback = dependency;
   }
