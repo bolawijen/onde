@@ -766,6 +766,15 @@ test("namespace parameter shadows an imported namespace in function scope", () =
   expect(ctx.warnings).toEqual([]);
 });
 
+test("namespace parameters shadow imports in arrow and function expressions", () => {
+  const ctx = link(
+    'import * as math from "./math"; const arrow = (math) => math.privateValue; const expression = function(math) { return math.otherPrivateValue; };',
+    [{ specifier: "./math", source: "export function add() { return 1; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("linker rejects a private namespace member through optional property access", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math?.SECRET;',
