@@ -6,7 +6,11 @@ import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
-import { addReg, bitwiseReg, divMod, imulReg, loadElem, loadElemIndexed, movImm, movReg, neg, popReg, pushReg, subReg } from "./control-flow";
+import {
+  addReg, bitwiseReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
+  loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
+} from "./control-flow";
+import { CmpOp } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, bufferSize, bufferSigned, evalString } from "./tables";
 import { stringChar } from "./string";
@@ -143,6 +147,28 @@ export function tableElementAccess(
   if (obj < 0) return false;
   const arg = table.nextSiblings[obj];
   if (arg < 0 || table.kinds[obj] !== SyntaxKind.Identifier) return false;
+
+  const objectId = readIntern(astText(table, obj), ctx);
+  if (ctx.arrayVars[objectId] === 2) {
+    // The forwarded Bun.argv pointer addresses argc; argv[1] is the process
+    // executable and argv[2] is the first user-supplied argument.
+    const constantIndex = tableIndexConstant(table, arg, ctx);
+    if (constantIndex === undefined || constantIndex < 1) return false;
+    const displacement = elementDisplacement(constantIndex, 8);
+    if (displacement === undefined) return false;
+    const base = nameValueRegister(objectId, dest === 10 ? 11 : 10, ctx);
+    if (base === undefined || base === dest) return false;
+
+    loadElem(dest, base, 0, 8, false, ctx);
+    cmp({ reg: dest }, { imm: constantIndex }, ctx);
+    const missing = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+    loadElem(dest, base, displacement, 8, false, ctx);
+    const done = jmp(ctx);
+    patchJump(missing, ctx.instructs.length, ctx);
+    movImm(dest, 0, ctx);
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
 
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;

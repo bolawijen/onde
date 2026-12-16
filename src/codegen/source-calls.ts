@@ -8,7 +8,7 @@ import {
 import { CmpOp } from "./ops";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
-import { cStringStartsWith } from "./string";
+import { cStringEndsWith, cStringStartsWith } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -50,6 +50,30 @@ function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx:
   const source = astText(table, argument);
   const prefix = source.slice(1, -1);
   return cStringStartsWith(dest, base, prefix, ctx);
+}
+
+function stringEndsWith(dest: number, table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || astText(table, property) !== "endsWith") return false;
+  const argument = table.nextSiblings[callee];
+  if (argument === -1 || table.nextSiblings[argument] !== -1 ||
+      (table.kinds[argument] !== SyntaxKind.StringLiteral &&
+       table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
+  if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+
+  const id = readIntern(astText(table, receiver), ctx);
+  if (id === -1) return false;
+  const location = readNameLocation(id, ctx);
+  if (!location) return false;
+  const base = location.kind === "global" && location.register !== undefined
+    ? location.register : CALL_CALL_R_RAX;
+  if (!(location.kind === "global" && location.register !== undefined))
+    loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
+  const source = astText(table, argument);
+  return cStringEndsWith(dest, base, source.slice(1, -1), ctx);
 }
 
 function conditionalJump(opcode: number, ctx: CompilerContext): number {
@@ -242,6 +266,7 @@ export function sourceCall(
 ): boolean {
   return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
     stringStartsWith(dest, table, index, ctx) ||
+    stringEndsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx, evaluate) ||
     (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate, resolveNamespaceFunction));
 }

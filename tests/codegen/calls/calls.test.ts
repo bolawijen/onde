@@ -10,8 +10,55 @@ import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../src/codegen/control-flow";
-import { readIntern, writeIntern } from "../../../src/name";
+import { readIntern, writeIntern, writeNameLocation } from "../../../src/name";
 import { sourceUserCall } from "../../../src/codegen/call-user";
+import { tableElementAccess } from "../../../src/codegen/eval-element-access";
+import { sourceCall } from "../../../src/codegen/call-source-dispatch";
+
+test("source user calls forward Bun.argv as an indexed argument vector", () => {
+  const callFile = createSourceFile("argv-forward.ts", "ns.run(Bun.argv);", ScriptTarget.Latest, true);
+  const callTable = typeScriptAstTable(callFile);
+  const callIndex = callTable.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  const parameterId = writeIntern("argv", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamStarts.push(0);
+  ctx.funcParamCounts.push(1);
+  ctx.funcParamNames.push(parameterId);
+
+  expect(sourceUserCall(0, callTable, callIndex, ctx, () => false)).toBe(true);
+  expect(ctx.arrayVars[parameterId]).toBe(2);
+
+  const accessFile = createSourceFile("argv-index.ts", "argv[2];", ScriptTarget.Latest, true);
+  const accessTable = typeScriptAstTable(accessFile);
+  const accessIndex = accessTable.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  writeNameLocation(parameterId, ctx);
+  expect(tableElementAccess(0, accessTable, accessIndex, ctx, () => false)).toBe(true);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source call lowering supports runtime string endsWith arguments", () => {
+  const file = createSourceFile(
+    "runtime-string-ends-with.ts",
+    'path.endsWith("/src/onde.ts");',
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  const ctx = createContext();
+  writeNameLocation(writeIntern("path", ctx), ctx);
+
+  expect(sourceCall(0, table, callIndex, ctx)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.warnings).toEqual([]);
+});
 
 test("Bun argument access exports and recognizes supported argv indexes", () => {
   const valid = createSourceFile("valid.ts", "Bun.argv[2];", ScriptTarget.Latest, true)

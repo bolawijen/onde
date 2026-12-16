@@ -35,6 +35,18 @@ function unwrapExpression(table: AstTable, node: number): number {
   return node;
 }
 
+function isBunArgv(table: AstTable, index: number): boolean {
+  const expression = unwrapExpression(table, index);
+  if (expression === -1 || table.kinds[expression] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[expression];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  return receiver !== -1 && property !== -1 &&
+    table.kinds[receiver] === SyntaxKind.Identifier &&
+    table.kinds[property] === SyntaxKind.Identifier &&
+    astText(table, receiver) === "Bun" &&
+    astText(table, property) === "argv";
+}
+
 function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
   const callee = unwrapExpression(table, table.firstChildren[index]);
   if (callee === -1) return -1;
@@ -80,7 +92,17 @@ function lowerSourceCallArgument(
   index: number,
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, index: number) => boolean,
+  stackSize: number,
 ): boolean {
+  if (isBunArgv(table, index)) {
+    // Process entry lays out argc at [rsp]. In a compiled function, that
+    // word is 56 bytes above rsp (six saved variable registers + return IP).
+    // Include the outgoing stack-argument area reserved by this call.
+    movReg(dest, 4, ctx);
+    const offset = (ctx.localNames ? 56 : 0) + stackSize;
+    if (offset > 0) addImm(dest, offset, ctx);
+    return true;
+  }
   const numeric = unwrapExpression(table, index);
   if (numeric !== -1 && (
     table.kinds[numeric] === SyntaxKind.NumericLiteral ||
@@ -113,6 +135,7 @@ function userCallArguments(
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, index: number) => boolean,
   argIndex: number,
+  stackSize: number,
 ): boolean {
   if (arg === -1) return true;
 
@@ -129,7 +152,7 @@ function userCallArguments(
 
   const stackArgument = argIndex >= ARG_REG_COUNT;
   const destination = stackArgument ? CALL_CALL_R_RAX : argRegister(argIndex);
-  const supported = lowerSourceCallArgument(destination, table, arg, ctx, expr);
+  const supported = lowerSourceCallArgument(destination, table, arg, ctx, expr, stackSize);
 
   if (preservePrevious) {
     for (let previous = preserveCount - 1; previous >= 0; previous--)
@@ -140,7 +163,7 @@ function userCallArguments(
   if (stackArgument)
     store(4, (argIndex - ARG_REG_COUNT) * 8, CALL_CALL_R_RAX, ctx);
 
-  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
+  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1, stackSize);
 }
 
 export function sourceUserCall(
@@ -186,10 +209,19 @@ export function sourceUserCall(
 
   const stackSize = stackArgumentAreaSize(argumentCount);
   if (stackSize > 0) subImm(4, stackSize, ctx);
-  if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
+  if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0, stackSize)) {
     if (stackSize > 0) addImm(4, stackSize, ctx);
     ctx.warnings.push(`source function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
+  }
+  // Tag the target parameter so its indexed reads use the forwarded argv vector.
+  argument = table.nextSiblings[table.firstChildren[index]];
+  for (let parameter = 0; parameter < parameterCount && argument !== -1; parameter++) {
+    if (isBunArgv(table, argument)) {
+      const parameterId = ctx.funcParamNames[layoutStart + parameter];
+      if (parameterId !== undefined) ctx.arrayVars[parameterId] = 2;
+    }
+    argument = table.nextSiblings[argument];
   }
   recordCall(call(ctx), fi, ctx);
   if (stackSize > 0) addImm(4, stackSize, ctx);
