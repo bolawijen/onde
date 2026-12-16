@@ -262,6 +262,18 @@ test("ElementAccessExpression: rejects unsupported index before emitting instruc
 });
 
 
+test("ElementAccessExpression assignment: accepts numeric separators in indexes and values", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
+  const source = ts.createSourceFile("index.ts", "values[1_0] = 9_000;", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression assignment: lowers computed indexes before the value", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
   const source = ts.createSourceFile("index.ts", "values[(index + 1) * 2] = index + 2;", ts.ScriptTarget.Latest, true);
