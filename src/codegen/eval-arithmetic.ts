@@ -133,13 +133,20 @@ export function applyBinaryOperation(
     if (op === BIN_MUL) {
       const multiplier = Math.abs(value.imm);
 
-      // Select the shortest known lowering before attempting factor chains.
-      // Direct signed-digit forms need one shift, one add/sub, and a register move.
+      // Prefer one IMUL-immediate over a longer shift/add signed-digit sequence.
+      // Powers of two and 3/5/9 are handled by their dedicated fast paths.
+      if (value.imm >= -0x80000000 && value.imm <= 0x7fffffff &&
+          !Number.isInteger(Math.log2(multiplier))) {
+        imulImm(dest, value.imm, ctx);
+        return true;
+      }
+
+      // Signed-digit lowering remains useful when the multiplier does not fit imm32.
       let directShift = 2;
-      while (directShift <= 30 && multiplier !== 2 ** directShift - 1 && multiplier !== 2 ** directShift + 1) {
+      while (directShift <= 53 && multiplier !== 2 ** directShift - 1 && multiplier !== 2 ** directShift + 1) {
         directShift++;
       }
-      if (directShift <= 30) {
+      if (directShift <= 53) {
         const scratch = dest === R10 ? R11 : R10;
         movReg(scratch, dest, ctx);
         shiftLeftImm(scratch, directShift, ctx);
@@ -147,14 +154,6 @@ export function applyBinaryOperation(
         else subReg(scratch, dest, ctx);
         movReg(dest, scratch, ctx);
         if (value.imm < 0) neg(dest, ctx);
-        return true;
-      }
-
-      // A single IMUL-immediate avoids multi-instruction factor chains.
-      // Keep powers of two on the shift path and 3/5/9 on their LEA fast paths.
-      if (multiplier > 9 && multiplier <= 0x7fffffff &&
-          !Number.isInteger(Math.log2(multiplier))) {
-        imulImm(dest, value.imm, ctx);
         return true;
       }
 

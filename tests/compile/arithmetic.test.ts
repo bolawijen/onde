@@ -23,20 +23,25 @@ test("arithmetic lowers register addition", () => {
 });
 
 
-test("arithmetic uses direct signed-digit lowering for positive and negative multipliers", () => {
-  for (const multiplier of [33, 63, 65, 127, 129, -33, -63, -65, -127, -129]) {
+test("arithmetic prefers one immediate multiply for signed-digit constants in imm32", () => {
+  for (const multiplier of [7, 15, 17, 31, 33, 63, 65, 127, 129, -7, -15, -17, -31, -33, -63, -65, -127, -129]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
-    const magnitude = Math.abs(multiplier);
-    const shift = Math.log2(
-      magnitude === 2 ** Math.ceil(Math.log2(magnitude)) - 1
-        ? magnitude + 1
-        : magnitude - 1,
-    );
 
     expect(ctx.warnings).toEqual([]);
     expect(
-      hasBytes(ctx, [0x49, 0xc1, 0xe2, shift]) ||
-      hasBytes(ctx, [0x49, 0xc1, 0xe3, shift]),
+      hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69]) ||
+      hasBytes(ctx, [0x48, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]),
+    ).toBe(true);
+  }
+});
+
+test("arithmetic retains signed-digit lowering when the multiplier exceeds imm32", () => {
+  for (const multiplier of [2147483649, -2147483649, 4294967295, -4294967295]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(
+      hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1]),
     ).toBe(true);
   }
 });
