@@ -2,9 +2,9 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
-import { addImm, addReg, divMod, imulImm, imulReg, movImm, popReg, pushReg, subImm, subReg } from "./control-flow";
+import { addImm, addReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump, popReg, pushReg, subImm, subReg } from "./control-flow";
 import type { BinOp } from "./ops";
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_POW, CMP_NE } from "./ops";
 
 const R_RAX = 0;
 const R_R10 = 10;
@@ -64,6 +64,30 @@ export function applyExpressionBinaryOperation(
 
   const rhs = resolveRightOperand(right, dest, ctx, callbacks.evaluate, callbacks.resolveOperand, callbacks.containsDivMod);
   if (!rhs) return false;
+
+  if (op === BIN_POW) {
+    if (dest === R_RAX) return false;
+    const exponent = dest === R_R10 ? R_R11 : R_R10;
+    if ("imm" in rhs) {
+      if (!Number.isSafeInteger(rhs.imm) || rhs.imm < 0) return false;
+      movImm(exponent, rhs.imm, ctx);
+    } else if (rhs.reg !== exponent) {
+      movReg(exponent, rhs.reg, ctx);
+    }
+    pushReg(R_RAX, ctx);
+    movImm(R_RAX, 1, ctx);
+    const loop = ctx.instructs.length;
+    cmp({ reg: exponent }, { imm: 0 }, ctx);
+    const done = jccFalse(CMP_NE, ctx);
+    imulReg(R_RAX, dest, ctx);
+    subImm(exponent, 1, ctx);
+    const repeat = jmp(ctx);
+    patchJump(repeat, loop, ctx);
+    patchJump(done, ctx.instructs.length, ctx);
+    movReg(dest, R_RAX, ctx);
+    popReg(R_RAX, ctx);
+    return true;
+  }
 
   switch (op) {
     case BIN_ADD:
