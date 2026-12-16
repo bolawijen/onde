@@ -71,9 +71,14 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
 }
 
 export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return tableTypeof(table, table.firstChildren[index], ctx);
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression)
+    node = table.firstChildren[node];
+  const kind = table.kinds[node];
+  index = node;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return "string";
   if (kind === SyntaxKind.NumericLiteral) return "number";
