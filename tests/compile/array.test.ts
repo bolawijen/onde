@@ -218,7 +218,7 @@ test("ElementAccessExpression: lowers binary indexes with numeric separators", (
 });
 
 test("source-table ElementAccessExpression: lowers binary indexes with numeric separators", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 1; }`);
   const table = parse("values[index + 1_0];");
   const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
