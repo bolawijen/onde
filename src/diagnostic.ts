@@ -6,6 +6,21 @@ import type { AstTable } from "./parser/ast";
 import { decodeUtf8 } from "./name";
 // import { Bytes } from "./bytes";
 
+// Source offsets identify occurrences, not distinct unsupported lowering rules.
+// Keep the first location while deduplicating the same rule within a source file.
+export function warningKey(warning: string): string {
+  return warning
+    .replace(/ at byte \\d+/g, "")
+    .replace(/^(.*?):\\d+:\\d+: warning:/, "$1: warning:");
+}
+
+export function addWarning(ctx: CompilerContext, warning: string): void {
+  const key = warningKey(warning);
+  if (ctx.warningKeys.has(key)) return;
+  ctx.warningKeys.add(key);
+  addWarning(ctx, warning);
+}
+
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
   if (node.source) {
     // tambahin versi soa
@@ -14,16 +29,16 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
       const source = node.getSourceFile();
       const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source, false));
       const warning = `${source.fileName}:${line + 1}:${character + 1}: warning: ${message} (${syntaxKindName(node.kind)})`;
-      ctx.warnings.add(warning);
+      addWarning(ctx, warning);
       return;
     }
     const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
     const warning = `warning: ${message} (${kind})`;
-    ctx.warnings.add(warning);
+    addWarning(ctx, warning);
   } else {
     const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
     const warning = `warning: ${message} (${kind})`;
-    ctx.warnings.add(warning);
+    addWarning(ctx, warning);
   }
 }
 
