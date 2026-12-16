@@ -446,10 +446,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
       const message = throwMessage(table, index);
-      if (message === undefined)
-        ctx.warnings.push(`source ThrowStatement at byte ${table.starts[index]} is not lowered`);
-      else
-        emitThrowMessage(message, ctx);
+      // Exception construction is not retained by the native runtime yet,
+      // but a throw must still terminate the generated program rather than
+      // silently fall through. Preserve a static message when available.
+      emitThrowMessage(message ?? "uncaught exception", ctx);
       return;
     }
 
