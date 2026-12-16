@@ -154,10 +154,25 @@ export function tableObjectAccess(
     if (rootId >= 0 && ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
       const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+      let isParameter = false;
       for (let parameter = 0; parameter < count; parameter++) {
         if (ctx.funcParamNames[start + parameter] !== rootId) continue;
+        isParameter = true;
         layout = ctx.funcParamLayouts.get(ctx.activeFunction)?.[parameter] ?? layout;
         break;
+      }
+      // Imported helpers can be compiled before their caller's parameter
+      // layout has propagated. If the requested field identifies exactly one
+      // registered object shape, use that shape for the typed object parameter.
+      if (isParameter && layout === -1) {
+        const firstProperty = properties[0];
+        let candidate = -1;
+        for (let possible = 0; possible < ctx.objectPropStarts.length; possible++) {
+          if (objectPropertySlotById(possible, firstProperty, ctx) < 0) continue;
+          if (candidate !== -1) { candidate = -2; break; }
+          candidate = possible;
+        }
+        if (candidate >= 0) layout = candidate;
       }
     }
     base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
