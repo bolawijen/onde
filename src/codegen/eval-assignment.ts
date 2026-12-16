@@ -157,7 +157,7 @@ export function assignTableAssignment(
     ctx.objectPropValueTypes[access.slot] = operator !== "="
       ? operator === "+=" && isStringValue(table, right, ctx) ? PROP_STRING
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
-      : operator === "+=" && previousType === PROP_BOOLEAN && (
+      : operator === "+=" && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) && (
           isNumericPropertyAdditionOperand(table, right, ctx)
         ) ? PROP_NUMBER
       : operator === "+=" && previousType === PROP_NUMBER ? PROP_NUMBER
