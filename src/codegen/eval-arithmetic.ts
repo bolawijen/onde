@@ -157,6 +157,14 @@ export function applyBinaryOperation(
         return true;
       }
 
+      // Non-power-of-two wide constants that are not signed-digit forms
+      // must be materialized in full. IMUL imm32 would truncate them.
+      if (Number.isSafeInteger(value.imm) && !Number.isInteger(Math.log2(multiplier))) {
+        const scratch = dest === R10 ? R11 : R10;
+        movImm(scratch, value.imm, ctx);
+        imulReg(dest, scratch, ctx);
+        return true;
+      }
     }
     if (op === BIN_MUL && value.imm > 1 && value.imm <= Number.MAX_SAFE_INTEGER &&
         Number.isInteger(Math.log2(value.imm))) {
