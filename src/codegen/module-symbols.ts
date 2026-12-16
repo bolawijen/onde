@@ -39,6 +39,10 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
 
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
+    if (kind === SyntaxKind.ExportAssignment) {
+      if (!add("default")) return false;
+      continue;
+    }
     if (kind === SyntaxKind.ExportDeclaration) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
@@ -89,6 +93,10 @@ export function exportedNames(source: AstTable): Set<string> {
   const names = new Set<string>();
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
+    if (kind === SyntaxKind.ExportAssignment) {
+      names.add("default");
+      continue;
+    }
     if (kind === SyntaxKind.ExportDeclaration) {
       addNamedExports(source, node, names);
       continue;

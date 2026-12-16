@@ -805,6 +805,26 @@ test("TypeScript frontend excludes type-only specifiers from runtime imports", (
   });
 });
 
+test("TypeScript export assignments expose the default name to named imports", () => {
+  const source = parseTypeScriptSource("default.ts", "const value = 42; export default value;") as ts.SourceFile;
+  const ast = typeScriptAstTable(source);
+
+  expect([...exportedNames(ast)]).toEqual(["default"]);
+
+  const entry = parse('import { default as importedDefault } from "./default";');
+  const ctx = generateModules(entry, [{
+    specifier: "./default",
+    sourceId: "/src/default.ts",
+    ast,
+  }], createContext(), "/src/entry.ts", [{
+    importerId: "/src/entry.ts",
+    specifier: "./default",
+    sourceId: "/src/default.ts",
+  }]);
+
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("TypeScript frontend excludes type-only specifiers from runtime exports", () => {
   const source = parseTypeScriptSource(
     "mixed.ts",
