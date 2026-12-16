@@ -148,7 +148,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
         expression = expression.expression;
       if (expression && ts.isTypeOfExpression(expression)) {
         const parsedType = typeofExpression(expression.expression, ctx);
-        if (parsedType !== undefined) type = parsedType;
+        if (parsedType !== undefined && parsedType !== "undefined") type = parsedType;
       }
     }
   }
