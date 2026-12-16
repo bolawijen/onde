@@ -3,6 +3,7 @@ import { generate, generateModules, moduleImports, resolveLinkedSource } from ".
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
+import { sourceIdFor } from "../../src/codegen/module-linking";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import type * as ts from "typescript";
@@ -14,6 +15,16 @@ function link(entry: string, dependencies: { specifier: string; source: string }
     ast: parse(source),
   })), ctx);
 }
+
+test("module identity survives equivalent source-table wrappers", () => {
+  const entry = parse("export function entry() { return 1; }");
+  const dependency = parse("export function remote() { return 2; }");
+  const wrapped = { ...dependency };
+
+  expect(sourceIdFor(wrapped, entry, "/src/entry.ts", [
+    { specifier: "./remote", sourceId: "/src/remote.ts", ast: dependency },
+  ])).toBe("/src/remote.ts");
+});
 
 test("linker rejects a dependency that aliases the entry module identity", () => {
   const ctx = generateModules(

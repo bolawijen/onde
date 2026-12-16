@@ -9,7 +9,10 @@ import type { LinkedImport, LinkedSource } from "./module-resolution";
 
 export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
   if (source === entry) return entryId;
-  return dependencies.find((dependency) => dependency.ast === source)?.sourceId;
+  return dependencies.find((dependency) =>
+    dependency.ast === source ||
+    dependency.ast.source !== undefined && dependency.ast.source === source.source
+  )?.sourceId;
 }
 
 export function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
