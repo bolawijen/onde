@@ -51,25 +51,54 @@ function validateDestinationRegister(dest: number): void {
     throw new RangeError(`invalid conditional destination register: ${dest}`);
 }
 
-function validateResolvedCondition(condition: ResolvedCondition): void {
-  const validRegister = (register: number): boolean =>
-    Number.isInteger(register) && register >= 0 && register <= 15;
+function validateResolvedCondition(condition: unknown): asserts condition is ResolvedCondition {
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null;
 
-  if (!validRegister(condition.left.reg))
-    throw new RangeError(`invalid conditional comparison register: ${condition.left.reg}`);
+  if (!isObject(condition) || !isObject(condition.left) || !isObject(condition.right))
+    throw new TypeError("invalid conditional comparison structure");
 
-  if ("reg" in condition.right) {
-    if (!validRegister(condition.right.reg))
-      throw new RangeError(`invalid conditional comparison register: ${condition.right.reg}`);
-  } else if (!Number.isInteger(condition.right.imm) ||
-      condition.right.imm < -0x80000000 || condition.right.imm > 0x7fffffff) {
-    throw new RangeError(`conditional comparison immediate out of signed 32-bit range: ${condition.right.imm}`);
+  if (!("reg" in condition.left))
+    throw new TypeError("invalid conditional left operand");
+
+  const leftRegister = condition.left.reg;
+  if (typeof leftRegister !== "number" || !Number.isInteger(leftRegister) ||
+      leftRegister < 0 || leftRegister > 15) {
+    if (typeof leftRegister === "number")
+      throw new RangeError(`invalid conditional comparison register: ${leftRegister}`);
+    throw new TypeError("invalid conditional left register");
   }
 
-  if (!Number.isInteger(condition.jcc) || condition.jcc < 0x80 || condition.jcc > 0x8f)
-    throw new RangeError(`invalid conditional jump opcode: ${condition.jcc}`);
-}
+  const hasRightRegister = "reg" in condition.right;
+  const hasRightImmediate = "imm" in condition.right;
+  if (hasRightRegister === hasRightImmediate)
+    throw new TypeError("invalid conditional right operand");
 
+  if (hasRightRegister) {
+    const rightRegister = condition.right.reg;
+    if (typeof rightRegister !== "number" || !Number.isInteger(rightRegister) ||
+        rightRegister < 0 || rightRegister > 15) {
+      if (typeof rightRegister === "number")
+        throw new RangeError(`invalid conditional comparison register: ${rightRegister}`);
+      throw new TypeError("invalid conditional right register");
+    }
+  } else {
+    const immediate = condition.right.imm;
+    if (typeof immediate !== "number" || !Number.isInteger(immediate) ||
+        immediate < -0x80000000 || immediate > 0x7fffffff) {
+      if (typeof immediate === "number")
+        throw new RangeError(`conditional comparison immediate out of signed 32-bit range: ${immediate}`);
+      throw new TypeError("invalid conditional comparison immediate");
+    }
+  }
+
+  const opcode = condition.jcc;
+  if (typeof opcode !== "number" || !Number.isInteger(opcode) || opcode < 0x80 || opcode > 0x8f) {
+    if (typeof opcode === "number")
+      throw new RangeError(`invalid conditional jump opcode: ${opcode}`);
+    throw new TypeError("invalid conditional jump opcode");
+  }
+}
 function emitConditionalBranches(
   condition: ResolvedCondition,
   evaluateTrue: () => boolean,
