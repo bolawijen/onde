@@ -38,9 +38,13 @@ test("source path.resolve accepts an absolute literal path", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("source path.resolve rejects multiple arguments until variadic resolution is supported", () => {
-  expect(() => compileNative(`
+test("source path.resolve accepts multiple path arguments", () => {
+  const ctx = compileNative(`
     import { resolve } from "path";
-    resolve("src", "onde.ts");
-  `)).toThrow("path.resolve currently accepts exactly one path");
+    const entry = resolve("src", "plugins", "path.ts");
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
