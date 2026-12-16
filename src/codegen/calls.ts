@@ -47,7 +47,6 @@ import { argvStringIncludes } from "./call-argv-includes";
 import { stringMethodCall } from "./call-string-methods";
 
 import { evalUserCall } from "./call-user-arguments";
-export { evalUserCall } from "./call-user-arguments";
 
 export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const callee = callExpr.expression;
