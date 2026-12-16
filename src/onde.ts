@@ -134,9 +134,9 @@ function writeOndeElfImage(ctx, out): void {
   for (let patchIndex = 0; patchIndex < ctx.patchOffsets.length; patchIndex++) {
     const address = ELF_BASE_ADDRESS + dataOffset + ctx.patchIndexes[patchIndex];
     ctx.instructs.buffer[ctx.patchOffsets[patchIndex]] = address & 0xff;
-    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 1] = (address >>> 8) & 0xff;
-    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 2] = (address >>> 16) & 0xff;
-    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 3] = (address >>> 24) & 0xff;
+    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 1] = (address / 256) & 0xff;
+    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 2] = (address / 65536) & 0xff;
+    ctx.instructs.buffer[ctx.patchOffsets[patchIndex] + 3] = (address / 16777216) & 0xff;
   }
 
   const fd = openSync(out, "w");
