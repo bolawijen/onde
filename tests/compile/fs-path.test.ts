@@ -19,7 +19,7 @@ test("path.resolve accepts multiple path segments", () => {
     const resolved = path.resolve("src", "plugins", "path.ts");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -32,7 +32,7 @@ test("path.resolve accepts a runtime first segment and a string suffix", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -45,7 +45,7 @@ test("source openSync accepts an output path selected from argv", () => {
     openSync(out, "w");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -58,7 +58,7 @@ test("source openSync tracks argv paths through parenthesized conditional branch
     openSync(out, "w");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -74,7 +74,7 @@ test("source openSync rejects a numeric variable as a path", () => {
 test("source openSync accepts the empty string as a compile-time path edge case", () => {
   const ctx = compileNative(`import { openSync } from "fs"; openSync("", "w");`);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -85,7 +85,7 @@ test("source existsSync lowers literal paths through access(F_OK)", () => {
     const sourceExists = existsSync("src/onde.ts");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const syscall = [0xb8, SYS_ACCESS, 0, 0, 0];
@@ -104,7 +104,7 @@ test("source existsSync accepts runtime string path variables", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const syscall = [0xb8, SYS_ACCESS, 0, 0, 0];
@@ -120,7 +120,7 @@ test("source readFileSync is registered in the fs plugin and lowers UTF-8 reads"
     const source = readFileSync("src/onde.ts", "utf8");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
@@ -139,7 +139,7 @@ test("source readFileSync defaults to UTF-8 when encoding is omitted", () => {
     const source = readFileSync("src/onde.ts");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -152,7 +152,7 @@ test("source readFileSync accepts a runtime string parameter", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
