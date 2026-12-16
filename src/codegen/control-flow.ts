@@ -112,6 +112,14 @@ export function movImm(reg: number, imm: number, ctx: CompilerContext): void {
     return;
   }
 
+  // mov r/m64, imm32 sign-extends into the 64-bit destination and is
+  // three bytes shorter than movabs for negative signed-32-bit constants.
+  if (imm >= -0x80000000 && imm < 0) {
+    ctx.instructs.push(reg < 8 ? 0x48 : 0x49, 0xc7, 0xc0 | (reg & 7));
+    pushImm32(ctx.instructs, imm);
+    return;
+  }
+
   ctx.instructs.push(reg < 8 ? 0x48 : 0x49, 0xb8 + (reg & 7));
   let value = imm;
   for (let i = 0; i < 8; i++) {

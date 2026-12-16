@@ -15,6 +15,21 @@ function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean 
   return false;
 }
 
+test("negative signed-32-bit constants use sign-extending immediate MOV", () => {
+  for (const value of [-1, -127, -128, -129, -2147483648]) {
+    const ctx = compile(`let result = ${value};`);
+    expect(ctx.warnings).toEqual([]);
+    expect(hasBytes(ctx, [0x49, 0xc7]) || hasBytes(ctx, [0x48, 0xc7])).toBe(true);
+    expect(hasBytes(ctx, [0x49, 0xb8]) || hasBytes(ctx, [0x48, 0xb8])).toBe(false);
+  }
+});
+
+test("negative constants below signed-32-bit range retain MOVABS", () => {
+  const ctx = compile("let result = -2147483649;");
+  expect(ctx.warnings).toEqual([]);
+  expect(hasBytes(ctx, [0x49, 0xb8]) || hasBytes(ctx, [0x48, 0xb8])).toBe(true);
+});
+
 test("arithmetic lowers register addition", () => {
   const ctx = compile("let left = 7; let right = 5; let result = left + right;");
 
