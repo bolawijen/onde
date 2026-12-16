@@ -4,13 +4,14 @@ import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { funcIndex } from "./functions";
+import { funcIndexById } from "./functions";
 
-function declaresFunction(table: AstTable, name: string): boolean {
+function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerContext): boolean {
+  if (nameId < 0) return false;
   for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
     if (table.kinds[statement] !== SyntaxKind.FunctionDeclaration) continue;
     const nameNode = table.firstChildren[statement];
-    if (nameNode !== -1 && astText(table, nameNode) === name) return true;
+    if (nameNode !== -1 && readIntern(astText(table, nameNode), ctx) === nameId) return true;
   }
   return false;
 }
@@ -100,8 +101,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (name === "undefined") return "undefined";
     if (name === "NaN" || name === "Infinity") return "number";
     if (name === "console" || name === "process" || name === "Bun") return "object";
-    if (declaresFunction(table, name) || funcIndex(name, ctx) !== -1) return "function";
     const id = readIntern(name, ctx);
+    if (declaresFunctionById(table, id, ctx) || funcIndexById(id, ctx) !== -1) return "function";
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
