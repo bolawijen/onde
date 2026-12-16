@@ -77,3 +77,21 @@ test("function return expression supports a property access", () => {
   expect(bytes).toContain(0xc3);
   expect(bytes.length).toBeGreaterThan(10);
 });
+
+test("source typeof of a function call infers a string return", () => {
+  const ctx = compile(`
+    function label() { return "ready"; }
+    let kind = typeof label();
+  `);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.stringVals.length).toBeGreaterThan(0);
+});
+
+test("source typeof of a function call infers a boolean return", () => {
+  const ctx = compile(`
+    function enabled() { return true; }
+    let kind = typeof enabled();
+  `);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.stringVals.length).toBeGreaterThan(0);
+});
