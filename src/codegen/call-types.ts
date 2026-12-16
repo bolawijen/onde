@@ -381,6 +381,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (name === "NaN" || name === "Infinity") return "number";
     if (name === "console" || name === "process" || name === "Bun") return "object";
     const id = readIntern(name, ctx);
+    if (name === "message") console.log("typeof-runtime-debug", { id, flag: id >= 0 ? ctx.runtimeStringVars[id] : undefined, value: id >= 0 ? readU32(ctx.stringVals, id) : undefined });
     if (declaresFunctionById(table, id, ctx) || funcIndexById(id, ctx) !== -1) return "function";
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
