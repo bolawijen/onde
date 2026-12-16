@@ -7,7 +7,7 @@ import { readIntern, writeIntern } from "../name";
 import { readNameId, readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump } from "./control-flow";
-import { CmpOp } from "./ops";
+import { CMP_NE, CMP_EQ, CMP_GE } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
 
 const R10 = 10;
@@ -69,13 +69,13 @@ export function cStringStartsWith(dest: number, base: number, prefix: string, ct
   const start = ctx.internStarts[id];
   if (length === undefined || start === undefined || length > 0x7fffffff) return false;
   cmp({ reg: base }, { imm: 0 }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const missing = jccFalse(cmpJccFalse(CMP_NE), ctx);
   movImm(R10, 0, ctx);
   const mismatches: number[] = [];
   for (let i = 0; i < length; i++) {
     loadByteIndexed(R11, base, R10, ctx);
     cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(start + i) }, ctx);
-    mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
     addImm(R10, 1, ctx);
   }
   movImm(dest, 1, ctx);
@@ -140,7 +140,7 @@ type CStringSearchState = {
 
 function beginCStringSearch(base: number, ctx: CompilerContext): CStringSearchState {
   cmp({ reg: base }, { imm: 0 }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const missing = jccFalse(cmpJccFalse(CMP_NE), ctx);
   movImm(R10, 0, ctx);
   return {
     missing,
@@ -158,7 +158,7 @@ function checkCStringNeedle(
 ): void {
   for (let i = 0; i < length; i++) {
     cmpByteIndexedImm(base, R11, ctx.internPool.getUint8(start + i), ctx);
-    state.mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    state.mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
     addImm(R11, 1, ctx);
   }
 }
@@ -183,7 +183,7 @@ function cStringIncludesScan(dest: number, base: number, length: number, start: 
   const state = beginCStringSearch(base, ctx);
   loadByteIndexed(R11, base, R10, ctx);
   cmp({ reg: R11 }, { imm: 0 }, ctx);
-  state.endOfString = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  state.endOfString = jccFalse(cmpJccFalse(CMP_NE), ctx);
   movReg(R11, R10, ctx);
   checkCStringNeedle(base, length, start, state, ctx);
   movImm(dest, 1, ctx);
@@ -218,7 +218,7 @@ function internCStringSuffix(suffix: string, ctx: CompilerContext): CStringSuffi
 
 function beginCStringSuffixScan(base: number, state: CStringSuffixState, ctx: CompilerContext): void {
   cmp({ reg: base }, { imm: 0 }, ctx);
-  state.missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  state.missing = jccFalse(cmpJccFalse(CMP_NE), ctx);
   movImm(R10, 0, ctx);
   state.scan = ctx.instructs.length;
 }
@@ -227,7 +227,7 @@ function checkCStringSuffix(base: number, state: CStringSuffixState, ctx: Compil
   for (let i = 0; i < state.length; i++) {
     loadByteIndexed(R11, base, R10, ctx);
     cmp({ reg: R11 }, { imm: ctx.internPool.getUint8(state.start + i) }, ctx);
-    state.mismatches.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    state.mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
     addImm(R10, 1, ctx);
   }
 }
@@ -260,13 +260,13 @@ export function cStringEndsWith(dest: number, base: number, suffix: string, ctx:
   beginCStringSuffixScan(base, state, ctx);
   loadByteIndexed(R11, base, R10, ctx);
   cmp({ reg: R11 }, { imm: 0 }, ctx);
-  state.scanDone = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  state.scanDone = jccFalse(cmpJccFalse(CMP_NE), ctx);
   addImm(R10, 1, ctx);
   patchJump(jmp(ctx), state.scan, ctx);
   patchJump(state.scanDone, ctx.instructs.length, ctx);
 
   cmp({ reg: R10 }, { imm: state.length }, ctx);
-  state.tooShort = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  state.tooShort = jccFalse(cmpJccFalse(CMP_GE), ctx);
   addImm(R10, -state.length, ctx);
   checkCStringSuffix(base, state, ctx);
 
