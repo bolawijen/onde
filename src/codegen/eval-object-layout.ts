@@ -65,15 +65,16 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
 }
 
 function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
-  const receiver = table.firstChildren[callee];
+  const receiverNode = table.firstChildren[callee];
+  const receiver = unwrapExpression(table, receiverNode);
   const namespaceId = readIntern(astText(table, receiver), ctx);
-  const memberId = readIntern(astText(table, table.nextSiblings[receiver]), ctx);
+  const memberId = readIntern(astText(table, table.nextSiblings[receiverNode]), ctx);
   if (namespaceId < 0 || memberId < 0) return -1;
   return namespaceFunction(namespaceId, memberId, ctx) ??
     funcIndex(astText(table, table.nextSiblings[receiver]), ctx);
 }
 
-function unwrapCallCallee(table: AstTable, node: number): number {
+function unwrapExpression(table: AstTable, node: number): number {
   while (node !== -1 && (
     table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
     table.kinds[node] === SyntaxKind.AsExpression ||
@@ -84,7 +85,7 @@ function unwrapCallCallee(table: AstTable, node: number): number {
 }
 
 export function objectReturnLayout(table: AstTable, call: number, ctx: CompilerContext): number {
-  const callee = unwrapCallCallee(table, table.firstChildren[call]);
+  const callee = unwrapExpression(table, table.firstChildren[call]);
   if (callee === -1) return -1;
   let fi = -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) {
