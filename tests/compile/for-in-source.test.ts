@@ -7,16 +7,16 @@ test("for-in unrolls object and array keys in source compilation", () => {
     'let result = 0; for (const key in ["a", "b"]) { result = 1; }',
   ]) {
     const ctx = compile(source);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
 
 test("for-in accepts an empty collection and rejects dynamic keys in source compilation", () => {
   const empty = compile("for (const key in {}) { console.log(key); }");
-  expect(empty.warnings).toEqual([]);
+  expect(Array.from(empty.warnings)).toEqual([]);
   expect(empty.instructs.length).toBe(0);
 
   const dynamic = compile("for (const key in record) { console.log(key); }");
-  expect(dynamic.warnings.some((warning) => warning.includes("ForInStatement"))).toBe(true);
+  expect(Array.from(dynamic.warnings).some((warning) => warning.includes("ForInStatement"))).toBe(true);
 });
