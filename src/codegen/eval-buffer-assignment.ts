@@ -9,7 +9,7 @@ import { nameValueRegister } from "./eval-storage";
 import { elementDisplacement } from "./element-displacement";
 import { canLowerTableElementIndex } from "./eval-element-access";
 
-const R_RAX = 0;
+const BUFFER_ASSIGN_RAX = 0;
 const R_R10 = 10;
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -63,15 +63,15 @@ function assignBufferValue(
   }
   pushReg(R_R10, ctx);
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-    movImm(R_RAX, numericLiteralValue(table, right), ctx);
-  } else if (!evaluate(R_RAX, table, ctx, right)) {
+    movImm(BUFFER_ASSIGN_RAX, numericLiteralValue(table, right), ctx);
+  } else if (!evaluate(BUFFER_ASSIGN_RAX, table, ctx, right)) {
     popReg(R_R10, ctx);
     popReg(target.register, ctx);
     return false;
   }
   popReg(R_R10, ctx);
   popReg(target.register, ctx);
-  storeElemIndexed(target.register, R_R10, R_RAX, target.size, ctx);
+  storeElemIndexed(target.register, R_R10, BUFFER_ASSIGN_RAX, target.size, ctx);
   return true;
 }
 
