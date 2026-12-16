@@ -5,7 +5,7 @@ import { parse } from "../harness";
 import { Bytes } from "../../src/bytes";
 import { parse as parseSource } from "../../src/parser/parse";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
-import { exportsFor, importInfo, sourceIdFor } from "../../src/codegen/module-linking";
+import { checkImports, exportsFor, importInfo, sourceIdFor } from "../../src/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../src/codegen/module-symbols";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
@@ -822,20 +822,24 @@ test("linker rejects namespace imports used as runtime values", () => {
 });
 
 test("namespace parameter shadows an imported namespace in function scope", () => {
-  const ctx = link(
-    'import * as math from "./math"; function read(math) { return math.privateValue; }',
-    [{ specifier: "./math", source: "export function add() { return 1; }" }],
-  );
+  const source = parse('import * as math from "./math"; function read(math) { return math.privateValue; }');
+  const ctx = createContext();
 
+  expect(checkImports(source, source, [{
+    specifier: "./math",
+    ast: parse("export function add() { return 1; }"),
+  }], ctx)).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
 
 test("namespace arrow parameters shadow imported namespaces", () => {
-  const ctx = link(
-    'import * as math from "./math"; const arrow = (math) => math.privateValue;',
-    [{ specifier: "./math", source: "export function add() { return 1; }" }],
-  );
+  const source = parse('import * as math from "./math"; const arrow = (math) => math.privateValue;');
+  const ctx = createContext();
 
+  expect(checkImports(source, source, [{
+    specifier: "./math",
+    ast: parse("export function add() { return 1; }"),
+  }], ctx)).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
 
@@ -849,20 +853,24 @@ test("namespace imports are shadowed by local declarations inside functions", ()
 });
 
 test("namespace imports respect var hoisting from nested blocks", () => {
-  const ctx = link(
-    'import * as math from "./math"; function read() { { var math = { privateValue: 1 }; } return math; }',
-    [{ specifier: "./math", source: "export function publicValue() { return 1; } function privateValue() { return 2; }" }],
-  );
+  const source = parse('import * as math from "./math"; function read() { { var math = { privateValue: 1 }; } return math.privateValue; }');
+  const ctx = createContext();
 
+  expect(checkImports(source, source, [{
+    specifier: "./math",
+    ast: parse("export function publicValue() { return 1; } function privateValue() { return 2; }"),
+  }], ctx)).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
 
 test("namespace imports are shadowed by destructured local declarations", () => {
-  const ctx = link(
-    'import * as math from "./math"; function read() { const { math } = { math: { privateValue: 1 } }; return math; }',
-    [{ specifier: "./math", source: "export function add() { return 1; }" }],
-  );
+  const source = parse('import * as math from "./math"; function read() { const { math } = { math: { privateValue: 1 } }; return math.privateValue; }');
+  const ctx = createContext();
 
+  expect(checkImports(source, source, [{
+    specifier: "./math",
+    ast: parse("export function add() { return 1; }"),
+  }], ctx)).toBe(true);
   expect(ctx.warnings).toEqual([]);
 });
 
