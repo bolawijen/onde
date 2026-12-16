@@ -378,6 +378,33 @@ test("function calls place floating-point arguments in every ABI register", () =
   expect(actualBytes.slice(0, expectedBytes.length)).toEqual(expectedBytes);
 });
 
+test("function calls interleave integer and floating-point values across all ABI registers", () => {
+  const values = [11, 1.25, 33, -2.5, 55, 6.75] as const;
+  const file = createSourceFile(
+    "mixed-six-function-arguments.ts",
+    `target(${values.join(", ")});`,
+    ScriptTarget.Latest,
+    true,
+  );
+  const call = (file.statements[0] as import("typescript").ExpressionStatement)
+    .expression as import("typescript").CallExpression;
+  const ctx = createContext();
+  ctx.funcParamCounts.push(values.length);
+
+  expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.warnings).toEqual([]);
+
+  const expected = createContext();
+  values.forEach((value, index) => {
+    if (Number.isInteger(value)) movImm(argRegister(index), value, expected);
+    else movFloatImm(argRegister(index), value, expected);
+  });
+  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
+  expect(actualBytes).toEqual(expectedBytes);
+});
+
 test("zero-argument function calls record the call without touching ABI argument registers", () => {
   const file = createSourceFile(
     "zero-argument-function-call.ts",
