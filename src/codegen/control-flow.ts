@@ -180,6 +180,10 @@ export function movReg(dest: number, src: number, ctx: CompilerContext): void {
 // add/sub r/m64, imm32 -> REX.W 81 /<ext> id
 function immOp(ext: number, reg: number, imm: number, ctx: CompilerContext): void {
   assertSigned32(imm, "arithmetic immediate");
+  if (imm >= -128 && imm <= 127) {
+    ctx.instructs.push(rex(true, false, reg >= 8), 0x83, 0xc0 | (ext << 3) | (reg & 7), imm & 0xff);
+    return;
+  }
   ctx.instructs.push(
     rex(true, false, reg >= 8), 0x81, 0xc0 | (ext << 3) | (reg & 7),
     imm & 0xff, (imm >> 8) & 0xff, (imm >> 16) & 0xff, (imm >> 24) & 0xff,

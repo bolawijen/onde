@@ -35,6 +35,37 @@ test("arithmetic prefers one immediate multiply for signed-digit constants in im
   }
 });
 
+test("arithmetic uses sign-extended byte immediates for add, subtract, and bitwise operations", () => {
+  const ctx = compile(`
+    let value = 100;
+    let addedLow = value + -128;
+    let addedHigh = value + 127;
+    let subtractedLow = value - -128;
+    let subtractedHigh = value - 127;
+    let andLow = value & -128;
+    let andHigh = value & 127;
+    let orLow = value | -128;
+    let orHigh = value | 127;
+    let xorLow = value ^ -128;
+    let xorHigh = value ^ 127;
+  `);
+  expect(ctx.warnings).toEqual([]);
+  expect(hasBytes(ctx, [0x49, 0x83]) || hasBytes(ctx, [0x48, 0x83])).toBe(true);
+});
+
+test("arithmetic retains 32-bit immediates outside signed-byte range", () => {
+  const ctx = compile(`
+    let value = 100;
+    let added = value + 128;
+    let subtracted = value - -129;
+    let masked = value & 255;
+    let combined = value | 256;
+    let toggled = value ^ -129;
+  `);
+  expect(ctx.warnings).toEqual([]);
+  expect(hasBytes(ctx, [0x49, 0x81]) || hasBytes(ctx, [0x48, 0x81])).toBe(true);
+});
+
 test("arithmetic uses compact signed 8-bit IMUL immediates", () => {
   for (const multiplier of [-128, -127, -17, 7, 63, 127]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
