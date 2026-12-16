@@ -135,9 +135,19 @@ export function applyBinaryOperation(
       let remaining = multiplier;
       const scales: (2 | 4 | 8)[] = [];
       let sevens = 0;
+      let elevens = 0;
+      let thirteens = 0;
       while (remaining > 1 && remaining % 7 === 0) {
         sevens++;
         remaining /= 7;
+      }
+      while (remaining > 1 && remaining % 11 === 0) {
+        elevens++;
+        remaining /= 11;
+      }
+      while (remaining > 1 && remaining % 13 === 0) {
+        thirteens++;
+        remaining /= 13;
       }
       for (const [factor, scale] of [[9, 8], [5, 4], [3, 2]] as const) {
         while (remaining > 1 && remaining % factor === 0) {
@@ -145,11 +155,25 @@ export function applyBinaryOperation(
           remaining /= factor;
         }
       }
-      if (remaining === 1 && (scales.length > 0 || sevens > 0)) {
+      if (remaining === 1 && (scales.length > 0 || sevens > 0 || elevens > 0 || thirteens > 0)) {
         const scratch = dest === R10 ? R11 : R10;
         for (let i = 0; i < sevens; i++) {
           movReg(scratch, dest, ctx);
           shiftLeftImm(scratch, 3, ctx);
+          subReg(scratch, dest, ctx);
+          movReg(dest, scratch, ctx);
+        }
+        for (let i = 0; i < elevens; i++) {
+          movReg(scratch, dest, ctx);
+          shiftLeftImm(scratch, 3, ctx);
+          leaScaleAdd(dest, 2, ctx);
+          addReg(scratch, dest, ctx);
+          movReg(dest, scratch, ctx);
+        }
+        for (let i = 0; i < thirteens; i++) {
+          movReg(scratch, dest, ctx);
+          shiftLeftImm(scratch, 4, ctx);
+          leaScaleAdd(dest, 2, ctx);
           subReg(scratch, dest, ctx);
           movReg(dest, scratch, ctx);
         }
