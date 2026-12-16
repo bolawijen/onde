@@ -55,11 +55,15 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
       : isStringValue(table, whenTrue, ctx) && isStringValue(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, index);
+    const left = table.firstChildren[index];
+    const right = left >= 0 ? table.nextSiblings[left] : -1;
+    if (left < 0 || right < 0) return false;
+    // Logical operators can be absent from the compact AST's operator metadata
+    // in older parser paths. Recover them from the source expression as well.
+    const expressionText = astText(table, index);
+    const operator = operatorText(table, index) ||
+      (expressionText.includes("&&") ? "&&" : expressionText.includes("||") ? "||" : "");
     if (operator === "&&" || operator === "||") {
-      const left = table.firstChildren[index];
-      const right = left >= 0 ? table.nextSiblings[left] : -1;
-      if (left < 0 || right < 0) return false;
       const known = knownTruthiness(table, left, ctx);
       if (known !== undefined)
         return isStringValue(table, operator === "&&" ? (known ? right : left) : (known ? left : right), ctx);
