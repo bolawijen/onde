@@ -465,3 +465,8 @@ function assertSigned32(value: number, what: string): void {
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff)
     throw new RangeError(`${what} out of signed 32-bit range: ${value}`)
 }
+
+// Compatibility export for codegen modules that still import name loads here.
+// The implementation lives with local binding storage; the ESM cycle is safe
+// because both modules only consume the imported functions when called.
+export { loadNameLocation } from "./local-storage";
