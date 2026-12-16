@@ -6,7 +6,7 @@ import { readIntern, writeIntern, readNameArg } from "../name";
 import {
   cmpJccFalse, cmp, jccFalse, jmp, loadByte, movImm, patchJump,
 } from "./control-flow";
-import { CmpOp } from "./ops";
+import { CMP_EQ } from "./ops";
 import { bunArg, bunArgIndex } from "./call-arguments";
 
 const CALL_CALL_R_RAX = 0;
@@ -33,7 +33,7 @@ function emitArgvStringComparison(value: any, ctx: CompilerContext): number[] {
     cmp({ reg: CALL_R_R11 }, {
       imm: i === ctx.internLengths[id] ? 0 : ctx.internPool.getUint8(ctx.internStarts[id] + i),
     }, ctx);
-    missJumps.push(jccFalse(cmpJccFalse(CmpOp.Eq), ctx));
+    missJumps.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   }
   return missJumps;
 }
