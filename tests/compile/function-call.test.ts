@@ -46,3 +46,21 @@ test("function return lowers a binary expression into an arithmetic result befor
   expect(hasImmediateAdd).toBe(true);
   expect(bytes).toContain(0xc3);
 });
+
+test("function return expression supports a computed local identifier", () => {
+  const ctx = compile("function increment(value) { let result = value + 1; return result; }");
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+
+  expect(ctx.warnings).toEqual([]);
+  expect(bytes).toContain(0xc3);
+  expect(bytes.length).toBeGreaterThan(10);
+});
+
+test("function return expression supports a property access", () => {
+  const ctx = compile("function read() { let record = { value: 42 }; return record.value; }");
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+
+  expect(ctx.warnings).toEqual([]);
+  expect(bytes).toContain(0xc3);
+  expect(bytes.length).toBeGreaterThan(10);
+});
