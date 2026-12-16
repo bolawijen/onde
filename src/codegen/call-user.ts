@@ -9,6 +9,7 @@ import { argRegister, funcIndexInSource, recordCall } from "./functions";
 import { call, movFloatImm, movImm, movReg, popReg, pushReg } from "./control-flow";
 import { tableTypeof } from "./call-types";
 import { stringAddr } from "./tables";
+import { objectValueLayout } from "./eval-object-layout";
 
 const CALL_CALL_R_RAX = 0;
 
@@ -152,6 +153,24 @@ export function sourceUserCall(
     );
     return false;
   }
+  // Function parameters do not have local object literals to establish their
+  // shape. Infer each parameter's layout from the object arguments at call
+  // sites, then use that shape while lowering property access in the body.
+  let layouts = ctx.funcParamLayouts.get(fi);
+  if (!layouts) {
+    layouts = Array(parameterCount).fill(-1);
+    ctx.funcParamLayouts.set(fi, layouts);
+  }
+  let argument = table.nextSiblings[table.firstChildren[index]];
+  for (let parameter = 0; parameter < parameterCount && argument !== -1; parameter++) {
+    const inferred = objectValueLayout(table, argument, ctx);
+    if (inferred >= 0) {
+      const previous = layouts[parameter] ?? -1;
+      layouts[parameter] = previous === -1 || previous === inferred ? inferred : -2;
+    }
+    argument = table.nextSiblings[argument];
+  }
+
   if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
     ctx.warnings.push(`source function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
