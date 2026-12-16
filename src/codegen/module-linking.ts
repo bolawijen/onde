@@ -342,7 +342,7 @@ function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
     if (source.kinds[node] !== SyntaxKind.Identifier) continue;
     const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
     const namespace = ctx.namespaceImports.get(name);
-    if (!namespace) continue;
+    if (!namespace || isShadowedByLocalBinding(source, node, name)) continue;
 
     let current = node;
     let parent = source.owners[current];
