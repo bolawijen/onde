@@ -148,7 +148,7 @@ test("source-table array assignment: rejects runtime modulo divisors before eval
 });
 
 test("array indexed assignment: evaluates the index before the assigned value", () => {
-  const ctx = compile(`let values = [1, 2];`);
+  const ctx = compile(`let values = [1, 2]; let index = 0; let value = 9;`);
   const table = parse(`values[index] = value;`);
   const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
