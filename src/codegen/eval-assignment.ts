@@ -75,18 +75,16 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
       isNumericPropertyAdditionOperand(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const source = astText(table, index);
-    const operator = operatorText(table, index) ||
-      (source.includes("&&") ? "&&" : source.includes("||") ? "||" : source.includes("??") ? "??" : "");
-    if (operator === "&&" || operator === "||" || operator === "??") {
+    const logicalFlags = table.flags?.[index] ?? 0;
+    if (logicalFlags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) {
       const left = table.firstChildren[index];
       const right = left >= 0 ? table.nextSiblings[left] : -1;
-      // A non-literal logical operand can select either side at runtime.
-      // Only classify the result as numeric when both possible values are numeric.
+      // A logical expression is numeric only when every possible result is numeric.
       return left >= 0 && right >= 0 &&
         isNumericPropertyAdditionOperand(table, left, ctx) &&
         isNumericPropertyAdditionOperand(table, right, ctx);
     }
+    const operator = operatorText(table, index);
     // Folded numeric expressions are numeric regardless of whether the
     // parser/backend has a dedicated lowering path for their operator.
     // This also covers exponentiation with compile-time identifier operands.
