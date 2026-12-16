@@ -40,6 +40,19 @@ test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("arithmetic compiles negative dividends with signed power-of-two divisors", () => {
+  const ctx = compile(`
+    let negativeValue = -17;
+    let negativeQuotient = negativeValue / 2;
+    let positiveQuotient = negativeValue / -2;
+    let negativeLargeQuotient = negativeValue / -1073741824;
+    let positiveLargeQuotient = negativeValue / 1073741824;
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("arithmetic removes identity operations with constant right operands", () => {
   const ctx = compile(`
     let value = 12;
