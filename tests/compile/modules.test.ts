@@ -856,3 +856,21 @@ test("module resolver leaves bare specifiers for plugin resolution", () => {
     () => true,
   )).toBeUndefined();
 });
+
+
+test("module resolution rejects ambiguous explicit import edges and targets", () => {
+  const first = { specifier: "./shared", sourceId: "/src/shared.ts", ast: parse("export function first() {}") };
+  const second = { specifier: "./shared", sourceId: "/src/shared.ts", ast: parse("export function second() {}") };
+  const edge = { importerId: "/src/main.ts", specifier: "./shared", sourceId: "/src/shared.ts" };
+
+  expect(resolveLinkedSource("/src/main.ts", "./shared", [first, second], [edge])).toBeUndefined();
+  expect(resolveLinkedSource("/src/main.ts", "./shared", [first], [edge, edge])).toBeUndefined();
+});
+
+test("module resolution falls back only to a unique unowned dependency", () => {
+  const first = { specifier: "./shared", ast: parse("export function first() {}") };
+  const second = { specifier: "./shared", ast: parse("export function second() {}") };
+
+  expect(resolveLinkedSource("/src/main.ts", "./shared", [first])).toBe(first);
+  expect(resolveLinkedSource("/src/main.ts", "./shared", [first, second])).toBeUndefined();
+});

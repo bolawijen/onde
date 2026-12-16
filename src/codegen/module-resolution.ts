@@ -29,30 +29,39 @@ export function resolveLinkedSource(
   dependencies: LinkedSource[],
   imports?: LinkedImport[],
 ): LinkedSource | undefined {
-  let matches: (LinkedImport | LinkedSource)[];
-  let importedSourceId: string;
   if (sourceId !== undefined && imports !== undefined) {
-    matches = imports.filter(
-      (entry) => entry.importerId === sourceId && entry.specifier === specifier,
-    );
-    if (matches.length > 1) return undefined;
-    if (matches.length === 1) {
-      importedSourceId = (matches[0] as LinkedImport).sourceId;
-      matches = dependencies.filter((dependency) => dependency.sourceId === importedSourceId);
-      return matches.length === 1 ? matches[0] as LinkedSource : undefined;
+    let importedSourceId: string | undefined;
+    for (const entry of imports) {
+      if (entry.importerId !== sourceId || entry.specifier !== specifier) continue;
+      if (importedSourceId !== undefined) return undefined;
+      importedSourceId = entry.sourceId;
+    }
+    if (importedSourceId !== undefined) {
+      let resolved: LinkedSource | undefined;
+      for (const dependency of dependencies) {
+        if (dependency.sourceId !== importedSourceId) continue;
+        if (resolved !== undefined) return undefined;
+        resolved = dependency;
+      }
+      return resolved;
     }
   }
   if (sourceId !== undefined) {
-    matches = dependencies.filter(
-      (dependency) => dependency.importerId === sourceId && dependency.specifier === specifier,
-    );
-    if (matches.length > 1) return undefined;
-    if (matches.length === 1) return matches[0] as LinkedSource;
+    let resolved: LinkedSource | undefined;
+    for (const dependency of dependencies) {
+      if (dependency.importerId !== sourceId || dependency.specifier !== specifier) continue;
+      if (resolved !== undefined) return undefined;
+      resolved = dependency;
+    }
+    if (resolved !== undefined) return resolved;
   }
-  matches = dependencies.filter(
-    (dependency) => dependency.importerId === undefined && dependency.specifier === specifier,
-  );
-  return matches.length === 1 ? matches[0] as LinkedSource : undefined;
+  let fallback: LinkedSource | undefined;
+  for (const dependency of dependencies) {
+    if (dependency.importerId !== undefined || dependency.specifier !== specifier) continue;
+    if (fallback !== undefined) return undefined;
+    fallback = dependency;
+  }
+  return fallback;
 }
 
 export function moduleImports(source: AstTable): string[] {
