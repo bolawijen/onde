@@ -156,17 +156,15 @@ export function sourceUserCall(
   // Function parameters do not have local object literals to establish their
   // shape. Infer each parameter's layout from the object arguments at call
   // sites, then use that shape while lowering property access in the body.
-  let layouts = ctx.funcParamLayouts.get(fi);
-  if (!layouts) {
-    layouts = Array(parameterCount).fill(-1);
-    ctx.funcParamLayouts.set(fi, layouts);
-  }
+  const layoutStart = ctx.funcParamStarts[fi] ?? 0;
   let argument = table.nextSiblings[table.firstChildren[index]];
   for (let parameter = 0; parameter < parameterCount && argument !== -1; parameter++) {
     const inferred = objectValueLayout(table, argument, ctx);
     if (inferred >= 0) {
-      const previous = layouts[parameter] ?? -1;
-      layouts[parameter] = previous === -1 || previous === inferred ? inferred : -2;
+      const layoutIndex = layoutStart + parameter;
+      const previous = ctx.funcParamLayouts[layoutIndex] ?? -1;
+      ctx.funcParamLayouts[layoutIndex] =
+        previous === -1 || previous === inferred ? inferred : -2;
     }
     argument = table.nextSiblings[argument];
   }
