@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { Bytes } from "../bytes";
-import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../parser/syntax";
+import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readUtf8, writeIntern, pushLocalNameScope, popLocalNameScope } from "../name";
@@ -716,7 +716,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           rollbackCodegen(ctx, checkpoint);
           ctx.warnings.push(notLowered(table, index, {
             what: `source IfStatement condition at byte ${table.starts[conditionIndex]}`,
-            kindNames: syntaxKindNames,
+            kindNames: syntaxKindName,
           }).message);
           return;
         }
