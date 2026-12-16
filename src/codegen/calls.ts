@@ -116,17 +116,7 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
       return undefined;
     }
     const args = resolveArgList(callExpr, ctx, expr);
-    try {
-      return member(args, ctx);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      warnUnsupported(callee, `API ${mod}.${method}() could not be lowered: ${reason}`, ctx);
-      if (ctx.deferPluginErrors) {
-        ctx.pluginErrors.push(`${mod}.${method}: ${reason}`);
-        return undefined;
-      }
-      throw error;
-    }
+    return member(args, ctx);
   }
   if (callee.kind === SyntaxKind.Identifier) {
     const name = identifierText(callee);
@@ -135,17 +125,7 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
       const builtin = ctx.builtins[id];
       if (builtin) {
         const args = resolveArgList(callExpr, ctx, expr);
-        try {
-          return builtin(args, ctx);
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
-          warnUnsupported(callee, `API ${name}() could not be lowered: ${reason}`, ctx);
-          if (ctx.deferPluginErrors) {
-            ctx.pluginErrors.push(`${name}: ${reason}`);
-            return undefined;
-          }
-          throw error;
-        }
+        return builtin(args, ctx);
       }
     }
     warnUnsupported(callee, `function API ${name}() is not implemented or not imported`, ctx);
