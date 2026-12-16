@@ -1506,6 +1506,48 @@ export function parse(source: Bytes): AstTable {
     if (tokens.kinds[token] === SyntaxKind.ExportKeyword) {
       const exportedNode = ast.nodeCount;
       token++;
+      // Type-only export lists are erased from the runtime AST, matching the
+      // TypeScript frontend. Keep exported type aliases on the ordinary path.
+      if (tokens.kinds[token] === SyntaxKind.TypeKeyword &&
+          (tokens.kinds[token + 1] === SyntaxKind.OpenBraceToken ||
+           tokens.kinds[token + 1] === SyntaxKind.AsteriskToken)) {
+        token++;
+        if (tokens.kinds[token] === SyntaxKind.AsteriskToken) {
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
+            token++;
+            if (!isIdentifierName(tokens.kinds[token]))
+              throw new SyntaxError(`expected type export namespace at byte ${tokens.starts[token]}`);
+            token++;
+          }
+        } else {
+          token++;
+          while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
+            if (!isIdentifierName(tokens.kinds[token]))
+              throw new SyntaxError(`expected type export name at byte ${tokens.starts[token]}`);
+            token++;
+            if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
+              token++;
+              if (!isIdentifierName(tokens.kinds[token]))
+                throw new SyntaxError(`expected type export alias at byte ${tokens.starts[token]}`);
+              token++;
+            }
+            if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
+            else break;
+          }
+          if (tokens.kinds[token] !== SyntaxKind.CloseBraceToken)
+            throw new SyntaxError(`expected '}' in type export at byte ${tokens.starts[token]}`);
+          token++;
+        }
+        if (tokens.kinds[token] === SyntaxKind.FromKeyword) {
+          token++;
+          if (tokens.kinds[token] !== SyntaxKind.StringLiteral)
+            throw new SyntaxError(`expected module string in type export at byte ${tokens.starts[token]}`);
+          token++;
+        }
+        if (tokens.kinds[token] === SyntaxKind.SemicolonToken) token++;
+        return;
+      }
       if (tokens.kinds[token] === SyntaxKind.DefaultKeyword) {
         const defaultStart = tokens.starts[token++];
         if (!isIdentifierName(tokens.kinds[token]))
