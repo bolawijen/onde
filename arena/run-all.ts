@@ -82,7 +82,7 @@ function renderReport(results: CaseResult[], generatedAt: Date): string {
       "| Target | Mean (ms) | Median (ms) | Stddev (ms) | Mean / Onde |",
       "| --- | ---: | ---: | ---: | ---: |",
     );
-    for (const timing of result.timings) {
+    for (const timing of [...result.timings].sort((a, b) => a.mean - b.mean)) {
       const ratio = onde && onde.mean > 0 ? `${(timing.mean / onde.mean).toFixed(2)}x` : "-";
       const target = timing.command.replaceAll("|", "\\|");
       lines.push(
