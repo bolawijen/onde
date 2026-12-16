@@ -1,12 +1,26 @@
 import { SyntaxKind } from "../parser/syntax";
+import { readIntern } from "../name";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
+import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT } from "./functions";
 import { argRegister, call, funcIndexInSource, recordCall } from "./functions";
 import { movReg, popReg, pushReg } from "./control-flow";
 
-type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
+const CALL_CALL_R_RAX = 0;
+
+function siblingCount(table: AstTable, first: number): number {
+  let count = 0;
+  for (let sibling = first; sibling !== -1; sibling = table.nextSiblings[sibling]) count++;
+  return count;
+}
+
+function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
+  const namespaceId = readIntern(astText(table, receiver), ctx);
+  const memberId = readIntern(astText(table, property), ctx);
+  return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
+}
 
 function unwrapExpression(table: AstTable, node: number): number {
   while (node !== -1 && (
@@ -18,7 +32,7 @@ function unwrapExpression(table: AstTable, node: number): number {
   return node;
 }
 
-function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext, resolveNamespaceFunction: NamespaceFunctionResolver): number {
+function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
   const callee = unwrapExpression(table, table.firstChildren[index]);
   if (callee === -1) return -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndexInSource(astText(table, callee), table, ctx);
