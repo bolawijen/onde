@@ -96,8 +96,9 @@ export function objectReturnLayout(table: AstTable, call: number, ctx: CompilerC
   if (table.kinds[callee] === SyntaxKind.Identifier) {
     fi = funcIndex(astText(table, callee), ctx);
   } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
-    const receiver = table.firstChildren[callee];
-    if (receiver !== -1 && table.nextSiblings[receiver] !== -1 &&
+    const receiverNode = table.firstChildren[callee];
+    const receiver = unwrapExpression(table, receiverNode);
+    if (receiver !== -1 && table.nextSiblings[receiverNode] !== -1 &&
         table.kinds[receiver] === SyntaxKind.Identifier)
       fi = objectReturnMember(table, callee, ctx);
   }
