@@ -6,6 +6,7 @@ import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } fr
 import { getBuffer, bufferSize } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { elementDisplacement } from "./element-displacement";
+import { canLowerTableElementIndex } from "./eval-element-access";
 
 const R_RAX = 0;
 const R_R10 = 10;
@@ -61,7 +62,7 @@ export function assignTableElement(
 ): boolean {
   const obj = table.firstChildren[left];
   const arg = table.nextSiblings[obj];
-  if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
+  if (table.kinds[obj] !== SyntaxKind.Identifier || !canLowerTableElementIndex(table, arg, ctx)) return false;
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;
   const size = bufferSize(buf, ctx);
