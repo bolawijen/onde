@@ -166,7 +166,7 @@ export function buildLiveIntervals(
     for (const value of fact.liveIn) touchInterval(intervals, value, blockStart);
     for (const instruction of block.instructions) {
       for (const value of instruction.uses) touchInterval(intervals, value, position);
-      for (const value of instruction.defs) touch(value, position);
+      for (const value of instruction.defs) touchInterval(intervals, value, position);
       position++;
     }
     const blockEnd = Math.max(blockStart, position - 1);
