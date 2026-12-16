@@ -134,13 +134,25 @@ export function applyBinaryOperation(
       const multiplier = Math.abs(value.imm);
       let remaining = multiplier;
       const scales: (2 | 4 | 8)[] = [];
+      let sevens = 0;
+      while (remaining > 1 && remaining % 7 === 0) {
+        sevens++;
+        remaining /= 7;
+      }
       for (const [factor, scale] of [[9, 8], [5, 4], [3, 2]] as const) {
         while (remaining > 1 && remaining % factor === 0) {
           scales.push(scale);
           remaining /= factor;
         }
       }
-      if (remaining === 1 && scales.length > 0) {
+      if (remaining === 1 && (scales.length > 0 || sevens > 0)) {
+        const scratch = dest === R10 ? R11 : R10;
+        for (let i = 0; i < sevens; i++) {
+          movReg(scratch, dest, ctx);
+          shiftLeftImm(scratch, 3, ctx);
+          subReg(scratch, dest, ctx);
+          movReg(dest, scratch, ctx);
+        }
         for (const scale of scales) leaScaleAdd(dest, scale, ctx);
         if (value.imm < 0) neg(dest, ctx);
         return true;
