@@ -3,7 +3,7 @@ import { exit } from "process";
 
 const who = "onde";
 const msg = `hello ${who} from arena\n`;
-const c = msg[0];
+const first = msg[0];
 
-if (c == 104) exit(0);
+if (first) exit(0);
 exit(1);

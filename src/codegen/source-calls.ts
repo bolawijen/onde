@@ -8,7 +8,7 @@ import {
 import { CMP_LE, CMP_GE, CMP_NE, CMP_LT } from "./ops";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
-import { cStringEndsWith, cStringStartsWith } from "./string";
+import { cStringEndsWith, cStringIncludes, cStringStartsWith } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -90,18 +90,79 @@ function stringEndsWith(dest: number, table: AstTable, callIndex: number, ctx: C
   if (argument === -1 || table.nextSiblings[argument] !== -1 ||
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
        table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
+
+  const suffix = astText(table, argument).slice(1, -1);
+  if (table.kinds[receiver] === SyntaxKind.StringLiteral ||
+      table.kinds[receiver] === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    movImm(dest, astText(table, receiver).slice(1, -1).endsWith(suffix) ? 1 : 0, ctx);
+    return true;
+  }
   if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
 
   const id = readIntern(astText(table, receiver), ctx);
   if (id === -1) return false;
+  const stored = readU32(ctx.stringVals, id);
+  if (stored !== undefined && stored !== 0) {
+    const value = readInternText(stored - 1, ctx);
+    if (value === undefined) return false;
+    movImm(dest, value.endsWith(suffix) ? 1 : 0, ctx);
+    return true;
+  }
+
   const location = readNameLocation(id, ctx);
   if (!location) return false;
   const base = location.kind === "global" && location.register !== undefined
     ? location.register : CALL_CALL_R_RAX;
   if (!(location.kind === "global" && location.register !== undefined))
     loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
-  const source = astText(table, argument);
-  return cStringEndsWith(dest, base, source.slice(1, -1), ctx);
+  return cStringEndsWith(dest, base, suffix, ctx);
+}
+
+function stringIncludes(dest: number, table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || astText(table, property) !== "includes") return false;
+  const argument = table.nextSiblings[callee];
+  if (argument === -1 || table.nextSiblings[argument] !== -1 ||
+      (table.kinds[argument] !== SyntaxKind.StringLiteral &&
+       table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
+
+  const needle = astText(table, argument).slice(1, -1);
+  if (table.kinds[receiver] === SyntaxKind.StringLiteral ||
+      table.kinds[receiver] === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    movImm(dest, astText(table, receiver).slice(1, -1).includes(needle) ? 1 : 0, ctx);
+    return true;
+  }
+
+  const receiverText = astText(table, receiver);
+  const argvMatch = /^Bun\.argv\[(\d+)\]$/.exec(receiverText);
+  if (argvMatch) {
+    const index = Number(argvMatch[1]);
+    if (!Number.isSafeInteger(index) || index < 2) return false;
+    bunArg(CALL_CALL_R_RAX, index, ctx);
+    return cStringIncludes(dest, CALL_CALL_R_RAX, needle, ctx);
+  }
+
+  if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+  const id = readIntern(receiverText, ctx);
+  if (id === -1) return false;
+  const stored = readU32(ctx.stringVals, id);
+  if (stored !== undefined && stored !== 0) {
+    const value = readInternText(stored - 1, ctx);
+    if (value === undefined) return false;
+    movImm(dest, value.includes(needle) ? 1 : 0, ctx);
+    return true;
+  }
+
+  const location = readNameLocation(id, ctx);
+  if (!location) return false;
+  const base = location.kind === "global" && location.register !== undefined
+    ? location.register : CALL_CALL_R_RAX;
+  if (!(location.kind === "global" && location.register !== undefined))
+    loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
+  return cStringIncludes(dest, base, needle, ctx);
 }
 
 function conditionalJump(opcode: number, ctx: CompilerContext): number {
@@ -294,6 +355,7 @@ export function sourceCall(
 ): boolean {
   return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
     stringStartsWith(dest, table, index, ctx) ||
+    stringIncludes(dest, table, index, ctx) ||
     stringEndsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx, evaluate) ||
     (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate, resolveNamespaceFunction));
