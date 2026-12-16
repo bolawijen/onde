@@ -15,12 +15,11 @@ Current branch head:
 `203d0a731772988b33dcb608907dcfb1f525890a` (2026-12-16).
 
 The latest inspected CI run reports **331 passed, 37 failed** (368 tests
-across 57 files; 5,183 `expect()` calls). Thirty failures cluster in module
+across 57 files; 5,183 `expect()` calls). Thirty-three failures cluster in module
 graph/linker resolution (star re-export traversal, symbol identity, namespace
 imports/shadowing, transitive dependencies, and import specifier handling).
-The remaining seven are three arithmetic/property-typing/codegen failures,
-one TypeScript frontend default-export assignment failure, and three
-additional expression/codegen regressions. The self-host gate is skipped.
+The remaining four are three arithmetic/property-typing/codegen failures
+and one TypeScript frontend default-export assignment failure. The self-host gate is skipped.
 
 The latest successful Arena run is #28 at commit
 `44094052f762cdbd7c75cf8c1970495d0911740e`, with **17/17 benchmark cases
@@ -81,7 +80,7 @@ GitHub Actions CI run [49745183363](https://github.com/bolawijen/onde/actions/ru
 - Parser tests: **passed**.
 - Compile tests: **331 passed, 37 failed** (368 tests across 57 files;
   5,183 `expect()` calls).
-- The largest dependency blocker is the module graph/linker cluster: 30 tests
+- The largest dependency blocker is the module graph/linker cluster: 33 tests
   fail across deep/cyclic star re-exports, cross-module private symbol
   identity, imported aliases, named/transitive imports, multi-declarator
   exports, namespace factories and member validation, lexical namespace
