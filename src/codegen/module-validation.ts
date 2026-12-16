@@ -3,6 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
+import type { LinkedSource } from "./module-resolution";
 import { validateUniqueExports } from "./module-symbols";
 
 function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
