@@ -3,7 +3,6 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
-import { sourceUserCall } from "./call-user";
 export { sourceUserCall } from "./call-user";
 import { NAME_VAR_COUNT, nameVarRegister, readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import {

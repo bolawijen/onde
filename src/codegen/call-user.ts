@@ -5,8 +5,8 @@ import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT } from "./functions";
-import { argRegister, call, funcIndexInSource, recordCall } from "./functions";
-import { movReg, popReg, pushReg } from "./control-flow";
+import { argRegister, funcIndexInSource, recordCall } from "./functions";
+import { call, movReg, popReg, pushReg } from "./control-flow";
 
 const CALL_CALL_R_RAX = 0;
 
