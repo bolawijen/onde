@@ -136,3 +136,20 @@ test("table property assignments reuse nested object layout offsets", async () =
   expect(ctx.warnings).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("optional property chains are not lowered as unconditional object loads", async () => {
+  const { parse } = await import("../harness");
+  const { tableObjectAccess } = await import("../../src/codegen/eval-property-access");
+  const { SyntaxKind } = await import("../../src/parser/syntax");
+  const { operatorText } = await import("../../src/parser/ast");
+  const source = "const state = { nested: { value: 1 } }; state?.nested.value;";
+  const ctx = compile(source);
+  const ast = parse(source);
+  const accesses = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .filter((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
+
+  expect(accesses.some((index) => operatorText(ast, index) === "?.")).toBe(true);
+  expect(accesses.map((index) => tableObjectAccess(ast, index, ctx))).toEqual(
+    accesses.map(() => undefined),
+  );
+});
