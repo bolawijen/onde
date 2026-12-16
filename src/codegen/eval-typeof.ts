@@ -2,7 +2,8 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { tableTypeof, typeofExpression } from "./calls";
+import { typeofExpression } from "./calls";
+import { tableTypeof } from "./call-types";
 import { stringAddr } from "./tables";
 
 export function typeofValue(
