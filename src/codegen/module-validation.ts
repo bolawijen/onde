@@ -70,9 +70,10 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           const exported = (flags & AST_FLAG_EXPORTED) !== 0;
           const previousState = stateNames.get(stateName);
           if (previousState !== undefined) {
-            if (!(exported && previousState.exported) &&
+            if (!exported && !previousState.exported &&
                 numericValue !== undefined && previousState.numericValue === numericValue) continue;
-            if (numericValue !== undefined && previousState.numericValue !== undefined) {
+            if (!exported && !previousState.exported &&
+                numericValue !== undefined && previousState.numericValue !== undefined) {
               ctx.warnings.push(
                 `linked modules "${previousState.specifier}" and "${dependency.specifier}" declare duplicate constant "${stateName}"; module-scoped constant storage is required`,
               );
