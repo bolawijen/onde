@@ -393,10 +393,77 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
 }
 
 
+function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
+  const kind = expr.kind;
+  if (kind === ts.SyntaxKind.ParenthesizedExpression ||
+      kind === ts.SyntaxKind.AsExpression ||
+      kind === ts.SyntaxKind.TypeAssertionExpression ||
+      kind === ts.SyntaxKind.NonNullExpression ||
+      kind === ts.SyntaxKind.SatisfiesExpression)
+    return staticExpressionTruthiness((expr as ts.ParenthesizedExpression).expression, ctx);
+  if (kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (kind === ts.SyntaxKind.FalseKeyword || kind === ts.SyntaxKind.NullKeyword ||
+      kind === ts.SyntaxKind.VoidExpression) return false;
+  if (kind === ts.SyntaxKind.NumericLiteral)
+    return Number((expr as ts.NumericLiteral).text.replaceAll("_", "")) !== 0;
+  if (kind === ts.SyntaxKind.StringLiteral || kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)
+    return (expr as ts.StringLiteral).text.length !== 0;
+  if (kind === ts.SyntaxKind.ArrayLiteralExpression || kind === ts.SyntaxKind.ObjectLiteralExpression ||
+      kind === ts.SyntaxKind.FunctionExpression || kind === ts.SyntaxKind.ArrowFunction)
+    return true;
+  if (kind === ts.SyntaxKind.PrefixUnaryExpression) {
+    const unary = expr as ts.PrefixUnaryExpression;
+    const value = staticExpressionTruthiness(unary.operand, ctx);
+    if (unary.operator === ts.SyntaxKind.ExclamationToken)
+      return value === undefined ? undefined : !value;
+    if (unary.operator === ts.SyntaxKind.PlusToken || unary.operator === ts.SyntaxKind.MinusToken ||
+        unary.operator === ts.SyntaxKind.TildeToken) {
+      const operand = unary.operand;
+      if (operand.kind === ts.SyntaxKind.NumericLiteral) {
+        const number = Number((operand as ts.NumericLiteral).text.replaceAll("_", ""));
+        const result = unary.operator === ts.SyntaxKind.PlusToken ? +number
+          : unary.operator === ts.SyntaxKind.MinusToken ? -number : ~number;
+        return result !== 0;
+      }
+    }
+    return undefined;
+  }
+  if (kind === ts.SyntaxKind.BinaryExpression) {
+    const binary = expr as ts.BinaryExpression;
+    const left = staticExpressionTruthiness(binary.left, ctx);
+    if (binary.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      if (left === false) return false;
+      if (left === true) return staticExpressionTruthiness(binary.right, ctx);
+    } else if (binary.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      if (left === true) return true;
+      if (left === false) return staticExpressionTruthiness(binary.right, ctx);
+    }
+  }
+  if (kind === ts.SyntaxKind.ConditionalExpression) {
+    const conditional = expr as ts.ConditionalExpression;
+    const condition = staticExpressionTruthiness(conditional.condition, ctx);
+    if (condition !== undefined)
+      return staticExpressionTruthiness(condition ? conditional.whenTrue : conditional.whenFalse, ctx);
+    const whenTrue = staticExpressionTruthiness(conditional.whenTrue, ctx);
+    const whenFalse = staticExpressionTruthiness(conditional.whenFalse, ctx);
+    return whenTrue !== undefined && whenTrue === whenFalse ? whenTrue : undefined;
+  }
+  return undefined;
+}
+
 export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | undefined {
   const kind = expr.kind;
   if (kind === ts.SyntaxKind.ParenthesizedExpression)
-    return typeofExpression((expr).expression, ctx);
+    return typeofExpression((expr as ts.ParenthesizedExpression).expression, ctx);
+  if (kind === ts.SyntaxKind.ConditionalExpression) {
+    const conditional = expr as ts.ConditionalExpression;
+    const condition = staticExpressionTruthiness(conditional.condition, ctx);
+    if (condition !== undefined)
+      return typeofExpression(condition ? conditional.whenTrue : conditional.whenFalse, ctx);
+    const whenTrue = typeofExpression(conditional.whenTrue, ctx);
+    const whenFalse = typeofExpression(conditional.whenFalse, ctx);
+    return whenTrue !== undefined && whenTrue === whenFalse ? whenTrue : undefined;
+  }
   if (kind === ts.SyntaxKind.StringLiteral || kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === ts.SyntaxKind.TemplateExpression) return "string";
   if (kind === ts.SyntaxKind.NumericLiteral) return "number";
@@ -414,9 +481,21 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (be.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken || be.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
         be.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken || be.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
         be.operatorToken.kind === ts.SyntaxKind.LessThanToken || be.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken ||
-        be.operatorToken.kind === ts.SyntaxKind.GreaterThanToken || be.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken ||
-        be.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || be.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+        be.operatorToken.kind === ts.SyntaxKind.GreaterThanToken || be.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken)
       return "boolean";
+    if (be.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+        be.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      const known = staticExpressionTruthiness(be.left, ctx);
+      if (known !== undefined) {
+        const selected = be.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+          ? (known ? be.right : be.left)
+          : (known ? be.left : be.right);
+        return typeofExpression(selected, ctx);
+      }
+      const leftType = typeofExpression(be.left, ctx);
+      const rightType = typeofExpression(be.right, ctx);
+      return leftType !== undefined && leftType === rightType ? leftType : undefined;
+    }
     return evalString(expr, ctx) !== null || be.operatorToken.kind === ts.SyntaxKind.PlusToken &&
       (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
       ? "string" : "number";
