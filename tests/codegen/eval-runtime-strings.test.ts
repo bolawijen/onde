@@ -35,3 +35,17 @@ test("runtime string analysis recognizes argv values and comparisons", () => {
   const comparison = node('const value = Bun.argv[2] === "run";', SyntaxKind.BinaryExpression);
   expect(isArgvRuntimeString(comparison.ast, comparison.index)).toBe(true);
 });
+
+import { expr } from "../../src/codegen/eval";
+import { createContext } from "../../src/codegen/context";
+import { parse } from "../../src/parser/parse";
+import { toBytes } from "../harness";
+
+test("native expression lowering folds a static template expression", () => {
+  const table = parse(toBytes('const message = `hello ${"onde"}`;'));
+  const index = Array.from(table.kinds).findIndex((kind) => kind === SyntaxKind.TemplateExpression);
+  expect(index).toBeGreaterThanOrEqual(0);
+  const ctx = createContext();
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
