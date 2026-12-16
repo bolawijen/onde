@@ -303,10 +303,12 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     // Static interpolated templates are compile-time string bindings too.
     // Keep binary '+' in the expression lowerer so numeric and string
     // arithmetic diagnostics retain their existing behavior.
-    if (list.kinds[nameNode] === SyntaxKind.TemplateExpression) {
-      const templateString = evalSourceString(list, nameNode, ctx);
-      if (templateString !== undefined) {
-        writeU32(ctx.stringVals, nameId, writeIntern(templateString, ctx) + 1);
+    if (list.kinds[nameNode] === SyntaxKind.StringLiteral ||
+        list.kinds[nameNode] === SyntaxKind.NoSubstitutionTemplateLiteral ||
+        list.kinds[nameNode] === SyntaxKind.TemplateExpression) {
+      const staticString = evalSourceString(list, nameNode, ctx);
+      if (staticString !== undefined) {
+        writeU32(ctx.stringVals, nameId, writeIntern(staticString, ctx) + 1);
         return;
       }
     }
