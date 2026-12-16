@@ -44,9 +44,12 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
 }
 
 // Index of a top-level function by name, or -1 when it is not one.
+export function funcIndexById(id: number, ctx: CompilerContext): number {
+  return id < 0 ? -1 : ctx.funcNames.indexOf(id);
+}
+
 export function funcIndex(name: string, ctx: CompilerContext): number {
-  const id = readIntern(name, ctx);
-  return id === -1 ? -1 : ctx.funcNames.indexOf(id);
+  return funcIndexById(readIntern(name, ctx), ctx);
 }
 
 // Record a call site: the rel32 operand to patch, and the callee it targets.
