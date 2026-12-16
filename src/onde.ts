@@ -53,8 +53,8 @@ function parseSelfhostModule(sourceId, source) {
 
 const context = codegen.createContext();
 
-function isInlineInvocation(): boolean { return Bun.argv[2] === "-e"; }
-const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
+const isInlineInvocation = Bun.argv[2] === "-e";
+const out = isInlineInvocation ? Bun.argv[5] : Bun.argv[4];
 if (!out) exitProcess(context, 1);
 
 if (process.env.NODE_ENV !== 'test')
@@ -63,9 +63,9 @@ if (process.env.NODE_ENV !== 'test')
 // ─── Parse ───────────────────────────────────────────────────────────────
 context.modules = loadModules()
 let sourcePath = Bun.argv[2];
-if (isInlineInvocation()) sourcePath = "inline.ts";
+if (isInlineInvocation) sourcePath = "inline.ts";
 let sourceText: string;
-if (isInlineInvocation()) sourceText = Bun.argv[3];
+if (isInlineInvocation) sourceText = Bun.argv[3];
 else sourceText = readFileSync(sourcePath, "utf8");
 const selfhost = isSelfhostBuildInvocation(Bun.argv);
 if (selfhost) context.deferPluginErrors = true;
