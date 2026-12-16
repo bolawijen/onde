@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { BinOp, binOpOf } from "./ops";
+import { BIN_DIV, BIN_MOD, binOpOf } from "./ops";
 
 function visitNodeValue(value: unknown, visit: (child: ts.Node) => boolean): boolean {
   if (value === null || typeof value !== "object") return false;
@@ -35,7 +35,7 @@ export function containsCall(node: ts.Node): boolean {
 export function containsDivMod(node: ts.Node): boolean {
   if (node.kind === SyntaxKind.BinaryExpression) {
     const op = binOpOf((node as ts.BinaryExpression).operatorToken.kind);
-    if (op === BinOp.Div || op === BinOp.Mod) return true;
+    if (op === BIN_DIV || op === BIN_MOD) return true;
   }
   return visitNodeChildren(node, containsDivMod);
 }
