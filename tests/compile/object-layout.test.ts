@@ -154,6 +154,25 @@ test("table property assignments reuse nested object layout offsets", async () =
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("optional property results never inherit a definite nested object layout", async () => {
+  const { parse } = await import("../harness");
+  const { objectValueLayout } = await import("../../src/codegen/eval-object-layout");
+  const { operatorText } = await import("../../src/parser/ast");
+  const source = `
+    function identity(value) { return value; }
+    const state = { nested: { value: 1 } };
+    identity(state?.nested).value;
+  `;
+  const ctx = compile(source);
+  const ast = parse(source);
+  const optionalAccess = Array.from({ length: ast.nodeCount }, (_, index) => index)
+    .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression &&
+      operatorText(ast, index) === "?.");
+  expect(optionalAccess).toBeDefined();
+  expect(objectValueLayout(ast, optionalAccess!, ctx)).toBe(-1);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("optional property chains are not lowered as unconditional object loads", async () => {
   const { parse } = await import("../harness");
   const { tableObjectAccess } = await import("../../src/codegen/eval-property-access");
