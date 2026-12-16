@@ -105,7 +105,7 @@ export function movImm(reg: number, imm: number, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15) throw new RangeError(`invalid register: ${reg}`)
   if (!Number.isSafeInteger(imm)) throw new RangeError(`integer immediate is not safe: ${imm}`)
 
-  if (imm >= 0 && imm <= 0xffffffff) {
+  if (imm >= 0 && imm <= 0x7fffffff) {
     if (reg < 8) ctx.instructs.push(0xb8 + reg);
     else ctx.instructs.push(0x41, 0xb8 + (reg & 7));
     ctx.instructs.push(imm & 0xff, (imm >>> 8) & 0xff, (imm >>> 16) & 0xff, (imm >>> 24) & 0xff);
