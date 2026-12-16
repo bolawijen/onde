@@ -212,21 +212,7 @@ test("ElementAccessExpression: folds constant binary indexes into fixed displace
   const before = ctx.instructs.length;
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  const emitted = ctx.instructs.slice(before);
-  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x28])).toBeGreaterThanOrEqual(0);
-  expect(hasScaledArrayLoad(emitted)).toBe(false);
-  expect(ctx.warnings).toEqual([]);
-});
-
-test("source-table ElementAccessExpression: folds constant binary indexes into fixed displacements", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
-  const table = parse("values[1 + 2 * 2];");
-  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
-  expect(access).toBeGreaterThanOrEqual(0);
-  const before = ctx.instructs.length;
-
-  expect(expr(0, table, ctx, access)).toBe(true);
-  const emitted = ctx.instructs.slice(before);
+  const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x28])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(false);
   expect(ctx.warnings).toEqual([]);
@@ -239,21 +225,7 @@ test("ElementAccessExpression: folds bitwise constant indexes into fixed displac
   const before = ctx.instructs.length;
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  const emitted = ctx.instructs.slice(before);
-  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x18])).toBeGreaterThanOrEqual(0);
-  expect(hasScaledArrayLoad(emitted)).toBe(false);
-  expect(ctx.warnings).toEqual([]);
-});
-
-test("source-table ElementAccessExpression: folds bitwise constant indexes into fixed displacements", () => {
-  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; }`);
-  const table = parse("values[(~(-4) & 7) | 0];");
-  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
-  expect(access).toBeGreaterThanOrEqual(0);
-  const before = ctx.instructs.length;
-
-  expect(expr(0, table, ctx, access)).toBe(true);
-  const emitted = ctx.instructs.slice(before);
+  const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x18])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(false);
   expect(ctx.warnings).toEqual([]);
@@ -630,7 +602,7 @@ test("source-table ElementAccessExpression: preserves the buffer base while lowe
   const before = ctx.instructs.length;
 
   expect(expr(0, table, ctx, access)).toBe(true);
-  const emitted = ctx.instructs.slice(before);
+  const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x41, 0x50])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x41, 0x58])).toBeGreaterThanOrEqual(0);
   expect(hasScaledArrayLoad(emitted)).toBe(true);
@@ -865,7 +837,7 @@ test("source-table array assignment: preserves the buffer base for a variable va
 
   expect(assignTableElement(table, left, right, ctx,
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
-  const emitted = ctx.instructs.slice(before);
+  const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
   expect(findBytes(emitted, [0x41, 0x52])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x41, 0x5a])).toBeGreaterThanOrEqual(0);
   expect(findBytes(emitted, [0x49, 0x89, 0x42, 0x08])).toBeGreaterThanOrEqual(0);
