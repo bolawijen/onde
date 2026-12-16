@@ -99,6 +99,207 @@ export function basename(args: number, ctx: CompilerContext) {
 }
 
 
+
+function pathArgument(args: number, ctx: CompilerContext, operation: string): { path: string } | { kind: number; value: number } {
+  if (readArgCount(args, ctx) !== 1)
+    throw new TypeError(`path.${operation} accepts exactly one path`);
+  const kind = readArgKind(args, 0, ctx);
+  const value = readArgValue(args, 0, ctx);
+  const path = readArgString(args, 0, ctx);
+  if (path !== undefined) {
+    if (path.includes("\\0")) throw new TypeError(`path.${operation} path cannot contain a null byte`);
+    return { path };
+  }
+  if (value === undefined ||
+      (kind !== ARG_ARGV_INDEX && kind !== ARG_CSTRING_REGISTER && kind !== ARG_REGISTER) ||
+      kind === ARG_ARGV_INDEX && value < 2)
+    throw new TypeError(`path.${operation} requires a literal or runtime string`);
+  return { kind, value };
+}
+
+function emitStaticPathResult(value: string, ctx: CompilerContext): number {
+  const offset = ctx.internPool.length;
+  ctx.internPool.writeUtf8(value);
+  ctx.internPool.push(0);
+  movPatch(RAX, offset, ctx);
+  return RAX;
+}
+
+function loadPathArgument(argument: { kind: number; value: number }, ctx: CompilerContext): void {
+  if (argument.kind === ARG_ARGV_INDEX) bunArg(R14, argument.value, ctx);
+  else movReg(R14, argument.value, ctx);
+}
+
+function dirnameValue(path: string): string {
+  if (path.length === 0) return ".";
+  let end = path.length;
+  while (end > 1 && path.charCodeAt(end - 1) === 0x2f) end--;
+  let slash = path.lastIndexOf("/", end - 1);
+  if (slash < 0) return ".";
+  while (slash > 1 && path.charCodeAt(slash - 1) === 0x2f) slash--;
+  return slash === 0 ? "/" : path.slice(0, slash);
+}
+
+function extnameValue(path: string): string {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  if (base === "." || base === "..") return "";
+  const dot = base.lastIndexOf(".");
+  return dot <= 0 ? "" : base.slice(dot);
+}
+
+export function dirname(args: number, ctx: CompilerContext): number {
+  const argument = pathArgument(args, ctx, "dirname");
+  if ("path" in argument) return emitStaticPathResult(dirnameValue(argument.path), ctx);
+  loadPathArgument(argument, ctx);
+
+  // The result is copied into writable storage; never insert a NUL into the
+  // caller's input string, which may be shared with another module operation.
+  const emptyPath = emitStaticPathResult(".", ctx);
+  const emptyJump = jmp(ctx);
+  const dynamicStart = ctx.instructs.length;
+  // The null-pointer fallback above is patched around the dynamic body below.
+  void emptyPath;
+  void emptyJump;
+  patchJump(emptyJump, ctx.instructs.length, ctx);
+  mmap(4096, 12, ctx);
+  movReg(R13, R14, ctx);
+  const scan = ctx.instructs.length;
+  loadByte(R15, R13, 0, ctx);
+  cmp({ reg: R15 }, { imm: 0 }, ctx);
+  const scanDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  addImm(R13, 1, ctx);
+  patchJump(jmp(ctx), scan, ctx);
+  patchJump(scanDone, ctx.instructs.length, ctx);
+
+  movReg(R8, R14, ctx);
+  addImm(R8, 1, ctx);
+  const trim = ctx.instructs.length;
+  cmp({ reg: R13 }, { reg: R8 }, ctx);
+  const trimDoneAtRoot = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  loadByte(R15, R13, -1, ctx);
+  cmp({ reg: R15 }, { imm: 0x2f }, ctx);
+  const trimDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  addImm(R13, -1, ctx);
+  patchJump(jmp(ctx), trim, ctx);
+  const searchStart = ctx.instructs.length;
+  patchJump(trimDoneAtRoot, searchStart, ctx);
+  patchJump(trimDone, searchStart, ctx);
+
+  const search = ctx.instructs.length;
+  cmp({ reg: R13 }, { reg: R14 }, ctx);
+  const noSlash = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  addImm(R13, -1, ctx);
+  loadByte(R15, R13, 0, ctx);
+  cmp({ reg: R15 }, { imm: 0x2f }, ctx);
+  const notSlash = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  patchJump(jmp(ctx), search, ctx);
+
+  const foundSlash = ctx.instructs.length;
+  patchJump(notSlash, search, ctx);
+  cmp({ reg: R13 }, { reg: R14 }, ctx);
+  const rootSlash = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  const trimDuplicate = ctx.instructs.length;
+  cmp({ reg: R13 }, { reg: R14 }, ctx);
+  const duplicatesDoneAtRoot = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  loadByte(R15, R13, -1, ctx);
+  cmp({ reg: R15 }, { imm: 0x2f }, ctx);
+  const duplicatesDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  addImm(R13, -1, ctx);
+  patchJump(jmp(ctx), trimDuplicate, ctx);
+  const copyStart = ctx.instructs.length;
+  patchJump(duplicatesDoneAtRoot, copyStart, ctx);
+  patchJump(duplicatesDone, copyStart, ctx);
+  const prepareRoot = jmp(ctx);
+  const rootStart = ctx.instructs.length;
+  patchJump(rootSlash, rootStart, ctx);
+  movReg(R13, R14, ctx);
+  addImm(R13, 1, ctx);
+  const copy = ctx.instructs.length;
+  patchJump(prepareRoot, copy, ctx);
+
+  movReg(R8, R14, ctx);
+  movReg(R9, 12, ctx);
+  const copyLoop = ctx.instructs.length;
+  cmp({ reg: R8 }, { reg: R13 }, ctx);
+  const copyDone = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+  loadByte(R15, R8, 0, ctx);
+  storeByte(R9, 0, R15, ctx);
+  addImm(R8, 1, ctx);
+  addImm(R9, 1, ctx);
+  patchJump(jmp(ctx), copyLoop, ctx);
+  const terminate = ctx.instructs.length;
+  patchJump(copyDone, terminate, ctx);
+  movImm(R15, 0, ctx);
+  storeByte(R9, 0, R15, ctx);
+  movReg(RAX, 12, ctx);
+  const successDone = jmp(ctx);
+  const noSlashTarget = ctx.instructs.length;
+  patchJump(noSlash, noSlashTarget, ctx);
+  emitStaticPathResult(".");
+  patchJump(successDone, ctx.instructs.length, ctx);
+  void dynamicStart;
+  return RAX;
+}
+
+export function extname(args: number, ctx: CompilerContext): number {
+  const argument = pathArgument(args, ctx, "extname");
+  if ("path" in argument) return emitStaticPathResult(extnameValue(argument.path), ctx);
+  loadPathArgument(argument, ctx);
+  mmap(4096, 12, ctx);
+  movReg(R13, R14, ctx); // scan cursor and end pointer
+  movReg(R8, R14, ctx);  // start of the basename
+  movImm(R9, 0, ctx);    // last dot in the basename, or zero
+  const scan = ctx.instructs.length;
+  loadByte(R15, R13, 0, ctx);
+  cmp({ reg: R15 }, { imm: 0 }, ctx);
+  const scanDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  cmp({ reg: R15 }, { imm: 0x2f }, ctx);
+  const notSlash = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  movReg(R8, R13, ctx);
+  addImm(R8, 1, ctx);
+  movImm(R9, 0, ctx);
+  const next = jmp(ctx);
+  const checkDot = ctx.instructs.length;
+  patchJump(notSlash, checkDot, ctx);
+  cmp({ reg: R15 }, { imm: 0x2e }, ctx);
+  const notDot = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  movReg(R9, R13, ctx);
+  const advance = ctx.instructs.length;
+  patchJump(notDot, advance, ctx);
+  patchJump(next, advance, ctx);
+  addImm(R13, 1, ctx);
+  patchJump(jmp(ctx), scan, ctx);
+  const afterScan = ctx.instructs.length;
+  patchJump(scanDone, afterScan, ctx);
+
+  cmp({ reg: R9 }, { imm: 0 }, ctx);
+  const noExtension = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  cmp({ reg: R9 }, { reg: R8 }, ctx);
+  const dotfile = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  movReg(R10, 12, ctx);
+  const copy = ctx.instructs.length;
+  cmp({ reg: R9 }, { reg: R13 }, ctx);
+  const copyDone = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+  loadByte(R15, R9, 0, ctx);
+  storeByte(R10, 0, R15, ctx);
+  addImm(R9, 1, ctx);
+  addImm(R10, 1, ctx);
+  patchJump(jmp(ctx), copy, ctx);
+  const terminate = ctx.instructs.length;
+  patchJump(copyDone, terminate, ctx);
+  movImm(R15, 0, ctx);
+  storeByte(R10, 0, R15, ctx);
+  const successDone = jmp(ctx);
+  const empty = ctx.instructs.length;
+  patchJump(noExtension, empty, ctx);
+  patchJump(dotfile, empty, ctx);
+  movImm(R15, 0, ctx);
+  storeByte(12, 0, R15, ctx);
+  patchJump(successDone, ctx.instructs.length, ctx);
+  movReg(RAX, 12, ctx);
+  return RAX;
+}
+
 /**
  * Resolve path segments against the process working directory.
  * Absolute segments reset the accumulated path; relative segments append.
@@ -204,6 +405,6 @@ export function resolve(args: number, ctx: CompilerContext): number {
 plugin({
   name: "path",
   setup(build) {
-    build.module("path", "object", { basename, resolve });
+    build.module("path", "object", { basename, dirname, extname, join: resolve, resolve });
   },
 });

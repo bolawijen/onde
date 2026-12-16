@@ -48,3 +48,31 @@ test("source path.resolve accepts multiple path arguments", () => {
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("source path.dirname lowers runtime importer paths", () => {
+  const ctx = compileNative(`
+    import { dirname as pathDirname } from "path";
+    function parent(importerPath: string) {
+      return pathDirname(importerPath);
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("source path.extname and join are registered for module resolution", () => {
+  const ctx = compileNative(`
+    import { dirname as pathDirname, extname as pathExtname, join as pathJoin, resolve as pathResolve } from "path";
+    function candidate(importerPath: string, specifier: string) {
+      const base = pathResolve(pathDirname(importerPath), specifier);
+      const extension = pathExtname(base);
+      return pathJoin(base, "index" + extension);
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
