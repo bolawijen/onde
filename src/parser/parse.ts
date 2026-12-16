@@ -1629,9 +1629,7 @@ export function parse(source: Bytes): AstTable {
       return;
     }
     if (tokens.kinds[token] === SyntaxKind.TypeKeyword &&
-        isIdentifierName(tokens.kinds[token + 1]) &&
-        (tokens.kinds[token + 2] === SyntaxKind.EqualsToken ||
-         tokens.kinds[token + 2] === SyntaxKind.LessThanToken)) {
+        isIdentifierName(tokens.kinds[token + 1])) {
       parseTypeAlias(parent);
       return;
     }
