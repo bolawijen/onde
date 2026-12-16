@@ -21,6 +21,32 @@ function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerCont
   return false;
 }
 
+function literalNumberValue(table: AstTable, index: number): number | bigint | undefined {
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression)
+    node = table.firstChildren[node];
+  let sign = 1;
+  if (table.kinds[node] === SyntaxKind.PrefixUnaryExpression) {
+    const operator = operatorText(table, node);
+    if (operator !== "+" && operator !== "-") return undefined;
+    if (operator === "-") sign = -1;
+    node = table.firstChildren[node];
+    while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+        table.kinds[node] === SyntaxKind.AsExpression ||
+        table.kinds[node] === SyntaxKind.NonNullExpression ||
+        table.kinds[node] === SyntaxKind.SatisfiesExpression)
+      node = table.firstChildren[node];
+  }
+  const kind = table.kinds[node];
+  const source = astText(table, node).replaceAll("_", "");
+  if (kind === SyntaxKind.NumericLiteral) return sign * Number(source);
+  if (kind === SyntaxKind.BigIntLiteral) return BigInt(source.slice(0, -1)) * BigInt(sign);
+  return undefined;
+}
+
 function literalTruthiness(table: AstTable, index: number): boolean | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
@@ -76,21 +102,23 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
         (leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral ||
          leftKind === SyntaxKind.TrueKeyword || leftKind === SyntaxKind.FalseKeyword ||
          leftKind === SyntaxKind.NullKeyword)) {
-      const leftText = astText(table, leftValue).replaceAll("_", "");
-      const rightText = astText(table, rightValue).replaceAll("_", "");
-      const a = leftKind === SyntaxKind.BigIntLiteral ? BigInt(leftText.slice(0, -1)) :
-        leftKind === SyntaxKind.NumericLiteral ? Number(leftText) :
-        leftKind === SyntaxKind.NullKeyword ? null : leftKind === SyntaxKind.TrueKeyword;
-      const b = rightKind === SyntaxKind.BigIntLiteral ? BigInt(rightText.slice(0, -1)) :
-        rightKind === SyntaxKind.NumericLiteral ? Number(rightText) :
-        rightKind === SyntaxKind.NullKeyword ? null : rightKind === SyntaxKind.TrueKeyword;
-      if (operator === "===" || operator === "==") return a === b;
-      if (operator === "!==" || operator === "!=") return a !== b;
-      if (leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral) {
-        if (operator === "<") return a < b;
-        if (operator === "<=") return a <= b;
-        if (operator === ">") return a > b;
-        if (operator === ">=") return a >= b;
+      const a = leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral
+        ? literalNumberValue(table, left) : leftKind === SyntaxKind.NullKeyword ? null :
+          leftKind === SyntaxKind.TrueKeyword;
+      const b = rightKind === SyntaxKind.NumericLiteral || rightKind === SyntaxKind.BigIntLiteral
+        ? literalNumberValue(table, right) : rightKind === SyntaxKind.NullKeyword ? null :
+          rightKind === SyntaxKind.TrueKeyword;
+      if (typeof a === "number" && typeof b === "number" ||
+          typeof a === "bigint" && typeof b === "bigint" ||
+          typeof a === "boolean" && typeof b === "boolean" || a === null && b === null) {
+        if (operator === "===" || operator === "==") return a === b;
+        if (operator === "!==" || operator === "!=") return a !== b;
+        if (typeof a === "number" || typeof a === "bigint") {
+          if (operator === "<") return a < (b as number & bigint);
+          if (operator === "<=") return a <= (b as number & bigint);
+          if (operator === ">") return a > (b as number & bigint);
+          if (operator === ">=") return a >= (b as number & bigint);
+        }
       }
     }
     if (operator === "&&" || operator === "||") {
