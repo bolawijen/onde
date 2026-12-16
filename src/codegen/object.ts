@@ -3,7 +3,6 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation, writeIntern } from "../name";
-import { readNameLocation } from "../name";
 import { loadElem, movReg, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
 import { mmap } from "./syscall";
 import { loadNameLocation } from "./local-storage";
