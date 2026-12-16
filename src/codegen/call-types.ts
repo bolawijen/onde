@@ -23,32 +23,26 @@ function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerCont
 
 function literalNumberValue(table: AstTable, index: number): number | bigint | undefined {
   let node = index;
-  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
-      table.kinds[node] === SyntaxKind.AsExpression ||
-      table.kinds[node] === SyntaxKind.NonNullExpression ||
-      table.kinds[node] === SyntaxKind.SatisfiesExpression)
-    node = table.firstChildren[node];
   let sign = 1;
   let unaryPlus = false;
-  if (table.kinds[node] === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, node);
-    if (operator !== "+" && operator !== "-") return undefined;
-    if (operator === "-") sign = -1;
-    else unaryPlus = true;
-    node = table.firstChildren[node];
+  while (true) {
     while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
         table.kinds[node] === SyntaxKind.AsExpression ||
         table.kinds[node] === SyntaxKind.NonNullExpression ||
         table.kinds[node] === SyntaxKind.SatisfiesExpression)
       node = table.firstChildren[node];
+    if (table.kinds[node] !== SyntaxKind.PrefixUnaryExpression) break;
+    const operator = operatorText(table, node);
+    if (operator !== "+" && operator !== "-") return undefined;
+    if (operator === "-") sign = -sign;
+    else unaryPlus = true;
+    node = table.firstChildren[node];
   }
   const kind = table.kinds[node];
   const source = astText(table, node).replaceAll("_", "");
   if (kind === SyntaxKind.NumericLiteral) return sign * Number(source);
-  if (kind === SyntaxKind.BigIntLiteral && sign === -1)
-    return -BigInt(source.slice(0, -1));
-  if (kind === SyntaxKind.BigIntLiteral && sign === 1 && !unaryPlus)
-    return BigInt(source.slice(0, -1));
+  if (kind === SyntaxKind.BigIntLiteral && !unaryPlus)
+    return BigInt(source.slice(0, -1)) * BigInt(sign);
   return undefined;
 }
 
