@@ -5,6 +5,7 @@ import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { canLowerTableElementIndex } from "../../src/codegen/eval-element-access";
 import { registerBuffer } from "../../src/codegen/tables";
+import { writeIntern, writeNameLocation } from "../../src/name";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -28,6 +29,7 @@ test("nested source element access can be used as an array index", () => {
   const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   const ctx = createContext();
   registerBuffer("offsets", 8, false, 4, ctx);
+  writeNameLocation(writeIntern("patchIndex", ctx), ctx);
 
   expect(index).toBeGreaterThanOrEqual(0);
   expect(canLowerTableElementIndex(ast, index, ctx)).toBe(true);
