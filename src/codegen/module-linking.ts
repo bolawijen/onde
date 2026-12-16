@@ -68,18 +68,12 @@ type ImportInfo = {
 };
 
 function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
-  if (info.bindings.length === 0) return true;
+  if (info.bindings.length === 0 && info.namespace === undefined) return true;
   const localDeclarations = new Set<string>();
   const addName = (node: number): void => {
     const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
       localDeclarations.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
-  };
-  const collectVariables = (node: number): void => {
-    if (node === -1) return;
-    if (source.kinds[node] === SyntaxKind.VariableDeclaration) addName(node);
-    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
-      collectVariables(child);
   };
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
@@ -92,9 +86,12 @@ function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer:
       }
     }
   }
-  for (const binding of info.bindings) {
-    if (!localDeclarations.has(binding.local)) continue;
-    ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${binding.local}", which conflicts with a local declaration`);
+  const importedNames = info.namespace === undefined
+    ? info.bindings.map((binding) => binding.local)
+    : [...info.bindings.map((binding) => binding.local), info.namespace];
+  for (const name of importedNames) {
+    if (!localDeclarations.has(name)) continue;
+    ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}", which conflicts with a local declaration`);
     return false;
   }
   return true;
