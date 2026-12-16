@@ -6,7 +6,6 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { funcIndex } from "./functions";
 import { astText } from "./ast-text";
-import { operatorText } from "../parser/ast";
 import { objectPropertySlot, PROP_OBJECT } from "./tables";
 
 /**
