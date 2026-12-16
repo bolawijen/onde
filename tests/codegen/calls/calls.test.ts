@@ -468,6 +468,7 @@ test("function calls interleave integer and floating-point values across all ABI
     if (Number.isInteger(value)) movImm(argRegister(index), value, expected);
     else movFloatImm(argRegister(index), value, expected);
   });
+  expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
   const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
   expect(actualBytes).toEqual(expectedBytes);
@@ -1174,6 +1175,7 @@ test("source calls preserve mixed integer and signed float argument positions", 
   movImm(argRegister(0), 7, expected);
   movFloatImm(argRegister(1), -1.5, expected);
   movImm(argRegister(2), 9, expected);
+  expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
 
   expect(lowered).toBe(true);
   expect(ctx.warnings).toEqual([]);
@@ -1206,6 +1208,7 @@ test("source calls preserve float-first mixed ABI argument positions", () => {
   movFloatImm(argRegister(0), -2.25, expected);
   movImm(argRegister(1), 8, expected);
   movFloatImm(argRegister(2), 3.5, expected);
+  expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
     [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
   );
@@ -1236,6 +1239,7 @@ test("source calls lower parenthesized signed float arguments in mixed ABI calls
   movImm(argRegister(0), 4, expected);
   movFloatImm(argRegister(1), -0.75, expected);
   movImm(argRegister(2), 6, expected);
+  expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
   expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
     [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
   );
