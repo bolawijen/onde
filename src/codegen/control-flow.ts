@@ -79,13 +79,21 @@ export function popReg(reg: number, ctx: CompilerContext): void {
 
 // Patch a rel32 operand so the jump lands on `target` (an index into ctx.instructs).
 export function patchJump(operand: number, target: number, ctx: CompilerContext): void {
+  const codeLength = ctx.instructs.length;
+  if (!Number.isSafeInteger(operand) || operand < 0 || operand + 4 > codeLength)
+    throw new RangeError(`relative jump operand is outside emitted code: ${operand}`);
+  if (!Number.isSafeInteger(target) || target < 0 || target > codeLength)
+    throw new RangeError(`relative jump target is outside emitted code: ${target}`);
+
   const rel = target - (operand + 4);
   if (!Number.isInteger(rel) || rel < -0x80000000 || rel > 0x7fffffff)
-    throw new RangeError(`relative jump out of range: ${rel}`)
-  ctx.instructs.buffer[operand]     = rel & 0xff;
-  ctx.instructs.buffer[operand + 1] = (rel >> 8) & 0xff;
-  ctx.instructs.buffer[operand + 2] = (rel >> 16) & 0xff;
-  ctx.instructs.buffer[operand + 3] = (rel >> 24) & 0xff;
+    throw new RangeError(`relative jump out of range: ${rel}`);
+
+  const bits = rel >>> 0;
+  ctx.instructs.buffer[operand] = bits & 0xff;
+  ctx.instructs.buffer[operand + 1] = (bits >>> 8) & 0xff;
+  ctx.instructs.buffer[operand + 2] = (bits >>> 16) & 0xff;
+  ctx.instructs.buffer[operand + 3] = (bits >>> 24) & 0xff;
 }
 
 // ─── encoding helpers ────────────────────────────────────────────────────
