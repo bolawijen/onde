@@ -224,15 +224,35 @@ async function build(
   cmd: string[],
   outPath: string,
 ): Promise<number> {
+  let output = "";
+  let exitCode: number | undefined;
   try {
-    const proc = Bun.spawn(cmd, { stdout: "ignore", stderr: "ignore" });
-    await proc.exited;
-    if (existsSync(outPath)) {
+    const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    output = [stdout.trim(), stderr.trim()].filter(Boolean).join("\\n");
+    exitCode = code;
+    if (code === 0 && existsSync(outPath)) {
       const size = statSync(outPath).size;
-      console.log(`  ✓ ${label}: ${sizeStr(size)}`);
-      return size;
+      if (size > 0) {
+        console.log(`  ✓ ${label}: ${sizeStr(size)}`);
+        return size;
+      }
     }
-  } catch {}
+  } catch (error) {
+    output = String(error);
+  }
+
+  const reason = exitCode === undefined
+    ? "could not start build"
+    : exitCode !== 0
+      ? `build exited with code ${exitCode}`
+      : "build produced no non-empty executable";
+  const details = output ? `\\n${output.slice(-4000)}` : "";
+  console.log(`  ✗ ${label}: ${reason}${details}`);
   return 0;
 }
 
