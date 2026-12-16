@@ -222,6 +222,10 @@ export function bitwiseReg(op: "and" | "or" | "xor", dest: number, src: number, 
 // imul r64, r/m64, imm32 -> REX.W 69 /r id
 export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
   assertSigned32(imm, "multiply immediate");
+  if (imm >= -128 && imm <= 127) {
+    ctx.instructs.push(rex(true, reg >= 8, reg >= 8), 0x6b, modrmRR(reg, reg), imm & 0xff);
+    return;
+  }
   ctx.instructs.push(
     rex(true, reg >= 8, reg >= 8), 0x69, modrmRR(reg, reg),
     imm & 0xff, (imm >> 8) & 0xff, (imm >> 16) & 0xff, (imm >> 24) & 0xff,
