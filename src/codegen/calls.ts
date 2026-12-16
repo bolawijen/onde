@@ -26,7 +26,6 @@ import {
 } from "./tables";
 import { allocTypedArray } from "./bytes";
 import { ARG_REG_COUNT, argRegister, funcIndex, funcIndexById, readNameArg, recordCall } from "./functions";
-import { readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions, maxTableExpressions } from "../plugins/math";
@@ -35,6 +34,7 @@ import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, st
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
+import { tableTypeof } from "./call-types";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -42,112 +42,6 @@ type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerCon
 const CALL_CALL_R_RAX = 0;
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
-
-function declaresFunction(table: AstTable, name: string): boolean {
-  for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
-    if (table.kinds[statement] !== SyntaxKind.FunctionDeclaration) continue;
-    const nameNode = table.firstChildren[statement];
-    if (nameNode !== -1 && astText(table, nameNode) === name) return true;
-  }
-  return false;
-}
-
-function literalTruthiness(table: AstTable, index: number): boolean | undefined {
-  let node = index;
-  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
-    node = table.firstChildren[node];
-  const kind = table.kinds[node];
-  if (kind === SyntaxKind.TrueKeyword) return true;
-  if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
-    return astText(table, node).length > 2;
-  if (kind === SyntaxKind.NumericLiteral)
-    return Number(astText(table, node).replaceAll("_", "")) !== 0;
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, node);
-    const operand = table.firstChildren[node];
-    if ((operator === "+" || operator === "-") && table.kinds[operand] === SyntaxKind.NumericLiteral)
-      return Number(astText(table, operand).replaceAll("_", "")) !== 0;
-  }
-  return undefined;
-}
-
-export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
-  const kind = table.kinds[index];
-  if (kind === SyntaxKind.ParenthesizedExpression)
-    return tableTypeof(table, table.firstChildren[index], ctx);
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.TemplateExpression) return "string";
-  if (kind === SyntaxKind.NumericLiteral) return "number";
-  if (kind === SyntaxKind.BigIntLiteral) return "bigint";
-  if (kind === SyntaxKind.RegularExpressionLiteral) return "object";
-  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
-  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
-      kind === SyntaxKind.ObjectLiteralExpression) return "object";
-  if (kind === SyntaxKind.CallExpression) return "number";
-  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
-  if (kind === SyntaxKind.DeleteExpression) return "boolean";
-  if (kind === SyntaxKind.TypeOfExpression) return "string";
-  if (kind === SyntaxKind.VoidExpression) return "undefined";
-  if (kind === SyntaxKind.ConditionalExpression) {
-    const condition = table.firstChildren[index];
-    const whenTrue = table.nextSiblings[condition];
-    const whenFalse = table.nextSiblings[whenTrue];
-    let test = condition;
-    while (table.kinds[test] === SyntaxKind.ParenthesizedExpression)
-      test = table.firstChildren[test];
-    const knownCondition = literalTruthiness(table, test);
-    if (knownCondition === true) return tableTypeof(table, whenTrue, ctx);
-    if (knownCondition === false) return tableTypeof(table, whenFalse, ctx);
-    const trueType = tableTypeof(table, whenTrue, ctx);
-    const falseType = tableTypeof(table, whenFalse, ctx);
-    return trueType !== undefined && trueType === falseType ? trueType : undefined;
-  }
-  if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, index);
-    if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
-        operator === "<" || operator === "<=" || operator === ">" || operator === ">=") return "boolean";
-    if (operator === "&&" || operator === "||") {
-      const left = table.firstChildren[index];
-      const right = table.nextSiblings[left];
-      const leftKind = table.kinds[left];
-      const leftText = astText(table, left);
-      const leftTruthy = leftKind === SyntaxKind.TrueKeyword ||
-        (leftKind === SyntaxKind.StringLiteral && leftText.length > 0) ||
-        (leftKind === SyntaxKind.NumericLiteral && Number(leftText.replaceAll("_", "")) !== 0);
-      const leftFalsy = leftKind === SyntaxKind.FalseKeyword || leftKind === SyntaxKind.NullKeyword ||
-        (leftKind === SyntaxKind.StringLiteral && leftText.length === 0) ||
-        (leftKind === SyntaxKind.NumericLiteral && Number(leftText.replaceAll("_", "")) === 0);
-      if (operator === "&&" && leftTruthy) return tableTypeof(table, right, ctx);
-      if (operator === "&&" && leftFalsy) return tableTypeof(table, left, ctx);
-      if (operator === "||" && leftTruthy) return tableTypeof(table, left, ctx);
-      if (operator === "||" && leftFalsy) return tableTypeof(table, right, ctx);
-      return undefined;
-    }
-    if (operator === "+" &&
-        (tableTypeof(table, table.firstChildren[index], ctx) === "string" ||
-         tableTypeof(table, table.nextSiblings[table.firstChildren[index]], ctx) === "string"))
-      return "string";
-    return "number";
-  }
-  if (kind === SyntaxKind.PrefixUnaryExpression)
-    return operatorText(table, index) === "!" ? "boolean" : "number";
-  if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    if (name === "undefined") return "undefined";
-    if (name === "NaN" || name === "Infinity") return "number";
-    if (name === "console" || name === "process" || name === "Bun") return "object";
-    if (declaresFunction(table, name) || funcIndex(name, ctx) !== -1) return "function";
-    const id = readIntern(name, ctx);
-    if (id !== -1 && (ctx.runtimeStringVars[id] ||
-        (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
-      return "string";
-    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
-      return "object";
-    if (readNameLocation(id, ctx) !== undefined) return "number";
-  }
-  return undefined;
-}
 
 function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const type = tableTypeof(table, table.firstChildren[index], ctx);
