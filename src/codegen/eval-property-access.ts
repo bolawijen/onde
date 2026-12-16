@@ -164,7 +164,7 @@ export function tableObjectAccess(
       // Imported helpers can be compiled before their caller's parameter
       // layout has propagated. If the requested field identifies exactly one
       // registered object shape, use that shape for the typed object parameter.
-      if (isParameter && layout === -1) {
+      if (layout === -1) {
         const firstProperty = properties[0];
         let candidate = -1;
         for (let possible = 0; possible < ctx.objectPropStarts.length; possible++) {
