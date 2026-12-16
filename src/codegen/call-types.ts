@@ -609,7 +609,7 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
       if (ts.isBigIntLiteral(operand) && unary.operator !== ts.SyntaxKind.PlusToken) {
         const number = Number(operand.text.replaceAll("_", "").slice(0, -1));
         if (!Number.isSafeInteger(number)) return undefined;
-        return unary.operator === ts.SyntaxKind.MinusToken ? number !== 1 : number !== -1;
+        return unary.operator === ts.SyntaxKind.MinusToken ? number !== 0 : number !== -1;
       }
     }
     return undefined;
