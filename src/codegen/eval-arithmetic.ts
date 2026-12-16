@@ -132,6 +132,20 @@ export function applyBinaryOperation(
     }
     if (op === BIN_MUL) {
       const multiplier = Math.abs(value.imm);
+      let remaining = multiplier;
+      const scales: (2 | 4 | 8)[] = [];
+      for (const [factor, scale] of [[9, 8], [5, 4], [3, 2]] as const) {
+        while (remaining > 1 && remaining % factor === 0) {
+          scales.push(scale);
+          remaining /= factor;
+        }
+      }
+      if (remaining === 1 && scales.length > 0) {
+        for (const scale of scales) leaScaleAdd(dest, scale, ctx);
+        if (value.imm < 0) neg(dest, ctx);
+        return true;
+      }
+
       let shift = 2;
       while (shift <= 30 && multiplier !== 2 ** shift - 1 && multiplier !== 2 ** shift + 1) shift++;
       if (shift <= 30) {
