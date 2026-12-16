@@ -1181,6 +1181,66 @@ test("source calls preserve mixed integer and signed float argument positions", 
   );
 });
 
+test("source calls preserve float-first mixed ABI argument positions", () => {
+  const file = createSourceFile(
+    "source-float-first-mixed-arguments.ts",
+    "ns.run(-2.25, 8, 3.5);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(3);
+
+  expect(sourceUserCall(0, table, callIndex, ctx, () => false)).toBe(true);
+  const expected = createContext();
+  movFloatImm(argRegister(0), -2.25, expected);
+  movImm(argRegister(1), 8, expected);
+  movFloatImm(argRegister(2), 3.5, expected);
+  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
+    [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
+  );
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source calls lower parenthesized signed float arguments in mixed ABI calls", () => {
+  const file = createSourceFile(
+    "source-parenthesized-signed-float-arguments.ts",
+    "ns.run(4, (-0.75), 6);",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(3);
+
+  expect(sourceUserCall(0, table, callIndex, ctx, () => false)).toBe(true);
+  const expected = createContext();
+  movImm(argRegister(0), 4, expected);
+  movFloatImm(argRegister(1), -0.75, expected);
+  movImm(argRegister(2), 6, expected);
+  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
+    [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
+  );
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("self-hosted namespace CallExpr rejects mismatched arity before emitting code", () => {
   const file = createSourceFile(
     "self-hosted-namespace-arity-mismatch.ts",
