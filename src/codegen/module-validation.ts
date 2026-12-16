@@ -6,7 +6,7 @@ import type { CompilerContext } from "./context";
 import type { LinkedSource } from "./module-resolution";
 import { validateUniqueExports } from "./module-symbols";
 
-function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
+export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   ctx.localModuleSpecs.length = 0;
   const sourceIds = new Set<string>();
   const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
