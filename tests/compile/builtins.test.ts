@@ -9,7 +9,7 @@ function containsBytes(bytes: Uint8Array, sequence: number[]): boolean {
 
 function resultImmediate(source: string): number {
   const ctx = compile(source);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBe(15);
   return ctx.instructs.buffer[2];
 }
@@ -41,7 +41,7 @@ test("source Number.isSafeInteger checks integer variables and arithmetic", () =
   ]) {
     const ctx = compile(source);
 
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(6);
     const emitted = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
     expect(containsBytes(emitted, [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x1f, 0x00])).toBe(true);
@@ -56,6 +56,6 @@ test("source Number.isSafeInteger rejects values with known non-number types", (
   ]) {
     const ctx = compile(source);
 
-    expect(ctx.warnings.some((warning) => warning.includes("CallExpression"))).toBe(true);
+    expect(Array.from(ctx.warnings).some((warning) => warning.includes("CallExpression"))).toBe(true);
   }
 });
