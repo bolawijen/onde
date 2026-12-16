@@ -67,6 +67,13 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.TypeOfExpression) return "string";
   if (kind === SyntaxKind.VoidExpression) return "undefined";
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const whenTrue = table.nextSiblings[table.firstChildren[index]];
+    const whenFalse = table.nextSiblings[whenTrue];
+    const trueType = tableTypeof(table, whenTrue, ctx);
+    const falseType = tableTypeof(table, whenFalse, ctx);
+    return trueType !== undefined && trueType === falseType ? trueType : undefined;
+  }
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, index);
     if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||

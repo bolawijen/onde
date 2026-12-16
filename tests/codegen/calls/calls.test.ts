@@ -837,3 +837,35 @@ test("source call typeof arguments classify runtime string variables", () => {
   expect(ctx.warnings).toEqual([]);
   expect(argumentValue).toBe(writeIntern("string", ctx));
 });
+
+
+test("source call typeof conditional arguments infer matching branch types", () => {
+  const cases = [
+    ['typeof (flag ? "yes" : "no")', "string"],
+    ["typeof (flag ? 1 : 2)", "number"],
+  ] as const;
+
+  for (const [expression, expected] of cases) {
+    const file = createSourceFile(
+      "typeof-conditional-source-call.ts",
+      `import { accept } from 'test'; accept(${expression});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const ctx = createContext();
+    let argumentValue: number | undefined;
+    ctx.modules.push({
+      specifier: "test",
+      loader: "object",
+      members: {
+        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+          expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
+          argumentValue = readArgNumber(args, 0, context);
+        },
+      },
+    });
+    generateModules(typeScriptAstTable(file), [], ctx);
+    expect(ctx.warnings).toEqual([]);
+    expect(argumentValue).toBe(writeIntern(expected, ctx));
+  }
+});
