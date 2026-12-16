@@ -146,7 +146,13 @@ export function assignTableAssignment(
     // use the type that was present before the operation.
     const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
     const numericAdditionOperand = operator === "+=" &&
-      isNumericPropertyAdditionOperand(table, right, ctx);
+      (isNumericPropertyAdditionOperand(table, right, ctx) ||
+        // A binary arithmetic expression always produces a Number under JS
+        // coercion; infer this from its operator even when constant folding
+        // cannot resolve identifier operands.
+        table.kinds[right] === SyntaxKind.BinaryExpression &&
+        ["-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"]
+          .includes(operatorText(table, right)));
     const stringAdditionOperand = operator === "+=" && isStringValue(table, right, ctx);
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
