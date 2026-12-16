@@ -43,11 +43,6 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
       if (!add("default")) return false;
       continue;
     }
-    if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0) {
-      const local = source.firstChildren[node];
-      if (local !== -1 && source.kinds[local] === SyntaxKind.Identifier)
-        return readUtf8(source.source, source.starts[local], nodeLength(source, local));
-    }
     if (kind === SyntaxKind.ExportDeclaration) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] === SyntaxKind.NamespaceExport) {
@@ -144,6 +139,11 @@ export function exportedLocalName(source: AstTable, name: string): string | unde
   // identifier; lowering must bind the imported public name to `internal`.
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
+    if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0 && name === "default") {
+      const local = source.firstChildren[node];
+      if (local !== -1 && source.kinds[local] === SyntaxKind.Identifier)
+        return readUtf8(source.source, source.starts[local], nodeLength(source, local));
+    }
     if (kind === SyntaxKind.ExportDeclaration) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
