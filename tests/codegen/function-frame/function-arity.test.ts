@@ -11,7 +11,7 @@ test("function parameters use all six System V argument registers", () => {
   const ctx = createContext();
   collectFunctions(ast, ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcParamCounts).toEqual([6]);
 
   ctx.localNames = [];
@@ -28,7 +28,7 @@ test("function arity above six uses stack-passed parameters", () => {
 
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.funcParamCounts).toEqual([7]);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source function calls reject missing arguments before emitting a call", () => {
@@ -40,7 +40,7 @@ test("source function calls reject missing arguments before emitting a call", ()
   expect(sourceUserCall(0, ast, call, ctx, () => true)).toBe(false);
   expect(ctx.instructs.length).toBe(0);
   expect(ctx.callOperands).toEqual([]);
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     `source function call at byte ${ast.starts[call]} expects 2 arguments but got 1`,
   ]);
 });
@@ -56,7 +56,7 @@ test("source function calls reject extra arguments before evaluating them", () =
   expect(evaluated).toBe(0);
   expect(ctx.instructs.length).toBe(0);
   expect(ctx.callOperands).toEqual([]);
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     `source function call at byte ${ast.starts[call]} expects 2 arguments but got 3`,
   ]);
 });
