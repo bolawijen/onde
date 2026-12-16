@@ -1,5 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import { compile } from "../../harness";
+import { createContext } from "../../../src/codegen/context";
+import { jmp, patchJump } from "../../../src/codegen/control-flow";
 
 function rel32Target(bytes: Uint8Array, operand: number): number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -69,4 +71,34 @@ describe("compile:if statement jump patching", () => {
       bytes.length
     ]);
   });
+  test("nested if/else patches inner and outer branch exits independently", () => {
+    const ctx = compile(
+      "if (1 < 2) { if (3 < 4) { let a = 1; } else { let b = 2; } } else { let c = 3; }"
+    );
+    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+    const jumps = findJumps(bytes);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(jumps.conditional).toHaveLength(2);
+    expect(jumps.unconditional).toHaveLength(2);
+    for (const operand of [...jumps.conditional, ...jumps.unconditional]) {
+      const target = rel32Target(bytes, operand);
+      expect(target).toBeGreaterThanOrEqual(0);
+      expect(target).toBeLessThanOrEqual(bytes.length);
+    }
+    expect(jumps.unconditional.map(operand => rel32Target(bytes, operand))).toEqual([
+      bytes.length,
+      bytes.length
+    ]);
+  });
+
+  test("jump patching rejects operands and targets outside emitted code", () => {
+    const ctx = createContext();
+    const operand = jmp(ctx);
+
+    expect(() => patchJump(operand, ctx.instructs.length + 1, ctx)).toThrow(RangeError);
+    expect(() => patchJump(-1, ctx.instructs.length, ctx)).toThrow(RangeError);
+    expect(() => patchJump(ctx.instructs.length - 3, ctx.instructs.length, ctx)).toThrow(RangeError);
+  });
+
 });
