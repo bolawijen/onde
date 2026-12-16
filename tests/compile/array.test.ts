@@ -555,3 +555,25 @@ test("source-table ElementAccessExpression: rejects optional access before emitt
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
 });
+
+
+test("ElementAccessExpression: rejects modulo divisors with unsafe intermediate constant arithmetic", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
+  const source = ts.createSourceFile("index.ts", "values[index % ((9007199254740991 * 2) - 9007199254740991)];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source-table ElementAccessExpression: rejects modulo divisors with unsafe intermediate constant arithmetic", () => {
+  const ctx = compile(`function read() { let values = [3, 4, 5, 6]; let index = 7; }`);
+  const table = parse(`values[index % ((9007199254740991 * 2) - 9007199254740991)];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  const before = ctx.instructs.length;
+  expect(expr(0, table, ctx, access)).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+  expect(ctx.warnings).toEqual([]);
+});
