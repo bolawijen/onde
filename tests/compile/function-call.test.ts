@@ -56,6 +56,19 @@ test("function return expression supports a computed local identifier", () => {
   expect(bytes.length).toBeGreaterThan(10);
 });
 
+test("function return expression forwards a nested user-call result", () => {
+  const ctx = compile(`
+    function answer() { return 42; }
+    function wrapper() { return answer(); }
+  `);
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const hasRelativeCall = bytes.some((byte, index) => byte === 0xe8 && index + 4 < bytes.length);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(hasRelativeCall).toBe(true);
+  expect(bytes.filter((byte) => byte === 0xc3).length).toBeGreaterThanOrEqual(2);
+});
+
 test("function return expression supports a property access", () => {
   const ctx = compile("function read() { let record = { value: 42 }; return record.value; }");
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
