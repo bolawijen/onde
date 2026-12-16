@@ -233,6 +233,7 @@ test("function calls preserve mixed integer and float arguments across a nested 
   movImm(argRegister(1), 92, expected);
   movImm(argRegister(2), 42, expected);
   expected.instructs.push(0x5e, 0x5f); // restore rsi and rdi
+  expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
 
   const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
