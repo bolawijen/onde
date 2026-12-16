@@ -43,6 +43,7 @@ import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
 import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
+import { BIN_POW } from "./ops";
 import { unaryExpression } from "./eval-unary";
 import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
@@ -134,7 +135,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           return true;
         }
         if (operator !== "??") {
-          const op = binOpFromOperator(operator);
+          const op = operator === "**" ? BIN_POW : binOpFromOperator(operator);
           if (op === undefined || operator === "+" &&
               (isStringValue(table, left, ctx) || isStringValue(table, right, ctx))) return false;
           if (!exprImpl(dest, table, ctx, left)) return false;
