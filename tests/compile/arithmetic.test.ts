@@ -15,12 +15,30 @@ function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean 
   return false;
 }
 
+function hasRexWOpcode(ctx: ReturnType<typeof compile>, opcodes: number[]): boolean {
+  for (let start = 0; start < ctx.instructs.length - 1; start++) {
+    const prefix = ctx.instructs.getUint8(start);
+    if (prefix < 0x48 || prefix > 0x4f) continue;
+    if (opcodes.includes(ctx.instructs.getUint8(start + 1))) return true;
+  }
+  return false;
+}
+
+function hasRexWOpcodeRange(ctx: ReturnType<typeof compile>, min: number, max: number): boolean {
+  for (let start = 0; start < ctx.instructs.length - 1; start++) {
+    const prefix = ctx.instructs.getUint8(start);
+    const opcode = ctx.instructs.getUint8(start + 1);
+    if (prefix >= 0x48 && prefix <= 0x4f && opcode >= min && opcode <= max) return true;
+  }
+  return false;
+}
+
 test("negative signed-32-bit constants use sign-extending immediate MOV", () => {
   for (const value of [-1, -127, -128, -129, -2147483648]) {
     const ctx = compile(`let result = ${value};`);
     expect(ctx.warnings).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc7]) || hasBytes(ctx, [0x48, 0xc7])).toBe(true);
-    expect(hasBytes(ctx, [0x49, 0xb8]) || hasBytes(ctx, [0x48, 0xb8])).toBe(false);
+    expect(hasRexWOpcodeRange(ctx, 0xb8, 0xbf)).toBe(false);
   }
 });
 
@@ -85,8 +103,8 @@ test("arithmetic uses compact signed 8-bit IMUL immediates", () => {
   for (const multiplier of [-128, -127, -17, 7, 63, 127]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
     expect(ctx.warnings).toEqual([]);
-    expect(hasBytes(ctx, [0x4d, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]) || hasBytes(ctx, [0x48, 0x6b])).toBe(true);
-    expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+    expect(hasRexWOpcode(ctx, [0x6b])).toBe(true);
+    expect(hasRexWOpcode(ctx, [0x69])).toBe(false);
   }
 });
 
