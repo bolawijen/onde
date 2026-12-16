@@ -223,3 +223,32 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
     }
   }
 });
+
+test("conditional expression rolls back resolver short-circuit jumps when fallback fails", () => {
+  for (const operator of ["&&", "||"]) {
+    const { ast, index } = conditional(`const value = flag ${operator} other ? 1 : 2;`);
+    const ctx = createContext();
+    ctx.instructs.push(0xcc);
+    const checkpoint = ctx.instructs.length;
+    const conditionIndex = ast.firstChildren[index];
+    expect(ast.kinds[conditionIndex]).toBe(SyntaxKind.BinaryExpression);
+
+    const lowered = conditionalExpression(12, ast, ctx, index, {
+      resolveCondition: (_expression, context, childIndex) => {
+        expect(childIndex).toBe(conditionIndex);
+        // Simulate a resolver that emits a short-circuit branch before declining.
+        context.instructs.push(0x0f, 0x84, 0, 0, 0, 0, 0x90);
+        return undefined;
+      },
+      evaluate: (_dest, _expression, context, childIndex) => {
+        expect(childIndex).toBe(conditionIndex);
+        context.instructs.push(0x91);
+        return false;
+      },
+    });
+
+    expect(lowered).toBe(false);
+    expect(ctx.instructs.length).toBe(checkpoint);
+    expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+  }
+});
