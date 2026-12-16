@@ -500,3 +500,54 @@ test("conditional expression rolls back resolver jumps when the true branch fail
     expect(ctx.instructs.getUint8(0)).toBe(0xcc);
   }
 });
+
+test("conditional expression rejects invalid destination registers atomically", () => {
+  for (const dest of [-1, 16, 1.5]) {
+    const { ast, index } = conditional("const value = flag ? 1 : 2;");
+    const ctx = createContext();
+    ctx.instructs.push(0xcc);
+    const checkpoint = ctx.instructs.length;
+    let thrown: unknown;
+
+    try {
+      conditionalExpression(dest, ast, ctx, index, {
+        resolveCondition: () => {
+          throw new Error("condition resolver must not run for an invalid destination");
+        },
+        evaluate: () => {
+          throw new Error("evaluator must not run for an invalid destination");
+        },
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(RangeError);
+    expect((thrown as Error).message).toBe(`invalid conditional destination register: ${dest}`);
+    expect(ctx.instructs.length).toBe(checkpoint);
+    expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+  }
+});
+
+test("conditional fallback scratch register never aliases its destination", () => {
+  for (const dest of [10, 11]) {
+    const { ast, index } = conditional("const value = flag && other ? 1 : 2;");
+    const ctx = createContext();
+    const conditionIndex = ast.firstChildren[index];
+    const evaluatedRegisters: number[] = [];
+
+    const lowered = conditionalExpression(dest, ast, ctx, index, {
+      resolveCondition: () => undefined,
+      evaluate: (register, _expression, _context, childIndex) => {
+        evaluatedRegisters.push(register);
+        if (childIndex === conditionIndex) return true;
+        return true;
+      },
+    });
+
+    expect(lowered).toBe(true);
+    expect(evaluatedRegisters[0]).not.toBe(dest);
+    expect(evaluatedRegisters[0]).toBe(dest === 10 ? 11 : 10);
+    expect(evaluatedRegisters.slice(1)).toEqual([dest, dest]);
+  }
+});
