@@ -140,13 +140,15 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const result: NormalizedChild[] = [];
     if (declaration.exportClause && ts.isNamedExports(declaration.exportClause)) {
       const named = declaration.exportClause;
-      const specifiers = named.elements.map((element) => {
-        const imported = element.propertyName ?? element.name;
-        return synthetic(SyntaxKind.ExportSpecifier, element, text, [
-          imported,
-          ...(element.propertyName ? [element.name] : []),
-        ]);
-      });
+      const specifiers = named.elements
+        .filter((element) => !element.isTypeOnly)
+        .map((element) => {
+          const imported = element.propertyName ?? element.name;
+          return synthetic(SyntaxKind.ExportSpecifier, element, text, [
+            imported,
+            ...(element.propertyName ? [element.name] : []),
+          ]);
+        });
       result.push(synthetic(SyntaxKind.NamedExports, named, text, specifiers));
     }
     if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);

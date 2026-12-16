@@ -4,6 +4,7 @@ import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
 import { importInfo, sourceIdFor } from "../../src/codegen/module-linking";
+import { exportedNames } from "../../src/codegen/module-symbols";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import type * as ts from "typescript";
@@ -680,6 +681,17 @@ test("linker preserves return layout and parameter metadata for aliased imports"
   expect(parameterResult.funcReturnParamIndices[1]).toBe(parameterResult.funcReturnParamIndices[0]);
 });
 
+
+test("TypeScript frontend excludes type-only specifiers from runtime exports", () => {
+  const source = parseTypeScriptSource(
+    "mixed.ts",
+    "export { type InterfaceOnly, runtimeValue }; export { type ReexportOnly, runtimeFunction } from './other';",
+  ) as ts.SourceFile;
+  const ast = typeScriptAstTable(source);
+
+  expect([...exportedNames(ast)]).toEqual(["runtimeValue", "runtimeFunction"]);
+  expect(moduleImports(ast)).toEqual(["./other"]);
+});
 
 test("module graph decodes all JavaScript line continuation characters", () => {
   const ast = parse('import "./line\\\nfeed"; import "./paragraph\\\u2028separator"; import "./line\\\r\nending";');
