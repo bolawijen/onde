@@ -235,6 +235,13 @@ export function shiftLeftImm(reg: number, amount: number, ctx: CompilerContext):
   ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xe0 | (reg & 7), amount);
 }
 
+// sar r/m64, imm8 -> REX.W c1 /7 ib
+export function shiftRightArithmeticImm(reg: number, amount: number, ctx: CompilerContext): void {
+  if (!Number.isInteger(amount) || amount < 1 || amount > 63)
+    throw new RangeError(`invalid 64-bit arithmetic shift amount: ${amount}`);
+  ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xf8 | (reg & 7), amount);
+}
+
 // lea r64, [r64 + r64*scale] computes (scale + 1) * reg without changing flags.
 export function leaScaleAdd(reg: number, scale: 2 | 4 | 8, ctx: CompilerContext): void {
   if ((reg & 7) === 4 && reg < 8) throw new RangeError("stack pointer cannot be used as an index");
