@@ -6,6 +6,7 @@ import { readIntern, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
@@ -124,6 +125,9 @@ export function tableObjectAccess(
     if (root === -1) return undefined;
   }
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
+    // Optional chaining needs a nullish branch; a plain slot load would
+    // dereference null/undefined and change the source program's semantics.
+    if (operatorText(table, root) === "?.") return undefined;
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return undefined;
