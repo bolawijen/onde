@@ -65,7 +65,8 @@ test("source AST calls preserve mixed earlier arguments across a nested function
   const nestedCall = ctx.callOperands[0] - 1;
   expect(bytes[nestedCall]).toBe(0xe8);
   expect(bytes.slice(nestedCall - 2, nestedCall)).toEqual([0x57, 0x56]);
-  expect(bytes.slice(nestedCall + 5, nestedCall + 7)).toEqual([0x5e, 0x5f]);
+  const outerCall = ctx.callOperands[1] - 1;
+  expect(bytes.slice(outerCall - 2, outerCall)).toEqual([0x5e, 0x5f]);
 });
 
 test("source AST failed nested argument restores earlier ABI registers without recording a call", () => {
