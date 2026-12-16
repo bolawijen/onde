@@ -551,7 +551,7 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (callExpr.expression.kind !== ts.SyntaxKind.Identifier) return undefined;
     const fi = funcIndex(identifierText(callExpr.expression as ts.Identifier), ctx);
     if (fi < 0) return undefined;
-    const source = ctx.funcSources[fi];
+    const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
     const statement = source?.statements[ctx.funcStmts[fi]];
     if (!statement || statement.kind !== ts.SyntaxKind.FunctionDeclaration) return undefined;
     const fn = statement as ts.FunctionDeclaration;
