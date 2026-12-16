@@ -1,10 +1,9 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
-import { operatorText } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { addReg, bitwiseReg, divMod, imulReg, loadElem, loadElemIndexed, movImm, movReg, neg, popReg, pushReg, subReg } from "./control-flow";
@@ -67,6 +66,11 @@ export function tableElementAccess(
 
   const size = bufferSize(buf, ctx);
   const signed = bufferSigned(buf, ctx);
+  if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
+    const displacement = Number(astText(table, arg)) * size;
+    if (!Number.isSafeInteger(displacement) || displacement < -0x80000000 || displacement > 0x7fffffff)
+      return false;
+  }
   const reg = nameValueRegister(buf, 8, ctx);
   if (reg === undefined) return false;
 
