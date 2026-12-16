@@ -56,7 +56,10 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operator = operatorText(table, node);
     let operand = table.firstChildren[node];
-    while (table.kinds[operand] === SyntaxKind.ParenthesizedExpression)
+    while (table.kinds[operand] === SyntaxKind.ParenthesizedExpression ||
+        table.kinds[operand] === SyntaxKind.AsExpression ||
+        table.kinds[operand] === SyntaxKind.NonNullExpression ||
+        table.kinds[operand] === SyntaxKind.SatisfiesExpression)
       operand = table.firstChildren[operand];
     if (operator === "!") {
       const operandTruthiness = literalTruthiness(table, operand);
