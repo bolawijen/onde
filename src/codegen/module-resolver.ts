@@ -33,13 +33,11 @@ export function resolveModulePath(
         ? [base.slice(0, -4) + ".mts", base]
         : extension === ".cjs"
           ? [base.slice(0, -4) + ".cts", base]
-          : extension
-        ? [base]
-        : [
-            ...sourceExtensions.map((sourceExtension) => base + sourceExtension),
-            ...sourceExtensions.map((sourceExtension) => path.join(base, "index" + sourceExtension)),
-            base,
-          ];
+          : [
+              ...sourceExtensions.map((sourceExtension) => base + sourceExtension),
+              ...sourceExtensions.map((sourceExtension) => path.join(base, "index" + sourceExtension)),
+              base,
+            ];
 
   for (const candidate of candidates) {
     const canonical = path.resolve(candidate);

@@ -1019,6 +1019,20 @@ test("module resolver keeps identical specifiers scoped to their importer", () =
     .toBe("/workspace/src/b/shared.ts");
 });
 
+
+test("module resolver supports dotted extensionless files and directory names", () => {
+  const existing = new Set([
+    "/workspace/src/foo.test.ts",
+    "/workspace/src/package.v2/index.ts",
+  ]);
+  const exists = (candidate: string) => existing.has(candidate);
+
+  expect(resolveModulePath("/workspace/src/main.ts", "./foo.test", exists))
+    .toBe("/workspace/src/foo.test.ts");
+  expect(resolveModulePath("/workspace/src/main.ts", "./package.v2", exists))
+    .toBe("/workspace/src/package.v2/index.ts");
+});
+
 test("module resolver leaves bare specifiers for plugin resolution", () => {
   expect(resolveModulePath(
     "/workspace/src/main.ts",
