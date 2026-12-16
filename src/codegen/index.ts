@@ -65,7 +65,7 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   if (entryId !== undefined) {
     for (const dependency of dependencies) {
       if (dependency.sourceId !== entryId) continue;
-      ctx.warnings.push(`linked module identity "${entryId}" duplicates the entry module`);
+      ctx.warnings.add(`linked module identity "${entryId}" duplicates the entry module`);
       return ctx;
     }
   }
@@ -289,7 +289,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           const symbol = readUtf8(source.source, source.starts[name], nodeLength(source, name));
           const firstOwner = sourceIdFor(owner.source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
           const secondOwner = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
-          ctx.warnings.push(
+          ctx.warnings.add(
             `linked modules "${firstOwner}" and "${secondOwner}" declare duplicate constant "${symbol}"; module-scoped constant storage is required`,
           );
           return ctx;
@@ -406,11 +406,14 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       if (kind === SyntaxKind.VariableStatement &&
           (allConstantsMaterialized(source, node, ctx) || isUnreferencedConst(source, node, ctx))) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
-      const warningStart = ctx.warnings.length;
+      const warningsBefore = new Set(ctx.warnings);
       visit(node, source, ctx);
       const sourceId = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-      for (let warning = warningStart; warning < ctx.warnings.length; warning++)
-        ctx.warnings[warning] = `${sourceId}: ${ctx.warnings[warning]}`;
+      for (const warning of Array.from(ctx.warnings)) {
+        if (warningsBefore.has(warning)) continue;
+        ctx.warnings.delete(warning);
+        ctx.warnings.add(`${sourceId}: ${warning}`);
+      }
     }
   };
   // Materialise dependency constants before compiling entry expressions that
@@ -452,15 +455,18 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     const name = readInternText(id, ctx);
     if (name === "Bytes") continue;
     if (!ctx.funcNames.includes(id) && readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined) {
-      ctx.warnings.push(`source linked import "${name}" is not a linked function or constant`);
+      ctx.warnings.add(`source linked import "${name}" is not a linked function or constant`);
     }
   }
   functionBlobs(0, entry, (index, source, state) => {
-    const warningStart = state.warnings.length;
+    const warningsBefore = new Set(state.warnings);
     visit(index, source, state);
     const sourceId = sourceIdFor(source as AstTable, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-    for (let warning = warningStart; warning < state.warnings.length; warning++)
-      state.warnings[warning] = `${sourceId}: ${state.warnings[warning]}`;
+    for (const warning of Array.from(state.warnings)) {
+      if (warningsBefore.has(warning)) continue;
+      state.warnings.delete(warning);
+      state.warnings.add(`${sourceId}: ${warning}`);
+    }
   }, ctx);
   return ctx;
 }
