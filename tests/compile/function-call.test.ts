@@ -18,7 +18,7 @@ test("bare function return writes the undefined value to rax", () => {
     bytes[index + 4] === 0
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(zeroReturn).toBe(true);
 });
 
@@ -33,7 +33,7 @@ test("function return expression writes its value to rax before the epilogue", (
     bytes[index + 4] === 0
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(returnValue).toBe(true);
   expect(bytes).toContain(0xc3);
 });
@@ -46,7 +46,7 @@ test("function return lowers a binary expression into an arithmetic result befor
     (bytes[index + 1] === 0x83 || bytes[index + 1] === 0x81)
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(hasImmediateAdd).toBe(true);
   expect(bytes).toContain(0xc3);
 });
@@ -55,7 +55,7 @@ test("function return expression supports a computed local identifier", () => {
   const ctx = compile("function increment(value) { let result = value + 1; return result; }");
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(bytes).toContain(0xc3);
   expect(bytes.length).toBeGreaterThan(10);
 });
@@ -68,7 +68,7 @@ test("function return expression forwards a nested user-call result", () => {
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   const hasRelativeCall = bytes.some((byte, index) => byte === 0xe8 && index + 4 < bytes.length);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(hasRelativeCall).toBe(true);
   expect(bytes.filter((byte) => byte === 0xc3).length).toBeGreaterThanOrEqual(2);
 });
@@ -77,7 +77,7 @@ test("function return expression supports a property access", () => {
   const ctx = compile("function read() { let record = { value: 42 }; return record.value; }");
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(bytes).toContain(0xc3);
   expect(bytes.length).toBeGreaterThan(10);
 });
@@ -87,7 +87,7 @@ test("source typeof of a function call infers a string return", () => {
     function label() { return "ready"; }
     let kind = typeof label();
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
   expect(data).toContain("string");
 });
@@ -97,7 +97,7 @@ test("source typeof of a function call infers a boolean return", () => {
     function enabled() { return true; }
     let kind = typeof enabled();
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
   expect(data).toContain("boolean");
 });
@@ -108,7 +108,7 @@ test("source typeof call arguments lower runtime string variables", () => {
     let message = "ready";
     consume(typeof message);
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
   expect(data).toContain("string");
 });
@@ -120,7 +120,7 @@ test("source typeof call arguments classify aliased runtime string variables", (
     let message = original;
     consume(typeof message);
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
   expect(data).toContain("string");
 });
@@ -131,7 +131,7 @@ test("source typeof call arguments select a known truthy template conditional br
     function consume(value) { return value; }
     consume(typeof (\`\${target()}\` ? "yes" : 1));
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
   expect(data).toContain("string");
 });
@@ -139,12 +139,12 @@ test("source typeof call arguments select a known truthy template conditional br
 
 test("String.startsWith folds compile-time string literals", () => {
   const ctx = compile('let matched = "onde".startsWith("on");');
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("String.startsWith lowers runtime Bun.argv strings through the string plugin", () => {
   const ctx = compile('let matched = Bun.argv[2].startsWith("-e");');
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("self-host inline invocation helper lowers a runtime argv prefix", () => {
@@ -161,7 +161,7 @@ test("self-host inline invocation helper lowers a runtime argv prefix", () => {
   ) as Parameters<typeof typeScriptAstTable>[0];
   const ctx = codegen.generate(typeScriptAstTable(source), createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(2);
 });
