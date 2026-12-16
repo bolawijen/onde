@@ -371,7 +371,7 @@ test("function calls restore earlier argument registers when a later argument fa
 
   expect(result).toBeUndefined();
   expect(ctx.callFuncs).toEqual([]);
-  expect(ctx.warnings).toHaveLength(1);
+  expect(Array.from(ctx.warnings)).toHaveLength(1);
   expect(bytes).toContain(0x57); // push rdi before lowering the second argument
   expect(bytes).toContain(0x5f); // pop rdi even when the second argument fails
 });
@@ -396,7 +396,7 @@ test("function calls restore all five earlier ABI arguments when the sixth fails
 
   expect(result).toBeUndefined();
   expect(ctx.callFuncs).toEqual([]);
-  expect(ctx.warnings).toHaveLength(1);
+  expect(Array.from(ctx.warnings)).toHaveLength(1);
   expect(contains([0x57, 0x56, 0x52, 0x51, 0x41, 0x50])).toBe(true);
   expect(contains([0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f])).toBe(true);
 });
@@ -440,7 +440,7 @@ test("function calls balance saved ABI registers for failures at every later arg
       bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
 
     expect(ctx.callFuncs).toEqual([]);
-    expect(ctx.warnings).toHaveLength(1);
+    expect(Array.from(ctx.warnings)).toHaveLength(1);
     expect(contains(pushSequences[argumentCount - 1])).toBe(true);
     expect(contains(popSequences[argumentCount - 1])).toBe(true);
   }
@@ -562,7 +562,7 @@ test("function calls reject invalid argument counts before lowering any argument
       throw new Error("invalid argument counts must be rejected before lowering");
     })).toBeUndefined();
     expect(ctx.callFuncs).toEqual([]);
-    expect(ctx.warnings).toHaveLength(1);
+    expect(Array.from(ctx.warnings)).toHaveLength(1);
     expect(ctx.instructs.length).toBe(0);
   }
 });
@@ -712,8 +712,8 @@ test("imported TypeScript call arguments warn on unsupported unary expressions",
     ctx.imports.push(id);
     ctx.builtins[id] = () => undefined;
     callExpression(call, ctx, () => false);
-    expect(ctx.warnings).toHaveLength(1);
-    expect(ctx.warnings[0]).toContain("call argument only supports unary plus or minus on numeric literals");
+    expect(Array.from(ctx.warnings)).toHaveLength(1);
+    expect(Array.from(ctx.warnings)[0]).toContain("call argument only supports unary plus or minus on numeric literals");
   }
 });
 
@@ -733,8 +733,8 @@ test("imported call arguments warn on unresolved identifiers", () => {
 
   callExpression(call, ctx, () => false);
 
-  expect(ctx.warnings).toHaveLength(1);
-  expect(ctx.warnings[0]).toContain('call argument identifier "missingValue" is not a known value');
+  expect(Array.from(ctx.warnings)).toHaveLength(1);
+  expect(Array.from(ctx.warnings)[0]).toContain('call argument identifier "missingValue" is not a known value');
 });
 
 test("imported call arguments warn when string expressions are not statically evaluable", () => {
@@ -753,8 +753,8 @@ test("imported call arguments warn when string expressions are not statically ev
 
   callExpression(call, ctx, () => false);
 
-  expect(ctx.warnings).toHaveLength(1);
-  expect(ctx.warnings[0]).toContain("call argument string expressions must be statically evaluable");
+  expect(Array.from(ctx.warnings)).toHaveLength(1);
+  expect(Array.from(ctx.warnings)[0]).toContain("call argument string expressions must be statically evaluable");
 });
 
 test("imported call typeof arguments classify nested typeof expressions as strings", () => {
