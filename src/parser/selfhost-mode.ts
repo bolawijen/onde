@@ -1,4 +1,4 @@
-function isCompilerSource(input: string): boolean {
+export function isCompilerSource(input: string): boolean {
   return input === "src/onde.ts" || input.endsWith("/src/onde.ts") || input.endsWith("\\src\\onde.ts");
 }
 
@@ -9,6 +9,6 @@ export function usesNativeParser(argv: readonly string[]): boolean {
   return !runningBootstrap;
 }
 
-export function isSelfhostBuildInvocation(sourcePath: string): boolean {
-  return isCompilerSource(sourcePath);
+export function isSelfhostBuildInvocation(): boolean {
+  return isCompilerSource(Bun.argv[2] ?? "");
 }
