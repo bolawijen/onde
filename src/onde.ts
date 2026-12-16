@@ -8,6 +8,7 @@ import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } fr
 
 const ELF_PADDING = new Uint8Array(0x1000);
 import { loadModules } from "./plugin.ts";
+import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertNoUnsupported } from "./diagnostic";
@@ -52,7 +53,7 @@ function parseSelfhostModule(sourceId, source) {
 
 function isInlineInvocation(): boolean { return Bun.argv[2] === "-e"; }
 const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
-if (!out) process.exit(1);
+if (!out) exitProcess(context, 1);
 
 if (process.env.NODE_ENV !== 'test')
   console.log("== ONDE ==\nCompiling source...");
@@ -126,7 +127,7 @@ function writeOndeElfImage(context, out): void {
 }
 
 // ─── Data ────────────────────────────────────────────────────────────────
-process.exit(0);
+exitProcess(context, 0);
 writeOndeElfImage(context, out);
 
 chmodSync(out, 0o755);
