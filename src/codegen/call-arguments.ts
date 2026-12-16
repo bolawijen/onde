@@ -3,9 +3,9 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import {
-  cmpJccFalse, jccFalse, jmp, load, movImm, patchJump,
+  cmp, cmpJccFalse, jccFalse, jmp, load, movImm, patchJump,
 } from "./control-flow";
-import { CmpOp, cmpOpOf } from "./ops";
+import { CmpOp } from "./ops";
 
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
