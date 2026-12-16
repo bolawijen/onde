@@ -75,7 +75,7 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression &&
       callee.name.kind === SyntaxKind.Identifier &&
-      (identifierText(callee.name) === "endsWith" || identifierText(callee.name) === "includes"))
+      (identifierText(callee.name) === "startsWith" || identifierText(callee.name) === "endsWith" || identifierText(callee.name) === "includes"))
     return stringMethodCall(callExpr, callee, ctx);
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
