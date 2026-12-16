@@ -68,8 +68,24 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   if (kind === SyntaxKind.TypeOfExpression) return "string";
   if (kind === SyntaxKind.VoidExpression) return "undefined";
   if (kind === SyntaxKind.ConditionalExpression) {
-    const whenTrue = table.nextSiblings[table.firstChildren[index]];
+    const condition = table.firstChildren[index];
+    const whenTrue = table.nextSiblings[condition];
     const whenFalse = table.nextSiblings[whenTrue];
+    let test = condition;
+    while (table.kinds[test] === SyntaxKind.ParenthesizedExpression)
+      test = table.firstChildren[test];
+    const testKind = table.kinds[test];
+    const testText = astText(table, test);
+    const knownTruthy = testKind === SyntaxKind.TrueKeyword ||
+      ((testKind === SyntaxKind.StringLiteral || testKind === SyntaxKind.NoSubstitutionTemplateLiteral) &&
+       testText.length > 2) ||
+      (testKind === SyntaxKind.NumericLiteral && Number(testText.replaceAll("_", "")) !== 0);
+    const knownFalsy = testKind === SyntaxKind.FalseKeyword || testKind === SyntaxKind.NullKeyword ||
+      ((testKind === SyntaxKind.StringLiteral || testKind === SyntaxKind.NoSubstitutionTemplateLiteral) &&
+       testText.length === 2) ||
+      (testKind === SyntaxKind.NumericLiteral && Number(testText.replaceAll("_", "")) === 0);
+    if (knownTruthy) return tableTypeof(table, whenTrue, ctx);
+    if (knownFalsy) return tableTypeof(table, whenFalse, ctx);
     const trueType = tableTypeof(table, whenTrue, ctx);
     const falseType = tableTypeof(table, whenFalse, ctx);
     return trueType !== undefined && trueType === falseType ? trueType : undefined;

@@ -906,3 +906,37 @@ test("source call typeof conditional arguments infer matching branch types", () 
     expect(argumentValue).toBe(writeIntern(expected, ctx));
   }
 });
+
+
+test("source call typeof conditional arguments select statically known branches", () => {
+  const cases = [
+    ['typeof (true ? "yes" : 1)', "string"],
+    ['typeof (0 ? 1 : "fallback")', "string"],
+    ['typeof ("" ? 1 : 2)', "number"],
+    ['typeof (1_000 ? "yes" : false)', "string"],
+  ] as const;
+
+  for (const [expression, expected] of cases) {
+    const file = createSourceFile(
+      "typeof-constant-conditional-source-call.ts",
+      `import { accept } from 'test'; accept(${expression});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const ctx = createContext();
+    let argumentValue: number | undefined;
+    ctx.modules.push({
+      specifier: "test",
+      loader: "object",
+      members: {
+        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+          expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
+          argumentValue = readArgNumber(args, 0, context);
+        },
+      },
+    });
+    generateModules(typeScriptAstTable(file), [], ctx);
+    expect(ctx.warnings).toEqual([]);
+    expect(argumentValue).toBe(writeIntern(expected, ctx));
+  }
+});
