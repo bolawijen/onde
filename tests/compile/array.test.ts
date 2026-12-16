@@ -718,8 +718,7 @@ test("ElementAccessExpression: folds bitwise constants with native 64-bit semant
   const before = ctx.instructs.length;
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  expect(ctx.instructs.length).toBeGreaterThan(before);
-  expect(hasScaledArrayLoad(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)))).toBe(false);
+  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x00], before)).toBeGreaterThanOrEqual(0);
   expect(ctx.warnings).toEqual([]);
 });
 
@@ -731,7 +730,8 @@ test("source-table ElementAccessExpression: folds bitwise constants with native 
   const before = ctx.instructs.length;
 
   expect(expr(0, table, ctx, access)).toBe(true);
-  expect(findBytes(ctx.instructs, [0x49, 0x8b, 0x40, 0x00], before)).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(before);
+  expect(hasScaledArrayLoad(new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length)))).toBe(false);
   expect(ctx.warnings).toEqual([]);
 });
 
