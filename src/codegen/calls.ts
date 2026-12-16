@@ -18,7 +18,7 @@ import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import { containsCall, containsDivMod } from "./call-analysis";
 export { containsCall, containsDivMod } from "./call-analysis";
 import {
-  allocArray, allocBlob, allocObject, blobCall, dataAddr, stringAddr, evalString,
+  allocArray, allocBlob, allocObject, blobCall, dataAddr, stringAddr,
   getBlob, blobLength, blobType, bufferLength, bufferSigned,
   numericLiteral, objectPropertyOffset,
 } from "./tables";
@@ -28,7 +28,7 @@ import { pluginCall } from "./source-plugin-calls";
 import { warnUnsupported } from "../diagnostic";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
-import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
+import { cStringStartsWith } from "./string";
 import { operatorText } from "../parser/ast";
 import { tableTypeof, typeofExpression } from "./call-types";
 import { mathMaxCall } from "./call-math";
@@ -43,7 +43,8 @@ export { sourceCall } from "./call-source-dispatch";
 // for n >= 2 maps to the source process stack's argv[n - 1].
 export { bunArg, bunArgIndex } from "./call-arguments";
 
-import { argvStringIncludes, runtimeStringRegister } from "./call-argv-includes";
+import { argvStringIncludes } from "./call-argv-includes";
+import { stringMethodCall } from "./call-string-methods";
 
 import { evalUserCall } from "./call-user-arguments";
 
@@ -72,35 +73,10 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
     }
   }
 
-  if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const property = callee;
-    if (property.name.kind === SyntaxKind.Identifier &&
-        (identifierText(property.name) === "endsWith" || identifierText(property.name) === "includes")) {
-      const method = identifierText(property.name);
-      if (callExpr.arguments.length !== 1) {
-        warnUnsupported(callee, `String.${method}() currently requires exactly one argument`, ctx);
-        return undefined;
-      }
-      const needle = evalString(callExpr.arguments[0], ctx);
-      if (needle === null) {
-        warnUnsupported(callee, `String.${method}() requires a compile-time string search value`, ctx);
-        return undefined;
-      }
-
-      const folded = method === "endsWith"
-        ? stringEndsWith(CALL_CALL_R_RAX, property.expression, callExpr.arguments[0], ctx)
-        : stringIncludes(CALL_CALL_R_RAX, property.expression, callExpr.arguments[0], ctx);
-      if (folded) return CALL_CALL_R_RAX;
-
-      const receiver = runtimeStringRegister(property.expression, ctx);
-      const lowered = receiver === undefined ? false : method === "endsWith"
-        ? cStringEndsWith(CALL_CALL_R_RAX, receiver, needle, ctx)
-        : cStringIncludes(CALL_CALL_R_RAX, receiver, needle, ctx);
-      if (lowered) return CALL_CALL_R_RAX;
-      warnUnsupported(callee, `String.${method}() receiver must be compile-time or runtime C string`, ctx);
-      return undefined;
-    }
-  }
+  if (callee.kind === SyntaxKind.PropertyAccessExpression &&
+      callee.name.kind === SyntaxKind.Identifier &&
+      (identifierText(callee.name) === "endsWith" || identifierText(callee.name) === "includes"))
+    return stringMethodCall(callExpr, callee, ctx);
 
   const args = resolveArgList(callExpr, ctx, expr);
   if (callee.kind === SyntaxKind.PropertyAccessExpression) {
