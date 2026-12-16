@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readUtf8, writeIntern, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
-import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
+import { cmp, jccFalse, jmp, patchJump, movImm } from "./control-flow";
 import { patchImm32 } from "./patch";
 import { exitProcess, SYS_WRITE } from "./syscall";
 import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./functions";
@@ -317,7 +317,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
       if (table) {
         const expression = table.firstChildren[index];
-        if (expression !== -1) {
+        if (expression === -1) {
+          // A bare return has the language's undefined/zero representation.
+          // Do not leak the previous value left in RAX by an earlier expression.
+          movImm(R_RAX, 0, ctx);
+        } else {
           const returnLayout = ctx.funcReturnLayouts[ctx.activeFunction] ?? -1;
           if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ObjectLiteralExpression) {
             const layout = materializeObjectLiteral(R_RAX, table, expression, ctx, (dest, ast, value, context) =>
