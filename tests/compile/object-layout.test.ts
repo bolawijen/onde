@@ -167,6 +167,38 @@ test("parenthesized unary numeric identifier addition widens a boolean property 
   expect(ctx.warnings).toEqual([]);
 });
 
+test("numeric binary expression addition widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    let delta = 2;
+    state.enabled += delta * 3;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("nested parenthesized numeric binary expression widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    let delta = 2;
+    state.enabled += (delta * (1 + 2));
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source postfix increment and decrement update object properties", () => {
   const ctx = compile(`
     let state = { angle: 0 };
