@@ -331,8 +331,9 @@ test("logical string addition follows a statically selected operand", () => {
 test("mixed logical addition does not claim a definite property type", () => {
   const ctx = compile(`
     let state = { label: 4 };
-    let flag = Bun.argv.length;
-    state.label += flag && "!";
+    function update(flag) {
+      state.label += flag && "!";
+    }
   `);
 
   const stateId = readIntern("state", ctx);
