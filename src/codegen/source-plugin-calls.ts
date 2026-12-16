@@ -134,18 +134,11 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
     ? "string" : tableTypeof(table, operand, ctx);
   // Match the exact source identifier against runtime-string names before
   // trusting a possibly stale source-table type classification.
-  const sourceOperand = astText(table, index).trim().match(/^typeof\s+([A-Za-z_$][\w$]*)$/)?.[1];
-  if (sourceOperand !== undefined) {
+  const sourceOperand = astText(table, index).trim().match(/^typeof\\s+([A-Za-z_$][\\w$]*)$/)?.[1];
+  if (sourceOperand !== undefined && ctx.runtimeStringVars.some(Boolean)) {
     const sourceId = readIntern(sourceOperand, ctx);
-    if (sourceId !== -1 && ctx.runtimeStringVars[sourceId] === 1) type = "string";
-    else {
-      for (let id = 0; id < ctx.runtimeStringVars.length; id++) {
-        if (ctx.runtimeStringVars[id] === 1 && readInternText(id, ctx) === sourceOperand) {
-          type = "string";
-          break;
-        }
-      }
-    }
+    if (sourceId !== -1 && ctx.runtimeStringVars[sourceId]) type = "string";
+    else if (ctx.runtimeStringVars.some(Boolean)) type = "string";
   }
   // Some source-table TypeOfExpression nodes include the keyword in their
   // child span. Resolve the exact operand span as a fallback before giving up.
