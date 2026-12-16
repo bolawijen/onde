@@ -44,9 +44,9 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
 
 // A self-host artifact must not silently omit code after any unsupported
 // lowering diagnostic. Normal compilation can still surface these as warnings.
-export function assertNoUnsupported(ctx: CompilerContext): void {
+export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number): void {
   if (ctx.warnings.size === 0) return;
-  const limit = 700;
+  const limit = detailLimit === undefined ? 20 : detailLimit;
   const warnings = Array.from(ctx.warnings);
   const details = warnings.slice(0, limit)
     .map((warning, index) => `${index + 1}. ${warning}`)
