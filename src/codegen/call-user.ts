@@ -65,9 +65,18 @@ function lowerSourceCallArgument(
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, index: number) => boolean,
 ): boolean {
-  if (table.kinds[index] === SyntaxKind.NumericLiteral) {
-    const value = Number(astText(table, index).replaceAll("_", ""));
-    if (Number.isNaN(value)) return false;
+  const numeric = unwrapExpression(table, index);
+  if (numeric !== -1 && (
+    table.kinds[numeric] === SyntaxKind.NumericLiteral ||
+    table.kinds[numeric] === SyntaxKind.PrefixUnaryExpression
+  )) {
+    const operand = table.kinds[numeric] === SyntaxKind.PrefixUnaryExpression
+      ? table.firstChildren[numeric]
+      : numeric;
+    if (operand === -1 || table.kinds[operand] !== SyntaxKind.NumericLiteral) return false;
+    const expression = astText(table, numeric).replaceAll("_", "");
+    const value = Number(expression);
+    if (!Number.isFinite(value)) return false;
     if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
     else movFloatImm(dest, value, ctx);
     return true;
