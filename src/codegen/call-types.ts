@@ -46,6 +46,28 @@ function literalNumberValue(table: AstTable, index: number): number | bigint | u
   return undefined;
 }
 
+function literalNullish(table: AstTable, index: number): boolean | undefined {
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression)
+    node = table.firstChildren[node];
+  if (table.kinds[node] === SyntaxKind.NullKeyword ||
+      table.kinds[node] === SyntaxKind.VoidExpression) return true;
+  if (table.kinds[node] === SyntaxKind.StringLiteral ||
+      table.kinds[node] === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      table.kinds[node] === SyntaxKind.NumericLiteral ||
+      table.kinds[node] === SyntaxKind.BigIntLiteral ||
+      table.kinds[node] === SyntaxKind.TrueKeyword ||
+      table.kinds[node] === SyntaxKind.FalseKeyword ||
+      table.kinds[node] === SyntaxKind.ArrayLiteralExpression ||
+      table.kinds[node] === SyntaxKind.ObjectLiteralExpression ||
+      table.kinds[node] === SyntaxKind.FunctionExpression ||
+      table.kinds[node] === SyntaxKind.ArrowFunction) return false;
+  return undefined;
+}
+
 function literalTruthiness(table: AstTable, index: number): boolean | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
@@ -124,6 +146,11 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
           if (operator === ">=") return a >= b;
         }
       }
+    }
+    if (operator === "??") {
+      const leftNullish = literalNullish(table, left);
+      if (leftNullish === true) return literalTruthiness(table, right);
+      if (leftNullish === false) return literalTruthiness(table, left);
     }
     if (operator === "&&" || operator === "||") {
       const left = table.firstChildren[node];
@@ -222,6 +249,16 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     const operator = operatorText(table, index);
     if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
         operator === "<" || operator === "<=" || operator === ">" || operator === ">=") return "boolean";
+    if (operator === "??") {
+      const left = table.firstChildren[index];
+      const right = table.nextSiblings[left];
+      const leftNullish = literalNullish(table, left);
+      if (leftNullish === true) return tableTypeof(table, right, ctx);
+      if (leftNullish === false) return tableTypeof(table, left, ctx);
+      const leftType = tableTypeof(table, left, ctx);
+      const rightType = tableTypeof(table, right, ctx);
+      return leftType !== undefined && leftType === rightType ? leftType : undefined;
+    }
     if (operator === "&&" || operator === "||") {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
