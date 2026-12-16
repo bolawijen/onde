@@ -70,7 +70,10 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
       const known = knownTruthiness(table, left, ctx);
       if (known !== undefined)
         return isStringValue(table, operator === "&&" ? (known ? right : left) : (known ? left : right), ctx);
-      // A logical expression returns one of its operands. If either operand is\n      // string-valued, the result can be a string even when the other operand\n      // is not statically known to be truthy/falsy.\n      return isStringValue(table, left, ctx) || isStringValue(table, right, ctx);
+      // A logical expression returns one of its operands. If either operand is
+      // string-valued, the result can be a string even when the other operand
+      // is not statically known to be truthy/falsy.
+      return isStringValue(table, left, ctx) || isStringValue(table, right, ctx);
     }
   }
   if (kind === SyntaxKind.Identifier)
