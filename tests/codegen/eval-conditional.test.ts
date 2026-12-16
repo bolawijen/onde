@@ -62,6 +62,45 @@ test("conditional expression rejects invalid resolved condition operands atomica
   }
 });
 
+test("conditional expression rejects malformed resolved condition structures atomically", () => {
+  const invalidConditions: Array<{ condition: unknown; message: string }> = [
+    { condition: null, message: "invalid conditional comparison structure" },
+    { condition: {}, message: "invalid conditional comparison structure" },
+    { condition: { left: null, right: { imm: 0 }, jcc: 0x84 }, message: "invalid conditional comparison structure" },
+    { condition: { left: { reg: 10 }, right: null, jcc: 0x84 }, message: "invalid conditional comparison structure" },
+    { condition: { left: {}, right: { imm: 0 }, jcc: 0x84 }, message: "invalid conditional left operand" },
+    { condition: { left: { reg: "10" }, right: { imm: 0 }, jcc: 0x84 }, message: "invalid conditional left register" },
+    { condition: { left: { reg: 10 }, right: {}, jcc: 0x84 }, message: "invalid conditional right operand" },
+    { condition: { left: { reg: 10 }, right: { reg: 11, imm: 0 }, jcc: 0x84 }, message: "invalid conditional right operand" },
+    { condition: { left: { reg: 10 }, right: { imm: "0" }, jcc: 0x84 }, message: "invalid conditional comparison immediate" },
+    { condition: { left: { reg: 10 }, right: { imm: 0 }, jcc: "0x84" }, message: "invalid conditional jump opcode" },
+  ];
+
+  for (const { condition, message } of invalidConditions) {
+    const { ast, index } = conditional("const value = flag ? 1 : 2;");
+    const ctx = createContext();
+    ctx.instructs.push(0xcc);
+    const checkpoint = ctx.instructs.length;
+    let thrown: unknown;
+
+    try {
+      conditionalExpression(12, ast, ctx, index, {
+        resolveCondition: () => condition as never,
+        evaluate: () => {
+          throw new Error("branches must not run for a malformed condition");
+        },
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(TypeError);
+    expect((thrown as Error).message).toBe(message);
+    expect(ctx.instructs.length).toBe(checkpoint);
+    expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+  }
+});
+
 test("conditional expression rolls back both arms when the false arm fails", () => {
   const { ast, index } = conditional("const value = flag ? 1 : 2;");
   const ctx = createContext();
