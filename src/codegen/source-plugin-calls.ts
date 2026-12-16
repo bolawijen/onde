@@ -168,8 +168,8 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
         if (ts.isIdentifier(expression.expression)) {
           const operandId = readIntern(expression.expression.text, ctx);
           if (operandId !== -1 && ctx.runtimeStringVars[operandId] === 1) parsedType = "string";
-          if (parsedType === undefined || parsedType === "undefined")
-            parsedType = sourceInitializerTypeof(table, expression.expression.text, ctx);
+          const initializerType = sourceInitializerTypeof(table, expression.expression.text, ctx);
+          if (initializerType !== undefined) parsedType = initializerType;
         }
         if (parsedType !== undefined && parsedType !== "undefined") type = parsedType;
       }
