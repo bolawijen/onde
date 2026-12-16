@@ -231,6 +231,19 @@ test("ElementAccessExpression: folds bitwise constant indexes into fixed displac
   expect(ctx.warnings).toEqual([]);
 });
 
+test("ElementAccessExpression: folds constant modulo indexes into fixed displacements", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6];`);
+  const source = ts.createSourceFile("index.ts", "values[(17 % 5) + 1];", ts.ScriptTarget.Latest, true);
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const before = ctx.instructs.length;
+
+  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+  const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
+  expect(findBytes(emitted, [0x49, 0x8b, 0x40, 0x10])).toBeGreaterThanOrEqual(0);
+  expect(hasScaledArrayLoad(emitted)).toBe(false);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression: lowers binary indexes with numeric separators", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
   const source = ts.createSourceFile("index.ts", "values[index + 1_0];", ts.ScriptTarget.Latest, true);
