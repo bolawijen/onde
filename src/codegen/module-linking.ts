@@ -563,6 +563,29 @@ function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
     }
     if (declaration !== -1) continue;
 
+    // Namespace imports used only in TypeScript type positions are erased by
+    // the compiler. They are not runtime namespace-object escapes and must not
+    // block lowering of the linked module.
+    let typeOwner = source.owners[node];
+    let typeOnly = false;
+    while (typeOwner !== -1) {
+      const typeKind = source.kinds[typeOwner];
+      if (typeKind === SyntaxKind.TypeReference || typeKind === SyntaxKind.TypeQuery ||
+          typeKind === SyntaxKind.TypeAliasDeclaration || typeKind === SyntaxKind.InterfaceDeclaration ||
+          typeKind === SyntaxKind.TypeLiteral || typeKind === SyntaxKind.FunctionType ||
+          typeKind === SyntaxKind.ConstructorType || typeKind === SyntaxKind.ArrayType ||
+          typeKind === SyntaxKind.TupleType || typeKind === SyntaxKind.UnionType ||
+          typeKind === SyntaxKind.IntersectionType || typeKind === SyntaxKind.ConditionalType ||
+          typeKind === SyntaxKind.IndexedAccessType || typeKind === SyntaxKind.MappedType ||
+          typeKind === SyntaxKind.TypeOperator || typeKind === SyntaxKind.LiteralType ||
+          typeKind === SyntaxKind.ParenthesizedType) {
+        typeOnly = true;
+        break;
+      }
+      typeOwner = source.owners[typeOwner];
+    }
+    if (typeOnly) continue;
+
     const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
     const namespace = ctx.namespaceImports.get(name);
     if (!namespace || isShadowedByLocalBinding(source, node, name)) continue;
