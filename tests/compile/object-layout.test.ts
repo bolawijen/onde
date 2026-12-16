@@ -42,6 +42,22 @@ test("conditional object returns reuse the nested Bytes layout", () => {
 });
 
 
+test("compound string property assignment preserves the receiver property type", () => {
+  const ctx = compile(`
+    let state = { label: "before" };
+    let suffix = " after";
+    state.label += suffix;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(2);
+  expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source postfix increment and decrement update object properties", () => {
   const ctx = compile(`
     let state = { angle: 0 };
