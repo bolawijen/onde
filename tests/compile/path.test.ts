@@ -19,7 +19,7 @@ test("source path.resolve is registered and lowers a relative runtime path", () 
     const entry = pathResolve(Bun.argv[2]);
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
@@ -34,7 +34,7 @@ test("source path.resolve accepts an absolute literal path", () => {
     const entry = resolve("/tmp/onde-entry.ts");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -45,7 +45,7 @@ test("source path.resolve accepts multiple path arguments", () => {
     const entry = resolve("src", "plugins", "path.ts");
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -58,7 +58,7 @@ test("source path.resolve lowers importer-relative resolution with a runtime spe
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -76,7 +76,7 @@ test("source path.dirname lowers runtime importer paths", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -91,7 +91,7 @@ test("source path.extname and join are registered for module resolution", () => 
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
