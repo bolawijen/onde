@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { nodeLength, operatorText } from "../parser/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, nodeLength, operatorText } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
@@ -38,7 +38,6 @@ export function knownTruthiness(table: AstTable, index: number, ctx: CompilerCon
 }
 
 export function isStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const source = astText(table, index).trim();
   const kind = table.kinds[index];
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return true;
@@ -60,21 +59,10 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     if (left < 0 || right < 0) return false;
     const flags = table.flags[index];
     if (flags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) {
-      const operator = flags & AST_FLAG_LOGICAL_AND ? "&&" : "||";
+      const isAnd = (flags & AST_FLAG_LOGICAL_AND) !== 0;
       const known = knownTruthiness(table, left, ctx);
       if (known !== undefined)
-        return isStringValue(table, logical === "&&" ? (known ? right : left) : (known ? left : right), ctx);
-      // If compact operator metadata is unavailable, still resolve a literal
-      // left operand against the source-backed right operand.
-      const split = logical === "&&" ? andAt : orAt;
-      const leftText = source.slice(0, split).trim();
-      const rightText = source.slice(split + 2).trim();
-      if (leftText === "true" || leftText === "false") {
-        const selectsRight = logical === "&&" ? leftText === "true" : leftText === "false";
-        const selectedText = selectsRight ? rightText : leftText;
-        return selectedText.startsWith('"') || selectedText.startsWith("'") ||
-          selectedText.startsWith("`") || isStringValue(table, selectsRight ? right : left, ctx);
-      }
+        return isStringValue(table, isAnd ? (known ? right : left) : (known ? left : right), ctx);
       return isStringValue(table, left, ctx) || isStringValue(table, right, ctx);
     }
   }
