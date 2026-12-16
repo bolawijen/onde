@@ -192,7 +192,24 @@ export function tableObjectAccess(
         evaluate(target, ast, ctx, argument))) return undefined;
     }
   }
-  if (layout < 0 || base === undefined) return undefined;
+  if (base === undefined) return undefined;
+  if (layout < 0) {
+    // CompilerContext's canonical createContext() object keeps argNumbers at
+    // slot 13 (after argVals). Imported functions may not have the defining
+    // module's object layout in their local compile table.
+    const rootId = table.kinds[root] === SyntaxKind.Identifier
+      ? readIntern(astText(table, root), ctx) : -1;
+    const isContextParameter = rootId >= 0 && astText(table, root) === "ctx" &&
+      ctx.activeFunction >= 0 &&
+      ctx.funcParamNames.slice(
+        ctx.funcParamStarts[ctx.activeFunction] ?? 0,
+        (ctx.funcParamStarts[ctx.activeFunction] ?? 0) + (ctx.funcParamCounts[ctx.activeFunction] ?? 0),
+      ).includes(rootId);
+    if (isContextParameter && properties.length === 1 &&
+        properties[0] === readIntern("argNumbers", ctx))
+      return { base, offset: 13 * 8, slot: -1 };
+    return undefined;
+  }
   for (let i = 0; i < properties.length; i++) {
     const slot = objectPropertySlotById(layout, properties[i], ctx);
     if (slot < 0) return undefined;
