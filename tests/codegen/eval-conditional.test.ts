@@ -12,7 +12,9 @@ function readInt32(bytes: ReturnType<typeof createContext>["instructs"], offset:
 
 function conditional(source: string): { ast: AstTable; index: number } {
   const ast = parse(source);
-  const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.ConditionalExpression);
+  const index = ast.kinds.findIndex((kind, node) =>
+    kind === SyntaxKind.ConditionalExpression &&
+    (ast.owners[node] < 0 || ast.kinds[ast.owners[node]] !== SyntaxKind.ConditionalExpression));
   expect(index).toBeGreaterThanOrEqual(0);
   return { ast, index };
 }
@@ -304,16 +306,16 @@ test("conditional expression patches jumps to skip the unselected arm", () => {
   });
 
   expect(lowered).toBe(true);
-  // cmp r10, 0 (7 bytes), jcc rel32 (6 bytes), true arm (1 byte),
+  // cmp r10, 0 (4 bytes), jcc rel32 (6 bytes), true arm (1 byte),
   // jmp rel32 (5 bytes), false arm (1 byte).
-  const falseArmStart = 19;
-  const end = 20;
-  expect(ctx.instructs.getUint8(7)).toBe(0x0f);
-  expect(ctx.instructs.getUint8(8)).toBe(0x84);
-  expect(ctx.instructs.getUint32(9)).toBe(falseArmStart - 13);
-  expect(ctx.instructs.getUint8(14)).toBe(0xe9);
-  expect(ctx.instructs.getUint32(15)).toBe(end - 19);
-  expect(ctx.instructs.getUint8(13)).toBe(0x90);
+  const falseArmStart = 16;
+  const end = 17;
+  expect(ctx.instructs.getUint8(4)).toBe(0x0f);
+  expect(ctx.instructs.getUint8(5)).toBe(0x84);
+  expect(ctx.instructs.getUint32(6)).toBe(falseArmStart - 10);
+  expect(ctx.instructs.getUint8(11)).toBe(0xe9);
+  expect(ctx.instructs.getUint32(12)).toBe(end - 16);
+  expect(ctx.instructs.getUint8(10)).toBe(0x90);
   expect(ctx.instructs.getUint8(falseArmStart)).toBe(0x90);
 });
 
@@ -429,7 +431,7 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
     expect(ctx.instructs.getUint8(6)).toBe(0x90);
     expect(internalTarget).toBe(7);
     expect(ctx.instructs.getUint8(internalTarget)).toBe(0x49); // REX.W + B for r10
-    expect(ctx.instructs.getUint8(internalTarget + 1)).toBe(0x81); // cmp r/m64, imm32
+    expect(ctx.instructs.getUint8(internalTarget + 1)).toBe(0x83); // cmp r/m64, imm8
     expect(ctx.instructs.getUint8(internalTarget + 2)).toBe(0xfa); // r10, imm32
 
     const outerJumps: number[] = [];
@@ -446,8 +448,8 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
     }
     // The false-condition edge must enter the false arm, while the
     // true-arm jump must land exactly at the end of the conditional.
-    expect(outerJumps).toEqual([26, 27]);
-    expect(ctx.instructs.getUint8(26)).toBe(0x90);
+    expect(outerJumps).toEqual([23, 24]);
+    expect(ctx.instructs.getUint8(23)).toBe(0x90);
   }
 });
 
