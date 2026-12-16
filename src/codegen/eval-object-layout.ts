@@ -6,7 +6,7 @@ import { namespaceFunction } from "./context";
 import { funcIndex } from "./functions";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
-import { objectPropertySlot, PROP_OBJECT } from "./tables";
+import { objectPropertySlotById, PROP_OBJECT } from "./tables";
 
 /**
  * Resolve the statically-known layout of an object-valued argument.
@@ -16,7 +16,7 @@ import { objectPropertySlot, PROP_OBJECT } from "./tables";
  * argument is a nested property (for example identity(state.options)).
  */
 export function objectValueLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
-  const properties: string[] = [];
+  const properties: number[] = [];
   let root = argument;
   while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
          table.kinds[root] === SyntaxKind.AsExpression ||
@@ -31,7 +31,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return -1;
-    properties.unshift(astText(table, property));
+    properties.unshift(readIntern(astText(table, property), ctx));
     root = receiver;
     while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
            table.kinds[root] === SyntaxKind.AsExpression ||
@@ -51,7 +51,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   if (layout < 0) return -1;
 
   for (let i = 0; i < properties.length; i++) {
-    const slot = objectPropertySlot(layout, properties[i], ctx);
+    const slot = objectPropertySlotById(layout, properties[i], ctx);
     if (slot < 0 || ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return -1;
     const childLayout = ctx.objectPropObjectIds[slot];
     if (childLayout === undefined || childLayout < 0) return -1;
