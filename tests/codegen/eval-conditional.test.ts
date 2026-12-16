@@ -221,11 +221,10 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
         offset += 4;
       }
     }
-    expect(outerJumps).toHaveLength(2);
-    for (const target of outerJumps) {
-      expect(target).toBeGreaterThan(7);
-      expect(target).toBeLessThanOrEqual(ctx.instructs.length);
-    }
+    // The false-condition edge must enter the false arm, while the
+    // true-arm jump must land exactly at the end of the conditional.
+    expect(outerJumps).toEqual([26, 27]);
+    expect(ctx.instructs.getUint8(26)).toBe(0x90);
   }
 });
 
