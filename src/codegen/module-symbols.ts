@@ -45,6 +45,11 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
     }
     if (kind === SyntaxKind.ExportDeclaration) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        if (source.kinds[child] === SyntaxKind.NamespaceExport) {
+          const name = source.firstChildren[child];
+          if (name !== -1 && !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) return false;
+          continue;
+        }
         if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
         for (let item = source.firstChildren[child]; item !== -1; item = source.nextSiblings[item]) {
           if (source.kinds[item] !== SyntaxKind.ExportSpecifier) continue;
@@ -99,6 +104,11 @@ export function exportedNames(source: AstTable): Set<string> {
     }
     if (kind === SyntaxKind.ExportDeclaration) {
       addNamedExports(source, node, names);
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        if (source.kinds[child] !== SyntaxKind.NamespaceExport) continue;
+        const name = source.firstChildren[child];
+        if (name !== -1) names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+      }
       continue;
     }
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
