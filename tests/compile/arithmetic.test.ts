@@ -52,6 +52,7 @@ test("unary bitwise NOT handles numeric identifiers and numeric properties", () 
   const ctx = compile(`\n    let value = 7;\n    let object = { value: 12 };\n    let fromIdentifier = ~value;\n    let fromProperty = ~object.value;\n  `);
   expect(ctx.warnings).toEqual([]);
   expect(hasBytes(ctx, [0xf7])).toBe(true);
+  // r10/r11 destinations encode REX.R/B as 0x4c/0x4d, not only 0x48/0x49.
   expect([0x48, 0x49, 0x4c, 0x4d].some((rex) => hasBytes(ctx, [rex, 0x63]))).toBe(true);
 });
 
