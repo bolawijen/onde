@@ -17,6 +17,28 @@ import { elementDisplacement } from "./element-displacement";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
+function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node));
+  if (kind === SyntaxKind.Identifier) return readNumericConstant(readIntern(astText(table, node), ctx), ctx);
+  const child = table.firstChildren[node];
+  if (child === -1) return undefined;
+  if (kind === SyntaxKind.ParenthesizedExpression) return tableIndexConstant(table, child, ctx);
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const value = tableIndexConstant(table, child, ctx);
+    const operator = operatorText(table, node);
+    if (value === undefined) return undefined;
+    if (operator === "+") return value;
+    if (operator === "-") return -value;
+  }
+  return undefined;
+}
+
+function isSafeTableModuloDivisor(table: AstTable, node: number, ctx: CompilerContext): boolean {
+  const value = tableIndexConstant(table, node, ctx);
+  return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
+}
+
 function isZeroTableIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node)) === 0;
@@ -90,7 +112,7 @@ function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerC
     const right = table.nextSiblings[child];
     const operator = operatorText(table, node);
     return right !== -1 && ["+", "-", "*", "%", "&", "|", "^"].includes(operator) &&
-      !(operator === "%" && (isZeroTableIndex(table, right, ctx) || isMinusOneTableIndex(table, right, ctx))) &&
+      !(operator === "%" && !isSafeTableModuloDivisor(table, right, ctx)) &&
       canLowerTableElementIndex(table, child, ctx) &&
       canLowerTableElementIndex(table, right, ctx);
   }
@@ -155,6 +177,30 @@ const INDEX_SCRATCH = [10, 11, 8] as const;
 function indexScratch(dest: number, reserved?: number): number {
   for (const reg of INDEX_SCRATCH) if (reg !== dest && reg !== reserved) return reg;
   return 10;
+}
+
+function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): number | undefined {
+  switch (expression.kind) {
+    case SyntaxKind.NumericLiteral: return Number((expression as ts.NumericLiteral).text);
+    case SyntaxKind.Identifier:
+      return readNumericConstant(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
+    case SyntaxKind.ParenthesizedExpression:
+      return elementIndexConstant((expression as ts.ParenthesizedExpression).expression, ctx);
+    case SyntaxKind.PrefixUnaryExpression: {
+      const unary = expression as ts.PrefixUnaryExpression;
+      const value = elementIndexConstant(unary.operand, ctx);
+      if (value === undefined) return undefined;
+      if (unary.operator === SyntaxKind.PlusToken) return value;
+      if (unary.operator === SyntaxKind.MinusToken) return -value;
+      return undefined;
+    }
+    default: return undefined;
+  }
+}
+
+function isSafeElementModuloDivisor(expression: ts.Expression, ctx: CompilerContext): boolean {
+  const value = elementIndexConstant(expression, ctx);
+  return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
 }
 
 function isZeroElementIndex(expression: ts.Expression, ctx: CompilerContext): boolean {
@@ -230,7 +276,7 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
       return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
         operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
         operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
-        !(operator === SyntaxKind.PercentToken && (isZeroElementIndex(binary.right, ctx) || isMinusOneElementIndex(binary.right, ctx))) &&
+        !(operator === SyntaxKind.PercentToken && !isSafeElementModuloDivisor(binary.right, ctx)) &&
         canLowerElementIndex(binary.left, ctx) && canLowerElementIndex(binary.right, ctx);
     }
     default:
