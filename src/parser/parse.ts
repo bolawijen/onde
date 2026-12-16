@@ -554,6 +554,7 @@ export function parse(source: Bytes): AstTable {
     }
     const isAwait = tokens.kinds[token] === SyntaxKind.AwaitKeyword;
     const isTypeOf = tokens.kinds[token] === SyntaxKind.TypeOfKeyword;
+    const isDelete = tokens.kinds[token] === SyntaxKind.DeleteKeyword;
     const isNew = tokens.kinds[token] === SyntaxKind.NewKeyword;
     const isPrefix = tokens.kinds[token] === SyntaxKind.ExclamationToken || tokens.kinds[token] === SyntaxKind.PlusToken ||
       tokens.kinds[token] === SyntaxKind.MinusToken || tokens.kinds[token] === SyntaxKind.PlusPlusToken ||
@@ -603,13 +604,13 @@ export function parse(source: Bytes): AstTable {
       attachChild(ast, expression, target);
       return expression;
     }
-    if (isAwait || isTypeOf || isPrefix) {
+    if (isAwait || isTypeOf || isPrefix || isDelete) {
       const start = tokens.starts[token++];
       const operand = parseAtom();
       const end = ast.starts[operand] + nodeLength(ast, operand);
       const unary = appendNode(ast,
-        isAwait ? SyntaxKind.AwaitExpression : isTypeOf ? SyntaxKind.TypeOfExpression :
-          SyntaxKind.PrefixUnaryExpression,
+        isDelete ? SyntaxKind.DeleteExpression : isAwait ? SyntaxKind.AwaitExpression :
+          isTypeOf ? SyntaxKind.TypeOfExpression : SyntaxKind.PrefixUnaryExpression,
         -1, start, end - start);
       attachChild(ast, unary, operand);
       return unary;
