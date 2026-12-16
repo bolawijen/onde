@@ -1,12 +1,12 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
@@ -21,7 +21,7 @@ export function tablePropertyAccess(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
   // Do this before namespace/Bytes fast paths too: they must not erase ?.
-  if ((table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
+  if (operatorText(table, index) === "?.") return false;
   const obj = table.firstChildren[index];
   const prop = table.nextSiblings[obj];
   if (table.kinds[obj] === SyntaxKind.Identifier) {
@@ -131,7 +131,7 @@ export function tableObjectAccess(
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
     // Optional chaining needs a nullish branch; a plain slot load would
     // dereference null/undefined and change the source program's semantics.
-    if ((table.flags[root] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
+    if (operatorText(table, root) === "?.") return undefined;
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return undefined;
