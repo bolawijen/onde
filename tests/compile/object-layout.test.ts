@@ -88,6 +88,22 @@ test("numeric addition widens a boolean property to number", () => {
   expect(ctx.warnings).toEqual([]);
 });
 
+test("numeric identifier addition widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    let delta = 2;
+    state.enabled += delta;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source postfix increment and decrement update object properties", () => {
   const ctx = compile(`
     let state = { angle: 0 };
