@@ -59,8 +59,8 @@ test("source AST calls preserve mixed earlier arguments across a nested function
   // The nested call is emitted while evaluating target's third argument.
   expect(ctx.callFuncs).toEqual([1, 0]);
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  expect(bytes).toContain(0x57); // save rdi before the nested call
-  expect(bytes).toContain(0x56); // save rsi before the nested call
-  expect(bytes).toContain(0x5e); // restore rsi after the nested call
-  expect(bytes).toContain(0x5f); // restore rdi after the nested call
+  const nestedCall = bytes.indexOf(0xe8); // near call rel32
+  expect(nestedCall).toBeGreaterThanOrEqual(2);
+  expect(bytes.slice(nestedCall - 2, nestedCall)).toEqual([0x57, 0x56]);
+  expect(bytes.slice(nestedCall + 5, nestedCall + 7)).toEqual([0x5e, 0x5f]);
 });
