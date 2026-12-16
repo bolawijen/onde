@@ -1,9 +1,18 @@
 import { test, expect } from "bun:test";
-import { compile } from "../harness";
+import { parse } from "../harness";
 import { ARG_STRING, readArgKind, readArgString } from "../../src/codegen/args";
+import { loadModules } from "../../src/plugin";
+import { createContext } from "../../src/codegen/context";
+import * as codegen from "../../src/codegen";
+
+function compileWithPlugins(source: string) {
+  const ctx = createContext();
+  ctx.modules = loadModules();
+  return codegen.generate(parse(source), ctx);
+}
 
 test("source call folds chained compile-time string concatenation", () => {
-  const ctx = compile([
+  const ctx = compileWithPlugins([
     'const a = "hello ";',
     'const b = "from ";',
     'const c = "onde ";',
@@ -16,7 +25,7 @@ test("source call folds chained compile-time string concatenation", () => {
 });
 
 test("source declaration folds interpolated template strings for later calls", () => {
-  const ctx = compile([
+  const ctx = compileWithPlugins([
     'const who = "onde";',
     'const msg = `hello ${who} from arena\\n`;',
     'console.log(msg);',

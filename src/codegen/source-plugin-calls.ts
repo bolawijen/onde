@@ -5,6 +5,7 @@ import { resolveMember } from "../plugin";
 import { movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
@@ -208,6 +209,34 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   return true;
 }
 
+function sourceStaticString(
+  table: AstTable, index: number, ctx: CompilerContext, depth = 0,
+): string | undefined {
+  if (index < 0 || depth > 64) return undefined;
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression)
+    return evalSourceString(table, node, ctx);
+  if (kind === SyntaxKind.Identifier) {
+    const id = readIntern(astText(table, node), ctx);
+    const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
+    return stored === undefined || stored === 0 ? undefined : readInternText(stored - 1, ctx);
+  }
+  if (kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "+") {
+    const left = table.firstChildren[node];
+    const right = left === -1 ? -1 : table.nextSiblings[left];
+    if (left === -1 || right === -1) return undefined;
+    const leftString = sourceStaticString(table, left, ctx, depth + 1);
+    if (leftString === undefined) return undefined;
+    const rightString = sourceStaticString(table, right, ctx, depth + 1);
+    return rightString === undefined ? undefined : leftString + rightString;
+  }
+  return undefined;
+}
+
 function siblingCount(table: AstTable, node: number): number {
   let count = 0;
   for (let child = node; child !== -1; child = table.nextSiblings[child]) count++;
@@ -267,14 +296,10 @@ function writeSourceArg(
   evaluate: TableExpressionEvaluator,
 ): boolean {
   const kind = table.kinds[index];
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.Identifier || kind === SyntaxKind.BinaryExpression ||
-      kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.ParenthesizedExpression) {
-    const staticString = evalSourceString(table, index, ctx);
-    if (staticString !== undefined) {
-      writeArg(list, argIndex, ARG_STRING, writeIntern(staticString, ctx), ctx);
-      return true;
-    }
+  const staticString = sourceStaticString(table, index, ctx);
+  if (staticString !== undefined) {
+    writeArg(list, argIndex, ARG_STRING, writeIntern(staticString, ctx), ctx);
+    return true;
   }
   if (kind === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (kind === SyntaxKind.StringLiteral) {
