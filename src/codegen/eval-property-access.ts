@@ -19,6 +19,12 @@ import { setTableSize, setExpressionSize } from "../api/Set";
 
 const COMPILER_CONTEXT_FIELDS = ["instructLength","instructs","internPool","internStarts","internLengths","dataOffsets","builtins","namedImports","importOffsets","callArgStarts","callArgCounts","argKinds","argVals","argNumbers","stringVals","runtimeStringVars","floatVars","booleanVars","integerVars","bufferSizes","arrayVars","bufferSigned","bufferLengths","objectPropStarts","objectPropCounts","objectPropNames","objectPropValues","objectLayouts","objectPropRootNames","objectPropRootLayouts","objectPropValueTypes","objectPropObjectIds","objectDepth","objectInitIndices","blobLengths","blobOffsets","blobTypes","patchIndexes","patchOffsets","patchKinds","identifiers","vars","globalNameIds","globalOffsets","constantIds","constantValues","imports","funcNames","funcParamStarts","funcParamCounts","funcParamNames","funcLocalCounts","funcStmts","funcSources","funcOwnerSources","funcOffsets","funcReturnLayouts","funcReturnParamIndices","funcParamLayouts","activeFunction","callOperands","callFuncs","loopBreakJumps","loopContinueJumps","loopBreakStarts","loopContinueStarts","switchDispatchJumps","switchClauseStarts","switchDispatchStarts","switchClauseStartStarts","switchDefaultNodes","switchDefaultIndexes","switchCurrentClauses","switchNodes","localNames","functionFrame","localNameScopes","returnJumps","flags","warnings","pluginErrors","deferPluginErrors","localModuleSpecs","localModuleImportTables","localModuleImportSpecs","localImportNames","namespaceImportIds","namespaceImportStarts","namespaceImportCounts","namespaceImportMemberIds","namespaceImportFunctions","namespaceConstantIds","namespaceConstantStarts","namespaceConstantCounts","namespaceConstantMemberIds","namespaceConstantValueIds","modules","ignoredImports","moduleImports","namespaceImports","moduleSources","moduleIdentifierCounts","materializedConstants"];
 
+
+const AST_TABLE_FIELDS = [
+  "source", "nodeCount", "kinds", "firstChildren", "nextSiblings",
+  "starts", "flags", "tails", "owners", "ends", "building",
+];
+
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
 export function tablePropertyAccess(
@@ -258,6 +264,30 @@ export function tableObjectAccess(
         loadElem(9, contextBase, COMPILER_CONTEXT_FIELDS.indexOf(
           readInternText(properties[0], ctx) ?? ""
         ) * 8, 8, false, ctx);
+        return { base: 9, offset: 8, slot: -1 };
+      }
+    }
+    // AstTable is a fixed-layout compiler runtime record. Its parameters are
+    // passed between parser/codegen helpers across module boundaries, where
+    // ordinary call-site object-layout inference may not have propagated yet.
+    if (rootId >= 0 && layout === -1 && properties.length === 1 &&
+        (astText(table, root) === "table" || astText(table, root) === "ast" ||
+         astText(table, root) === "source" || astText(table, root) === "entry")) {
+      const field = readInternText(properties[0], ctx);
+      const fieldIndex = AST_TABLE_FIELDS.indexOf(field ?? "");
+      if (fieldIndex >= 0) {
+        const tableBase = nameValueRegister(rootId, 8, ctx);
+        if (tableBase === undefined) return undefined;
+        return { base: tableBase, offset: fieldIndex * 8, slot: -1 };
+      }
+      // The source column is a Bytes object. Its fixed layout is
+      // { buffer, length }, matching the compiler's other Bytes fast paths.
+      if (properties.length === 2 &&
+          readInternText(properties[0], ctx) === "source" &&
+          readInternText(properties[1], ctx) === "length") {
+        const tableBase = nameValueRegister(rootId, 8, ctx);
+        if (tableBase === undefined) return undefined;
+        loadElem(9, tableBase, AST_TABLE_FIELDS.indexOf("source") * 8, 8, false, ctx);
         return { base: 9, offset: 8, slot: -1 };
       }
     }
