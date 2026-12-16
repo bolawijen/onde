@@ -158,6 +158,10 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
           ]);
         });
       result.push(synthetic(SyntaxKind.NamedExports, named, text, specifiers));
+    } else if (declaration.exportClause && ts.isNamespaceExport(declaration.exportClause)) {
+      result.push(synthetic(SyntaxKind.NamespaceExport, declaration.exportClause, text, [
+        declaration.exportClause.name,
+      ]));
     }
     if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);
     return result;
