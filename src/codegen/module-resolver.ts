@@ -14,6 +14,17 @@ export function resolveModulePath(
 
   const base = path.resolve(path.dirname(importerPath), specifier);
   const extension = path.extname(base);
+  const importerExtension = path.extname(importerPath);
+  const preferredNodeExtension = importerExtension === ".mts" || importerExtension === ".mjs"
+    ? ".mts"
+    : importerExtension === ".cts" || importerExtension === ".cjs"
+      ? ".cts"
+      : undefined;
+  const sourceExtensions = preferredNodeExtension === ".mts"
+    ? [".mts", ".ts", ".tsx", ".cts"]
+    : preferredNodeExtension === ".cts"
+      ? [".cts", ".ts", ".tsx", ".mts"]
+      : [".ts", ".tsx", ".mts", ".cts"];
   const candidates = extension === ".js"
     ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
     : extension === ".jsx"
@@ -25,14 +36,8 @@ export function resolveModulePath(
           : extension
         ? [base]
         : [
-            base + ".ts",
-            base + ".tsx",
-            base + ".mts",
-            base + ".cts",
-            path.join(base, "index.ts"),
-            path.join(base, "index.tsx"),
-            path.join(base, "index.mts"),
-            path.join(base, "index.cts"),
+            ...sourceExtensions.map((sourceExtension) => base + sourceExtension),
+            ...sourceExtensions.map((sourceExtension) => path.join(base, "index" + sourceExtension)),
             base,
           ];
 

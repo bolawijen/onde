@@ -941,6 +941,25 @@ test("module resolver discovers extensionless Node TypeScript modules and direct
     .toBe("/workspace/src/common-index/index.cts");
 });
 
+test("module resolver prefers Node module format matching the importer", () => {
+  const existing = new Set([
+    "/workspace/src/shared.mts",
+    "/workspace/src/shared.cts",
+    "/workspace/src/package/index.mts",
+    "/workspace/src/package/index.cts",
+  ]);
+  const exists = (candidate: string) => existing.has(candidate);
+
+  expect(resolveModulePath("/workspace/src/main.mts", "./shared", exists))
+    .toBe("/workspace/src/shared.mts");
+  expect(resolveModulePath("/workspace/src/main.cts", "./shared", exists))
+    .toBe("/workspace/src/shared.cts");
+  expect(resolveModulePath("/workspace/src/main.mts", "./package", exists))
+    .toBe("/workspace/src/package/index.mts");
+  expect(resolveModulePath("/workspace/src/main.cts", "./package", exists))
+    .toBe("/workspace/src/package/index.cts");
+});
+
 test("module resolver maps JavaScript import extensions to TypeScript sources", () => {
   const existing = new Set(["/workspace/src/math.ts", "/workspace/src/view.tsx"]);
   const exists = (candidate: string) => existing.has(candidate);
