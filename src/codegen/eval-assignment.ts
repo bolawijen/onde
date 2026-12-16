@@ -47,7 +47,7 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[index];
     const expression = astText(table, index);
-    return operand >= 0 && (expression.startsWith("-") || expression.startsWith("+")) &&
+    return operand >= 0 && (expression.startsWith("-") || expression.startsWith("+") || expression.startsWith("~")) &&
       isNumericPropertyAdditionOperand(table, operand, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
