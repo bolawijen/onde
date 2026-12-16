@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { createFunctionFrameLayout, localFrameOffset, spillFrameSlotOffset } from "../../src/codegen/frame-layout";
 
+test("function frame rejects stack allocations that do not fit sub rsp imm32", () => {
+  expect(() => createFunctionFrameLayout(268_435_456, 0)).toThrow(
+    "function frame stack allocation exceeds signed 32-bit immediate",
+  );
+});
+
 test("function frame size stays 16-byte aligned without fractional rounding", () => {
   for (let locals = 0; locals < 128; locals++) {
     for (let spills = 0; spills < 8; spills++) {
