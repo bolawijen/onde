@@ -20,7 +20,7 @@ for (const name of ["parseTypeScriptSource", "typeScriptAstTable"]) {
     ctx.deferPluginErrors = true;
 
     expect(pluginCall(0, table, callee, ctx, false, () => false, () => -1)).toBe(true);
-    expect(ctx.warnings).toEqual([]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   });
 }
