@@ -75,8 +75,12 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
     if (conditionTruthiness === false) return literalNullish(table, whenFalse);
     const trueNullish = literalNullish(table, whenTrue);
     const falseNullish = literalNullish(table, whenFalse);
-    return trueNullish !== undefined && trueNullish === falseNullish
-      ? trueNullish : undefined;
+    if (trueNullish !== undefined && trueNullish === falseNullish)
+      return trueNullish;
+    // Both branches being truthy proves the conditional can never yield nullish.
+    if (literalTruthiness(table, whenTrue) === true &&
+        literalTruthiness(table, whenFalse) === true) return false;
+    return undefined;
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, node);
