@@ -60,9 +60,12 @@ export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number):
   }
   if (warnings.length === 0) return;
   const limit = detailLimit === undefined ? 20 : detailLimit;
-  const details = warnings.slice(0, limit)
-    .map((warning, index) => `${index + 1}. ${warning}`)
-    .join("\n");
+  let details = "";
+  const end = Math.min(warnings.length, limit);
+  for (let index = 0; index < end; index++) {
+    if (index > 0) details += "\n";
+    details += `${index + 1}. ${warnings[index]}`;
+  }
   const remaining = warnings.length - limit;
   throw new Error(
     `selfhost lowering reached ${warnings.length} unsupported construct(s)\n` +
