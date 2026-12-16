@@ -137,7 +137,7 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   const sourceText = astText(table, index).trim();
   const candidateNames = [operandSource, sourceText.startsWith("typeof") ? sourceText.slice(6).trim() : ""];
   for (const candidate of candidateNames) {
-    if (!candidate || !/^[A-Za-z_$][\\w$]*$/.test(candidate)) continue;
+    if (!candidate || !/^[A-Za-z_$][\w$]*$/.test(candidate)) continue;
     const id = readIntern(candidate, ctx);
     if (id !== -1 && ctx.runtimeStringVars[id] === 1) {
       type = "string";
