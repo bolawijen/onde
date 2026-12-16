@@ -116,6 +116,7 @@ export type CompilerContext = {
   // Test a flag with `flags & FLAG_X`, set it with `flags |= FLAG_X`.
   flags: number,
   warnings: Set<string>,
+  warningKeys: Set<string>,
   pluginErrors: string[],
   deferPluginErrors: boolean,
 
@@ -257,6 +258,7 @@ export function createContext(): CompilerContext {
 
     flags: 0,
     warnings: new Set<string>(),
+    warningKeys: new Set<string>(),
     pluginErrors: [],
     deferPluginErrors: false,
     localModuleSpecs: [],
