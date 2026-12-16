@@ -4,6 +4,7 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { readIntern } from "../name";
 import { sourceCall as lowerSourceCall } from "./source-calls";
+import { bytesTableCall } from "./bytes";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
@@ -18,5 +19,7 @@ export function sourceCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
   evaluate?: TableExpressionEvaluator,
 ): boolean {
+  const byteCall = bytesTableCall(dest, table, index, ctx);
+  if (byteCall !== undefined) return byteCall;
   return lowerSourceCall(dest, table, index, ctx, statement, evaluate, resolveNamespaceFunction);
 }
