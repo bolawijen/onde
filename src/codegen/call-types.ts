@@ -5,7 +5,7 @@ import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import * as ts from "../../lib/typescript.js";
+import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
 import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
