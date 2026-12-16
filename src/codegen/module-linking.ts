@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_VAR, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { exportedNames } from "./module-symbols";
+import { exportedLocalName, exportedNames } from "./module-symbols";
 import { decodeStringLiteral, resolveLinkedSource } from "./module-resolution";
 import type { LinkedImport, LinkedSource } from "./module-resolution";
 
@@ -102,6 +102,88 @@ function collectExportedNames(
     }
   }
   return names;
+}
+
+
+export type ResolvedExportBinding = { source: AstTable; localName: string };
+
+/** Resolve a public name through named and star re-exports to its owning source. */
+export function resolveExportBinding(
+  source: AstTable,
+  name: string,
+  entry: AstTable,
+  entryId: string | undefined,
+  dependencies: LinkedSource[],
+  imports: LinkedImport[] | undefined,
+): ResolvedExportBinding | undefined {
+  const pending: { ast: AstTable; sourceId: string | undefined; name: string }[] =
+    [{ ast: source, sourceId: sourceIdFor(source, entry, entryId, dependencies), name }];
+  const visited = new Set<string>();
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    const key = `${current.sourceId ?? "<anonymous>"}\0${current.name}`;
+    if (visited.has(key)) continue;
+    visited.add(key);
+
+    const local = exportedLocalName(current.ast, current.name);
+    if (local !== undefined && (current.name === "default"
+        ? current.ast.firstChildren[0] !== -1
+        : exportedNames(current.ast).has(current.name))) {
+      // A local export is an owner only if its declaration exists in this AST.
+      let declared = false;
+      for (let node = current.ast.firstChildren[0]; node !== -1; node = current.ast.nextSiblings[node]) {
+        const kind = current.ast.kinds[node];
+        if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ClassDeclaration) {
+          const id = current.ast.firstChildren[node];
+          if (id !== -1 && readUtf8(current.ast.source, current.ast.starts[id], nodeLength(current.ast, id)) === local) declared = true;
+        } else if (kind === SyntaxKind.VariableStatement) {
+          for (let child = current.ast.firstChildren[node]; child !== -1; child = current.ast.nextSiblings[child]) {
+            const declarations = current.ast.kinds[child] === SyntaxKind.VariableDeclarationList
+              ? current.ast.firstChildren[child] : child;
+            for (let declaration = declarations; declaration !== -1; declaration = current.ast.nextSiblings[declaration]) {
+              if (current.ast.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
+              const id = current.ast.firstChildren[declaration];
+              if (id !== -1 && readUtf8(current.ast.source, current.ast.starts[id], nodeLength(current.ast, id)) === local) declared = true;
+            }
+          }
+        }
+      }
+      if (declared) return { source: current.ast, localName: local };
+    }
+
+    for (let node = current.ast.firstChildren[0]; node !== -1; node = current.ast.nextSiblings[node]) {
+      if (current.ast.kinds[node] !== SyntaxKind.ExportDeclaration) continue;
+      let specifier: string | undefined;
+      let namedExports = -1;
+      let hasClause = false;
+      for (let child = current.ast.firstChildren[node]; child !== -1; child = current.ast.nextSiblings[child]) {
+        if (current.ast.kinds[child] === SyntaxKind.NamedExports) { namedExports = child; hasClause = true; }
+        else if (current.ast.kinds[child] === SyntaxKind.NamespaceExport) hasClause = true;
+        else if (current.ast.kinds[child] === SyntaxKind.StringLiteral)
+          specifier = decodeStringLiteral(readUtf8(current.ast.source, current.ast.starts[child], nodeLength(current.ast, child)));
+      }
+      if (specifier === undefined) continue;
+      const dependency = linkedDependency(current.ast, specifier, entry, entryId, dependencies, imports);
+      if (!dependency) continue;
+      if (namedExports !== -1) {
+        for (let item = current.ast.firstChildren[namedExports]; item !== -1; item = current.ast.nextSiblings[item]) {
+          if (current.ast.kinds[item] !== SyntaxKind.ExportSpecifier) continue;
+          const imported = current.ast.firstChildren[item];
+          if (imported === -1) continue;
+          const exported = current.ast.nextSiblings[imported] === -1 ? imported : current.ast.nextSiblings[imported];
+          if (readUtf8(current.ast.source, current.ast.starts[exported], nodeLength(current.ast, exported)) !== current.name) continue;
+          pending.push({
+            ast: dependency.ast,
+            sourceId: dependency.sourceId,
+            name: readUtf8(current.ast.source, current.ast.starts[imported], nodeLength(current.ast, imported)),
+          });
+        }
+      } else if (!hasClause && current.name !== "default") {
+        pending.push({ ast: dependency.ast, sourceId: dependency.sourceId, name: current.name });
+      }
+    }
+  }
+  return undefined;
 }
 
 export function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
