@@ -22,6 +22,9 @@ test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
     let multipliedByNegativeSixteen = value * -16;
     let multipliedByFour = value * 4;
     let multipliedByThirtyTwo = value * 32;
+    let dividedByTwo = value / 2;
+    let dividedByEight = value / 8;
+    let dividedByOneThousandTwentyFour = value / 1024;
   `);
 
   expect(ctx.warnings).toEqual([]);
