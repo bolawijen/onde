@@ -82,16 +82,49 @@ function eraseTypeIdentifiers(source: AstTable, node: number, ctx: CompilerConte
     eraseTypeIdentifiers(source, child, ctx);
 }
 
+function variableDeclarations(source: AstTable, statement: number): number[] {
+  const declarations: number[] = [];
+  for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
+    if (source.kinds[child] === SyntaxKind.VariableDeclaration) declarations.push(child);
+    else if (source.kinds[child] === SyntaxKind.VariableDeclarationList) {
+      for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+        if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) declarations.push(declaration);
+      }
+    }
+  }
+  return declarations;
+}
+
 function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContext): boolean {
   if (source.kinds[node] !== SyntaxKind.VariableStatement ||
       (source.flags[node] & AST_FLAG_CONST) === 0) return false;
-  const name = source.firstChildren[source.firstChildren[node]];
+  const declarations = variableDeclarations(source, node);
+  if (declarations.length === 0) return false;
+  return declarations.every((declaration) => {
+    const name = source.firstChildren[declaration];
+    if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
+    const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+    // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
+    // the compiler imports their types only and lowers through scalar IDs.
+    if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") return true;
+    return (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
+  });
+}
+
+function allConstantsMaterialized(source: AstTable, node: number, ctx: CompilerContext): boolean {
+  const declarations = variableDeclarations(source, node);
+  if (declarations.length === 0) return false;
+  const materialized = ctx.materializedConstants.get(source);
+  return declarations.every((declaration) => materialized?.has(declaration) ||
+    isUnreferencedDeclaration(source, declaration, ctx));
+}
+
+function isUnreferencedDeclaration(source: AstTable, declaration: number, ctx: CompilerContext): boolean {
+  const name = source.firstChildren[declaration];
   if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
   const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-  // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
-  // the compiler imports their types only and lowers through scalar IDs.
-  if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") return true;
-  return (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
+  return text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames" ||
+    (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
 }
 
 function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
@@ -198,21 +231,22 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.VariableStatement ||
           (source.flags[node] & AST_FLAG_CONST) === 0) continue;
-      const declaration = source.firstChildren[node];
-      const name = declaration === -1 ? -1 : source.firstChildren[declaration];
-      if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
-      const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
-      const owner = constantOwners.get(id);
-      if (owner && owner !== source) {
-        const symbol = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-        const firstOwner = sourceIdFor(owner, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
-        const secondOwner = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
-        ctx.warnings.push(
-          `linked modules "${firstOwner}" and "${secondOwner}" declare duplicate constant "${symbol}"; module-scoped constant storage is required`,
-        );
-        return ctx;
+      for (const declaration of variableDeclarations(source, node)) {
+        const name = source.firstChildren[declaration];
+        if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
+        const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
+        const owner = constantOwners.get(id);
+        if (owner && owner !== source) {
+          const symbol = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+          const firstOwner = sourceIdFor(owner, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
+          const secondOwner = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
+          ctx.warnings.push(
+            `linked modules "${firstOwner}" and "${secondOwner}" declare duplicate constant "${symbol}"; module-scoped constant storage is required`,
+          );
+          return ctx;
+        }
+        constantOwners.set(id, source);
       }
-      constantOwners.set(id, source);
     }
   }
   // Numeric module constants live in the constant table, not the six
@@ -222,22 +256,22 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.VariableStatement ||
           (source.flags[node] & AST_FLAG_CONST) === 0 || isUnreferencedConst(source, node, ctx)) continue;
-      const declaration = source.firstChildren[node];
-      const name = declaration === -1 ? -1 : source.firstChildren[declaration];
-      const initializer = name === -1 ? -1 : source.nextSiblings[name];
-      if (declaration === -1 || source.nextSiblings[declaration] !== -1 ||
-          name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
-      const value = numericConstant(source, initializer);
-      if (value === undefined) continue;
-      const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
-      const existing = ctx.constantIds.indexOf(id);
-      if (existing === -1) {
-        ctx.constantIds.push(id);
-        ctx.constantValues.push(value);
-      } else ctx.constantValues[existing] = value;
-      let nodes = ctx.materializedConstants.get(source);
-      if (!nodes) ctx.materializedConstants.set(source, nodes = new Set<number>());
-      nodes.add(node);
+      for (const declaration of variableDeclarations(source, node)) {
+        const name = source.firstChildren[declaration];
+        const initializer = name === -1 ? -1 : source.nextSiblings[name];
+        if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
+        const value = numericConstant(source, initializer);
+        if (value === undefined) continue;
+        const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
+        const existing = ctx.constantIds.indexOf(id);
+        if (existing === -1) {
+          ctx.constantIds.push(id);
+          ctx.constantValues.push(value);
+        } else ctx.constantValues[existing] = value;
+        let nodes = ctx.materializedConstants.get(source);
+        if (!nodes) ctx.materializedConstants.set(source, nodes = new Set<number>());
+        nodes.add(declaration);
+      }
     }
   }
   ctx.namespaceImportIds.length = 0;
@@ -316,7 +350,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration || kind === SyntaxKind.ExportAssignment || kind === SyntaxKind.ClassDeclaration) continue;
       if (kind === SyntaxKind.ImportDeclaration && ctx.ignoredImports.includes(importInfo(source, node).spec)) continue;
       if (kind === SyntaxKind.VariableStatement &&
-          (ctx.materializedConstants.get(source)?.has(node) || isUnreferencedConst(source, node, ctx))) continue;
+          (allConstantsMaterialized(source, node, ctx) || isUnreferencedConst(source, node, ctx))) continue;
       if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
       const warningStart = ctx.warnings.length;
       visit(node, source, ctx);
@@ -330,7 +364,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   for (const dependency of dependencies) {
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node])
       if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement &&
-          !ctx.materializedConstants.get(dependency.ast)?.has(node) &&
+          !allConstantsMaterialized(dependency.ast, node, ctx) &&
           !isUnreferencedConst(dependency.ast, node, ctx)) visit(node, dependency.ast, ctx);
   }
   // Namespace constants share the same register-backed storage as named imports.
