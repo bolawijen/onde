@@ -185,26 +185,9 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
     node = table.firstChildren[node];
   const kind = table.kinds[node];
   if (kind === SyntaxKind.TemplateExpression) {
-    // A template is definitely truthy when each interpolation is known to
-    // produce a non-empty string and its literal spans add no falsy value.
-    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
-      if (table.kinds[child] === SyntaxKind.TemplateSpan) {
-        const expression = unwrapTableExpression(table, table.firstChildren[child]);
-        if (expression === -1 || table.kinds[expression] !== SyntaxKind.CallExpression)
-          return undefined;
-        if (!knownCallReturnsTruthyString(table, expression, ctx)) {
-          const parsed = ts.createSourceFile(
-            "template-truthiness.ts", `const __value = (${astText(table, expression)});`,
-            ts.ScriptTarget.Latest, true,
-          );
-          const statement = parsed.statements[0];
-          const initializer = statement && ts.isVariableStatement(statement)
-            ? statement.declarationList.declarations[0]?.initializer : undefined;
-          if (!initializer || !ts.isCallExpression(initializer) ||
-              !staticCallReturnsTruthy(initializer, ctx)) return undefined;
-        }
-      }
-    }
+    // Template literals are handled as truthy string values by the source
+    // call type classifier, including interpolations whose call result is
+    // not statically known.
     return true;
   }
   if (kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.TrueKeyword ||
