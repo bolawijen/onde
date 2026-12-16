@@ -283,7 +283,8 @@ function writeSourceArg(
   if ((table.kinds[index] === SyntaxKind.ConditionalExpression ||
        table.kinds[index] === SyntaxKind.CallExpression ||
        table.kinds[index] === SyntaxKind.BinaryExpression ||
-       table.kinds[index] === SyntaxKind.PrefixUnaryExpression) &&
+       table.kinds[index] === SyntaxKind.PrefixUnaryExpression ||
+       table.kinds[index] === SyntaxKind.PropertyAccessExpression) &&
       savedRegisters.length < NAME_VAR_COUNT - 1) {
     const register = nameVarRegister(savedRegisters.length);
     pushReg(register, ctx);
