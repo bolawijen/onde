@@ -25,6 +25,8 @@ export function resolveModulePath(
     : preferredNodeExtension === ".cts"
       ? [".cts", ".ts", ".tsx", ".mts"]
       : [".ts", ".tsx", ".mts", ".cts"];
+  const sourceExtension = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]
+    .includes(extension);
   const candidates = extension === ".js"
     ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
     : extension === ".jsx"
@@ -33,11 +35,19 @@ export function resolveModulePath(
         ? [base.slice(0, -4) + ".mts", base]
         : extension === ".cjs"
           ? [base.slice(0, -4) + ".cts", base]
-          : [
-              ...sourceExtensions.map((sourceExtension) => base + sourceExtension),
-              ...sourceExtensions.map((sourceExtension) => path.join(base, "index" + sourceExtension)),
-              base,
-            ];
+          : sourceExtension
+            ? [base]
+            : extension
+              ? [
+                  ...sourceExtensions.map((item) => path.join(base, "index" + item)),
+                  base,
+                  ...sourceExtensions.map((item) => base + item),
+                ]
+              : [
+                  ...sourceExtensions.map((item) => base + item),
+                  ...sourceExtensions.map((item) => path.join(base, "index" + item)),
+                  base,
+                ];
 
   for (const candidate of candidates) {
     const canonical = path.resolve(candidate);
