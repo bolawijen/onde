@@ -225,7 +225,8 @@ export function tableObjectAccess(
     // CompilerContext is a fixed-layout object returned by createContext().
     // Imported helper modules may not carry that module's inferred layout,
     // so resolve its direct fields against the canonical property order.
-    if (rootId >= 0 && layout === -1 && astText(table, root) === "ctx" &&
+    if (rootId >= 0 && layout === -1 &&
+        (astText(table, root) === "ctx" || astText(table, root) === "context") &&
         ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
       const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
@@ -244,6 +245,20 @@ export function tableObjectAccess(
           offset: fieldIndex * 8,
           slot: -1,
         };
+      }
+      // CompilerContext.internPool and .instructs are Bytes instances:
+      // their first two fields are the backing buffer and logical byte length.
+      // Imported self-host helpers may not have a propagated nested object layout.
+      if (isContextParameter && properties.length === 2 &&
+          (readInternText(properties[0], ctx) === "internPool" ||
+           readInternText(properties[0], ctx) === "instructs") &&
+          readInternText(properties[1], ctx) === "length") {
+        const contextBase = nameValueRegister(rootId, 8, ctx);
+        if (contextBase === undefined) return undefined;
+        loadElem(9, contextBase, COMPILER_CONTEXT_FIELDS.indexOf(
+          readInternText(properties[0], ctx) ?? ""
+        ) * 8, 8, false, ctx);
+        return { base: 9, offset: 8, slot: -1 };
       }
     }
     // Imported helpers can be compiled before their caller's parameter
