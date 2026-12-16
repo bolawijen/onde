@@ -48,6 +48,7 @@ import { BIN_POW } from "./ops";
 import { unaryExpression } from "./eval-unary";
 import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
+import { mapConstruction, mapTableCall } from "./map";
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -187,16 +188,23 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       });
 
     case SyntaxKind.CallExpression: {
-      if (table)
+      if (table) {
+        const mapCall = mapTableCall(dest, table, index, ctx, (target, source, context, argument) =>
+          exprImpl(target, source, context, argument));
+        if (mapCall !== undefined) return mapCall;
         return safeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
           sourceUserCall(dest, table, index, ctx, (target, source, argument) => exprImpl(target, source, ctx, argument)) ||
           sourceCall(dest, table, index, ctx, false, (target, source, context, argument) =>
             exprImpl(target, source, context, argument));
+      }
       const result = callExpression(expr as ts.CallExpression, ctx, evalExpression);
       if (result === undefined) return false;
       if (result !== dest) movReg(dest, result, ctx);
       return true;
     }
+
+    case SyntaxKind.NewExpression:
+      return mapConstruction(dest, expr, ctx, index);
 
     case SyntaxKind.Identifier: {
       const name = table

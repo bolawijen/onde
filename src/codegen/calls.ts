@@ -32,6 +32,7 @@ import { operatorText } from "../parser/ast";
 import { tableTypeof, typeofExpression } from "./call-types";
 import { mathMaxCall } from "./call-math";
 import { resolveMember } from "../plugin";
+import { mapExpressionCall } from "./map";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 const CALL_CALL_R_RAX = 0;
@@ -49,6 +50,8 @@ import { evalUserCall } from "./call-user-arguments";
 
 export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const callee = callExpr.expression;
+  const mapCall = mapExpressionCall(CALL_CALL_R_RAX, callExpr, ctx, expr);
+  if (mapCall !== undefined) return mapCall ? CALL_CALL_R_RAX : undefined;
 
   if (callee.kind === SyntaxKind.PropertyAccessExpression &&
       callee.expression.kind === SyntaxKind.Identifier && identifierText(callee.expression) === "Math" &&
