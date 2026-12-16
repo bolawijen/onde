@@ -14,14 +14,18 @@ const R_R10 = 10;
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type BufferTarget = { register: number; size: number; displacement?: number };
+
+function numericLiteralValue(table: AstTable, index: number): number {
+  return Number(astText(table, index).replace(/_/g, ""));
+}
 function unsafeNumericLiteral(table: AstTable, index: number): boolean {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral)
-    return !Number.isSafeInteger(Number(astText(table, index)));
+    return !Number.isSafeInteger(numericLiteralValue(table, index));
   if (kind !== SyntaxKind.PrefixUnaryExpression || operatorText(table, index) !== "-") return false;
   const operand = table.firstChildren[index];
   return table.kinds[operand] === SyntaxKind.NumericLiteral &&
-    !Number.isSafeInteger(-Number(astText(table, operand)));
+    !Number.isSafeInteger(-numericLiteralValue(table, operand));
 }
 
 
@@ -33,7 +37,7 @@ function assignBufferValue(
     const offset = target.displacement;
     if (offset === undefined) return false;
     if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-      storeElemImm(target.register, offset, Number(astText(table, right)), target.size, ctx);
+      storeElemImm(target.register, offset, numericLiteralValue(table, right), target.size, ctx);
       return true;
     }
     pushReg(target.register, ctx);
@@ -56,7 +60,7 @@ function assignBufferValue(
   }
   pushReg(R_R10, ctx);
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-    movImm(R_RAX, Number(astText(table, right)), ctx);
+    movImm(R_RAX, numericLiteralValue(table, right), ctx);
   } else if (!evaluate(R_RAX, table, ctx, right)) {
     popReg(R_R10, ctx);
     popReg(target.register, ctx);
@@ -81,7 +85,7 @@ export function assignTableElement(
   if (unsafeNumericLiteral(table, right)) return false;
   const size = bufferSize(buf, ctx);
   const displacement = table.kinds[arg] === SyntaxKind.NumericLiteral
-    ? elementDisplacement(Number(astText(table, arg)), size)
+    ? elementDisplacement(numericLiteralValue(table, arg), size)
     : undefined;
   if (table.kinds[arg] === SyntaxKind.NumericLiteral && displacement === undefined) return false;
   const reg = nameValueRegister(buf, 8, ctx);
