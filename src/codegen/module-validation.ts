@@ -1,4 +1,5 @@
 import { readUtf8 } from "../name";
+import { decodeStringLiteral } from "./module-resolution";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
@@ -110,8 +111,23 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
           return false;
         }
+      } else if (kind === SyntaxKind.ExportDeclaration) {
+        let namespaceExport = false;
+        let specifier = "";
+        for (let child = dependency.ast.firstChildren[node]; child !== -1; child = dependency.ast.nextSiblings[child]) {
+          if (dependency.ast.kinds[child] === SyntaxKind.NamespaceExport) namespaceExport = true;
+          else if (dependency.ast.kinds[child] === SyntaxKind.StringLiteral) {
+            specifier = decodeStringLiteral(readUtf8(
+              dependency.ast.source, dependency.ast.starts[child], nodeLength(dependency.ast, child),
+            ));
+          }
+        }
+        if (namespaceExport) {
+          ctx.warnings.push(`linked module "${dependency.specifier}" uses unsupported re-export from "${specifier}"`);
+          return false;
+        }
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
-          kind !== SyntaxKind.ExportDeclaration && kind !== SyntaxKind.ExportAssignment && kind !== SyntaxKind.InterfaceDeclaration &&
+          kind !== SyntaxKind.ExportAssignment && kind !== SyntaxKind.InterfaceDeclaration &&
           kind !== SyntaxKind.TypeAliasDeclaration) {
         ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
         return false;
