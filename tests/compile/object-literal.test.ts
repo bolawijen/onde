@@ -9,7 +9,7 @@ test("source object literals allocate runtime storage and bind their layout", ()
   const layout = objectLayoutForName("point", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(nameId).toBeGreaterThanOrEqual(0);
   expect(layout).toBeGreaterThanOrEqual(0);
   expect(slot).toBeGreaterThanOrEqual(0);
@@ -25,7 +25,7 @@ test("source object literals materialize nested object layouts", () => {
   const childLayout = ctx.objectPropObjectIds[parentSlot];
   const childSlot = objectPropertySlot(childLayout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.objectPropValueTypes[parentSlot]).toBe(PROP_OBJECT);
   expect(childLayout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[childSlot]).toBe(PROP_NUMBER);
@@ -38,7 +38,7 @@ test("source functions return object literals and propagate their layout to vari
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(layout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[slot]).toBe(42);
@@ -48,7 +48,7 @@ test("source functions return object literals and propagate their layout to vari
 test("source property access lowers directly from an object-returning call", () => {
   const ctx = compile("function createContext() { return { value: 42 }; } if (createContext().value == 42) { let result = 1; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -61,7 +61,7 @@ test("source functions preserve nested object layouts on returned literals", () 
   const childLayout = ctx.objectPropObjectIds[parentSlot];
   const childSlot = objectPropertySlot(childLayout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.objectPropValueTypes[parentSlot]).toBe(PROP_OBJECT);
   expect(ctx.objectPropValueTypes[childSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[childSlot]).toBe(7);
@@ -73,7 +73,7 @@ test("source functions return object variables with their precomputed layout", (
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[slot]).toBe(7);
@@ -84,7 +84,7 @@ test("source functions propagate object layouts from returned parameters", () =>
   const layout = objectLayoutForName("copy", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnParamIndices[0]).toBe(0);
   expect(layout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
@@ -94,7 +94,7 @@ test("source functions propagate object layouts from returned parameters", () =>
 test("source direct property access propagates object layout through returned parameters", () => {
   const ctx = compile("function identity(value) { return value; } let point = { x: 7 }; if (identity(point).x == 7) { let result = 1; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnParamIndices[0]).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -105,7 +105,7 @@ test("source functions preserve parameter object layouts through local aliases",
   const layout = objectLayoutForName("copy", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnParamIndices[0]).toBe(0);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[slot]).toBe(7);
@@ -117,7 +117,7 @@ test("source functions return conditional object literals with one shared layout
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
   expect(layout).toBe(ctx.funcReturnLayouts[0]);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
@@ -131,7 +131,7 @@ test("source functions share nested layouts across conditional object returns", 
   const childLayout = ctx.objectPropObjectIds[parentSlot];
   const childSlot = objectPropertySlot(childLayout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(layout).toBe(ctx.funcReturnLayouts[0]);
   expect(ctx.objectPropValueTypes[parentSlot]).toBe(PROP_OBJECT);
   expect(childLayout).toBeGreaterThanOrEqual(0);
@@ -150,7 +150,7 @@ test("source conditional object return shares layout with a local object branch"
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnLayouts[0]).toBe(layout);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
@@ -158,7 +158,7 @@ test("source conditional object return shares layout with a local object branch"
 test("source direct property access lowers through a conditional parameter return", () => {
   const ctx = compile("function choose(flag, value) { return flag ? value : value; } let point = { x: 7 }; if (choose(false, point).x == 7) { let done = 1; }");
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnParamIndices[0]).toBe(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -168,7 +168,7 @@ test("source conditional returns preserve a parameter object layout through alia
   const layout = objectLayoutForName("result", ctx);
   const slot = objectPropertySlot(layout, "x", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnParamIndices[0]).toBe(1);
   expect(layout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
@@ -180,7 +180,7 @@ test("source conditional object return preserves layout when both branches are l
   const layout = objectLayoutForName("context", ctx);
   const slot = objectPropertySlot(layout, "value", ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcReturnLayouts[0]).toBe(layout);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
