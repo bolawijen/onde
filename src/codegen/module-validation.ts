@@ -15,12 +15,12 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
     if (!validateUniqueExports(dependency.ast, dependency.specifier, ctx)) return false;
     if (dependency.sourceId !== undefined) {
       if (sourceIds.has(dependency.sourceId)) {
-        ctx.warnings.push(`duplicate linked module identity "${dependency.sourceId}"`);
+        ctx.warnings.add(`duplicate linked module identity "${dependency.sourceId}"`);
         return false;
       }
       sourceIds.add(dependency.sourceId);
     } else if (ctx.localModuleSpecs.includes(dependency.specifier)) {
-      ctx.warnings.push(`duplicate linked module specifier "${dependency.specifier}"`);
+      ctx.warnings.add(`duplicate linked module specifier "${dependency.specifier}"`);
       return false;
     }
     ctx.localModuleSpecs.push(dependency.specifier);
@@ -30,11 +30,11 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const flags = dependency.ast.flags[node];
         const isConst = (flags & AST_FLAG_CONST) !== 0;
         if ((flags & (AST_FLAG_LET | AST_FLAG_VAR)) !== 0) {
-          ctx.warnings.push(`linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
+          ctx.warnings.add(`linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
         if (!isConst) {
-          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          ctx.warnings.add(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
 
@@ -52,7 +52,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           }
         }
         if (declarations.length === 0) {
-          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          ctx.warnings.add(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
         for (const declaration of declarations) {
@@ -60,7 +60,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
           if (name === -1 || dependency.ast.kinds[name] !== SyntaxKind.Identifier ||
               initializer === -1 || dependency.ast.nextSiblings[initializer] !== -1) {
-            ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+            ctx.warnings.add(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
             return false;
           }
           const stateName = readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
@@ -75,11 +75,11 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
             if (!exported && !previousState.exported &&
                 stateName.toUpperCase() === stateName &&
                 numericValue !== undefined && previousState.numericValue !== undefined) {
-              ctx.warnings.push(
+              ctx.warnings.add(
                 `linked modules "${previousState.specifier}" and "${dependency.specifier}" declare duplicate constant "${stateName}"; module-scoped constant storage is required`,
               );
             } else {
-              ctx.warnings.push(
+              ctx.warnings.add(
                 `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
               );
             }
@@ -94,7 +94,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           readUtf8(dependency.ast.source, dependency.ast.starts[callee], nodeLength(dependency.ast, callee));
         if (expression === -1 || dependency.ast.kinds[expression] !== SyntaxKind.CallExpression ||
             callee === -1 || dependency.ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
-          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          ctx.warnings.add(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
       } else if (kind === SyntaxKind.EnumDeclaration) {
@@ -102,7 +102,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const enumName = name === -1 ? "" :
           readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
         if (enumName !== "AstColumn") {
-          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
+          ctx.warnings.add(`linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
           return false;
         }
       } else if (kind === SyntaxKind.ClassDeclaration) {
@@ -110,7 +110,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const className = name === -1 ? "" :
           readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
         if (className !== "Bytes") {
-          ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
+          ctx.warnings.add(`linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
           return false;
         }
       } else if (kind === SyntaxKind.ExportDeclaration) {
@@ -128,13 +128,13 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           }
         }
         if (namespaceExport) {
-          ctx.warnings.push(`linked module "${dependency.specifier}" uses unsupported re-export from "${specifier}"`);
+          ctx.warnings.add(`linked module "${dependency.specifier}" uses unsupported re-export from "${specifier}"`);
           return false;
         }
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
           kind !== SyntaxKind.ExportAssignment && kind !== SyntaxKind.InterfaceDeclaration &&
           kind !== SyntaxKind.TypeAliasDeclaration) {
-        ctx.warnings.push(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+        ctx.warnings.add(`linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
         return false;
       }
     }
