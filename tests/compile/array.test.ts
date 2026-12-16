@@ -284,6 +284,45 @@ test("ElementAccessExpression: folds constant modulo indexes into fixed displace
   expect(ctx.warnings).toEqual([]);
 });
 
+test("ElementAccessExpression: folds JavaScript shift indexes with 32-bit semantics", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6, 7];`);
+  const source = ts.createSourceFile(
+    "index.ts",
+    "values[(1 << 3) >> 1]; values[32 >>> 3]; values[-1 >>> 30];",
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const expectedDisplacements = [0x20, 0x20, 0x18];
+
+  for (let i = 0; i < source.statements.length; i++) {
+    const statement = source.statements[i] as ts.ExpressionStatement;
+    const before = ctx.instructs.length;
+    expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
+    const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
+    expect(findBytes(emitted, [0x49, 0x8b, 0x40, expectedDisplacements[i]])).toBeGreaterThanOrEqual(0);
+    expect(hasScaledArrayLoad(emitted)).toBe(false);
+  }
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("source-table ElementAccessExpression: folds JavaScript shift indexes with 32-bit semantics", () => {
+  const ctx = compile(`let values = [3, 4, 5, 6, 7];`);
+  const expressions = ["values[(1 << 3) >> 1];", "values[32 >>> 3];", "values[-1 >>> 30];"];
+  const expectedDisplacements = [0x20, 0x20, 0x18];
+
+  for (let i = 0; i < expressions.length; i++) {
+    const table = parse(expressions[i]);
+    const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+    expect(access).toBeGreaterThanOrEqual(0);
+    const before = ctx.instructs.length;
+    expect(expr(0, table, ctx, access)).toBe(true);
+    const emitted = new Bytes(ctx.instructs.buffer.subarray(before, ctx.instructs.length));
+    expect(findBytes(emitted, [0x49, 0x8b, 0x40, expectedDisplacements[i]])).toBeGreaterThanOrEqual(0);
+    expect(hasScaledArrayLoad(emitted)).toBe(false);
+  }
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("ElementAccessExpression: lowers binary indexes with numeric separators", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 1;`);
   const source = ts.createSourceFile("index.ts", "values[index + 1_0];", ts.ScriptTarget.Latest, true);
