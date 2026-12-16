@@ -8,7 +8,7 @@ test("Number predicates fold numeric literals", () => {
     let finite = Number.isFinite(Infinity);
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("Number predicates lower integer parameters in function frames", () => {
@@ -22,7 +22,7 @@ test("Number predicates lower integer parameters in function frames", () => {
     let result = check(42);
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcLocalCounts[0]).toBeGreaterThan(0);
 });
 
@@ -37,5 +37,5 @@ test("Number predicates lower floating-point locals", () => {
     let result = check();
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
