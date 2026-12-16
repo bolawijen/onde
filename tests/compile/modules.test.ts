@@ -733,6 +733,18 @@ test("linker rejects a namespace element read of a non-exported member", () => {
   ]);
 });
 
+test("linker rejects dynamic computed namespace member access", () => {
+  const ctx = link(
+    'import * as math from "./math"; let key = "VALUE"; let result = math[key];',
+    [{ specifier: "./math", source: "export const VALUE = 42;" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./math" uses unsupported computed namespace member access',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker rejects a private namespace member through optional property access", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math?.SECRET;',
