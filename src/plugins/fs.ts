@@ -138,8 +138,7 @@ export function closeSync(args: number, ctx: CompilerContext): void {
 // Synchronous UTF-8 file read for self-host module loading. The file size is
 // obtained with lseek so the anonymous mapping is sized per file rather than
 // reserving a large fixed buffer for every module in the graph.
-const MAX_READ_FILE_SIZE = 64 * 1024 * 1024;
-const REG_RAX = 0;
+const MAX_READ_FILE_SIZE = Math.min(64 * 1024 * 1024, MAX_MMAP_SIZE - 1);
 const REG_RDI = 7;
 const REG_RSI = 6;
 const REG_RDX = 2;
