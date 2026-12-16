@@ -201,8 +201,13 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
 
     expect(lowered).toBe(true);
     const internalTarget = 6 + readInt32(ctx.instructs, 2);
-    expect(internalTarget).toBe(7);
+    // The short-circuit edge skips the RHS marker and rejoins at the
+    // conditional's comparison, so both paths use the same condition result.
     expect(ctx.instructs.getUint8(6)).toBe(0x90);
+    expect(internalTarget).toBe(7);
+    expect(ctx.instructs.getUint8(internalTarget)).toBe(0x49); // REX.W + B for r10
+    expect(ctx.instructs.getUint8(internalTarget + 1)).toBe(0x81); // cmp r/m64, imm32
+    expect(ctx.instructs.getUint8(internalTarget + 2)).toBe(0xfa); // r10, imm32
 
     const outerJumps: number[] = [];
     for (let offset = 7; offset < ctx.instructs.length - 5; offset++) {
