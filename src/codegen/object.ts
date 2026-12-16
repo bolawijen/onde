@@ -123,9 +123,9 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
         if (selectedText.startsWith('"') || selectedText.startsWith("`")) return PROP_STRING;
         return objectPropType(selected, ctx, typeofExpression);
       }
-      const leftType = typeofExpression(binary.left, ctx);
-      const rightType = typeofExpression(binary.right, ctx);
-      if (leftType === "string" && rightType === "string") return PROP_STRING;
+      // A runtime logical expression may return either operand. Without
+      // a statically selected branch, do not claim a definite property type.
+      return PROP_UNKNOWN;
     }
   }
   switch (typeofExpression(expr, ctx)) {
