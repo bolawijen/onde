@@ -129,6 +129,24 @@ test("array indexed write: unsupported index does not lower the value", () => {
 });
 
 
+test("source-table array assignment: rejects runtime modulo divisors before evaluating operands", () => {
+  const ctx = compile(`function write() { let values = [1, 2]; let index = 1; let divisor = 2; let value = 9; }`);
+  const table = parse(`values[index % divisor] = value;`);
+  const assignment = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  let evaluated = false;
+  const before = ctx.instructs.length;
+
+  expect(assignTableElement(table, left, right, ctx, () => {
+    evaluated = true;
+    return true;
+  })).toBe(false);
+  expect(evaluated).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+});
+
 test("array indexed assignment: evaluates the index before the assigned value", () => {
   const ctx = compile(`let values = [1, 2];`);
   const table = parse(`values[index] = value;`);
