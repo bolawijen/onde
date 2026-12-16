@@ -1,0 +1,248 @@
+import { SyntaxKind } from "../parser/syntax";
+import { readIntern, readNameLocation, readNumericConstant } from "../name";
+import { readU32 } from "./args";
+import {
+  cmpJccFalse, cmp, cvtsi2sd, jccFalse, jmp, movImm, movQRegFromXmm,
+  movQXmmFromReg, movReg, patchJump, ucomisd,
+} from "./control-flow";
+import { CmpOp } from "./ops";
+import { maxTableExpressions } from "../plugins/math";
+import { isIntegerExpression } from "./eval-integers";
+import { cStringStartsWith } from "./string";
+import type { AstTable } from "../parser/ast";
+import { astText } from "./ast-text";
+import type { CompilerContext } from "./context";
+import { loadNameLocation } from "./local-storage";
+import { pluginCall } from "./source-plugin-calls";
+
+type TableExpressionEvaluator = (
+  dest: number, table: AstTable, ctx: CompilerContext, index: number,
+) => boolean;
+type NamespaceFunctionResolver = (
+  table: AstTable, receiver: number, property: number, ctx: CompilerContext,
+) => number;
+
+const CALL_CALL_R_RAX = 0;
+
+function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || astText(table, property) !== "startsWith") return false;
+  const argument = table.nextSiblings[callee];
+  if (argument === -1 || table.nextSiblings[argument] !== -1 ||
+      (table.kinds[argument] !== SyntaxKind.StringLiteral &&
+       table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
+  if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+
+  const name = astText(table, receiver);
+  const id = readIntern(name, ctx);
+  if (id === -1) return false;
+  const location = readNameLocation(id, ctx);
+  if (!location) return false;
+
+  const base = location.kind === "global" && location.register !== undefined
+    ? location.register : CALL_CALL_R_RAX;
+  if (!(location.kind === "global" && location.register !== undefined))
+    loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
+
+  const source = astText(table, argument);
+  const prefix = source.slice(1, -1);
+  return cStringStartsWith(dest, base, prefix, ctx);
+}
+
+function conditionalJump(opcode: number, ctx: CompilerContext): number {
+  ctx.instructs.push(0x0f, opcode, 0, 0, 0, 0);
+  return ctx.instructs.length - 4;
+}
+
+function emitFloatToInteger(destination: number, source: number, ctx: CompilerContext): void {
+  // cvttsd2si r64, xmm0
+  ctx.instructs.push(0xf2, 0x4c, 0x0f, 0x2c, 0xc0 | ((destination & 7) << 3) | (source & 7));
+}
+
+function emitFloatExponent(valueRegister: number, ctx: CompilerContext): void {
+  // XMM0 retains the original value; valueRegister receives its exponent bits.
+  movQRegFromXmm(valueRegister, 0, ctx);
+  ctx.instructs.push(
+    valueRegister >= 8 ? 0x49 : 0x48, 0xc1, 0xe8 | (valueRegister & 7), 0x34,
+    valueRegister >= 8 ? 0x49 : 0x48, 0x81, 0xe0 | (valueRegister & 7),
+    0xff, 0x07, 0x00, 0x00,
+  );
+}
+
+function numberPredicate(
+  dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
+  evaluate?: TableExpressionEvaluator,
+): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || astText(table, receiver) !== "Number") return false;
+  const method = astText(table, property);
+  if (method !== "isSafeInteger" && method !== "isInteger" && method !== "isFinite") return false;
+  const argument = table.nextSiblings[callee];
+  if (argument === -1 || table.nextSiblings[argument] !== -1) return false;
+
+  let constant: number | undefined;
+  let valueId = -1;
+  let valueRegister = dest === 10 ? 11 : 10;
+  let isFloat = false;
+  if (table.kinds[argument] === SyntaxKind.NumericLiteral) {
+    constant = Number(astText(table, argument));
+  } else if (table.kinds[argument] === SyntaxKind.Identifier) {
+    const argumentName = astText(table, argument);
+    valueId = readIntern(argumentName, ctx);
+    constant = argumentName === "Infinity" ? Infinity : argumentName === "NaN" ? NaN :
+      readNumericConstant(valueId, ctx);
+    if (constant === undefined) {
+      const location = readNameLocation(valueId, ctx);
+      if (location) loadNameLocation(valueRegister, location, ctx.functionFrame ?? undefined, ctx);
+      else if (!evaluate || !evaluate(valueRegister, table, ctx, argument)) return false;
+      isFloat = !!ctx.floatVars[valueId];
+    }
+  } else {
+    return false;
+  }
+
+  if (constant !== undefined) {
+    const result = method === "isSafeInteger" ? Number.isSafeInteger(constant) :
+      method === "isInteger" ? Number.isInteger(constant) : Number.isFinite(constant);
+    movImm(dest, result ? 1 : 0, ctx);
+    return true;
+  }
+
+  const storedString = valueId < 0 ? undefined : readU32(ctx.stringVals, valueId);
+  if (valueId >= 0 && (ctx.booleanVars[valueId] || ctx.objectLayouts[valueId] !== undefined ||
+      ctx.bufferSizes[valueId] !== undefined || ctx.runtimeStringVars[valueId] ||
+      (storedString !== undefined && storedString !== 0))) return false;
+
+  if (!isFloat) {
+    if (method === "isInteger" || method === "isFinite") {
+      movImm(dest, 1, ctx);
+      return true;
+    }
+    const bound = valueRegister === 10 ? 11 : 10;
+    movImm(dest, 1, ctx);
+    movImm(bound, Number.MAX_SAFE_INTEGER, ctx);
+    cmp({ reg: valueRegister }, { reg: bound }, ctx);
+    const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
+    movImm(bound, -Number.MAX_SAFE_INTEGER, ctx);
+    cmp({ reg: valueRegister }, { reg: bound }, ctx);
+    const tooLow = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+    const done = jmp(ctx);
+    const fail = ctx.instructs.length;
+    patchJump(tooHigh, fail, ctx);
+    patchJump(tooLow, fail, ctx);
+    movImm(dest, 0, ctx);
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
+
+  if (isFloat && method === "isSafeInteger") return false;
+  movQXmmFromReg(0, valueRegister, ctx);
+  const integerRegister = valueRegister === 10 ? 11 : 10;
+  if (method === "isFinite") {
+    emitFloatExponent(valueRegister, ctx);
+    movImm(dest, 1, ctx);
+    cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
+    const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    const done = jmp(ctx);
+    const fail = ctx.instructs.length;
+    patchJump(notFinite, fail, ctx);
+    movImm(dest, 0, ctx);
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
+
+  if (method === "isInteger") {
+    movImm(dest, 0, ctx);
+    emitFloatExponent(valueRegister, ctx);
+    cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
+    const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    cmp({ reg: valueRegister }, { imm: 1075 }, ctx);
+    const integralMagnitude = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+    emitFloatToInteger(integerRegister, 0, ctx);
+    cvtsi2sd(1, integerRegister, ctx);
+    ucomisd(0, 1, ctx);
+    const unordered = conditionalJump(0x8a, ctx);
+    const fractional = conditionalJump(0x85, ctx);
+    movImm(dest, 1, ctx);
+    const doneSmall = jmp(ctx);
+    const large = ctx.instructs.length;
+    patchJump(integralMagnitude, large, ctx);
+    movImm(dest, 1, ctx);
+    const doneLarge = jmp(ctx);
+    const fail = ctx.instructs.length;
+    patchJump(notFinite, fail, ctx);
+    patchJump(unordered, fail, ctx);
+    patchJump(fractional, fail, ctx);
+    movImm(dest, 0, ctx);
+    const end = ctx.instructs.length;
+    patchJump(doneSmall, end, ctx);
+    patchJump(doneLarge, end, ctx);
+    return true;
+  }
+
+  // Number.isSafeInteger(float): reject non-finite, fractional, and out-of-range values.
+  movImm(dest, 0, ctx);
+  emitFloatExponent(valueRegister, ctx);
+  cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
+  const notFinite = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  emitFloatToInteger(integerRegister, 0, ctx);
+  cvtsi2sd(1, integerRegister, ctx);
+  ucomisd(0, 1, ctx);
+  const unordered = conditionalJump(0x8a, ctx);
+  const fractional = conditionalJump(0x85, ctx);
+  movImm(valueRegister, Number.MAX_SAFE_INTEGER, ctx);
+  cmp({ reg: integerRegister }, { reg: valueRegister }, ctx);
+  const tooHigh = jccFalse(cmpJccFalse(CmpOp.Le), ctx);
+  movImm(valueRegister, -Number.MAX_SAFE_INTEGER, ctx);
+  cmp({ reg: integerRegister }, { reg: valueRegister }, ctx);
+  const tooLow = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  movImm(dest, 1, ctx);
+  const done = jmp(ctx);
+  const fail = ctx.instructs.length;
+  patchJump(notFinite, fail, ctx);
+  patchJump(unordered, fail, ctx);
+  patchJump(fractional, fail, ctx);
+  patchJump(tooHigh, fail, ctx);
+  patchJump(tooLow, fail, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
+
+
+function sourceMathMax(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+  evaluate: TableExpressionEvaluator,
+): boolean {
+  const callee = table.firstChildren[index];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 ||
+      table.kinds[receiver] !== SyntaxKind.Identifier ||
+      astText(table, receiver) !== "Math" || astText(table, property) !== "max") return false;
+  const args: number[] = [];
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg])
+    args.push(arg);
+  const result = maxTableExpressions(args, table, ctx, evaluate, isIntegerExpression);
+  if (result === undefined) return false;
+  if (result !== dest) movReg(dest, result, ctx);
+  return true;
+}
+
+export function sourceCall(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext, statement: boolean,
+  evaluate: TableExpressionEvaluator | undefined,
+  resolveNamespaceFunction: NamespaceFunctionResolver,
+): boolean {
+  return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
+    stringStartsWith(dest, table, index, ctx) ||
+    numberPredicate(dest, table, index, ctx, evaluate) ||
+    (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate, resolveNamespaceFunction));
+}
+
