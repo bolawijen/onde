@@ -388,6 +388,18 @@ test("ElementAccessExpression: preserves operands through nested unary and binar
   expect(ctx.warnings).toEqual([]);
 });
 
+test("bufferStore: rejects fixed indexes outside signed displacement range before loading a local base", () => {
+  const ctx = compile(`function write() { let values = [1]; }`);
+  const id = getBuffer("values", ctx);
+  expect(id).toBeGreaterThanOrEqual(0);
+  const index = ts.factory.createNumericLiteral("0x40000000");
+  const before = ctx.instructs.length;
+
+  expect(bufferStore("values", index, ts.factory.createNumericLiteral(9), id, ctx,
+    (dest, expression, context) => expr(dest, expression, context))).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
+});
+
 test("bufferLoad: rejects fixed indexes outside signed displacement range before loading the base", () => {
   const ctx = compile(`const index = 0x40000000; let values = [7];`);
   const id = getBuffer("values", ctx);
