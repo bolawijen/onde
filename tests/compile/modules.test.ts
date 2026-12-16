@@ -737,6 +737,17 @@ test("module graph rejects an empty entry identity before traversal", () => {
   })).toThrow("module graph entry identity must not be empty");
 });
 
+test("module graph rejects empty import specifiers before resolution", () => {
+  expect(() => loadModuleGraph({
+    entryId: "/src/entry.ts",
+    entry: parse(""),
+    getImports: () => [""],
+    resolve: () => { throw new Error("must not resolve an empty specifier"); },
+    readSource: () => { throw new Error("must not read a dependency"); },
+    parseSource: (_sourceId, source) => parse(source),
+  })).toThrow('module import specifier from "/src/entry.ts" must not be empty');
+});
+
 test("module graph rejects empty resolved module identities", () => {
   expect(() => loadModuleGraph({
     entryId: "/src/entry.ts",

@@ -23,6 +23,8 @@ type ModuleGraphState = ModuleGraphOptions & ModuleGraph & {
 function resolveModuleEdge(
   state: ModuleGraphState, sourceId: string, specifier: string,
 ): string | undefined {
+  if (specifier.length === 0)
+    throw new Error(`module import specifier from "${sourceId}" must not be empty`);
   const targetId = state.resolve(sourceId, specifier);
   if (targetId === undefined) return undefined;
   if (targetId.length === 0)
