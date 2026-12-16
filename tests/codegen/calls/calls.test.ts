@@ -9,7 +9,7 @@ import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
-import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
+import { addImm, movFloatImm, movImm, subImm } from "../../../src/codegen/control-flow";
 import { readIntern, writeIntern } from "../../../src/name";
 import { sourceUserCall } from "../../../src/codegen/call-user";
 
@@ -193,9 +193,11 @@ test("function calls preserve floating-point argument bits across a nested call"
 
   const expected = createContext();
   movFloatImm(argRegister(0), 1.5, expected);
+  subImm(4, 8, expected); // align the nested call while preserving one register argument
   expected.instructs.push(0x57); // preserve the raw floating-point bits in rdi
   movImm(argRegister(1), 42, expected);
   expected.instructs.push(0x5f); // restore rdi before the outer call
+  addImm(4, 8, expected);
 
   const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
@@ -499,7 +501,7 @@ test("zero-argument function calls record the call without touching ABI argument
 test("function calls reject invalid argument counts before lowering any argument", () => {
   const cases = [
     { source: "target(1, 2);", parameterCount: 1 },
-    { source: "target(1, 2, 3, 4, 5, 6, 7);", parameterCount: 7 },
+    { source: "target(1, 2, 3, 4, 5, 6, 7, 8);", parameterCount: 7 },
   ] as const;
 
   for (const { source, parameterCount } of cases) {
@@ -1303,10 +1305,11 @@ test("self-hosted namespace CallExpr rejects mismatched arity before emitting co
   ]);
 });
 
-test("self-hosted namespace CallExpr rejects calls exceeding the ABI register limit", () => {
+test("self-hosted namespace CallExpr rejects calls above the supported argument limit", () => {
+  const args = Array.from({ length: 65 }, (_, index) => String(index + 1)).join(", ");
   const file = createSourceFile(
     "self-hosted-namespace-too-many-arguments.ts",
-    "ns.run(1, 2, 3, 4, 5, 6, 7);",
+    `ns.run(${args});`,
     ScriptTarget.Latest,
     true,
   );
@@ -1320,10 +1323,10 @@ test("self-hosted namespace CallExpr rejects calls exceeding the ABI register li
   ctx.namespaceImportCounts.push(1);
   ctx.namespaceImportMemberIds.push(memberId);
   ctx.namespaceImportFunctions.push(0);
-  ctx.funcParamCounts.push(7);
+  ctx.funcParamCounts.push(65);
 
   expect(sourceUserCall(0, table, callIndex, ctx, () => {
-    throw new Error("arguments must not be lowered beyond the ABI register limit");
+    throw new Error("arguments must not be lowered beyond the supported argument limit");
   })).toBe(false);
   expect(ctx.callFuncs).toEqual([]);
   expect(ctx.instructs.length).toBe(0);
