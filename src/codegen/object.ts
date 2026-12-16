@@ -1,4 +1,4 @@
-import type * as ts from "typescript";
+import * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -25,11 +25,13 @@ type ValueType = (expr: ts.Expression, ctx: CompilerContext) => string | undefin
 
 function unwrapObjectAccessExpression(expression: ts.Expression): ts.Expression {
   let node = expression;
-  while (node.kind === SyntaxKind.ParenthesizedExpression ||
-         node.kind === SyntaxKind.AsExpression ||
-         node.kind === SyntaxKind.NonNullExpression ||
-         node.kind === SyntaxKind.SatisfiesExpression)
-    node = (node as ts.ParenthesizedExpression | ts.AsExpression | ts.NonNullExpression | ts.SatisfiesExpression).expression;
+  // This resolver consumes TypeScript AST nodes, not parser-table nodes.
+  // Use TypeScript's predicates rather than the parser's separate SyntaxKind enum.
+  while (ts.isParenthesizedExpression(node) ||
+         ts.isAsExpression(node) ||
+         ts.isNonNullExpression(node) ||
+         ts.isSatisfiesExpression(node))
+    node = node.expression;
   return node;
 }
 
