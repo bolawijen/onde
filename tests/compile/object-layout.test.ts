@@ -312,6 +312,49 @@ test("postfix numeric operand addition widens a boolean property to number", () 
   expect(ctx.warnings).toEqual([]);
 });
 
+
+test("logical string addition follows a statically selected operand", () => {
+  const ctx = compile(`
+    let state = { label: 4 };
+    state.label += true && "!";
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("conditional string addition matches a statically known true branch", () => {
+  const ctx = compile(`
+    let state = { label: 4 };
+    state.label += true ? "!" : 1;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
+  expect(ctx.warnings).toEqual([]);
+});
+
+test("conditional string addition matches a statically known false branch", () => {
+  const ctx = compile(`
+    let state = { label: 4 };
+    state.label += false ? 1 : "!";
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("source postfix increment and decrement update object properties", () => {
   const ctx = compile(`
     let state = { angle: 0 };
