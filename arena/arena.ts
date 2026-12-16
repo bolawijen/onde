@@ -250,6 +250,8 @@ async function runArena(testCasePath: string) {
   const tsgoVersion = tsgoBin && existsSync(tsgoBin) ? await getVersion(tsgoBin, ["version"]) : "";
   const tsnBin = process.env.TSN_BIN || (await Bun.which("tsn"));
   const tsnVersion = tsnBin && existsSync(tsnBin) ? await getVersion(tsnBin) : "";
+  const scriptcBin = process.env.SCRIPTC_BIN || (await Bun.which("scriptc"));
+  const scriptcVersion = scriptcBin && existsSync(scriptcBin) ? await getVersion(scriptcBin) : "";
   const denoBin = await Bun.which("deno");
   const denoVersion = denoBin ? (await getVersion("deno", ["--version"])).split("\n")[0] : "";
   const perfOk = await hasPerf();
@@ -263,6 +265,7 @@ async function runArena(testCasePath: string) {
   if (denoVersion) console.log(`  • deno:  ${denoVersion}`);
   if (tsgoVersion) console.log(`  • tsgo:  ${tsgoVersion}`);
   if (tsnVersion) console.log(`  • tsn:   ${tsnVersion}`);
+  if (scriptcVersion) console.log(`  • scriptc: ${scriptcVersion}`);
   console.log(`  • perf:  ${perfOk ? "retired instructions enabled" : "unavailable (skipping)"}`);
   console.log(`------------------------------------------------------`);
 
@@ -296,6 +299,11 @@ async function runArena(testCasePath: string) {
     ? await build("tsn", [tsnBin, "build", caseAbs, "-o", tsnPath], tsnPath)
     : 0;
 
+  const scriptcPath = join(binDir, `${caseName}.scriptc.elf`);
+  const scriptcSize = scriptcBin
+    ? await build("scriptc", [scriptcBin, "build", caseAbs, "-o", scriptcPath], scriptcPath)
+    : 0;
+
   // 2. Assemble targets
   const targets: BenchTarget[] = [
     { name: "onde", cmd: [elfDisplay], size: elfSize },
@@ -315,6 +323,7 @@ async function runArena(testCasePath: string) {
     size: statSync(denoBin).size,
   });
   if (tsnSize > 0) targets.push({ name: `tsn (${tsnVersion || "unknown version"})`, cmd: [toDisplayPath(tsnPath)], size: tsnSize });
+  if (scriptcSize > 0) targets.push({ name: `scriptc (${scriptcVersion || "unknown version"})`, cmd: [toDisplayPath(scriptcPath)], size: scriptcSize });
   if (tsgoBin && existsSync(tsgoBin)) targets.push({ name: `tsgo`, cmd: [tsgoBin, caseDisplay], size: statSync(tsgoBin).size });
 
   // 3. Cold-start + resource profile
