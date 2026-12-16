@@ -942,6 +942,23 @@ test("module resolver maps Node ESM and CommonJS extensions to TypeScript source
     .toBe("/workspace/src/common.cts");
 });
 
+test("module resolver prefers TypeScript Node extensions and falls back to JavaScript", () => {
+  const existing = new Set([
+    "/workspace/src/preferred.mts",
+    "/workspace/src/preferred.mjs",
+    "/workspace/src/runtime.mjs",
+    "/workspace/src/runtime.cjs",
+  ]);
+  const exists = (candidate: string) => existing.has(candidate);
+
+  expect(resolveModulePath("/workspace/src/main.mts", "./preferred.mjs", exists))
+    .toBe("/workspace/src/preferred.mts");
+  expect(resolveModulePath("/workspace/src/main.mts", "./runtime.mjs", exists))
+    .toBe("/workspace/src/runtime.mjs");
+  expect(resolveModulePath("/workspace/src/main.cts", "./runtime.cjs", exists))
+    .toBe("/workspace/src/runtime.cjs");
+});
+
 test("module resolver resolves directory index modules", () => {
   const existing = new Set(["/workspace/src/shared/index.ts"]);
   expect(resolveModulePath(
