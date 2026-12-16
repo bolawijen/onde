@@ -85,8 +85,8 @@ test("arithmetic uses compact signed 8-bit IMUL immediates", () => {
   for (const multiplier of [-128, -127, -17, 7, 63, 127]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
     expect(ctx.warnings).toEqual([]);
-    expect(hasBytes(ctx, [0x49, 0x6b]) || hasBytes(ctx, [0x48, 0x6b])).toBe(true);
-    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+    expect(hasBytes(ctx, [0x4d, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]) || hasBytes(ctx, [0x48, 0x6b])).toBe(true);
+    expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
   }
 });
 
@@ -94,7 +94,7 @@ test("arithmetic keeps full-width IMUL immediates outside signed 8-bit range", (
   for (const multiplier of [-129, 128, 129, -2147483648, 2147483647]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
     expect(ctx.warnings).toEqual([]);
-    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(true);
+    expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(true);
   }
 });
 
@@ -127,7 +127,7 @@ test("arithmetic keeps signed power-of-two multipliers on the shift path", () =>
 
     expect(ctx.warnings).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
-    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+    expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
   }
 });
 
@@ -138,7 +138,7 @@ test("arithmetic lowers signed-digit constants at the safe-integer boundary", ()
 
     expect(ctx.warnings).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
-    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+    expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
   }
 });
 
@@ -149,7 +149,7 @@ test("arithmetic uses shifts for safe power-of-two multipliers beyond imm32", ()
 
     expect(ctx.warnings).toEqual([]);
     expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
-    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+    expect(hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
   }
 });
 
