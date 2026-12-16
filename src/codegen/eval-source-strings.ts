@@ -15,7 +15,7 @@ function decodeEscapes(value: string): string {
 function parseStringLiteral(source: string, template: boolean): string | undefined {
   const parsed = ts.createSourceFile(
     "onde-source-string.ts",
-    `const __onde_source_string = (${source});`,
+    `const __onde_source_string = ${source};`,
     ts.ScriptTarget.Latest,
     true,
   );
