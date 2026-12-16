@@ -467,6 +467,24 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
+    // Source-table locals may not have a runtime string slot yet when call
+    // arguments are classified. Recover their declared initializer type.
+    if (id !== -1) {
+      const pending = [table.firstChildren[0]];
+      while (pending.length) {
+        const current = pending.pop()!;
+        if (current === -1) continue;
+        if (table.kinds[current] === SyntaxKind.VariableDeclaration) {
+          const nameNode = table.firstChildren[current];
+          const initializer = nameNode === -1 ? -1 : table.nextSiblings[nameNode];
+          if (nameNode !== -1 && readIntern(astText(table, nameNode), ctx) === id &&
+              initializer !== -1 && tableTypeof(table, initializer, ctx) === "string")
+            return "string";
+        }
+        for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
+          pending.push(child);
+      }
+    }
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
     if (readNameLocation(id, ctx) !== undefined) return "number";
