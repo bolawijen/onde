@@ -75,6 +75,9 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
       isNumericPropertyAdditionOperand(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
+    // Detect exponentiation from the node source span as a fallback for
+    // operator metadata that is unavailable in this inference path.
+    if (astText(table, index).includes("**")) return true;
     // Folded numeric expressions are numeric regardless of whether the
     // parser/backend has a dedicated lowering path for their operator.
     // This also covers exponentiation with compile-time identifier operands.
