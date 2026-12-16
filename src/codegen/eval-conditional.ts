@@ -102,8 +102,33 @@ export function conditionalExpression(
     if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
         table.owners[whenFalse] !== index) return false;
     const checkpoint = ctx.instructs.length;
+    try {
+      const condition = resolveConditionOrEvaluate(
+        dest, table, table, ctx, conditionIndex, callbacks,
+      );
+      if (!condition) {
+        ctx.instructs.length = checkpoint;
+        return false;
+      }
+      return emitConditionalExpression(
+        condition,
+        () => callbacks.evaluate(dest, table, ctx, whenTrue),
+        () => callbacks.evaluate(dest, table, ctx, whenFalse),
+        checkpoint, ctx,
+      );
+    } catch (error) {
+      // Condition resolution and fallback evaluation are part of the same
+      // transaction as branch emission.
+      ctx.instructs.length = checkpoint;
+      throw error;
+    }
+  }
+
+  const conditional = expression as ts.ConditionalExpression;
+  const checkpoint = ctx.instructs.length;
+  try {
     const condition = resolveConditionOrEvaluate(
-      dest, table, table, ctx, conditionIndex, callbacks,
+      dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
     );
     if (!condition) {
       ctx.instructs.length = checkpoint;
@@ -111,25 +136,12 @@ export function conditionalExpression(
     }
     return emitConditionalExpression(
       condition,
-      () => callbacks.evaluate(dest, table, ctx, whenTrue),
-      () => callbacks.evaluate(dest, table, ctx, whenFalse),
+      () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
+      () => callbacks.evaluate(dest, conditional.whenFalse, ctx),
       checkpoint, ctx,
     );
-  }
-
-  const conditional = expression as ts.ConditionalExpression;
-  const checkpoint = ctx.instructs.length;
-  const condition = resolveConditionOrEvaluate(
-    dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
-  );
-  if (!condition) {
+  } catch (error) {
     ctx.instructs.length = checkpoint;
-    return false;
+    throw error;
   }
-  return emitConditionalExpression(
-    condition,
-    () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
-    () => callbacks.evaluate(dest, conditional.whenFalse, ctx),
-    checkpoint, ctx,
-  );
 }
