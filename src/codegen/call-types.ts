@@ -1,7 +1,8 @@
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern, readNameLocation, readU32 } from "../name";
 import type { AstTable } from "../parser/ast";
-import { astText, operatorText } from "./ast-text";
+import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { funcIndex } from "./functions";
 
