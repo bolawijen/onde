@@ -73,7 +73,12 @@ function collectExportedNames(
     const current = pending.pop()!;
     if (visited.has(current.ast)) continue;
     visited.add(current.ast);
-    for (const name of exportedNames(current.ast)) names.add(name);
+    for (const name of exportedNames(current.ast)) {
+      // ECMAScript star exports never forward a module default export.
+      // The root dependency still exposes default to explicit named imports.
+      if (current.ast !== source && name === "default") continue;
+      names.add(name);
+    }
 
     for (let node = current.ast.firstChildren[0]; node !== -1; node = current.ast.nextSiblings[node]) {
       if (current.ast.kinds[node] !== SyntaxKind.ExportDeclaration) continue;
@@ -96,7 +101,6 @@ function collectExportedNames(
       }
     }
   }
-  names.delete("default");
   return names;
 }
 
