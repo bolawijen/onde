@@ -304,11 +304,13 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     // This includes grouped '+' concatenations such as (left + middle) + right;
     // evalSourceString rejects non-string or runtime operands, so numeric
     // arithmetic remains on the normal expression-lowering path.
-    if (list.kinds[nameNode] === SyntaxKind.StringLiteral ||
-        list.kinds[nameNode] === SyntaxKind.NoSubstitutionTemplateLiteral ||
-        list.kinds[nameNode] === SyntaxKind.TemplateExpression ||
-        list.kinds[nameNode] === SyntaxKind.BinaryExpression ||
-        list.kinds[nameNode] === SyntaxKind.ParenthesizedExpression) {
+    const kind = list.kinds[nameNode];
+    const constStringExpression = (flags & AST_FLAG_CONST) !== 0 &&
+      (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.ParenthesizedExpression);
+    if (kind === SyntaxKind.StringLiteral ||
+        kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+        kind === SyntaxKind.TemplateExpression ||
+        constStringExpression) {
       const staticString = evalSourceString(list, nameNode, ctx);
       if (staticString !== undefined) {
         writeU32(ctx.stringVals, nameId, writeIntern(staticString, ctx) + 1);
