@@ -743,6 +743,22 @@ test("linker preserves return layout and parameter metadata for aliased imports"
 });
 
 
+test("TypeScript frontend detects imported names shadowed by destructuring", () => {
+  const table = (source: string) => typeScriptAstTable(
+    parseTypeScriptSource("test.ts", source) as ts.SourceFile,
+  );
+  for (const declaration of ["const { remote: value } = source;", "const [value] = source;"]) {
+    const ctx = generateModules(table(`import { remote as value } from "./remote"; ${declaration}`), [
+      { specifier: "./remote", ast: table("export function remote() { return 2; }") },
+    ], createContext());
+
+    expect(ctx.warnings).toEqual([
+      'linked module "./remote" imported by "<entry>" binds "value", which conflicts with a local declaration',
+    ]);
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
 test("TypeScript frontend detects import aliases shadowed by variable declaration lists", () => {
   const table = (source: string) => typeScriptAstTable(
     parseTypeScriptSource("test.ts", source) as ts.SourceFile,
