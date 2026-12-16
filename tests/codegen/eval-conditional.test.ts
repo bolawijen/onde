@@ -79,6 +79,46 @@ test("conditional expression rolls back patched jumps when a branch throws", () 
   expect(ctx.instructs.getUint8(0)).toBe(0xcc);
 });
 
+test("conditional expression rolls back resolved condition instructions when a branch throws", () => {
+  const { ast, index } = conditional("const value = flag ? 1 : 2;");
+  const ctx = createContext();
+  ctx.instructs.push(0xcc);
+  const checkpoint = ctx.instructs.length;
+  const conditionIndex = ast.firstChildren[index];
+  const falseArm = ast.nextSiblings[ast.nextSiblings[conditionIndex]];
+  const failure = new Error("false branch failed after condition resolution");
+  const visited: number[] = [];
+  let thrown: unknown;
+
+  try {
+    conditionalExpression(12, ast, ctx, index, {
+      resolveCondition: (_expression, context, childIndex) => {
+        expect(childIndex).toBe(conditionIndex);
+        // A successful resolver may emit setup instructions before returning.
+        context.instructs.push(0x90, 0x91);
+        return { left: { reg: 10 }, right: { imm: 0 }, jcc: 0x84 };
+      },
+      evaluate: (_dest, _expression, context, childIndex) => {
+        visited.push(childIndex!);
+        context.instructs.push(0x92);
+        if (childIndex === falseArm) throw failure;
+        return true;
+      },
+    });
+  } catch (error) {
+    thrown = error;
+  }
+
+  // Both arms run, so the false arm throws after the true-arm jump is patched.
+  expect(visited).toEqual([
+    ast.nextSiblings[conditionIndex],
+    falseArm,
+  ]);
+  expect(thrown).toBe(failure);
+  expect(ctx.instructs.length).toBe(checkpoint);
+  expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+});
+
 test("conditional expression rolls back resolver instructions when resolution throws", () => {
   const { ast, index } = conditional("const value = flag ? 1 : 2;");
   const ctx = createContext();
