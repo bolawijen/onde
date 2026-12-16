@@ -15,6 +15,5 @@ export function objectLiteralExpression(
   evaluate: EvaluateExpression,
 ): boolean {
   if (index < 0) return true;
-  return materializeObjectLiteral(dest, expression as AstTable, index, ctx, (valueDest, ast, valueIndex, context) =>
-    evaluate(valueDest, ast, context, valueIndex)) !== undefined;
+  return materializeObjectLiteral(dest, expression as AstTable, index, ctx, evaluate) !== undefined;
 }
