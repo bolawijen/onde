@@ -7,6 +7,11 @@ import { readIntern, readInternText } from "../name";
 import { readU32 } from "./args";
 import { astText } from "./ast-text";
 
+function decodeEscapes(value: string): string {
+  return value.replace(/\\([\\'"nrt0])/g, (_, char: string) =>
+    ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char);
+}
+
 function parseStringLiteral(source: string, template: boolean): string | undefined {
   const parsed = ts.createSourceFile(
     "onde-source-string.ts",
@@ -18,8 +23,8 @@ function parseStringLiteral(source: string, template: boolean): string | undefin
   if (!statement || !ts.isVariableStatement(statement)) return undefined;
   const initializer = statement.declarationList.declarations[0]?.initializer;
   if (!initializer) return undefined;
-  if (template && ts.isNoSubstitutionTemplateLiteral(initializer)) return initializer.text;
-  if (!template && ts.isStringLiteral(initializer)) return initializer.text;
+  if (template && ts.isNoSubstitutionTemplateLiteral(initializer)) return decodeEscapes(initializer.text);
+  if (!template && ts.isStringLiteral(initializer)) return decodeEscapes(initializer.text);
   return undefined;
 }
 

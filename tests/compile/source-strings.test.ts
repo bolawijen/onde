@@ -4,12 +4,23 @@ import { ARG_STRING, readArgKind, readArgString } from "../../src/codegen/args";
 import { loadModules } from "../../src/plugin";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { evalSourceString } from "../../src/codegen/eval-source-strings";
 
 function compileWithPlugins(source: string) {
   const ctx = createContext();
   ctx.modules = loadModules();
   return codegen.generate(parse(source), ctx);
 }
+
+
+test("source template evaluator resolves native spans using compile-time bindings", () => {
+  const ctx = compileWithPlugins('const who = "onde";');
+  const ast = parse('const msg = `hello ${who} from arena\\n`;');
+  const template = ast.kinds.findIndex((kind) => kind === SyntaxKind.TemplateExpression);
+  expect(template).toBeGreaterThan(0);
+  expect(evalSourceString(ast, template, ctx)).toBe("hello onde from arena\n");
+});
 
 test("source call folds chained compile-time string concatenation", () => {
   const ctx = compileWithPlugins([
