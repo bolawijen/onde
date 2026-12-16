@@ -89,7 +89,19 @@ test("linker rejects an imported alias that shadows a local function", () => {
   );
 
   expect(ctx.warnings).toEqual([
-    'linked module "./remote" imported by "<entry>" binds "run", which conflicts with a local function declaration',
+    'linked module "./remote" imported by "<entry>" binds "run", which conflicts with a local declaration',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("linker rejects an imported alias that shadows a local const", () => {
+  const ctx = link(
+    'import { remote as value } from "./remote"; const value = 1;',
+    [{ specifier: "./remote", source: "export function remote() { return 2; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./remote" imported by "<entry>" binds "value", which conflicts with a local declaration',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
