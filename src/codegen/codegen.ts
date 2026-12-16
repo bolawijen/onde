@@ -76,13 +76,14 @@ function checkpointCodegen(ctx: CompilerContext): CodegenCheckpoint {
 function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): void {
   const checkpointWarnings = checkpoint.warnings;
   const warnings = Array.from(ctx.warnings).filter((warning) => !checkpointWarnings.has(warning));
-  const pluginErrors = ctx.pluginErrors.slice(checkpoint.pluginErrors.length);
-  for (const key of Object.keys(ctx))
-    if (!(key in checkpoint)) delete ctx[key];
+  // The compiler context has a fixed set of own properties. Keep the
+  // append-only plugin error array by reference across rollback; every other
+  // context field is restored from the checkpoint snapshot.
+  const pluginErrors = ctx.pluginErrors;
   for (const [key, value] of Object.entries(checkpoint))
     ctx[key] = value;
   for (const warning of warnings) addWarning(ctx, warning);
-  ctx.pluginErrors.push(...pluginErrors);
+  ctx.pluginErrors = pluginErrors;
 }
 
 function sourceImport(index: number, table: AstTable): { spec: string; bindings: { imported: string; local: string }[]; namespace?: string } {
