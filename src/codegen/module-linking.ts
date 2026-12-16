@@ -262,7 +262,8 @@ function isShadowedByFunctionParameter(source: AstTable, node: number, name: str
       if (childKind === SyntaxKind.Block) break;
       if (childKind === SyntaxKind.Parameter) {
         const parameterNames = new Set<string>();
-        addBindingNames(source, child, parameterNames);
+        const parameterName = source.firstChildren[child];
+        if (parameterName !== -1) addBindingNames(source, parameterName, parameterNames);
         if (parameterNames.has(name)) return true;
       } else if (kind === SyntaxKind.FunctionDeclaration && childKind === SyntaxKind.Identifier &&
           readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) {
