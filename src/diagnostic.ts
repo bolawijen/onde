@@ -19,11 +19,11 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
     }
     const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
     const warning = `warning: ${message} (${kind})`;
-    if (!ctx.warnings.includes(warning)) ctx.warnings.push(warning);
+    ctx.warnings.add(warning);
   } else {
     const kind = typeof node.kind === "number" ? syntaxKindName(node.kind) : "unknown node";
     const warning = `warning: ${message} (${kind})`;
-    if (!ctx.warnings.includes(warning)) ctx.warnings.push(warning);
+    ctx.warnings.add(warning);
   }
 }
 
