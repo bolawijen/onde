@@ -143,8 +143,10 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
         table.kinds[operand] === SyntaxKind.NonNullExpression ||
         table.kinds[operand] === SyntaxKind.SatisfiesExpression))
       operand = table.firstChildren[operand];
-    if ((operator === "-" || operator === "~") && operand !== -1 &&
-        table.kinds[operand] === SyntaxKind.BigIntLiteral) return "bigint";
+    if (operand !== -1 && table.kinds[operand] === SyntaxKind.BigIntLiteral) {
+      if (operator === "-" || operator === "~") return "bigint";
+      if (operator === "+") return undefined;
+    }
     return "number";
   }
   if (kind === SyntaxKind.Identifier) {
