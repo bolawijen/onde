@@ -80,7 +80,16 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
       kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.StringLiteral ||
       kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
   if (kind === SyntaxKind.ElementAccessExpression) return argvIndex(table, index) !== undefined;
-  if (kind === SyntaxKind.CallExpression) return true;
+  if (kind === SyntaxKind.CallExpression) {
+    const callee = table.firstChildren[index];
+    if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+    const receiver = table.firstChildren[callee];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    const argument = table.nextSiblings[callee];
+    return receiver >= 0 && property >= 0 && astText(table, property) === "startsWith" &&
+      argvIndex(table, receiver) !== undefined && argument >= 0 &&
+      table.kinds[argument] === SyntaxKind.StringLiteral && table.nextSiblings[argument] === -1;
+  }
   if (kind === SyntaxKind.Identifier) {
     const name = astText(table, index);
     const id = readIntern(name, ctx);
