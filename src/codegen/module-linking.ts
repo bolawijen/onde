@@ -85,8 +85,9 @@ function collectExportedNames(
       let hasExportClause = false;
       let specifier: string | undefined;
       for (let child = current.ast.firstChildren[node]; child !== -1; child = current.ast.nextSiblings[child]) {
-        if (current.ast.kinds[child] === SyntaxKind.NamedExports ||
-            current.ast.kinds[child] === SyntaxKind.NamespaceExport) hasExportClause = true;
+        if (current.ast.kinds[child] === SyntaxKind.NamedExports) hasExportClause = true;
+        else if (current.ast.kinds[child] === SyntaxKind.NamespaceExport &&
+            current.ast.firstChildren[child] !== -1) hasExportClause = true;
         else if (current.ast.kinds[child] === SyntaxKind.StringLiteral) {
           specifier = decodeStringLiteral(readUtf8(
             current.ast.source, current.ast.starts[child], nodeLength(current.ast, child),
@@ -158,7 +159,8 @@ export function resolveExportBinding(
       let hasClause = false;
       for (let child = current.ast.firstChildren[node]; child !== -1; child = current.ast.nextSiblings[child]) {
         if (current.ast.kinds[child] === SyntaxKind.NamedExports) { namedExports = child; hasClause = true; }
-        else if (current.ast.kinds[child] === SyntaxKind.NamespaceExport) hasClause = true;
+        else if (current.ast.kinds[child] === SyntaxKind.NamespaceExport &&
+            current.ast.firstChildren[child] !== -1) hasClause = true;
         else if (current.ast.kinds[child] === SyntaxKind.StringLiteral)
           specifier = decodeStringLiteral(readUtf8(current.ast.source, current.ast.starts[child], nodeLength(current.ast, child)));
       }
