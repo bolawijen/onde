@@ -4,7 +4,7 @@
 
 // async function expectCompiles(source: string) {
 //   const ctx = await compile(source);
-//   expect(ctx.warnings).toEqual([]);
+//   expect(Array.from(ctx.warnings)).toEqual([]);
 // }
 
 // test("compile string literal", async () => {
