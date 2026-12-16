@@ -57,10 +57,33 @@ export function evalString(expr: ts.Expression, ctx: CompilerContext): string | 
 }
 
 function decodeSourceString(value: string): string {
-  return value.replace(/\\([\\'"nrt0])/g, (_, char: string) =>
-    ({ n: "\n", r: "\r", t: "\t", "0": "\0" } as Record<string, string>)[char] ?? char);
+  let result = "";
+  for (let index = 0; index < value.length; index++) {
+    const current = value[index];
+    if (current !== "\\" || index + 1 >= value.length) {
+      result += current;
+      continue;
+    }
+    const escaped = value[index + 1];
+    if (escaped === "\\" || escaped === "'" || escaped === '"') {
+      result += escaped;
+      index++;
+    } else if (escaped === "n") {
+      result += "\n";
+      index++;
+    } else if (escaped === "r") {
+      result += "\r";
+      index++;
+    } else if (escaped === "t") {
+      result += "\t";
+      index++;
+    } else if (escaped === "0") {
+      result += "\0";
+      index++;
+    } else result += current;
+  }
+  return result;
 }
-
 // Evaluate compile-time strings directly from the native AST table. Only
 // constant string '+' trees are folded; runtime arithmetic remains rejected.
 export function evalSourceString(
