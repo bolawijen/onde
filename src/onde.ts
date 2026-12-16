@@ -86,12 +86,7 @@ function parseSelfhostText(fileName, source, useNative) {
   }
   const bytes = new Bytes(source.length);
   bytes.writeUtf8(source);
-  try {
-    return parseTypeScriptSource(bytes);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`native parser failed for ${fileName}: ${message}`);
-  }
+  return parseTypeScriptSource(bytes);
 }
 
 const context = codegen.createContext();
