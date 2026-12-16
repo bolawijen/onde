@@ -46,6 +46,39 @@ test("conditional expression rolls back both arms when the false arm fails", () 
   expect(ctx.instructs.getUint8(0)).toBe(0xcc);
 });
 
+test("conditional expression rolls back patched jumps when a branch throws", () => {
+  const { ast, index } = conditional("const value = flag ? 1 : 2;");
+  const ctx = createContext();
+  ctx.instructs.push(0xcc);
+  const checkpoint = ctx.instructs.length;
+  const conditionIndex = ast.firstChildren[index];
+  const falseArm = ast.nextSiblings[ast.nextSiblings[conditionIndex]];
+  const failure = new Error("false branch failed");
+  const visited: number[] = [];
+  let thrown: unknown;
+
+  try {
+    conditionalExpression(12, ast, ctx, index, {
+      resolveCondition: () => ({ left: { reg: 10 }, right: { imm: 0 }, jcc: 0x84 }),
+      evaluate: (_dest, _expression, context, childIndex) => {
+        visited.push(childIndex!);
+        context.instructs.push(0x90);
+        if (childIndex === falseArm) throw failure;
+        return true;
+      },
+    });
+  } catch (error) {
+    thrown = error;
+  }
+
+  // The false arm throws only after the true arm and the first jump patch
+  // have already been emitted.
+  expect(visited).toEqual([ast.nextSiblings[conditionIndex], falseArm]);
+  expect(thrown).toBe(failure);
+  expect(ctx.instructs.length).toBe(checkpoint);
+  expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+});
+
 test("conditional expression rolls back a failed condition fallback", () => {
   const { ast, index } = conditional("const value = flag ? 1 : 2;");
   const ctx = createContext();
