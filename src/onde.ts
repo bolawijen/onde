@@ -55,7 +55,8 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
     edgeSpecifiers.push(specifier);
     if (targetId === undefined) continue;
 
-    imports.push({ importerId: sourceId, specifier, sourceId: targetId });
+    const importRecord = { importerId: sourceId, specifier, sourceId: targetId };
+    imports.push(importRecord);
     let isLoaded = false;
     for (let i = 0; i < loadedIds.length; i++) {
       if (loadedIds[i] === targetId) {
@@ -68,7 +69,8 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
     const source = readFileSync(targetId, "utf8");
     const ast = parseSelfhostText(targetId, source, useNative);
     loadedIds.push(targetId);
-    modules.push({ specifier, sourceId: targetId, ast });
+    const moduleRecord = { specifier, sourceId: targetId, ast };
+    modules.push(moduleRecord);
     stackSources.push(targetId);
     stackAsts.push(ast);
     stackIndexes.push(0);
