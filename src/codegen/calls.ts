@@ -23,7 +23,7 @@ import {
   bufferSize, numericLiteral, objectPropertyOffset,
 } from "./tables";
 import { allocTypedArray } from "./bytes";
-import { ARG_REG_COUNT, argRegister, funcIndexById, readNameArg, recordCall } from "./functions";
+import { ARG_REG_COUNT, argRegister, funcIndex, funcIndexById, readNameArg, recordCall } from "./functions";
 import { readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
