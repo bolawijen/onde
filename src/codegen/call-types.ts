@@ -490,6 +490,12 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
                   (readU32(ctx.stringVals, initialId) !== undefined &&
                    readU32(ctx.stringVals, initialId) !== 0)))
                 return "string";
+              // Follow primitive-local aliases when the source call is
+              // classified before the aliased local has a runtime slot.
+              if (initialId !== -1 && initialId !== id) {
+                const initialType = tableTypeof(table, initial, ctx);
+                if (initialType !== undefined) return initialType;
+              }
             } else {
               const initialType = tableTypeof(table, initial, ctx);
               if (initialType !== undefined) return initialType;
