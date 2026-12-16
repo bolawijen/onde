@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../src/bytes";
-import { parse } from "../src/parser/parse";
+import { Bytes } from "../../src/bytes";
+import { parse } from "../../src/parser/parse";
 import {
   moduleImportAt,
   moduleImportCount,
   moduleImports,
-} from "../src/codegen/module-resolution";
+} from "../../src/codegen/module-resolution";
 
 function sourceTable(source: string) {
   const bytes = new Bytes();
