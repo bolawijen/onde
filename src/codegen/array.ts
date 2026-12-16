@@ -125,6 +125,21 @@ function bufferStoreValueRegister(valueExpr: any, ctx: CompilerContext, expr: ex
 }
 
 
+function canLowerBufferModuloDivisor(indexExpr: any, ctx: CompilerContext): boolean {
+  const literal = numericLiteral(indexExpr);
+  if (literal !== undefined) return Number.isSafeInteger(literal) && literal !== 0 && literal !== -1;
+  if (indexExpr?.kind === SyntaxKind.Identifier) {
+    const value = readNumericConstant(readIntern(identifierText(indexExpr as ts.Identifier), ctx), ctx);
+    return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
+  }
+  if (indexExpr?.kind === SyntaxKind.ParenthesizedExpression)
+    return canLowerBufferModuloDivisor(indexExpr.expression, ctx);
+  if (indexExpr?.kind === SyntaxKind.PrefixUnaryExpression &&
+      (indexExpr.operator === SyntaxKind.PlusToken || indexExpr.operator === SyntaxKind.MinusToken))
+    return canLowerBufferModuloDivisor(indexExpr.operand, ctx);
+  return false;
+}
+
 function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
   if (numericLiteral(indexExpr) !== undefined) return true;
   if (indexExpr && canLowerElementIndex(indexExpr, ctx)) return true;
@@ -144,6 +159,7 @@ function canLowerBufferIndex(indexExpr: any, ctx: CompilerContext): boolean {
     const operator = indexExpr.operatorToken.kind;
     return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
       operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken) &&
+      (operator !== SyntaxKind.PercentToken || canLowerBufferModuloDivisor(indexExpr.right, ctx)) &&
       canLowerBufferIndex(indexExpr.left, ctx) && canLowerBufferIndex(indexExpr.right, ctx);
   }
   return false;
