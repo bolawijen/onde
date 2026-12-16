@@ -36,3 +36,14 @@ describe("compile:if statements", () => {
     expect(withElse.warnings).toEqual([]);
     expect(withElse.instructs.length).toBeGreaterThan(withoutElse.instructs.length);
   });
+
+  test("source-table nested if/else-if/else emits all branch paths", () => {
+    const nested = compile(
+      "if (true) { let first = 1; } else if (false) { let second = 2; } else { let third = 3; }"
+    );
+    const thenOnly = compile("if (true) { let first = 1; }");
+
+    expect(nested.warnings).toEqual([]);
+    expect(nested.instructs.length).toBeGreaterThan(thenOnly.instructs.length);
+    expect(nested.instructs.includes(0xe9)).toBe(true);
+  });
