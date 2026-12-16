@@ -188,6 +188,12 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
       const leftNullish = literalNullish(table, left);
       if (leftNullish === true) return literalTruthiness(table, right);
       if (leftNullish === false) return literalTruthiness(table, left);
+      // A nullish left value is falsy; a non-nullish left value is returned.
+      const leftTruthiness = literalTruthiness(table, left);
+      const rightTruthiness = literalTruthiness(table, right);
+      if (leftTruthiness === true) return true;
+      if (leftTruthiness !== undefined && leftTruthiness === rightTruthiness)
+        return leftTruthiness;
     }
     if (operator === "&&" || operator === "||") {
       const left = table.firstChildren[node];
