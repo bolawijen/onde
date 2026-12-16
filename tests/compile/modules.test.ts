@@ -376,6 +376,18 @@ test("namespace factory results expose nested object fields in if conditions", (
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("namespace factory property access unwraps typed namespace receivers", () => {
+  const ctx = link(
+    'import * as codegen from "./context"; const context = (codegen as any).createContext(); if (!Number.isSafeInteger(context.instructs.length)) { let result = 1; }',
+    [{ specifier: "./context", source: "export function createContext() { return { instructs: new Bytes(32) }; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("if conditions combine imported constants with namespace factory object fields", () => {
   const ctx = link(
     'import { ELF_CODE_OFFSET } from "./elf"; import * as codegen from "./context"; const context = codegen.createContext(); if (!Number.isSafeInteger(ELF_CODE_OFFSET + context.instructs.length + context.internPool.length)) { let result = 1; }',
