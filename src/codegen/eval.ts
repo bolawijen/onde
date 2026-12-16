@@ -312,6 +312,24 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         return;
       }
     }
+    if (list.kinds[nameNode] === SyntaxKind.ElementAccessExpression) {
+      const receiver = list.firstChildren[nameNode];
+      const indexNode = receiver === -1 ? -1 : list.nextSiblings[receiver];
+      const receiverString = receiver === -1 ? undefined : evalSourceString(list, receiver, ctx);
+      const stringIndex = indexNode === -1 ? undefined : constantNumber(list, indexNode, ctx);
+      if (receiverString !== undefined && stringIndex !== undefined &&
+          Number.isInteger(stringIndex) && stringIndex >= 0 && stringIndex < receiverString.length) {
+        const value = receiverString.charCodeAt(stringIndex);
+        const constantIndex = ctx.constantIds.indexOf(nameId);
+        if (constantIndex === -1) {
+          ctx.constantIds.push(nameId);
+          ctx.constantValues.push(value);
+        } else {
+          ctx.constantValues[constantIndex] = value;
+        }
+        return;
+      }
+    }
     if ((flags & AST_FLAG_CONST) !== 0 && (flags & AST_FLAG_EXPORTED) === 0 &&
         list.kinds[nameNode] === SyntaxKind.NumericLiteral) {
       const value = Number(astText(list, nameNode));
