@@ -63,7 +63,7 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
       const known = knownTruthiness(table, left, ctx);
       if (known !== undefined)
         return isStringValue(table, isAnd ? (known ? right : left) : (known ? left : right), ctx);
-      return isStringValue(table, left, ctx) || isStringValue(table, right, ctx);
+      return isStringValue(table, left, ctx) && isStringValue(table, right, ctx);
     }
   }
   if (kind === SyntaxKind.Identifier)
