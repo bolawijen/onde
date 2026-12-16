@@ -66,12 +66,13 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
 
 function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
   const receiverNode = table.firstChildren[callee];
+  const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];
   const receiver = unwrapExpression(table, receiverNode);
+  if (receiver === -1 || property === -1) return -1;
   const namespaceId = readIntern(astText(table, receiver), ctx);
-  const memberId = readIntern(astText(table, table.nextSiblings[receiverNode]), ctx);
+  const memberId = readIntern(astText(table, property), ctx);
   if (namespaceId < 0 || memberId < 0) return -1;
-  return namespaceFunction(namespaceId, memberId, ctx) ??
-    funcIndex(astText(table, table.nextSiblings[receiver]), ctx);
+  return namespaceFunction(namespaceId, memberId, ctx) ?? funcIndex(astText(table, property), ctx);
 }
 
 function unwrapExpression(table: AstTable, node: number): number {
