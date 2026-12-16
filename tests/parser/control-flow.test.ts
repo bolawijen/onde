@@ -179,3 +179,11 @@ test("parses continue statements with and without semicolons", () => {
 test("rejects unsupported labels after continue", () => {
   expect(() => parse(toBytes("continue outer;"))).toThrow(/continue labels are not supported/);
 });
+
+test("parses unbraced for-of and if body with delete element access", () => {
+  const ast = parse(toBytes("for (const key of Object.keys(ctx)) if (!(key in checkpoint)) delete ctx[key];"));
+  expect(ast.kinds).toContain(SyntaxKind.ForOfStatement);
+  expect(ast.kinds).toContain(SyntaxKind.IfStatement);
+  expect(ast.kinds).toContain(SyntaxKind.DeleteExpression);
+  expect(ast.kinds).toContain(SyntaxKind.ElementAccessExpression);
+});
