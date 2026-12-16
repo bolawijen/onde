@@ -53,3 +53,42 @@ test("source openSync accepts the empty string as a compile-time path edge case"
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("source readFileSync is registered in the fs plugin and lowers UTF-8 reads", () => {
+  const ctx = compileNative(`
+    import { readFileSync } from "fs";
+    const source = readFileSync("src/onde.ts", "utf8");
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  for (const syscall of [0x02, 0x08, 0x09, 0x00, 0x03]) {
+    const sequence = [0xb8, syscall, 0, 0, 0];
+    expect(code.some((_, index) =>
+      index + sequence.length <= code.length &&
+      sequence.every((byte, offset) => code[index + offset] === byte),
+    )).toBe(true);
+  }
+});
+
+test("source readFileSync accepts a runtime string parameter", () => {
+  const ctx = compileNative(`
+    import { readFileSync } from "fs";
+    function readSource(sourceId: string) {
+      return readFileSync(sourceId, "utf-8");
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("source readFileSync rejects unsupported encodings", () => {
+  expect(() => compileNative(`
+    import { readFileSync } from "fs";
+    readFileSync("src/onde.ts", "binary");
+  `)).toThrow("readFileSync currently supports only UTF-8 encoding");
+});
