@@ -180,9 +180,10 @@ function nodeOpenByte(kind: number): number {
 
 function elementAccessOpening(table: AstTable, node: number, open: number): number {
   const base = table.firstChildren[node];
-  const index = base === -1 ? -1 : table.nextSiblings[base];
-  return base === -1 || index === -1 ? -1 :
-    findFirstByte(table.source, nodeEnd(table, base), table.starts[index], open);
+  if (base === -1) return -1;
+  const index = table.nextSiblings[base];
+  const end = index === -1 ? table.source.length : table.starts[index];
+  return findFirstByte(table.source, nodeEnd(table, base), end, open);
 }
 
 function callExpressionOpening(table: AstTable, node: number, open: number): number {
