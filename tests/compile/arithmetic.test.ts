@@ -28,6 +28,9 @@ test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
     let remainderByTwo = value % 2;
     let remainderByEight = value % 8;
     let remainderByOneThousandTwentyFour = value % 1024;
+    let remainderByNegativeTwo = value % -2;
+    let remainderByNegativeEight = value % -8;
+    let remainderByNegativeOneThousandTwentyFour = value % -1024;
   `);
 
   expect(ctx.warnings).toEqual([]);
