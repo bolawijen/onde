@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
-import { assertNoUnsupported } from "../../src/diagnostic";
+import { addWarning, assertNoUnsupported } from "../../src/diagnostic";
 
 test("selfhost diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
@@ -30,4 +30,17 @@ test("selfhost diagnostics cap the detail list without hiding the total", () => 
 
 test("selfhost diagnostic gate accepts a clean lowering context", () => {
   expect(() => assertNoUnsupported(createContext())).not.toThrow();
+});
+
+test("unsupported diagnostics deduplicate by rule instead of source offset", () => {
+  const ctx = createContext();
+  addWarning(ctx, "src/plugin.ts: source CallExpression at byte 1593 cannot be lowered");
+  addWarning(ctx, "src/plugin.ts: source CallExpression at byte 2846 cannot be lowered");
+  addWarning(ctx, "src/syscall.ts: source CallExpression at byte 2846 cannot be lowered");
+
+  expect(ctx.warnings.size).toBe(2);
+  expect(Array.from(ctx.warnings)).toEqual([
+    "src/plugin.ts: source CallExpression at byte 1593 cannot be lowered",
+    "src/syscall.ts: source CallExpression at byte 2846 cannot be lowered",
+  ]);
 });
