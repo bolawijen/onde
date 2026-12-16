@@ -7,7 +7,7 @@ import { tableTypeof } from "../../../src/codegen/call-types";
 import { SyntaxKind } from "../../../src/parser/syntax";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
-import { ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber } from "../../../src/codegen/args";
+import { ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
 import { readIntern, writeIntern } from "../../../src/name";
@@ -718,14 +718,14 @@ test("imported call typeof arguments classify nested typeof expressions as strin
   const ctx = createContext();
   const id = writeIntern("accept", ctx);
   ctx.imports.push(id);
-  let argumentValue: number | undefined;
+  let argumentValue: string | undefined;
   ctx.builtins[id] = (args: number, context: import("../../../src/codegen/context").CompilerContext) => {
-    argumentValue = readArgNumber(args, 0, context);
+    argumentValue = readArgString(args, 0, context);
     return undefined;
   };
   callExpression(call, ctx, () => false);
   expect(ctx.warnings).toEqual([]);
-  expect(argumentValue).toBe(writeIntern("string", ctx));
+  expect(argumentValue).toBe("string");
 });
 
 test("imported TypeScript call arguments lower unary plus numeric literals", () => {
@@ -762,21 +762,21 @@ test("source call typeof arguments classify void, function, delete, and nested t
       true,
     );
     const ctx = createContext();
-    let argumentValue: number | undefined;
+    let argumentValue: string | undefined;
     ctx.modules.push({
       specifier: "test",
       loader: "object",
       members: {
         accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
-          argumentValue = readArgNumber(args, 0, context);
+          argumentValue = readArgString(args, 0, context);
         },
       },
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(ctx.warnings).toEqual([]);
-    expect(argumentValue).toBe(writeIntern(expected, ctx));
+    expect(argumentValue).toBe(expected);
   }
 });
 
@@ -798,21 +798,21 @@ test("source call typeof arguments classify binary expression results", () => {
       true,
     );
     const ctx = createContext();
-    let argumentValue: number | undefined;
+    let argumentValue: string | undefined;
     ctx.modules.push({
       specifier: "test",
       loader: "object",
       members: {
         accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
-          argumentValue = readArgNumber(args, 0, context);
+          argumentValue = readArgString(args, 0, context);
         },
       },
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(ctx.warnings).toEqual([]);
-    expect(argumentValue).toBe(writeIntern(expected, ctx));
+    expect(argumentValue).toBe(expected);
   }
 });
 
@@ -831,21 +831,21 @@ test("source call typeof arguments classify bigint and regular expression litera
       true,
     );
     const ctx = createContext();
-    let argumentValue: number | undefined;
+    let argumentValue: string | undefined;
     ctx.modules.push({
       specifier: "test",
       loader: "object",
       members: {
         accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
-          argumentValue = readArgNumber(args, 0, context);
+          argumentValue = readArgString(args, 0, context);
         },
       },
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(ctx.warnings).toEqual([]);
-    expect(argumentValue).toBe(writeIntern(expected, ctx));
+    expect(argumentValue).toBe(expected);
   }
 });
 
@@ -866,20 +866,20 @@ test("source call typeof logical expressions infer the selected operand type", (
       true,
     );
     const ctx = createContext();
-    let argumentValue: number | undefined;
+    let argumentValue: string | undefined;
     ctx.modules.push({
       specifier: "test",
       loader: "object",
       members: {
         accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
-          argumentValue = readArgNumber(args, 0, context);
+          argumentValue = readArgString(args, 0, context);
         },
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(ctx.warnings).toEqual([]);
-    expect(argumentValue).toBe(writeIntern(expected, ctx));
+    expect(argumentValue).toBe(expected);
   }
 });
 
