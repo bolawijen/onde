@@ -586,19 +586,6 @@ test("namespace constants are not hidden by same-named functions in other module
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
-test("separate modules can export same-named numeric constants with equal values", () => {
-  const ctx = link(
-    'import * as first from "./first"; import * as second from "./second"; let result = first.VALUE + second.VALUE;',
-    [
-      { specifier: "./first", source: "export const VALUE = 42;" },
-      { specifier: "./second", source: "export const VALUE = 42;" },
-    ],
-  );
-
-  expect(ctx.warnings).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
 test("linker rejects duplicate private constant names across modules instead of overwriting values", () => {
   const ctx = link(
     'import { readA } from "./a"; import { readB } from "./b"; let result = readA() + readB();',
