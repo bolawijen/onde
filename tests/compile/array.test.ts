@@ -348,6 +348,13 @@ test("bufferLoad: rejects unsupported indexes before loading a local base", () =
 });
 
 
+test("source-table parser preserves optional ElementAccess metadata", () => {
+  const table = parse(`values?.[index];`);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  expect(table.flags[access] & AST_FLAG_OPTIONAL_ACCESS).toBe(AST_FLAG_OPTIONAL_ACCESS);
+});
+
 test("source-table ElementAccessExpression: rejects optional access before emitting instructions", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
   const table = parse(`values?.[index];`);
