@@ -24,9 +24,13 @@ export const ARG_REG_COUNT = 6;
 
 function appendUnknownParameterLayouts(ctx: CompilerContext, count: number): void {
   const previous = ctx.funcParamLayoutStates;
-  const states = new Uint8Array(previous.length + count);
-  states.set(previous);
-  ctx.funcParamLayoutStates = states;
+  const required = ctx.funcParamNames.length;
+  if (required > previous.length) {
+    const capacity = Math.max(required, previous.length === 0 ? 8 : previous.length * 2);
+    const states = new Uint8Array(capacity);
+    states.set(previous);
+    ctx.funcParamLayoutStates = states;
+  }
   for (let i = 0; i < count; i++) ctx.funcParamLayoutIds.push(0);
 }
 
