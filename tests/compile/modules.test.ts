@@ -932,6 +932,16 @@ test("module resolver maps JavaScript import extensions to TypeScript sources", 
     .toBe("/workspace/src/view.tsx");
 });
 
+test("module resolver maps Node ESM and CommonJS extensions to TypeScript sources", () => {
+  const existing = new Set(["/workspace/src/esm.mts", "/workspace/src/common.cts"]);
+  const exists = (candidate: string) => existing.has(candidate);
+
+  expect(resolveModulePath("/workspace/src/main.mts", "./esm.mjs", exists))
+    .toBe("/workspace/src/esm.mts");
+  expect(resolveModulePath("/workspace/src/main.cts", "./common.cjs", exists))
+    .toBe("/workspace/src/common.cts");
+});
+
 test("module resolver resolves directory index modules", () => {
   const existing = new Set(["/workspace/src/shared/index.ts"]);
   expect(resolveModulePath(

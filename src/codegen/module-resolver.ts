@@ -18,7 +18,11 @@ export function resolveModulePath(
     ? [base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base]
     : extension === ".jsx"
       ? [base.slice(0, -4) + ".tsx", base]
-      : extension
+      : extension === ".mjs"
+        ? [base.slice(0, -4) + ".mts", base]
+        : extension === ".cjs"
+          ? [base.slice(0, -4) + ".cts", base]
+          : extension
         ? [base]
         : [
             base + ".ts",
