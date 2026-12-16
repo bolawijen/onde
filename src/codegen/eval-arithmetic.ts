@@ -130,6 +130,17 @@ export function applyBinaryOperation(
       leaScaleAdd(dest, (value.imm - 1) as 2 | 4 | 8, ctx);
       return true;
     }
+    if (op === BIN_MUL && [7, 15, 17].includes(Math.abs(value.imm))) {
+      const multiplier = Math.abs(value.imm);
+      const scratch = dest === R10 ? R11 : R10;
+      movReg(scratch, dest, ctx);
+      shiftLeftImm(scratch, Math.log2(multiplier < 17 ? multiplier + 1 : multiplier - 1), ctx);
+      if (multiplier === 17) addReg(scratch, dest, ctx);
+      else subReg(scratch, dest, ctx);
+      movReg(dest, scratch, ctx);
+      if (value.imm < 0) neg(dest, ctx);
+      return true;
+    }
     if (op === BIN_MUL && value.imm > 1 && value.imm <= 0x40000000 &&
         Number.isInteger(Math.log2(value.imm))) {
       const shift = Math.log2(value.imm);
