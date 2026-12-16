@@ -368,17 +368,9 @@ function invokeSourceMember(
   evaluate: TableExpressionEvaluator,
 ): void {
   const built = buildSourceCallArguments(table, callee, ctx, evaluate);
-  try {
-    ctx.sourceCallResult = resolved.member!(built.list, ctx);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    addWarning(ctx, `source API ${resolved.name}() could not be lowered: ${reason}`);
-    if (ctx.deferPluginErrors) ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
-    else throw error;
-  } finally {
-    for (let i = built.savedRegisters.length - 1; i >= 0; i--)
-      popReg(built.savedRegisters[i], ctx);
-  }
+  ctx.sourceCallResult = resolved.member!(built.list, ctx);
+  for (let i = built.savedRegisters.length - 1; i >= 0; i--)
+    popReg(built.savedRegisters[i], ctx);
 }
 
 export function pluginCall(
