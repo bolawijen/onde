@@ -1,5 +1,5 @@
 import type { AstTable } from "../parser/ast";
-import { readIntern, readUtf8 } from "../name";
+import { readIntern } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -75,9 +75,6 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
       isNumericPropertyAdditionOperand(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    // Detect exponentiation from the node source span as a fallback for
-    // operator metadata that is unavailable in this inference path.
-    if (astText(table, index).includes("**")) return true;
     // Folded numeric expressions are numeric regardless of whether the
     // parser/backend has a dedicated lowering path for their operator.
     // This also covers exponentiation with compile-time identifier operands.
@@ -157,15 +154,7 @@ export function assignTableAssignment(
         table.kinds[right] === SyntaxKind.BinaryExpression &&
         ["-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"]
           .includes(operatorText(table, right)));
-    const assignmentText = astText(table, index);
-    const assignmentSource = readUtf8(
-      table.source, table.starts[index], table.source.length - table.starts[index],
-    ).split(/[;\r\n]/, 1)[0];
-    const stringAdditionOperand = operator === "+=" && (isStringValue(table, right, ctx) ||
-      // Compact-AST spans may truncate a logical RHS to its first operand.
-      // Read the enclosing source statement to retain the string alternative.
-      ((assignmentText.includes("&&") || assignmentSource.includes("&&") ||
-        assignmentSource.includes("||")) && /["'`]/.test(assignmentSource)));
+    const stringAdditionOperand = operator === "+=" && isStringValue(table, right, ctx);
 
     // Keep the resolved receiver alive while lowering the RHS, which may use
     // either scratch register. The result is held in r11 and the receiver is
@@ -195,7 +184,6 @@ export function assignTableAssignment(
       : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
       : kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ? PROP_STRING
       : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
-    if (astText(table, index).includes("label")) console.log("logical-after-debug", { type: ctx.objectPropValueTypes[access.slot], stringAdditionOperand, previousType });
     return true;
   }
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
