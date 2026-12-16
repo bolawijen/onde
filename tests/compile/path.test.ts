@@ -50,6 +50,19 @@ test("source path.resolve accepts multiple path arguments", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("source path.resolve lowers importer-relative resolution with a runtime specifier", () => {
+  const ctx = compileNative(`
+    import { resolve as pathResolve } from "path";
+    function resolveImport(importerPath: string, specifier: string) {
+      return pathResolve(importerPath, "..", specifier);
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("module resolver uses dirname from the registered path plugin", () => {
   const pathModule = loadModules().find((module) => module.specifier === "path");
   expect(pathModule?.members.dirname).toBe(pathPluginDirname);
