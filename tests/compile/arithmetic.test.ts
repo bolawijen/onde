@@ -23,35 +23,21 @@ test("arithmetic lowers register addition", () => {
 });
 
 
-test("arithmetic strength-reduces signed 2^n plus-or-minus one multipliers", () => {
-  for (const multiplier of [127, 129, -127, -129]) {
+test("arithmetic uses direct signed-digit lowering for positive and negative multipliers", () => {
+  for (const multiplier of [33, 63, 65, 127, 129, -33, -63, -65, -127, -129]) {
     const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+    const magnitude = Math.abs(multiplier);
+    const shift = Math.log2(
+      magnitude === 2 ** Math.ceil(Math.log2(magnitude)) - 1
+        ? magnitude + 1
+        : magnitude - 1,
+    );
 
     expect(ctx.warnings).toEqual([]);
     expect(
-      hasBytes(ctx, [0x49, 0xc1, 0xe2, 7]) || hasBytes(ctx, [0x49, 0xc1, 0xe3, 7]),
+      hasBytes(ctx, [0x49, 0xc1, 0xe2, shift]) ||
+      hasBytes(ctx, [0x49, 0xc1, 0xe3, shift]),
     ).toBe(true);
-  }
-});
-
-test("arithmetic prefers direct signed-digit multiplication over factor chains", () => {
-  for (const multiplier of [33, 63, 65, -33, -63, -65]) {
-    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
-
-    expect(ctx.warnings).toEqual([]);
-    expect(ctx.instructs.length).toBeGreaterThan(0);
-    expect(
-      hasBytes(ctx, [0x49, 0xc1, 0xe2, 5]) || hasBytes(ctx, [0x49, 0xc1, 0xe3, 5]) ||
-      hasBytes(ctx, [0x49, 0xc1, 0xe2, 6]) || hasBytes(ctx, [0x49, 0xc1, 0xe3, 6]),
-    ).toBe(true);
-  }
-});
-
-test("arithmetic uses direct signed-digit lowering for composite multipliers", () => {
-  for (const multiplier of [33, 63, 65, -33, -63, -65]) {
-    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
-    expect(ctx.warnings).toEqual([]);
-    expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
 
