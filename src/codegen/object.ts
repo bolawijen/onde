@@ -108,14 +108,14 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
   // identifiers whose value types are not statically tracked.
   if (expr.kind === ts.SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
-    if (binary.operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskToken)
-      return PROP_NUMBER;
-    if (binary.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
-        binary.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+    const operator = binary.operatorToken.getText();
+    if (operator === "**") return PROP_NUMBER;
+    if (operator === "&&" || operator === "||") {
       const known = staticExpressionTruthiness(binary.left, ctx);
-      const isAnd = binary.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken;
       if (known !== undefined) {
-        const selected = isAnd ? (known ? binary.right : binary.left) : (known ? binary.left : binary.right);
+        const selected = operator === "&&"
+          ? (known ? binary.right : binary.left)
+          : (known ? binary.left : binary.right);
         return objectPropType(selected, ctx, typeofExpression);
       }
       const leftType = typeofExpression(binary.left, ctx);
