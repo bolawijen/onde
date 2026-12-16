@@ -5,6 +5,7 @@ import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { tableNameDestination, loadTableName, storeTableName } from "./eval-storage";
 import { binOpFromOperator } from "./eval-operators";
+import { BIN_POW } from "./ops";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tableObjectAccess } from "./eval-property-access";
@@ -31,7 +32,7 @@ export function applyTableCompound(
   dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
   evaluate: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
 ): boolean {
-  const op = binOpFromOperator(operator.slice(0, -1));
+  const op = operator === "**=" ? BIN_POW : binOpFromOperator(operator.slice(0, -1));
   return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evaluate);
 }
 
