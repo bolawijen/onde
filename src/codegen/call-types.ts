@@ -115,6 +115,45 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
   return undefined;
 }
 
+function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
+  const nameId = readIntern(astText(table, callee), ctx);
+  if (nameId < 0) return false;
+  for (let declaration = table.firstChildren[0]; declaration !== -1; declaration = table.nextSiblings[declaration]) {
+    if (table.kinds[declaration] !== SyntaxKind.FunctionDeclaration) continue;
+    const name = table.firstChildren[declaration];
+    if (name === -1 || readIntern(astText(table, name), ctx) !== nameId) continue;
+    let body = name;
+    while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
+    if (body === -1) return false;
+    let sawReturn = false;
+    const pending = [body];
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (current !== body && table.kinds[current] === SyntaxKind.FunctionDeclaration) continue;
+      if (table.kinds[current] === SyntaxKind.ReturnStatement) {
+        sawReturn = true;
+        const value = table.firstChildren[current];
+        if (value === -1 || table.kinds[unwrapTableExpression(table, value)] !== SyntaxKind.StringLiteral ||
+            astText(table, unwrapTableExpression(table, value)).length <= 2) return false;
+        continue;
+      }
+      for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child]) pending.push(child);
+    }
+    return sawReturn;
+  }
+  return false;
+}
+
+function unwrapTableExpression(table: AstTable, index: number): number {
+  let node = index;
+  while (node !== -1 && (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression || table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression)) node = table.firstChildren[node];
+  return node;
+}
+
 function literalTruthiness(table: AstTable, index: number): boolean | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
@@ -123,6 +162,18 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
       table.kinds[node] === SyntaxKind.SatisfiesExpression)
     node = table.firstChildren[node];
   const kind = table.kinds[node];
+  if (kind === SyntaxKind.TemplateExpression) {
+    // A template is definitely truthy when each interpolation is known to
+    // produce a non-empty string and its literal spans add no falsy value.
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
+      if (table.kinds[child] === SyntaxKind.TemplateSpan) {
+        const expression = table.firstChildren[child];
+        if (expression === -1 || table.kinds[expression] !== SyntaxKind.CallExpression ||
+            !knownCallReturnsTruthyString(table, expression, ctx)) return undefined;
+      }
+    }
+    return true;
+  }
   if (kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.ArrayLiteralExpression || kind === SyntaxKind.ObjectLiteralExpression ||
       kind === SyntaxKind.NewExpression || kind === SyntaxKind.FunctionExpression ||
