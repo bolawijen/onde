@@ -1,1 +1,3 @@
-console.log("Hello from Arena!");
+import { exit } from "process";
+
+exit(0);
