@@ -360,15 +360,22 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.NewExpression) {
-      const call = list.firstChildren[nameNode];
-      if (call !== -1 && list.kinds[call] === SyntaxKind.CallExpression) {
-        const callee = list.firstChildren[call];
-        const argument = callee === -1 ? -1 : list.nextSiblings[callee];
-        if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
-            list.kinds[argument] === SyntaxKind.NumericLiteral && list.nextSiblings[argument] === -1 &&
-            allocTypedArrayByName(astText(list, binding), astText(list, callee), Number(astText(list, argument)), ctx))
-          return;
-      }
+      const first = list.firstChildren[nameNode];
+      // The source AST stores a NewExpression as its constructor followed by
+      // type arguments (when present) and direct argument nodes. Older AST
+      // producers may wrap the constructor and arguments in a CallExpression.
+      const call = first !== -1 && list.kinds[first] === SyntaxKind.CallExpression
+        ? first : -1;
+      const callee = call !== -1 ? list.firstChildren[call] : first;
+      let argument = callee === -1 ? -1 : list.nextSiblings[callee];
+      while (argument !== -1 &&
+          (list.kinds[argument] === SyntaxKind.TypeReference ||
+           list.kinds[argument] === SyntaxKind.TypeArgument)) argument = list.nextSiblings[argument];
+      const lastArgument = argument === -1 ? -1 : list.nextSiblings[argument];
+      if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
+          lastArgument === -1 && list.kinds[argument] === SyntaxKind.NumericLiteral &&
+          allocTypedArrayByName(astText(list, binding), astText(list, callee), Number(astText(list, argument)), ctx))
+        return;
     }
     reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
