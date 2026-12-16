@@ -303,9 +303,11 @@ export function readSync(args: number, ctx: CompilerContext): number {
 export function chmodSync(args: number, ctx: CompilerContext): void {
   const path = readArgString(args, 0, ctx);
   const pathKind = readArgKind(args, 0, ctx);
-  const pathReg = pathKind === ARG_CSTRING_REGISTER ? readArgValue(args, 0, ctx) : undefined;
-  if (path === undefined && (pathReg === undefined || pathReg < 12 || pathReg > 15))
-    throw new TypeError("chmodSync path must be a compile-time or runtime string");
+  const pathReg = pathKind === ARG_CSTRING_REGISTER || pathKind === ARG_REGISTER
+    ? readArgValue(args, 0, ctx)
+    : undefined;
+  if (path === undefined && (pathReg === undefined || !isNameVarRegister(pathReg)))
+    throw new TypeError("chmodSync path must be a compile-time string or runtime string pointer");
   if (path !== undefined && path.includes("\0")) throw new TypeError("chmodSync path cannot contain a null byte");
   const count = readArgCount(args, ctx);
   if (count === undefined) throw new TypeError("chmodSync received an invalid argument list");
