@@ -5,7 +5,7 @@ test("global variables beyond six register aliases use addressable data slots", 
   const declarations = Array.from({ length: 8 }, (_value, index) => `let global${index} = ${index};`).join("\n");
   const ctx = compile(`${declarations}\nlet result = global7;`);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.globalNameIds).toHaveLength(9);
   expect(ctx.globalOffsets).toHaveLength(9);
   expect(ctx.vars).toHaveLength(6);
@@ -18,7 +18,7 @@ test("global arrays beyond six register aliases reload their data-slot pointer",
   const declarations = Array.from({ length: 7 }, (_value, index) => `let global${index} = ${index};`).join("\n");
   const ctx = compile(`${declarations}\nlet values = [3, 4];\nlet result = values[1];`);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.globalNameIds).toHaveLength(9);
   expect(ctx.vars).toHaveLength(6);
   expect(ctx.globalOffsets).toHaveLength(9);
@@ -30,7 +30,7 @@ test("global object pointers beyond six register aliases use data slots", () => 
   const declarations = Array.from({ length: 7 }, (_value, index) => `let global${index} = ${index};`).join("\n");
   const ctx = compile(`${declarations}\nlet value = { count: 4 };\nlet result = value.count;`);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.globalNameIds).toHaveLength(9);
   expect(ctx.vars).toHaveLength(6);
   expect(ctx.globalOffsets).toHaveLength(9);
@@ -47,7 +47,7 @@ test("functions read and update module globals through data slots", () => {
     }
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.globalNameIds).toHaveLength(1);
   expect(ctx.globalOffsets).toHaveLength(1);
   expect(ctx.patchIndexes.filter((offset) => offset === ctx.globalOffsets[0]).length).toBeGreaterThanOrEqual(3);
@@ -57,7 +57,7 @@ test("global typed-array pointers beyond six register aliases use data slots", (
   const declarations = Array.from({ length: 7 }, (_value, index) => `let global${index} = ${index};`).join("\n");
   const ctx = compile(`${declarations}\nlet bytes = new Uint8Array(4);\nlet result = bytes[0];`);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.globalNameIds).toHaveLength(9);
   expect(ctx.vars).toHaveLength(6);
   expect(ctx.globalOffsets).toHaveLength(9);
@@ -76,7 +76,7 @@ test("function mutations read and write module globals through data slots", () =
     let result = count;
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.globalNameIds).toHaveLength(2);
   expect(ctx.globalOffsets).toHaveLength(2);
   expect(ctx.patchIndexes).toContain(ctx.globalOffsets[0]);
@@ -93,7 +93,7 @@ test("functions do not use rbp's module-global cache while rbp is the frame poin
     let result = update();
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const globalOffset = ctx.globalOffsets[5];
   expect(ctx.patchIndexes.filter((offset) => offset === globalOffset).length).toBeGreaterThanOrEqual(2);
 });
