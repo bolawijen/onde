@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
 import type { AstTable } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
@@ -156,6 +156,7 @@ export function parse(source: Bytes): AstTable {
           const end = tokens.starts[token] + tokenLength(tokens, tokenLengths, token);
           const access = appendNode(ast, SyntaxKind.ElementAccessExpression, -1,
             ast.starts[expression], end - ast.starts[expression]);
+          addAstFlags(ast, access, AST_FLAG_OPTIONAL_ACCESS);
           attachChild(ast, access, expression);
           attachChild(ast, access, index);
           expression = access;
