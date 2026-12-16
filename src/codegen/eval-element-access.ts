@@ -413,7 +413,8 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
       }
       const base = nameValueRegister(buffer, 8, ctx);
       if (base === undefined) return false;
-      const indexReg = [10, 11, 8].find((reg) => reg !== dest && reg !== base);
+      const indexReg = 10 !== dest && 10 !== base ? 10 :
+    11 !== dest && 11 !== base ? 11 : 8 !== dest && 8 !== base ? 8 : undefined;
       if (indexReg === undefined) return false;
       pushReg(base, ctx);
       lowerElementIndex(indexReg, expression.argumentExpression!, ctx, base);
