@@ -162,9 +162,13 @@ export function sourceUserCall(
     const inferred = objectValueLayout(table, argument, ctx);
     if (inferred >= 0) {
       const layoutIndex = layoutStart + parameter;
-      const previous = ctx.funcParamLayouts[layoutIndex] ?? -1;
-      ctx.funcParamLayouts[layoutIndex] =
-        previous === -1 || previous === inferred ? inferred : -2;
+      const state = ctx.funcParamLayoutStates[layoutIndex] ?? 0;
+      if (state === 0) {
+        ctx.funcParamLayoutIds[layoutIndex] = inferred;
+        ctx.funcParamLayoutStates[layoutIndex] = 1;
+      } else if (state === 1 && ctx.funcParamLayoutIds[layoutIndex] !== inferred) {
+        ctx.funcParamLayoutStates[layoutIndex] = 2;
+      }
     }
     argument = table.nextSiblings[argument];
   }
