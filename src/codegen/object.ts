@@ -81,8 +81,9 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
 }
 
 export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.PropertyAssignment[] | undefined {
-  if (expr.properties.some((property) => property.kind !== SyntaxKind.PropertyAssignment || property.name.kind !== SyntaxKind.Identifier))
-    return undefined;
+  for (const property of expr.properties)
+    if (property.kind !== SyntaxKind.PropertyAssignment || property.name.kind !== SyntaxKind.Identifier)
+      return undefined;
   return expr.properties as unknown as ts.PropertyAssignment[];
 }
 
@@ -145,8 +146,7 @@ export function initializeObject(
   if (ctx.objectDepth > MAX_NESTING_DEPTH)
     throw new RangeError(`object literal nesting exceeds maximum depth ${MAX_NESTING_DEPTH}`);
   ctx.objectInitIndices.push(0);
-  try {
-    while (ctx.objectInitIndices[ctx.objectInitIndices.length - 1] < assignments.length) {
+  while (ctx.objectInitIndices[ctx.objectInitIndices.length - 1] < assignments.length) {
     const value = assignments[ctx.objectInitIndices[ctx.objectInitIndices.length - 1]].initializer;
     const slot = ctx.objectPropStarts[layout] + ctx.objectInitIndices[ctx.objectInitIndices.length - 1];
     const offset = ctx.objectInitIndices[ctx.objectInitIndices.length - 1] * 8;
@@ -163,7 +163,9 @@ export function initializeObject(
     } else if (value.kind === SyntaxKind.ObjectLiteralExpression) {
       const children = objectAssignments(value as ts.ObjectLiteralExpression);
       if (!children) return false;
-      const childNames = children.map((property) => writeIntern(identifierText(property.name as ts.Identifier), ctx));
+      const childNames: number[] = [];
+      for (const property of children)
+        childNames.push(writeIntern(identifierText(property.name as ts.Identifier), ctx));
       const childLayout = createObjectLayout(childNames, ctx);
       ctx.objectPropValueTypes[slot] = PROP_OBJECT;
       ctx.objectPropObjectIds[slot] = childLayout;
@@ -175,11 +177,8 @@ export function initializeObject(
       pushReg(base, ctx);
       ctx.objectDepth++;
       let ok = false;
-      try {
-        ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression);
-      } finally {
-        ctx.objectDepth--;
-      }
+      ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression);
+      ctx.objectDepth--;
       popReg(base, ctx);
       if (!ok) return false;
     } else {
@@ -192,14 +191,14 @@ export function initializeObject(
     }
     ctx.objectInitIndices[ctx.objectInitIndices.length - 1]++;
     }
-  } finally {
-    ctx.objectInitIndices.pop();
-  }
+  ctx.objectInitIndices.pop();
   return true;
 }
 
 export function allocateObject(name: string, properties: ts.PropertyAssignment[], ctx: CompilerContext): { base: number; layout: number } | undefined {
-  const propertyIds = properties.map((property) => writeIntern(identifierText(property.name as ts.Identifier), ctx));
+  const propertyIds: number[] = [];
+  for (const property of properties)
+    propertyIds.push(writeIntern(identifierText(property.name as ts.Identifier), ctx));
   const layout = ctx.objectPropStarts.length;
   const base = allocObject(name, propertyIds, ctx);
   if (base === undefined) return undefined;
