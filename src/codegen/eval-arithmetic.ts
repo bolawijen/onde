@@ -158,7 +158,7 @@ export function applyBinaryOperation(
       }
 
     }
-    if (op === BIN_MUL && value.imm > 1 && value.imm <= 0x40000000 &&
+    if (op === BIN_MUL && value.imm > 1 && value.imm <= Number.MAX_SAFE_INTEGER &&
         Number.isInteger(Math.log2(value.imm))) {
       const shift = Math.log2(value.imm);
       if (shift >= 1) {
@@ -166,7 +166,7 @@ export function applyBinaryOperation(
         return true;
       }
     }
-    if (op === BIN_MUL && value.imm < -1 && value.imm >= -0x40000000 &&
+    if (op === BIN_MUL && value.imm < -1 && value.imm >= -Number.MAX_SAFE_INTEGER &&
         Number.isInteger(Math.log2(-value.imm))) {
       shiftLeftImm(dest, Math.log2(-value.imm), ctx);
       neg(dest, ctx);
