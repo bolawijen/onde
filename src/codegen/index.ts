@@ -112,6 +112,7 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
 }
 
 function allConstantsMaterialized(source: AstTable, node: number, ctx: CompilerContext): boolean {
+  if ((source.flags[node] & AST_FLAG_CONST) === 0) return false;
   const declarations = variableDeclarations(source, node);
   if (declarations.length === 0) return false;
   const materialized = ctx.materializedConstants.get(source);
