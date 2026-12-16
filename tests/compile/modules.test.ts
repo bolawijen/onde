@@ -644,6 +644,18 @@ test("linker rejects a namespace read of a non-exported member", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("linker rejects a namespace element read of a non-exported member", () => {
+  const ctx = generateModules(
+    parse('import * as math from "./math"; let value = math["SECRET"];'),
+    [{ specifier: "./math", ast: parse("export function add() {}") }],
+    createContext(),
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./math" does not export namespace member "SECRET"',
+  ]);
+});
+
 test("linker rejects a namespace call of a non-exported member", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math.SECRET();',

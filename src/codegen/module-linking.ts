@@ -201,8 +201,14 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   if (receiver === -1 || property === -1 || source.kinds[receiver] !== SyntaxKind.Identifier) return true;
   const namespace = ctx.namespaceImports.get(readUtf8(source.source, source.starts[receiver], nodeLength(source, receiver)));
   if (!namespace) return true;
-  if (!namespace.exports.has(readUtf8(source.source, source.starts[property], nodeLength(source, property)))) {
-    ctx.warnings.push(`linked module "${namespace.spec}" does not export namespace member "${readUtf8(source.source, source.starts[property], nodeLength(source, property))}"`);
+  const elementAccess = source.kinds[node] === SyntaxKind.ElementAccessExpression;
+  const memberNode = elementAccess ? source.firstChildren[property] : property;
+  if (memberNode === -1 || (elementAccess && source.kinds[memberNode] !== SyntaxKind.StringLiteral)) return true;
+  const member = elementAccess
+    ? decodeStringLiteral(readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode)))
+    : readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode));
+  if (!namespace.exports.has(member)) {
+    ctx.warnings.push(`linked module "${namespace.spec}" does not export namespace member "${member}"`);
     return false;
   }
   return true;
@@ -210,7 +216,9 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
 
 function checkNamespaceMembers(source: AstTable, ctx: CompilerContext): boolean {
   for (let node = 0; node < source.kinds.length; node++) {
-    if (source.kinds[node] === SyntaxKind.PropertyAccessExpression && !checkNamespaceProperty(source, node, ctx)) return false;
+    const kind = source.kinds[node];
+    if ((kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.ElementAccessExpression) &&
+        !checkNamespaceProperty(source, node, ctx)) return false;
   }
   return true;
 }
