@@ -546,6 +546,36 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (readNameLocation(id, ctx) !== undefined) return "number";
     return "undefined";
   }
-  if (kind === ts.SyntaxKind.CallExpression) return "number";
+  if (kind === ts.SyntaxKind.CallExpression) {
+    const callExpr = expr as ts.CallExpression;
+    if (callExpr.expression.kind !== ts.SyntaxKind.Identifier) return undefined;
+    const fi = funcIndex(identifierText(callExpr.expression as ts.Identifier), ctx);
+    if (fi < 0) return undefined;
+    const source = ctx.funcSources[fi];
+    const statement = source?.statements[ctx.funcStmts[fi]];
+    if (!statement || statement.kind !== ts.SyntaxKind.FunctionDeclaration) return undefined;
+    const fn = statement as ts.FunctionDeclaration;
+    if (!fn.body) return undefined;
+    let inferred: string | undefined;
+    let foundReturn = false;
+    const visit = (node: ts.Node): boolean => {
+      if (node !== fn.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return false;
+      if (ts.isReturnStatement(node)) {
+        foundReturn = true;
+        const result = node.expression ? typeofExpression(node.expression, ctx) : "undefined";
+        if (result === undefined || inferred !== undefined && inferred !== result) {
+          inferred = undefined;
+          return true;
+        }
+        inferred = result;
+        return false;
+      }
+      let stopped = false;
+      ts.forEachChild(node, child => { if (!stopped) stopped = visit(child); });
+      return stopped;
+    };
+    visit(fn.body);
+    return foundReturn ? inferred : "undefined";
+  }
   return undefined;
 }
