@@ -5,7 +5,7 @@ import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import type * as ts from "typescript";
+import * as ts from "../../lib/typescript.js";
 import { identifierText } from "../parser/identifier";
 import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
@@ -395,35 +395,35 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
 
 export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | undefined {
   const kind = expr.kind;
-  if (kind === SyntaxKind.ParenthesizedExpression)
+  if (kind === ts.SyntaxKind.ParenthesizedExpression)
     return typeofExpression((expr).expression, ctx);
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.TemplateExpression) return "string";
-  if (kind === SyntaxKind.NumericLiteral) return "number";
-  if (kind === SyntaxKind.BigIntLiteral) return "bigint";
-  if (kind === SyntaxKind.RegularExpressionLiteral) return "object";
-  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
-  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
-      kind === SyntaxKind.ObjectLiteralExpression) return "object";
-  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
-  if (kind === SyntaxKind.TypeOfExpression) return "string";
-  if (kind === SyntaxKind.VoidExpression) return "undefined";
-  if (kind === SyntaxKind.DeleteExpression) return "boolean";
-  if (kind === SyntaxKind.BinaryExpression) {
+  if (kind === ts.SyntaxKind.StringLiteral || kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === ts.SyntaxKind.TemplateExpression) return "string";
+  if (kind === ts.SyntaxKind.NumericLiteral) return "number";
+  if (kind === ts.SyntaxKind.BigIntLiteral) return "bigint";
+  if (kind === ts.SyntaxKind.RegularExpressionLiteral) return "object";
+  if (kind === ts.SyntaxKind.TrueKeyword || kind === ts.SyntaxKind.FalseKeyword) return "boolean";
+  if (kind === ts.SyntaxKind.NullKeyword || kind === ts.SyntaxKind.ArrayLiteralExpression ||
+      kind === ts.SyntaxKind.ObjectLiteralExpression) return "object";
+  if (kind === ts.SyntaxKind.FunctionExpression || kind === ts.SyntaxKind.ArrowFunction) return "function";
+  if (kind === ts.SyntaxKind.TypeOfExpression) return "string";
+  if (kind === ts.SyntaxKind.VoidExpression) return "undefined";
+  if (kind === ts.SyntaxKind.DeleteExpression) return "boolean";
+  if (kind === ts.SyntaxKind.BinaryExpression) {
     const be = expr as ts.BinaryExpression;
-    if (be.operatorToken.kind === SyntaxKind.EqualsEqualsToken || be.operatorToken.kind === SyntaxKind.EqualsEqualsEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.ExclamationEqualsToken || be.operatorToken.kind === SyntaxKind.ExclamationEqualsEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.LessThanToken || be.operatorToken.kind === SyntaxKind.LessThanEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.GreaterThanToken || be.operatorToken.kind === SyntaxKind.GreaterThanEqualsToken ||
-        be.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken || be.operatorToken.kind === SyntaxKind.BarBarToken)
+    if (be.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken || be.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+        be.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken || be.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+        be.operatorToken.kind === ts.SyntaxKind.LessThanToken || be.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken ||
+        be.operatorToken.kind === ts.SyntaxKind.GreaterThanToken || be.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken ||
+        be.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || be.operatorToken.kind === ts.SyntaxKind.BarBarToken)
       return "boolean";
-    return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
+    return evalString(expr, ctx) !== null || be.operatorToken.kind === ts.SyntaxKind.PlusToken &&
       (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
       ? "string" : "number";
   }
-  if (kind === SyntaxKind.PrefixUnaryExpression)
-    return (expr as ts.PrefixUnaryExpression).operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
-  if (kind === SyntaxKind.Identifier) {
+  if (kind === ts.SyntaxKind.PrefixUnaryExpression)
+    return (expr as ts.PrefixUnaryExpression).operator === ts.SyntaxKind.ExclamationToken ? "boolean" : "number";
+  if (kind === ts.SyntaxKind.Identifier) {
     const id = readIntern(identifierText(expr), ctx);
     if (identifierText(expr) === "undefined") return "undefined";
     if (identifierText(expr) === "NaN" || identifierText(expr) === "Infinity") return "number";
@@ -436,6 +436,6 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (readNameLocation(id, ctx) !== undefined) return "number";
     return "undefined";
   }
-  if (kind === SyntaxKind.CallExpression) return "number";
+  if (kind === ts.SyntaxKind.CallExpression) return "number";
   return undefined;
 }
