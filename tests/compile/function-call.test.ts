@@ -2,10 +2,11 @@
 
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
-import * as ts from "typescript";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
-import { typeScriptAstTable } from "../../src/parser/typescript";
+import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { expr } from "../../src/codegen/eval";
 
 test("bare function return writes the undefined value to rax", () => {
   const ctx = compile("function empty() { return; }");
@@ -136,8 +137,8 @@ test("source typeof call arguments select a known truthy template conditional br
   expect(data).toContain("string");
 });
 
-test("self-host inline invocation flag lowers from Bun.argv as a boolean local", () => {
-  const source = ts.createSourceFile(
+test("self-host inline invocation flag lowers with the bootstrap TypeScript parser", () => {
+  const source = parseTypeScriptSource(
     "src/onde.ts",
     `
       const isInlineInvocation = Bun.argv[2] === "-e";
@@ -147,11 +148,15 @@ test("self-host inline invocation flag lowers from Bun.argv as a boolean local",
         let sourceText = Bun.argv[3];
       }
     `,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const ctx = codegen.generate(typeScriptAstTable(source), createContext());
+  ) as Parameters<typeof typeScriptAstTable>[0];
+  const table = typeScriptAstTable(source);
+  const comparison = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  const expressionContext = createContext();
+  expect(comparison).toBeGreaterThanOrEqual(0);
+  expect(expr(0, table, expressionContext, comparison)).toBe(true);
+  expect(expressionContext.warnings).toEqual([]);
 
+  const ctx = codegen.generate(table, createContext());
   expect(ctx.warnings).toEqual([]);
   expect(ctx.callFuncs).toEqual([]);
 });
