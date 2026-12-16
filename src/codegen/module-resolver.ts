@@ -1,4 +1,5 @@
-import { resolve as pathResolve, dirname as pathDirname, extname as pathExtname, join as pathJoin } from "path";
+import { resolve as pathResolve, extname as pathExtname, join as pathJoin } from "path";
+import { pathDirname } from "../plugins/path";
 
 /**
  * Resolve a relative TypeScript module specifier against its importer.
