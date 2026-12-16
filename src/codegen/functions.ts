@@ -60,7 +60,7 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
     if (ctx.funcNames[i] !== id) continue;
     if (ctx.funcOwnerSources[i] === source) return i;
   }
-  return unique;
+  return -1;
 }
 
 // Record a call site: the rel32 operand to patch, and the callee it targets.
