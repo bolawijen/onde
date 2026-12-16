@@ -233,7 +233,7 @@ async function build(
       new Response(proc.stderr).text(),
       proc.exited,
     ]);
-    output = [stdout.trim(), stderr.trim()].filter(Boolean).join("\\n");
+    output = [stdout.trim(), stderr.trim()].filter(Boolean).join("\n");
     exitCode = code;
     if (code === 0 && existsSync(outPath)) {
       const size = statSync(outPath).size;
@@ -251,7 +251,7 @@ async function build(
     : exitCode !== 0
       ? `build exited with code ${exitCode}`
       : "build produced no non-empty executable";
-  const details = output ? `\\n${output.slice(-4000)}` : "";
+  const details = output ? `\n${output.slice(-4000)}` : "";
   console.log(`  ✗ ${label}: ${reason}${details}`);
   return 0;
 }
