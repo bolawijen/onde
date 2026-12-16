@@ -27,6 +27,13 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
       kind === SyntaxKind.TemplateExpression) return true;
   if (kind === SyntaxKind.ParenthesizedExpression)
     return isStringValue(table, table.firstChildren[index], ctx);
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const condition = table.firstChildren[index];
+    const whenTrue = condition >= 0 ? table.nextSiblings[condition] : -1;
+    const whenFalse = whenTrue >= 0 ? table.nextSiblings[whenTrue] : -1;
+    return whenTrue >= 0 && whenFalse >= 0 &&
+      isStringValue(table, whenTrue, ctx) && isStringValue(table, whenFalse, ctx);
+  }
   if (kind === SyntaxKind.Identifier)
     return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
   return false;
