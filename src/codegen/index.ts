@@ -192,7 +192,11 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       const owner = constantOwners.get(id);
       if (owner && owner !== source) {
         const symbol = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-        ctx.warnings.push(`linked modules declare duplicate constant name "${symbol}"; module-scoped constant storage is required`);
+        const firstOwner = sourceIdFor(owner, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
+        const secondOwner = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
+        ctx.warnings.push(
+          `linked modules "${firstOwner}" and "${secondOwner}" declare duplicate constant "${symbol}"; module-scoped constant storage is required`,
+        );
         return ctx;
       }
       constantOwners.set(id, source);

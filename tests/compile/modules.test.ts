@@ -596,7 +596,7 @@ test("linker rejects duplicate private constant names across modules instead of 
   );
 
   expect(ctx.warnings).toEqual([
-    'linked modules declare duplicate constant name "VALUE"; module-scoped constant storage is required',
+    'linked modules "./a" and "./b" declare duplicate constant "VALUE"; module-scoped constant storage is required',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
