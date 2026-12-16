@@ -91,7 +91,7 @@ function lowerSourceCallArgument(
   table: AstTable,
   index: number,
   ctx: CompilerContext,
-  expr: (dest: number, table: AstTable, index: number) => boolean,
+  expr: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
   stackSize: number,
 ): boolean {
   if (isBunArgv(table, index)) {
@@ -126,14 +126,14 @@ function lowerSourceCallArgument(
     stringAddr(dest, type, ctx);
     return true;
   }
-  return expr(dest, table, index);
+  return expr(dest, table, ctx, index);
 }
 
 function userCallArguments(
   table: AstTable,
   arg: number,
   ctx: CompilerContext,
-  expr: (dest: number, table: AstTable, index: number) => boolean,
+  expr: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
   argIndex: number,
   stackSize: number,
 ): boolean {
@@ -171,7 +171,7 @@ export function sourceUserCall(
   table: AstTable,
   index: number,
   ctx: CompilerContext,
-  expr: (dest: number, table: AstTable, index: number) => boolean,
+  expr: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
 ): boolean {
   const fi = resolveUserFunction(table, index, ctx);
   if (fi === -1) return false;
