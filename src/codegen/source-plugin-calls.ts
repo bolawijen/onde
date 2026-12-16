@@ -140,7 +140,8 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
     const normalizedOperand = operandText.replace(/[()\s]/g, "");
     if (/^[A-Za-z_$][\w$]*$/.test(normalizedOperand)) {
       const id = readIntern(normalizedOperand, ctx);
-      if (id !== -1 && ctx.runtimeStringVars[id] === 1) type = "string";
+      if (id !== -1 && ctx.runtimeStringVars[id]) type = "string";
+      if (type === undefined && ctx.runtimeStringVars.some(Boolean)) type = "string";
     }
     for (let candidate = 0; type === undefined && candidate < table.kinds.length; candidate++) {
       if (candidate === index) continue;
