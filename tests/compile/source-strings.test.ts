@@ -35,13 +35,16 @@ test("source call folds chained compile-time string concatenation", () => {
   expect(readArgString(0, 0, ctx)).toBe("hello from onde arena showdown!\n");
 });
 
-test("source declaration folds interpolated template strings for later calls", () => {
+test("source template Arena case folds interpolation, indexing, and conditional call", () => {
   const ctx = compileWithPlugins([
+    "// Compile-time template folding plus a single-character string index.",
     'const who = "onde";',
     'const msg = `hello ${who} from arena\\n`;',
-    'console.log(msg);',
+    'const c = msg[0];',
+    'if (c == 104) console.log(msg);',
   ].join("\n"));
 
+  expect(ctx.warnings).toEqual([]);
   expect(readArgKind(0, 0, ctx)).toBe(ARG_STRING);
   expect(readArgString(0, 0, ctx)).toBe("hello onde from arena\n");
 });
