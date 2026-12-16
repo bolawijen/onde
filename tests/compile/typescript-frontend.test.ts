@@ -12,7 +12,7 @@ test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
   );
   const ctx = generate(source as never, createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -27,7 +27,7 @@ test("TypeScript frontend ignores explicitly external bootstrap imports", () => 
   ctx.ignoredImports = ["./parser/typescript"];
   generateModules(entry, [], ctx, "entry.ts", []);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -43,7 +43,7 @@ test("TypeScript frontend tables preserve imports and link exported functions", 
 
   expect(moduleImports(entry)).toEqual(["./math"]);
   const ctx = generateModules(entry, [{ specifier: "./math", ast: dependency }], createContext());
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toEqual([1]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -59,7 +59,7 @@ test("TypeScript frontend ignores default export assignments while linking named
   ) as import("typescript").SourceFile);
   const ctx = generateModules(entry, [{ specifier: "./dep", ast: dependency }], createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toEqual([0]);
 });
 
@@ -74,7 +74,7 @@ test("TypeScript frontend links exported AST flag constants", () => {
   ) as import("typescript").SourceFile);
   const ctx = generateModules(entry, [{ specifier: "./ast", ast: dependency }], createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -85,7 +85,7 @@ test("TypeScript frontend table offsets are UTF-8 byte offsets", () => {
   ) as import("typescript").SourceFile);
   const ctx = generate(source, createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
 });
 
@@ -101,7 +101,7 @@ test("TypeScript frontend tables preserve plugin imports and argv output paths",
   generateModules(entry, [], ctx, "cli.ts");
 
   expect(ctx.imports.map((id) => readInternText(id, ctx))).toContain("openSync");
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -161,7 +161,7 @@ test("TypeScript frontend inlines linked numeric constants without consuming var
   ) as import("typescript").SourceFile);
   const ctx = generateModules(entry, [{ specifier: "./constants", ast: dependency }], createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.vars.length).toBe(1);
   expect(ctx.constantIds.length).toBe(8);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -194,7 +194,7 @@ let result = next(41);`,
   ) as import("typescript").SourceFile);
   const ctx = generateModules(entry, [], createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(2);
   expect(ctx.callFuncs).toEqual([1]);
   expect(ctx.funcOffsets[1]).toBe(ctx.funcOffsets[0]);
