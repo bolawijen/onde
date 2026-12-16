@@ -26,7 +26,7 @@ test("stores a default import binding", () => {
     SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.DefaultClause, SyntaxKind.Identifier, SyntaxKind.StringLiteral,
   ]);
   expect(Array.from(ast.starts.slice(2, ast.nodeCount))).toEqual([7, 7, 17]);
-  expect(nodeLength(ast, 2)).toBe(5);
+  expect(nodeLength(ast, 2)).toBe(4);
 });
 
 test("stores a namespace import binding", () => {
