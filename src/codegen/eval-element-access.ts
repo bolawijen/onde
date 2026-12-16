@@ -112,7 +112,11 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
   if (kind === SyntaxKind.BinaryExpression) {
     const right = table.nextSiblings[child];
     const operator = operatorText(table, node);
-    return right !== -1 && ["+", "-", "*", "/", "%", "&", "|", "^"].includes(operator) &&
+    const shiftConstant = ["<<", ">>", ">>>"].includes(operator)
+      ? tableIndexConstant(table, node, ctx) !== undefined
+      : true;
+    return right !== -1 && (["+", "-", "*", "/", "%", "&", "|", "^"].includes(operator) ||
+      ["<<", ">>", ">>>"].includes(operator) && shiftConstant) &&
       !(operator === "/" && tableIndexConstant(table, right, ctx) === 0) &&
       !(operator === "/" && tableIndexConstant(table, child, ctx) !== undefined &&
         tableIndexConstant(table, right, ctx) !== undefined &&
@@ -252,9 +256,13 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
     case SyntaxKind.BinaryExpression: {
       const binary = expression as ts.BinaryExpression;
       const operator = binary.operatorToken.kind;
+      const shiftOperator = operator === SyntaxKind.LessThanLessThanToken ||
+        operator === SyntaxKind.GreaterThanGreaterThanToken ||
+        operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
       return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
         operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
-        operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
+        operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken ||
+        shiftOperator && elementIndexConstant(binary, ctx) !== undefined) &&
         !(operator === SyntaxKind.SlashToken && elementIndexConstant(binary.right, ctx) === 0) &&
         !(operator === SyntaxKind.SlashToken && elementIndexConstant(binary.left, ctx) !== undefined &&
           elementIndexConstant(binary.right, ctx) !== undefined &&
