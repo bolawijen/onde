@@ -139,6 +139,18 @@ test("linker reports an unresolved local module import", () => {
   expect(ctx.warnings.some((warning) => warning.includes('cannot resolve linked module "./missing"'))).toBe(true);
 });
 
+test("linker rejects duplicate exported names within one module", () => {
+  const ctx = link(
+    'import { value } from "./duplicate"; let result = value();',
+    [{ specifier: "./duplicate", source: "export function value() { return 1; } export function value() { return 2; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./duplicate" declares duplicate export "value"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker rejects a named import that the target does not export", () => {
   const ctx = link('import { double } from "./math"; let result = double(2);', [
     { specifier: "./math", source: "function double(value) { return value * 2; }" },

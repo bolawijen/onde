@@ -114,11 +114,49 @@ export function generate(ast: AstTable, ctx) {
   return ctx
 }
 
+function validateUniqueExports(source: AstTable, specifier: string, ctx: CompilerContext): boolean {
+  const seen = new Set<string>();
+  const add = (name: string): boolean => {
+    if (!seen.has(name)) {
+      seen.add(name);
+      return true;
+    }
+    ctx.warnings.push(`linked module "${specifier}" declares duplicate export "${name}"`);
+    return false;
+  };
+
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    const kind = source.kinds[node];
+    if (kind === SyntaxKind.ExportDeclaration) {
+      for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
+        if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
+        for (let item = source.firstChildren[child]; item !== -1; item = source.nextSiblings[item]) {
+          if (source.kinds[item] !== SyntaxKind.ExportSpecifier) continue;
+          const imported = source.firstChildren[item];
+          if (imported === -1) continue;
+          const exported = source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported];
+          if (!add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)))) return false;
+        }
+      }
+      continue;
+    }
+    if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement &&
+        kind !== SyntaxKind.ClassDeclaration) continue;
+    if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
+    const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
+    const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
+        !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) return false;
+  }
+  return true;
+}
+
 function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   ctx.localModuleSpecs.length = 0;
   const sourceIds = new Set<string>();
   const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
   for (const dependency of dependencies) {
+    if (!validateUniqueExports(dependency.ast, dependency.specifier, ctx)) return false;
     if (dependency.sourceId !== undefined) {
       if (sourceIds.has(dependency.sourceId)) {
         ctx.warnings.push(`duplicate linked module identity "${dependency.sourceId}"`);
