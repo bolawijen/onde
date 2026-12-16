@@ -50,6 +50,18 @@ test("compiler rejects a seventh positional function argument", () => {
   expect(ctx.funcNames).toHaveLength(0);
 });
 
+test("linker rejects an imported alias that shadows a local function", () => {
+  const ctx = link(
+    'import { remote as run } from "./remote"; function run() { return 1; } let result = run();',
+    [{ specifier: "./remote", source: "export function remote() { return 2; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./remote" imported by "<entry>" binds "run", which conflicts with a local function declaration',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker resolves a named function import from another source", () => {
   const ctx = link(
     'import { double } from "./math"; let result = double(21);',

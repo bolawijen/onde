@@ -59,6 +59,23 @@ type ImportInfo = {
   bindings: { imported: string; local: string }[];
 };
 
+function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
+  if (info.bindings.length === 0) return true;
+  const localFunctions = new Set<string>();
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] !== SyntaxKind.FunctionDeclaration) continue;
+    const name = source.firstChildren[node];
+    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
+      localFunctions.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+  }
+  for (const binding of info.bindings) {
+    if (!localFunctions.has(binding.local)) continue;
+    ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${binding.local}", which conflicts with a local function declaration`);
+    return false;
+  }
+  return true;
+}
+
 function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: string, ctx: CompilerContext): boolean {
   for (const binding of info.bindings) {
     if (!exports.has(binding.imported)) {
@@ -87,10 +104,12 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
     ctx.warnings.push(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
     return false;
   }
+  const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
+  if (!checkImportLocalConflicts(source, info, importer, ctx)) return false;
   return checkImportBindings(
     info,
     exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) as Set<string>,
-    sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>",
+    importer,
     ctx,
   );
 }
