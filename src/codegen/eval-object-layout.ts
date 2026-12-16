@@ -47,6 +47,18 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   } else if (table.kinds[root] === SyntaxKind.Identifier) {
     const rootId = readIntern(astText(table, root), ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+  } else if (table.kinds[root] === SyntaxKind.ConditionalExpression) {
+    // A conditional receiver has a stable object shape only when both
+    // possible values resolve to the same layout. This also supports nested
+    // property chains rooted in a conditional object expression.
+    const condition = table.firstChildren[root];
+    const whenTrue = condition === -1 ? -1 : table.nextSiblings[condition];
+    const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
+    if (whenTrue !== -1 && whenFalse !== -1) {
+      const trueLayout = objectValueLayout(table, whenTrue, ctx);
+      const falseLayout = objectValueLayout(table, whenFalse, ctx);
+      if (trueLayout >= 0 && trueLayout === falseLayout) layout = trueLayout;
+    }
   }
   if (layout < 0) return -1;
 
