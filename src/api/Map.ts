@@ -41,7 +41,7 @@ export function mapConstruction(
     const constructor = expression as ts.NewExpression;
     if (constructor.expression.kind !== SyntaxKind.Identifier) return false;
     const name = (constructor.expression as ts.Identifier).text;
-    if (name !== "Map" && name !== "Set") return false;
+    if (name !== "Map") return false;
     if (constructor.arguments && constructor.arguments.length > 0) return false;
     return allocateMap(dest, ctx);
   }
@@ -52,7 +52,7 @@ export function mapConstruction(
   const callee = call === -1 ? first : table.firstChildren[call];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
   const name = astText(table, callee);
-  if (name !== "Map" && name !== "Set") return false;
+  if (name !== "Map") return false;
 
   let argument = table.nextSiblings[callee];
   while (argument !== -1 &&
@@ -179,7 +179,7 @@ export function mapTableCall(
   if (receiver === -1 || property === -1) return undefined;
   const method = astText(table, property);
   const expected = expectedArguments(method);
-  if (expected === -1) return undefined;
+  if (expected === -1 || method === "add") return undefined;
 
   const firstArg = table.nextSiblings[callee];
   const secondArg = firstArg === -1 ? -1 : table.nextSiblings[firstArg];
@@ -215,7 +215,7 @@ export function mapExpressionCall(
   const callee = call.expression as ts.PropertyAccessExpression;
   const method = (callee.name as ts.Identifier).text;
   const expected = expectedArguments(method);
-  if (expected === -1) return undefined;
+  if (expected === -1 || method === "add") return undefined;
   if ((call.arguments?.length ?? 0) !== expected) return false;
 
   if (!evaluate(R8, callee.expression, ctx)) return false;

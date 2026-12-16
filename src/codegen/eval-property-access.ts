@@ -14,7 +14,8 @@ import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, obj
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
-import { mapTableSize, mapExpressionSize } from "./map";
+import { mapTableSize, mapExpressionSize } from "../api/Map";
+import { setTableSize, setExpressionSize } from "../api/Set";
 
 const COMPILER_CONTEXT_FIELDS = ["instructLength","instructs","internPool","internStarts","internLengths","dataOffsets","builtins","namedImports","importOffsets","callArgStarts","callArgCounts","argKinds","argVals","argNumbers","stringVals","runtimeStringVars","floatVars","booleanVars","integerVars","bufferSizes","arrayVars","bufferSigned","bufferLengths","objectPropStarts","objectPropCounts","objectPropNames","objectPropValues","objectLayouts","objectPropRootNames","objectPropRootLayouts","objectPropValueTypes","objectPropObjectIds","objectDepth","objectInitIndices","blobLengths","blobOffsets","blobTypes","patchIndexes","patchOffsets","patchKinds","identifiers","vars","globalNameIds","globalOffsets","constantIds","constantValues","imports","funcNames","funcParamStarts","funcParamCounts","funcParamNames","funcLocalCounts","funcStmts","funcSources","funcOwnerSources","funcOffsets","funcReturnLayouts","funcReturnParamIndices","funcParamLayouts","activeFunction","callOperands","callFuncs","loopBreakJumps","loopContinueJumps","loopBreakStarts","loopContinueStarts","switchDispatchJumps","switchClauseStarts","switchDispatchStarts","switchClauseStartStarts","switchDefaultNodes","switchDefaultIndexes","switchCurrentClauses","switchNodes","localNames","functionFrame","localNameScopes","returnJumps","flags","warnings","pluginErrors","deferPluginErrors","localModuleSpecs","localModuleImportTables","localModuleImportSpecs","localImportNames","namespaceImportIds","namespaceImportStarts","namespaceImportCounts","namespaceImportMemberIds","namespaceImportFunctions","namespaceConstantIds","namespaceConstantStarts","namespaceConstantCounts","namespaceConstantMemberIds","namespaceConstantValueIds","modules","ignoredImports","moduleImports","namespaceImports","moduleSources","moduleIdentifierCounts","materializedConstants"];
 
@@ -65,7 +66,7 @@ export function tablePropertyAccess(
     return true;
   }
   if (astText(table, prop) === "size")
-    return mapTableSize(dest, table, obj, ctx, evaluate);
+    return mapTableSize(dest, table, obj, ctx, evaluate) || setTableSize(dest, table, obj, ctx, evaluate);
 
   return false;
 }
@@ -131,7 +132,7 @@ export function expressionPropertyAccess(
     if (str !== null) { movImm(dest, [...str].length, ctx); return true; }
   }
   if (identifierText(pa.name) === "size")
-    return mapExpressionSize(dest, pa.expression, ctx);
+    return mapExpressionSize(dest, pa.expression, ctx) || setExpressionSize(dest, pa.expression, ctx);
   return false;
 }
 

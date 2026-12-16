@@ -1,0 +1,260 @@
+import type * as ts from "typescript";
+import { SyntaxKind } from "../parser/syntax";
+import type { AstTable } from "../parser/ast";
+import { astText } from "./ast-text";
+import type { CompilerContext } from "./context";
+import { readIntern } from "../name";
+import { nameValueRegister } from "./eval-storage";
+import {
+  addImm, cmp, cmpJccFalse, jccFalse, jmp, loadElem, loadElemIndexed, movImm, movReg,
+  patchJump, popReg, pushReg, storeElem, storeElemIndexed,
+} from "./control-flow";
+import { CMP_EQ, CMP_LT } from "./ops";
+import { exitProcess, mmap } from "./syscall";
+
+const RAX = 0;
+const RCX = 1;
+const RDX = 2;
+const R8 = 8;
+const R9 = 9;
+const R10 = 10;
+const R11 = 11;
+
+const SET_CAPACITY = 1024;
+const SET_KEYS_OFFSET = 16;
+const SET_VALUES_OFFSET = SET_KEYS_OFFSET + SET_CAPACITY * 8;
+const SET_STATES_OFFSET = SET_VALUES_OFFSET + SET_CAPACITY * 8;
+const SET_BYTES = SET_STATES_OFFSET + SET_CAPACITY * 8;
+
+type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
+
+function allocateSet(dest: number, ctx: CompilerContext): boolean {
+  mmap(SET_BYTES, dest, ctx);
+  return true;
+}
+
+export function setConstruction(
+  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1,
+): boolean {
+  if (index < 0) {
+    const constructor = expression as ts.NewExpression;
+    if (constructor.expression.kind !== SyntaxKind.Identifier) return false;
+    const name = (constructor.expression as ts.Identifier).text;
+    if (name !== "Set") return false;
+    if (constructor.arguments && constructor.arguments.length > 0) return false;
+    return allocateSet(dest, ctx);
+  }
+
+  const table = expression as AstTable;
+  const first = table.firstChildren[index];
+  const call = first !== -1 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
+  const callee = call === -1 ? first : table.firstChildren[call];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
+  const name = astText(table, callee);
+  if (name !== "Set") return false;
+
+  let argument = table.nextSiblings[callee];
+  while (argument !== -1 &&
+      (table.kinds[argument] === SyntaxKind.TypeReference ||
+       table.kinds[argument] === SyntaxKind.TypeArgument)) {
+    argument = table.nextSiblings[argument];
+  }
+  if (argument !== -1) return false;
+  return allocateSet(dest, ctx);
+}
+
+function emitSearch(ctx: CompilerContext): number {
+  loadElem(RDX, R8, 0, 8, false, ctx);
+  movImm(R11, 0, ctx);
+  const loop = ctx.instructs.length;
+  cmp({ reg: R11 }, { reg: RDX }, ctx);
+  const exhausted = jccFalse(cmpJccFalse(CMP_LT), ctx);
+
+  movReg(RCX, R8, ctx);
+  addImm(RCX, SET_STATES_OFFSET, ctx);
+  loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
+  cmp({ reg: RAX }, { imm: 1 }, ctx);
+  const skipInactive = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+
+  movReg(RCX, R8, ctx);
+  addImm(RCX, SET_KEYS_OFFSET, ctx);
+  loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
+  cmp({ reg: RAX }, { reg: R9 }, ctx);
+  const skipDifferentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  const found = jmp(ctx);
+
+  const next = ctx.instructs.length;
+  patchJump(skipInactive, next, ctx);
+  patchJump(skipDifferentKey, next, ctx);
+  addImm(R11, 1, ctx);
+  patchJump(jmp(ctx), loop, ctx);
+
+  patchJump(exhausted, ctx.instructs.length, ctx);
+  return found;
+}
+
+function storeAt(baseOffset: number, valueReg: number, ctx: CompilerContext): void {
+  movReg(RCX, R8, ctx);
+  addImm(RCX, baseOffset, ctx);
+  storeElemIndexed(RCX, R11, valueReg, 8, ctx);
+}
+
+function loadAt(dest: number, baseOffset: number, ctx: CompilerContext): void {
+  movReg(RCX, R8, ctx);
+  addImm(RCX, baseOffset, ctx);
+  loadElemIndexed(dest, RCX, R11, 8, false, ctx);
+}
+
+function emitAppend(dest: number, ctx: CompilerContext): void {
+  cmp({ reg: R11 }, { imm: SET_CAPACITY }, ctx);
+  const overflow = jccFalse(cmpJccFalse(CMP_LT), ctx);
+  storeAt(SET_KEYS_OFFSET, R9, ctx);
+  storeAt(SET_VALUES_OFFSET, R10, ctx);
+  movImm(RAX, 1, ctx);
+  storeAt(SET_STATES_OFFSET, RAX, ctx);
+
+  movReg(RAX, R11, ctx);
+  addImm(RAX, 1, ctx);
+  storeElem(R8, 0, RAX, 8, ctx);
+  loadElem(RAX, R8, 8, 8, false, ctx);
+  addImm(RAX, 1, ctx);
+  storeElem(R8, 8, RAX, 8, ctx);
+  movReg(dest, R8, ctx);
+  const appended = jmp(ctx);
+
+  patchJump(overflow, ctx.instructs.length, ctx);
+  exitProcess(ctx, 1);
+  patchJump(appended, ctx.instructs.length, ctx);
+}
+
+function emitMapOperation(dest: number, method: string, ctx: CompilerContext): void {
+  if (method === "clear") {
+    movImm(RAX, 0, ctx);
+    storeElem(R8, 0, RAX, 8, ctx);
+    storeElem(R8, 8, RAX, 8, ctx);
+    movImm(dest, 0, ctx);
+    return;
+  }
+
+  const found = emitSearch(ctx);
+  if (method === "set" || method === "add") {
+    emitAppend(dest, ctx);
+    patchJump(found, ctx.instructs.length, ctx);
+    storeAt(SET_VALUES_OFFSET, R10, ctx);
+    movReg(dest, R8, ctx);
+    return;
+  }
+
+  movImm(dest, 0, ctx);
+  const missed = jmp(ctx);
+  patchJump(found, ctx.instructs.length, ctx);
+  if (method === "get") loadAt(dest, SET_VALUES_OFFSET, ctx);
+  else if (method === "has") movImm(dest, 1, ctx);
+  else if (method === "delete") {
+    movImm(RAX, 2, ctx);
+    storeAt(SET_STATES_OFFSET, RAX, ctx);
+    loadElem(RAX, R8, 8, 8, false, ctx);
+    addImm(RAX, -1, ctx);
+    storeElem(R8, 8, RAX, 8, ctx);
+    movImm(dest, 1, ctx);
+  }
+  patchJump(missed, ctx.instructs.length, ctx);
+}
+
+function expectedArguments(method: string): number {
+  if (method === "clear") return 0;
+  if (method === "set") return 2;
+  if (method === "get" || method === "has" || method === "delete" || method === "add") return 1;
+  return -1;
+}
+
+export function setTableCall(
+  dest: number, table: AstTable, callIndex: number, ctx: CompilerContext, evaluate: TableEvaluator,
+): boolean | undefined {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return undefined;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1) return undefined;
+  const method = astText(table, property);
+  const expected = expectedArguments(method);
+  if (expected === -1 || method === "get" || method === "set") return undefined;
+
+  const firstArg = table.nextSiblings[callee];
+  const secondArg = firstArg === -1 ? -1 : table.nextSiblings[firstArg];
+  if (expected === 0 ? firstArg !== -1 :
+      expected === 1 ? firstArg === -1 || secondArg !== -1 :
+      firstArg === -1 || secondArg === -1 || table.nextSiblings[secondArg] !== -1) return false;
+
+  if (!evaluate(R8, table, ctx, receiver)) return false;
+  pushReg(R8, ctx);
+  if (firstArg !== -1) {
+    if (!evaluate(R9, table, ctx, firstArg)) { popReg(R8, ctx); return false; }
+    pushReg(R9, ctx);
+  }
+  if (method === "set") {
+    if (!evaluate(R10, table, ctx, secondArg)) { popReg(R9, ctx); popReg(R8, ctx); return false; }
+    pushReg(R10, ctx);
+  } else if (method === "add") {
+    movReg(R10, R9, ctx);
+    pushReg(R10, ctx);
+  }
+
+  if (method === "set" || method === "add") popReg(R10, ctx);
+  if (firstArg !== -1) popReg(R9, ctx);
+  popReg(R8, ctx);
+  emitMapOperation(dest, method, ctx);
+  return true;
+}
+
+export function setExpressionCall(
+  dest: number, call: ts.CallExpression, ctx: CompilerContext, evaluate: ExpressionEvaluator,
+): boolean | undefined {
+  if (call.expression.kind !== SyntaxKind.PropertyAccessExpression) return undefined;
+  const callee = call.expression as ts.PropertyAccessExpression;
+  const method = (callee.name as ts.Identifier).text;
+  const expected = expectedArguments(method);
+  if (expected === -1 || method === "get" || method === "set") return undefined;
+  if ((call.arguments?.length ?? 0) !== expected) return false;
+
+  if (!evaluate(R8, callee.expression, ctx)) return false;
+  pushReg(R8, ctx);
+  if (expected > 0) {
+    if (!evaluate(R9, call.arguments[0], ctx)) { popReg(R8, ctx); return false; }
+    pushReg(R9, ctx);
+  }
+  if (method === "set") {
+    if (!evaluate(R10, call.arguments[1], ctx)) { popReg(R9, ctx); popReg(R8, ctx); return false; }
+    pushReg(R10, ctx);
+  } else if (method === "add") {
+    movReg(R10, R9, ctx);
+    pushReg(R10, ctx);
+  }
+
+  if (method === "set" || method === "add") popReg(R10, ctx);
+  if (expected > 0) popReg(R9, ctx);
+  popReg(R8, ctx);
+  emitMapOperation(dest, method, ctx);
+  return true;
+}
+
+export function setTableSize(
+  dest: number, table: AstTable, receiver: number, ctx: CompilerContext, evaluate: TableEvaluator,
+): boolean {
+  if (!evaluate(R8, table, ctx, receiver)) return false;
+  loadElem(dest, R8, 8, 8, false, ctx);
+  return true;
+}
+
+export function setExpressionSize(
+  dest: number, receiver: ts.Expression, ctx: CompilerContext,
+): boolean {
+  if (receiver.kind !== SyntaxKind.Identifier) return false;
+  const id = readIntern((receiver as ts.Identifier).text, ctx);
+  const reg = nameValueRegister(id, R8, ctx);
+  if (reg === undefined) return false;
+  if (reg !== R8) movReg(R8, reg, ctx);
+  loadElem(dest, R8, 8, 8, false, ctx);
+  return true;
+}

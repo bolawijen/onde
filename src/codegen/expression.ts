@@ -3,7 +3,8 @@ import type { CompilerContext } from "./context";
 import { registerObjectLiteral } from "./object-literal";
 import { expr, assignment } from "./eval";
 import { sourceCall, sourceUserCall } from "./calls";
-import { mapTableCall } from "./map";
+import { mapTableCall } from "../api/Map";
+import { setTableCall } from "../api/Set";
 import type { AstTable } from "../parser/ast";
 import type * as ts from "typescript";
 
@@ -20,6 +21,9 @@ export function visitExpressionStatement(index: number, expression: ts.Expressio
       const mapCall = mapTableCall(dest, table, literal, ctx, (target, source, context, argument) =>
         expr(target, source, context, argument));
       if (mapCall !== undefined) return mapCall;
+      const setCall = setTableCall(dest, table, literal, ctx, (target, source, context, argument) =>
+        expr(target, source, context, argument));
+      if (setCall !== undefined) return setCall;
       return sourceUserCall(dest, table, literal, ctx, (target, source, argument) => expr(target, source, ctx, argument)) ||
         sourceCall(dest, table, literal, ctx, true,
           (target, source, context, argument) => expr(target, source, context, argument));
