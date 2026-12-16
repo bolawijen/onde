@@ -23,9 +23,10 @@ test("stores named import bindings", () => {
 test("stores a default import binding", () => {
   const ast = parse('import path from "path";');
   expect(Array.from(ast.kinds)).toEqual([
-    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.ImportSpecifier, SyntaxKind.Identifier, SyntaxKind.StringLiteral,
+    SyntaxKind.SourceFile, SyntaxKind.ImportDeclaration, SyntaxKind.DefaultClause, SyntaxKind.Identifier, SyntaxKind.StringLiteral,
   ]);
   expect(Array.from(ast.starts.slice(2, ast.nodeCount))).toEqual([7, 7, 17]);
+  expect(nodeLength(ast, 2)).toBe(5);
 });
 
 test("stores a namespace import binding", () => {
