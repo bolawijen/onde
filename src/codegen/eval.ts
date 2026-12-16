@@ -285,6 +285,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 
 // Emit register allocation / initialization for a variable declaration list.
 function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration: number, flags: number): void {
+    if (ctx.materializedConstants.get(list)?.has(declaration)) return;
     const binding = list.firstChildren[declaration];
     let nameNode = list.nextSiblings[binding];
     const nameId = writeIntern(astText(list, binding), ctx);
