@@ -62,7 +62,7 @@ async function profileRun(cmd: string[], wantInstructions: boolean): Promise<Res
   try {
     proc = Bun.spawn(["/usr/bin/time", "-v", ...cmd], { stdout: "pipe", stderr: "pipe" });
   } catch (error) {
-    throw new Error(\`could not start cold-run target (\${cmd.join(" ")}): \${String(error)}\`);
+    throw new Error(`could not start cold-run target (${cmd.join(" ")}): ${String(error)}`);
   }
 
   const [out, err, exitCode] = await Promise.all([
@@ -87,10 +87,10 @@ async function profileRun(cmd: string[], wantInstructions: boolean): Promise<Res
   if (exitCode !== 0) {
     const signalCode = (proc as unknown as { signalCode?: number | null }).signalCode;
     const details = [
-      \`target exited during cold-run profiling (exit code \${exitCode}\${signalCode ? \`, signal \${signalCode}\` : ""})\`,
-      \`command: \${cmd.join(" ")}\`,
-      out.trim() ? \`stdout:\n\${out.trim()}\` : "",
-      err.trim() ? \`stderr:\n\${err.trim()}\` : "",
+      `target exited during cold-run profiling (exit code ${exitCode}${signalCode ? `, signal ${signalCode}` : ""})`,
+      `command: ${cmd.join(" ")}`,
+      out.trim() ? `stdout:\n${out.trim()}` : "",
+      err.trim() ? `stderr:\n${err.trim()}` : "",
     ].filter(Boolean).join("\n\n");
     throw new Error(details.slice(-12000));
   }
