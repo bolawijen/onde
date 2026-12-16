@@ -196,9 +196,13 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
       if (operator === "&&") {
         if (leftTruthiness === false) return false;
         if (leftTruthiness === true) return literalTruthiness(table, right);
+        // Either the left side is falsy, or the right side is returned.
+        if (literalTruthiness(table, right) === false) return false;
       } else {
         if (leftTruthiness === true) return true;
         if (leftTruthiness === false) return literalTruthiness(table, right);
+        // Either the left side is truthy, or the right side is returned.
+        if (literalTruthiness(table, right) === true) return true;
       }
     }
   }
@@ -304,7 +308,10 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       if (operator === "&&" && leftTruthiness === false) return tableTypeof(table, left, ctx);
       if (operator === "||" && leftTruthiness === true) return tableTypeof(table, left, ctx);
       if (operator === "||" && leftTruthiness === false) return tableTypeof(table, right, ctx);
-      return undefined;
+      // Whichever operand is selected, equal operand types remain invariant.
+      const leftType = tableTypeof(table, left, ctx);
+      const rightType = tableTypeof(table, right, ctx);
+      return leftType !== undefined && leftType === rightType ? leftType : undefined;
     }
     if (operator === "+" &&
         (tableTypeof(table, table.firstChildren[index], ctx) === "string" ||
