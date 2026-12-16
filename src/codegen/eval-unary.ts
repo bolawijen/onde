@@ -6,7 +6,7 @@ import { operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
-import { movImm, movFloatImm, neg, floatNeg } from "./control-flow";
+import { movImm, movFloatImm, neg, floatNeg, bitwiseNot32 } from "./control-flow";
 
 export interface UnaryExpressionCallbacks {
   evaluate: (dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
@@ -36,6 +36,11 @@ export function unaryExpression(
         if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
           return callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate);
         return false;
+      }
+      if (operator === "~") {
+        if (!callbacks.evaluate(dest, table, ctx, operand)) return false;
+        bitwiseNot32(dest, ctx);
+        return true;
       }
       if (operator !== "-") return false;
       if (table.kinds[operand] === SyntaxKind.NumericLiteral) {

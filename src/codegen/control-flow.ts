@@ -275,6 +275,12 @@ export function bitwiseNot(reg: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xc0 | (2 << 3) | (reg & 7));
 }
 
+// JavaScript bitwise NOT operates on signed 32-bit integers.
+export function bitwiseNot32(reg: number, ctx: CompilerContext): void {
+  ctx.instructs.push(rex(false, false, reg >= 8), 0xf7, 0xd0 | (reg & 7));
+  ctx.instructs.push(rex(true, reg >= 8, reg >= 8), 0x63, 0xc0 | ((reg & 7) << 3) | (reg & 7));
+}
+
 // Signed division: dest = lhs / divisor, or lhs % divisor when `mod`.
 // Uses the implicit rdx:rax dividend, so it clobbers rax and rdx.
 export function divMod(dest: number, lhs: number, divisor: number, mod: boolean, ctx: CompilerContext): void {
