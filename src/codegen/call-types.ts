@@ -78,14 +78,29 @@ function literalNullish(table: AstTable, index: number): boolean | undefined {
     return trueNullish !== undefined && trueNullish === falseNullish
       ? trueNullish : undefined;
   }
-  if (kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "??") {
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, node);
     const left = table.firstChildren[node];
     const right = table.nextSiblings[left];
-    const leftNullish = literalNullish(table, left);
-    if (leftNullish === true) return literalNullish(table, right);
-    if (leftNullish === false) return false;
-    // If the fallback is always non-nullish, either branch is non-nullish.
-    if (literalNullish(table, right) === false) return false;
+    if (operator === "??") {
+      const leftNullish = literalNullish(table, left);
+      if (leftNullish === true) return literalNullish(table, right);
+      if (leftNullish === false) return false;
+      // If the fallback is always non-nullish, either branch is non-nullish.
+      if (literalNullish(table, right) === false) return false;
+    }
+    if (operator === "&&" || operator === "||") {
+      const leftTruthiness = literalTruthiness(table, left);
+      if (operator === "&&") {
+        if (leftTruthiness === true) return literalNullish(table, right);
+        if (leftTruthiness === false) return literalNullish(table, left);
+      } else {
+        if (leftTruthiness === true) return literalNullish(table, left);
+        if (leftTruthiness === false) return literalNullish(table, right);
+        // A truthy left operand is non-nullish; otherwise the fallback wins.
+        if (literalNullish(table, right) === false) return false;
+      }
+    }
   }
   return undefined;
 }
