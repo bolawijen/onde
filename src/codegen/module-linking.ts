@@ -426,6 +426,16 @@ function checkNamespaceMembers(source: AstTable, ctx: CompilerContext): boolean 
 function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
   for (let node = 0; node < source.kinds.length; node++) {
     if (source.kinds[node] !== SyntaxKind.Identifier) continue;
+
+    // The namespace import's own binding identifier is a declaration, not a
+    // runtime use of the namespace object. Do not classify it as an escaped
+    // namespace value while validating member-only namespace usage.
+    let declaration = node;
+    while (declaration !== -1 && source.kinds[declaration] !== SyntaxKind.ImportDeclaration) {
+      declaration = source.owners[declaration];
+    }
+    if (declaration !== -1) continue;
+
     const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
     const namespace = ctx.namespaceImports.get(name);
     if (!namespace || isShadowedByLocalBinding(source, node, name)) continue;
