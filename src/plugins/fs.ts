@@ -3,7 +3,7 @@ import { plugin } from "../plugin";
 import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT, SYS_LSEEK, SYS_MMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, patchJump, popReg, pushReg, storeElemIndexed, subReg } from "../codegen/control-flow";
-import { CmpOp } from "../codegen/ops";
+import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "../codegen/ops";
 import { movPatch } from "../codegen/patch";
 import { isNameVarRegister, utf8ByteLength } from "../name";
 import { patchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
@@ -99,7 +99,7 @@ export function existsSync(args: number, ctx: CompilerContext): number {
 
   // access returns zero on success and a negative errno on failure.
   cmp({ reg: REG_RAX }, { imm: 0 }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const missing = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   movImm(REG_RAX, 1, ctx);
   const done = jmp(ctx);
   patchJump(missing, ctx.instructs.length, ctx);
@@ -238,7 +238,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
   movReg(REG_R12, REG_RAX, ctx);
 
   // lseek(fd, 0, SEEK_END) gives the exact regular-file size.
@@ -247,8 +247,8 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 2, ctx); // SEEK_END
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
-  exitWhenComparisonFails(CmpOp.Le, REG_RAX, MAX_READ_FILE_SIZE, ctx);
+  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  exitWhenComparisonFails(CMP_LE, REG_RAX, MAX_READ_FILE_SIZE, ctx);
   movReg(REG_R13, REG_RAX, ctx);
 
   // Rewind before reading the file contents.
@@ -257,7 +257,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 0, ctx); // SEEK_SET
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
 
   // mmap(fileLength + 1) leaves room for a trailing NUL, including empty files.
   ctx.instructs.push(0xb8, SYS_MMAP, 0, 0, 0);
@@ -269,7 +269,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
   movReg(REG_R14, REG_RAX, ctx);
 
   // Loop until the lseek-reported byte count has been read. A short read is
@@ -277,7 +277,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_R15, 0, ctx);
   const readLoop = ctx.instructs.length;
   cmp({ reg: REG_R15 }, { reg: REG_R13 }, ctx);
-  const readDone = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+  const readDone = jccFalse(cmpJccFalse(CMP_LT), ctx);
   ctx.instructs.push(0xb8, SYS_READ, 0, 0, 0);
   movReg(REG_RDI, REG_R12, ctx);
   movReg(REG_RSI, REG_R14, ctx);
@@ -285,9 +285,9 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movReg(REG_RDX, REG_R13, ctx);
   subReg(REG_RDX, REG_R15, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
   cmp({ reg: REG_RAX }, { imm: 0 }, ctx);
-  const eof = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const eof = jccFalse(cmpJccFalse(CMP_NE), ctx);
   addReg(REG_R15, REG_RAX, ctx);
   const repeat = jmp(ctx);
   patchJump(repeat, readLoop, ctx);
