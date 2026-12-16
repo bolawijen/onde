@@ -33,6 +33,26 @@ export function applyTableCompound(
   return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evaluate);
 }
 
+function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.NumericLiteral) return true;
+  if (kind === SyntaxKind.Identifier) {
+    const nameId = readIntern(astText(table, index), ctx);
+    return nameId >= 0 && (ctx.integerVars[nameId] === 1 || ctx.floatVars[nameId] === 1);
+  }
+  if (kind === SyntaxKind.ParenthesizedExpression) {
+    const expression = table.firstChildren[index];
+    return expression >= 0 && isNumericPropertyAdditionOperand(table, expression, ctx);
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operand = table.firstChildren[index];
+    const expression = astText(table, index);
+    return operand >= 0 && (expression.startsWith("-") || expression.startsWith("+")) &&
+      isNumericPropertyAdditionOperand(table, operand, ctx);
+  }
+  return false;
+}
+
 export function assignTableIdentifierValue(
   table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
   callbacks: AssignmentCallbacks,
@@ -100,21 +120,7 @@ export function assignTableAssignment(
       ? operator === "+=" && (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) ? PROP_STRING
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
       : operator === "+=" && previousType === PROP_BOOLEAN && (
-          kind === SyntaxKind.NumericLiteral ||
-          kind === SyntaxKind.PrefixUnaryExpression && (() => {
-            const operand = table.firstChildren[right];
-            const expression = astText(table, right);
-            if (operand < 0 || (!expression.startsWith("-") && !expression.startsWith("+"))) return false;
-            if (table.kinds[operand] === SyntaxKind.NumericLiteral) return true;
-            if (table.kinds[operand] !== SyntaxKind.Identifier) return false;
-            const operandId = readIntern(astText(table, operand), ctx);
-            return operandId >= 0 &&
-              (ctx.integerVars[operandId] === 1 || ctx.floatVars[operandId] === 1);
-          })() ||
-          kind === SyntaxKind.Identifier && (() => {
-            const rightId = readIntern(astText(table, right), ctx);
-            return rightId >= 0 && (ctx.integerVars[rightId] === 1 || ctx.floatVars[rightId] === 1);
-          })()
+          isNumericPropertyAdditionOperand(table, right, ctx)
         ) ? PROP_NUMBER
       : operator === "+=" && previousType === PROP_NUMBER ? PROP_NUMBER
       : operator !== "+=" ? PROP_NUMBER : PROP_UNKNOWN
