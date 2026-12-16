@@ -101,6 +101,12 @@ export function assignTableAssignment(
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
       : operator === "+=" && previousType === PROP_BOOLEAN && (
           kind === SyntaxKind.NumericLiteral ||
+          kind === SyntaxKind.PrefixUnaryExpression && (() => {
+            const operand = table.firstChildren[right];
+            const expression = astText(table, right);
+            return operand >= 0 && table.kinds[operand] === SyntaxKind.NumericLiteral &&
+              (expression.startsWith("-") || expression.startsWith("+"));
+          })() ||
           kind === SyntaxKind.Identifier && (() => {
             const rightId = readIntern(astText(table, right), ctx);
             return rightId >= 0 && (ctx.integerVars[rightId] === 1 || ctx.floatVars[rightId] === 1);
