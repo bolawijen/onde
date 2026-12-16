@@ -13,6 +13,7 @@ import { loadElem, popReg, pushReg, storeElem } from "./control-flow";
 import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
 import { operatorText } from "../parser/ast";
+import { isStringValue } from "./eval-predicates";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -136,7 +137,7 @@ export function assignTableAssignment(
     // still a string even though the RHS AST node is only an Identifier.
     const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
     ctx.objectPropValueTypes[access.slot] = operator !== "="
-      ? operator === "+=" && (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) ? PROP_STRING
+      ? operator === "+=" && isStringValue(table, right, ctx) ? PROP_STRING
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
       : operator === "+=" && previousType === PROP_BOOLEAN && (
           isNumericPropertyAdditionOperand(table, right, ctx)
