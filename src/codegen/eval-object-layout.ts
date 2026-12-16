@@ -1,11 +1,11 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { funcIndex } from "./functions";
 import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 import { objectPropertySlot, PROP_OBJECT } from "./tables";
 
 /**
@@ -27,7 +27,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   }
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
     // Optional chains have a nullable result; never infer a definite object layout.
-    if ((table.flags[root] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return -1;
+    if (operatorText(table, root) === "?.") return -1;
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return -1;
@@ -68,7 +68,7 @@ function objectReturnParamLayout(table: AstTable, callee: number, paramIndex: nu
 }
 
 function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContext): number {
-  if ((table.flags[callee] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return -1;
+  if (operatorText(table, callee) === "?.") return -1;
   const receiverNode = table.firstChildren[callee];
   const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];
   const receiver = unwrapExpression(table, receiverNode);
