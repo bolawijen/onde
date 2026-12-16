@@ -122,7 +122,7 @@ test("source import lowering accepts equivalent source-table wrappers", () => {
   expect(importNode).not.toBe(-1);
   visit(importNode, wrapped, ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.localImportNames).toHaveLength(1);
 });
 
@@ -139,7 +139,7 @@ test("linker rejects a dependency that aliases the entry module identity", () =>
     [],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module identity "/src/entry.ts" duplicates the entry module',
   ]);
   expect(ctx.funcNames).toHaveLength(0);
@@ -152,7 +152,7 @@ test("function overload signatures are ignored while compiling the implementatio
     createContext(),
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(1);
 });
@@ -163,7 +163,7 @@ test("compiler supports six positional function arguments", () => {
     createContext(),
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcParamCounts).toEqual([6]);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -175,7 +175,7 @@ test("compiler passes a seventh positional function argument on the stack", () =
     createContext(),
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcParamCounts).toEqual([7]);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -190,7 +190,7 @@ test("linker rejects duplicate local names across import declarations", () => {
     ],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./first" imported by "<entry>" binds "value" more than once',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -202,7 +202,7 @@ test("linker rejects duplicate local names within one named import", () => {
     [{ specifier: "./remote", source: "export function first() { return 1; } export function second() { return 2; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./remote" imported by "<entry>" binds "value" more than once',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -214,7 +214,7 @@ test("linker rejects an imported alias that shadows a local function", () => {
     [{ specifier: "./remote", source: "export function remote() { return 2; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./remote" imported by "<entry>" binds "run", which conflicts with a local declaration',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -226,7 +226,7 @@ test("linker rejects an imported alias that shadows a local const", () => {
     [{ specifier: "./remote", source: "export function remote() { return 2; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./remote" imported by "<entry>" binds "value", which conflicts with a local declaration',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -238,7 +238,7 @@ test("linker rejects a namespace import that shadows a local const", () => {
     [{ specifier: "./values", source: "export const answer = 42;" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./values" imported by "<entry>" binds "values", which conflicts with a local declaration',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -253,7 +253,7 @@ test("linker keeps same-named private functions distinct across modules", () => 
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(6);
   expect(ctx.callFuncs).toEqual(expect.arrayContaining([0, 1, 2, 3]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -268,7 +268,7 @@ test("linker keeps imported aliases separate from same-named symbols in other mo
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcOwnerSources).toHaveLength(ctx.funcNames.length);
   expect(ctx.callFuncs).toEqual(expect.arrayContaining([1, 2, 3]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -280,7 +280,7 @@ test("linker resolves a named function import from another source", () => {
     [{ specifier: "./math", source: "export function double(value) { return value * 2; }" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callOperands).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
@@ -292,7 +292,7 @@ test("functions emit their return expression", () => {
   ]);
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(code)).toContain(0x2a);
   expect(Array.from(code)).toEqual(expect.arrayContaining([0xb8, 0x2a, 0, 0, 0]));
 });
@@ -306,7 +306,7 @@ test("linker resolves function calls across transitive modules in either order",
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callOperands).toHaveLength(3);
   expect(ctx.callFuncs).toEqual([0, 1, 1]);
 });
@@ -330,7 +330,7 @@ test("linked dependency resolves a named plugin import", () => {
     ctx,
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
@@ -353,14 +353,14 @@ test("linked dependency accepts a plugin side-effect import", () => {
     ctx,
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(7);
 });
 
 test("linker reports an unresolved local module import", () => {
   const ctx = link('import { double } from "./missing"; let result = double(2);', []);
 
-  expect(ctx.warnings.some((warning) => warning.includes('cannot resolve linked module "./missing"'))).toBe(true);
+  expect(Array.from(ctx.warnings).some((warning) => warning.includes('cannot resolve linked module "./missing"'))).toBe(true);
 });
 
 test("linker rejects duplicate exported names within one module", () => {
@@ -369,7 +369,7 @@ test("linker rejects duplicate exported names within one module", () => {
     [{ specifier: "./duplicate", source: "export function value() { return 1; } export function value() { return 2; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./duplicate" declares duplicate export "value"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -380,7 +380,7 @@ test("linker rejects a named import that the target does not export", () => {
     { specifier: "./math", source: "function double(value) { return value * 2; }" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked module "./math" imported by "<entry>" does not export member "double"']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked module "./math" imported by "<entry>" does not export member "double"']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -389,7 +389,7 @@ test("linker resolves aliased named function imports", () => {
     { specifier: "./math", source: "export function double(value) { return value * 2; }" },
   ]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callOperands).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([1]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
@@ -401,7 +401,7 @@ test("linker resolves a named import of an exported numeric constant", () => {
     [{ specifier: "./elf", source: "export const ELF_CODE_OFFSET = 0xb0;" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual(
     expect.arrayContaining([0xb0]),
   );
@@ -413,7 +413,7 @@ test("linker resolves every binding in a multi-declarator export", () => {
     [{ specifier: "./values", source: "export const FIRST = 1, SECOND = 42;" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
@@ -422,7 +422,7 @@ test("linker accepts exported constants with expression initializers", () => {
     { specifier: "./values", source: "export const VALUE = 40 + 2;" },
   ]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -431,7 +431,7 @@ test("linker folds imported bitwise numeric constants without global registers",
     { specifier: "./flags", source: "const READ = 1; const WRITE = 2; export const MASK = READ | WRITE;" },
   ]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.vars).toHaveLength(1);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(3);
 });
@@ -441,7 +441,7 @@ test("linker skips unreferenced exported object constants", () => {
     { specifier: "./ops", source: "export const CmpOp = { Lt: 0, Gt: 1 }; export function read() { return 1; }" },
   ]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.vars).toHaveLength(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -451,7 +451,7 @@ test("linker lets a linked function read private module constants", () => {
     { specifier: "./state", source: "const value = 2; export function readValue() { return value; }" },
   ]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -460,7 +460,7 @@ test("linker rejects mutable module state that functions could not persist", () 
     { specifier: "./state", source: "let n = 1; export function bump() { n = n + 1; return n; }" },
   ]);
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./state" has mutable top-level state at byte 0',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -472,7 +472,7 @@ test("linker rejects top-level state declared in two modules", () => {
     { specifier: "./b", source: "const x = 2;" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked modules declare top-level state "x" in both "./a" and "./b"']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked modules declare top-level state "x" in both "./a" and "./b"']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -482,7 +482,7 @@ test("linker shares identical private numeric constants across modules", () => {
     { specifier: "./b", source: "const RAX = 0;" },
   ]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -492,7 +492,7 @@ test("linker still rejects duplicate non-numeric private constants", () => {
     { specifier: "./b", source: 'const mode = "fast";' },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked modules declare top-level state "mode" in both "./a" and "./b"']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked modules declare top-level state "mode" in both "./a" and "./b"']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -502,7 +502,7 @@ test("linker does not merge duplicate exported constants", () => {
     { specifier: "./b", source: "export const VALUE = 1;" },
   ]);
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked modules declare top-level state "VALUE" in both "./a" and "./b"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -513,7 +513,7 @@ test("linker rejects top-level statements that are not declarations", () => {
     { specifier: "./side", source: "console.log(1);" },
   ]);
 
-  expect(ctx.warnings).toEqual(['linked module "./side" has unsupported top-level state at byte 0']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked module "./side" has unsupported top-level state at byte 0']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -525,7 +525,7 @@ test("linker erases the compiler AST column enum", () => {
     { specifier: "./ast", ast: table("export enum AstColumn { source = 0, kinds = 2 }") },
   ], createContext());
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -537,7 +537,7 @@ test("linker rejects unsupported runtime enums", () => {
     { specifier: "./values", ast: table("export enum Values { One = 1 }") },
   ], createContext());
 
-  expect(ctx.warnings).toEqual(['linked module "./values" has unsupported top-level enum "Values" at byte 0']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked module "./values" has unsupported top-level enum "Values" at byte 0']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -548,20 +548,20 @@ test("linker rejects duplicate module specifiers", () => {
     { specifier: "./dep", source },
   ]);
 
-  expect(ctx.warnings).toEqual(['duplicate linked module specifier "./dep"']);
+  expect(Array.from(ctx.warnings)).toEqual(['duplicate linked module specifier "./dep"']);
 });
 
 test("linker erases explicit type-only named imports", () => {
   const ctx = link('import type { CompilerContext } from "./context"; let result = 1;', []);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.imports).toEqual([]);
 });
 
 test("linker erases explicit type-only namespace imports", () => {
   const ctx = link('import type * as ts from "typescript"; let result = 1;', []);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.imports).toEqual([]);
 });
 
@@ -577,7 +577,7 @@ test("import binds an aliased plugin function to its local name", () => {
 
   generate(parse('import { ping as pong } from "probe"; pong();'), ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
@@ -593,7 +593,7 @@ test("import lowers a plugin namespace and member call", () => {
 
   generate(parse('import * as api from "probe"; api.ping();'), ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
@@ -607,7 +607,7 @@ test("linker resolves named imports through transitive star re-exports", () => {
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toHaveLength(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -622,7 +622,7 @@ test("linker lowers function imports through transitive star re-exports", () => 
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toHaveLength(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -636,7 +636,7 @@ test("linker lowers explicit re-export aliases to the original function", () => 
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toHaveLength(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -651,7 +651,7 @@ test("star re-exports traverse cyclic module graphs without recursion loops", ()
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toHaveLength(1);
 });
 
@@ -666,7 +666,7 @@ test("namespace imports resolve named re-exports to factory functions", () => {
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -676,7 +676,7 @@ test("namespace factory results expose nested object fields in if conditions", (
     [{ specifier: "./context", source: "export function createContext() { return { instructs: new Bytes(32) }; }" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -686,7 +686,7 @@ test("linker validates private namespace members through typed receivers", () =>
     [{ specifier: "./context", source: "export function createContext() { return 1; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./context" does not export namespace member "SECRET"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -698,7 +698,7 @@ test("linker validates private namespace element reads through typed receivers",
     [{ specifier: "./context", source: "export function createContext() { return 1; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./context" does not export namespace member "SECRET"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -710,7 +710,7 @@ test("namespace factory property access unwraps typed namespace receivers", () =
     [{ specifier: "./context", source: "export function createContext() { return { instructs: new Bytes(32) }; }" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -725,7 +725,7 @@ test("if conditions combine imported constants with namespace factory object fie
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -748,7 +748,7 @@ test("linked dependency lowers a plugin namespace import", () => {
     ctx,
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
@@ -764,7 +764,7 @@ test("side-effect import accepts a registered plugin module without bindings", (
 
   generate(parse('import "probe";'), ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.imports).toEqual([]);
   expect(ctx.instructs.length).toBe(0);
 });
@@ -775,7 +775,7 @@ test("selfhost lowers the plugin registry side-effect import", () => {
 
   generate(parse('import "./plugins/index";'), ctx);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.imports).toEqual([]);
   expect(ctx.instructs.length).toBe(0);
 });
@@ -786,7 +786,7 @@ test("linker resolves function calls through a local namespace import", () => {
     [{ specifier: "./math", source: "export function double(value) { return value * 2; }" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callOperands).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
@@ -798,7 +798,7 @@ test("namespace calls retain exported function return metadata", () => {
     [{ specifier: "./factory", source: "export function make() { return { value: 42 }; }" }],
   );
 
-  expect(objectResult.warnings).toEqual([]);
+  expect(Array.from(objectResult.warnings)).toEqual([]);
   expect(objectResult.callFuncs).toEqual([0]);
   expect(objectResult.funcReturnLayouts[0]).toBeGreaterThanOrEqual(0);
 
@@ -807,7 +807,7 @@ test("namespace calls retain exported function return metadata", () => {
     [{ specifier: "./identity", source: "export function echo(value) { return value; }" }],
   );
 
-  expect(parameterResult.warnings).toEqual([]);
+  expect(Array.from(parameterResult.warnings)).toEqual([]);
   expect(parameterResult.callFuncs).toEqual([0]);
   expect(parameterResult.funcReturnParamIndices[0]).toBe(0);
 });
@@ -819,7 +819,7 @@ test("linker rejects a namespace read of a non-exported member", () => {
     [{ specifier: "./math", source: "export const VALUE = 42;" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./math" does not export namespace member "SECRET"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -832,7 +832,7 @@ test("linker rejects a namespace element read of a non-exported member", () => {
     createContext(),
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./math" does not export namespace member "SECRET"',
   ]);
 });
@@ -843,7 +843,7 @@ test("linker rejects dynamic computed namespace member access", () => {
     [{ specifier: "./math", source: "export const VALUE = 42;" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./math" uses unsupported computed namespace member access',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -855,7 +855,7 @@ test("linker rejects namespace imports used as runtime values", () => {
     [{ specifier: "./math", source: "export function add() { return 1; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./math" uses namespace import "math" as a value; namespace objects are unsupported',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -869,7 +869,7 @@ test("namespace parameter shadows an imported namespace in function scope", () =
     specifier: "./math",
     ast: parse("export function add() { return 1; }"),
   }], ctx)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("namespace arrow parameters shadow imported namespaces", () => {
@@ -880,7 +880,7 @@ test("namespace arrow parameters shadow imported namespaces", () => {
     specifier: "./math",
     ast: parse("export function add() { return 1; }"),
   }], ctx)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("namespace imports are shadowed by local declarations inside functions", () => {
@@ -889,7 +889,7 @@ test("namespace imports are shadowed by local declarations inside functions", ()
     [{ specifier: "./math", source: "export function add() { return 1; }" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("namespace imports respect var hoisting from nested blocks", () => {
@@ -900,7 +900,7 @@ test("namespace imports respect var hoisting from nested blocks", () => {
     specifier: "./math",
     ast: parse("export function publicValue() { return 1; } function privateValue() { return 2; }"),
   }], ctx)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("namespace imports are shadowed by destructured local declarations", () => {
@@ -911,7 +911,7 @@ test("namespace imports are shadowed by destructured local declarations", () => 
     specifier: "./math",
     ast: parse("export function add() { return 1; }"),
   }], ctx)).toBe(true);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("linker rejects a private namespace member through optional property access", () => {
@@ -920,7 +920,7 @@ test("linker rejects a private namespace member through optional property access
     [{ specifier: "./math", source: "export const VALUE = 42;" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./math" does not export namespace member "SECRET"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -932,7 +932,7 @@ test("linker rejects a private namespace member through optional element access"
     [{ specifier: "./math", source: "export const VALUE = 42;" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./math" does not export namespace member "SECRET"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -944,7 +944,7 @@ test("linker rejects a namespace call of a non-exported member", () => {
     [{ specifier: "./math", source: "export function VALUE() { return 42; }" }],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./math" does not export namespace member "SECRET"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -956,7 +956,7 @@ test("linker resolves exported constants through a local namespace import", () =
     [{ specifier: "./math", source: "export const VALUE = 42;" }],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
@@ -969,7 +969,7 @@ test("namespace constants are not hidden by same-named functions in other module
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
@@ -982,7 +982,7 @@ test("linker rejects duplicate private constant names across modules instead of 
     ],
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked modules "./a" and "./b" declare duplicate constant "VALUE"; module-scoped constant storage is required',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -997,7 +997,7 @@ test("linked dependency reads constants through its namespace import", () => {
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
@@ -1010,7 +1010,7 @@ test("linked dependency resolves calls through its local namespace import", () =
     ],
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callOperands).toHaveLength(2);
   expect(ctx.callFuncs).toEqual([0, 1]);
 });
@@ -1022,7 +1022,7 @@ test("linker preserves return layout and parameter metadata for aliased imports"
     [{ specifier: "./factory", source: "export function make() { return { value: 42 }; }" }],
   );
 
-  expect(objectResult.warnings).toEqual([]);
+  expect(Array.from(objectResult.warnings)).toEqual([]);
   expect(objectResult.funcReturnLayouts[1]).toBeGreaterThanOrEqual(0);
   expect(objectResult.funcReturnLayouts[1]).toBe(objectResult.funcReturnLayouts[0]);
 
@@ -1031,7 +1031,7 @@ test("linker preserves return layout and parameter metadata for aliased imports"
     [{ specifier: "./identity", source: "export function identity(value) { return value; }" }],
   );
 
-  expect(parameterResult.warnings).toEqual([]);
+  expect(Array.from(parameterResult.warnings)).toEqual([]);
   expect(parameterResult.funcReturnParamIndices[1]).toBe(0);
   expect(parameterResult.funcReturnParamIndices[1]).toBe(parameterResult.funcReturnParamIndices[0]);
 });
@@ -1052,7 +1052,7 @@ test("native parser represents and links default imports as the default binding"
     },
   ]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -1077,7 +1077,7 @@ test("TypeScript frontend links default imports to default exports", () => {
     createContext(),
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -1091,7 +1091,7 @@ test("TypeScript frontend rejects default imports when dependency has no default
     createContext(),
   );
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./remote" imported by "<entry>" does not export member "default"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -1106,7 +1106,7 @@ test("TypeScript frontend detects imported names shadowed by destructuring", () 
       { specifier: "./remote", ast: table("export function remote() { return 2; }") },
     ], createContext());
 
-    expect(ctx.warnings).toEqual([
+    expect(Array.from(ctx.warnings)).toEqual([
       'linked module "./remote" imported by "<entry>" binds "value", which conflicts with a local declaration',
     ]);
     expect(ctx.instructs.length).toBe(0);
@@ -1121,7 +1121,7 @@ test("TypeScript frontend detects import aliases shadowed by variable declaratio
     { specifier: "./remote", ast: table("export function remote() { return 2; }") },
   ], createContext());
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./remote" imported by "<entry>" binds "value", which conflicts with a local declaration',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -1160,7 +1160,7 @@ test("TypeScript export assignments expose the default name to named imports", (
     sourceId: "/src/default.ts",
   }]);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("star re-exports do not forward a dependency default assignment", () => {
@@ -1169,7 +1169,7 @@ test("star re-exports do not forward a dependency default assignment", () => {
     { specifier: "./values", source: "const value = 42; export default value;" },
   ]);
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./barrel" imported by "<entry>" does not export member "default"',
   ]);
 });
@@ -1180,7 +1180,7 @@ test("linker rejects TypeScript namespace re-exports until module namespace stor
   );
   const ctx = generateModules(parse(""), [{ specifier: "./barrel", ast }], createContext());
 
-  expect(ctx.warnings).toEqual([
+  expect(Array.from(ctx.warnings)).toEqual([
     'linked module "./barrel" uses unsupported re-export from "./tools"',
   ]);
   expect(ctx.instructs.length).toBe(0);
@@ -1275,7 +1275,7 @@ test("linker lowers identical relative imports against each owning source", () =
     "/src/entry.ts",
   );
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toEqual(expect.arrayContaining([0, 1, 2]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -1463,7 +1463,7 @@ test("linker consumes a recursive graph with a shared transitive module", async 
   });
   const ctx = generateModules(entry, graph.modules, createContext(), "/src/entry.ts", graph.imports);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs).toHaveLength(4);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
