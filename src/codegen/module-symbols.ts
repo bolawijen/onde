@@ -123,3 +123,16 @@ export function exportedNames(source: AstTable): Set<string> {
   }
   return names;
 }
+
+/** Resolve a public export name to the local declaration it refers to. */
+export function exportedLocalName(source: AstTable, name: string): string | undefined {
+  if (name !== "default") return name;
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] !== SyntaxKind.ExportAssignment) continue;
+    const expression = source.firstChildren[node];
+    if (expression !== -1 && source.kinds[expression] === SyntaxKind.Identifier) {
+      return readUtf8(source.source, source.starts[expression], nodeLength(source, expression));
+    }
+  }
+  return undefined;
+}
