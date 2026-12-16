@@ -3,11 +3,35 @@ import { generate, generateModules, moduleImports, resolveLinkedSource } from ".
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { resolveModulePath } from "../../src/codegen/module-resolver";
-import { importInfo, sourceIdFor } from "../../src/codegen/module-linking";
+import { exportsFor, importInfo, sourceIdFor } from "../../src/codegen/module-linking";
 import { exportedNames } from "../../src/codegen/module-symbols";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import type * as ts from "typescript";
+
+test("star re-export discovery traverses deep chains without recursive stack growth", () => {
+  const depth = 6000;
+  const entry = parse("");
+  const dependencies = Array.from({ length: depth }, (_, index) => ({
+    specifier: "./next",
+    sourceId: `/src/${index}.ts`,
+    ast: parse(index + 1 === depth
+      ? "export function terminal() { return 1; } export default terminal;"
+      : 'export * from "./next";'),
+  }));
+  const imports = [
+    { importerId: "/src/entry.ts", specifier: "./0", sourceId: "/src/0.ts" },
+    ...Array.from({ length: depth - 1 }, (_, index) => ({
+      importerId: `/src/${index}.ts`,
+      specifier: "./next",
+      sourceId: `/src/${index + 1}.ts`,
+    })),
+  ];
+
+  expect([...exportsFor(entry, "./0", entry, "/src/entry.ts", dependencies, imports) ?? []])
+    .toEqual(["terminal"]);
+});
+
 
 function link(entry: string, dependencies: { specifier: string; source: string }[]) {
   const ctx = createContext();
