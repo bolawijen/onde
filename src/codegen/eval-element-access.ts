@@ -27,6 +27,12 @@ function safeIndexArithmetic(left: number, right: number, operator: "+" | "-" | 
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
+function safeIndexDivision(left: number, right: number): number | undefined {
+  if (right === 0) return undefined;
+  const value = left / right;
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
 function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
   const a = BigInt(left);
   const b = BigInt(right);
@@ -65,6 +71,7 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case "+": return safeIndexArithmetic(leftValue, rightValue, "+");
       case "-": return safeIndexArithmetic(leftValue, rightValue, "-");
       case "*": return safeIndexArithmetic(leftValue, rightValue, "*");
+      case "/": return safeIndexDivision(leftValue, rightValue);
       case "%": return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
       case "&": return safeIndexBitwise(leftValue, rightValue, "&");
       case "|": return safeIndexBitwise(leftValue, rightValue, "|");
@@ -101,7 +108,8 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
   if (kind === SyntaxKind.BinaryExpression) {
     const right = table.nextSiblings[child];
     const operator = operatorText(table, node);
-    return right !== -1 && ["+", "-", "*", "%", "&", "|", "^"].includes(operator) &&
+    return right !== -1 && ["+", "-", "*", "/", "%", "&", "|", "^"].includes(operator) &&
+      !(operator === "/" && tableIndexConstant(table, right, ctx) === 0) &&
       !(operator === "%" && !isSafeTableModuloDivisor(table, right, ctx)) &&
       canLowerTableElementIndex(table, child, ctx) &&
       canLowerTableElementIndex(table, right, ctx);
@@ -193,6 +201,7 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.PlusToken: return safeIndexArithmetic(left, right, "+");
         case SyntaxKind.MinusToken: return safeIndexArithmetic(left, right, "-");
         case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
+        case SyntaxKind.SlashToken: return safeIndexDivision(left, right);
         case SyntaxKind.PercentToken: return right !== 0 && right !== -1 ? left % right : undefined;
         case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, "&");
         case SyntaxKind.BarToken: return safeIndexBitwise(left, right, "|");
@@ -233,8 +242,9 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
       const binary = expression as ts.BinaryExpression;
       const operator = binary.operatorToken.kind;
       return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
-        operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
+        operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
         operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
+        !(operator === SyntaxKind.SlashToken && elementIndexConstant(binary.right, ctx) === 0) &&
         !(operator === SyntaxKind.PercentToken && !isSafeElementModuloDivisor(binary.right, ctx)) &&
         canLowerElementIndex(binary.left, ctx) && canLowerElementIndex(binary.right, ctx);
     }
