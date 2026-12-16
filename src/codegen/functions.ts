@@ -51,7 +51,11 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
   if (id < 0) return -1;
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames[i] !== id) continue;
-    if (ctx.funcOwnerSources[i] === source) return i;
+    const owner = ctx.funcOwnerSources[i] as AstTable | undefined;
+    // Linked source tables may be wrapped more than once while retaining the
+    // same backing source bytes. Compare that stable identity as well as the
+    // table object so private calls still resolve within their owning module.
+    if (owner === source || owner?.source !== undefined && owner.source === source.source) return i;
   }
   return -1;
 }
