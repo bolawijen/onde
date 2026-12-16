@@ -13,15 +13,13 @@ does not establish a newer self-host result. Do not retire the TypeScript
 parser or mark this checkpoint complete.
 
 The latest branch head inspected for this update is
-`c2afaaf214f894f37de3ca8ccefbaee3d034dded` (2026-12-15; Actions run
-`49579033524`). Its `Test suites` job stops in compile tests: **172 passed,
-4 failed** across 176 tests. All four failures are in
-`tests/compile/array.test.ts` and assert exact machine-code byte sequences
-for fixed-index array reads/writes and variable/computed-index reads. The
-expected byte patterns were not found (`findBytes` returned `-1`). Other
-array initialization and computed-index write tests in that file passed.
-This identifies a focused codegen regression surface; it does not yet prove
-whether the implementation or the byte-level expectations are stale.
+`18247d5f7d2ddeb993b979c52065f6896185dbac` (2026-12-16). It includes the
+float evaluator callback fix. The latest inspected self-host lowering result
+is still the earlier checkpoint below; no newer self-host gate result has
+been established for this head. The most recent compile-test failure set
+inspected before this update was four failures in compile tests; those must
+be rerun on this head before treating them as current. Do not carry forward
+older byte-pattern failures as the current blocker inventory.
 
 The latest inspected self-host lowering result is still commit
 `b94f65274fa55e158f9286d58450eec357011316` (Actions run
@@ -73,7 +71,9 @@ It does **not** prove that the self-host compiler works.
 
 ### Current branch head: `c2afaaf214f894f37de3ca8ccefbaee3d034dded`
 
-Actions run `49579033524` (2026-12-15), job `Test suites`:
+Branch head `18247d5f7d2ddeb993b979c52065f6896185dbac` (2026-12-16); the
+latest self-host gate evidence remains the earlier checkpoint below. No
+self-host result is claimed for this newer head.
 
 - Compile tests: **172 passed, 4 failed** (176 tests across 56 files).
 - All four failures are in `tests/compile/array.test.ts`:
@@ -110,115 +110,96 @@ forward from older runs.
 
 ## Blockers, ordered by dependency
 
-These are work areas, not a claim that there are exactly eight independent
-bugs. Re-scan the latest self-host diagnostics after each foundational fix.
+The order below follows the dependency graph: the compiler must first understand
+its source and modules, then represent and lower values/control flow, then
+allocate machine resources and connect the host. These are work areas, not a
+claim that there are exactly eight independent bugs. Re-scan the latest
+self-host diagnostics after each foundational fix; old diagnostic counts are
+not a current inventory.
 
-1. **Local/register storage**
-   - Function emission now has an rbp-based frame prologue/epilogue and
-     rbp-relative local stack slots. Local identity is no longer limited to
-     the six legacy name registers.
-   - The 100-local compile test passes, alongside tests for aggregate pointers,
-     local frame access, and keeping rbp out of the global-register cache.
-   - Imported function aliases must preserve their frame-capacity metadata;
-     that registration bug is fixed and covered by the latest bootstrap run.
-   - Frame sizing is currently conservative: the prepass counts AST nodes in
-     each function body as an upper bound for local slots. Replace this with a
-     reliable local-binding prepass before optimizing frame size.
-   - Audit remaining `readNameId` / `writeNameId` callsites in expression,
-     call, object, array, and iteration paths. Do not claim every local access
-     path is migrated until those fallbacks are verified.
-   - The standalone linear-scan allocator still consumes separately supplied
-     use/def records and CFG blocks; production lowering does not yet emit
-     virtual-register IR or consume allocation locations. Spill allocation is
-     not yet integrated.
-   - Keep the six-register function-argument ABI limit separate from local
-     stack-slot capacity. Add pressure tests across nested scopes, mutation,
-     calls, branches, and loops as each remaining access path is migrated.
-
-2. **Cross-module symbol resolution and linking**
-   - Imported function aliases now copy their local-frame metadata, keeping
-     parallel function tables aligned.
-   - Native call resolution now defers known local and namespace functions to
-     the user-function linker instead of trying to resolve them as plugin
-     emitters. This removed a large group of false missing-emitter diagnostics.
-   - Remaining missing emitters are actual builtin/plugin gaps; continue
-     resolving imported functions/constants from the module graph rather than
-     guessing from names or raw import text.
-   - Preserve type-only import erasure and module-graph behavior (deduplication,
-     transitive dependencies, and cycles).
-
-3. **Frontend boundary and parser retirement**
+1. **Frontend completeness and parser boundary**
    - The TypeScript/Bun bootstrap parser remains the seed path.
-   - The SoA frontend must parse the complete compiler source and provide all
-     syntax information needed downstream.
-   - The self-host path must not depend on the legacy TypeScript parser adapter
-     or `lib/typescript.js`.
-   - Do not remove the bootstrap parser until the replacement path passes the
-     full compiler-source and bootstrap checks below.
+   - The SoA frontend must parse every compiler source file needed by the
+     build and expose all syntax/semantic information required downstream.
+   - The self-host path must not depend on the legacy TypeScript parser
+     adapter or `lib/typescript.js`.
+   - Keep the bootstrap parser until the replacement path passes the full
+     compiler-source parse, bootstrap, self-build, and rebuild checks.
+
+2. **Module graph, symbols, and linking**
+   - Resolve runtime imports and exported symbols through the module graph;
+     do not guess from names or raw import text.
+   - Imported function aliases now copy local-frame metadata, keeping parallel
+     function tables aligned.
+   - Native call resolution defers known local and namespace functions to the
+     user-function linker rather than treating them as plugin emitters.
+   - Preserve type-only import erasure, dependency deduplication, transitive
+     dependencies, and cycle handling. Remaining missing emitters must be
+     classified as actual builtin/plugin gaps.
+
+3. **Value identity, storage, and function frames**
+   - Keep virtual values, physical registers, local stack slots, spill slots,
+     and global storage as distinct identities.
+   - Global bindings have addressable 8-byte data slots in the ELF RW/NX data
+     segment. Location-aware paths cover identifier access, assignment,
+     compound assignment, updates, conditions, call arguments, and
+     array/object/buffer allocation. Compatibility `readNameId` /
+     `writeNameId` paths remain and must be audited.
+   - Local binding identity, lexical shadowing, frame prologue/epilogue, and
+     rbp-relative stack-slot helpers exist. Audit all remaining local access
+     consumers in expression, call, object, array, and iteration paths.
+   - Frame sizing still uses AST-node count as a conservative upper bound;
+     replace it with a binding/local prepass.
+   - Keep the six-register function-argument ABI limit separate from local
+     stack-slot capacity. Add pressure tests for nested scopes, shadowing,
+     mutation, calls, branches, and loops.
 
 4. **Expression lowering**
-   - Current diagnostics include binary expressions, property and element
-     access, calls/arguments, conditional expressions, `new`, templates,
-     unary/postfix expressions, and parenthesized expressions.
+   - Self-host diagnostics have included binary expressions, property and
+     element access, calls/arguments, conditional expressions, `new`,
+     templates, unary/postfix expressions, and parenthesized expressions.
    - Implement and test each construct independently. A parent diagnostic
-     should not hide the specific unsupported child.
+     must not hide an unsupported child. Re-scan current diagnostics rather
+     than treating this historical list as a live count.
 
 5. **Control-flow lowering**
-   - Current diagnostics include unsupported `if` conditions, loop
-     conditions/steps, `while`, `for...of`, `try`, and `throw`.
-   - Cover break/continue scope, nested loops, omitted loop clauses, and
-     short-circuit conditions with focused tests.
+   - Cover conditional branches, loop conditions/steps, `while`, `for...of`,
+     `try`, and `throw` as required by compiler source.
+   - Test break/continue scope, nested loops, omitted loop clauses, and
+     short-circuit conditions. Existing if/else lowering tests passing does
+     not establish complete control-flow support.
 
-6. **Objects, collections, and memory**
-   - Object literals and object materialization still appear in the self-host
-     diagnostics.
-   - Complete the contracts for object layouts, property slots, arrays,
-     typed arrays, byte buffers, and runtime memory before relying on them in
-     compiler code.
+6. **Objects, collections, memory, and builtins**
+   - Complete object layouts/materialization, property slots, arrays, typed
+     arrays, byte buffers, and runtime memory contracts before relying on
+     them in compiler code.
    - Keep `Bytes`/`Uint8Array` capacity and length metadata distinct from
      object-property layout metadata.
+   - Native lowering supports `Number.isSafeInteger`, `Number.isInteger`,
+     and `Number.isFinite` for currently covered literal/local/parameter
+     shapes. `Array.isArray` has a dedicated plugin and passing compile and
+     codegen coverage for supported call-metadata shapes.
+   - Re-scan for other collection/string/byte builtin gaps. Register only
+     operations with defined runtime/lowering contracts and retain negative
+     tests for unsupported overloads and argument shapes.
 
-7. **Builtins and plugin emitters**
-   - Native lowering now handles `Number.isSafeInteger`,
-     `Number.isInteger`, and `Number.isFinite` for the currently supported
-     literal/local/parameter shapes, with negative coverage for known
-     nonnumeric inputs.
-   - `Array.isArray` has a dedicated plugin implementation in
-     `src/plugins/array.ts`; its compile and codegen tests pass at the latest
-     checkpoint. Its support remains limited to argument kinds represented in
-     call metadata; unknown runtime pointers are deliberately not guessed.
-   - Other collection/string/byte operations still require a fresh
-     self-host diagnostic scan. Older missing-emitter lists are not a
-     verified current inventory.
-   - Register only operations with a defined runtime/lowering contract; keep
-     negative tests for unsupported overloads and argument shapes.
+7. **CFG, virtual-register IR, allocation, and spills**
+   - The standalone linear-scan allocator consumes separately supplied use/def
+     records and CFG blocks; production lowering does not yet emit the
+     virtual-register IR consumed by the allocator.
+   - Connect lowering to CFG/liveness and allocation locations, then integrate
+     spill-slot assignment and reload/store emission. Add register-pressure
+     tests across calls, branches, and loops.
+   - Do not describe the allocator as production-integrated until generated
+     code consumes its locations and spill/reload behavior is tested.
 
-### Current split/import boundary
-
-`src/codegen/eval.ts` has already been split into focused modules including
-`eval-arithmetic.ts`, `eval-assignment.ts`, `eval-buffer-assignment.ts`,
-`eval-constants.ts`, `eval-expression-arithmetic.ts`, `eval-integers.ts`,
-`eval-object-layout.ts`, `eval-predicates.ts`, `eval-property-access.ts`,
-`eval-runtime-strings.ts`, `eval-safe-integer.ts`, `eval-storage.ts`,
-`eval-strings.ts`, and `eval-update.ts`.
-
-The current `eval.ts` still imports these modules with named imports and
-exports the evaluator entry points. This demonstrates that this particular
-split is present in the repository; it does not establish unrestricted
-module-system compatibility. Keep new dependencies one-way, avoid circular
-imports and top-level mutable runtime state, and prefer passing
-`CompilerContext` explicitly. Before adding more splits, verify each new
-module's imports/exports through the self-host module graph and the full
-bootstrap test. Default exports, complex re-exports, and shared mutable
-module state are not accepted as proven capabilities by this checkpoint.
-
-8. **Host and executable boundary**
-   - Source loading, argv/environment access, filesystem operations, process
+8. **Host services and executable boundary**
+   - Source loading, argv/environment, filesystem operations, process
      creation, diagnostics, ELF layout/relocations, and output writing must
      either be supported by the compiler or exposed through a deliberately
      small host interface.
-   - Keep orchestration that requires Bun process APIs outside the source
-     compiled by the self-host path until an explicit host contract exists.
+   - Keep orchestration requiring Bun process APIs outside source compiled by
+     the self-host path until an explicit host contract exists.
 
 ## Acceptance criteria before retiring the old parser
 
