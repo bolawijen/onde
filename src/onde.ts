@@ -53,7 +53,7 @@ function parseSelfhostModule(sourceId, source) {
 
 function isInlineInvocation(): boolean { return Bun.argv[2] === "-e"; }
 const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
-if (!out) exitProcess(1);
+if (!out) exitProcess(context, 1);
 
 if (process.env.NODE_ENV !== 'test')
   console.log("== ONDE ==\nCompiling source...");
