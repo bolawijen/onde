@@ -2,6 +2,10 @@
 
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
+import * as ts from "typescript";
+import { createContext } from "../../src/codegen/context";
+import * as codegen from "../../src/codegen";
+import { typeScriptAstTable } from "../../src/parser/typescript";
 
 test("bare function return writes the undefined value to rax", () => {
   const ctx = compile("function empty() { return; }");
@@ -130,4 +134,24 @@ test("source typeof call arguments select a known truthy template conditional br
   expect(ctx.warnings).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
   expect(data).toContain("string");
+});
+
+test("self-host inline invocation flag lowers from Bun.argv as a boolean local", () => {
+  const source = ts.createSourceFile(
+    "src/onde.ts",
+    `
+      const isInlineInvocation = Bun.argv[2] === "-e";
+      const out = isInlineInvocation ? Bun.argv[5] : Bun.argv[4];
+      if (isInlineInvocation) {
+        let sourcePath = "inline.ts";
+        let sourceText = Bun.argv[3];
+      }
+    `,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const ctx = codegen.generate(typeScriptAstTable(source), createContext());
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.callFuncs).toEqual([]);
 });
