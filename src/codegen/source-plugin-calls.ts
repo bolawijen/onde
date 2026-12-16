@@ -134,7 +134,8 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
     ? "string" : tableTypeof(table, operand, ctx);
   // Match the exact source identifier against runtime-string names before
   // trusting a possibly stale source-table type classification.
-  const sourceOperand = astText(table, index).trim().match(/^typeof\\s+([A-Za-z_$][\\w$]*)$/)?.[1];
+  const sourceText = astText(table, index).trim();
+  const sourceOperand = sourceText.startsWith("typeof") ? sourceText.slice(6).trim() : "";
   if (sourceOperand !== undefined && ctx.runtimeStringVars.some(Boolean)) {
     const sourceId = readIntern(sourceOperand, ctx);
     if (sourceId !== -1 && ctx.runtimeStringVars[sourceId]) type = "string";
