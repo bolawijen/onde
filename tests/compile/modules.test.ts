@@ -784,6 +784,15 @@ test("namespace imports are shadowed by local declarations inside functions", ()
   expect(ctx.warnings).toEqual([]);
 });
 
+test("namespace imports are shadowed by destructured local declarations", () => {
+  const ctx = link(
+    'import * as math from "./math"; function read() { const { math } = { math: { privateValue: 1 } }; return math.privateValue; }',
+    [{ specifier: "./math", source: "export function add() { return 1; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("linker rejects a private namespace member through optional property access", () => {
   const ctx = link(
     'import * as math from "./math"; let result = math?.SECRET;',
