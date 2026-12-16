@@ -687,7 +687,7 @@ export function parse(source: Bytes): AstTable {
       attachChild(ast, expression, right);
       if (operatorKind === SyntaxKind.AmpersandAmpersandToken)
         addAstFlags(ast, expression, AST_FLAG_LOGICAL_AND);
-      else if (operatorKind === SyntaxKind.BarBarToken || operatorKind === SyntaxKind.QuestionQuestionToken)
+      else if (operatorKind === SyntaxKind.BarBarToken)
         addAstFlags(ast, expression, AST_FLAG_LOGICAL_OR);
       left = expression;
     }
