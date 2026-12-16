@@ -18,7 +18,7 @@ import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import { containsCall, containsDivMod } from "./call-analysis";
 export { containsCall, containsDivMod } from "./call-analysis";
 import {
-  allocArray, allocBlob, allocObject, blobCall, dataAddr, stringAddr,
+  allocArray, allocBlob, allocObject, blobCall, dataAddr, stringAddr, evalString,
   getBlob, blobLength, blobType, bufferLength, bufferSigned,
   numericLiteral, objectPropertyOffset,
 } from "./tables";
@@ -26,14 +26,16 @@ import { allocTypedArray } from "./bytes";
 import { funcIndex, funcIndexById, funcIndexInSource, readNameArg } from "./functions";
 import { pluginCall } from "./source-plugin-calls";
 import { warnUnsupported } from "../diagnostic";
-import { maxExpressions, maxTableExpressions } from "../plugins/math";
+import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith, stringEndsWith, stringIncludes } from "./string";
 import { operatorText } from "../parser/ast";
 import { tableTypeof, typeofExpression } from "./call-types";
+import { mathMaxCall } from "./call-math";
 import { resolveMember } from "../plugin";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
+const CALL_CALL_R_RAX = 0;
 export { sourceCall } from "./call-source-dispatch";
 
 // Bun.argv includes the Bun executable and script path before user arguments.
@@ -48,23 +50,10 @@ import { evalUserCall } from "./call-user-arguments";
 export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const callee = callExpr.expression;
 
-  if (callee.kind === SyntaxKind.PropertyAccessExpression) {
-    const access = callee;
-    if (access.expression.kind === SyntaxKind.Identifier &&
-        identifierText(access.expression) === "Math" &&
-        access.name.kind === SyntaxKind.Identifier && identifierText(access.name) === "max") {
-      if (!resolveMember("Math", "max", ctx)) {
-        warnUnsupported(callee, "API Math.max() is not implemented or its plugin is disabled", ctx);
-        return undefined;
-      }
-      for (const arg of callExpr.arguments) {
-        if (typeofExpression(arg, ctx) !== "number")
-          throw new TypeError("Math.max arguments must be numeric expressions");
-      }
-      return maxExpressions(callExpr.arguments, ctx, expr, callExpression);
-    }
-
-  }
+  if (callee.kind === SyntaxKind.PropertyAccessExpression &&
+      callee.expression.kind === SyntaxKind.Identifier && identifierText(callee.expression) === "Math" &&
+      callee.name.kind === SyntaxKind.Identifier && identifierText(callee.name) === "max")
+    return mathMaxCall(callee, callExpr, ctx, expr, callExpression);
 
   // fn(...) where fn is declared in this file
   if (callee.kind === SyntaxKind.Identifier) {
