@@ -52,7 +52,7 @@ import { typeofValue } from "./eval-typeof";
 // right-hand-side slot, r10 holds a divisor for the implicit-division form).
 export const R_RAX = 0;
 const R_R10 = 10;
-const R_R11 = 11;
+const EVAL_R_R11 = 11;
 
 // Evaluate `expr` and leave its value in register `dest`.
 
