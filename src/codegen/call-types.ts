@@ -117,6 +117,56 @@ function literalNullish(table: AstTable, index: number, ctx: CompilerContext): b
   return undefined;
 }
 
+type ReturnTruthinessState = { sawReturn: boolean; allTruthy: boolean; allTruthyStrings: boolean };
+
+function scanTruthyStringReturns(
+  node: ts.Node, root: ts.Node, ctx: CompilerContext, state: ReturnTruthinessState,
+): void {
+  if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
+  if (ts.isReturnStatement(node)) {
+    state.sawReturn = true;
+    if (!node.expression || typeofExpression(node.expression, ctx) !== "string" ||
+        staticExpressionTruthiness(node.expression, ctx) !== true)
+      state.allTruthyStrings = false;
+    return;
+  }
+  for (const child of node.getChildren())
+    scanTruthyStringReturns(child, root, ctx, state);
+}
+
+function scanTruthyReturns(
+  node: ts.Node, root: ts.Node, ctx: CompilerContext, state: ReturnTruthinessState,
+): void {
+  if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
+  if (ts.isReturnStatement(node)) {
+    state.sawReturn = true;
+    if (!node.expression || staticExpressionTruthiness(node.expression, ctx) !== true)
+      state.allTruthy = false;
+    return;
+  }
+  for (const child of node.getChildren())
+    scanTruthyReturns(child, root, ctx, state);
+}
+
+type TypeofReturnState = { foundReturn: boolean; inferred: string | undefined };
+
+function scanTypeofReturns(node: ts.Node, root: ts.Node, ctx: CompilerContext, state: TypeofReturnState): boolean {
+  if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node))) return false;
+  if (ts.isReturnStatement(node)) {
+    state.foundReturn = true;
+    const result = node.expression ? typeofExpression(node.expression, ctx) : "undefined";
+    if (result === undefined || state.inferred !== undefined && state.inferred !== result) {
+      state.inferred = undefined;
+      return true;
+    }
+    state.inferred = result;
+    return false;
+  }
+  for (const child of node.getChildren())
+    if (scanTypeofReturns(child, root, ctx, state)) return true;
+  return false;
+}
+
 function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
   const callee = table.firstChildren[callIndex];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
@@ -128,21 +178,9 @@ function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: C
   if (functionSource && ts.isSourceFile(functionSource)) {
     const statement = functionSource.statements[ctx.funcStmts[functionIndex]];
     if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
-    let sawReturn = false;
-    let allTruthyStrings = true;
-    const visitSource = (node: ts.Node): void => {
-      if (node !== statement.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
-      if (ts.isReturnStatement(node)) {
-        sawReturn = true;
-        if (!node.expression || typeofExpression(node.expression, ctx) !== "string" ||
-            staticExpressionTruthiness(node.expression, ctx) !== true)
-          allTruthyStrings = false;
-        return;
-      }
-      ts.forEachChild(node, visitSource);
-    };
-    visitSource(statement.body);
-    return sawReturn && allTruthyStrings;
+    const state: ReturnTruthinessState = { sawReturn: false, allTruthy: true, allTruthyStrings: true };
+    scanTruthyStringReturns(statement.body, statement.body, ctx, state);
+    return state.sawReturn && state.allTruthyStrings;
   }
   for (let declaration = table.firstChildren[0]; declaration !== -1; declaration = table.nextSiblings[declaration]) {
     if (table.kinds[declaration] !== SyntaxKind.FunctionDeclaration) continue;
@@ -541,19 +579,9 @@ function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext):
   if (source && ts.isSourceFile(source)) {
     const statement = source.statements[ctx.funcStmts[fi]];
     if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
-    let sawReturn = false;
-    let allTruthy = true;
-    const visit = (node: ts.Node): void => {
-      if (node !== statement.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
-      if (ts.isReturnStatement(node)) {
-        sawReturn = true;
-        if (!node.expression || staticExpressionTruthiness(node.expression, ctx) !== true) allTruthy = false;
-        return;
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(statement.body);
-    return sawReturn && allTruthy;
+    const state: ReturnTruthinessState = { sawReturn: false, allTruthy: true, allTruthyStrings: true };
+    scanTruthyReturns(statement.body, statement.body, ctx, state);
+    return state.sawReturn && state.allTruthy;
   }
   // Native-compiler functions retain their source as an AstTable, not a
   // TypeScript SourceFile. Use the same conservative return analysis there.
@@ -712,26 +740,9 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (!statement || statement.kind !== ts.SyntaxKind.FunctionDeclaration) return undefined;
     const fn = statement as ts.FunctionDeclaration;
     if (!fn.body) return undefined;
-    let inferred: string | undefined;
-    let foundReturn = false;
-    const visit = (node: ts.Node): boolean => {
-      if (node !== fn.body && (ts.isFunctionLike(node) || ts.isClassLike(node))) return false;
-      if (ts.isReturnStatement(node)) {
-        foundReturn = true;
-        const result = node.expression ? typeofExpression(node.expression, ctx) : "undefined";
-        if (result === undefined || inferred !== undefined && inferred !== result) {
-          inferred = undefined;
-          return true;
-        }
-        inferred = result;
-        return false;
-      }
-      let stopped = false;
-      ts.forEachChild(node, child => { if (!stopped) stopped = visit(child); });
-      return stopped;
-    };
-    visit(fn.body);
-    return foundReturn ? inferred : "undefined";
+    const state: TypeofReturnState = { inferred: undefined, foundReturn: false };
+    scanTypeofReturns(fn.body, fn.body, ctx, state);
+    return state.foundReturn ? state.inferred : "undefined";
   }
   return undefined;
 }
