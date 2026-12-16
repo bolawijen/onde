@@ -24,7 +24,7 @@ test("function frame prologue saves all callee-saved registers and epilogue rest
     let result = frame(1);
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const entry = ctx.funcOffsets[0];
 
@@ -55,7 +55,7 @@ test("functions store more than six scalar locals in rbp stack slots", () => {
     let result = many();
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const entry = ctx.funcOffsets[0];
   expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
@@ -76,7 +76,7 @@ test("function local stack slots remain distinct across nested shadowing", () =>
     let output = shadow(3);
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const entry = ctx.funcOffsets[0];
   expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
@@ -96,7 +96,7 @@ test("function frame capacity covers one hundred local bindings", () => {
     let result = many();
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcLocalCounts[0]).toBeGreaterThanOrEqual(100);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const entry = ctx.funcOffsets[0];
@@ -114,7 +114,7 @@ test("function aggregate pointers are stored in local frame slots", () => {
     let result = aggregate();
   `);
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const entry = ctx.funcOffsets[0];
   expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
