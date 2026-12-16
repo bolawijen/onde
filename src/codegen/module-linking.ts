@@ -253,11 +253,22 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
 
 function isShadowedByFunctionParameter(source: AstTable, node: number, name: string): boolean {
   for (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
-    if (source.kinds[parent] !== SyntaxKind.FunctionDeclaration) continue;
+    const kind = source.kinds[parent];
+    if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.FunctionExpression &&
+        kind !== SyntaxKind.ArrowFunction && kind !== SyntaxKind.MethodDeclaration &&
+        kind !== SyntaxKind.Constructor) continue;
     for (let child = source.firstChildren[parent]; child !== -1; child = source.nextSiblings[child]) {
-      if (source.kinds[child] === SyntaxKind.Block) break;
-      if (source.kinds[child] === SyntaxKind.Identifier &&
-          readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) return true;
+      const childKind = source.kinds[child];
+      if (childKind === SyntaxKind.Block) break;
+      if (childKind === SyntaxKind.Parameter) {
+        const parameterNames = new Set<string>();
+        addBindingNames(source, child, parameterNames);
+        if (parameterNames.has(name)) return true;
+      } else if (kind === SyntaxKind.FunctionDeclaration && childKind === SyntaxKind.Identifier &&
+          readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) {
+        // The TypeScript adapter flattens function declaration parameters.
+        return true;
+      }
     }
   }
   return false;
