@@ -1,6 +1,6 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, readArgCount, readArgKind, readArgValue } from "../codegen/args";
+import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, readArgCount, readArgKind, readArgValue, readArgString } from "../codegen/args";
 import { bunArg } from "../codegen/calls";
 import { addImm, cmp, jccFalse, jmp, loadByte, movImm, movReg, storeByte, patchJump } from "../codegen/control-flow";
 import { CmpOp } from "../codegen/ops";
