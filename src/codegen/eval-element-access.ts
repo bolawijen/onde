@@ -153,7 +153,7 @@ function indexScratch(dest: number, reserved?: number): number {
 
 function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): number | undefined {
   switch (expression.kind) {
-    case SyntaxKind.NumericLiteral: return Number((expression as ts.NumericLiteral).text);
+    case SyntaxKind.NumericLiteral: return numericIndexLiteral((expression as ts.NumericLiteral).text);
     case SyntaxKind.Identifier:
       return readNumericConstant(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
     case SyntaxKind.ParenthesizedExpression:
@@ -191,7 +191,7 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
   if (!expression) return false;
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
-      return Number.isSafeInteger(Number((expression as ts.NumericLiteral).text));
+      return numericIndexLiteral((expression as ts.NumericLiteral).text) !== undefined;
     case SyntaxKind.Identifier: {
       const id = readIntern(identifierText(expression as ts.Identifier), ctx);
       const constant = readNumericConstant(id, ctx);
@@ -224,7 +224,7 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
 export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: CompilerContext, reserved?: number): void {
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
-      movImm(dest, Number((expression as ts.NumericLiteral).text), ctx);
+      movImm(dest, numericIndexLiteral((expression as ts.NumericLiteral).text)!, ctx);
       return;
     case SyntaxKind.Identifier: {
       const id = readIntern(identifierText(expression as ts.Identifier), ctx);
@@ -289,7 +289,7 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
       const signed = bufferSigned(buffer, ctx);
       const literalIndex = expression.argumentExpression;
       if (literalIndex && literalIndex.kind === SyntaxKind.NumericLiteral) {
-        const displacement = elementDisplacement(Number((literalIndex as ts.NumericLiteral).text), size);
+        const displacement = elementDisplacement(numericIndexLiteral((literalIndex as ts.NumericLiteral).text) ?? Number.NaN, size);
         if (displacement === undefined) return false;
         const base = nameValueRegister(buffer, 8, ctx);
         if (base === undefined) return false;
