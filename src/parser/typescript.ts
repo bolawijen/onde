@@ -82,7 +82,14 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   const kind = node.kind;
   if (kind === ts.SyntaxKind.SourceFile)
     return [...(node as ts.SourceFile).statements].filter((statement) => {
-      if (ts.isImportDeclaration(statement)) return !statement.importClause?.isTypeOnly;
+      if (ts.isImportDeclaration(statement)) {
+        const clause = statement.importClause;
+        if (!clause) return true;
+        if (clause.isTypeOnly) return false;
+        const bindings = clause.namedBindings;
+        return !(bindings && ts.isNamedImports(bindings) && !clause.name &&
+          bindings.elements.length > 0 && bindings.elements.every((element) => element.isTypeOnly));
+      }
       if (ts.isExportDeclaration(statement)) {
         if (statement.isTypeOnly) return false;
         const clause = statement.exportClause;
@@ -124,6 +131,7 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
         result.push(synthetic(SyntaxKind.NamespaceImport, clause.namedBindings, text, [clause.namedBindings.name]));
       } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
         for (const element of clause.namedBindings.elements) {
+          if (element.isTypeOnly) continue;
           const imported = element.propertyName ?? element.name;
           result.push(synthetic(SyntaxKind.ImportSpecifier, element, text, [
             imported,

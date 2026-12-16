@@ -682,6 +682,22 @@ test("linker preserves return layout and parameter metadata for aliased imports"
 });
 
 
+test("TypeScript frontend excludes type-only specifiers from runtime imports", () => {
+  const source = parseTypeScriptSource(
+    "mixed-imports.ts",
+    "import { type InterfaceOnly, runtimeValue as localValue } from './mixed'; import { type OnlyType } from './types'; import type { WholeModule } from './whole';",
+  ) as ts.SourceFile;
+  const ast = typeScriptAstTable(source);
+  const firstImport = ast.firstChildren[0];
+
+  expect(moduleImports(ast)).toEqual(["./mixed"]);
+  expect(importInfo(ast, firstImport)).toEqual({
+    spec: "./mixed",
+    namespace: undefined,
+    bindings: [{ imported: "runtimeValue", local: "localValue" }],
+  });
+});
+
 test("TypeScript frontend excludes type-only specifiers from runtime exports", () => {
   const source = parseTypeScriptSource(
     "mixed.ts",
