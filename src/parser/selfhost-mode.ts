@@ -9,6 +9,6 @@ export function usesNativeParser(argv: readonly string[]): boolean {
   return !runningBootstrap;
 }
 
-export function isSelfhostBuildInvocation(argv: readonly string[]): boolean {
-  return isCompilerSource(argv[2] ?? "");
+export function isSelfhostBuildInvocation(sourcePath: string): boolean {
+  return isCompilerSource(sourcePath);
 }
