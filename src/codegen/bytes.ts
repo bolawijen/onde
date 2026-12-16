@@ -10,8 +10,8 @@ import { identifierText } from "../parser/identifier";
 import { mmap, mmapRegister } from "./syscall";
 import { registerBuffer, numericLiteral } from "./tables";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
-import { addImm, cmp, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
-import { CMP_NE, cmpJccFalse } from "./ops";
+import { addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
+import { CMP_NE } from "./ops";
 
 function astName(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
