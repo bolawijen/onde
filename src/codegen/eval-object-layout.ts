@@ -3,7 +3,7 @@ import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
-import { funcIndex } from "./functions";
+import { funcIndexById } from "./functions";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { objectPropertySlotById, PROP_OBJECT } from "./tables";
@@ -80,7 +80,7 @@ function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContex
   const namespaceId = readIntern(astText(table, receiver), ctx);
   const memberId = readIntern(astText(table, property), ctx);
   if (namespaceId < 0 || memberId < 0) return -1;
-  return namespaceFunction(namespaceId, memberId, ctx) ?? funcIndex(astText(table, property), ctx);
+  return namespaceFunction(namespaceId, memberId, ctx) ?? funcIndexById(memberId, ctx);
 }
 
 function unwrapExpression(table: AstTable, node: number): number {
@@ -98,7 +98,7 @@ export function objectReturnLayout(table: AstTable, call: number, ctx: CompilerC
   if (callee === -1) return -1;
   let fi = -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) {
-    fi = funcIndex(astText(table, callee), ctx);
+    fi = funcIndexById(readIntern(astText(table, callee), ctx), ctx);
   } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiverNode = table.firstChildren[callee];
     const receiver = unwrapExpression(table, receiverNode);
