@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
 import { bunArg, bunArgIndex, callExpression, containsCall, containsDivMod, evalUserCall } from "../../../src/codegen/calls";
 import { createContext } from "../../../src/codegen/context";
+import { tableTypeof } from "../../../src/codegen/call-types";
+import { SyntaxKind } from "../../../src/parser/syntax";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber } from "../../../src/codegen/args";
@@ -954,4 +956,19 @@ test("source call typeof conditional arguments select statically known branches"
     expect(ctx.warnings).toEqual([]);
     expect(argumentValue).toBe(writeIntern(expected, ctx));
   }
+});
+
+
+test("typeof inference follows the truthy branch of a constructor condition", () => {
+  const file = createSourceFile(
+    "constructor-conditional-typeof.ts",
+    'new Example() ? 1 : "fallback";',
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(file);
+  const conditionalIndex = table.kinds.findIndex(kind => kind === SyntaxKind.ConditionalExpression);
+
+  expect(conditionalIndex).toBeGreaterThanOrEqual(0);
+  expect(tableTypeof(table, conditionalIndex, createContext())).toBe("number");
 });
