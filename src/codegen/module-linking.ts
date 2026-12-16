@@ -33,6 +33,38 @@ function collectExportedNames(
 ): Set<string> {
   const names = new Set<string>();
   const visited = new Set<AstTable>();
+  // Star-export walks revisit the same graph edges many times across a deep
+  // chain. Index the supplied graph once so each edge lookup is constant-time.
+  const dependencyById = new Map<string, LinkedSource | null>();
+  for (const dependency of dependencies) {
+    if (dependency.sourceId === undefined) continue;
+    dependencyById.set(
+      dependency.sourceId,
+      dependencyById.has(dependency.sourceId) ? null : dependency,
+    );
+  }
+  const edgesByImporter = new Map<string, Map<string, string | null>>();
+  for (const edge of imports ?? []) {
+    let edges = edgesByImporter.get(edge.importerId);
+    if (edges === undefined) {
+      edges = new Map<string, string | null>();
+      edgesByImporter.set(edge.importerId, edges);
+    }
+    edges.set(
+      edge.specifier,
+      edges.has(edge.specifier) ? null : edge.sourceId,
+    );
+  }
+  const resolveExportDependency = (ownerId: string | undefined, specifier: string): LinkedSource | undefined => {
+    if (ownerId === undefined || imports === undefined) {
+      return resolveLinkedSource(ownerId, specifier, dependencies, imports);
+    }
+    const edges = edgesByImporter.get(ownerId);
+    if (edges === undefined || !edges.has(specifier)) return undefined;
+    const targetId = edges.get(specifier);
+    if (targetId === null || targetId === undefined) return undefined;
+    return dependencyById.get(targetId) ?? undefined;
+  };
   const pending: { ast: AstTable; sourceId: string | undefined }[] = [{ ast: source, sourceId }];
 
   // Star re-exports can form long chains or cycles. Walk them iteratively so
@@ -58,7 +90,7 @@ function collectExportedNames(
       }
       // Only a bare `export *` traverses the dependency; namespace exports are explicit names.
       if (hasExportClause || specifier === undefined) continue;
-      const dependency = resolveLinkedSource(current.sourceId, specifier, dependencies, imports);
+      const dependency = resolveExportDependency(current.sourceId, specifier);
       if (dependency !== undefined && !visited.has(dependency.ast)) {
         pending.push({ ast: dependency.ast, sourceId: dependency.sourceId });
       }
