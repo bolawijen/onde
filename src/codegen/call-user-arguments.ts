@@ -7,6 +7,7 @@ import { movImm, movFloatImm, loadNameLocation, pushReg, popReg, call } from "./
 import { ARG_REG_COUNT, argRegister, recordCall } from "./functions";
 import { warnUnsupported } from "../diagnostic";
 import { bunArg, bunArgIndex } from "./call-arguments";
+import { containsCall } from "./call-analysis";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 const CALL_CALL_R_RAX = 0;
@@ -76,11 +77,16 @@ export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: Compi
   for (let i = 0; i < args.length; i++) {
     // A nested call in a later argument may reuse every ABI argument register.
     // Keep earlier, already-evaluated arguments live across that evaluation.
-    for (let previous = 0; previous < i; previous++)
-      pushReg(argRegister(previous), ctx);
+    const preservePrevious = containsCall(args[i]);
+    if (preservePrevious) {
+      for (let previous = 0; previous < i; previous++)
+        pushReg(argRegister(previous), ctx);
+    }
     const supported = callArgument(argRegister(i), args[i], ctx, expr);
-    for (let previous = i - 1; previous >= 0; previous--)
-      popReg(argRegister(previous), ctx);
+    if (preservePrevious) {
+      for (let previous = i - 1; previous >= 0; previous--)
+        popReg(argRegister(previous), ctx);
+    }
     if (!supported) {
       warnUnsupported(args[i], "function argument cannot be lowered", ctx);
       return undefined;
