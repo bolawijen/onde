@@ -1,7 +1,10 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT } from "../codegen/syscall";
-import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
+import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT, SYS_LSEEK, SYS_MMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE } from "../codegen/syscall";
+import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
+import { addImm, addReg, cmp, jccFalse, jmp, movImm, movReg, patchJump, popReg, pushReg, storeElemIndexed, subReg } from "../codegen/control-flow";
+import { CmpOp, cmpJccFalse } from "../codegen/ops";
+import { movPatch } from "../codegen/patch";
 import { isNameVarRegister, utf8ByteLength } from "../name";
 import { patchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
 import { movImm, movReg } from "../codegen/control-flow";
@@ -132,6 +135,147 @@ export function closeSync(args: number, ctx: CompilerContext): void {
 // Read up to the capacity of a Uint8Array allocated by the compiler. The
 // syscall result (bytes read, zero at EOF, or -errno) remains in rax so a
 // variable declaration can capture it in the usual way.
+// Synchronous UTF-8 file read for self-host module loading. The file size is
+// obtained with lseek so the anonymous mapping is sized per file rather than
+// reserving a large fixed buffer for every module in the graph.
+const MAX_READ_FILE_SIZE = 64 * 1024 * 1024;
+const REG_RAX = 0;
+const REG_RDI = 7;
+const REG_RSI = 6;
+const REG_RDX = 2;
+const REG_R12 = 12; // saved file descriptor
+const REG_R13 = 13; // file length
+const REG_R14 = 14; // mapped output buffer
+const REG_R15 = 15; // bytes read
+
+function exitWhenComparisonFails(op: number, left: number, right: number, ctx: CompilerContext): void {
+  cmp({ reg: left }, { imm: right }, ctx);
+  const accepted = jccFalse(cmpJccFalse(op), ctx);
+  ctx.instructs.push(
+    0xbf, 1, 0, 0, 0,
+    0xb8, SYS_EXIT, 0, 0, 0,
+    0x0f, 0x05,
+  );
+  patchJump(accepted, ctx.instructs.length, ctx);
+}
+
+export function readFileSync(args: number, ctx: CompilerContext): number {
+  const count = readArgCount(args, ctx);
+  if (count === undefined || count < 1 || count > 2)
+    throw new TypeError("readFileSync accepts a path and optional UTF-8 encoding");
+
+  const pathKind = readArgKind(args, 0, ctx);
+  const pathValue = readArgValue(args, 0, ctx);
+  const path = readArgString(args, 0, ctx);
+  if (pathKind === ARG_STRING) {
+    if (path === undefined || path.includes("\\0"))
+      throw new TypeError("readFileSync path must be a valid string without null bytes");
+  } else if ((pathKind !== ARG_CSTRING_REGISTER && pathKind !== ARG_REGISTER) ||
+      pathValue === undefined || !isNameVarRegister(pathValue)) {
+    throw new TypeError("readFileSync path must be a compile-time string or runtime string pointer");
+  }
+
+  if (count === 2) {
+    const encoding = readArgString(args, 1, ctx);
+    if (encoding !== "utf8" && encoding !== "utf-8")
+      throw new TypeError("readFileSync currently supports only UTF-8 encoding");
+  }
+
+  let pathOffset = -1;
+  if (path !== undefined) {
+    pathOffset = ctx.internPool.length;
+    ctx.internPool.writeUtf8(path);
+    ctx.internPool.push(0);
+  }
+
+  // Preserve every callee-saved scratch register used by the emitter. The
+  // source-call wrapper may itself be preserving argument registers.
+  pushReg(REG_R12, ctx);
+  pushReg(REG_R13, ctx);
+  pushReg(REG_R14, ctx);
+  pushReg(REG_R15, ctx);
+
+  // open(path, O_RDONLY)
+  ctx.instructs.push(0xb8, SYS_OPEN, 0, 0, 0);
+  if (pathOffset >= 0) movPatch(REG_RDI, pathOffset, ctx);
+  else movReg(REG_RDI, pathValue!, ctx);
+  movImm(REG_RSI, 0, ctx);
+  movImm(REG_RDX, 0, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  movReg(REG_R12, REG_RAX, ctx);
+
+  // lseek(fd, 0, SEEK_END) gives the exact regular-file size.
+  ctx.instructs.push(0xb8, SYS_LSEEK, 0, 0, 0);
+  movReg(REG_RDI, REG_R12, ctx);
+  movImm(REG_RSI, 0, ctx);
+  movImm(REG_RDX, 2, ctx); // SEEK_END
+  ctx.instructs.push(0x0f, 0x05);
+  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  exitWhenComparisonFails(CmpOp.Le, REG_RAX, MAX_READ_FILE_SIZE, ctx);
+  movReg(REG_R13, REG_RAX, ctx);
+
+  // Rewind before reading the file contents.
+  ctx.instructs.push(0xb8, SYS_LSEEK, 0, 0, 0);
+  movReg(REG_RDI, REG_R12, ctx);
+  movImm(REG_RSI, 0, ctx);
+  movImm(REG_RDX, 0, ctx); // SEEK_SET
+  ctx.instructs.push(0x0f, 0x05);
+  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+
+  // mmap(fileLength + 1) leaves room for a trailing NUL, including empty files.
+  ctx.instructs.push(0xb8, SYS_MMAP, 0, 0, 0);
+  movImm(REG_RDI, 0, ctx);
+  movReg(REG_RSI, REG_R13, ctx);
+  addImm(REG_RSI, 1, ctx);
+  movImm(REG_RDX, PROT_READ | PROT_WRITE, ctx);
+  movImm(10, MAP_PRIVATE | MAP_ANONYMOUS, ctx);
+  movImm(8, -1, ctx);
+  movImm(9, 0, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  movReg(REG_R14, REG_RAX, ctx);
+
+  // Loop until the lseek-reported byte count has been read. A short read is
+  // retried; EOF ends the loop and the zero-filled mapping supplies the NUL.
+  movImm(REG_R15, 0, ctx);
+  const readLoop = ctx.instructs.length;
+  cmp({ reg: REG_R15 }, { reg: REG_R13 }, ctx);
+  const readDone = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+  ctx.instructs.push(0xb8, SYS_READ, 0, 0, 0);
+  movReg(REG_RDI, REG_R12, ctx);
+  movReg(REG_RSI, REG_R14, ctx);
+  addReg(REG_RSI, REG_R15, ctx);
+  movReg(REG_RDX, REG_R13, ctx);
+  subReg(REG_RDX, REG_R15, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  exitWhenComparisonFails(CmpOp.Ge, REG_RAX, 0, ctx);
+  cmp({ reg: REG_RAX }, { imm: 0 }, ctx);
+  const eof = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  addReg(REG_R15, REG_RAX, ctx);
+  const repeat = jmp(ctx);
+  patchJump(repeat, readLoop, ctx);
+  const done = ctx.instructs.length;
+  patchJump(readDone, done, ctx);
+  patchJump(eof, done, ctx);
+
+  // Explicitly write the terminator at the actual number of bytes read.
+  movImm(REG_RAX, 0, ctx);
+  storeElemIndexed(REG_R14, REG_R15, REG_RAX, 1, ctx);
+
+  // close(fd), return the mapped UTF-8 C string in rax.
+  ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0);
+  movReg(REG_RDI, REG_R12, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  movReg(REG_RAX, REG_R14, ctx);
+
+  popReg(REG_R15, ctx);
+  popReg(REG_R14, ctx);
+  popReg(REG_R13, ctx);
+  popReg(REG_R12, ctx);
+  return REG_RAX;
+}
+
 export function readSync(args: number, ctx: CompilerContext): number {
   if (readArgCount(args, ctx) !== 2)
     throw new TypeError("readSync accepts exactly an fd and a Uint8Array buffer");
@@ -307,6 +451,6 @@ export function writevSync(args: number, ctx: CompilerContext): void {
 plugin({
   name: "fs",
   setup(build) {
-    build.module("fs", "object", { openSync, closeSync, readSync, chmodSync, writeSync, writevSync });
+    build.module("fs", "object", { openSync, closeSync, readSync, readFileSync, chmodSync, writeSync, writevSync });
   },
 });
