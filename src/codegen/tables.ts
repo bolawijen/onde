@@ -77,7 +77,7 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const ue = expr as ts.PrefixUnaryExpression;
     if (ue.operator === SyntaxKind.MinusToken && ue.operand.kind === SyntaxKind.NumericLiteral)
-      return -Number((ue.operand as ts.NumericLiteral).text);
+      return -Number((ue.operand as ts.NumericLiteral).text.replaceAll("_", ""));
   }
   return undefined;
 }
