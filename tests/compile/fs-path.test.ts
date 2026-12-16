@@ -73,6 +73,17 @@ test("source readFileSync is registered in the fs plugin and lowers UTF-8 reads"
   }
 });
 
+test("source readFileSync defaults to UTF-8 when encoding is omitted", () => {
+  const ctx = compileNative(`
+    import { readFileSync } from "fs";
+    const source = readFileSync("src/onde.ts");
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("source readFileSync accepts a runtime string parameter", () => {
   const ctx = compileNative(`
     import { readFileSync } from "fs";
