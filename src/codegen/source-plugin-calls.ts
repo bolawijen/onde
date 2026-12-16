@@ -1,0 +1,193 @@
+import { SyntaxKind } from "../parser/syntax";
+import { NAME_VAR_COUNT, nameVarRegister, readIntern, readNameLocation, readNumericConstant, readU32, writeIntern } from "../name";
+import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REG_COUNT, ARG_REGISTER, ARG_STRING, writeArg, writeArgList } from "./args";
+import { resolveMember } from "../plugin";
+import { movReg, popReg, pushReg } from "./control-flow";
+import type { AstTable } from "../parser/ast";
+import { astText } from "./ast-text";
+import type { CompilerContext } from "./context";
+import { funcIndex } from "./functions";
+import { loadNameLocation } from "./local-storage";
+import { getBuffer, bufferSize } from "./tables";
+
+type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
+
+function siblingCount(table: AstTable, node: number): number {
+  let count = 0;
+  for (let child = node; child !== -1; child = table.nextSiblings[child]) count++;
+  return count;
+}
+
+function tableArgvIndex(table: AstTable, index: number): number | undefined {
+  const base = table.firstChildren[index];
+  if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
+      astText(table, table.firstChildren[base]) !== "Bun" ||
+      astText(table, table.nextSiblings[table.firstChildren[base]]) !== "argv" ||
+      table.kinds[table.nextSiblings[base]] !== SyntaxKind.NumericLiteral) return undefined;
+  const argvIndex = Number(astText(table, table.nextSiblings[base]));
+  return Number.isSafeInteger(argvIndex) && argvIndex >= 2 ? argvIndex : undefined;
+}
+
+function countArrayElements(table: AstTable, index: number): number {
+  let count = 0;
+  for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) count++;
+  return count;
+}
+
+function writeArrayElements(childList: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  let i = 0;
+  for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
+    if (!writeSourceArg(childList, i, table, el, ctx)) return false;
+    i++;
+  }
+  return true;
+}
+
+function writeArrayArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const childList = writeArgList(countArrayElements(table, index), ctx);
+  if (!writeArrayElements(childList, table, index, ctx)) return false;
+  writeArg(list, argIndex, ARG_LIST, childList, ctx);
+  return true;
+}
+
+function writeSourceArgv(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const argvIndex = tableArgvIndex(table, index);
+  if (argvIndex === undefined) return false;
+  writeArg(list, argIndex, ARG_ARGV_INDEX, argvIndex, ctx);
+  return true;
+}
+
+type SourceCallArguments = { list: number; savedRegisters: number[] };
+
+function writeSourceArg(
+  list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext,
+  savedRegisters: number[],
+  evaluate: TableExpressionEvaluator,
+): boolean {
+  if (table.kinds[index] === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.StringLiteral) {
+    writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
+    return true;
+  }
+  if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    if (writeIdentifierArg(list, argIndex, name, ctx, savedRegisters)) return true;
+    const id = readIntern(name, ctx);
+    const location = readNameLocation(id, ctx);
+    if (!location || savedRegisters.length >= ARG_REG_COUNT) return false;
+    const register = nameVarRegister(savedRegisters.length);
+    pushReg(register, ctx);
+    savedRegisters.push(register);
+    loadNameLocation(register, location, ctx.functionFrame ?? undefined, ctx);
+    writeArg(list, argIndex, ARG_REGISTER, register, ctx);
+    return true;
+  }
+  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
+  if ((table.kinds[index] === SyntaxKind.ConditionalExpression ||
+       table.kinds[index] === SyntaxKind.CallExpression ||
+       table.kinds[index] === SyntaxKind.BinaryExpression ||
+       table.kinds[index] === SyntaxKind.PrefixUnaryExpression) &&
+      savedRegisters.length < NAME_VAR_COUNT - 1) {
+    const register = nameVarRegister(savedRegisters.length);
+    pushReg(register, ctx);
+    savedRegisters.push(register);
+    if (!evaluate(register, table, ctx, index)) {
+      savedRegisters.pop();
+      popReg(register, ctx);
+      return false;
+    }
+    writeArg(list, argIndex, ARG_REGISTER, register, ctx);
+    return true;
+  }
+  return false;
+}
+
+function buildSourceCallArguments(
+  table: AstTable, callee: number, ctx: CompilerContext, evaluate: TableExpressionEvaluator,
+): SourceCallArguments {
+  const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
+  const savedRegisters: number[] = [];
+  let argIndex = 0;
+  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
+    if (!writeSourceArg(args, argIndex, table, arg, ctx, savedRegisters, evaluate)) {
+      for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
+      throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}, text "${astText(table, arg)}") cannot be lowered`);
+    }
+    argIndex++;
+  }
+  return { list: args, savedRegisters };
+}
+
+type SourceCallEmitter = (args: number, ctx: CompilerContext) => any;
+type SourceCallResolution = { name: string; member: SourceCallEmitter | undefined };
+
+function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerContext, resolveNamespaceFunction: NamespaceFunctionResolver): SourceCallResolution | undefined {
+  if (sourceTable.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = sourceTable.firstChildren[callee];
+    if (sourceTable.kinds[receiver] !== SyntaxKind.Identifier) {
+      ctx.warnings.push(`plugin call receiver at byte ${sourceTable.starts[receiver]} is not an identifier`);
+      return undefined;
+    }
+    const property = sourceTable.nextSiblings[receiver];
+    if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
+    const name = `${astText(sourceTable, receiver)}.${astText(sourceTable, property)}`;
+    const member = ctx.imports.includes(readIntern(name, ctx))
+      ? ctx.builtins[readIntern(name, ctx)] as SourceCallEmitter | undefined
+      : resolveMember(astText(sourceTable, receiver), astText(sourceTable, property), ctx);
+    return { name, member };
+  }
+  if (sourceTable.kinds[callee] === SyntaxKind.Identifier) {
+    const name = astText(sourceTable, callee);
+    if (funcIndex(name, ctx) !== -1) return undefined;
+    const id = readIntern(name, ctx);
+    if (id === -1 || !ctx.imports.includes(id)) {
+      ctx.warnings.push(`plugin function "${name}" is not registered as an import`);
+      return undefined;
+    }
+    return { name, member: ctx.builtins[id] as SourceCallEmitter | undefined };
+  }
+  ctx.warnings.push(`plugin call callee at byte ${sourceTable.starts[callee]} (kind ${sourceTable.kinds[callee]}) is not supported`);
+  return undefined;
+}
+
+function invokeSourceMember(
+  table: AstTable, callee: number, ctx: CompilerContext,
+  resolved: SourceCallResolution,
+  evaluate: TableExpressionEvaluator,
+): void {
+  const built = buildSourceCallArguments(table, callee, ctx, evaluate);
+  try {
+    ctx.sourceCallResult = resolved.member!(built.list, ctx);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    ctx.warnings.push(`source API ${resolved.name}() could not be lowered: ${reason}`);
+    if (ctx.deferPluginErrors) ctx.pluginErrors.push(`${resolved.name}: ${reason}`);
+    else throw error;
+  } finally {
+    for (let i = built.savedRegisters.length - 1; i >= 0; i--)
+      popReg(built.savedRegisters[i], ctx);
+  }
+}
+
+export function pluginCall(
+  dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
+  evaluate: TableExpressionEvaluator, resolveNamespaceFunction: NamespaceFunctionResolver,
+): boolean {
+  const resolved = resolveSourceCall(table, callee, ctx, resolveNamespaceFunction);
+  if (!resolved) return false;
+  if (!resolved.member) {
+    ctx.warnings.push(`plugin function "${resolved.name}" has no registered emitter`);
+    return false;
+  }
+  ctx.sourceCallResult = undefined;
+  invokeSourceMember(table, callee, ctx, resolved, evaluate);
+  if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
+    movReg(dest, ctx.sourceCallResult, ctx);
+  return typeof ctx.sourceCallResult === "number" || statement;
+}
+
+// Lower a source AST call through the same registered plugin emitters as the
+// TypeScript frontend. The call's callee and arguments stay as row indexes.
