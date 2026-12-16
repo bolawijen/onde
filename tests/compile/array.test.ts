@@ -307,9 +307,12 @@ test("bufferLoad: resolves numeric constant identifiers as fixed indexes", () =>
 });
 
 test("bufferLoad: preserves signedness metadata when resolving element width", () => {
-  const ctx = compile(`let padding = 0; let values = [1];`);
+  // A scalar does not consume a buffer ID; use a real array to ensure `values`
+  // is not buffer 1, so the test can detect signedness being read from the
+  // requested buffer rather than accidentally from the first buffer.
+  const ctx = compile(`let padding = [0]; let values = [1];`);
   const id = getBuffer("values", ctx);
-  expect(id).not.toBe(1);
+  expect(id).toBeGreaterThan(1);
   ctx.bufferSizes[id] = 1;
   ctx.bufferSigned[id] = 1;
   ctx.bufferSigned[1] = 0;
@@ -317,8 +320,7 @@ test("bufferLoad: preserves signedness metadata when resolving element width", (
   const before = ctx.instructs.length;
 
   expect(bufferLoad(0, "values", index, id, ctx)).toBe(true);
-  const emitted = ctx.instructs.subarray(before);
-  expect(findBytes(emitted, [0x48, 0x0f, 0xbe])).toBeGreaterThanOrEqual(0);
+  expect(findBytes(ctx.instructs, [0x48, 0x0f, 0xbe], before)).toBeGreaterThanOrEqual(0);
 });
 
 test("bufferLoad: rejects a destination that aliases a local array base before emitting instructions", () => {
