@@ -157,11 +157,15 @@ function findObjectPropertySlot(start: number, count: number, propertyId: number
   return -1;
 }
 
-export function objectPropertySlot(layout: number, property: string, ctx: CompilerContext): number {
+export function objectPropertySlotById(layout: number, propertyId: number, ctx: CompilerContext): number {
   const start = ctx.objectPropStarts[layout];
   const count = ctx.objectPropCounts[layout];
-  if (start === undefined || count === undefined) return -1;
-  return findObjectPropertySlot(start, count, readIntern(property, ctx), ctx);
+  if (start === undefined || count === undefined || propertyId < 0) return -1;
+  return findObjectPropertySlot(start, count, propertyId, ctx);
+}
+
+export function objectPropertySlot(layout: number, property: string, ctx: CompilerContext): number {
+  return objectPropertySlotById(layout, readIntern(property, ctx), ctx);
 }
 
 export function objectLayoutForName(name: string, ctx: CompilerContext): number {
