@@ -1,6 +1,7 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
+import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { getBuffer, bufferSize } from "./tables";
@@ -13,6 +14,16 @@ const R_R10 = 10;
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type BufferTarget = { register: number; size: number; displacement?: number };
+function unsafeNumericLiteral(table: AstTable, index: number): boolean {
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.NumericLiteral)
+    return !Number.isSafeInteger(Number(astText(table, index)));
+  if (kind !== SyntaxKind.PrefixUnaryExpression || operatorText(table, index) !== "-") return false;
+  const operand = table.firstChildren[index];
+  return table.kinds[operand] === SyntaxKind.NumericLiteral &&
+    !Number.isSafeInteger(-Number(astText(table, operand)));
+}
+
 
 function assignBufferValue(
   table: AstTable, arg: number, right: number, target: BufferTarget,
@@ -67,8 +78,7 @@ export function assignTableElement(
   if (buf === -1) return false;
   // Array slots are 64-bit integer values. Reject literals that cannot be
   // represented exactly before resolving the base (which may emit a load).
-  if (table.kinds[right] === SyntaxKind.NumericLiteral &&
-      !Number.isSafeInteger(Number(astText(table, right)))) return false;
+  if (unsafeNumericLiteral(table, right)) return false;
   const size = bufferSize(buf, ctx);
   const displacement = table.kinds[arg] === SyntaxKind.NumericLiteral
     ? elementDisplacement(Number(astText(table, arg)), size)
