@@ -51,7 +51,11 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
     if (item.capacity === undefined) return undefined;
     return { name: item.nameText, type: PROP_OBJECT, value: { instanceCapacity: item.capacity } };
   }
-  return undefined;
+  // Function-return layout discovery only needs the property names and nested
+  // object shapes. Runtime-valued fields (for example state.modules) are
+  // evaluated later when the returned object is emitted, so retain their slot
+  // as unknown instead of discarding the entire return layout.
+  return { name: item.nameText, type: PROP_UNKNOWN, value: undefined };
 }
 
 function literalProperties(table: AstTable, index: number): LiteralProperty[] | undefined {
