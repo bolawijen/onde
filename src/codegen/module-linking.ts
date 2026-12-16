@@ -460,10 +460,26 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
         kind !== SyntaxKind.ArrowFunction && kind !== SyntaxKind.MethodDeclaration &&
         kind !== SyntaxKind.Constructor) continue;
 
-    // Search parameter declarations whose nearest function-like ancestor
-    // is this function. This avoids depending on a particular ParameterList
-    // shape in either parser frontend and does not mistake nested-function
-    // parameters for bindings in the outer function.
+    // The hand-written parser stores ordinary function parameter names
+    // as direct Identifier children (after the function name), rather than
+    // materializing Parameter nodes. Stop at the body so identifiers inside
+    // the function cannot be mistaken for parameters.
+    if (kind === SyntaxKind.FunctionDeclaration) {
+      let sawFunctionName = false;
+      for (let child = source.firstChildren[parent]; child !== -1; child = source.nextSiblings[child]) {
+        const childKind = source.kinds[child];
+        if (childKind === SyntaxKind.Block) break;
+        if (childKind !== SyntaxKind.Identifier) continue;
+        if (!sawFunctionName) {
+          sawFunctionName = true;
+          continue;
+        }
+        if (readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) return true;
+      }
+    }
+
+    // Search explicit Parameter nodes (used by arrow-function and typed
+    // frontends) whose nearest function-like ancestor is this function.
     for (let candidate = 0; candidate < source.kinds.length; candidate++) {
       if (source.kinds[candidate] !== SyntaxKind.Parameter) continue;
       let owner = source.owners[candidate];
