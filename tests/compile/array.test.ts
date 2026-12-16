@@ -3,6 +3,7 @@ import * as ts from "typescript";
 import { compile, parse } from "../harness";
 import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../../src/parser/ast";
 import { bufferLoad, bufferStore } from "../../src/codegen/array";
 import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
 import { sourceCall } from "../../src/codegen/calls";
@@ -265,11 +266,10 @@ test("ElementAccessExpression: emits the literal left operand before computed ar
   const before = ctx.instructs.length;
 
   expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  const emitted = ctx.instructs.subarray(before);
   expect(
-    findBytes(emitted, [0x41, 0xba, 2, 0, 0, 0]) >= 0 ||
-    findBytes(emitted, [0x41, 0xbb, 2, 0, 0, 0]) >= 0 ||
-    findBytes(emitted, [0x41, 0xb8, 2, 0, 0, 0]) >= 0,
+    findBytes(ctx.instructs, [0x41, 0xba, 2, 0, 0, 0], before) >= 0 ||
+    findBytes(ctx.instructs, [0x41, 0xbb, 2, 0, 0, 0], before) >= 0 ||
+    findBytes(ctx.instructs, [0x41, 0xb8, 2, 0, 0, 0], before) >= 0,
   ).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
   expect(ctx.warnings).toEqual([]);
