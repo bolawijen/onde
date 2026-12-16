@@ -58,24 +58,42 @@ function parseElapsed(text: string): number {
 // doubles as the cold-start measurement (no warmup).
 async function profileRun(cmd: string[], wantInstructions: boolean): Promise<Resources> {
   const res: Resources = { coldMs: 0, rssKb: 0, pageFaults: 0, userMs: 0, sysMs: 0, instructions: 0 };
+  let proc: ReturnType<typeof Bun.spawn>;
   try {
-    const proc = Bun.spawn(["/usr/bin/time", "-v", ...cmd], { stdout: "ignore", stderr: "pipe" });
-    const err = await new Response(proc.stderr).text();
-    await proc.exited;
+    proc = Bun.spawn(["/usr/bin/time", "-v", ...cmd], { stdout: "pipe", stderr: "pipe" });
+  } catch (error) {
+    throw new Error(`could not start cold-run target (${cmd.join(" ")}): ${String(error)}`);
+  }
 
-    const rss = err.match(/Maximum resident set size \(kbytes\):\s*(\d+)/);
-    const el = err.match(/Elapsed \(wall clock\) time \(h:mm:ss or m:ss\):\s*([\d:.]+)/);
-    const user = err.match(/User time \(seconds\):\s*([\d.]+)/);
-    const sys = err.match(/System time \(seconds\):\s*([\d.]+)/);
-    const minor = err.match(/Minor \([^)]*\) page faults:\s*(\d+)/);
-    const major = err.match(/Major \([^)]*\) page faults:\s*(\d+)/);
+  const [out, err, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
 
-    if (rss) res.rssKb = parseInt(rss[1], 10);
-    if (el) res.coldMs = parseElapsed(el[1]);
-    if (user) res.userMs = parseFloat(user[1]) * 1000;
-    if (sys) res.sysMs = parseFloat(sys[1]) * 1000;
-    res.pageFaults = (minor ? parseInt(minor[1], 10) : 0) + (major ? parseInt(major[1], 10) : 0);
-  } catch {}
+  const rss = err.match(/Maximum resident set size \\(kbytes\\):\\s*(\\d+)/);
+  const el = err.match(/Elapsed \\(wall clock\\) time \\(h:mm:ss or m:ss\\):\\s*([\\d:.]+)/);
+  const user = err.match(/User time \\(seconds\\):\\s*([\\d.]+)/);
+  const sys = err.match(/System time \\(seconds\\):\\s*([\\d.]+)/);
+  const minor = err.match(/Minor \\([^)]*\\) page faults:\\s*(\\d+)/);
+  const major = err.match(/Major \\([^)]*\\) page faults:\\s*(\\d+)/);
+
+  if (rss) res.rssKb = parseInt(rss[1], 10);
+  if (el) res.coldMs = parseElapsed(el[1]);
+  if (user) res.userMs = parseFloat(user[1]) * 1000;
+  if (sys) res.sysMs = parseFloat(sys[1]) * 1000;
+  res.pageFaults = (minor ? parseInt(minor[1], 10) : 0) + (major ? parseInt(major[1], 10) : 0);
+
+  if (exitCode !== 0) {
+    const signalCode = (proc as unknown as { signalCode?: number | null }).signalCode;
+    const details = [
+      `target exited during cold-run profiling (exit code ${exitCode}${signalCode ? `, signal ${signalCode}` : ""})`,
+      `command: ${cmd.join(" ")}`,
+      out.trim() ? `stdout:\n${out.trim()}` : "",
+      err.trim() ? `stderr:\n${err.trim()}` : "",
+    ].filter(Boolean).join("\n\n");
+    throw new Error(details.slice(-12000));
+  }
 
   if (wantInstructions) res.instructions = await getInstructions(cmd);
   return res;
