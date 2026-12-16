@@ -153,16 +153,16 @@ test("compiler supports six positional function arguments", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("compiler rejects a seventh positional function argument", () => {
+test("compiler passes a seventh positional function argument on the stack", () => {
   const ctx = generate(
-    parse("function tooMany(a, b, c, d, e, f, g) { return a; }"),
+    parse("function sum(a, b, c, d, e, f, g) { return g; } let result = sum(1, 2, 3, 4, 5, 6, 7);"),
     createContext(),
   );
 
-  expect(ctx.warnings).toEqual([
-    'function "tooMany" at byte 0 has 7 parameters; the current limit is 6',
-  ]);
-  expect(ctx.funcNames).toHaveLength(0);
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcParamCounts).toEqual([7]);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("linker rejects duplicate local names across import declarations", () => {
