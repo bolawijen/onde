@@ -9,7 +9,7 @@
 //     const ast = compile(toBytes("let i = 0; for (i = 0; i < 2; i++) {}"));
 //     const ctx = createContext();
 //     zimmerframe(ctx).walk(ast);
-//     expect(ctx.warnings).toEqual([]);
+//     expect(Array.from(ctx.warnings)).toEqual([]);
 //     expect(ctx.instructs.length).toBeGreaterThan(0);
 //   });
 // });
