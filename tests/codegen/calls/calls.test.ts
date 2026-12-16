@@ -889,20 +889,20 @@ test("source call typeof arguments classify runtime string variables", () => {
   const ctx = createContext();
   const messageId = writeIntern("message", ctx);
   ctx.runtimeStringVars[messageId] = 1;
-  let argumentValue: number | undefined;
+  let argumentValue: string | undefined;
   ctx.modules.push({
     specifier: "test",
     loader: "object",
     members: {
       accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
         expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
-        argumentValue = readArgNumber(args, 0, context);
+        argumentValue = readArgString(args, 0, context);
       },
     },
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(ctx.warnings).toEqual([]);
-  expect(argumentValue).toBe(writeIntern("string", ctx));
+  expect(argumentValue).toBe("string");
 });
 
 
@@ -920,20 +920,20 @@ test("source call typeof conditional arguments infer matching branch types", () 
       true,
     );
     const ctx = createContext();
-    let argumentValue: number | undefined;
+    let argumentValue: string | undefined;
     ctx.modules.push({
       specifier: "test",
       loader: "object",
       members: {
         accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
-          argumentValue = readArgNumber(args, 0, context);
+          argumentValue = readArgString(args, 0, context);
         },
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(ctx.warnings).toEqual([]);
-    expect(argumentValue).toBe(writeIntern(expected, ctx));
+    expect(argumentValue).toBe(expected);
   }
 });
 
@@ -974,20 +974,20 @@ test("source call typeof conditional arguments select statically known branches"
       true,
     );
     const ctx = createContext();
-    let argumentValue: number | undefined;
+    let argumentValue: string | undefined;
     ctx.modules.push({
       specifier: "test",
       loader: "object",
       members: {
         accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
-          argumentValue = readArgNumber(args, 0, context);
+          argumentValue = readArgString(args, 0, context);
         },
       },
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(ctx.warnings).toEqual([]);
-    expect(argumentValue).toBe(writeIntern(expected, ctx));
+    expect(argumentValue).toBe(expected);
   }
 });
 
