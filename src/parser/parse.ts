@@ -243,7 +243,8 @@ export function parse(source: Bytes): AstTable {
         expression = nonNull;
         continue;
       }
-      if (tokens.kinds[token] === SyntaxKind.AsKeyword) {
+      if (tokens.kinds[token] === SyntaxKind.AsKeyword ||
+          tokens.kinds[token] === SyntaxKind.SatisfiesKeyword) {
         token++;
         const typeStart = token;
         let angle = 0, square = 0, brace = 0, paren = 0;
