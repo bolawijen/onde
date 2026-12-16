@@ -1,4 +1,4 @@
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import type { CompilerContext, OndeModule } from "./codegen/context";
 
 // ─── onde extensions ─────────────────────────────────────────────────────
@@ -31,10 +31,13 @@ export function plugin(p: OndePlugin): void {
 // package.json. No list (or no package.json) enables every registered
 // extension, which is what keeps existing user code compiling unchanged.
 function enabledNames(): string[] | undefined {
-  let pkg: any;
-  try { pkg = JSON.parse(readFileSync("package.json", "utf8")); }
-  catch { return undefined; }
-  const list = pkg?.onde?.plugins;
+  if (!existsSync("package.json")) return undefined;
+  const pkg: any = JSON.parse(readFileSync("package.json", "utf8"));
+  if (pkg === undefined) return undefined;
+  const onde = pkg.onde;
+  if (onde === undefined) return undefined;
+  const list = onde.plugins;
+  if (list === undefined) return undefined;
   return Array.isArray(list) ? list : undefined;
 }
 
@@ -43,12 +46,13 @@ export function loadModules(): OndeModule[] {
   const names = enabledNames();
   const modules: OndeModule[] = [];
   const build: Build = {
-    module(specifier, loader, contents) {
+    module: (specifier, loader, contents) => {
       modules.push({ specifier, loader, members: contents });
     },
   };
 
-  for (const p of registry) {
+  for (let index = 0; index < registry.length; index++) {
+    const p = registry[index];
     if (names && !names.includes(p.name)) continue;
     p.setup(build);
   }
@@ -58,7 +62,8 @@ export function loadModules(): OndeModule[] {
 // Is `specifier` a module contributed by an enabled extension? Decides whether
 // `import ... from "<specifier>"` binds anything.
 export function isModule(specifier: string, ctx: CompilerContext): boolean {
-  for (const module of ctx.modules) {
+  for (let index = 0; index < ctx.modules.length; index++) {
+    const module = ctx.modules[index];
     if (module.specifier === specifier) return true;
   }
   return false;
@@ -67,7 +72,8 @@ export function isModule(specifier: string, ctx: CompilerContext): boolean {
 // The member a `<specifier>.<member>(...)` call resolves to, or undefined when
 // no enabled extension contributed it.
 export function resolveMember(specifier: string, member: string, ctx: CompilerContext): OndeFunction | undefined {
-  for (const module of ctx.modules) {
+  for (let index = 0; index < ctx.modules.length; index++) {
+    const module = ctx.modules[index];
     if (module.specifier === specifier) return module.members[member];
   }
   return undefined;
