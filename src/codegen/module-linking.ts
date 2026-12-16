@@ -69,16 +69,30 @@ type ImportInfo = {
 
 function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
   if (info.bindings.length === 0) return true;
-  const localFunctions = new Set<string>();
-  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
-    if (source.kinds[node] !== SyntaxKind.FunctionDeclaration) continue;
+  const localDeclarations = new Set<string>();
+  const addName = (node: number): void => {
     const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-      localFunctions.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+      localDeclarations.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+  };
+  const collectVariables = (node: number): void => {
+    if (node === -1) return;
+    if (source.kinds[node] === SyntaxKind.VariableDeclaration) addName(node);
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
+      collectVariables(child);
+  };
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    const kind = source.kinds[node];
+    if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ClassDeclaration ||
+        kind === SyntaxKind.EnumDeclaration) {
+      addName(node);
+    } else if (kind === SyntaxKind.VariableStatement) {
+      collectVariables(node);
+    }
   }
   for (const binding of info.bindings) {
-    if (!localFunctions.has(binding.local)) continue;
-    ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${binding.local}", which conflicts with a local function declaration`);
+    if (!localDeclarations.has(binding.local)) continue;
+    ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${binding.local}", which conflicts with a local declaration`);
     return false;
   }
   return true;
