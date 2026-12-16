@@ -19,7 +19,10 @@ function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerCont
 
 function literalTruthiness(table: AstTable, index: number): boolean | undefined {
   let node = index;
-  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression)
     node = table.firstChildren[node];
   const kind = table.kinds[node];
   if (kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.TrueKeyword ||

@@ -931,6 +931,9 @@ test("source call typeof conditional arguments select statically known branches"
     ['typeof (typeof missingValue ? "yes" : 1)', "string"],
     ['typeof (`${target()}` ? "yes" : 1)', "string"],
     ['typeof (new MissingConstructor() ? "yes" : 1)', "string"],
+    ['typeof (("" as string) ? 1 : "fallback")', "string"],
+    ['typeof ((""!) ? 1 : "fallback")', "string"],
+    ['typeof (("" satisfies string) ? 1 : "fallback")', "string"],
   ] as const;
 
   for (const [expression, expected] of cases) {
