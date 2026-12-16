@@ -89,22 +89,11 @@ function userCallArguments(
   if (preservePrevious) {
     for (let previous = 0; previous < argIndex; previous++) pushReg(argRegister(previous), ctx);
   }
-  // Keep a direct nested call's result in rax until the saved argument
-  // registers have been restored. Moving it into the current argument register
-  // before the pops makes the call/restore sequence harder to reason about and
-  // can overwrite the expected ABI preservation boundary.
-  const directNestedUserCall =
-    table.kinds[arg] === SyntaxKind.CallExpression && resolveUserFunction(table, arg, ctx) !== -1;
-  const supported = directNestedUserCall
-    ? sourceUserCall(CALL_CALL_R_RAX, table, arg, ctx, expr)
-    : lowerSourceCallArgument(argRegister(argIndex), table, arg, ctx, expr);
+  const supported = lowerSourceCallArgument(argRegister(argIndex), table, arg, ctx, expr);
   if (preservePrevious) {
     for (let previous = argIndex - 1; previous >= 0; previous--) popReg(argRegister(previous), ctx);
   }
   if (!supported) return false;
-  if (directNestedUserCall && argRegister(argIndex) !== CALL_CALL_R_RAX) {
-    movReg(argRegister(argIndex), CALL_CALL_R_RAX, ctx);
-  }
 
   return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
 }
