@@ -251,9 +251,28 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
   return receiver;
 }
 
-function isShadowedByFunctionParameter(source: AstTable, node: number, name: string): boolean {
-  for (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
+function isShadowedByLocalBinding(source: AstTable, node: number, name: string): boolean {
+  for ( (let parent = source.owners[node]; parent !== -1; parent = source.owners[parent]) {
     const kind = source.kinds[parent];
+    if (kind === SyntaxKind.Block) {
+      const pending = [parent];
+      while (pending.length > 0) {
+        const current = pending.pop()!;
+        for (let child = source.firstChildren[current]; child !== -1; child = source.nextSiblings[child]) {
+          const childKind = source.kinds[child];
+          if (childKind === SyntaxKind.Block || childKind === SyntaxKind.FunctionDeclaration ||
+              childKind === SyntaxKind.FunctionExpression || childKind === SyntaxKind.ArrowFunction) continue;
+          if (childKind === SyntaxKind.VariableDeclaration || childKind === SyntaxKind.ClassDeclaration ||
+              childKind === SyntaxKind.EnumDeclaration) {
+            const binding = source.firstChildren[child];
+            const names = new Set<string>();
+            if (binding !== -1) addBindingNames(source, binding, names);
+            if (names.has(name)) return true;
+          }
+          pending.push(child);
+        }
+      }
+    }
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.FunctionExpression &&
         kind !== SyntaxKind.ArrowFunction && kind !== SyntaxKind.MethodDeclaration &&
         kind !== SyntaxKind.Constructor) continue;
@@ -267,7 +286,6 @@ function isShadowedByFunctionParameter(source: AstTable, node: number, name: str
         if (parameterNames.has(name)) return true;
       } else if (kind === SyntaxKind.FunctionDeclaration && childKind === SyntaxKind.Identifier &&
           readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) {
-        // The TypeScript adapter flattens function declaration parameters.
         return true;
       }
     }
@@ -289,7 +307,7 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   const namespaceName = readUtf8(
     source.source, source.starts[namespaceReceiver], nodeLength(source, namespaceReceiver),
   );
-  if (isShadowedByFunctionParameter(source, node, namespaceName)) return true;
+  if (isShadowedByLocalBinding(source, node, namespaceName)) return true;
   const namespace = ctx.namespaceImports.get(namespaceName);
   if (!namespace) return true;
   const elementAccess = source.kinds[node] === SyntaxKind.ElementAccessExpression;
