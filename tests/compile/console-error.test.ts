@@ -13,6 +13,6 @@ test("console.error writes to stderr", () => {
       break;
     }
   }
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(writesToStderr).toBe(true);
 });
