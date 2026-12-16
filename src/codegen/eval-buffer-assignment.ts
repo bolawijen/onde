@@ -22,10 +22,13 @@ function unsafeNumericLiteral(table: AstTable, index: number): boolean {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral)
     return !Number.isSafeInteger(numericLiteralValue(table, index));
-  if (kind !== SyntaxKind.PrefixUnaryExpression || operatorText(table, index) !== "-") return false;
+  if (kind !== SyntaxKind.PrefixUnaryExpression) return false;
+  const operator = operatorText(table, index);
+  if (operator !== "-" && operator !== "+") return false;
   const operand = table.firstChildren[index];
-  return table.kinds[operand] === SyntaxKind.NumericLiteral &&
-    !Number.isSafeInteger(-numericLiteralValue(table, operand));
+  if (table.kinds[operand] !== SyntaxKind.NumericLiteral) return false;
+  const value = numericLiteralValue(table, operand);
+  return !Number.isSafeInteger(operator === "-" ? -value : value);
 }
 
 
