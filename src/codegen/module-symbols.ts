@@ -4,6 +4,28 @@ import type { AstTable } from "../parser/ast";
 import { AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
 
+function forEachVariableDeclaration(source: AstTable, statement: number, visit: (declaration: number) => void): void {
+  for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
+    if (source.kinds[child] === SyntaxKind.VariableDeclaration) {
+      visit(child);
+    } else if (source.kinds[child] === SyntaxKind.VariableDeclarationList) {
+      for (let declaration = source.firstChildren[child]; declaration !== -1; declaration = source.nextSiblings[declaration]) {
+        if (source.kinds[declaration] === SyntaxKind.VariableDeclaration) visit(declaration);
+      }
+    }
+  }
+}
+
+function addVariableExportNames(source: AstTable, statement: number, add: (name: string) => boolean): boolean {
+  let valid = true;
+  forEachVariableDeclaration(source, statement, (declaration) => {
+    const name = source.firstChildren[declaration];
+    if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
+        !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) valid = false;
+  });
+  return valid;
+}
+
 export function validateUniqueExports(source: AstTable, specifier: string, ctx: CompilerContext): boolean {
   const seen = new Set<string>();
   const add = (name: string): boolean => {
@@ -33,8 +55,11 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement &&
         kind !== SyntaxKind.ClassDeclaration) continue;
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
-    const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
-    const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+    if (kind === SyntaxKind.VariableStatement) {
+      if (!addVariableExportNames(source, node, add)) return false;
+      continue;
+    }
+    const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
         !add(readUtf8(source.source, source.starts[name], nodeLength(source, name)))) return false;
   }
@@ -70,8 +95,11 @@ export function exportedNames(source: AstTable): Set<string> {
     }
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
-    const declaration = kind === SyntaxKind.VariableStatement ? source.firstChildren[node] : node;
-    const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+    if (kind === SyntaxKind.VariableStatement) {
+      addVariableExportNames(source, node, (name) => { names.add(name); return true; });
+      continue;
+    }
+    const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
       names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
   }
