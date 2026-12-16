@@ -150,8 +150,11 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
       const operandTruthiness = literalTruthiness(table, operand);
       return operandTruthiness === undefined ? undefined : !operandTruthiness;
     }
-    if (operator === "-" && table.kinds[operand] === SyntaxKind.BigIntLiteral)
-      return BigInt(astText(table, operand).replaceAll("_", "").slice(0, -1)) !== 0n;
+    if (operator === "+" || operator === "-") {
+      const numericValue = literalNumberValue(table, node);
+      if (typeof numericValue === "bigint") return numericValue !== 0n;
+      if (typeof numericValue === "number") return numericValue !== 0;
+    }
     if (operator === "~") {
       let valueNode = operand;
       let negative = false;
@@ -174,8 +177,6 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
         return ~(negative ? -value : value) !== 0;
       }
     }
-    if ((operator === "+" || operator === "-") && table.kinds[operand] === SyntaxKind.NumericLiteral)
-      return Number(astText(table, operand).replaceAll("_", "")) !== 0;
   }
   return undefined;
 }
