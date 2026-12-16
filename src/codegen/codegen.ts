@@ -75,7 +75,9 @@ function checkpointCodegen(ctx: CompilerContext): CodegenCheckpoint {
 
 function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): void {
   const checkpointWarnings = checkpoint.warnings;
-  const warnings = Array.from(ctx.warnings).filter((warning) => !checkpointWarnings.has(warning));
+  const warnings: string[] = [];
+  for (const warning of ctx.warnings)
+    if (!checkpointWarnings.has(warning)) warnings.push(warning);
   // The compiler context has a fixed set of own properties. Keep the
   // append-only plugin error array by reference across rollback; every other
   // context field is restored from the checkpoint snapshot.
@@ -239,8 +241,17 @@ function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContex
 }
 
 function forOfStringValues(table: AstTable, iterable: number): IterationValue[] {
-  const value = readUtf8(table.source, table.starts[iterable], nodeLength(table, iterable)).slice(1, -1);
-  return [...value].map((str) => ({ str }));
+  const start = table.starts[iterable] + 1;
+  const end = table.starts[iterable] + nodeLength(table, iterable) - 1;
+  const values: IterationValue[] = [];
+  for (let offset = start; offset < end;) {
+    const first = table.source.getUint8(offset);
+    const length = first < 0x80 ? 1 : first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
+    if (offset + length > end) return [];
+    values.push({ str: readUtf8(table.source, offset, length) });
+    offset += length;
+  }
+  return values;
 }
 
 function forOfArrayResult(
@@ -374,6 +385,26 @@ function parent(node, index) {
   return (node as ts.Node).parent.kind
 }
 
+function evaluateMaterializedObjectValue(
+  dest: number, table: AstTable, value: number, ctx: CompilerContext,
+): boolean {
+  return expr(dest, table, ctx, value);
+}
+
+function materializeReturnObject(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext, layout: number,
+): boolean {
+  return materializeObjectLiteral(dest, table, index, ctx, evaluateMaterializedObjectValue, layout) !== undefined;
+}
+
+function emitReturnObjectBranch(
+  table: AstTable, branch: number, ctx: CompilerContext, layout: number,
+): boolean {
+  if (table.kinds[branch] === SyntaxKind.ObjectLiteralExpression)
+    return materializeReturnObject(R_RAX, table, branch, ctx, layout);
+  return expr(R_RAX, table, ctx, branch);
+}
+
 export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
   const table = (node as AstTable).kinds ? (node as AstTable) : undefined;
   const kind = table ? table.kinds[index] : (node as ts.Node).kind;
@@ -414,9 +445,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         } else {
           const returnLayout = ctx.funcReturnLayouts[ctx.activeFunction] ?? -1;
           if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ObjectLiteralExpression) {
-            const layout = materializeObjectLiteral(R_RAX, table, expression, ctx, (dest, ast, value, context) =>
-              expr(dest, ast, context, value), returnLayout);
-            if (layout === undefined) return;
+            if (!materializeReturnObject(R_RAX, table, expression, ctx, returnLayout)) return;
           } else if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ConditionalExpression) {
             const conditionIndex = table.firstChildren[expression];
             const whenTrue = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
@@ -425,17 +454,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
             if (!condition || whenTrue === -1 || whenFalse === -1) return;
             cmp(condition.left, condition.right, ctx);
             const otherwise = jccFalse(condition.jcc, ctx);
-            const emitBranch = (branch: number): boolean => {
-              if (table.kinds[branch] === SyntaxKind.ObjectLiteralExpression) {
-                return materializeObjectLiteral(R_RAX, table, branch, ctx, (dest, ast, value, context) =>
-                  expr(dest, ast, context, value), returnLayout) !== undefined;
-              }
-              return expr(R_RAX, table, ctx, branch);
-            };
-            if (!emitBranch(whenTrue)) return;
+            if (!emitReturnObjectBranch(table, whenTrue, ctx, returnLayout)) return;
             const done = jmp(ctx);
             patchJump(otherwise, ctx.instructs.length, ctx);
-            if (!emitBranch(whenFalse)) return;
+            if (!emitReturnObjectBranch(table, whenFalse, ctx, returnLayout)) return;
             patchJump(done, ctx.instructs.length, ctx);
           } else if (!expr(R_RAX, table, ctx, expression)) return;
         }
@@ -490,7 +512,13 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (!bindings && imp.importClause && !imp.importClause.name)
         warnUnsupported(node, "only named plugin imports are supported", ctx);
       if (source?.namespace && specModule) {
-        const module = ctx.modules.find((item) => item.specifier === spec);
+        let module = ctx.modules[0];
+        for (const candidate of ctx.modules) {
+          if (candidate.specifier === spec) {
+            module = candidate;
+            break;
+          }
+        }
         if (!module) {
           addWarning(ctx, `source namespace import from "${spec}" is not a registered plugin module`);
           return;
@@ -798,9 +826,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     case SyntaxKind.SwitchStatement:
       if ((node as AstTable).source) {
-        switchStatementTable(index, node as AstTable, (child, childTable, childCtx) => visit(child, childTable, childCtx), ctx);
+        switchStatementTable(index, node as AstTable, visit, ctx);
       } else {
-        switchStatement(node as ts.SwitchStatement, (child, childCtx) => visit(index, child, childCtx), ctx);
+        switchStatement(node as ts.SwitchStatement, index, visit, ctx);
       }
       return;
 
