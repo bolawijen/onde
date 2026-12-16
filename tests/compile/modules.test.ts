@@ -586,6 +586,21 @@ test("namespace constants are not hidden by same-named functions in other module
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(42);
 });
 
+test("linker rejects duplicate private constant names across modules instead of overwriting values", () => {
+  const ctx = link(
+    'import { readA } from "./a"; import { readB } from "./b"; let result = readA() + readB();',
+    [
+      { specifier: "./a", source: "const VALUE = 1; export function readA() { return VALUE; }" },
+      { specifier: "./b", source: "const VALUE = 2; export function readB() { return VALUE; }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked modules declare duplicate constant name "VALUE"; module-scoped constant storage is required',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linked dependency reads constants through its namespace import", () => {
   const ctx = link(
     'import { read } from "./reader"; let result = read();',

@@ -177,6 +177,27 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     }
     return undefined;
   };
+  // The current constant table is keyed by interned name, not module identity.
+  // Reject duplicate module-level names rather than silently letting the last
+  // dependency overwrite the value observed by every other module.
+  const constantOwners = new Map<number, AstTable>();
+  for (const source of ctx.moduleSources) {
+    for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+      if (source.kinds[node] !== SyntaxKind.VariableStatement ||
+          (source.flags[node] & AST_FLAG_CONST) === 0) continue;
+      const declaration = source.firstChildren[node];
+      const name = declaration === -1 ? -1 : source.firstChildren[declaration];
+      if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
+      const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
+      const owner = constantOwners.get(id);
+      if (owner && owner !== source) {
+        const symbol = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+        ctx.warnings.push(`linked modules declare duplicate constant name "${symbol}"; module-scoped constant storage is required`);
+        return ctx;
+      }
+      constantOwners.set(id, source);
+    }
+  }
   // Numeric module constants live in the constant table, not the six
   // callee-saved variable registers. This keeps private constants independent
   // of the number of linked modules.
