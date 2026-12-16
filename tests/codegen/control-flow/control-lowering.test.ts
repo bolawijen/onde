@@ -24,6 +24,13 @@ test("logical short-circuit conditions lower", () => {
   expectLowered("let a = 0; if (a || true) a = 1;");
 });
 
+test("unsupported if conditions discard partial short-circuit code", () => {
+  const baseline = compile("let a = 1;");
+  const unsupported = compile("let a = 1; if ((a + 1) && missing()) a = 2;");
+  expect(unsupported.instructs).toEqual(baseline.instructs);
+  expect(unsupported.warnings.length).toBeGreaterThan(0);
+});
+
 test("conditional expressions lower", () => {
   expectLowered("const check = 1; const value = check === 1 ? 23 : 42;");
 });

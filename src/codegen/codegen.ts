@@ -629,8 +629,12 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const table = node as AstTable;
       if (table.source) {
         const conditionIndex = table.firstChildren[index];
+        const conditionStart = ctx.instructs.length;
         const cond = resolveCondition(table, ctx, conditionIndex);
         if (!cond) {
+          // Roll back code emitted by earlier operands when a later short-circuit
+          // operand is unsupported; a failed if must not leak partial instructions.
+          ctx.instructs.length = conditionStart;
           // ctx.warnings.push(`source IfStatement condition at byte ${table.starts[conditionIndex]} is not lowered`);
           ctx.warnings.push(notLowered(table, index, {
             what: `IfStatement condition at byte ${table.starts[conditionIndex]}`,
@@ -654,8 +658,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
 
+      const conditionStart = ctx.instructs.length;
       const cond = resolveCondition(is.expression, ctx);
       if (!cond) {
+        ctx.instructs.length = conditionStart;
         warnUnsupported(is.expression, "IfStatement condition is not supported; branch omitted", ctx);
         return;
       }
