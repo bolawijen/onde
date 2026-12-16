@@ -167,6 +167,22 @@ test("parenthesized unary numeric identifier addition widens a boolean property 
   expect(ctx.warnings).toEqual([]);
 });
 
+test("bitwise-not numeric identifier addition widens a boolean property to number", () => {
+  const ctx = compile(`
+    let state = { enabled: true };
+    let delta = 2;
+    state.enabled += ~delta;
+  `);
+
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
+  expect(ctx.warnings).toEqual([]);
+});
+
 test("numeric binary expression addition widens a boolean property to number", () => {
   const ctx = compile(`
     let state = { enabled: true };
