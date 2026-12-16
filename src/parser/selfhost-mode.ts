@@ -1,9 +1,11 @@
 export function isCompilerSource(input: string): boolean {
-  if (input.endsWith("src/onde.ts")) return true;
-  return input.endsWith("src\\onde.ts");
+  if (input.length === 11) return input.endsWith("src/onde.ts");
+  if (input.endsWith("/src/onde.ts")) return true;
+  return input.endsWith("\\src\\onde.ts");
 }
 
-export function usesNativeParser(launcher: string | undefined): boolean {
+export function usesNativeParser(argv: readonly string[]): boolean {
+  const launcher = argv[1];
   if (launcher === undefined) return true;
   if (launcher.endsWith(".ts")) return false;
   if (launcher.endsWith("bin/onde")) return false;

@@ -6,12 +6,13 @@ test("compiler source detection accepts repository-relative and absolute paths",
   expect(isCompilerSource("/home/runner/work/onde/onde/src/onde.ts")).toBe(true);
   expect(isCompilerSource("C:\\work\\onde\\src\\onde.ts")).toBe(true);
   expect(isCompilerSource("src/other.ts")).toBe(false);
+  expect(isCompilerSource("foosrc/onde.ts")).toBe(false);
 });
 
 test("native parser selection rejects TypeScript and the bootstrap executable", () => {
-  expect(usesNativeParser("src/onde.ts")).toBe(false);
-  expect(usesNativeParser("/repo/bin/onde")).toBe(false);
-  expect(usesNativeParser("C:\\repo\\bin\\onde")).toBe(false);
-  expect(usesNativeParser("/repo/dist/onde")).toBe(true);
-  expect(usesNativeParser(undefined)).toBe(true);
+  expect(usesNativeParser(["bun", "src/onde.ts"])).toBe(false);
+  expect(usesNativeParser(["onde", "/repo/bin/onde"])).toBe(false);
+  expect(usesNativeParser(["onde", "C:\\repo\\bin\\onde"])).toBe(false);
+  expect(usesNativeParser(["onde", "/repo/dist/onde"])).toBe(true);
+  expect(usesNativeParser(["onde"])).toBe(true);
 });
