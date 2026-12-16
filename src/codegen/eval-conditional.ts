@@ -24,7 +24,7 @@ function resolveConditionOrEvaluate(
   const condition = index >= 0
     ? callbacks.resolveCondition(conditionExpression, ctx, index)
     : callbacks.resolveCondition(conditionExpression, ctx);
-  if (condition) return condition;
+  if (condition !== undefined) return condition;
 
   // A resolver may emit part of a comparison before discovering an
   // unsupported operand. Discard that partial path before evaluating the
