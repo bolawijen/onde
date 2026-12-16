@@ -307,15 +307,17 @@ test("bufferLoad: resolves numeric constant identifiers as fixed indexes", () =>
 });
 
 test("bufferLoad: preserves signedness metadata when resolving element width", () => {
-  // A scalar does not consume a buffer ID; use a real array to ensure `values`
-  // is not buffer 1, so the test can detect signedness being read from the
-  // requested buffer rather than accidentally from the first buffer.
+  // Use two real buffers and compare their actual interned IDs. Buffer IDs
+  // are intern-table indices, not a separate one-based allocation counter.
   const ctx = compile(`let padding = [0]; let values = [1];`);
+  const paddingId = getBuffer("padding", ctx);
   const id = getBuffer("values", ctx);
-  expect(id).toBeGreaterThan(1);
+  expect(paddingId).toBeGreaterThanOrEqual(0);
+  expect(id).toBeGreaterThanOrEqual(0);
+  expect(id).not.toBe(paddingId);
   ctx.bufferSizes[id] = 1;
   ctx.bufferSigned[id] = 1;
-  ctx.bufferSigned[1] = 0;
+  ctx.bufferSigned[paddingId] = 0;
   const index = ts.factory.createNumericLiteral(0);
   const before = ctx.instructs.length;
 
