@@ -20,7 +20,7 @@ test("TypeScript AST switch lowering handles cases, default, and fallthrough", (
       default: result += 1;
     }
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -37,6 +37,6 @@ test("TypeScript AST switch lowering keeps nested break scopes independent", () 
       default: result = 5;
     }
   `);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
