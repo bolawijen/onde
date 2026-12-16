@@ -2,6 +2,7 @@
 
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
+import { isSelfhostBuildInvocation } from "../../src/parser/selfhost-mode";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
@@ -153,4 +154,9 @@ test("self-host inline invocation helper lowers a runtime argv prefix", () => {
   expect(ctx.warnings).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(2);
+});
+test("self-host build invocation accepts the source path directly", () => {
+  expect(isSelfhostBuildInvocation("src/onde.ts")).toBe(true);
+  expect(isSelfhostBuildInvocation("/workspace/onde/src/onde.ts")).toBe(true);
+  expect(isSelfhostBuildInvocation("src/other.ts")).toBe(false);
 });
