@@ -95,7 +95,13 @@ function checkImportLocalConflicts(source: AstTable, info: ImportInfo, importer:
   const importedNames = info.namespace === undefined
     ? info.bindings.map((binding) => binding.local)
     : [...info.bindings.map((binding) => binding.local), info.namespace];
+  const seenImports = new Set<string>();
   for (const name of importedNames) {
+    if (seenImports.has(name)) {
+      ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
+      return false;
+    }
+    seenImports.add(name);
     if (!localDeclarations.has(name)) continue;
     ctx.warnings.push(`linked module "${info.spec}" imported by "${importer}" binds "${name}", which conflicts with a local declaration`);
     return false;
