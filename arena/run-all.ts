@@ -11,6 +11,7 @@ interface Timing {
 interface CaseResult {
   name: string;
   timings?: Timing[];
+  missingTargets?: string[];
   failure?: string;
 }
 
@@ -72,6 +73,11 @@ function renderReport(results: CaseResult[], generatedAt: Date): string {
 
   for (const result of results) {
     lines.push(`## ${result.name}`, "");
+    if (result.missingTargets?.length) {
+      lines.push("**Targets not included:**", "");
+      for (const target of result.missingTargets) lines.push(`- ${target}`);
+      lines.push("");
+    }
     if (!result.timings) {
       lines.push("**Status: failed**", "", "```text", result.failure ?? "No failure details were captured.", "```", "");
       continue;
@@ -120,9 +126,18 @@ for (let index = 0; index < caseFiles.length; index++) {
   ]);
   const output = [stdout, stderr].filter(Boolean).join("\n");
 
+  const missingTargets = output
+    .split("\\n")
+    .filter((line) => line.startsWith("  ✗ "))
+    .map((line) => line.slice(4));
+
   if (exitCode !== 0) {
     console.error(`  FAIL ${name} (exit code ${exitCode})`);
-    results.push({ name, failure: formatFailure(output, `Arena exited with code ${exitCode}`) });
+    results.push({
+      name,
+      missingTargets,
+      failure: formatFailure(output, `Arena exited with code ${exitCode}`),
+    });
     continue;
   }
 
@@ -130,12 +145,12 @@ for (let index = 0; index < caseFiles.length; index++) {
     const timings = parseTimings(await Bun.file(resultsPath).json());
     if (!timings.some((timing) => timing.command.startsWith("onde")))
       throw new Error("Hyperfine results do not include the Onde native target");
-    results.push({ name, timings });
+    results.push({ name, timings, missingTargets });
     console.log(`  PASS ${name}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`  FAIL ${name}: ${message}`);
-    results.push({ name, failure: formatFailure(output, message) });
+    results.push({ name, missingTargets, failure: formatFailure(output, message) });
   }
 }
 
