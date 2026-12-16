@@ -122,9 +122,12 @@ export function registerObjectLiteral(table: AstTable, index: number, ctx: Compi
   const properties = literalProperties(table, index);
   if (!properties) return undefined;
   if (layoutOverride >= 0 && !validateObjectLayout(table, properties, ctx, layoutOverride)) return undefined;
-  const layout = layoutOverride >= 0
-    ? layoutOverride
-    : createObjectLayout(properties.map((property) => writeIntern(property.name, ctx)), ctx);
+  let layout = layoutOverride;
+  if (layout < 0) {
+    const propertyNames: number[] = [];
+    for (const property of properties) propertyNames.push(writeIntern(property.name, ctx));
+    layout = createObjectLayout(propertyNames, ctx);
+  }
   return populateObjectLayout(table, properties, ctx, layout, layoutOverride) ? layout : undefined;
 }
 
