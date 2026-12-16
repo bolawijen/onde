@@ -17,7 +17,7 @@ export type ModuleGraphOptions = {
 
 type ModuleGraphState = ModuleGraphOptions & ModuleGraph & {
   loaded: Map<string, AstTable>;
-  edgeTargets: Map<string, string | undefined>;
+  edgeTargets: Map<string, Map<string, string | undefined>>;
 };
 
 function resolveModuleEdge(
@@ -25,16 +25,18 @@ function resolveModuleEdge(
 ): string | undefined {
   if (specifier.length === 0)
     throw new Error(`module import specifier from "${sourceId}" must not be empty`);
-  const edgeKey = sourceId + "\0" + specifier;
   const targetId = state.resolve(sourceId, specifier);
-  if (state.edgeTargets.has(edgeKey)) {
-    if (state.edgeTargets.get(edgeKey) !== targetId)
+  const sourceEdges = state.edgeTargets.get(sourceId);
+  if (sourceEdges?.has(specifier)) {
+    if (sourceEdges.get(specifier) !== targetId)
       throw new Error(`ambiguous module resolution for "${specifier}" from "${sourceId}"`);
     return targetId;
   }
   if (targetId !== undefined && targetId.length === 0)
     throw new Error(`module resolver returned an empty identity for "${specifier}" from "${sourceId}"`);
-  state.edgeTargets.set(edgeKey, targetId);
+  const edges = sourceEdges ?? new Map<string, string | undefined>();
+  if (sourceEdges === undefined) state.edgeTargets.set(sourceId, edges);
+  edges.set(specifier, targetId);
   if (targetId !== undefined)
     state.imports.push({ importerId: sourceId, specifier, sourceId: targetId });
   return targetId;
@@ -88,7 +90,7 @@ export function loadModuleGraph(options: ModuleGraphOptions): ModuleGraph {
     modules: [],
     imports: [],
     loaded: new Map<string, AstTable>(),
-    edgeTargets: new Map<string, string>(),
+    edgeTargets: new Map<string, Map<string, string | undefined>>(),
   };
   state.loaded.set(options.entryId, options.entry);
   visitModuleGraph(state, options.entryId, options.entry);
