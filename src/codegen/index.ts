@@ -353,7 +353,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         const name = source.firstChildren[declaration];
         const initializer = name === -1 ? -1 : source.nextSiblings[name];
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
-        const value = numericConstant(source, initializer);
+        const value = numericConstant(source, initializer, ctx);
         if (value === undefined) continue;
         const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
         const existing = ctx.constantIds.indexOf(id);
