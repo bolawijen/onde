@@ -34,6 +34,40 @@ function isZeroTableIndex(table: AstTable, node: number, ctx: CompilerContext): 
   return false;
 }
 
+function isMinusOneTableIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node)) === -1;
+  if (kind === SyntaxKind.Identifier) {
+    const value = readNumericConstant(readIntern(astText(table, node), ctx), ctx);
+    return value !== undefined && value === -1;
+  }
+  const child = table.firstChildren[node];
+  if (child === -1) return false;
+  if (kind === SyntaxKind.ParenthesizedExpression) return isMinusOneTableIndex(table, child, ctx);
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operator = operatorText(table, node);
+    if (operator === "-") return isOneTableIndex(table, child, ctx);
+    if (operator === "+") return isMinusOneTableIndex(table, child, ctx);
+  }
+  return false;
+}
+
+function isOneTableIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) return Number(astText(table, node)) === 1;
+  if (kind === SyntaxKind.Identifier) {
+    const value = readNumericConstant(readIntern(astText(table, node), ctx), ctx);
+    return value !== undefined && value === 1;
+  }
+  const child = table.firstChildren[node];
+  if (child === -1) return false;
+  if (kind === SyntaxKind.ParenthesizedExpression) return isOneTableIndex(table, child, ctx);
+  if (kind === SyntaxKind.PrefixUnaryExpression && operatorText(table, node) === "+") {
+    return isOneTableIndex(table, child, ctx);
+  }
+  return false;
+}
+
 function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return Number.isSafeInteger(Number(astText(table, node)));
@@ -56,7 +90,7 @@ function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerC
     const right = table.nextSiblings[child];
     const operator = operatorText(table, node);
     return right !== -1 && ["+", "-", "*", "%", "&", "|", "^"].includes(operator) &&
-      !(operator === "%" && isZeroTableIndex(table, right, ctx)) &&
+      !(operator === "%" && (isZeroTableIndex(table, right, ctx) || isMinusOneTableIndex(table, right, ctx))) &&
       canLowerTableElementIndex(table, child, ctx) &&
       canLowerTableElementIndex(table, right, ctx);
   }
@@ -143,6 +177,33 @@ function isZeroElementIndex(expression: ts.Expression, ctx: CompilerContext): bo
   }
 }
 
+function isMinusOneElementIndex(expression: ts.Expression, ctx: CompilerContext): boolean {
+  switch (expression.kind) {
+    case SyntaxKind.NumericLiteral:
+      return Number((expression as ts.NumericLiteral).text) === -1;
+    case SyntaxKind.Identifier: {
+      const value = readNumericConstant(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
+      return value !== undefined && value === -1;
+    }
+    case SyntaxKind.ParenthesizedExpression:
+      return isMinusOneElementIndex((expression as ts.ParenthesizedExpression).expression, ctx);
+    case SyntaxKind.PrefixUnaryExpression: {
+      const unary = expression as ts.PrefixUnaryExpression;
+      if (unary.operator === SyntaxKind.MinusToken) {
+        const operand = unary.operand;
+        if (operand.kind === SyntaxKind.NumericLiteral) return Number((operand as ts.NumericLiteral).text) === 1;
+        if (operand.kind === SyntaxKind.Identifier) {
+          const value = readNumericConstant(readIntern(identifierText(operand as ts.Identifier), ctx), ctx);
+          return value !== undefined && value === 1;
+        }
+      }
+      return unary.operator === SyntaxKind.PlusToken && isMinusOneElementIndex(unary.operand, ctx);
+    }
+    default:
+      return false;
+  }
+}
+
 export function canLowerElementIndex(expression: ts.Expression | undefined, ctx: CompilerContext): boolean {
   if (!expression) return false;
   switch (expression.kind) {
@@ -169,7 +230,7 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
       return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
         operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
         operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken) &&
-        !(operator === SyntaxKind.PercentToken && isZeroElementIndex(binary.right, ctx)) &&
+        !(operator === SyntaxKind.PercentToken && (isZeroElementIndex(binary.right, ctx) || isMinusOneElementIndex(binary.right, ctx))) &&
         canLowerElementIndex(binary.left, ctx) && canLowerElementIndex(binary.right, ctx);
     }
     default:
