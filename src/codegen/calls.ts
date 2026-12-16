@@ -40,6 +40,12 @@ import { tableTypeof } from "./call-types";
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
+function siblingCount(table: AstTable, first: number): number {
+  let count = 0;
+  for (let sibling = first; sibling !== -1; sibling = table.nextSiblings[sibling]) count++;
+  return count;
+}
+
 const CALL_CALL_R_RAX = 0;
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
