@@ -533,12 +533,19 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
       return value === undefined ? undefined : !value;
     if (unary.operator === ts.SyntaxKind.PlusToken || unary.operator === ts.SyntaxKind.MinusToken ||
         unary.operator === ts.SyntaxKind.TildeToken) {
-      const operand = unary.operand;
-      if (operand.kind === ts.SyntaxKind.NumericLiteral) {
-        const number = Number((operand as ts.NumericLiteral).text.replaceAll("_", ""));
+      let operand: ts.Expression = unary.operand;
+      while (ts.isParenthesizedExpression(operand) || ts.isAsExpression(operand) ||
+          ts.isTypeAssertionExpression(operand) || ts.isNonNullExpression(operand) ||
+          ts.isSatisfiesExpression(operand)) operand = operand.expression;
+      if (ts.isNumericLiteral(operand)) {
+        const number = Number(operand.text.replaceAll("_", ""));
         const result = unary.operator === ts.SyntaxKind.PlusToken ? +number
           : unary.operator === ts.SyntaxKind.MinusToken ? -number : ~number;
         return result !== 0;
+      }
+      if (ts.isBigIntLiteral(operand) && unary.operator !== ts.SyntaxKind.PlusToken) {
+        const number = BigInt(operand.text.replaceAll("_", "").slice(0, -1));
+        return (unary.operator === ts.SyntaxKind.MinusToken ? -number : ~number) !== 0n;
       }
     }
     return undefined;
