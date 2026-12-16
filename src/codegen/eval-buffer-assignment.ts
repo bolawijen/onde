@@ -63,6 +63,11 @@ export function assignTableElement(
   const buf = getBuffer(astText(table, obj), ctx);
   if (buf === -1) return false;
   const size = bufferSize(buf, ctx);
+  if (table.kinds[arg] === SyntaxKind.NumericLiteral) {
+    const displacement = Number(astText(table, arg)) * size;
+    if (!Number.isSafeInteger(displacement) || displacement < -0x80000000 || displacement > 0x7fffffff)
+      return false;
+  }
   const reg = nameValueRegister(buf, 8, ctx);
   return reg !== undefined && assignBufferValue(table, arg, right, { register: reg, size }, ctx, evaluate);
 }
