@@ -81,6 +81,8 @@ export type CompilerContext = {
   funcLocalCounts: number[],
   funcStmts: number[],
   funcSources: (ts.SourceFile | AstTable)[],
+  // Source that owns the symbol; differs from funcSources for imported aliases.
+  funcOwnerSources: (ts.SourceFile | AstTable)[],
   funcOffsets: number[],
   funcReturnLayouts: number[],
   funcReturnParamIndices: number[],
@@ -217,6 +219,7 @@ export function createContext(): CompilerContext {
     funcLocalCounts: [],
     funcStmts: [],
     funcSources: [],
+    funcOwnerSources: [],
     funcOffsets: [],
     funcReturnLayouts: [],
     funcReturnParamIndices: [],

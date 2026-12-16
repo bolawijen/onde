@@ -245,7 +245,8 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         }
         const target = funcIndexInSource(binding.imported, dependency.ast, ctx);
         if (target === -1) continue;
-        if (localId === importedId || ctx.funcNames.includes(localId)) continue;
+        if (localId === importedId || ctx.funcNames.some((nameId, index) =>
+          nameId === localId && ctx.funcOwnerSources[index] === source)) continue;
         ctx.funcNames.push(localId);
         // Imported aliases share the original function body and therefore its
         // frame-capacity estimate. Keep every parallel function table aligned.
@@ -258,6 +259,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           ctx.funcParamNames.push(ctx.funcParamNames[paramStart + i]);
         ctx.funcStmts.push(ctx.funcStmts[target]);
         ctx.funcSources.push(ctx.funcSources[target]);
+        ctx.funcOwnerSources.push(source);
         ctx.funcOffsets.push(-1);
         ctx.funcReturnLayouts.push(ctx.funcReturnLayouts[target] ?? -1);
         ctx.funcReturnParamIndices.push(ctx.funcReturnParamIndices[target] ?? -1);

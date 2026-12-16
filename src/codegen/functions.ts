@@ -56,14 +56,9 @@ export function funcIndex(name: string, ctx: CompilerContext): number {
 export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerContext): number {
   const id = readIntern(name, ctx);
   if (id < 0) return -1;
-  let unique = -1;
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames[i] !== id) continue;
-    if (ctx.funcSources[i] === source) return i;
-    // Named imports share the dependency body but are called from the importer.
-    // Until ownership is stored separately, accept only an unambiguous fallback.
-    if (unique !== -1) return -1;
-    unique = i;
+    if (ctx.funcOwnerSources[i] === source) return i;
   }
   return unique;
 }
@@ -96,6 +91,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.funcLocalCounts.length = 0;
     ctx.funcStmts.length = 0;
     ctx.funcSources.length = 0;
+    ctx.funcOwnerSources.length = 0;
     ctx.funcOffsets.length = 0;
     ctx.funcReturnLayouts.length = 0;
     ctx.funcReturnParamIndices.length = 0;
@@ -130,6 +126,8 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcParamNames.push(...params);
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
+    ctx.funcOwnerSources.push(sf);
+      ctx.funcOwnerSources.push(sf);
       ctx.funcOffsets.push(-1);
       let returnLayout = -1;
       let returnParamIndex = -1;

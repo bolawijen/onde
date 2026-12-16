@@ -77,6 +77,21 @@ test("linker keeps same-named private functions distinct across modules", () => 
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("linker keeps imported aliases separate from same-named symbols in other modules", () => {
+  const ctx = link(
+    'import { remote as helper } from "./remote"; import { callPrivate } from "./private"; let a = helper(); let b = callPrivate();',
+    [
+      { specifier: "./remote", source: "export function remote() { return 31; }" },
+      { specifier: "./private", source: "function helper() { return 47; } export function callPrivate() { return helper(); }" },
+    ],
+  );
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.funcOwnerSources).toHaveLength(ctx.funcNames.length);
+  expect(ctx.callFuncs).toEqual(expect.arrayContaining([1, 2, 3]));
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("linker resolves a named function import from another source", () => {
   const ctx = link(
     'import { double } from "./math"; let result = double(21);',
