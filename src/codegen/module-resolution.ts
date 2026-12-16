@@ -103,7 +103,9 @@ export function resolveLinkedSource(
     let hasImportEdge = false;
     for (const entry of imports) {
       if (entry.importerId !== sourceId || entry.specifier !== specifier) continue;
-      if (hasImportEdge) return undefined;
+      // Repeated identical import records describe the same graph edge.
+      // Only conflicting targets make this specifier ambiguous.
+      if (hasImportEdge && importedSourceId !== entry.sourceId) return undefined;
       importedSourceId = entry.sourceId;
       hasImportEdge = true;
     }
