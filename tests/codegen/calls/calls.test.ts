@@ -1240,3 +1240,59 @@ test("self-hosted namespace CallExpr restores saved ABI arguments when a later a
   expect(bytes).toContain(0x57); // saved before attempting the second argument
   expect(bytes).toContain(0x5f); // restored even though the second argument failed
 });
+
+test("self-hosted namespace CallExpr balances saved ABI registers for failures at every later argument position", () => {
+  const pushSequences = [
+    [0x57],
+    [0x57, 0x56],
+    [0x57, 0x56, 0x52],
+    [0x57, 0x56, 0x52, 0x51],
+    [0x57, 0x56, 0x52, 0x51, 0x41, 0x50],
+  ];
+  const popSequences = [
+    [0x5f],
+    [0x5e, 0x5f],
+    [0x5a, 0x5e, 0x5f],
+    [0x59, 0x5a, 0x5e, 0x5f],
+    [0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f],
+  ];
+
+  for (let argumentCount = 2; argumentCount <= 6; argumentCount++) {
+    const argumentsList = Array.from({ length: argumentCount - 1 }, (_, index) => String(index + 1));
+    argumentsList.push("unsupported()");
+    const file = createSourceFile(
+      "self-hosted-failed-argument-position.ts",
+      `ns.run(${argumentsList.join(", ")});`,
+      ScriptTarget.Latest,
+      true,
+    );
+    const table = typeScriptAstTable(file);
+    const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+    const ctx = createContext();
+    const namespaceId = writeIntern("ns", ctx);
+    const memberId = writeIntern("run", ctx);
+    ctx.namespaceImportIds.push(namespaceId);
+    ctx.namespaceImportStarts.push(0);
+    ctx.namespaceImportCounts.push(1);
+    ctx.namespaceImportMemberIds.push(memberId);
+    ctx.namespaceImportFunctions.push(0);
+    ctx.funcParamCounts.push(argumentCount);
+
+    expect(sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
+      if (table.kinds[expression] !== SyntaxKind.NumericLiteral) return false;
+      movImm(dest, Number(table.texts[expression]), ctx);
+      return true;
+    })).toBe(false);
+
+    const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+    const contains = (sequence: number[]) =>
+      bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
+
+    expect(ctx.callFuncs).toEqual([]);
+    expect(ctx.warnings).toEqual([
+      `source function argument at byte ${table.starts[callIndex]} cannot be lowered`,
+    ]);
+    expect(contains(pushSequences[argumentCount - 2])).toBe(true);
+    expect(contains(popSequences[argumentCount - 2])).toBe(true);
+  }
+});
