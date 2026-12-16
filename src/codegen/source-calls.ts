@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { readIntern, readNameLocation, readNumericConstant } from "../name";
+import { readIntern, readInternText, readNameLocation, readNumericConstant } from "../name";
 import { readU32 } from "./args";
 import {
   cmpJccFalse, cmp, cvtsi2sd, jccFalse, jmp, movImm, movQRegFromXmm,
@@ -13,6 +13,7 @@ import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { loadNameLocation } from "./local-storage";
+import { bunArg } from "./call-arguments";
 import { pluginCall } from "./source-plugin-calls";
 
 type TableExpressionEvaluator = (
@@ -34,21 +35,48 @@ function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx:
   if (argument === -1 || table.nextSiblings[argument] !== -1 ||
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
        table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
-  if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
 
+  const argumentText = astText(table, argument);
+  const prefix = argumentText.slice(1, -1);
+  if (table.kinds[receiver] === SyntaxKind.StringLiteral ||
+      table.kinds[receiver] === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const valueText = astText(table, receiver);
+    movImm(dest, valueText.slice(1, -1).startsWith(prefix) ? 1 : 0, ctx);
+    return true;
+  }
+
+  // Direct Bun.argv[n] is a runtime C string even though its receiver is an
+  // ElementAccessExpression rather than a plugin namespace identifier.
+  const receiverText = astText(table, receiver);
+  const argvMatch = /^Bun\\.argv\\[(\\d+)\\]$/.exec(receiverText);
+  if (argvMatch) {
+    const index = Number(argvMatch[1]);
+    if (!Number.isSafeInteger(index) || index < 2) return false;
+    bunArg(CALL_CALL_R_RAX, index, ctx);
+    return cStringStartsWith(dest, CALL_CALL_R_RAX, prefix, ctx);
+  }
+
+  if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
   const name = astText(table, receiver);
   const id = readIntern(name, ctx);
   if (id === -1) return false;
+
+  // A compile-time string binding can be folded without loading a runtime
+  // register; runtime strings use their tracked local/global storage.
+  const stored = readU32(ctx.stringVals, id);
+  if (stored !== undefined && stored !== 0) {
+    const value = readInternText(stored - 1, ctx);
+    if (value === undefined) return false;
+    movImm(dest, value.startsWith(prefix) ? 1 : 0, ctx);
+    return true;
+  }
+
   const location = readNameLocation(id, ctx);
   if (!location) return false;
-
   const base = location.kind === "global" && location.register !== undefined
     ? location.register : CALL_CALL_R_RAX;
   if (!(location.kind === "global" && location.register !== undefined))
     loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
-
-  const source = astText(table, argument);
-  const prefix = source.slice(1, -1);
   return cStringStartsWith(dest, base, prefix, ctx);
 }
 
