@@ -52,10 +52,20 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames[i] !== id) continue;
     const owner = ctx.funcOwnerSources[i] as AstTable | undefined;
-    // Linked source tables may be wrapped more than once while retaining the
-    // same backing source bytes. Compare that stable identity as well as the
-    // table object so private calls still resolve within their owning module.
-    if (owner === source || owner?.source !== undefined && owner.source === source.source) return i;
+    if (owner === source) return i;
+    // A parser wrapper can preserve the backing source object. Use that
+    // identity only when it identifies one owner: distinct modules may have
+    // byte-for-byte identical contents and must not share private functions.
+    if (owner?.source === undefined || owner.source !== source.source) continue;
+    let ambiguous = false;
+    for (let other = 0; other < ctx.funcOwnerSources.length; other++) {
+      if (other !== i && ctx.funcNames[other] === id &&
+          (ctx.funcOwnerSources[other] as AstTable | undefined)?.source === source.source) {
+        ambiguous = true;
+        break;
+      }
+    }
+    if (!ambiguous) return i;
   }
   return -1;
 }
