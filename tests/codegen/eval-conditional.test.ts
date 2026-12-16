@@ -79,6 +79,33 @@ test("conditional expression rolls back patched jumps when a branch throws", () 
   expect(ctx.instructs.getUint8(0)).toBe(0xcc);
 });
 
+test("conditional expression rolls back resolver instructions when resolution throws", () => {
+  const { ast, index } = conditional("const value = flag ? 1 : 2;");
+  const ctx = createContext();
+  ctx.instructs.push(0xcc);
+  const checkpoint = ctx.instructs.length;
+  const failure = new Error("condition resolution failed");
+  let thrown: unknown;
+
+  try {
+    conditionalExpression(12, ast, ctx, index, {
+      resolveCondition: (_expression, context) => {
+        context.instructs.push(0x90, 0x91);
+        throw failure;
+      },
+      evaluate: () => {
+        throw new Error("fallback must not run");
+      },
+    });
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBe(failure);
+  expect(ctx.instructs.length).toBe(checkpoint);
+  expect(ctx.instructs.getUint8(0)).toBe(0xcc);
+});
+
 test("conditional expression rolls back a failed condition fallback", () => {
   const { ast, index } = conditional("const value = flag ? 1 : 2;");
   const ctx = createContext();
