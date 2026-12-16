@@ -1037,7 +1037,14 @@ test("linker preserves return layout and parameter metadata for aliased imports"
 });
 
 
-test("native parser links default imports through export default identifier", () => {
+test("native parser represents and links default imports as the default binding", () => {
+  const entry = parse('import remote from "./remote"; let result = remote();');
+  const importNode = entry.firstChildren[0];
+  const info = importInfo(entry, importNode);
+
+  expect(info.defaultLocal).toBe("remote");
+  expect(info.bindings).toEqual([{ imported: "default", local: "remote" }]);
+
   const ctx = link('import remote from "./remote"; let result = remote();', [
     {
       specifier: "./remote",
