@@ -75,11 +75,23 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
       isNumericPropertyAdditionOperand(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, index);
+    if (operator === "&&" || operator === "||" || operator === "??") {
+      const left = table.firstChildren[index];
+      const right = left >= 0 ? table.nextSiblings[left] : -1;
+      const known = left >= 0 ? knownTruthiness(table, left, ctx) : undefined;
+      if (right >= 0 && known !== undefined) {
+        const selected = operator === "&&" ? (known ? right : left)
+          : operator === "||" ? (known ? left : right)
+          : known ? left : right;
+        return isNumericPropertyAdditionOperand(table, selected, ctx);
+      }
+      return false;
+    }
     // Folded numeric expressions are numeric regardless of whether the
     // parser/backend has a dedicated lowering path for their operator.
     // This also covers exponentiation with compile-time identifier operands.
     if (constantNumber(table, index, ctx) !== undefined) return true;
-    const operator = operatorText(table, index);
     // JavaScript arithmetic and bitwise operators other than + coerce
     // their operands to Number and produce a numeric result. Do not require
     // local variable type metadata here: inferred operands such as `base ** exponent`
