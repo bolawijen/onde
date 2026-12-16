@@ -134,6 +134,12 @@ export function applyBinaryOperation(
         return true;
       }
     }
+    if (op === BIN_MUL && value.imm < -1 && value.imm >= -0x40000000 &&
+        Number.isInteger(Math.log2(-value.imm))) {
+      shiftLeftImm(dest, Math.log2(-value.imm), ctx);
+      neg(dest, ctx);
+      return true;
+    }
     if (op === BIN_DIV && value.imm === -1) {
       neg(dest, ctx);
       return true;
