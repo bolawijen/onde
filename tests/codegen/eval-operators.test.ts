@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BIN_ADD, BIN_DIV, BIN_MOD, BIN_MUL, BIN_POW, BIN_SUB } from "../../src/codegen/ops";
+import { BIN_ADD, BIN_DIV, BIN_MOD, BIN_MUL, BIN_SUB } from "../../src/codegen/ops";
 import { binOpFromOperator } from "../../src/codegen/eval-operators";
 
 test("operator mapping preserves arithmetic operator identities", () => {
@@ -11,7 +11,7 @@ test("operator mapping preserves arithmetic operator identities", () => {
 });
 
 test("operator mapping rejects unsupported operators", () => {
-  expect(binOpFromOperator("**")).toBe(BIN_POW);
+  expect(binOpFromOperator("**")).toBeUndefined();
   expect(binOpFromOperator("===")).toBeUndefined();
   expect(binOpFromOperator("")).toBeUndefined();
 });
