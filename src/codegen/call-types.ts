@@ -71,8 +71,12 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     }
     if (operator === "-" && table.kinds[operand] === SyntaxKind.BigIntLiteral)
       return BigInt(astText(table, operand).replaceAll("_", "").slice(0, -1)) !== 0n;
+    if (operator === "~" && table.kinds[operand] === SyntaxKind.BigIntLiteral)
+      return BigInt(astText(table, operand).replaceAll("_", "").slice(0, -1)) !== -1n;
     if ((operator === "+" || operator === "-") && table.kinds[operand] === SyntaxKind.NumericLiteral)
       return Number(astText(table, operand).replaceAll("_", "")) !== 0;
+    if (operator === "~" && table.kinds[operand] === SyntaxKind.NumericLiteral)
+      return ~Number(astText(table, operand).replaceAll("_", "")) !== 0;
   }
   return undefined;
 }
