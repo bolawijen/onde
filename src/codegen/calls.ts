@@ -14,7 +14,6 @@ import {
   subImm, subReg, patchJump, ucomisd,
 } from "./control-flow";
 import type { Operand } from "./control-flow";
-import { BinOp, CmpOp, binOpOf, cmpOpOf, compoundOpOf, swapCmp } from "./ops";
 import { containsCall, containsDivMod } from "./call-analysis";
 export { containsCall, containsDivMod } from "./call-analysis";
 import {
