@@ -552,6 +552,30 @@ test("namespace factory results expose nested object fields in if conditions", (
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("linker validates private namespace members through typed receivers", () => {
+  const ctx = link(
+    'import * as codegen from "./context"; const secret = (codegen as any).SECRET;',
+    [{ specifier: "./context", source: "export function createContext() { return 1; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./context" does not export namespace member "SECRET"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("linker validates private namespace element reads through typed receivers", () => {
+  const ctx = link(
+    'import * as codegen from "./context"; const secret = ((codegen as any))["SECRET"];',
+    [{ specifier: "./context", source: "export function createContext() { return 1; }" }],
+  );
+
+  expect(ctx.warnings).toEqual([
+    'linked module "./context" does not export namespace member "SECRET"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("namespace factory property access unwraps typed namespace receivers", () => {
   const ctx = link(
     'import * as codegen from "./context"; const context = (codegen as any).createContext(); if (!Number.isSafeInteger(context.instructs.length)) { let result = 1; }',

@@ -234,11 +234,27 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
   if (!checkImportLocalConflicts(source, node, info, importer, ctx)) return false;
   return checkImportBindings(info, exports, importer, ctx);
 }
+function unwrapNamespaceReceiver(source: AstTable, node: number): number {
+  let receiver = node;
+  while (receiver !== -1) {
+    const kind = source.kinds[receiver];
+    if (kind !== SyntaxKind.ParenthesizedExpression && kind !== SyntaxKind.AsExpression &&
+        kind !== SyntaxKind.TypeAssertionExpression && kind !== SyntaxKind.NonNullExpression &&
+        kind !== SyntaxKind.SatisfiesExpression) break;
+    receiver = source.firstChildren[receiver];
+  }
+  return receiver;
+}
+
 function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const receiver = source.firstChildren[node];
   const property = receiver === -1 ? -1 : source.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || source.kinds[receiver] !== SyntaxKind.Identifier) return true;
-  const namespace = ctx.namespaceImports.get(readUtf8(source.source, source.starts[receiver], nodeLength(source, receiver)));
+  const namespaceReceiver = unwrapNamespaceReceiver(source, receiver);
+  if (receiver === -1 || property === -1 || namespaceReceiver === -1 ||
+      source.kinds[namespaceReceiver] !== SyntaxKind.Identifier) return true;
+  const namespace = ctx.namespaceImports.get(readUtf8(
+    source.source, source.starts[namespaceReceiver], nodeLength(source, namespaceReceiver),
+  ));
   if (!namespace) return true;
   const elementAccess = source.kinds[node] === SyntaxKind.ElementAccessExpression;
   const memberNode = elementAccess ? source.firstChildren[property] : property;
