@@ -177,14 +177,16 @@ test("optional property chains are not lowered as unconditional object loads", a
   const { parse } = await import("../harness");
   const { tableObjectAccess } = await import("../../src/codegen/eval-property-access");
   const { SyntaxKind } = await import("../../src/parser/syntax");
-  const { operatorText } = await import("../../src/parser/ast");
+  const { AST_FLAG_OPTIONAL_ACCESS, operatorText } = await import("../../src/parser/ast");
   const source = "const state = { nested: { value: 1 } }; state?.nested.value;";
   const ctx = compile(source);
   const ast = parse(source);
   const accesses = Array.from({ length: ast.nodeCount }, (_, index) => index)
     .filter((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
 
-  expect(accesses.some((index) => operatorText(ast, index) === "?.")).toBe(true);
+  const optional = accesses.find((index) => operatorText(ast, index) === "?.");
+  expect(optional).toBeDefined();
+  expect(ast.flags[optional!] & AST_FLAG_OPTIONAL_ACCESS).not.toBe(0);
   expect(accesses.map((index) => tableObjectAccess(ast, index, ctx))).toEqual(
     accesses.map(() => undefined),
   );
