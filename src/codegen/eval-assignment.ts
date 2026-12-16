@@ -50,6 +50,18 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
     return operand >= 0 && (expression.startsWith("-") || expression.startsWith("+")) &&
       isNumericPropertyAdditionOperand(table, operand, ctx);
   }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, index);
+    if (operator !== "+" && operator !== "-" && operator !== "*" &&
+        operator !== "/" && operator !== "%" && operator !== "&" &&
+        operator !== "|" && operator !== "^" && operator !== "<<" &&
+        operator !== ">>" && operator !== ">>>") return false;
+    const left = table.firstChildren[index];
+    const right = left >= 0 ? table.nextSiblings[left] : -1;
+    return left >= 0 && right >= 0 &&
+      isNumericPropertyAdditionOperand(table, left, ctx) &&
+      isNumericPropertyAdditionOperand(table, right, ctx);
+  }
   return false;
 }
 
