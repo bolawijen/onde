@@ -1280,7 +1280,7 @@ test("self-hosted namespace CallExpr balances saved ABI registers for failures a
 
     expect(sourceUserCall(0, table, callIndex, ctx, (dest, _table, expression) => {
       if (table.kinds[expression] !== SyntaxKind.NumericLiteral) return false;
-      movImm(dest, Number(table.texts[expression]), ctx);
+      movImm(dest, table.starts[expression], ctx);
       return true;
     })).toBe(false);
 
