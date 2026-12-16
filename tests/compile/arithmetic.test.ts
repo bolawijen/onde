@@ -53,6 +53,16 @@ test("arithmetic uses one immediate multiply instead of factor chains", () => {
   }
 });
 
+test("arithmetic keeps signed power-of-two multipliers on the shift path", () => {
+  for (const multiplier of [16, 32, 1024, 1073741824, -16, -32, -1024, -1073741824]) {
+    const ctx = compile(`let value = 10; let result = value * ${multiplier};`);
+
+    expect(ctx.warnings).toEqual([]);
+    expect(hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1])).toBe(true);
+    expect(hasBytes(ctx, [0x49, 0x69]) || hasBytes(ctx, [0x48, 0x69])).toBe(false);
+  }
+});
+
 test("arithmetic folds safe constant right-hand BinaryExpressions", () => {
   const ctx = compile(`
     let value = 10;
