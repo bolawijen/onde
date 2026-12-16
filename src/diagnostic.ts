@@ -14,7 +14,7 @@ function withoutByteOffsets(warning: string): string {
 // Keep the first location while deduplicating the same rule within a source file.
 export function warningKey(warning: string): string {
   return withoutByteOffsets(warning)
-    .replace(/^(.*?):\\d+:\\d+: warning:/, "$1: warning:");
+    .replace(/^(.*?):[0-9]+:[0-9]+: warning:/, "$1: warning:");
 }
 
 export function addWarning(ctx: CompilerContext, warning: string): void {
