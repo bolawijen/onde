@@ -48,3 +48,33 @@ test("source template Arena case folds interpolation, indexing, and conditional 
   expect(readArgKind(0, 0, ctx)).toBe(ARG_STRING);
   expect(readArgString(0, 0, ctx)).toBe("hello onde from arena\n");
 });
+
+test("source string methods fold startsWith, includes, and endsWith on const bindings", () => {
+  const ctx = compileWithPlugins(`
+    const value = "native compiler arena";
+    const starts = value.startsWith("native");
+    const contains = value.includes("compiler");
+    const ends = value.endsWith("arena");
+    if (starts && contains && ends) {
+      const result = 1;
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("source string methods fold false results on const bindings", () => {
+  const ctx = compileWithPlugins(`
+    const value = "native compiler arena";
+    const starts = value.startsWith("missing");
+    const contains = value.includes("missing");
+    const ends = value.endsWith("missing");
+    if (!starts && !contains && !ends) {
+      const result = 1;
+    }
+  `);
+
+  expect(ctx.warnings).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
