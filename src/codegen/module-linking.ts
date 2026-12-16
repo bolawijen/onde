@@ -376,9 +376,12 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
 function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const receiver = source.firstChildren[node];
   let property = receiver === -1 ? -1 : source.nextSiblings[receiver];
-  // Optional-chain nodes place QuestionDotToken between the receiver and
-  // the property/element argument in the TypeScript AST.
-  if (property !== -1 && source.kinds[property] === SyntaxKind.QuestionDotToken) {
+  // Optional element access may expose the question-dot and bracket tokens
+  // as siblings in the compact AST. Skip punctuation before reading its key.
+  while (property !== -1 &&
+      (source.kinds[property] === SyntaxKind.QuestionDotToken ||
+       source.kinds[property] === SyntaxKind.OpenBracketToken ||
+       source.kinds[property] === SyntaxKind.CloseBracketToken)) {
     property = source.nextSiblings[property];
   }
   const namespaceReceiver = unwrapNamespaceReceiver(source, receiver);
@@ -391,7 +394,10 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   const namespace = ctx.namespaceImports.get(namespaceName);
   if (!namespace) return true;
   const elementAccess = source.kinds[node] === SyntaxKind.ElementAccessExpression;
-  const memberNode = elementAccess ? source.firstChildren[property] : property;
+  const memberNode = elementAccess &&
+    source.kinds[property] !== SyntaxKind.StringLiteral
+    ? source.firstChildren[property]
+    : property;
   if (memberNode === -1) return true;
   if (elementAccess && source.kinds[memberNode] !== SyntaxKind.StringLiteral) {
     ctx.warnings.push(`linked module "${namespace.spec}" uses unsupported computed namespace member access`);
