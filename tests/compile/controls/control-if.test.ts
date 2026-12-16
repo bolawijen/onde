@@ -101,4 +101,15 @@ describe("compile:if statement jump patching", () => {
     expect(() => patchJump(ctx.instructs.length - 3, ctx.instructs.length, ctx)).toThrow(RangeError);
   });
 
+  test("failed nested branch rolls back all enclosing conditional code and bindings", () => {
+    const baseline = compile("let outside = 7;");
+    const failed = compile(
+      "let outside = 7; if (1 < 2) { let outer = 1; if (3 < 4) { let inner = 2; missing(); } }"
+    );
+
+    expect(failed.instructs).toEqual(baseline.instructs);
+    expect(failed.vars).toEqual(baseline.vars);
+    expect(failed.warnings.length).toBeGreaterThan(0);
+  });
+
 });
