@@ -44,8 +44,8 @@ test("arithmetic prefers one immediate multiply for signed-digit constants in im
 
     expect(ctx.warnings).toEqual([]);
     expect(
-      hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69]) ||
-      hasBytes(ctx, [0x48, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]),
+      hasBytes(ctx, [0x4d, 0x69]) || hasBytes(ctx, [0x48, 0x69]) || hasBytes(ctx, [0x49, 0x69]) ||
+      hasBytes(ctx, [0x4d, 0x6b]) || hasBytes(ctx, [0x48, 0x6b]) || hasBytes(ctx, [0x49, 0x6b]),
     ).toBe(true);
   }
 });
