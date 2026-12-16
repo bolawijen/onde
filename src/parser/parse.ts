@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
 import type { AstTable } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
@@ -675,8 +675,9 @@ export function parse(source: Bytes): AstTable {
       if (!allowIn && tokens.kinds[token] === SyntaxKind.InKeyword) return left;
       const precedence = binaryPrecedence(tokens, token);
       if (precedence < minimum) return left;
+      const operatorKind = tokens.kinds[token];
       token++;
-      const assignment = isAssignmentOperator(tokens.kinds[token - 1]);
+      const assignment = isAssignmentOperator(operatorKind);
       const right = parseBinary(precedence + (assignment || tokens.kinds[token - 1] === SyntaxKind.AsteriskAsteriskToken ? 0 : 1), allowIn);
       const start = ast.starts[left];
       const end = ast.starts[right] + nodeLength(ast, right);
@@ -684,6 +685,10 @@ export function parse(source: Bytes): AstTable {
         -1, start, end - start);
       attachChild(ast, expression, left);
       attachChild(ast, expression, right);
+      if (operatorKind === SyntaxKind.AmpersandAmpersandToken)
+        addAstFlags(ast, expression, AST_FLAG_LOGICAL_AND);
+      else if (operatorKind === SyntaxKind.BarBarToken || operatorKind === SyntaxKind.QuestionQuestionToken)
+        addAstFlags(ast, expression, AST_FLAG_LOGICAL_OR);
       left = expression;
     }
   };
