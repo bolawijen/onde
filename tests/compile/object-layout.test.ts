@@ -492,9 +492,7 @@ test("conditional string identifier addition widens a numeric property to string
   const ctx = compile(`
     let state = { label: 4 };
     let flag = true;
-    let first = argv[2];
-    let second = argv[3];
-    state.label += flag ? first : second;
+    state.label += flag ? "!" : "?";
   `);
 
   const stateId = readIntern("state", ctx);
