@@ -54,11 +54,12 @@ function validateDestinationRegister(dest: number): void {
     throw new RangeError(`invalid conditional destination register: ${dest}`);
 }
 
-function validateResolvedCondition(condition: unknown): asserts condition is ResolvedCondition {
-  const isObject = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null;
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 
-  if (!isObject(condition) || !isObject(condition.left) || !isObject(condition.right))
+function validateResolvedCondition(condition: unknown): asserts condition is ResolvedCondition {
+  if (!isRecordObject(condition) || !isRecordObject(condition.left) || !isRecordObject(condition.right))
     throw new TypeError("invalid conditional comparison structure");
 
   if (!("reg" in condition.left))
@@ -104,39 +105,38 @@ function validateResolvedCondition(condition: unknown): asserts condition is Res
     throw new RangeError(`invalid conditional jump opcode: ${opcode}`);
   }
 }
+function evaluateConditionalArm(
+  dest: number, source: ts.Expression | AstTable, arm: number, ctx: CompilerContext,
+  callbacks: ConditionalExpressionCallbacks, index: number,
+): boolean {
+  if (index >= 0) return callbacks.evaluate(dest, source, ctx, arm);
+  const conditional = source as ts.ConditionalExpression;
+  return callbacks.evaluate(dest, arm === 0 ? conditional.whenTrue : conditional.whenFalse, ctx);
+}
+
 function emitConditionalBranches(
-  condition: ResolvedCondition,
-  evaluateTrue: () => boolean,
-  evaluateFalse: () => boolean,
-  ctx: CompilerContext,
+  condition: ResolvedCondition, dest: number, source: ts.Expression | AstTable,
+  whenTrue: number, whenFalse: number, ctx: CompilerContext,
+  callbacks: ConditionalExpressionCallbacks, index: number,
 ): boolean {
   validateResolvedCondition(condition);
   cmp(condition.left, condition.right, ctx);
   const otherwise = jccFalse(condition.jcc, ctx);
-  if (!evaluateTrue()) return false;
+  if (!evaluateConditionalArm(dest, source, whenTrue, ctx, callbacks, index)) return false;
   const done = jmp(ctx);
   patchJump(otherwise, ctx.instructs.length, ctx);
-  if (!evaluateFalse()) return false;
+  if (!evaluateConditionalArm(dest, source, whenFalse, ctx, callbacks, index)) return false;
   patchJump(done, ctx.instructs.length, ctx);
   return true;
 }
 
 function emitConditionalExpression(
-  condition: ResolvedCondition,
-  evaluateTrue: () => boolean,
-  evaluateFalse: () => boolean,
-  checkpoint: number,
-  ctx: CompilerContext,
+  condition: ResolvedCondition, dest: number, source: ts.Expression | AstTable,
+  whenTrue: number, whenFalse: number, ctx: CompilerContext,
+  callbacks: ConditionalExpressionCallbacks, index: number, checkpoint: number,
 ): boolean {
-  try {
-    if (emitConditionalBranches(condition, evaluateTrue, evaluateFalse, ctx)) return true;
-  } catch (error) {
-    // Exceptions during branch evaluation or jump patching must not leave
-    // a partially emitted conditional in the output.
-    ctx.instructs.length = checkpoint;
-    throw error;
-  }
-  // A failed condition or arm must not leave a partial conditional in the output.
+  if (emitConditionalBranches(condition, dest, source, whenTrue, whenFalse, ctx, callbacks, index))
+    return true;
   ctx.instructs.length = checkpoint;
   return false;
 }
@@ -162,46 +162,28 @@ export function conditionalExpression(
     if (table.owners[conditionIndex] !== index || table.owners[whenTrue] !== index ||
         table.owners[whenFalse] !== index) return false;
     const checkpoint = ctx.instructs.length;
-    try {
-      const condition = resolveConditionOrEvaluate(
-        dest, table, table, ctx, conditionIndex, callbacks,
-      );
-      if (!condition) {
-        ctx.instructs.length = checkpoint;
-        return false;
-      }
-      return emitConditionalExpression(
-        condition,
-        () => callbacks.evaluate(dest, table, ctx, whenTrue),
-        () => callbacks.evaluate(dest, table, ctx, whenFalse),
-        checkpoint, ctx,
-      );
-    } catch (error) {
-      // Condition resolution and fallback evaluation are part of the same
-      // transaction as branch emission.
-      ctx.instructs.length = checkpoint;
-      throw error;
-    }
-  }
-
-  const conditional = expression as ts.ConditionalExpression;
-  const checkpoint = ctx.instructs.length;
-  try {
     const condition = resolveConditionOrEvaluate(
-      dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
+      dest, table, table, ctx, conditionIndex, callbacks,
     );
     if (!condition) {
       ctx.instructs.length = checkpoint;
       return false;
     }
     return emitConditionalExpression(
-      condition,
-      () => callbacks.evaluate(dest, conditional.whenTrue, ctx),
-      () => callbacks.evaluate(dest, conditional.whenFalse, ctx),
-      checkpoint, ctx,
+      condition, dest, table, whenTrue, whenFalse, ctx, callbacks, index, checkpoint,
     );
-  } catch (error) {
-    ctx.instructs.length = checkpoint;
-    throw error;
   }
+
+  const conditional = expression as ts.ConditionalExpression;
+  const checkpoint = ctx.instructs.length;
+  const condition = resolveConditionOrEvaluate(
+    dest, conditional.condition, conditional.condition, ctx, -1, callbacks,
+  );
+  if (!condition) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
+  return emitConditionalExpression(
+    condition, dest, conditional, 0, 1, ctx, callbacks, -1, checkpoint,
+  );
 }
