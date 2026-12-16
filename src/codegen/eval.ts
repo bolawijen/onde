@@ -8,7 +8,7 @@ import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes } from "./tables";
-import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName } from "./bytes";
+import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
@@ -190,6 +190,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.CallExpression: {
       if (table) {
+        const byteCall = bytesTableCall(dest, table, index, ctx);
+        if (byteCall !== undefined) return byteCall;
         const mapCall = mapTableCall(dest, table, index, ctx, (target, source, context, argument) =>
           exprImpl(target, source, context, argument));
         if (mapCall !== undefined) return mapCall;

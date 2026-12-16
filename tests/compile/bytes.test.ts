@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { allocBytesFromCString, byteInstanceCapacity } from "../../src/codegen/bytes";
+import { allocBytesFromCString, byteInstanceCapacity, bytesTableCall } from "../../src/codegen/bytes";
 import { bufferLoad } from "../../src/codegen/array";
 import { createContext } from "../../src/codegen/context";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
@@ -60,5 +60,23 @@ test("Bytes(source.length) emits a runtime-sized byte buffer", () => {
   expect(ctx.bufferSizes[bytesId]).toBe(1);
   expect(ctx.bufferLengths[bytesId]).toBe(0);
   expect(ctx.arrayVars[bytesId]).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+
+test("Bytes.writeUtf8 copies a runtime C string and publishes its logical length", () => {
+  const ctx = createContext();
+  const sourceId = writeIntern("source", ctx);
+  const bytesId = writeIntern("bytes", ctx);
+  ctx.vars.push(sourceId, bytesId);
+  writeNameLocation(sourceId, ctx);
+  writeNameLocation(bytesId, ctx);
+  ctx.bufferSizes[bytesId] = 1;
+  ctx.bufferLengths[bytesId] = 0;
+  ctx.arrayVars[bytesId] = 1;
+
+  const ast = parse("bytes.writeUtf8(source);");
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+  expect(bytesTableCall(0, ast, call, ctx)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });

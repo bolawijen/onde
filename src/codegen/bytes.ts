@@ -1,6 +1,6 @@
 import type { CompilerContext } from "./context";
 import type { AstTable } from "../parser/ast";
-import { nodeLength } from "../parser/ast";
+import { nodeLength, operatorText } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
 import { readIntern, readNameLocation, writeIntern, writeNameLocation } from "../name";
@@ -8,9 +8,9 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { mmap, mmapRegister } from "./syscall";
-import { registerBuffer, numericLiteral } from "./tables";
+import { getBuffer, registerBuffer, numericLiteral } from "./tables";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
-import { addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
+import { addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_NE } from "./ops";
 
 function astName(table: AstTable, index: number): string {
@@ -102,6 +102,48 @@ export function allocBytesFromCString(name: string, sourceName: string, ctx: Com
   const id = writeIntern(name, ctx);
   registerBuffer(name, 1, false, 0, ctx);
   ctx.arrayVars[id] = 1;
+  return true;
+}
+
+
+/** Lower Bytes.writeUtf8(string) for a buffer created by allocBytesFromCString. */
+export function bytesTableCall(
+  dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
+): boolean | undefined {
+  const callee = table.firstChildren[callIndex];
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression ||
+      operatorText(table, callee) === "?.") return undefined;
+  const receiver = table.firstChildren[callee];
+  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
+      astName(table, property) !== "writeUtf8") return undefined;
+
+  const bufferId = getBuffer(astName(table, receiver), ctx);
+  if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
+    return undefined;
+
+  const source = table.nextSiblings[callee];
+  if (source === -1 || table.nextSiblings[source] !== -1 ||
+      table.kinds[source] !== SyntaxKind.Identifier) return false;
+  const sourceId = readIntern(astName(table, source), ctx);
+  const bufferLocation = readNameLocation(bufferId, ctx);
+  const sourceLocation = readNameLocation(sourceId, ctx);
+  if (!bufferLocation || !sourceLocation) return false;
+
+  loadNameLocation(8, bufferLocation, ctx.functionFrame ?? undefined, ctx);
+  loadNameLocation(9, sourceLocation, ctx.functionFrame ?? undefined, ctx);
+  movImm(10, 0, ctx);
+  const scan = ctx.instructs.length;
+  loadByteIndexed(11, 9, 10, ctx);
+  cmp({ reg: 11 }, { imm: 0 }, ctx);
+  const end = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  storeElemIndexed(8, 10, 11, 1, ctx);
+  addImm(10, 1, ctx);
+  patchJump(jmp(ctx), scan, ctx);
+  patchJump(end, ctx.instructs.length, ctx);
+  // Publish the logical length after all bytes are copied.
+  storeElem(8, -16, 10, 8, ctx);
+  if (dest !== 10) movReg(dest, 10, ctx);
   return true;
 }
 
