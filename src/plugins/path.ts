@@ -3,7 +3,7 @@ import { plugin } from "../plugin";
 import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, ARG_REGISTER, readArgCount, readArgKind, readArgValue, readArgString } from "../codegen/args";
 import { bunArg } from "../codegen/calls";
 import { addImm, cmp, jccFalse, jmp, loadByte, movImm, movReg, storeByte, patchJump } from "../codegen/control-flow";
-import { CmpOp } from "../codegen/ops";
+import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "../codegen/ops";
 import { cmpJccFalse } from "../codegen/control-flow";
 import { movPatch } from "../codegen/patch";
 import { SYS_GETCWD, mmap } from "../codegen/syscall";
@@ -31,12 +31,12 @@ export function basename(args: number, ctx: CompilerContext) {
   if (kind === ARG_ARGV_INDEX) bunArg(R10, value, ctx);
   else movReg(R10, value, ctx);
   cmp({ reg: R10 }, { imm: 0 }, ctx);
-  const missing = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const missing = jccFalse(cmpJccFalse(CMP_NE), ctx);
   movReg(R8, R10, ctx);
   const scan = ctx.instructs.length;
   loadByte(R11, R8, 0, ctx);
   cmp({ reg: R11 }, { imm: 0 }, ctx);
-  const scanDone = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const scanDone = jccFalse(cmpJccFalse(CMP_NE), ctx);
   addImm(R8, 1, ctx);
   const scanBack = jmp(ctx);
   patchJump(scanBack, scan, ctx);
@@ -48,10 +48,10 @@ export function basename(args: number, ctx: CompilerContext) {
   addImm(R9, -1, ctx);
   const trim = ctx.instructs.length;
   cmp({ reg: R9 }, { reg: R10 }, ctx);
-  const empty = jccFalse(cmpJccFalse(CmpOp.Ge), ctx);
+  const empty = jccFalse(cmpJccFalse(CMP_GE), ctx);
   loadByte(R11, R9, 0, ctx);
   cmp({ reg: R11 }, { imm: 0x2f }, ctx);
-  const trimmed = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const trimmed = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   addImm(R9, -1, ctx);
   const trimBack = jmp(ctx);
   patchJump(trimBack, trim, ctx);
@@ -65,9 +65,9 @@ export function basename(args: number, ctx: CompilerContext) {
   const find = ctx.instructs.length;
   loadByte(R11, R9, 0, ctx);
   cmp({ reg: R11 }, { imm: 0x2f }, ctx);
-  const foundSlash = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const foundSlash = jccFalse(cmpJccFalse(CMP_NE), ctx);
   cmp({ reg: R9 }, { reg: R10 }, ctx);
-  const reachedInput = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const reachedInput = jccFalse(cmpJccFalse(CMP_NE), ctx);
   addImm(R9, -1, ctx);
   const findBack = jmp(ctx);
   patchJump(findBack, find, ctx);
@@ -170,7 +170,7 @@ export function dirname(args: number, ctx: CompilerContext): number {
   const scan = ctx.instructs.length;
   loadByte(R15, R13, 0, ctx);
   cmp({ reg: R15 }, { imm: 0 }, ctx);
-  const scanDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const scanDone = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   addImm(R13, 1, ctx);
   patchJump(jmp(ctx), scan, ctx);
   patchJump(scanDone, ctx.instructs.length, ctx);
@@ -179,10 +179,10 @@ export function dirname(args: number, ctx: CompilerContext): number {
   addImm(R8, 1, ctx);
   const trim = ctx.instructs.length;
   cmp({ reg: R13 }, { reg: R8 }, ctx);
-  const trimDoneAtRoot = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  const trimDoneAtRoot = jccFalse(cmpJccFalse(CMP_GT), ctx);
   loadByte(R15, R13, -1, ctx);
   cmp({ reg: R15 }, { imm: 0x2f }, ctx);
-  const trimDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const trimDone = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   addImm(R13, -1, ctx);
   patchJump(jmp(ctx), trim, ctx);
   const searchStart = ctx.instructs.length;
@@ -191,23 +191,23 @@ export function dirname(args: number, ctx: CompilerContext): number {
 
   const search = ctx.instructs.length;
   cmp({ reg: R13 }, { reg: R14 }, ctx);
-  const noSlash = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  const noSlash = jccFalse(cmpJccFalse(CMP_GT), ctx);
   addImm(R13, -1, ctx);
   loadByte(R15, R13, 0, ctx);
   cmp({ reg: R15 }, { imm: 0x2f }, ctx);
-  const notSlash = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const notSlash = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   patchJump(jmp(ctx), search, ctx);
 
   const foundSlash = ctx.instructs.length;
   patchJump(notSlash, search, ctx);
   cmp({ reg: R13 }, { reg: R14 }, ctx);
-  const rootSlash = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  const rootSlash = jccFalse(cmpJccFalse(CMP_GT), ctx);
   const trimDuplicate = ctx.instructs.length;
   cmp({ reg: R13 }, { reg: R14 }, ctx);
-  const duplicatesDoneAtRoot = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  const duplicatesDoneAtRoot = jccFalse(cmpJccFalse(CMP_GT), ctx);
   loadByte(R15, R13, -1, ctx);
   cmp({ reg: R15 }, { imm: 0x2f }, ctx);
-  const duplicatesDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const duplicatesDone = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   addImm(R13, -1, ctx);
   patchJump(jmp(ctx), trimDuplicate, ctx);
   const copyStart = ctx.instructs.length;
@@ -225,7 +225,7 @@ export function dirname(args: number, ctx: CompilerContext): number {
   movReg(R9, R12, ctx);
   const copyLoop = ctx.instructs.length;
   cmp({ reg: R8 }, { reg: R13 }, ctx);
-  const copyDone = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+  const copyDone = jccFalse(cmpJccFalse(CMP_LT), ctx);
   loadByte(R15, R8, 0, ctx);
   storeByte(R9, 0, R15, ctx);
   addImm(R8, 1, ctx);
@@ -256,9 +256,9 @@ export function extname(args: number, ctx: CompilerContext): number {
   const scan = ctx.instructs.length;
   loadByte(R15, R13, 0, ctx);
   cmp({ reg: R15 }, { imm: 0 }, ctx);
-  const scanDone = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const scanDone = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   cmp({ reg: R15 }, { imm: 0x2f }, ctx);
-  const notSlash = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const notSlash = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   movReg(R8, R13, ctx);
   addImm(R8, 1, ctx);
   movImm(R9, 0, ctx);
@@ -266,7 +266,7 @@ export function extname(args: number, ctx: CompilerContext): number {
   const checkDot = ctx.instructs.length;
   patchJump(notSlash, checkDot, ctx);
   cmp({ reg: R15 }, { imm: 0x2e }, ctx);
-  const notDot = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const notDot = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   movReg(R9, R13, ctx);
   const advance = ctx.instructs.length;
   patchJump(notDot, advance, ctx);
@@ -277,13 +277,13 @@ export function extname(args: number, ctx: CompilerContext): number {
   patchJump(scanDone, afterScan, ctx);
 
   cmp({ reg: R9 }, { imm: 0 }, ctx);
-  const noExtension = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+  const noExtension = jccFalse(cmpJccFalse(CMP_NE), ctx);
   cmp({ reg: R9 }, { reg: R8 }, ctx);
-  const dotfile = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  const dotfile = jccFalse(cmpJccFalse(CMP_GT), ctx);
   movReg(R10, 12, ctx);
   const copy = ctx.instructs.length;
   cmp({ reg: R9 }, { reg: R13 }, ctx);
-  const copyDone = jccFalse(cmpJccFalse(CmpOp.Lt), ctx);
+  const copyDone = jccFalse(cmpJccFalse(CMP_LT), ctx);
   loadByte(R15, R9, 0, ctx);
   storeByte(R10, 0, R15, ctx);
   addImm(R9, 1, ctx);
@@ -345,7 +345,7 @@ export function resolve(args: number, ctx: CompilerContext): number {
   movImm(6, 4096, ctx);
   ctx.instructs.push(0x0f, 0x05);
   cmp({ reg: 0 }, { imm: 0 }, ctx);
-  const cwdOk = jccFalse(cmpJccFalse(CmpOp.Gt), ctx);
+  const cwdOk = jccFalse(cmpJccFalse(CMP_GT), ctx);
   ctx.instructs.push(0xbf, 1, 0, 0, 0, 0xb8, 0x3c, 0, 0, 0, 0x0f, 0x05);
   patchJump(cwdOk, ctx.instructs.length, ctx);
 
@@ -353,7 +353,7 @@ export function resolve(args: number, ctx: CompilerContext): number {
   const cwdScan = ctx.instructs.length;
   loadByte(R15, R13, 0, ctx);
   cmp({ reg: R15 }, { imm: 0 }, ctx);
-  const cwdEnd = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+  const cwdEnd = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   addImm(R13, 1, ctx);
   const cwdNext = jmp(ctx);
   patchJump(cwdNext, cwdScan, ctx);
@@ -367,19 +367,19 @@ export function resolve(args: number, ctx: CompilerContext): number {
     // An absolute segment replaces everything accumulated so far.
     loadByte(R15, R14, 0, ctx);
     cmp({ reg: R15 }, { imm: 0x2f }, ctx);
-    const relative = jccFalse(cmpJccFalse(CmpOp.Ne), ctx);
+    const relative = jccFalse(cmpJccFalse(CMP_NE), ctx);
     movReg(R13, R12, ctx);
     const segmentStart = ctx.instructs.length;
     patchJump(relative, segmentStart, ctx);
 
     // Add a separator between non-empty components unless one is present.
     cmp({ reg: R13 }, { reg: R12 }, ctx);
-    const emptyOutput = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+    const emptyOutput = jccFalse(cmpJccFalse(CMP_EQ), ctx);
     addImm(R13, -1, ctx);
     loadByte(R15, R13, 0, ctx);
     addImm(R13, 1, ctx);
     cmp({ reg: R15 }, { imm: 0x2f }, ctx);
-    const hasSlash = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+    const hasSlash = jccFalse(cmpJccFalse(CMP_EQ), ctx);
     movImm(R15, 0x2f, ctx);
     storeByte(R13, 0, R15, ctx);
     addImm(R13, 1, ctx);
@@ -391,7 +391,7 @@ export function resolve(args: number, ctx: CompilerContext): number {
     const copy = ctx.instructs.length;
     loadByte(R15, R14, 0, ctx);
     cmp({ reg: R15 }, { imm: 0 }, ctx);
-    const copied = jccFalse(cmpJccFalse(CmpOp.Eq), ctx);
+    const copied = jccFalse(cmpJccFalse(CMP_EQ), ctx);
     storeByte(R13, 0, R15, ctx);
     addImm(R13, 1, ctx);
     addImm(R14, 1, ctx);
