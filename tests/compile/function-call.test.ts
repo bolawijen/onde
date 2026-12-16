@@ -140,8 +140,8 @@ test("self-host inline invocation helper lowers a runtime argv prefix", () => {
   const source = parseTypeScriptSource(
     "src/onde.ts",
     `
-      const invocationArg = Bun.argv[2];
-      function isInlineInvocation(): boolean { return invocationArg.startsWith("-e"); }
+      const invocationArg = Bun.argv[2] ?? "";
+      function isInlineInvocation(): boolean { return invocationArg === "-e" || invocationArg === "--eval"; }
       const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
       if (isInlineInvocation()) {
         let sourcePath = "inline.ts";
