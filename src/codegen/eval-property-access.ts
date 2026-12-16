@@ -15,6 +15,8 @@ import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
 
+const COMPILER_CONTEXT_FIELDS = ["instructLength","instructs","internPool","internStarts","internLengths","dataOffsets","builtins","namedImports","importOffsets","callArgStarts","callArgCounts","argKinds","argVals","argNumbers","stringVals","runtimeStringVars","floatVars","booleanVars","integerVars","bufferSizes","arrayVars","bufferSigned","bufferLengths","objectPropStarts","objectPropCounts","objectPropNames","objectPropValues","objectLayouts","objectPropRootNames","objectPropRootLayouts","objectPropValueTypes","objectPropObjectIds","objectDepth","objectInitIndices","blobLengths","blobOffsets","blobTypes","patchIndexes","patchOffsets","patchKinds","identifiers","vars","globalNameIds","globalOffsets","constantIds","constantValues","imports","funcNames","funcParamStarts","funcParamCounts","funcParamNames","funcLocalCounts","funcStmts","funcSources","funcOwnerSources","funcOffsets","funcReturnLayouts","funcReturnParamIndices","funcParamLayouts","activeFunction","callOperands","callFuncs","loopBreakJumps","loopContinueJumps","loopBreakStarts","loopContinueStarts","switchDispatchJumps","switchClauseStarts","switchDispatchStarts","switchClauseStartStarts","switchDefaultNodes","switchDefaultIndexes","switchCurrentClauses","switchNodes","localNames","functionFrame","localNameScopes","returnJumps","flags","warnings","pluginErrors","deferPluginErrors","localModuleSpecs","localModuleImportTables","localModuleImportSpecs","localImportNames","namespaceImportIds","namespaceImportStarts","namespaceImportCounts","namespaceImportMemberIds","namespaceImportFunctions","namespaceConstantIds","namespaceConstantStarts","namespaceConstantCounts","namespaceConstantMemberIds","namespaceConstantValueIds","modules","ignoredImports","moduleImports","namespaceImports","moduleSources","moduleIdentifierCounts","materializedConstants"];
+
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
 export function tablePropertyAccess(
@@ -160,14 +162,28 @@ export function tableObjectAccess(
         break;
       }
     }
-    // CompilerContext values originate from createContext(). Its returned
-    // object layout is the authoritative shape for ctx parameters even when
-    // the call crossed an imported-helper boundary before layout propagation.
-    if (rootId >= 0 && layout === -1 && astText(table, root) === "ctx") {
-      for (let fi = 0; fi < ctx.funcNames.length; fi++) {
-        if (readInternText(ctx.funcNames[fi], ctx) !== "createContext") continue;
-        const returned = ctx.funcReturnLayouts[fi] ?? -1;
-        if (returned >= 0) { layout = returned; break; }
+    // CompilerContext is a fixed-layout object returned by createContext().
+    // Imported helper modules may not carry that module's inferred layout,
+    // so resolve its direct fields against the canonical property order.
+    if (rootId >= 0 && layout === -1 && astText(table, root) === "ctx" &&
+        ctx.activeFunction >= 0) {
+      const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+      const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+      let isContextParameter = false;
+      for (let parameter = 0; parameter < count; parameter++) {
+        if (ctx.funcParamNames[start + parameter] === rootId) {
+          isContextParameter = true;
+          break;
+        }
+      }
+      if (isContextParameter && properties.length === 1) {
+        const field = readInternText(properties[0], ctx);
+        const fieldIndex = COMPILER_CONTEXT_FIELDS.indexOf(field ?? "");
+        if (fieldIndex >= 0) return {
+          base: nameValueRegister(rootId, 8, ctx)!,
+          offset: fieldIndex * 8,
+          slot: -1,
+        };
       }
     }
     // Imported helpers can be compiled before their caller's parameter
