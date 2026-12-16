@@ -57,7 +57,7 @@ function isSafeTableModuloDivisor(table: AstTable, node: number, ctx: CompilerCo
   return value !== undefined && Number.isSafeInteger(value) && value !== 0 && value !== -1;
 }
 
-function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
+export function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return Number.isSafeInteger(Number(astText(table, node)));
   if (kind === SyntaxKind.Identifier) {
