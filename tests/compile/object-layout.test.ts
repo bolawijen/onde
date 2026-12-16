@@ -32,7 +32,7 @@ test("conditional object returns reuse the nested Bytes layout", () => {
   const childLayout = ctx.objectPropObjectIds[slot];
   const childStart = ctx.objectPropStarts[childLayout];
 
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(layout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_OBJECT);
   expect(childLayout).toBeGreaterThanOrEqual(0);
@@ -57,7 +57,7 @@ test("compound numeric property assignment preserves the receiver property type"
 
   expect(ctx.objectPropValueTypes[countSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[countSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("string property addition widens a numeric receiver to string", () => {
@@ -72,7 +72,7 @@ test("string property addition widens a numeric receiver to string", () => {
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
   expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("numeric addition widens a boolean property to number", () => {
@@ -87,7 +87,7 @@ test("numeric addition widens a boolean property to number", () => {
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("numeric identifier addition widens a boolean property to number", () => {
@@ -103,7 +103,7 @@ test("numeric identifier addition widens a boolean property to number", () => {
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("boolean literal addition widens a boolean property to number", () => {
@@ -118,7 +118,7 @@ test("boolean literal addition widens a boolean property to number", () => {
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("boolean identifier addition widens a boolean property to number", () => {
@@ -134,7 +134,7 @@ test("boolean identifier addition widens a boolean property to number", () => {
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("signed numeric literal addition widens a boolean property to number", () => {
@@ -149,7 +149,7 @@ test("signed numeric literal addition widens a boolean property to number", () =
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("unary numeric identifier addition widens a boolean property to number", () => {
@@ -165,7 +165,7 @@ test("unary numeric identifier addition widens a boolean property to number", ()
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("parenthesized numeric identifier addition widens a boolean property to number", () => {
@@ -181,7 +181,7 @@ test("parenthesized numeric identifier addition widens a boolean property to num
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("parenthesized unary numeric identifier addition widens a boolean property to number", () => {
@@ -197,7 +197,7 @@ test("parenthesized unary numeric identifier addition widens a boolean property 
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("numeric type assertion addition widens a boolean property to number", () => {
@@ -213,7 +213,7 @@ test("numeric type assertion addition widens a boolean property to number", () =
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("bitwise-not numeric identifier addition widens a boolean property to number", () => {
@@ -229,7 +229,7 @@ test("bitwise-not numeric identifier addition widens a boolean property to numbe
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("numeric binary expression addition widens a boolean property to number", () => {
@@ -245,7 +245,7 @@ test("numeric binary expression addition widens a boolean property to number", (
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("nested parenthesized numeric binary expression widens a boolean property to number", () => {
@@ -261,7 +261,7 @@ test("nested parenthesized numeric binary expression widens a boolean property t
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("exponentiation operand addition widens a boolean property to number", () => {
@@ -278,7 +278,7 @@ test("exponentiation operand addition widens a boolean property to number", () =
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("conditional numeric addition widens a boolean property to number", () => {
@@ -295,7 +295,7 @@ test("conditional numeric addition widens a boolean property to number", () => {
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("postfix numeric operand addition widens a boolean property to number", () => {
@@ -311,7 +311,7 @@ test("postfix numeric operand addition widens a boolean property to number", () 
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[enabledSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -326,7 +326,7 @@ test("logical string addition follows a statically selected operand", () => {
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -357,7 +357,7 @@ test("conditional string addition matches a statically known true branch", () =>
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("conditional string addition matches a statically known false branch", () => {
@@ -371,7 +371,7 @@ test("conditional string addition matches a statically known false branch", () =
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source postfix increment and decrement update object properties", () => {
@@ -387,7 +387,7 @@ test("source postfix increment and decrement update object properties", () => {
 
   expect(ctx.objectPropValueTypes[angleSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[angleSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -411,7 +411,7 @@ test("object-returning parameter calls preserve nested argument layouts", async 
   expect(ctx.funcReturnParamIndices[0]).toBe(0);
   expect(nestedLayout).toBeGreaterThanOrEqual(0);
   expect(objectReturnLayout(ast, call, ctx)).toBe(nestedLayout);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("object return layouts propagate through a returned object's nested member", async () => {
@@ -516,7 +516,7 @@ test("table property assignments reuse nested object layout offsets", async () =
   expect(ctx.objectPropObjectIds[nestedSlot]).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValues[valueSlot]).toBeUndefined();
   expect(ctx.objectPropValues[nestedValueSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -541,7 +541,7 @@ test("optional property results never inherit a definite nested object layout", 
       operatorText(ast, index) === "?.");
   expect(optionalAccess).toBeDefined();
   expect(objectValueLayout(ast, optionalAccess!, ctx)).toBe(-1);
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("optional property chains are not lowered as unconditional object loads", async () => {
@@ -596,7 +596,7 @@ test("string identifier addition widens a numeric property to string", () => {
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
   expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 
@@ -613,5 +613,5 @@ test("conditional string identifier addition widens a numeric property to string
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
   expect(ctx.objectPropValues[labelSlot]).toBeUndefined();
-  expect(ctx.warnings).toEqual([]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
