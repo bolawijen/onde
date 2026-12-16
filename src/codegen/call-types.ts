@@ -49,11 +49,17 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
     const leftKind = table.kinds[left];
     const rightKind = table.kinds[right];
     if (leftKind === rightKind &&
-        (leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral)) {
+        (leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral ||
+         leftKind === SyntaxKind.TrueKeyword || leftKind === SyntaxKind.FalseKeyword ||
+         leftKind === SyntaxKind.NullKeyword)) {
       const leftText = astText(table, left).replaceAll("_", "");
       const rightText = astText(table, right).replaceAll("_", "");
-      const a = leftKind === SyntaxKind.BigIntLiteral ? BigInt(leftText.slice(0, -1)) : Number(leftText);
-      const b = rightKind === SyntaxKind.BigIntLiteral ? BigInt(rightText.slice(0, -1)) : Number(rightText);
+      const a = leftKind === SyntaxKind.BigIntLiteral ? BigInt(leftText.slice(0, -1)) :
+        leftKind === SyntaxKind.NumericLiteral ? Number(leftText) :
+        leftKind === SyntaxKind.NullKeyword ? null : leftKind === SyntaxKind.TrueKeyword;
+      const b = rightKind === SyntaxKind.BigIntLiteral ? BigInt(rightText.slice(0, -1)) :
+        rightKind === SyntaxKind.NumericLiteral ? Number(rightText) :
+        rightKind === SyntaxKind.NullKeyword ? null : rightKind === SyntaxKind.TrueKeyword;
       if (operator === "===" || operator === "==") return a === b;
       if (operator === "!==" || operator === "!=") return a !== b;
       if (operator === "<") return a < b;
