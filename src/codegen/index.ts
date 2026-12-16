@@ -23,7 +23,8 @@ function registerPluginFunctions(ctx: CompilerContext): void {
   }
 }
 
-export * as string from "./string";
+import * as string from "./string";
+export { string };
 export * as type from "./type";
 export { createContext } from "./context";
 export { loadModuleGraph } from "./module-graph";
