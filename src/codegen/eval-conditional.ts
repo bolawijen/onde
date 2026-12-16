@@ -93,10 +93,12 @@ function validateResolvedCondition(condition: unknown): asserts condition is Res
   }
 
   const opcode = condition.jcc;
-  if (typeof opcode !== "number" || !Number.isInteger(opcode) || opcode < 0x80 || opcode > 0x8f) {
-    if (typeof opcode === "number")
-      throw new RangeError(`invalid conditional jump opcode: ${opcode}`);
+  if (typeof opcode !== "number" || !Number.isInteger(opcode)) {
     throw new TypeError("invalid conditional jump opcode");
+  }
+  if (opcode !== 0x84 && opcode !== 0x85 && opcode !== 0x8c &&
+      opcode !== 0x8d && opcode !== 0x8e && opcode !== 0x8f) {
+    throw new RangeError(`invalid conditional jump opcode: ${opcode}`);
   }
 }
 function emitConditionalBranches(
