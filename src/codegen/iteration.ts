@@ -62,14 +62,30 @@ export function resolveValues(expr: ts.Expression, ctx: CompilerContext): Iterat
   }
 
   const str = evalString(expr, ctx);
-  if (str !== null) return [...str].map((ch) => ({ str: ch }));
+  if (str !== null) {
+    const out: IterationValue[] = [];
+    for (let index = 0; index < str.length; index++) {
+      let character = str[index];
+      const first = character.charCodeAt(0);
+      if (first >= 0xd800 && first <= 0xdbff && index + 1 < str.length) {
+        const second = str.charCodeAt(index + 1);
+        if (second >= 0xdc00 && second <= 0xdfff) character += str[++index];
+      }
+      out.push({ str: character });
+    }
+    return out;
+  }
   return undefined;
 }
 
 // `for..in` iterates object keys, or an array's index keys.
 export function resolveKeys(expr: ts.Expression): string[] | undefined {
-  if (expr.kind === SyntaxKind.ArrayLiteralExpression)
-    return (expr as ts.ArrayLiteralExpression).elements.map((_, i) => String(i));
+  if (expr.kind === SyntaxKind.ArrayLiteralExpression) {
+    const elements = (expr as ts.ArrayLiteralExpression).elements;
+    const keys: string[] = [];
+    for (let index = 0; index < elements.length; index++) keys.push(String(index));
+    return keys;
+  }
 
   if (expr.kind === SyntaxKind.ObjectLiteralExpression) {
     const keys: string[] = [];
