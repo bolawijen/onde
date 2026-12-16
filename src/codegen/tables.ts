@@ -73,7 +73,7 @@ export function bufferLength(id: number, ctx: CompilerContext): number { return 
 // Fold a literal (or negated literal) to a number.
 export function numericLiteral(expr: ts.Expression | undefined): number | undefined {
   if (!expr) return undefined;
-  if (expr.kind === SyntaxKind.NumericLiteral) return Number((expr as ts.NumericLiteral).text);
+  if (expr.kind === SyntaxKind.NumericLiteral) return Number((expr as ts.NumericLiteral).text.replaceAll("_", ""));
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const ue = expr as ts.PrefixUnaryExpression;
     if (ue.operator === SyntaxKind.MinusToken && ue.operand.kind === SyntaxKind.NumericLiteral)
