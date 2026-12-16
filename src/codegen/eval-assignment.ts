@@ -191,7 +191,7 @@ export function assignTableAssignment(
       : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
       : operator === "+=" && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) &&
         numericAdditionOperand ? PROP_NUMBER
-      : operator === "+=" && previousType === PROP_NUMBER ? PROP_NUMBER
+      : operator === "+=" && previousType === PROP_NUMBER && numericAdditionOperand ? PROP_NUMBER
       : operator !== "+=" ? PROP_NUMBER : PROP_UNKNOWN
       : assignedLayout >= 0 ? PROP_OBJECT
       : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
