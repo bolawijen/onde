@@ -46,22 +46,6 @@ function addExportSpecifiers(source: AstTable, child: number, names: Set<string>
     if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
     const imported = source.firstChildren[specifier];
     if (imported === -1) continue;
-    const exported = source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported];
-    names.add(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)));
-  }
-}
-
-function addNamedExports(source: AstTable, node: number, names: Set<string>): void {
-  for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-    if (source.kinds[child] === SyntaxKind.NamedExports) addExportSpecifiers(source, child, names);
-  }
-}
-
-function addExportSpecifiers(source: AstTable, child: number, names: Set<string>): void {
-  for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
-    if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
-    const imported = source.firstChildren[specifier];
-    if (imported === -1) continue;
     names.add(readUtf8(
       source.source,
       source.starts[source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported]],
