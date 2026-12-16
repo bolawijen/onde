@@ -229,18 +229,24 @@ function countArrayElements(table: AstTable, index: number): number {
   return count;
 }
 
-function writeArrayElements(childList: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function writeArrayElements(
+  childList: number, table: AstTable, index: number, ctx: CompilerContext,
+  savedRegisters: number[], evaluate: TableExpressionEvaluator,
+): boolean {
   let i = 0;
   for (let el = table.firstChildren[index]; el !== -1; el = table.nextSiblings[el]) {
-    if (!writeSourceArg(childList, i, table, el, ctx)) return false;
+    if (!writeSourceArg(childList, i, table, el, ctx, savedRegisters, evaluate)) return false;
     i++;
   }
   return true;
 }
 
-function writeArrayArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
+function writeArrayArg(
+  list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext,
+  savedRegisters: number[], evaluate: TableExpressionEvaluator,
+): boolean {
   const childList = writeArgList(countArrayElements(table, index), ctx);
-  if (!writeArrayElements(childList, table, index, ctx)) return false;
+  if (!writeArrayElements(childList, table, index, ctx, savedRegisters, evaluate)) return false;
   writeArg(list, argIndex, ARG_LIST, childList, ctx);
   return true;
 }
@@ -279,7 +285,8 @@ function writeSourceArg(
     return true;
   }
   if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
-  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression) return writeArrayArg(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression)
+    return writeArrayArg(list, argIndex, table, index, ctx, savedRegisters, evaluate);
   if ((table.kinds[index] === SyntaxKind.ConditionalExpression ||
        table.kinds[index] === SyntaxKind.CallExpression ||
        table.kinds[index] === SyntaxKind.BinaryExpression ||
