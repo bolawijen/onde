@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
-import { readIntern, readNumericConstant } from "../name";
+import { readIntern, readInternText, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
@@ -158,6 +158,16 @@ export function tableObjectAccess(
         if (ctx.funcParamNames[start + parameter] !== rootId) continue;
         layout = ctx.funcParamLayouts.get(ctx.activeFunction)?.[parameter] ?? layout;
         break;
+      }
+    }
+    // CompilerContext values originate from createContext(). Its returned
+    // object layout is the authoritative shape for ctx parameters even when
+    // the call crossed an imported-helper boundary before layout propagation.
+    if (rootId >= 0 && layout === -1 && astText(table, root) === "ctx") {
+      for (let fi = 0; fi < ctx.funcNames.length; fi++) {
+        if (readInternText(ctx.funcNames[fi], ctx) !== "createContext") continue;
+        const returned = ctx.funcReturnLayouts[fi] ?? -1;
+        if (returned >= 0) { layout = returned; break; }
       }
     }
     // Imported helpers can be compiled before their caller's parameter
