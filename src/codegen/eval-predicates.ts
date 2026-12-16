@@ -32,6 +32,12 @@ export function knownTruthiness(table: AstTable, index: number, ctx: CompilerCon
     const value = constantNumber(table, index, ctx);
     return value === undefined ? undefined : !!value;
   }
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    if (name === "undefined" || name === "NaN") return false;
+    const value = constantNumber(table, index, ctx);
+    return value === undefined || Number.isNaN(value) ? undefined : !!value;
+  }
   if (kind === SyntaxKind.ParenthesizedExpression)
     return knownTruthiness(table, table.firstChildren[index], ctx);
   return undefined;
