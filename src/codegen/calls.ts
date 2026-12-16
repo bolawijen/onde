@@ -615,7 +615,7 @@ function resolveNamespaceFunction(table: AstTable, receiver: number, property: n
   return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
 }
 
-function unwrapCallCallee(table: AstTable, node: number): number {
+function unwrapExpression(table: AstTable, node: number): number {
   while (node !== -1 && (
     table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
     table.kinds[node] === SyntaxKind.AsExpression ||
@@ -626,12 +626,13 @@ function unwrapCallCallee(table: AstTable, node: number): number {
 }
 
 function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
-  const callee = unwrapCallCallee(table, table.firstChildren[index]);
+  const callee = unwrapExpression(table, table.firstChildren[index]);
   if (callee === -1) return -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) return funcIndex(astText(table, callee), ctx);
   if (table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return -1;
-  const receiver = table.firstChildren[callee];
-  const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  const receiverNode = table.firstChildren[callee];
+  const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];
+  const receiver = unwrapExpression(table, receiverNode);
   if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier) return -1;
   return resolveNamespaceFunction(table, receiver, property, ctx);
 }
