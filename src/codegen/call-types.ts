@@ -74,10 +74,12 @@ function literalTruthiness(table: AstTable, index: number): boolean | undefined 
         rightKind === SyntaxKind.NullKeyword ? null : rightKind === SyntaxKind.TrueKeyword;
       if (operator === "===" || operator === "==") return a === b;
       if (operator === "!==" || operator === "!=") return a !== b;
-      if (operator === "<") return a < b;
-      if (operator === "<=") return a <= b;
-      if (operator === ">") return a > b;
-      if (operator === ">=") return a >= b;
+      if (leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.BigIntLiteral) {
+        if (operator === "<") return a < b;
+        if (operator === "<=") return a <= b;
+        if (operator === ">") return a > b;
+        if (operator === ">=") return a >= b;
+      }
     }
     if (operator === "&&" || operator === "||") {
       const left = table.firstChildren[node];
