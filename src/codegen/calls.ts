@@ -1,12 +1,12 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { writeExprArg } from "./call-argument-values";
+import { resolveArgList } from "./call-argument-list";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 export { sourceUserCall } from "./call-user";
 import { readIntern, readNameLocation, readNumericConstant } from "../name";
-import { ARG_LIST, writeU32, writeArg, writeArgList } from "./args";
+import { writeU32 } from "./args";
 import {
   cmpJccFalse, addImm, addReg, call, cmp, cvtsi2sd, divMod, imulImm,
   imulReg, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem,
@@ -64,27 +64,6 @@ export function sourceCall(
 export { bunArg, bunArgIndex } from "./call-arguments";
 import { bunArg, bunArgIndex } from "./call-arguments";
 import { argvStringIncludes } from "./call-argv-includes";
-
-function isBunSpawnCall(callee: any): boolean {
-  return callee.kind === SyntaxKind.PropertyAccessExpression &&
-    (callee).name.kind === SyntaxKind.Identifier &&
-    identifierText((callee).name) === "spawn" &&
-    (callee).expression.kind === SyntaxKind.Identifier &&
-    identifierText((callee).expression) === "Bun";
-}
-
-function resolveArgList(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number {
-  const list = writeArgList(callExpr.arguments.length, ctx);
-  const spawn = isBunSpawnCall(callExpr.expression);
-  for (let i = 0; i < callExpr.arguments.length; i++) {
-    if (spawn && i === 1 && callExpr.arguments[i].kind === SyntaxKind.ObjectLiteralExpression) {
-      writeArg(list, i, ARG_LIST, writeArgList(0, ctx), ctx);
-      continue;
-    }
-    writeExprArg(list, i, callExpr.arguments[i], ctx, expr);
-  }
-  return list;
-}
 
 // TypeScript AST nodes can be plain structural objects in the bootstrap
 // frontend; getChildren() is not guaranteed to exist. Shared traversal supports
