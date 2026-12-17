@@ -409,3 +409,20 @@ test("a callee exception runs the caller finally before propagating outward", ()
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("a throw from a callee finally reaches the caller catch", () => {
+  const ctx = compile(`
+    function fail() {
+      try { return 1; }
+      finally { throw 55; }
+    }
+    function recover() {
+      try { return fail(); }
+      catch (error) { return error; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
