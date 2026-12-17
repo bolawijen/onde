@@ -164,6 +164,7 @@ export function closeSync(args: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0); // mov rax, SYS_close
   resolveFd(args, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);                // syscall
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
 }
 
 // Read up to the capacity of a Uint8Array allocated by the compiler. The
@@ -309,6 +310,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0);
   movReg(REG_RDI, REG_R12, ctx);
   ctx.instructs.push(0x0f, 0x05);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => restoreReadFileScratchRegisters(ctx));
   movReg(REG_RAX, REG_R14, ctx);
 
   popReg(REG_R15, ctx);
@@ -340,6 +342,7 @@ export function readSync(args: number, ctx: CompilerContext): number {
     0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff,
     0x0f, 0x05,
   );
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
   return REG_RAX;
 }
 
@@ -376,6 +379,7 @@ export function chmodSync(args: number, ctx: CompilerContext): void {
     0xbe, mode & 0xff, (mode >> 8) & 0xff, 0, 0,
     0x0f, 0x05,
   );
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
 }
 
 export function writeSync(args: number, ctx: CompilerContext): void {
@@ -435,6 +439,7 @@ export function writeSync(args: number, ctx: CompilerContext): void {
       movImm(2, length, ctx);
     }
     ctx.instructs.push(0x0f, 0x05);
+    raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
     return;
   }
 
@@ -451,6 +456,7 @@ export function writeSync(args: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xbe);
   patchImm32(ctx, i);
   ctx.instructs.push(0xba, len & 0xff, (len >>> 8) & 0xff, (len >>> 16) & 0xff, (len >>> 24) & 0xff, 0x0f, 0x05);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
 }
 export function writevSync(args: number, ctx: CompilerContext): void {
   if (readArgCount(args, ctx) !== 2) throw new TypeError("writevSync accepts exactly fd and a literal string array");
@@ -507,6 +513,7 @@ export function writevSync(args: number, ctx: CompilerContext): void {
     0x48, 0x81, 0xc4,                       // add rsp, imm32 (restore stack pointer)
   );
   pushU32(allocBytes, ctx);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
 }
 
 plugin({
