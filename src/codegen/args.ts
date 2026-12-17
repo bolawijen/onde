@@ -65,7 +65,8 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
   const callArgStarts = ctx.callArgStarts;
   const callArgCounts = ctx.callArgCounts;
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`argument count out of range: ${count}`);
-  if (!Array.isArray(callArgStarts) || !Array.isArray(callArgCounts) ||
+  if (!Number.isSafeInteger(callArgStarts.length) || callArgStarts.length < 0 ||
+      !Number.isSafeInteger(callArgCounts.length) || callArgCounts.length < 0 ||
       callArgStarts.length !== callArgCounts.length)
     throw new RangeError("invalid argument-list metadata storage");
   for (const bytes of [ctx.argKinds, ctx.argVals]) {
@@ -116,7 +117,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
         typeof length !== "number" || !Number.isSafeInteger(length) || length < 0)
       throw new RangeError(`array argument id out of range: ${value}`);
   }
-  if (kind === ARG_NUMBER && !Array.isArray(ctx.argNumbers))
+  if (kind === ARG_NUMBER && (!Number.isSafeInteger(ctx.argNumbers.length) || ctx.argNumbers.length < 0))
     throw new RangeError("invalid argument-number storage");
   const slot = ctx.callArgStarts[list] + index;
   if (kind === ARG_NUMBER) {
@@ -149,7 +150,8 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
 }
 
 export function readArgCount(list: number, ctx: CompilerContext): number | undefined {
-  if (!Array.isArray(ctx.callArgStarts) || !Array.isArray(ctx.callArgCounts) ||
+  if (!Number.isSafeInteger(ctx.callArgStarts.length) || ctx.callArgStarts.length < 0 ||
+      !Number.isSafeInteger(ctx.callArgCounts.length) || ctx.callArgCounts.length < 0 ||
       ctx.callArgStarts.length !== ctx.callArgCounts.length ||
       !Number.isSafeInteger(list) || list < 0 ||
       list >= ctx.callArgStarts.length || list >= ctx.callArgCounts.length)
@@ -189,7 +191,7 @@ export function readArgValue(list: number, index: number, ctx: CompilerContext):
   if (slot === undefined) return undefined;
   const kind = ctx.argKinds.getUint8(slot);
   if (kind === ARG_NUMBER) {
-    if (!Array.isArray(ctx.argNumbers)) return undefined;
+    if (!Number.isSafeInteger(ctx.argNumbers.length) || ctx.argNumbers.length < 0) return undefined;
     const value = ctx.argNumbers[slot];
     return typeof value === "number" ? value : undefined;
   }
@@ -205,7 +207,7 @@ export function readArgListSlot(list: number, index: number, ctx: CompilerContex
 export function readArgNumber(list: number, index: number, ctx: CompilerContext): number | undefined {
   const slot = argSlot(list, index, ctx);
   if (slot === undefined || ctx.argKinds.getUint8(slot) !== ARG_NUMBER ||
-      !Array.isArray(ctx.argNumbers)) return undefined;
+      (!Number.isSafeInteger(ctx.argNumbers.length) || ctx.argNumbers.length < 0)) return undefined;
   const value = ctx.argNumbers[slot];
   return typeof value === "number" ? value : undefined;
 }
