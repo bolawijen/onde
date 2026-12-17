@@ -22,7 +22,9 @@ export function addWarning(ctx: CompilerContext, warning: string): void {
   const key = warningKey(normalized);
   if (ctx.warningKeys.has(key)) return;
   ctx.warningKeys.add(key);
-  ctx.warnings.add(normalized);
+  // Keep the first source byte for selfhost failures so a blocked dependency
+  // can be located in its module text. Ordinary diagnostics stay normalized.
+  ctx.warnings.add(ctx.deferPluginErrors ? warning : normalized);
 }
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
@@ -52,11 +54,10 @@ export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number):
   const seen = new Set<string>();
   const warnings: string[] = [];
   for (const warning of ctx.warnings) {
-    const normalized = withoutByteOffsets(warning);
-    const key = warningKey(normalized);
+    const key = warningKey(warning);
     if (seen.has(key)) continue;
     seen.add(key);
-    warnings.push(normalized);
+    warnings.push(warning);
   }
   if (warnings.length === 0) return;
   const limit = detailLimit === undefined ? 20 : detailLimit;
