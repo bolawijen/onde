@@ -330,29 +330,68 @@ export function functionBlobs(
 
   // Main body ends here: skip over the function blobs, then lay them out.
   const over = jmp(ctx);
-  // Several module aliases can refer to the same declaration. Use the
-  // declaration's source and statement index as its identity rather than
-  // relying on owner/source wrapper identity (which differs for linked ASTs).
-  // Emit the first record for each body, then point every duplicate at it.
-  for (let i = 0; i < ctx.funcNames.length; i++) {
-    let owner = -1;
-    for (let candidate = 0; candidate < i; candidate++) {
-      if (ctx.funcSources[candidate] === ctx.funcSources[i] &&
-          ctx.funcStmts[candidate] === ctx.funcStmts[i]) {
-        owner = candidate;
-        break;
+  if (ctx.deferPluginErrors) {
+    // The native selfhost artifact is a command-line compiler, not a library
+    // containing every compatibility helper. Start from calls in its entry
+    // body, then discover calls while compiling each reachable function. This
+    // keeps TypeScript-frontend-only and otherwise unused helpers out of the
+    // native bootstrap dependency graph.
+    let callIndex = 0;
+    while (callIndex < ctx.callFuncs.length) {
+      const target = ctx.callFuncs[callIndex++];
+      if (!Number.isInteger(target) || target < 0 || target >= ctx.funcNames.length)
+        throw new RangeError(`function call target is outside the function table: ${target}`);
+      if (ctx.funcOffsets[target] !== -1) continue;
+
+      // Aliases can be called independently while sharing one function body.
+      // Resolve them by the declaring source and statement identity.
+      let owner = target;
+      for (let candidate = 0; candidate < target; candidate++) {
+        if (ctx.funcSources[candidate] === ctx.funcSources[target] &&
+            ctx.funcStmts[candidate] === ctx.funcStmts[target]) {
+          owner = candidate;
+          break;
+        }
+      }
+      if (ctx.funcOffsets[owner] === -1)
+        compileFunction(index, ctx.funcSources[owner] ?? sf, owner, walkStatement, ctx);
+
+      const offset = ctx.funcOffsets[owner];
+      if (offset < 0)
+        throw new RangeError(`reachable function ${owner} was not emitted`);
+      for (let alias = 0; alias < ctx.funcNames.length; alias++) {
+        if (ctx.funcSources[alias] === ctx.funcSources[owner] &&
+            ctx.funcStmts[alias] === ctx.funcStmts[owner])
+          ctx.funcOffsets[alias] = offset;
       }
     }
-    if (owner === -1) {
-      compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
-    } else {
-      ctx.funcOffsets[i] = ctx.funcOffsets[owner];
+  } else {
+    // Normal compilation retains all declared function bodies.
+    for (let i = 0; i < ctx.funcNames.length; i++) {
+      let owner = -1;
+      for (let candidate = 0; candidate < i; candidate++) {
+        if (ctx.funcSources[candidate] === ctx.funcSources[i] &&
+            ctx.funcStmts[candidate] === ctx.funcStmts[i]) {
+          owner = candidate;
+          break;
+        }
+      }
+      if (owner === -1) {
+        compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
+      } else {
+        ctx.funcOffsets[i] = ctx.funcOffsets[owner];
+      }
     }
   }
   patchJump(over, ctx.instructs.length, ctx);
 
-  for (let i = 0; i < ctx.callOperands.length; i++)
-    patchJump(ctx.callOperands[i], ctx.funcOffsets[ctx.callFuncs[i]], ctx);
+  for (let i = 0; i < ctx.callOperands.length; i++) {
+    const target = ctx.callFuncs[i];
+    const offset = ctx.funcOffsets[target];
+    if (!Number.isSafeInteger(offset) || offset < 0)
+      throw new RangeError(`function call target ${target} has no emitted body`);
+    patchJump(ctx.callOperands[i], offset, ctx);
+  }
 }
 
 function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
