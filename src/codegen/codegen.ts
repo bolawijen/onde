@@ -423,7 +423,8 @@ function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContex
   const elements = arrayLiteralElements(table, iterable);
   if (elements === undefined) return undefined;
   const values: IterationValue[] = [];
-  for (const element of elements) {
+  for (let elementIndex = 0; elementIndex < elements.length; elementIndex++) {
+    const element = elements[elementIndex];
     if (table.kinds[element] === SyntaxKind.StringLiteral || table.kinds[element] === SyntaxKind.NoSubstitutionTemplateLiteral) {
       values.push({ str: readUtf8(table.source, table.starts[element], nodeLength(table, element)).slice(1, -1) });
     } else if (table.kinds[element] === SyntaxKind.NumericLiteral) {
@@ -903,7 +904,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           return;
         }
         beginLoop(ctx);
-        for (const value of loop.values) {
+        const valueCount = loop.values.length;
+        for (let valueIndex = 0; valueIndex < valueCount; valueIndex++) {
+          const value = loop.values[valueIndex];
           bindIteration(loop.name, value, ctx);
           const continueStart = ctx.loopContinueJumps.length;
           visit(loop.body, table, ctx);
