@@ -1043,7 +1043,8 @@ test("native parser represents and links default imports as the default binding"
   const info = importInfo(entry, importNode);
 
   expect(info.defaultLocal).toBe("remote");
-  expect(info.bindings).toEqual([{ imported: "default", local: "remote" }]);
+  expect(info.importedNames).toEqual(["default"]);
+  expect(info.localNames).toEqual(["remote"]);
 
   const ctx = link('import remote from "./remote"; let result = remote();', [
     {
@@ -1061,10 +1062,8 @@ test("native parser keeps default and named imports distinct in one clause", () 
   const info = importInfo(entry, entry.firstChildren[0]);
 
   expect(info.defaultLocal).toBe("remote");
-  expect(info.bindings).toEqual([
-    { imported: "default", local: "remote" },
-    { imported: "value", local: "local" },
-  ]);
+  expect(info.importedNames).toEqual(["default", "value"]);
+  expect(info.localNames).toEqual(["remote", "local"]);
 });
 
 test("TypeScript frontend links default imports to default exports", () => {
@@ -1139,7 +1138,9 @@ test("TypeScript frontend excludes type-only specifiers from runtime imports", (
   expect(importInfo(ast, firstImport)).toEqual({
     spec: "./mixed",
     namespace: undefined,
-    bindings: [{ imported: "runtimeValue", local: "localValue" }],
+    defaultLocal: undefined,
+    importedNames: ["runtimeValue"],
+    localNames: ["localValue"],
   });
 });
 
