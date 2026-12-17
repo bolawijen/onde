@@ -28,6 +28,14 @@ type CodegenCheckpoint = Record<string, unknown> & {
   pluginErrors: string[];
 };
 
+function isCheckpointArray(value: unknown): value is unknown[] {
+  if (value === null || typeof value !== "object") return false;
+  const descriptor = Object.getOwnPropertyDescriptor(value, "length");
+  return descriptor !== undefined && "value" in descriptor &&
+    descriptor.enumerable === false && descriptor.configurable === false &&
+    Number.isSafeInteger(descriptor.value) && descriptor.value >= 0;
+}
+
 function cloneCheckpointValue(value: unknown, seen = new Map<object, unknown>()): unknown {
   if (value === null || typeof value !== "object") return value;
   const object = value as object;
@@ -39,7 +47,7 @@ function cloneCheckpointValue(value: unknown, seen = new Map<object, unknown>())
     seen.set(object, copy);
     return copy;
   }
-  if (Array.isArray(value)) {
+  if (isCheckpointArray(value)) {
     const copy: unknown[] = [];
     seen.set(object, copy);
     for (const item of value) copy.push(cloneCheckpointValue(item, seen));
