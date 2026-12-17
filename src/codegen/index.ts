@@ -256,16 +256,44 @@ function registerLocalFunctionAliases(source: AstTable, ctx: CompilerContext): v
   }
 }
 
+function firstVariableDeclaration(source: AstTable, statement: number): number {
+  for (let part = source.firstChildren[statement]; part !== -1; part = source.nextSiblings[part]) {
+    const kind = source.kinds[part];
+    if (kind === SyntaxKind.VariableDeclaration) return part;
+    if (kind === SyntaxKind.VariableDeclarationList) {
+      const first = source.firstChildren[part];
+      if (first !== -1) return first;
+    }
+  }
+  return -1;
+}
+
+function nextVariableDeclaration(source: AstTable, statement: number, declaration: number): number {
+  const parent = source.owners[declaration];
+  for (let sibling = source.nextSiblings[declaration]; sibling !== -1; sibling = source.nextSiblings[sibling]) {
+    if (source.kinds[sibling] === SyntaxKind.VariableDeclaration) return sibling;
+  }
+  if (parent !== statement) {
+    for (let sibling = source.nextSiblings[parent]; sibling !== -1; sibling = source.nextSiblings[sibling]) {
+      const kind = source.kinds[sibling];
+      if (kind === SyntaxKind.VariableDeclaration) return sibling;
+      if (kind === SyntaxKind.VariableDeclarationList) {
+        const first = source.firstChildren[sibling];
+        if (first !== -1) return first;
+      }
+    }
+  }
+  return -1;
+}
+
 function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = source.kinds[node];
   const flags = source.flags[node];
   if (kind !== SyntaxKind.VariableStatement) return false;
   if ((flags & AST_FLAG_CONST) === 0) return false;
-  const declarations = variableDeclarations(source, node);
-  const declarationCount = declarations.length;
-  if (declarationCount === 0) return false;
-  for (let index = 0; index < declarationCount; index++) {
-    const declaration = declarations[index];
+  let declaration = firstVariableDeclaration(source, node);
+  if (declaration === -1) return false;
+  while (declaration !== -1) {
     const name = source.firstChildren[declaration];
     if (name === -1) return false;
     const nameKind = source.kinds[name];
@@ -281,10 +309,11 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
         if (functionIndex !== -1) aliasesFunction = true;
       }
     }
-    if (aliasesFunction) continue;
-    if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") continue;
-    const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
-    if (occurrenceCount > 1) return false;
+    if (!aliasesFunction && text !== "CmpOp" && text !== "BinOp" && text !== "syntaxKindNames") {
+      const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
+      if (occurrenceCount > 1) return false;
+    }
+    declaration = nextVariableDeclaration(source, node, declaration);
   }
   return true;
 }
@@ -292,18 +321,17 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
 function allConstantsMaterialized(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const flags = source.flags[node];
   if ((flags & AST_FLAG_CONST) === 0) return false;
-  const declarations = variableDeclarations(source, node);
-  const declarationCount = declarations.length;
-  if (declarationCount === 0) return false;
+  let declaration = firstVariableDeclaration(source, node);
+  if (declaration === -1) return false;
   const materialized = ctx.materializedConstants.get(source);
   if (materialized === undefined) return false;
-  for (let index = 0; index < declarationCount; index++) {
-    const declaration = declarations[index];
+  while (declaration !== -1) {
     const isPresent = materialized.has(declaration);
     if (!isPresent) {
       const isUnused = isUnreferencedDeclaration(source, declaration, ctx);
       if (!isUnused) return false;
     }
+    declaration = nextVariableDeclaration(source, node, declaration);
   }
   return true;
 }
