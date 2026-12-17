@@ -6,7 +6,8 @@ import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, stackArgumentAreaSize } from "./functions";
 import { argRegister, funcIndexInSource, recordCall } from "./functions";
-import { addImm, call, movFloatImm, movImm, movReg, popReg, pushReg, store, subImm } from "./control-flow";
+import { addImm, call, load, movFloatImm, movImm, movReg, popReg, pushReg, store, subImm } from "./control-flow";
+import { movPatch } from "./patch";
 import { tableTypeof } from "./call-types";
 import { stringAddr } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
@@ -162,15 +163,17 @@ function lowerSourceCallArgument(
   index: number,
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
-  stackSize: number,
 ): boolean {
   if (isBunArgv(table, index)) {
-    // Process entry lays out argc at [rsp]. In a compiled function, that
-    // word is 56 bytes above rsp (six saved variable registers + return IP).
-    // Include the outgoing stack-argument area reserved by this call.
-    movReg(dest, 4, ctx);
-    const offset = (ctx.localNames ? 56 : 0) + stackSize;
-    if (offset > 0) addImm(dest, offset, ctx);
+    const dataOffset = ctx.processStackBaseOffset;
+    if (!Number.isSafeInteger(dataOffset) || dataOffset < 0) return false;
+    const baseRegister = [10, 11, 8, 9, 0].find(register => register !== dest);
+    if (baseRegister === undefined) return false;
+    // Forward the original process argc/argv vector, independent of temporary
+    // pushes, stack arguments, and the current function's local frame.
+    movPatch(baseRegister, dataOffset, ctx);
+    load(baseRegister, baseRegister, 0, ctx);
+    movReg(dest, baseRegister, ctx);
     return true;
   }
   const numeric = unwrapExpression(table, index);
@@ -205,7 +208,6 @@ function userCallArguments(
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
   argIndex: number,
-  stackSize: number,
 ): boolean {
   if (arg === -1) return true;
 
@@ -222,7 +224,7 @@ function userCallArguments(
 
   const stackArgument = argIndex >= ARG_REG_COUNT;
   const destination = stackArgument ? CALL_CALL_R_RAX : argRegister(argIndex);
-  const supported = lowerSourceCallArgument(destination, table, arg, ctx, expr, stackSize);
+  const supported = lowerSourceCallArgument(destination, table, arg, ctx, expr);
 
   if (preservePrevious) {
     for (let previous = preserveCount - 1; previous >= 0; previous--)
@@ -233,7 +235,7 @@ function userCallArguments(
   if (stackArgument)
     store(4, (argIndex - ARG_REG_COUNT) * 8, CALL_CALL_R_RAX, ctx);
 
-  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1, stackSize);
+  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
 }
 
 export function sourceUserCall(
@@ -279,7 +281,7 @@ export function sourceUserCall(
 
   const stackSize = stackArgumentAreaSize(argumentCount);
   if (stackSize > 0) subImm(4, stackSize, ctx);
-  if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0, stackSize)) {
+  if (!userCallArguments(table, table.nextSiblings[table.firstChildren[index]], ctx, expr, 0)) {
     if (stackSize > 0) addImm(4, stackSize, ctx);
     ctx.warnings.add(`source function argument at byte ${table.starts[index]} cannot be lowered`);
     return false;
