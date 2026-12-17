@@ -1224,3 +1224,17 @@ test("source-table ElementAccessExpression: masks negative JavaScript shift coun
     expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
+
+
+test("source string-array parameters concatenate and push runtime strings", () => {
+  const ctx = compile(`
+    function appendExtensionCandidates(candidates: string[], base: string, extension: string) {
+      candidates.push(base + extension);
+    }
+    const candidates: string[] = [];
+    appendExtensionCandidates(candidates, "src/", ".ts");
+    let first = candidates[0];
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});

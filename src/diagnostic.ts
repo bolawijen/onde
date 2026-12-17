@@ -61,7 +61,7 @@ export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number):
   if (warnings.length === 0) return;
   const limit = detailLimit === undefined ? 20 : detailLimit;
   let details = "";
-  const end = Math.min(warnings.length, limit);
+  const end = warnings.length < limit ? warnings.length : limit;
   for (let index = 0; index < end; index++) {
     if (index > 0) details += "\n";
     details += `${index + 1}. ${warnings[index]}`;
@@ -213,7 +213,7 @@ function appendDiagnosticUnderline(lines: string[], state: any): void {
     ? ` (+${state.endLine - state.startLine} more line${state.endLine - state.startLine > 1 ? "s" : ""})`
     : "";
   mark.label = (state.label ?? "") + mark.more;
-  mark.underline = "^".repeat(Math.min(state.caretWidth, state.maxWidth));
+  mark.underline = "^".repeat(state.caretWidth < state.maxWidth ? state.caretWidth : state.maxWidth);
   mark.indent = " ".repeat(Math.max(0, state.caretCol - state.shift) + state.ellipsisOffset);
   lines.push(`${state.pad} ${blueText(state.color, "|")} ${mark.indent}${severityText(state.color, state.severity, mark.underline)}${mark.label ? " " + severityText(state.color, state.severity, mark.label) : ""}`);
 }
@@ -241,7 +241,7 @@ export function formatDiagnostic(
   state.hl = lineBounds(src, state.starts, state.startLine);
   state.prefix = decodeDiagnosticSlice(src, state.hl.s, state.startByte);
   state.caretCol = expandTabs(state.prefix).length;
-  state.spanText = decodeDiagnosticSlice(src, state.startByte, Math.max(state.startByte, Math.min(state.endByte, state.hl.e)));
+  state.spanText = decodeDiagnosticSlice(src, state.startByte, Math.max(state.startByte, state.endByte < state.hl.e ? state.endByte : state.hl.e));
   state.caretWidth = Math.max(1, expandTabs(state.spanText).length);
   state.shift = 0;
   state.widest = expandTabs(decodeDiagnosticSlice(src, state.hl.s, state.hl.e)).length;
@@ -249,7 +249,7 @@ export function formatDiagnostic(
     state.shift = clamp(state.caretCol - 40, 0, state.widest - state.maxWidth);
   state.ellipsisOffset = state.shift > 0 ? 1 : 0;
   state.first = Math.max(0, state.startLine - state.context);
-  state.last = Math.min(state.starts.length - 1, state.startLine + state.context);
+  state.last = state.starts.length - 1 < state.startLine + state.context ? state.starts.length - 1 : state.startLine + state.context;
   state.gutterWidth = String(state.last + 1).length;
   state.pad = " ".repeat(state.gutterWidth);
   state.where = opts.file ? `${opts.file}:` : "";
