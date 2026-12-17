@@ -31,7 +31,7 @@ export function cwd(_argList: number, _ctx: CompilerContext): void {
 plugin({
   name: "process",
   setup(build) {
-    build.module("process", "object", { exit, cwd });
+    build.modules.push({ specifier: "process", loader: "object", members: { exit, cwd } });
   },
 });
 
