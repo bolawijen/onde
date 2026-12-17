@@ -1,6 +1,5 @@
 import type { CompilerContext } from "./context";
 import { jccFalse, patchJump } from "./control-flow";
-import { emitRuntimeException } from "./runtime-exception";
 export { emitRuntimeException } from "./runtime-exception";
 
 // A source-function call returns its value in RAX and its exception status in
