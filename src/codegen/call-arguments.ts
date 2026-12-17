@@ -6,6 +6,7 @@ import {
   cmp, cmpJccFalse, jccFalse, jmp, load, movImm, patchJump,
 } from "./control-flow";
 import { CMP_GE } from "./ops";
+import { movPatch } from "./patch";
 
 const CALL_R_R10 = 10;
 const CALL_R_R11 = 11;
@@ -27,16 +28,30 @@ export function bunArgIndex(expr: ts.Expression): number | undefined {
 }
 
 export function bunArg(dest: number, index: number, ctx: CompilerContext): void {
-  // RBP+16 is the caller's rsp at process entry for function bodies, and is
-  // unaffected by local frames or temporary pushes. At module scope rsp moves
-  // directly, so account for pushes emitted while evaluating the expression.
-  const base = ctx.localNames ? 5 : 4;
-  const baseOffset = ctx.localNames ? 16 : (ctx.stackPointerOffset ?? 0);
-  const countRegister = dest === CALL_R_R11 ? CALL_R_R10 : CALL_R_R11;
-  load(countRegister, base, baseOffset, ctx);
+  const dataOffset = ctx.processStackBaseOffset;
+  const displacement = index * 8;
+  if (!Number.isSafeInteger(dataOffset) || dataOffset < 0 ||
+      !Number.isSafeInteger(index) || index < 1 ||
+      !Number.isSafeInteger(displacement) || displacement > 0x7fffffff)
+    throw new RangeError("Bun.argv requires a valid process-entry stack base and index");
+
+  // Read through the saved process-entry rsp, not the current rsp/rbp:
+  // nested calls, temporary pushes, outgoing stack arguments, and function
+  // frames must not change the location of the original argc/argv vector.
+  const scratch: number[] = [];
+  for (const register of [10, 11, 8, 9, 0])
+    if (register !== dest) scratch.push(register);
+  const baseRegister = scratch[0];
+  const countRegister = scratch[1];
+  if (baseRegister === undefined || countRegister === undefined)
+    throw new RangeError("Bun.argv has no available scratch registers");
+
+  movPatch(baseRegister, dataOffset, ctx);
+  load(baseRegister, baseRegister, 0, ctx);
+  load(countRegister, baseRegister, 0, ctx);
   cmp({ reg: countRegister }, { imm: index }, ctx);
   const missing = jccFalse(cmpJccFalse(CMP_GE), ctx);
-  load(dest, base, baseOffset + index * 8, ctx);
+  load(dest, baseRegister, displacement, ctx);
   const done = jmp(ctx);
   patchJump(missing, ctx.instructs.length, ctx);
   movImm(dest, 0, ctx);
