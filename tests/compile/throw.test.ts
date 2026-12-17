@@ -68,3 +68,32 @@ test("source throw rejects malformed hexadecimal and Unicode escapes", () => {
     expect(Array.from(result.warnings).some((warning) => warning.includes("ThrowStatement"))).toBe(true);
   }
 });
+
+
+test("source throw resolves compile-time string identifiers", () => {
+  const result = emittedText('const message = "from local"; throw message;');
+
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.data).toContain("from local\\n");
+});
+
+test("source throw prints a runtime argv string without a static message", () => {
+  for (const source of [
+    "const message = Bun.argv[2]; throw message;",
+    "const message = Bun.argv[2]; throw new Error(message);",
+  ]) {
+    const ctx = compile(source);
+    const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(code.length).toBeGreaterThan(0);
+    // The runtime string path emits a stderr write syscall.
+    expect(code.some((byte, index) =>
+      byte === 0xb8 && code[index + 1] === 1 &&
+      code[index + 2] === 0 && code[index + 3] === 0 && code[index + 4] === 0,
+    )).toBe(true);
+    expect(code.some((byte, index) =>
+      byte === 0x0f && code[index + 1] === 0x05,
+    )).toBe(true);
+  }
+});
