@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
-import { addWarning, assertNoUnsupported } from "../../src/diagnostic";
+import { addWarning, assertNoUnsupported, recordWarning } from "../../src/diagnostic";
 
 test("selfhost diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
-  addWarning(ctx, "src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
+  recordWarning(ctx, "src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
 
   expect(() => assertNoUnsupported(ctx)).toThrow(
     "selfhost lowering reached 1 unsupported construct(s)\n" +
@@ -49,8 +49,8 @@ test("unsupported diagnostics deduplicate by rule instead of source offset", () 
 test("selfhost diagnostics deduplicate repeated source locations within each file", () => {
   const ctx = createContext();
   addWarning(ctx, "src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
-  addWarning(ctx, "src/a.ts:8:4: warning: unsupported expression at byte 9821 (CallExpression)");
-  addWarning(ctx, "src/b.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
+  recordWarning(ctx, "src/a.ts:8:4: warning: unsupported expression at byte 9821 (CallExpression)");
+  recordWarning(ctx, "src/b.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
 
   let message = "";
   try {
