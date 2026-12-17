@@ -48,7 +48,7 @@ test("unsupported diagnostics deduplicate by rule instead of source offset", () 
 
 test("selfhost diagnostics deduplicate repeated source locations within each file", () => {
   const ctx = createContext();
-  ctx.warnings.add("src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
+  addWarning(ctx, "src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
   addWarning(ctx, "src/a.ts:8:4: warning: unsupported expression at byte 9821 (CallExpression)");
   addWarning(ctx, "src/b.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
 
