@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/codegen";
+import { createContext, generate, generateModules } from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -60,6 +60,21 @@ test("multiple arrow declarations in one variable statement register separately"
   expect(ctx.funcParamCounts).toEqual([1, 1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(2);
+});
+
+
+test("module graph lowering emits callable arrow function bodies", () => {
+  const table = parse(
+    "const square = (value) => value * value; " +
+    "const result = square(9);",
+  );
+  const ctx = createContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("arrow concise aggregate returns are rejected instead of returning placeholders", () => {
