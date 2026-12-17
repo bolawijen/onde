@@ -22,6 +22,7 @@ import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
+import { arrayLiteralElements } from "./eval-array";
 
 type CodegenCheckpoint = Record<string, unknown> & {
   warnings: Set<string>;
@@ -225,8 +226,10 @@ function forOfName(table: AstTable, nameNode: number): string {
 }
 
 function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContext): IterationValue[] | undefined {
+  const elements = arrayLiteralElements(table, iterable);
+  if (elements === undefined) return undefined;
   const values: IterationValue[] = [];
-  for (let element = table.firstChildren[iterable]; element !== -1; element = table.nextSiblings[element]) {
+  for (const element of elements) {
     if (table.kinds[element] === SyntaxKind.StringLiteral || table.kinds[element] === SyntaxKind.NoSubstitutionTemplateLiteral) {
       values.push({ str: readUtf8(table.source, table.starts[element], nodeLength(table, element)).slice(1, -1) });
     } else if (table.kinds[element] === SyntaxKind.NumericLiteral) {
