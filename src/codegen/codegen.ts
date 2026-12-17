@@ -274,7 +274,15 @@ function emitPendingFinalizers(exit: FinallyExit, ctx: CompilerContext): boolean
   // function locals. Keep the pending return value across arbitrary finally
   // expressions, calls, and nested finalizers.
   if (exit === "return") movReg(3, R_RAX, ctx);
-  for (const frame of pending) visit(frame.node, frame.table, ctx);
+  for (const frame of pending) {
+    // A finally block is a sibling of the protected try/catch blocks. Hide
+    // lexical scopes created inside those blocks while emitting its inline
+    // copy, then restore them for the remainder of the protected body.
+    const hiddenScopes = ctx.localNameScopes.slice(frame.localScopeDepth);
+    ctx.localNameScopes = ctx.localNameScopes.slice(0, frame.localScopeDepth);
+    visit(frame.node, frame.table, ctx);
+    ctx.localNameScopes = ctx.localNameScopes.concat(hiddenScopes);
+  }
   if (exit === "return") movReg(R_RAX, 3, ctx);
   return ctx.warnings.size === warningsBefore;
 }
@@ -972,6 +980,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           node: finallyBody,
           breakDepth: ctx.loopBreakStarts.length,
           continueDepth: ctx.loopContinueStarts.length,
+          localScopeDepth: ctx.localNameScopes.length,
         });
       }
       if (catchClause !== -1) ctx.exceptionJumps.push(handlerJumps);
