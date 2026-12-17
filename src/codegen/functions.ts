@@ -253,8 +253,11 @@ function registerTableArrowFunction(
     addArrowWarning(table, arrow, ctx, `has ${info.params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
     return;
   }
-  if (table.kinds[info.body] === SyntaxKind.ObjectLiteralExpression ||
-      table.kinds[info.body] === SyntaxKind.ArrayLiteralExpression) {
+  let conciseBody = info.body;
+  while (table.kinds[conciseBody] === SyntaxKind.ParenthesizedExpression)
+    conciseBody = table.firstChildren[conciseBody];
+  if (table.kinds[conciseBody] === SyntaxKind.ObjectLiteralExpression ||
+      table.kinds[conciseBody] === SyntaxKind.ArrayLiteralExpression) {
     addArrowWarning(table, arrow, ctx, "object/array concise bodies are not supported");
     return;
   }
