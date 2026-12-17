@@ -9,7 +9,7 @@ export function emitRuntimeException(ctx: CompilerContext): void {
   const cleanup = ctx.runtimeExceptionCleanup;
   ctx.runtimeExceptionCleanup = null;
   try {
-    cleanup?.();
+    if (cleanup) cleanup();
     const handle = ctx.callExceptionHandler;
     if (handle) handle();
     else {
