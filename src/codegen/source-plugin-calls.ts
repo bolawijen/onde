@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import { addWarning } from "../diagnostic";
-import { NAME_VAR_COUNT, nameVarRegister, readIntern, readInternText, readNameLocation, readNumericConstant, writeIntern } from "../name";
+import { NAME_VAR_COUNT, isNameVarRegister, nameVarRegister, readIntern, readInternText, readNameLocation, readNameId, readNumericConstant, writeIntern } from "../name";
 import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeArg, writeArgList } from "./args";
 import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
@@ -39,8 +39,13 @@ function writeIdentifierBufferArg(list: number, argIndex: number, text: string, 
   const buffer = getBuffer(text, ctx);
   if (buffer === -1) return false;
   const size = bufferSize(buffer, ctx);
-  if (size === 1) writeArg(list, argIndex, ARG_BYTE_BUFFER, buffer, ctx);
-  else writeArg(list, argIndex, ARG_TYPED_BUFFER, buffer, ctx);
+  if (size === 1) {
+    // A stack-backed local buffer has metadata but no permanent name register.
+    // Let register-argument lowering load its address into a scratch register.
+    const register = readNameId(buffer, ctx);
+    if (!isNameVarRegister(register ?? -1)) return false;
+    writeArg(list, argIndex, ARG_BYTE_BUFFER, buffer, ctx);
+  } else writeArg(list, argIndex, ARG_TYPED_BUFFER, buffer, ctx);
   return true;
 }
 
