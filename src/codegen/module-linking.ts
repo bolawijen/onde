@@ -308,7 +308,11 @@ function addBindingNames(source: AstTable, node: number, names: Set<string>): vo
 }
 
 function checkImportLocalConflicts(source: AstTable, node: number, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
-  if (info.localNames.length === 0 && info.namespace === undefined) return true;
+  const noLocalNames = info.localNames.length === 0;
+  const noNamespace = info.namespace === undefined;
+  if (noLocalNames) {
+    if (noNamespace) return true;
+  }
   const localDeclarations = new Set<string>();
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
