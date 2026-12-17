@@ -108,7 +108,7 @@ test("finally runs before return and preserves the returned value", () => {
       finally { let cleanup = 1; }
     }
   `);
-  const bytes = Array.from(ctx.instructs);
+  const bytes = Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(bytes.some((_value, index) =>
