@@ -18,6 +18,12 @@ test("runtime template interpolation lowers Bun argv string values", () => {
   expect(ctx.patchIndexes).toContain(ctx.processStackBaseOffset);
 });
 
+test("programs without Bun argv do not emit process-stack setup", () => {
+  const ctx = createContext();
+  generate(parse("const value = 42;"), ctx);
+  expect(ctx.processStackBaseOffset).toBe(-1);
+});
+
 test("runtime templates preserve multiple interpolation segments", () => {
   const ctx = compileTemplate("const message = `[${Bun.argv[2]}:${Bun.argv[3]}]`;");
   expect(ctx.warnings.size).toBe(0);
