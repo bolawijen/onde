@@ -10,6 +10,7 @@ import { addImm, call, movFloatImm, movImm, movReg, popReg, pushReg, store, subI
 import { tableTypeof } from "./call-types";
 import { stringAddr } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
+import { checkCallException } from "./call-exceptions";
 
 const CALL_CALL_R_RAX = 0;
 
@@ -294,6 +295,7 @@ export function sourceUserCall(
   }
   recordCall(call(ctx), fi, ctx);
   if (stackSize > 0) addImm(4, stackSize, ctx);
+  checkCallException(ctx);
   if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
   return true;
 }
