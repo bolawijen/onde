@@ -9,7 +9,7 @@ import { writeU32 } from "./args";
 import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
 import { jmp, ret, patchJump, load, movImm } from "./control-flow";
-import { addWarning, warnUnsupported } from "../diagnostic";
+import { addWarning, recordWarning, warnUnsupported } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 
 // ─── functions ───────────────────────────────────────────────────────────
@@ -294,7 +294,7 @@ function registerTableArrowFunction(
 }
 
 function addArrowWarning(table: AstTable, arrow: number, ctx: CompilerContext, detail: string): void {
-  addWarning(ctx, `source ArrowFunction at byte ${table.starts[arrow]} ${detail}`);
+  recordWarning(ctx, `source ArrowFunction at byte ${table.starts[arrow]} ${detail}`);
 }
 
 export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append = false): void {
@@ -358,7 +358,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         child = table.nextSiblings[child];
       }
       if (params.length > MAX_FUNCTION_PARAM_COUNT) {
-        addWarning(ctx, "function declaration exceeds the current parameter limit");
+        recordWarning(ctx, "function declaration exceeds the current parameter limit");
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
