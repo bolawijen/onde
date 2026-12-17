@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByteIndexed, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
+import { evalSourceString, decodeSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
 import { allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -93,9 +93,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.TemplateExpression: {
       if (!table) return false;
       const value = evalSourceString(table, index, ctx);
-      if (value === undefined) return false;
-      stringAddr(dest, value, ctx);
-      return true;
+      if (value !== undefined) {
+        stringAddr(dest, value, ctx);
+        return true;
+      }
+      return templateExpression(dest, table, index, ctx);
     }
 
     case SyntaxKind.ObjectLiteralExpression:
@@ -266,7 +268,7 @@ const evalExpression = expr;
 function concatenateStrings(
   dest: number, table: AstTable, left: number, right: number, ctx: CompilerContext,
 ): boolean {
-  // Evaluate and preserve both C-string pointers across the mmap syscall.
+  // Evaluate and preserve both C-string pointers across nested expression lowering.
   if (!evalExpression(8, table, ctx, left)) return false;
   pushReg(8, ctx);
   if (!evalExpression(9, table, ctx, right)) {
@@ -274,7 +276,10 @@ function concatenateStrings(
     return false;
   }
   popReg(8, ctx);
+  return concatenateRuntimeStrings(dest, ctx);
+}
 
+function concatenateRuntimeStrings(dest: number, ctx: CompilerContext): boolean {
   // Calculate the byte lengths. The pointer registers remain live throughout.
   movImm(10, 0, ctx);
   const leftLoop = ctx.instructs.length;
@@ -346,6 +351,76 @@ function concatenateStrings(
   return true;
 }
 
+}
+
+function templateStringSupported(
+  table: AstTable, index: number, ctx: CompilerContext, depth = 0,
+): boolean {
+  if (index < 0 || depth > 64) return false;
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+
+  // Constant string expressions need no runtime interpolation support.
+  if (evalSourceString(table, node, ctx) !== undefined) return true;
+  if (table.kinds[node] !== SyntaxKind.TemplateExpression)
+    return isStringValue(table, node, ctx);
+
+  const head = table.firstChildren[node];
+  if (head < 0 || table.kinds[head] !== SyntaxKind.TemplateHead) return false;
+  for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
+    if (table.kinds[span] !== SyntaxKind.TemplateSpan) return false;
+    const expression = table.firstChildren[span];
+    const tail = expression < 0 ? -1 : table.nextSiblings[expression];
+    if (expression < 0 || tail < 0 ||
+        table.kinds[tail] !== SyntaxKind.TemplateMiddle &&
+        table.kinds[tail] !== SyntaxKind.TemplateTail)
+      return false;
+    if (!templateStringSupported(table, expression, ctx, depth + 1)) return false;
+  }
+  return true;
+}
+
+function templateExpression(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+): boolean {
+  if (!templateStringSupported(table, index, ctx)) return false;
+  const head = table.firstChildren[index];
+  if (head < 0 || table.kinds[head] !== SyntaxKind.TemplateHead) return false;
+
+  // Start with the static head, then append each string interpolation and
+  // its following literal segment. Unsupported coercions are rejected before
+  // emitting instructions by templateStringSupported().
+  stringAddr(0, decodeSourceString(astText(table, head).slice(1, -2)), ctx);
+  for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
+    const expression = table.firstChildren[span];
+    const tail = table.nextSiblings[expression];
+    const constant = evalSourceString(table, expression, ctx);
+
+    pushReg(0, ctx);
+    if (constant !== undefined) stringAddr(9, constant, ctx);
+    else if (!evalExpression(9, table, ctx, expression)) {
+      popReg(0, ctx);
+      return false;
+    }
+    popReg(8, ctx);
+    if (!concatenateRuntimeStrings(0, ctx)) return false;
+
+    const tailText = astText(table, tail);
+    const tailKind = table.kinds[tail];
+    const segment = tailKind === SyntaxKind.TemplateTail ? tailText.slice(1, -1)
+      : tailKind === SyntaxKind.TemplateMiddle ? tailText.slice(1, -2)
+      : undefined;
+    if (segment === undefined) return false;
+    pushReg(0, ctx);
+    stringAddr(9, decodeSourceString(segment), ctx);
+    popReg(8, ctx);
+    if (!concatenateRuntimeStrings(0, ctx)) return false;
+  }
+
+  if (dest !== 0) movReg(dest, 0, ctx);
+  return true;
+}
 function clearDeletedProperty(
   dest: number, base: number, offset: number, slot: number, ctx: CompilerContext,
 ): boolean {
