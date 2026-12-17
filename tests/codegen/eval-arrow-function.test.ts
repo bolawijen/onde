@@ -71,9 +71,15 @@ test("module graph lowering emits callable arrow function bodies", () => {
   const ctx = createContext();
 
   generateModules(table, [], ctx);
-  expect(ctx.funcNames.length).toBe(1);
-  expect(ctx.callFuncs.length).toBe(1);
-  expect(ctx.warnings.size).toBe(0);
+  expect({
+    functionCount: ctx.funcNames.length,
+    callCount: ctx.callFuncs.length,
+    warnings: Array.from(ctx.warnings),
+  }).toEqual({
+    functionCount: 1,
+    callCount: 1,
+    warnings: [],
+  });
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
