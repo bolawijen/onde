@@ -10,7 +10,7 @@ Object.assign(kindByText, {
   "(": SyntaxKind.OpenParenToken, ")": SyntaxKind.CloseParenToken,
   "[": SyntaxKind.OpenBracketToken, "]": SyntaxKind.CloseBracketToken,
   ".": SyntaxKind.DotToken, ";": SyntaxKind.SemicolonToken, ",": SyntaxKind.CommaToken,
-  "?.": SyntaxKind.QuestionDotToken, "<": SyntaxKind.LessThanToken,
+  "<": SyntaxKind.LessThanToken,
   ">": SyntaxKind.GreaterThanToken, "<=": SyntaxKind.LessThanEqualsToken,
   ">=": SyntaxKind.GreaterThanEqualsToken, "==": SyntaxKind.EqualsEqualsToken,
   "!=": SyntaxKind.ExclamationEqualsToken, "===": SyntaxKind.EqualsEqualsEqualsToken,
@@ -57,6 +57,7 @@ Object.assign(kindByText, {
   "async": SyntaxKind.AsyncKeyword, "type": SyntaxKind.TypeKeyword,
   "interface": SyntaxKind.InterfaceKeyword, "satisfies": SyntaxKind.SatisfiesKeyword,
 });
+kindByText["?."] = SyntaxKind.QuestionDotToken;
 const keywordEntriesByLength = new Map<number, [string, number][]>();
 for (const [text, kind] of Object.entries(kindByText)) {
   if (kind < SyntaxKind.BreakKeyword || kind > SyntaxKind.OfKeyword) continue;
