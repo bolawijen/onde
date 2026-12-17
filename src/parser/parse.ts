@@ -260,6 +260,8 @@ export function parse(source: Bytes): AstTable {
                SyntaxKind.BarBarToken, SyntaxKind.QuestionQuestionToken].includes(kind)) break;
           if (kind === SyntaxKind.LessThanToken) angle++;
           else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle >= 3) angle -= 3;
           else if (kind === SyntaxKind.OpenBracketToken) square++;
           else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
           else if (kind === SyntaxKind.OpenBraceToken) brace++;
@@ -472,6 +474,8 @@ export function parse(source: Bytes): AstTable {
               brace === 0 && paren === 0) break;
           if (kind === SyntaxKind.LessThanToken) angle++;
           else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle >= 3) angle -= 3;
           else if (kind === SyntaxKind.OpenBracketToken) square++;
           else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
           else if (kind === SyntaxKind.OpenBraceToken) brace++;
@@ -502,6 +506,8 @@ export function parse(source: Bytes): AstTable {
                   (kind === SyntaxKind.CommaToken || kind === SyntaxKind.CloseParenToken)) break;
               if (kind === SyntaxKind.LessThanToken) angle++;
               else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle >= 3) angle -= 3;
               else if (kind === SyntaxKind.OpenBracketToken) square++;
               else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
               else if (kind === SyntaxKind.OpenBraceToken) brace++;
@@ -1352,6 +1358,8 @@ export function parse(source: Bytes): AstTable {
       const kind = tokens.kinds[token];
       if (kind === SyntaxKind.LessThanToken) angle++;
       else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle >= 3) angle -= 3;
       else if (kind === SyntaxKind.OpenParenToken) paren++;
       else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
       else if (kind === SyntaxKind.OpenBracketToken) square++;
@@ -1386,6 +1394,8 @@ export function parse(source: Bytes): AstTable {
       const kind = tokens.kinds[token];
       if (kind === SyntaxKind.LessThanToken) angle++;
       else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle >= 3) angle -= 3;
       else if (kind === SyntaxKind.OpenParenToken) paren++;
       else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
       else if (kind === SyntaxKind.OpenBracketToken) square++;
@@ -1468,6 +1478,12 @@ export function parse(source: Bytes): AstTable {
       else if (kind === SyntaxKind.GreaterThanToken) {
         if (angle === 0) throw new SyntaxError("unexpected '>' in type annotation at byte " + tokens.starts[token]);
         angle--;
+      } else if (kind === SyntaxKind.GreaterThanGreaterThanToken) {
+        if (angle < 2) throw new SyntaxError("unexpected '>>' in type annotation at byte " + tokens.starts[token]);
+        angle -= 2;
+      } else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) {
+        if (angle < 3) throw new SyntaxError("unexpected '>>>' in type annotation at byte " + tokens.starts[token]);
+        angle -= 3;
       } else if (kind === SyntaxKind.OpenBracketToken) square++;
       else if (kind === SyntaxKind.CloseBracketToken) {
         if (square === 0) throw new SyntaxError("unexpected ']' in type annotation at byte " + tokens.starts[token]);
