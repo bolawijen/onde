@@ -38,7 +38,7 @@ function enabledNames(): string[] | undefined {
   if (onde === undefined) return undefined;
   const list = onde.plugins;
   if (list === undefined) return undefined;
-  return Array.isArray(list) ? list : undefined;
+  return list as string[];
 }
 
 // Run the enabled plugins setups and collect their module records in local state.
