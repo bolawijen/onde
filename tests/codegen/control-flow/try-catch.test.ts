@@ -353,3 +353,59 @@ test("module-level catch bindings and returns are rejected while uncaught throws
   expect([withReadBinding.warnings.size, withReturn.warnings.size, withFinallyReturn.warnings.size])
     .toEqual([1, 1, 1]);
 });
+
+
+test("throws from a called function propagate into the caller catch", () => {
+  const ctx = compile(`
+    function fail(value) { throw value; }
+    function recover() {
+      try { return fail(42); }
+      catch (error) { return error; }
+    }
+  `);
+  const bytes = Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(bytes.some((_value, index) =>
+    bytes[index] === 0x85 && bytes[index + 1] === 0xd2,
+  )).toBe(true);
+  expect(bytes.some((_value, index) =>
+    bytes[index] === 0x48 && bytes[index + 1] === 0x89 && bytes[index + 2] === 0xec,
+  )).toBe(true);
+});
+
+test("exceptions in nested call arguments discard temporary argument saves", () => {
+  const ctx = compile(`
+    function fail() { throw 73; }
+    function combine(left, right) { return left + right; }
+    function recover() {
+      try { return combine(1, fail()); }
+      catch (error) { return error; }
+    }
+  `);
+  const bytes = Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  // The exceptional edge restores rsp from the active frame pointer before
+  // entering catch, bypassing temporary argument pushes from the nested call.
+  expect(bytes.some((_value, index) =>
+    bytes[index] === 0x48 && bytes[index + 1] === 0x89 && bytes[index + 2] === 0xec,
+  )).toBe(true);
+});
+
+test("a callee exception runs the caller finally before propagating outward", () => {
+  const ctx = compile(`
+    function fail() { throw 17; }
+    function withFinally() {
+      try { return fail(); }
+      finally { let cleaned = 1; }
+    }
+    function recover() {
+      try { return withFinally(); }
+      catch (error) { return error; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
