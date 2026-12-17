@@ -7,7 +7,7 @@ import type { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
-import { jmp, ret, patchJump, load } from "./control-flow";
+import { jmp, ret, patchJump, load, movImm } from "./control-flow";
 import { warnUnsupported } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 
@@ -118,6 +118,12 @@ export function inFunction(ctx: CompilerContext): boolean {
 // Collect a `return` jump so the epilogue can be patched to it.
 export function recordReturn(operand: number, ctx: CompilerContext): void {
   ctx.returnJumps!.push(operand);
+}
+
+// Keep an exceptional return separate from ordinary returns: only normal
+// returns clear EDX, while a propagated throw leaves EDX set for the caller.
+export function recordExceptionReturn(operand: number, ctx: CompilerContext): void {
+  ctx.exceptionReturnJumps!.push(operand);
 }
 
 // Register every top-level `function f(a, b) { ... }` by its statement index.
@@ -492,17 +498,25 @@ function walkFunctionBody(
 }
 
 function finishFunction(ctx: CompilerContext): void {
+  const normalReturn = ctx.instructs.length;
+  // Every normal return and implicit fallthrough reports EDX = 0.
+  movImm(2, 0, ctx);
   const epilogue = ctx.instructs.length;
   if (ctx.functionFrame) compileFunctionFrameEpilogue(ctx.functionFrame, ctx);
   ret(ctx);
   const returns = ctx.returnJumps;
+  const exceptionReturns = ctx.exceptionReturnJumps;
   ctx.returnJumps = null;
+  ctx.exceptionReturnJumps = null;
   ctx.localNames = null;
   ctx.localNameScopes = [];
   ctx.functionFrame = null;
   ctx.activeFunction = -1;
   if (returns) {
-    for (const operand of returns) patchJump(operand, epilogue, ctx);
+    for (const operand of returns) patchJump(operand, normalReturn, ctx);
+  }
+  if (exceptionReturns) {
+    for (const operand of exceptionReturns) patchJump(operand, epilogue, ctx);
   }
 }
 
@@ -528,6 +542,7 @@ function compileFunction(
   pushLocalNameScope(ctx);
   bindFunctionParameters(fi, ctx);
   ctx.returnJumps = [];
+  ctx.exceptionReturnJumps = [];
   // Warning collection is a Set in selfhost mode; diagnostics are already
   // deduplicated at insertion time and are not rewritten by array index.
   walkFunctionBody(index, sf, fi, walkStatement, ctx);
