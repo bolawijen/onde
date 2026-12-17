@@ -59,7 +59,8 @@ export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number):
     const key = warningKey(warning);
     if (seen.has(key)) continue;
     seen.add(key);
-    warnings.push(warning);
+    const hasFileLocation = /^[^:]+:[0-9]+:[0-9]+: warning:/.test(warning);
+    warnings.push(hasFileLocation ? withoutByteOffsets(warning) : warning);
   }
   if (warnings.length === 0) return;
   const limit = detailLimit === undefined ? 20 : detailLimit;
