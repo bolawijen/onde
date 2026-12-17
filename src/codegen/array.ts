@@ -185,23 +185,32 @@ export function bufferStore(name: any, indexExpr: any, valueExpr: any, buf: numb
 
 type SourceArrayEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
-function arrayReceiverRegister(name: string, avoid: number, ctx: CompilerContext): number | undefined {
+function sequenceElementSize(name: string, ctx: CompilerContext): number | undefined {
   const id = readIntern(name, ctx);
-  if (id < 0 || ctx.arrayVars[id] !== 1 || getBuffer(name, ctx) < 0) return undefined;
-  return nameValueRegister(id, avoid === 8 ? 9 : 8, ctx);
+  const buffer = getBuffer(name, ctx);
+  if (id < 0 || buffer < 0) return undefined;
+  const size = bufferSize(buffer, ctx);
+  if (ctx.arrayVars[id] === 1 && size === 8) return 8;
+  if (ctx.arrayVars[id] === 3 && size === 1) return 1;
+  return undefined;
 }
 
-function emitArrayLength(dest: number, base: number, ctx: CompilerContext): void {
+function arrayReceiverRegister(name: string, avoid: number, ctx: CompilerContext): number | undefined {
+  if (sequenceElementSize(name, ctx) === undefined) return undefined;
+  return nameValueRegister(readIntern(name, ctx), avoid === 8 ? 9 : 8, ctx);
+}
+
+function readSequenceLength(dest: number, base: number, ctx: CompilerContext): void {
   loadElem(dest, base, -16, 8, false, ctx);
 }
 
-function emitArrayPush(dest: number, base: number, ctx: CompilerContext): boolean {
-  emitArrayLength(R10, base, ctx);
+function appendSequenceValue(dest: number, base: number, size: number, ctx: CompilerContext): boolean {
+  readSequenceLength(R10, base, ctx);
   loadElem(R11, base, -8, 8, false, ctx);
   cmp({ reg: R10 }, { reg: R11 }, ctx);
   const full = jccFalse(cmpJccFalse(CMP_LT), ctx);
   movReg(R11, R10, ctx);
-  storeElemIndexed(base, R11, RAX, 8, ctx);
+  storeElemIndexed(base, R11, RAX, size, ctx);
   addImm(R10, 1, ctx);
   storeElem(base, -16, R10, 8, ctx);
   if (dest !== R10) movReg(dest, R10, ctx);
@@ -212,16 +221,45 @@ function emitArrayPush(dest: number, base: number, ctx: CompilerContext): boolea
   return true;
 }
 
-function emitArrayPop(dest: number, base: number, ctx: CompilerContext): boolean {
-  emitArrayLength(R10, base, ctx);
+function removeSequenceValue(dest: number, base: number, size: number, ctx: CompilerContext): boolean {
+  readSequenceLength(R10, base, ctx);
   cmp({ reg: R10 }, { imm: 0 }, ctx);
   const empty = jccFalse(cmpJccFalse(CMP_GT), ctx);
   subImm(R10, 1, ctx);
   storeElem(base, -16, R10, 8, ctx);
-  loadElemIndexed(dest, base, R10, 8, false, ctx);
+  loadElemIndexed(dest, base, R10, size, false, ctx);
   const done = jmp(ctx);
   patchJump(empty, ctx.instructs.length, ctx);
   movImm(dest, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
+
+function addSequenceFront(dest: number, base: number, size: number, ctx: CompilerContext): boolean {
+  movReg(2, RAX, ctx);
+  readSequenceLength(R10, base, ctx);
+  loadElem(R11, base, -8, 8, false, ctx);
+  cmp({ reg: R10 }, { reg: R11 }, ctx);
+  const full = jccFalse(cmpJccFalse(CMP_LT), ctx);
+  const shift = ctx.instructs.length;
+  cmp({ reg: R10 }, { imm: 0 }, ctx);
+  const shifted = jccFalse(cmpJccFalse(CMP_GT), ctx);
+  subImm(R10, 1, ctx);
+  loadElemIndexed(RAX, base, R10, size, false, ctx);
+  movReg(R11, R10, ctx);
+  addImm(R11, 1, ctx);
+  storeElemIndexed(base, R11, RAX, size, ctx);
+  patchJump(jmp(ctx), shift, ctx);
+  const insert = ctx.instructs.length;
+  patchJump(shifted, insert, ctx);
+  storeElem(base, 0, 2, size, ctx);
+  addImm(R10, 1, ctx);
+  storeElem(base, -16, R10, 8, ctx);
+  if (dest !== R10) movReg(dest, R10, ctx);
+  const done = jmp(ctx);
+  const failed = ctx.instructs.length;
+  patchJump(full, failed, ctx);
+  exitProcess(ctx, 1);
   patchJump(done, ctx.instructs.length, ctx);
   return true;
 }
@@ -234,19 +272,21 @@ export function arrayMethodCall(
   const access = callee as ts.PropertyAccessExpression;
   if (access.expression.kind !== SyntaxKind.Identifier) return undefined;
   const method = identifierText(access.name);
-  if (method !== "push" && method !== "pop") return undefined;
+  if (method !== "push" && method !== "pop" && method !== "unshift") return undefined;
   const argumentsList = callExpr.arguments;
   const count = argumentsList ? argumentsList.length : 0;
-  if (method === "pop" && count !== 0 || method === "push" && count > 1) return undefined;
+  if (method === "pop" && count !== 0 || method !== "pop" && count > 1) return undefined;
   const name = identifierText(access.expression as ts.Identifier);
+  const size = sequenceElementSize(name, ctx);
+  if (size === undefined) return undefined;
   const base = arrayReceiverRegister(name, RAX, ctx);
   if (base === undefined) return undefined;
   if (method === "pop") {
-    emitArrayPop(RAX, base, ctx);
+    removeSequenceValue(RAX, base, size, ctx);
     return RAX;
   }
   if (count === 0) {
-    emitArrayLength(RAX, base, ctx);
+    readSequenceLength(RAX, base, ctx);
     return RAX;
   }
   if (!argumentsList) return undefined;
@@ -254,7 +294,8 @@ export function arrayMethodCall(
   const lowered = evaluate(RAX, argumentsList[0], ctx);
   popReg(base, ctx);
   if (!lowered) return undefined;
-  return emitArrayPush(RAX, base, ctx) ? RAX : undefined;
+  if (method === "unshift") return addSequenceFront(RAX, base, size, ctx) ? RAX : undefined;
+  return appendSequenceValue(RAX, base, size, ctx) ? RAX : undefined;
 }
 
 export function sourceArrayMethodCall(
@@ -267,22 +308,23 @@ export function sourceArrayMethodCall(
   const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
   if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
   const method = astText(table, property);
-  if (method !== "push" && method !== "pop") return false;
+  if (method !== "push" && method !== "pop" && method !== "unshift") return false;
   const name = astText(table, receiver);
-  const id = readIntern(name, ctx);
-  if (id < 0 || ctx.arrayVars[id] !== 1 || getBuffer(name, ctx) < 0) return false;
+  const size = sequenceElementSize(name, ctx);
+  if (size === undefined) return false;
   const argument = table.nextSiblings[callee];
   if (method === "pop" ? argument !== -1 : argument !== -1 && table.nextSiblings[argument] !== -1) return false;
   const base = arrayReceiverRegister(name, dest, ctx);
   if (base === undefined) return false;
-  if (method === "pop") return emitArrayPop(dest, base, ctx);
+  if (method === "pop") return removeSequenceValue(dest, base, size, ctx);
   if (argument === -1) {
-    emitArrayLength(dest, base, ctx);
+    readSequenceLength(dest, base, ctx);
     return true;
   }
   pushReg(base, ctx);
   const lowered = evaluate(RAX, table, ctx, argument);
   popReg(base, ctx);
   if (!lowered) return false;
-  return emitArrayPush(dest, base, ctx);
+  if (method === "unshift") return addSequenceFront(dest, base, size, ctx);
+  return appendSequenceValue(dest, base, size, ctx);
 }
