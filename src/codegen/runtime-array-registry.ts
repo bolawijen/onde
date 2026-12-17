@@ -96,7 +96,7 @@ export function registerRuntimeArray(
 }
 
 /** Runtime identity check; arbitrary values are compared, never dereferenced. */
-export function emitRuntimeArrayIdentityCheck(pointerRegister: number, ctx: CompilerContext): void {
+export function runtimeArrayIdentityCheck(pointerRegister: number, ctx: CompilerContext): void {
   if (!Number.isInteger(pointerRegister) || pointerRegister < 0 || pointerRegister > 15)
     throw new RangeError(`runtime array lookup register is invalid: ${pointerRegister}`);
   const headOffset = registryHeadOffset(ctx);
