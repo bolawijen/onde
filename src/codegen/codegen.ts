@@ -256,24 +256,26 @@ function containsAbruptStatement(
   return false;
 }
 
-type FinallyExit = "return" | "break" | "continue";
+type FinallyExit = "return" | "break" | "continue" | "throw";
 
-function runPendingFinalizers(exit: FinallyExit, ctx: CompilerContext): boolean {
-  const pending: { table: AstTable; node: number }[] = [];
+function runPendingFinalizers(
+  exit: FinallyExit, ctx: CompilerContext, exceptionFinallyDepth = 0,
+): boolean {
+  const pending: { table: AstTable; node: number; localScopeDepth: number }[] = [];
   for (let index = ctx.finallyStack.length - 1; index >= 0; index--) {
     const frame = ctx.finallyStack[index];
     if (exit === "return" ||
         exit === "break" && ctx.loopBreakStarts.length <= frame.breakDepth ||
-        exit === "continue" && ctx.loopContinueStarts.length <= frame.continueDepth)
+        exit === "continue" && ctx.loopContinueStarts.length <= frame.continueDepth ||
+        exit === "throw" && index >= exceptionFinallyDepth)
       pending.push(frame);
   }
   if (pending.length === 0) return true;
 
   const warningsBefore = ctx.warnings.size;
   // rbx is preserved by the function prologue and is not allocated to
-  // function locals. Keep the pending return value across arbitrary finally
-  // expressions, calls, and nested finalizers.
-  if (exit === "return") movReg(3, R_RAX, ctx);
+  // function locals. Keep return/throw values across finally expressions.
+  if (exit === "return" || exit === "throw") movReg(3, R_RAX, ctx);
   for (const frame of pending) {
     // A finally block is a sibling of the protected try/catch blocks. Hide
     // lexical scopes created inside those blocks while emitting its inline
@@ -283,7 +285,7 @@ function runPendingFinalizers(exit: FinallyExit, ctx: CompilerContext): boolean 
     visit(frame.node, frame.table, ctx);
     ctx.localNameScopes = ctx.localNameScopes.concat(hiddenScopes);
   }
-  if (exit === "return") movReg(R_RAX, 3, ctx);
+  if (exit === "return" || exit === "throw") movReg(R_RAX, 3, ctx);
   return ctx.warnings.size === warningsBefore;
 }
 
@@ -539,16 +541,20 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         warnUnsupported(node, "throw statements are not supported by the TypeScript frontend", ctx);
         return;
       }
-      const handler = ctx.exceptionJumps[ctx.exceptionJumps.length - 1];
+      const handlerIndex = ctx.exceptionJumps.length - 1;
+      const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
       if (handler !== undefined) {
         const expression = table.firstChildren[index];
         if (expression === -1 || !expr(R_RAX, table, ctx, expression)) {
           addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} cannot be evaluated for catch`);
           return;
         }
+        const handlerFinallyDepth = ctx.exceptionFinallyDepths[handlerIndex] ?? ctx.finallyStack.length;
+        if (!runPendingFinalizers("throw", ctx, handlerFinallyDepth)) return;
         handler.push(jmp(ctx));
         return;
       }
+      if (!runPendingFinalizers("throw", ctx, 0)) return;
       const message = throwMessage(table, index);
       if (message === undefined) {
         // The self-hosted compiler cannot retain arbitrary Error objects yet,
@@ -967,8 +973,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         // them before the speculative body pass so rollback cannot erase the
         // diagnostic for a top-level return.
         const rejectReturn = !inFunction(ctx);
-        if (containsAbruptStatement(table, tryBody, catchClause === -1, rejectReturn) ||
-            catchBody !== -1 && containsAbruptStatement(table, catchBody, true, rejectReturn) ||
+        if (containsAbruptStatement(table, tryBody, false, rejectReturn) ||
+            catchBody !== -1 && containsAbruptStatement(table, catchBody, false, rejectReturn) ||
             containsAbruptStatement(table, finallyBody, true, true, true)) {
           addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an abrupt path that cannot run finally safely`);
           return;
@@ -987,9 +993,15 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           localScopeDepth: ctx.localNameScopes.length,
         });
       }
-      if (catchClause !== -1) ctx.exceptionJumps.push(handlerJumps);
+      if (catchClause !== -1) {
+        ctx.exceptionJumps.push(handlerJumps);
+        ctx.exceptionFinallyDepths.push(ctx.finallyStack.length);
+      }
       visit(tryBody, table, ctx);
-      if (catchClause !== -1) ctx.exceptionJumps.pop();
+      if (catchClause !== -1) {
+        ctx.exceptionJumps.pop();
+        ctx.exceptionFinallyDepths.pop();
+      }
 
       if (ctx.warnings.size !== initialWarnings) {
         rollbackCodegen(ctx, checkpoint);
