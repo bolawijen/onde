@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/codegen";
+import { createContext, generate, generateModules } from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -25,7 +25,9 @@ test("runtime templates preserve multiple interpolation segments", () => {
 });
 
 test("runtime templates read the process argv from inside function frames", () => {
-  const ctx = compileTemplate("function message() { return `arg=${Bun.argv[2]}`; }");
+  const table = parse("function message() { return `arg=${Bun.argv[2]}`; }");
+  const ctx = createContext();
+  generateModules(table, [], ctx);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
