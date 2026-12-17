@@ -24,7 +24,8 @@ if (callee.kind === SyntaxKind.PropertyAccessExpression) {
       warnUnsupported(callee, "API Math.max() is not implemented or its plugin is disabled", ctx);
       return undefined;
     }
-    for (const arg of callExpr.arguments) {
+    for (let index = 0; index < callExpr.arguments.length; index++) {
+      const arg = callExpr.arguments[index];
       if (typeofExpression(arg, ctx) !== "number")
         throw new TypeError("Math.max arguments must be numeric expressions");
     }
