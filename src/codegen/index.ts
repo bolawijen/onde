@@ -334,8 +334,11 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
       funcIndexInSource(readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer)), source, ctx) !== -1;
     // These compiler metadata tables are deliberately erased, and imported
     // function aliases are compile-time names even when their alias is used.
-    if (!specialConstant && !functionAlias && !canDiscardModuleInitializer(source, initializer, ctx)) return false;
-    if (!specialConstant && !functionAlias) {
+    let skipCountCheck = false;
+    if (specialConstant) skipCountCheck = true;
+    if (functionAlias) skipCountCheck = true;
+    if (!skipCountCheck) {
+      if (!canDiscardModuleInitializer(source, initializer, ctx)) return false;
       const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
       if (occurrenceCount > 1) return false;
     }
@@ -364,9 +367,10 @@ function allConstantsMaterialized(source: AstTable, node: number, ctx: CompilerC
 
 function isUnreferencedDeclaration(source: AstTable, declaration: number, ctx: CompilerContext): boolean {
   const name = source.firstChildren[declaration];
-  const initializer = name === -1 ? -1 : source.nextSiblings[name];
-  if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier ||
-      !canDiscardModuleInitializer(source, initializer, ctx)) return false;
+  if (name === -1) return false;
+  if (source.kinds[name] !== SyntaxKind.Identifier) return false;
+  const initializer = source.nextSiblings[name];
+  if (!canDiscardModuleInitializer(source, initializer, ctx)) return false;
   const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
   return text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames" ||
     (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
