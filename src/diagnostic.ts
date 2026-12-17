@@ -32,7 +32,9 @@ export function addWarning(ctx: CompilerContext, warning: string): void {
     located = sourceName + ": " + warning;
   }
   const hasFileLocation = /^[^:]+:[0-9]+:[0-9]+: warning:/.test(located);
-  ctx.warnings.add(ctx.deferPluginErrors && !hasFileLocation ? located : withoutByteOffsets(located));
+  const stored = ctx.deferPluginErrors && !hasFileLocation ? located : withoutByteOffsets(located);
+  ctx.warnings.add(stored);
+  ctx.warningMessages[ctx.warningMessages.length] = stored;
 }
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
@@ -61,8 +63,9 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
 export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number): void {
   const seen = new Set<string>();
   const warnings: string[] = [];
-  const warningValues = Array.from(ctx.warnings);
-  for (let warningIndex = 0; warningIndex < warningValues.length; warningIndex++) {
+  const warningValues = ctx.warningMessages;
+  const warningCount = warningValues.length;
+  for (let warningIndex = 0; warningIndex < warningCount; warningIndex++) {
     const warning = warningValues[warningIndex];
     const key = warningKey(warning);
     if (seen.has(key)) continue;
