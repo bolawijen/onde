@@ -376,7 +376,16 @@ function invokeSourceMember(
   evaluate: TableExpressionEvaluator,
 ): void {
   const built = buildSourceCallArguments(table, callee, ctx, evaluate);
-  ctx.sourceCallResult = resolved.member!(built.list, ctx);
+  const previousCleanup = ctx.runtimeExceptionCleanup;
+  ctx.runtimeExceptionCleanup = () => {
+    for (let i = built.savedRegisters.length - 1; i >= 0; i--)
+      popReg(built.savedRegisters[i], ctx);
+  };
+  try {
+    ctx.sourceCallResult = resolved.member!(built.list, ctx);
+  } finally {
+    ctx.runtimeExceptionCleanup = previousCleanup;
+  }
   for (let i = built.savedRegisters.length - 1; i >= 0; i--)
     popReg(built.savedRegisters[i], ctx);
 }
