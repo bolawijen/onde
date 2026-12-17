@@ -20,7 +20,7 @@ export type FunctionFrameLayout = {
 };
 
 function assertSlotCount(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value < 0)
+  if (value < 0 || value > MAX_SAFE_FRAME_SLOTS || value % 1 !== 0)
     throw new RangeError(`invalid ${label} slot count: ${value}`);
 }
 
@@ -32,8 +32,8 @@ export function createFunctionFrameLayout(
   assertSlotCount(localSlots, "local");
   assertSlotCount(spillSlots, "spill");
   const slotCount = localSlots + spillSlots;
-  if (!Number.isSafeInteger(FUNCTION_SAVED_REGISTER_SLOTS + slotCount) ||
-      FUNCTION_SAVED_REGISTER_SLOTS + slotCount > MAX_SAFE_FRAME_SLOTS)
+  if (FUNCTION_SAVED_REGISTER_SLOTS + slotCount > MAX_SAFE_FRAME_SLOTS ||
+      (FUNCTION_SAVED_REGISTER_SLOTS + slotCount) % 1 !== 0)
     throw new RangeError("function frame is too large");
 
   // Function entry has rsp % 16 == 8. push rbp aligns it; saving five
@@ -57,9 +57,9 @@ export function createFunctionFrameLayout(
 
 /** Return the negative rbp-relative displacement for a zero-based frame slot. */
 export function frameSlotOffset(slot: number, frameSize: number): number {
-  if (!Number.isSafeInteger(slot) || slot < 0)
+  if (slot < 0 || slot > MAX_SAFE_FRAME_SLOTS || slot % 1 !== 0)
     throw new RangeError(`invalid frame slot: ${slot}`);
-  if (!Number.isSafeInteger(frameSize) || frameSize < 0 || frameSize % 16 !== 0)
+  if (frameSize < 0 || frameSize > MAX_SAFE_FRAME_SLOTS * 8 || frameSize % 16 !== 0)
     throw new RangeError(`invalid function frame size: ${frameSize}`);
   const offset = -8 * (slot + 1);
   if (-offset > frameSize)
@@ -69,14 +69,14 @@ export function frameSlotOffset(slot: number, frameSize: number): number {
 
 /** Resolve a local slot, keeping it disjoint from allocator spill slots. */
 export function localFrameOffset(layout: FunctionFrameLayout, slot: number): number {
-  if (!Number.isSafeInteger(slot) || slot < 0 || slot >= layout.localSlots)
+  if (slot < 0 || slot >= layout.localSlots || slot % 1 !== 0)
     throw new RangeError(`invalid local slot: ${slot}`);
   return frameSlotOffset(FUNCTION_SAVED_REGISTER_SLOTS + slot, layout.frameSize);
 }
 
 /** Resolve a spill slot after the local-slot range. */
 export function spillFrameSlotOffset(layout: FunctionFrameLayout, slot: number): number {
-  if (!Number.isSafeInteger(slot) || slot < 0 || slot >= layout.spillSlots)
+  if (slot < 0 || slot >= layout.spillSlots || slot % 1 !== 0)
     throw new RangeError(`invalid spill slot: ${slot}`);
   return frameSlotOffset(FUNCTION_SAVED_REGISTER_SLOTS + layout.localSlots + slot, layout.frameSize);
 }
