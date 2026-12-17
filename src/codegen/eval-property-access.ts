@@ -83,6 +83,15 @@ function frameLayoutFieldIndex(name: string): number {
   }
 }
 
+function nameLocationFieldIndex(name: string): number {
+  switch (name) {
+    case "kind": return 0;
+    case "offset": case "slot": return 1;
+    case "register": return 2;
+    default: return -1;
+  }
+}
+
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
 export function tablePropertyAccess(
@@ -260,6 +269,13 @@ export function tableObjectAccess(
           loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
           return { base: pointer, offset: -16, slot: -1 };
         }
+        if (field === "functionFrame") {
+          const frameField = frameLayoutFieldIndex(member ?? "");
+          if (frameField >= 0) {
+            loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
+            return { base: pointer, offset: frameField * 8, slot: -1 };
+          }
+        }
         if (field === "instructs" || field === "internPool") {
           if (member === "buffer") return { base, offset: fieldIndex * 8, slot: -1 };
           if (member === "length") {
@@ -276,6 +292,26 @@ export function tableObjectAccess(
   }
   let layout = -1;
   let base: number | undefined;
+  if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "location" &&
+      properties.length === 1 && ctx.activeFunction >= 0) {
+    const rootId = readIntern(astText(table, root), ctx);
+    const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+    const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+    let isLocationParameter = false;
+    for (let parameter = 0; parameter < parameterCount; parameter++) {
+      if (ctx.funcParamNames[parameterStart + parameter] === rootId) {
+        isLocationParameter = true;
+        break;
+      }
+    }
+    const field = readInternText(properties[0], ctx);
+    const fieldIndex = nameLocationFieldIndex(field ?? "");
+    if (isLocationParameter && fieldIndex >= 0) {
+      const locationBase = nameValueRegister(rootId, 8, ctx);
+      if (locationBase === undefined) return undefined;
+      return { base: locationBase, offset: fieldIndex * 8, slot: -1 };
+    }
+  }
   if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "frame" &&
       properties.length === 1 && ctx.activeFunction >= 0) {
     const rootId = readIntern(astText(table, root), ctx);
