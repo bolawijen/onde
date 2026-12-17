@@ -1,5 +1,6 @@
 import type { CompilerContext } from "./context";
 import { jccFalse, patchJump } from "./control-flow";
+import { exitProcess } from "./syscall";
 
 // A source-function call returns its value in RAX and its exception status in
 // EDX. The normal path skips the inline unwind/handler path.
@@ -10,4 +11,14 @@ export function checkCallException(ctx: CompilerContext): void {
   const normal = jccFalse(0x84, ctx); // jz normal continuation
   handle();
   patchJump(normal, ctx.instructs.length, ctx);
+}
+
+
+// Route a failing inline runtime operation (for example, a Linux syscall
+// emitted by an API plugin) through the active language-level catch/finally
+// stack. RAX carries the failure payload into the shared unwinder.
+export function emitRuntimeException(ctx: CompilerContext): void {
+  const handle = ctx.callExceptionHandler;
+  if (handle) handle();
+  else exitProcess(ctx, 1);
 }
