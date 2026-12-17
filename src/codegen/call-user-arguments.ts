@@ -81,7 +81,7 @@ export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: Compi
     // A nested call may reuse all six ABI registers. Preserve earlier register
     // arguments and add an eight-byte pad when needed to retain call alignment.
     const preservePrevious = containsCall(args[i]);
-    const preserveCount = Math.min(i, ARG_REG_COUNT);
+    const preserveCount = i < ARG_REG_COUNT ? i : ARG_REG_COUNT;
     const alignmentPad = preservePrevious && (preserveCount & 1) !== 0;
     if (preservePrevious) {
       if (alignmentPad) subImm(4, 8, ctx);

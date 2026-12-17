@@ -10,7 +10,7 @@ import { identifierText } from "../parser/identifier";
 import { mmap, mmapRegister } from "./syscall";
 import { getBuffer, registerBuffer, numericLiteral } from "./tables";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
-import { addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
+import { addImm, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
 import { exitProcess } from "./syscall";
 
@@ -134,38 +134,66 @@ export function bytesTableCall(
       operatorText(table, callee) === "?.") return undefined;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier)
-    return undefined;
+  if (receiver === -1 || property === -1) return undefined;
 
   const method = astName(table, property);
-  const receiverName = astName(table, receiver);
-  const bufferId = getBuffer(receiverName, ctx);
+  const directReceiver = table.kinds[receiver] === SyntaxKind.Identifier;
+  const receiverName = directReceiver ? astName(table, receiver) : "";
+  const bufferId = directReceiver ? getBuffer(receiverName, ctx) : -1;
   if (method === "getUint8") {
-    if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
-      return undefined;
     const argument = table.nextSiblings[callee];
     if (argument === -1 || table.nextSiblings[argument] !== -1 || !evaluate) return false;
-    const location = readNameLocation(bufferId, ctx);
-    if (!location) return false;
-    const base = location.kind === "global" && location.register !== undefined
-      ? location.register : dest === 8 ? 9 : 8;
-    if (!(location.kind === "global" && location.register !== undefined))
-      loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
+
+    let base: number;
+    let lengthSource: "header" | "bytes-object";
+    if (directReceiver) {
+      if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
+        return undefined;
+      const location = readNameLocation(bufferId, ctx);
+      if (!location) return false;
+      base = location.kind === "global" && location.register !== undefined
+        ? location.register : dest === 8 ? 9 : 8;
+      if (!(location.kind === "global" && location.register !== undefined))
+        loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
+      lengthSource = "header";
+    } else if (table.kinds[receiver] === SyntaxKind.PropertyAccessExpression) {
+      // AstTable.source is a Bytes object { buffer, length }, not a named
+      // buffer binding. Evaluate the receiver, then load its two SoA fields.
+      const objectRegister = dest === 11 ? 8 : 11;
+      base = objectRegister === 8 ? 9 : 8;
+      if (!evaluate(objectRegister, table, ctx, receiver)) return false;
+      load(base, objectRegister, 0, ctx);
+      load(2, objectRegister, 8, ctx);
+      lengthSource = "bytes-object";
+    } else return undefined;
+
     const candidates = [10, 11, 9, 8];
     let indexRegister = -1;
-    for (let i = 0; i < candidates.length; i++)
-      if (candidates[i] !== base && candidates[i] !== dest) { indexRegister = candidates[i]; break; }
+    for (let i = 0; i < candidates.length; i++) {
+      const candidate = candidates[i];
+      if (candidate !== base && candidate !== dest && candidate !== 2) {
+        indexRegister = candidate;
+        break;
+      }
+    }
     if (indexRegister < 0) return false;
+
+    if (lengthSource === "header") loadElem(2, base, -16, 8, false, ctx);
+    // Evaluate an arbitrary index without allowing its scratch use to clobber
+    // either the data pointer or the saved logical length.
     pushReg(base, ctx);
+    pushReg(2, ctx);
     if (!evaluate(indexRegister, table, ctx, argument)) {
+      popReg(2, ctx);
       popReg(base, ctx);
       return false;
     }
+    popReg(2, ctx);
     popReg(base, ctx);
-    loadElem(11, base, -16, 8, false, ctx);
+
     cmp({ reg: indexRegister }, { imm: 0 }, ctx);
     const negative = jccFalse(cmpJccFalse(CMP_GE), ctx);
-    cmp({ reg: indexRegister }, { reg: 11 }, ctx);
+    cmp({ reg: indexRegister }, { reg: 2 }, ctx);
     const outOfRange = jccFalse(cmpJccFalse(CMP_LT), ctx);
     const valid = jmp(ctx);
     const failed = ctx.instructs.length;
@@ -176,7 +204,7 @@ export function bytesTableCall(
     loadByteIndexed(dest, base, indexRegister, ctx);
     return true;
   }
-  if (method !== "writeUtf8") return undefined;
+  if (!directReceiver || method !== "writeUtf8") return undefined;
 
   if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
     return undefined;
