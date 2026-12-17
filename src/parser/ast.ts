@@ -23,7 +23,6 @@ export const AST_FLAG_DEFAULT_EXPORT = 128;
 
 export type AstTable = {
   source: Bytes;
-  fileName?: string;
   nodeCount: number;
   kinds: Uint16Array;
   firstChildren: Int32Array;
