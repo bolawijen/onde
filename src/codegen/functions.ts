@@ -232,7 +232,7 @@ function tableArrowFunctionInfo(
     const name = table.firstChildren[child];
     if (name === -1 || table.kinds[name] !== SyntaxKind.Identifier ||
         table.nextSiblings[name] !== -1) return undefined;
-    params[params.length] = writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx));
+    params[params.length] = writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx);
     child = table.nextSiblings[child];
   }
   if (child === -1 || table.nextSiblings[child] !== -1) return undefined;
@@ -271,7 +271,7 @@ function registerTableArrowFunction(
   }
 
   const params = info.params;
-  ctx.funcNames.push(writeIntern(functionName, ctx));
+  ctx.funcNames.push(writeIntern(functionName, ctx);
   ctx.funcParamStarts.push(ctx.funcParamNames.length);
   ctx.funcParamCounts.push(params.length);
   ctx.funcParamNames.push(...params);
@@ -352,7 +352,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       let child = table.nextSiblings[nameNode];
       while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) {
         if (table.kinds[child] !== SyntaxKind.Identifier) break;
-        params[params.length] = writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx));
+        params[params.length] = writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx);
         child = table.nextSiblings[child];
       }
       if (params.length > MAX_FUNCTION_PARAM_COUNT) {
@@ -360,7 +360,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         ctx.warnings.add(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
         continue;
       }
-      ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
+      ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx);
       ctx.funcParamStarts.push(ctx.funcParamNames.length);
       ctx.funcParamCounts.push(params.length);
       ctx.funcParamNames.push(...params);
@@ -408,11 +408,11 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         warnUnsupported(param, "destructured, default, and rest parameters are not supported", ctx);
         break;
       }
-      params[params.length] = writeIntern(identifierText(param.name as ts.Identifier), ctx));
+      params[params.length] = writeIntern(identifierText(param.name as ts.Identifier), ctx);
     }
     if (!supported) continue;
 
-    ctx.funcNames.push(writeIntern(identifierText(fn.name), ctx));
+    ctx.funcNames.push(writeIntern(identifierText(fn.name), ctx);
     ctx.funcParamStarts.push(ctx.funcParamNames.length);
     ctx.funcParamCounts.push(params.length);
     ctx.funcParamNames.push(...params);
