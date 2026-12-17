@@ -286,10 +286,14 @@ test("module-level catch binding reads and unsafe finally exits are rejected", (
   const withReturn = compile("let before = 7; try { return 1; } finally { let cleanup = 2; }");
   const withUncaughtThrow = compile('let before = 7; try { throw "stop"; } finally { let cleanup = 2; }');
   const withFinallyReturn = compile("let before = 7; try { let partial = 1; } finally { return 2; }");
+  const baselineBytes = Array.from(baseline.instructs.buffer.subarray(0, baseline.instructs.length));
+  const bytes = (ctx: typeof baseline) =>
+    Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
 
-  const unsupported = [withReadBinding, withReturn, withUncaughtThrow, withFinallyReturn];
-  for (const result of unsupported)
-    expect(Array.from(result.instructs.buffer.subarray(0, result.instructs.length)))
-      .toEqual(Array.from(baseline.instructs.buffer.subarray(0, baseline.instructs.length)));
-  expect(unsupported.map((result) => result.warnings.size)).toEqual([1, 1, 1, 1]);
+  expect(bytes(withReadBinding)).toEqual(baselineBytes);
+  expect(bytes(withReturn)).toEqual(baselineBytes);
+  expect(bytes(withUncaughtThrow)).toEqual(baselineBytes);
+  expect(bytes(withFinallyReturn)).toEqual(baselineBytes);
+  expect([withReadBinding, withReturn, withUncaughtThrow, withFinallyReturn]
+    .map((result) => result.warnings.size)).toEqual([1, 1, 1, 1]);
 });
