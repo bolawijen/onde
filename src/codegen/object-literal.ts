@@ -11,6 +11,47 @@ import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow
 
 type LiteralProperty = { name: string; type: number; value: any };
 
+function objectLiteralPropertyNodes(table: AstTable, index: number, depth = 0): number[] | undefined {
+  if (index < 0 || table.kinds[index] !== SyntaxKind.ObjectLiteralExpression || depth > 64)
+    return undefined;
+  const properties: number[] = [];
+  const names: string[] = [];
+  for (let property = table.firstChildren[index]; property !== -1; property = table.nextSiblings[property]) {
+    if (table.kinds[property] === SyntaxKind.SpreadAssignment) {
+      const source = table.firstChildren[property];
+      if (source < 0 || table.kinds[source] !== SyntaxKind.ObjectLiteralExpression)
+        return undefined;
+      const nested = objectLiteralPropertyNodes(table, source, depth + 1);
+      if (nested === undefined) return undefined;
+      for (const nestedProperty of nested) {
+        const nameNode = table.firstChildren[nestedProperty];
+        const name = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+        const existing = names.indexOf(name);
+        if (existing < 0) {
+          names.push(name);
+          properties.push(nestedProperty);
+        } else {
+          // Object spread and later assignments overwrite earlier own keys.
+          properties[existing] = nestedProperty;
+        }
+      }
+      continue;
+    }
+    if (table.kinds[property] !== SyntaxKind.PropertyAssignment) return undefined;
+    const nameNode = table.firstChildren[property];
+    if (nameNode < 0 || table.kinds[nameNode] !== SyntaxKind.Identifier) return undefined;
+    const name = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+    const existing = names.indexOf(name);
+    if (existing < 0) {
+      names.push(name);
+      properties.push(property);
+    } else {
+      properties[existing] = property;
+    }
+  }
+  return properties;
+}
+
 function literalProperty(table: AstTable, property: number): LiteralProperty | undefined {
   const item: any = {};
   item.name = table.firstChildren[property];
@@ -59,10 +100,10 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
 }
 
 function literalProperties(table: AstTable, index: number): LiteralProperty[] | undefined {
-  if (table.kinds[index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
+  const propertyNodes = objectLiteralPropertyNodes(table, index);
+  if (propertyNodes === undefined) return undefined;
   const properties: LiteralProperty[] = [];
-  for (let property = table.firstChildren[index]; property !== -1; property = table.nextSiblings[property]) {
-    if (table.kinds[property] !== SyntaxKind.PropertyAssignment) return undefined;
+  for (const property of propertyNodes) {
     const parsed = literalProperty(table, property);
     if (!parsed) return undefined;
     properties.push(parsed);
@@ -148,10 +189,9 @@ function materializeObjectLiteralState(args: any): number | undefined {
   const state: any = { entries: [] };
   if (args.table.kinds[args.index] !== SyntaxKind.ObjectLiteralExpression) return undefined;
 
-  let entryCount = 0;
-  for (state.property = args.table.firstChildren[args.index]; state.property !== -1;
-       state.property = args.table.nextSiblings[state.property]) {
-    if (args.table.kinds[state.property] !== SyntaxKind.PropertyAssignment) return undefined;
+  const propertyNodes = objectLiteralPropertyNodes(args.table, args.index);
+  if (propertyNodes === undefined) return undefined;
+  for (state.property of propertyNodes) {
     state.name = args.table.firstChildren[state.property];
     state.value = state.name === -1 ? -1 : args.table.nextSiblings[state.name];
     if (state.name === -1 || state.value === -1 ||
@@ -160,8 +200,8 @@ function materializeObjectLiteralState(args: any): number | undefined {
       name: readUtf8(args.table.source, args.table.starts[state.name], nodeLength(args.table, state.name)),
       value: state.value,
     });
-    entryCount++;
   }
+  const entryCount = state.entries.length;
 
   if (args.layoutOverride >= 0) state.layout = args.layoutOverride;
   else {
