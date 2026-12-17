@@ -87,7 +87,7 @@ function checkpointCodegen(ctx: CompilerContext): CodegenCheckpoint {
   for (let index = 0; index < entries.length; index++) {
     const key = entries[index][0];
     const value = entries[index][1];
-    if (key === "warnings" || key === "warningKeys" || key === "pluginErrors") continue;
+    if (key === "warnings" || key === "warningKeys" || key === "warningMessages" || key === "pluginErrors") continue;
     checkpoint[key] = cloneCheckpointValue(value, seenObjects, seenCopies);
   }
   return checkpoint;
@@ -98,6 +98,7 @@ function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): v
   // sets are intentionally not replaced by the checkpoint snapshot.
   const warnings = ctx.warnings;
   const warningKeys = ctx.warningKeys;
+  const warningMessages = ctx.warningMessages;
   const pluginErrors = ctx.pluginErrors;
   const exceptionJumps = ctx.exceptionJumps;
   const savedExceptionJumps = checkpoint.exceptionJumps as number[][];
@@ -105,7 +106,7 @@ function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): v
   for (let index = 0; index < entries.length; index++) {
     const key = entries[index][0];
     const value = entries[index][1];
-    if (key === "pluginErrors") continue;
+    if (key === "pluginErrors" || key === "warningMessages") continue;
     ctx[key] = value;
   }
   exceptionJumps.length = savedExceptionJumps.length;
@@ -119,6 +120,7 @@ function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): v
   ctx.exceptionJumps = exceptionJumps;
   ctx.warnings = warnings;
   ctx.warningKeys = warningKeys;
+  ctx.warningMessages = warningMessages;
   ctx.pluginErrors = pluginErrors;
 }
 
