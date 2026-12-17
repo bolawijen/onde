@@ -191,6 +191,14 @@ test("parses generic function declarations", () => {
   expect(nodeLength(ast, declaration)).toBe(source.length);
 });
 
+test("parses nested generic closers in function parameter types", () => {
+  const source = "function link(edges: Map<string, Map<string, string | null>>, values: Map<string, Set<Map<number, string>>>) {}";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.FunctionDeclaration);
+  expect(nodeLength(ast, declaration)).toBe(source.length);
+});
+
 test("parses async function declarations", () => {
   const source = "async function resolve<T>(value: T): Promise<T> { return value; }";
   const ast = parse(toBytes(source));
