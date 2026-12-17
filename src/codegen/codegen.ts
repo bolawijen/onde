@@ -663,8 +663,11 @@ export function arrowBodyValue(expression: number, table: AstTable, context: Com
 }
 
 export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
-  const table = (node as AstTable).kinds ? (node as AstTable) : undefined;
-  const kind = table ? table.kinds[index] : (node as ts.Node).kind;
+  let table: AstTable | undefined;
+  if ((node as AstTable).kinds) table = node as AstTable;
+  let kind: number;
+  if (table) kind = table.kinds[index];
+  else kind = (node as ts.Node).kind;
 
   switch (kind) {
     case SyntaxKind.SourceFile: {
