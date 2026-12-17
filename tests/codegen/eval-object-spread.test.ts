@@ -35,3 +35,15 @@ test("object spread from a runtime identifier is rejected instead of ignored", (
   expect(Array.from(ctx.warnings)).toHaveLength(1);
   expect(Array.from(ctx.warnings)[0]).toContain("object literal at byte");
 });
+
+test("a later object spread overwrites an earlier property assignment", () => {
+  const ctx = compile("let state = { value: 7, ...{ value: 11 } };");
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const valueSlot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.objectPropCounts[layout]).toBe(1);
+  expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[valueSlot]).toBe(11);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
