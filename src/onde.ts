@@ -80,13 +80,17 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
 }
 
 function parseSelfhostText(fileName, source, useNative) {
+  let ast;
   if (!useNative) {
     const parsed = parseTypeScriptSource(fileName, source);
-    return typeScriptAstTable(parsed);
+    ast = typeScriptAstTable(parsed);
+  } else {
+    const bytes = new Bytes(source.length);
+    bytes.writeUtf8(source);
+    ast = parseTypeScriptSource(bytes);
   }
-  const bytes = new Bytes(source.length);
-  bytes.writeUtf8(source);
-  return parseTypeScriptSource(bytes);
+  (ast as unknown as { fileName?: string }).fileName = fileName;
+  return ast;
 }
 
 const context = codegen.createContext();
