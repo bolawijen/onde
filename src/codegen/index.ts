@@ -1,7 +1,7 @@
 import { addWarning, warningKey } from "../diagnostic";
 import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, writeIntern } from "../name";
 import { funcIndex, funcIndexInSource } from "./functions";
-import { visit } from "./codegen";
+import { arrowBodyValue, visit } from "./codegen";
 import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
@@ -592,6 +592,6 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     }
   }
   inferFunctionParameterLayouts(ctx);
-  functionBlobs(0, entry, visit, ctx);
+  functionBlobs(0, entry, visit, arrowBodyValue, ctx);
   return ctx;
 }
