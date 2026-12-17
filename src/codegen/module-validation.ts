@@ -4,7 +4,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { addWarning } from "../diagnostic";
+import { addWarning, recordWarning } from "../diagnostic";
 import type { LinkedSource } from "./module-resolution";
 import { validateUniqueExports } from "./module-symbols";
 
@@ -16,12 +16,12 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
     if (!validateUniqueExports(dependency.ast, dependency.specifier, ctx)) return false;
     if (dependency.sourceId !== undefined) {
       if (sourceIds.has(dependency.sourceId)) {
-        addWarning(ctx, `duplicate linked module identity "${dependency.sourceId}"`);
+        recordWarning(ctx, `duplicate linked module identity "${dependency.sourceId}"`);
         return false;
       }
       sourceIds.add(dependency.sourceId);
     } else if (ctx.localModuleSpecs.includes(dependency.specifier)) {
-      addWarning(ctx, `duplicate linked module specifier "${dependency.specifier}"`);
+      recordWarning(ctx, `duplicate linked module specifier "${dependency.specifier}"`);
       return false;
     }
     ctx.localModuleSpecs.push(dependency.specifier);
@@ -31,11 +31,11 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const flags = dependency.ast.flags[node];
         const isConst = (flags & AST_FLAG_CONST) !== 0;
         if ((flags & (AST_FLAG_LET | AST_FLAG_VAR)) !== 0) {
-          addWarning(ctx, `linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, `linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
         if (!isConst) {
-          addWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
 
@@ -53,7 +53,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           }
         }
         if (declarations.length === 0) {
-          addWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
         for (const declaration of declarations) {
@@ -61,7 +61,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
           if (name === -1 || dependency.ast.kinds[name] !== SyntaxKind.Identifier ||
               initializer === -1 || dependency.ast.nextSiblings[initializer] !== -1) {
-            addWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+            recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
             return false;
           }
           const stateName = readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
@@ -95,7 +95,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           readUtf8(dependency.ast.source, dependency.ast.starts[callee], nodeLength(dependency.ast, callee));
         if (expression === -1 || dependency.ast.kinds[expression] !== SyntaxKind.CallExpression ||
             callee === -1 || dependency.ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
-          addWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
       } else if (kind === SyntaxKind.EnumDeclaration) {
@@ -103,7 +103,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const enumName = name === -1 ? "" :
           readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
         if (enumName !== "AstColumn") {
-          addWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
           return false;
         }
       } else if (kind === SyntaxKind.ClassDeclaration) {
@@ -111,7 +111,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const className = name === -1 ? "" :
           readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
         if (className !== "Bytes") {
-          addWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
           return false;
         }
       } else if (kind === SyntaxKind.ExportDeclaration) {
@@ -127,13 +127,13 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           }
         }
         if (namespaceExport) {
-          addWarning(ctx, `linked module "${dependency.specifier}" uses unsupported re-export from "${specifier}"`);
+          recordWarning(ctx, `linked module "${dependency.specifier}" uses unsupported re-export from "${specifier}"`);
           return false;
         }
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
           kind !== SyntaxKind.ExportAssignment && kind !== SyntaxKind.InterfaceDeclaration &&
           kind !== SyntaxKind.TypeAliasDeclaration) {
-        addWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+        recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
         return false;
       }
     }
