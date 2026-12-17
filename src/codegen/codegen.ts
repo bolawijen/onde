@@ -986,11 +986,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const table = node as AstTable;
       if (table.source) {
         const expression = table.firstChildren[index];
+        const warningsBefore = ctx.warnings.size;
         if (!visitExpressionStatement(expression, table, ctx)) {
-          if (table.kinds[expression] === SyntaxKind.CallExpression)
-            addWarning(ctx, `source call at byte ${table.starts[expression]} is not lowered`);
-          else
-            addWarning(ctx, `source expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
+          // Expression evaluators may already have emitted a precise warning.
+          // Add the statement-level fallback only when lowering was silent.
+          if (ctx.warnings.size === warningsBefore) {
+            if (table.kinds[expression] === SyntaxKind.CallExpression)
+              addWarning(ctx, `source call at byte ${table.starts[expression]} is not lowered`);
+            else
+              addWarning(ctx, `source expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
+          }
         }
         return;
       }
