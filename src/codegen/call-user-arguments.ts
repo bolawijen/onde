@@ -8,6 +8,7 @@ import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, argRegister, recordCall, stack
 import { warnUnsupported } from "../diagnostic";
 import { bunArg, bunArgIndex } from "./call-arguments";
 import { containsCall } from "./call-analysis";
+import { checkCallException } from "./call-exceptions";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 const CALL_CALL_R_RAX = 0;
@@ -106,5 +107,6 @@ export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: Compi
 
   recordCall(call(ctx), fi, ctx);
   if (stackSize > 0) addImm(4, stackSize, ctx);
+  checkCallException(ctx);
   return CALL_CALL_R_RAX;
 }
