@@ -289,17 +289,18 @@ function deleteExpression(
       const object = table.firstChildren[operand];
       const argument = object < 0 ? -1 : table.nextSiblings[object];
       if (object < 0 || argument < 0) return false;
-      if (table.kinds[object] === SyntaxKind.Identifier &&
-          table.kinds[argument] === SyntaxKind.StringLiteral) {
-        const objectId = readIntern(astText(table, object), ctx);
-        const layout = objectId < 0 ? -1 : (ctx.objectLayouts[objectId] ?? -1);
-        const property = astText(table, argument).slice(1, -1);
-        const slot = layout < 0 ? -1 : objectPropertySlot(layout, property, ctx);
-        if (slot < 0) return false;
-        const base = nameValueRegister(objectId, dest === 8 ? 9 : 8, ctx);
-        if (base === undefined || base === dest) return false;
-        const offset = (slot - ctx.objectPropStarts[layout]) * 8;
-        return clearDeletedProperty(dest, base, offset, slot, ctx);
+      if (table.kinds[object] === SyntaxKind.Identifier) {
+        const property = evalSourceString(table, argument, ctx);
+        if (property !== undefined) {
+          const objectId = readIntern(astText(table, object), ctx);
+          const layout = objectId < 0 ? -1 : (ctx.objectLayouts[objectId] ?? -1);
+          const slot = layout < 0 ? -1 : objectPropertySlot(layout, property, ctx);
+          if (slot < 0) return false;
+          const base = nameValueRegister(objectId, dest === 8 ? 9 : 8, ctx);
+          if (base === undefined || base === dest) return false;
+          const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+          return clearDeletedProperty(dest, base, offset, slot, ctx);
+        }
       }
       if (table.kinds[object] !== SyntaxKind.Identifier) return false;
       const buffer = getBuffer(astText(table, object), ctx);
@@ -335,10 +336,10 @@ function deleteExpression(
     const element = unary.expression as ts.ElementAccessExpression;
     if (element.expression.kind !== SyntaxKind.Identifier || !element.argumentExpression)
       return false;
-    if (element.argumentExpression.kind === SyntaxKind.StringLiteral) {
+    const property = evalString(element.argumentExpression, ctx);
+    if (property !== null) {
       const objectId = readIntern(identifierText(element.expression as ts.Identifier), ctx);
       const layout = objectId < 0 ? -1 : (ctx.objectLayouts[objectId] ?? -1);
-      const property = (element.argumentExpression as ts.StringLiteral).text;
       const slot = layout < 0 ? -1 : objectPropertySlot(layout, property, ctx);
       if (slot < 0) return false;
       const base = nameValueRegister(objectId, dest === 8 ? 9 : 8, ctx);
