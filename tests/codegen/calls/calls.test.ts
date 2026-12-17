@@ -16,7 +16,7 @@ import { tableElementAccess } from "../../../src/codegen/eval-element-access";
 import { sourceCall } from "../../../src/codegen/call-source-dispatch";
 
 test("source user calls forward Bun.argv as an indexed argument vector", () => {
-  const callFile = createSourceFile("argv-forward.ts", "ns.run(Bun.argv);", ScriptTarget.Latest, true);
+  const callFile = createSourceFile("argv-forward.ts", "ns.run(Bun.argv, 1, 2, 3, 4, 5, 6);", ScriptTarget.Latest, true);
   const callTable = typeScriptAstTable(callFile);
   const callIndex = callTable.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
   const ctx = createContext();
@@ -24,15 +24,17 @@ test("source user calls forward Bun.argv as an indexed argument vector", () => {
   ctx.internPool.push(new Uint8Array(8));
   const namespaceId = writeIntern("ns", ctx);
   const memberId = writeIntern("run", ctx);
-  const parameterId = writeIntern("argv", ctx);
+  const parameterNames = ["argv", "a", "b", "c", "d", "e", "f"];
+  const parameterIds = parameterNames.map(name => writeIntern(name, ctx));
+  const parameterId = parameterIds[0];
   ctx.namespaceImportIds.push(namespaceId);
   ctx.namespaceImportStarts.push(0);
   ctx.namespaceImportCounts.push(1);
   ctx.namespaceImportMemberIds.push(memberId);
   ctx.namespaceImportFunctions.push(0);
   ctx.funcParamStarts.push(0);
-  ctx.funcParamCounts.push(1);
-  ctx.funcParamNames.push(parameterId);
+  ctx.funcParamCounts.push(parameterIds.length);
+  ctx.funcParamNames.push(...parameterIds);
 
   expect(sourceUserCall(0, callTable, callIndex, ctx, () => false)).toBe(true);
   expect(ctx.patchIndexes).toContain(ctx.processStackBaseOffset);
