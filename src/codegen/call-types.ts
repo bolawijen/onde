@@ -130,8 +130,9 @@ function scanTruthyStringReturns(
       state.allTruthyStrings = false;
     return;
   }
-  for (const child of node.getChildren())
-    scanTruthyStringReturns(child, root, ctx, state);
+  const children = node.getChildren();
+  for (let index = 0; index < children.length; index++)
+    scanTruthyStringReturns(children[index], root, ctx, state);
 }
 
 function scanTruthyReturns(
@@ -144,8 +145,9 @@ function scanTruthyReturns(
       state.allTruthy = false;
     return;
   }
-  for (const child of node.getChildren())
-    scanTruthyReturns(child, root, ctx, state);
+  const children = node.getChildren();
+  for (let index = 0; index < children.length; index++)
+    scanTruthyReturns(children[index], root, ctx, state);
 }
 
 type TypeofReturnState = { foundReturn: boolean; inferred: string | undefined };
@@ -162,8 +164,9 @@ function scanTypeofReturns(node: ts.Node, root: ts.Node, ctx: CompilerContext, s
     state.inferred = result;
     return false;
   }
-  for (const child of node.getChildren())
-    if (scanTypeofReturns(child, root, ctx, state)) return true;
+  const children = node.getChildren();
+  for (let index = 0; index < children.length; index++)
+    if (scanTypeofReturns(children[index], root, ctx, state)) return true;
   return false;
 }
 
