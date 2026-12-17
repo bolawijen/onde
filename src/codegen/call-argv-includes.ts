@@ -17,7 +17,8 @@ const CALL_R_R11 = 11;
 // check without allocating an array object. This intentionally accepts only
 // literal strings and one argv operand so all bytes and branches are known.
 function isSupportedArgvStringValues(values: any[]): boolean {
-  for (const value of values) {
+  for (let index = 0; index < values.length; index++) {
+    const value = values[index];
     if (value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral)
       return false;
     if (value.text.includes("\0")) return false;
@@ -40,18 +41,21 @@ function emitArgvStringComparison(value: any, ctx: CompilerContext): number[] {
 
 function patchArgvStringMisses(missJumps: number[], ctx: CompilerContext): void {
   const nextValue = ctx.instructs.length;
-  for (const jump of missJumps) patchJump(jump, nextValue, ctx);
+  for (let index = 0; index < missJumps.length; index++)
+    patchJump(missJumps[index], nextValue, ctx);
 }
 
 function emitArgvStringIncludesFallback(foundJumps: number[], ctx: CompilerContext): void {
   movImm(CALL_CALL_R_RAX, 0, ctx);
   const done = ctx.instructs.length;
-  for (const jump of foundJumps) patchJump(jump, done, ctx);
+  for (let index = 0; index < foundJumps.length; index++)
+    patchJump(foundJumps[index], done, ctx);
 }
 
 function emitArgvStringIncludesValues(values: any[], ctx: CompilerContext): void {
   const foundJumps: number[] = [];
-  for (const value of values) {
+  for (let index = 0; index < values.length; index++) {
+    const value = values[index];
     patchArgvStringMisses(emitArgvStringComparison(value, ctx), ctx);
     movImm(CALL_CALL_R_RAX, 1, ctx);
     foundJumps.push(jmp(ctx));
