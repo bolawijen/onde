@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED } from "./tables";
+import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer } from "./tables";
 import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -279,18 +279,74 @@ function deleteExpression(
   if (index >= 0) {
     const table = expression as AstTable;
     const operand = table.firstChildren[index];
-    if (operand < 0 || table.kinds[operand] !== SyntaxKind.PropertyAccessExpression)
-      return false;
-    const access = tableObjectAccess(table, operand, ctx, evalExpression);
-    if (!access || access.slot < 0) return false;
-    return clearDeletedProperty(dest, access.base, access.offset, access.slot, ctx);
+    if (operand < 0) return false;
+    if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression) {
+      const access = tableObjectAccess(table, operand, ctx, evalExpression);
+      if (!access || access.slot < 0) return false;
+      return clearDeletedProperty(dest, access.base, access.offset, access.slot, ctx);
+    }
+    if (table.kinds[operand] === SyntaxKind.ElementAccessExpression) {
+      const object = table.firstChildren[operand];
+      const argument = object < 0 ? -1 : table.nextSiblings[object];
+      if (object < 0 || argument < 0 || table.kinds[object] !== SyntaxKind.Identifier)
+        return false;
+      const buffer = getBuffer(astText(table, object), ctx);
+      const length = buffer < 0 ? undefined : ctx.bufferLengths[buffer];
+      const elementIndex = constantNumber(table, argument, ctx);
+      if (buffer < 0 || ctx.arrayVars[buffer] !== 1 ||
+          typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 ||
+          elementIndex === undefined || !Number.isSafeInteger(elementIndex))
+        return false;
+      if (elementIndex >= 0 && elementIndex < length) {
+        const displacement = elementIndex * 8;
+        if (!Number.isSafeInteger(displacement) || displacement > 0x7fffffff)
+          return false;
+        const base = nameValueRegister(buffer, dest === 8 ? 9 : 8, ctx);
+        if (base === undefined || base === dest) return false;
+        storeElemImm(base, displacement, 0, 8, ctx);
+      }
+      // Deleting an array index leaves its length unchanged. Out-of-range and
+      // negative indexes are ordinary absent properties and still succeed.
+      movImm(dest, 1, ctx);
+      return true;
+    }
+    return false;
   }
 
   const unary = expression as ts.DeleteExpression;
-  if (unary.expression.kind !== SyntaxKind.PropertyAccessExpression) return false;
-  const access = objectAccess(unary.expression, ctx);
-  if (!access) return false;
-  return clearDeletedProperty(dest, access.base, access.offset, access.slot, ctx);
+  if (unary.expression.kind === SyntaxKind.PropertyAccessExpression) {
+    const access = objectAccess(unary.expression, ctx);
+    if (!access) return false;
+    return clearDeletedProperty(dest, access.base, access.offset, access.slot, ctx);
+  }
+  if (unary.expression.kind === SyntaxKind.ElementAccessExpression) {
+    const element = unary.expression as ts.ElementAccessExpression;
+    if (element.expression.kind !== SyntaxKind.Identifier || !element.argumentExpression)
+      return false;
+    const buffer = getBuffer(identifierText(element.expression as ts.Identifier), ctx);
+    const length = buffer < 0 ? undefined : ctx.bufferLengths[buffer];
+    const argument = element.argumentExpression;
+    const elementIndex = argument.kind === SyntaxKind.NumericLiteral
+      ? Number((argument as ts.NumericLiteral).text.replaceAll("_", ""))
+      : argument.kind === SyntaxKind.Identifier
+        ? readNumericConstant(readIntern(identifierText(argument as ts.Identifier), ctx), ctx)
+        : undefined;
+    if (buffer < 0 || ctx.arrayVars[buffer] !== 1 ||
+        typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 ||
+        elementIndex === undefined || !Number.isSafeInteger(elementIndex))
+      return false;
+    if (elementIndex >= 0 && elementIndex < length) {
+      const displacement = elementIndex * 8;
+      if (!Number.isSafeInteger(displacement) || displacement > 0x7fffffff)
+        return false;
+      const base = nameValueRegister(buffer, dest === 8 ? 9 : 8, ctx);
+      if (base === undefined || base === dest) return false;
+      storeElemImm(base, displacement, 0, 8, ctx);
+    }
+    movImm(dest, 1, ctx);
+    return true;
+  }
+  return false;
 }
 
 function applyTableCompoundWithExpr(
