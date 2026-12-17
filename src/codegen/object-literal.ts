@@ -135,14 +135,14 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
   item.kind = table.kinds[item.value];
 
   if (item.kind === SyntaxKind.NumericLiteral) {
-    item.number = Number(readUtf8(table.source, table.starts[item.value], nodeLength(table, item.value)));
-    if (Number.isNaN(item.number)) return undefined;
+    item.number = Number(readUtf8(table.source, table.starts[item.value], nodeLength(table, item.value)).replaceAll("_", ""));
+    if (!Number.isFinite(item.number)) return undefined;
     return { name: item.nameText, type: PROP_NUMBER, value: item.number };
   }
   if (item.kind === SyntaxKind.PrefixUnaryExpression) {
     item.operand = table.firstChildren[item.value];
     if (item.operand < 0 || table.kinds[item.operand] !== SyntaxKind.NumericLiteral) return undefined;
-    item.number = -Number(readUtf8(table.source, table.starts[item.operand], nodeLength(table, item.operand)));
+    item.number = -Number(readUtf8(table.source, table.starts[item.operand], nodeLength(table, item.operand)).replaceAll("_", ""));
     if (!Number.isSafeInteger(item.number)) return undefined;
     return { name: item.nameText, type: PROP_NUMBER, value: item.number };
   }
