@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from "fs";
 import type { CompilerContext, OndeModule } from "./codegen/context";
 
 // ─── onde extensions ─────────────────────────────────────────────────────
@@ -18,7 +17,7 @@ export type Build = {
 
 export type OndePlugin = {
   name: string;
-  setup: (build: Build) => void;
+  modules: OndeModule[];
 };
 
 const registry: OndePlugin[] = [];
@@ -27,30 +26,15 @@ export function plugin(p: OndePlugin): void {
   registry.push(p);
 }
 
-// Plugin names enabled by `"onde": { "plugins": [...] }` in the nearest
-// package.json. No list (or no package.json) enables every registered
-// extension, which is what keeps existing user code compiling unchanged.
-function enabledNames(): string[] | undefined {
-  if (!existsSync("package.json")) return undefined;
-  const pkg: any = JSON.parse(readFileSync("package.json", "utf8"));
-  if (pkg === undefined) return undefined;
-  const onde = pkg.onde;
-  if (onde === undefined) return undefined;
-  const list = onde.plugins;
-  if (list === undefined) return undefined;
-  return list as string[];
-}
-
-// Run the enabled plugins setups and collect their module records in local state.
+// Plugin contributions are static module records. This keeps registration
+// data-driven and lets the native selfhost compiler link modules without
+// executing setup callbacks or parsing package.json at compile time.
 export function loadModules(): OndeModule[] {
-  const names = enabledNames();
   const modules: OndeModule[] = [];
-  const build: Build = { modules };
-
   for (let index = 0; index < registry.length; index++) {
-    const p = registry[index];
-    if (names && !names.includes(p.name)) continue;
-    p.setup(build);
+    const contributed = registry[index].modules;
+    for (let moduleIndex = 0; moduleIndex < contributed.length; moduleIndex++)
+      modules.push(contributed[moduleIndex]);
   }
   return modules;
 }
