@@ -87,3 +87,15 @@ test("delete resolves a computed key from a folded const string expression", () 
   expect(ctx.objectPropObjectIds[slot]).toBe(-1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
+
+test("delete lowers a dynamic array index with bounds guards", () => {
+  const ctx = compile("let values = [7, 11]; let index = 1; delete values[index];");
+
+  expect(ctx.arrayVars[readIntern("values", ctx)]).toBe(1);
+  expect(ctx.bufferLengths[readIntern("values", ctx)]).toBe(2);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  // The dynamic path emits both negative-index and length checks before its store.
+  const bytes = Array.from(ctx.instructs);
+  expect(bytes.includes(0x0f)).toBe(true);
+  expect(bytes.includes(0xe9)).toBe(true);
+});
