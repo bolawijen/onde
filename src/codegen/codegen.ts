@@ -321,29 +321,16 @@ function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: Compi
     visit(index, stmt, ctx);
 }
 
-function children(index: number, nodes: readonly (ts.Node | number)[] | ts.Block | AstTable, source: ts.SourceFile | AstTable, ctx: CompilerContext): void {
-  if (!Array.isArray(nodes)) {
-    if ((nodes as AstTable).source) {
-      const table = nodes as AstTable;
-      for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
-        if (table.kinds[child] !== SyntaxKind.FunctionDeclaration) visit(child, table, ctx);
-      return;
-    }
-    nodes = (nodes as ts.Block).statements;
-  }
-  for (let stmt of nodes) {
-    let kind: number;
-    if (typeof stmt === "number") {
-      kind = source.kinds[stmt];
-      index = stmt;
-      stmt = source;
-    } else {
-      // Keep TypeScript nodes ordinary. A synthetic kinds array makes visit()
-      // classify them as AstTable and read missing SoA columns from the node.
-      kind = stmt.kind;
-    }
+function visitTableChildren(index: number, table: AstTable, ctx: CompilerContext): void {
+  for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
+    if (table.kinds[child] !== SyntaxKind.FunctionDeclaration) visit(child, table, ctx);
+}
 
-    if (kind !== SyntaxKind.FunctionDeclaration) visit(index, stmt, ctx);
+function visitNodeChildren(index: number, nodes: readonly ts.Node[], ctx: CompilerContext): void {
+  for (const stmt of nodes) {
+    // Keep TypeScript nodes ordinary. A synthetic kinds array makes visit()
+    // classify them as AstTable and read missing SoA columns from the node.
+    if (stmt.kind !== SyntaxKind.FunctionDeclaration) visit(index, stmt, ctx);
   }
 }
 
@@ -413,7 +400,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     case SyntaxKind.SourceFile: {
       const sf = node as ts.SourceFile & AstTable;
       collectFunctions(sf, ctx);
-      children(index, sf.source ? sf : sf.statements, sf, ctx);
+      if (sf.source) visitTableChildren(index, sf, ctx);
+      else visitNodeChildren(index, sf.statements, ctx);
       functionBlobs(index, sf, visitStatement, ctx);
       return;
     }
@@ -426,7 +414,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     case SyntaxKind.Block:
       if (inFunction(ctx)) pushLocalNameScope(ctx);
-      children(index, node as ts.Block | AstTable, node as ts.SourceFile | AstTable, ctx);
+      if (table) visitTableChildren(index, table, ctx);
+      else visitNodeChildren(index, (node as ts.Block).statements, ctx);
       if (inFunction(ctx)) popLocalNameScope(ctx);
       return;
 
