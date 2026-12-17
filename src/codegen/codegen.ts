@@ -649,7 +649,21 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       collectFunctions(sf, ctx);
       if (sf.source) visitTableChildren(index, sf, ctx);
       else visitNodeChildren(index, sf.statements, ctx);
-      functionBlobs(index, sf, visitStatement, ctx);
+      functionBlobs(
+        index,
+        sf,
+        visitStatement,
+        (expression, table, context) => {
+          const kind = table.kinds[expression];
+          if (kind === SyntaxKind.ObjectLiteralExpression ||
+              kind === SyntaxKind.ArrayLiteralExpression) {
+            addWarning(context, `source ArrowFunction concise body at byte ${table.starts[expression]} cannot return an aggregate value yet`);
+            return false;
+          }
+          return expr(R_RAX, table, context, expression);
+        },
+        ctx,
+      );
       return;
     }
 
