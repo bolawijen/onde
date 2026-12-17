@@ -66,6 +66,41 @@ test("finally lowers after an explicit throw is caught", () => {
   expect(withFinally.instructs.length).toBeGreaterThan(withoutFinally.instructs.length);
 });
 
+test("finally allows break and continue handled by loops inside the try", () => {
+  const ctx = compile(`
+    let count = 0;
+    try {
+      for (let i = 0; i < 3; i++) {
+        if (i == 1) continue;
+        if (i == 2) break;
+        count = count + 1;
+      }
+    } finally {
+      count = count + 10;
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("finally allows break handled by a switch inside the try", () => {
+  const ctx = compile(`
+    let count = 0;
+    try {
+      switch (1) {
+        case 1: count = 1; break;
+        default: count = 2;
+      }
+    } finally {
+      count = count + 10;
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("catch binding reads are stored in a function-local slot", () => {
   const ctx = compile(`
     function readCaught() {
