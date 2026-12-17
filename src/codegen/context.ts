@@ -117,6 +117,11 @@ export type CompilerContext = {
   functionFrame: FunctionFrameLayout | null,
   localNameScopes: { nameIds: number[]; slots: number[] }[],
   returnJumps: number[] | null,
+  // Returns that propagate an exception use a separate epilogue entry so the
+  // normal-return status reset cannot erase the exceptional status.
+  exceptionReturnJumps: number[] | null,
+  callExceptionHandler: (() => void) | null,
+  entryStackBaseReady: boolean,
 
   // Packed global compile-time flags: a bitset over the FLAG_* bit masks below.
   // Test a flag with `flags & FLAG_X`, set it with `flags |= FLAG_X`.
@@ -267,6 +272,9 @@ export function createContext(): CompilerContext {
     functionFrame: null,
     localNameScopes: [],
     returnJumps: null,
+    exceptionReturnJumps: null,
+    callExceptionHandler: null,
+    entryStackBaseReady: false,
 
     flags: 0,
     warnings: new Set<string>(),
