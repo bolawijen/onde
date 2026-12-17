@@ -54,9 +54,10 @@ test("postfix increment preserves the old expression value", () => {
   expect(supported).toBe(true);
   expect(updates).toEqual([true]);
   expect(evaluations).toBe(1);
-  expect(containsBytes(ctx.instructs, [0x50])).toBe(true);
-  expect(containsBytes(ctx.instructs, [0x58])).toBe(true);
-  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xc0, 0x01])).toBe(false);
+  const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
+  expect(containsBytes(bytes, [0x50])).toBe(true);
+  expect(containsBytes(bytes, [0x58])).toBe(true);
+  expect(containsBytes(bytes, [0x48, 0x83, 0xc0, 0x01])).toBe(false);
 });
 
 test("prefix increment returns the updated expression value", () => {
@@ -65,7 +66,7 @@ test("prefix increment returns the updated expression value", () => {
   expect(supported).toBe(true);
   expect(updates).toEqual([true]);
   expect(evaluations).toBe(1);
-  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xc0, 0x01])).toBe(true);
+  expect(containsBytes(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0x48, 0x83, 0xc0, 0x01])).toBe(true);
 });
 
 test("postfix decrement preserves the old expression value", () => {
@@ -74,7 +75,7 @@ test("postfix decrement preserves the old expression value", () => {
   expect(supported).toBe(true);
   expect(updates).toEqual([false]);
   expect(evaluations).toBe(1);
-  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xe8, 0x01])).toBe(false);
+  expect(containsBytes(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0x48, 0x83, 0xe8, 0x01])).toBe(false);
 });
 
 test("prefix decrement returns the updated expression value", () => {
