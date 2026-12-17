@@ -156,6 +156,8 @@ function numericConstant(source: AstTable, index: number, ctx: CompilerContext):
 function visitModuleTopLevel(
   source: AstTable, importsOnly: boolean, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext,
 ): void {
+  const previousSourceName = ctx.currentSourceFileName;
+  ctx.currentSourceFileName = source.fileName ?? sourceIdFor(source, entry, ctx.moduleEntryId, dependencies);
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration ||
@@ -185,6 +187,7 @@ function visitModuleTopLevel(
       addWarning(ctx, `${sourceId}: ${warning}`);
     }
   }
+  ctx.currentSourceFileName = previousSourceName;
 }
 
 export function generateModules(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext, entryId?: string, imports?: LinkedImport[]): CompilerContext {
