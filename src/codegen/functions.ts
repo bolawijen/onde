@@ -90,7 +90,7 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
     // A parser wrapper can preserve the backing source object. Use that
     // identity only when it identifies one owner: distinct modules may have
     // byte-for-byte identical contents and must not share private functions.
-    if (owner?.source === undefined || owner.source !== source.source) continue;
+    if (owner === undefined || owner.source !== source.source) continue;
     let ambiguous = false;
     for (let other = 0; other < ctx.funcOwnerSources.length; other++) {
       if (other !== i && ctx.funcNames[other] === id &&
@@ -400,9 +400,14 @@ export function functionBlobs(
   }
 }
 
+const PARAM_STORAGE_BYTES = 1;
+const PARAM_STORAGE_ARRAY = 2;
+const PARAM_STORAGE_STRING = 4;
+const PARAM_STORAGE_STRING_ELEMENTS = 8;
+
 function functionParameterStorage(
   table: AstTable, declaration: number, parameterIndex: number,
-): { size?: number; kind?: number; string?: boolean } | undefined {
+): number | undefined {
   let parameter = table.firstChildren[declaration];
   if (parameter === -1) return undefined;
   parameter = table.nextSiblings[parameter];
@@ -425,10 +430,11 @@ function functionParameterStorage(
       }
       if (end < start) return undefined;
       const annotation = readUtf8(table.source, start, end - start);
-      if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return { size: 1, kind: 1 };
+      if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_BYTES;
       if (/\[\s*\]/.test(annotation) || /(^|[^\w$])(?:ReadonlyArray|Array)\s*</.test(annotation))
-        return { size: 8, kind: 1, string: /(^|[^\w$])string([^\w$]|$)/.test(annotation) };
-      if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return { string: true };
+        return PARAM_STORAGE_ARRAY |
+          (/(^|[^\w$])string([^\w$]|$)/.test(annotation) ? PARAM_STORAGE_STRING_ELEMENTS : 0);
+      if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_STRING;
       return undefined;
     }
     current++;
@@ -455,12 +461,17 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
     if (table?.source) {
       const storage = functionParameterStorage(table, declaration, i);
       if (storage !== undefined) {
-        if (storage.size !== undefined) ctx.bufferSizes[id] = storage.size;
-        if (storage.kind !== undefined) ctx.arrayVars[id] = storage.kind;
-        if (storage.string) {
-          if (storage.size === undefined) ctx.runtimeStringVars[id] = 1;
-          else ctx.bufferSigned[id] = 1;
+        if ((storage & PARAM_STORAGE_BYTES) !== 0) {
+          ctx.bufferSizes[id] = 1;
+          ctx.arrayVars[id] = 1;
+          ctx.bufferSigned[id] = 0;
+        } else if ((storage & PARAM_STORAGE_ARRAY) !== 0) {
+          ctx.bufferSizes[id] = 8;
+          ctx.arrayVars[id] = 1;
+          ctx.bufferSigned[id] = (storage & PARAM_STORAGE_STRING_ELEMENTS) !== 0 ? 1 : 0;
         }
+        if ((storage & PARAM_STORAGE_STRING) !== 0)
+          ctx.runtimeStringVars[id] = 1;
       }
     }
   }
