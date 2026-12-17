@@ -11,6 +11,74 @@ import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow
 
 type LiteralProperty = { name: string; type: number; value: any };
 
+function decodePropertyString(text: string): string | undefined {
+  if (text.length < 2 || text[0] !== text[text.length - 1] ||
+      (text[0] !== "'" && text[0] !== '"')) return undefined;
+  let result = "";
+  for (let index = 1; index < text.length - 1; index++) {
+    const current = text[index];
+    if (current !== "\\") {
+      result += current;
+      continue;
+    }
+    if (++index >= text.length - 1) return undefined;
+    const escaped = text[index];
+    if (escaped === "\n") continue;
+    if (escaped === "\r") {
+      if (text[index + 1] === "\n") index++;
+      continue;
+    }
+    const simple: Record<string, string> = {
+      "\\": "\\", "'": "'", '"': '"', b: "\b", f: "\f", n: "\n",
+      r: "\r", t: "\t", v: "\v", 0: "\0",
+    };
+    if ((escaped === "0" || escaped === "8" || escaped === "9") && /\d/.test(text[index + 1] ?? ""))
+      return undefined;
+    if (simple[escaped] !== undefined) {
+      result += simple[escaped];
+      continue;
+    }
+    if (escaped === "x") {
+      const hex = text.slice(index + 1, index + 3);
+      if (!/^[\da-fA-F]{2}$/.test(hex)) return undefined;
+      result += String.fromCharCode(parseInt(hex, 16));
+      index += 2;
+      continue;
+    }
+    if (escaped === "u") {
+      if (text[index + 1] === "{") {
+        const close = text.indexOf("}", index + 2);
+        const hex = close < 0 ? "" : text.slice(index + 2, close);
+        const point = /^[\da-fA-F]{1,6}$/.test(hex) ? parseInt(hex, 16) : -1;
+        if (point < 0 || point > 0x10ffff) return undefined;
+        result += String.fromCodePoint(point);
+        index = close;
+        continue;
+      }
+      const hex = text.slice(index + 1, index + 5);
+      if (!/^[\da-fA-F]{4}$/.test(hex)) return undefined;
+      result += String.fromCharCode(parseInt(hex, 16));
+      index += 4;
+      continue;
+    }
+    result += escaped;
+  }
+  return result;
+}
+
+function objectPropertyName(table: AstTable, node: number): string | undefined {
+  if (node < 0) return undefined;
+  const kind = table.kinds[node];
+  const raw = readUtf8(table.source, table.starts[node], nodeLength(table, node));
+  if (kind === SyntaxKind.Identifier) return raw;
+  if (kind === SyntaxKind.StringLiteral) return decodePropertyString(raw);
+  if (kind === SyntaxKind.NumericLiteral) {
+    const numeric = Number(raw.replaceAll("_", ""));
+    return Number.isFinite(numeric) ? String(numeric) : undefined;
+  }
+  return undefined;
+}
+
 function objectLiteralPropertyNodes(table: AstTable, index: number, depth = 0): number[] | undefined {
   if (index < 0 || table.kinds[index] !== SyntaxKind.ObjectLiteralExpression || depth > 64)
     return undefined;
@@ -25,7 +93,8 @@ function objectLiteralPropertyNodes(table: AstTable, index: number, depth = 0): 
       if (nested === undefined) return undefined;
       for (const nestedProperty of nested) {
         const nameNode = table.firstChildren[nestedProperty];
-        const name = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+        const name = objectPropertyName(table, nameNode);
+        if (name === undefined) return undefined;
         const existing = names.indexOf(name);
         if (existing < 0) {
           names.push(name);
@@ -37,10 +106,11 @@ function objectLiteralPropertyNodes(table: AstTable, index: number, depth = 0): 
       }
       continue;
     }
-    if (table.kinds[property] !== SyntaxKind.PropertyAssignment) return undefined;
+    if (table.kinds[property] !== SyntaxKind.PropertyAssignment &&
+        table.kinds[property] !== SyntaxKind.ShorthandPropertyAssignment) return undefined;
     const nameNode = table.firstChildren[property];
-    if (nameNode < 0 || table.kinds[nameNode] !== SyntaxKind.Identifier) return undefined;
-    const name = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+    const name = objectPropertyName(table, nameNode);
+    if (name === undefined) return undefined;
     const existing = names.indexOf(name);
     if (existing < 0) {
       names.push(name);
@@ -55,10 +125,13 @@ function objectLiteralPropertyNodes(table: AstTable, index: number, depth = 0): 
 function literalProperty(table: AstTable, property: number): LiteralProperty | undefined {
   const item: any = {};
   item.name = table.firstChildren[property];
-  if (item.name < 0 || table.kinds[item.name] !== SyntaxKind.Identifier) return undefined;
+  item.nameText = objectPropertyName(table, item.name);
+  if (item.nameText === undefined) return undefined;
+  if (table.kinds[property] === SyntaxKind.ShorthandPropertyAssignment)
+    return { name: item.nameText, type: PROP_UNKNOWN, value: undefined };
+  if (table.kinds[property] !== SyntaxKind.PropertyAssignment) return undefined;
   item.value = table.nextSiblings[item.name];
   if (item.value < 0) return undefined;
-  item.nameText = readUtf8(table.source, table.starts[item.name], nodeLength(table, item.name));
   item.kind = table.kinds[item.value];
 
   if (item.kind === SyntaxKind.NumericLiteral) {
@@ -193,11 +266,15 @@ function materializeObjectLiteralState(args: any): number | undefined {
   if (propertyNodes === undefined) return undefined;
   for (state.property of propertyNodes) {
     state.name = args.table.firstChildren[state.property];
-    state.value = state.name === -1 ? -1 : args.table.nextSiblings[state.name];
-    if (state.name === -1 || state.value === -1 ||
-        args.table.kinds[state.name] !== SyntaxKind.Identifier) return undefined;
+    state.value = state.name === -1 ? -1 :
+      args.table.kinds[state.property] === SyntaxKind.ShorthandPropertyAssignment
+        ? state.name : args.table.nextSiblings[state.name];
+    state.nameText = objectPropertyName(args.table, state.name);
+    if (state.name === -1 || state.value === -1 || state.nameText === undefined ||
+        args.table.kinds[state.property] !== SyntaxKind.PropertyAssignment &&
+        args.table.kinds[state.property] !== SyntaxKind.ShorthandPropertyAssignment) return undefined;
     state.entries.push({
-      name: readUtf8(args.table.source, args.table.starts[state.name], nodeLength(args.table, state.name)),
+      name: state.nameText,
       value: state.value,
     });
   }
