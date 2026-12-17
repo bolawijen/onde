@@ -5,7 +5,7 @@ import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
-import { SYS_ACCESS } from "../../src/codegen/syscall";
+import { SYS_ACCESS, SYS_MUNMAP } from "../../src/codegen/syscall";
 
 function compileNative(source: string) {
   const ctx = createContext();
@@ -206,6 +206,11 @@ test("source readFileSync syscall failures restore scratch registers before catc
     code[index + 2] === 0x41 && code[index + 3] === 0x5e &&
     code[index + 4] === 0x41 && code[index + 5] === 0x5d &&
     code[index + 6] === 0x41 && code[index + 7] === 0x5c,
+  )).toBe(true);
+  const unmap = [0xb8, SYS_MUNMAP, 0, 0, 0];
+  expect(code.some((_, index) =>
+    index + unmap.length <= code.length &&
+    unmap.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
 });
 
