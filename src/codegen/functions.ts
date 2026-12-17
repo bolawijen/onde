@@ -677,6 +677,9 @@ function compileFunction(
   walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
   ctx: CompilerContext,
 ): void {
+  const previousSourceName = ctx.currentSourceFileName;
+  const functionSource = sf as unknown as AstTable;
+  ctx.currentSourceFileName = functionSource.fileName ?? previousSourceName;
   ctx.funcOffsets[fi] = ctx.instructs.length;
   ctx.localNames = [];
   ctx.localNameScopes = [];
@@ -694,4 +697,5 @@ function compileFunction(
   // deduplicated at insertion time and are not rewritten by array index.
   walkFunctionBody(index, sf, fi, walkStatement, walkExpression, ctx);
   finishFunction(ctx);
+  ctx.currentSourceFileName = previousSourceName;
 }
