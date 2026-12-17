@@ -53,10 +53,11 @@ function resolveValue(expr: ts.Expression, ctx: CompilerContext): IterationValue
 export function resolveValues(expr: ts.Expression, ctx: CompilerContext): IterationValue[] | undefined {
   if (expr.kind === SyntaxKind.ArrayLiteralExpression) {
     const out: IterationValue[] = [];
-    for (const el of (expr as ts.ArrayLiteralExpression).elements) {
-      const v = resolveValue(el, ctx);
+    const elements = (expr as ts.ArrayLiteralExpression).elements;
+    for (let index = 0; index < elements.length; index++) {
+      const v = resolveValue(elements[index], ctx);
       if (!v) return undefined;
-      out.push(v);
+      out[out.length] = v;
     }
     return out;
   }
@@ -89,7 +90,9 @@ export function resolveKeys(expr: ts.Expression): string[] | undefined {
 
   if (expr.kind === SyntaxKind.ObjectLiteralExpression) {
     const keys: string[] = [];
-    for (const prop of (expr as ts.ObjectLiteralExpression).properties) {
+    const properties = (expr as ts.ObjectLiteralExpression).properties;
+    for (let index = 0; index < properties.length; index++) {
+      const prop = properties[index];
       const name = (prop as ts.PropertyAssignment | ts.ShorthandPropertyAssignment).name;
       if (!name) return undefined;
       if (name.kind === SyntaxKind.Identifier ||
