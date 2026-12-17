@@ -89,8 +89,20 @@ function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): v
   // append-only plugin error array by reference across rollback; every other
   // context field is restored from the checkpoint snapshot.
   const pluginErrors = ctx.pluginErrors;
+  // Active try/catch frames hold references to their jump buffers in the
+  // enclosing TryStatement visitor. Restore the buffers in place so a nested
+  // branch rollback cannot detach those references from the context stack.
+  const exceptionJumps = ctx.exceptionJumps;
+  const savedExceptionJumps = checkpoint.exceptionJumps as number[][];
   for (const [key, value] of Object.entries(checkpoint))
     ctx[key] = value;
+  exceptionJumps.length = savedExceptionJumps.length;
+  for (let index = 0; index < savedExceptionJumps.length; index++) {
+    const live = exceptionJumps[index] ?? (exceptionJumps[index] = []);
+    live.length = 0;
+    for (const operand of savedExceptionJumps[index]) live.push(operand);
+  }
+  ctx.exceptionJumps = exceptionJumps;
   for (const warning of warnings) addWarning(ctx, warning);
   ctx.pluginErrors = pluginErrors;
 }
