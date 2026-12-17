@@ -110,7 +110,7 @@ export function moduleImportAt(source: AstTable, index: number, selfhost = false
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
       const literal = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-      const specifier = decodeStringLiteral(literal);
+      const specifier = decodeStringLiteral(source, child);
       if (!selfhost || !isSelfhostIgnoredSpecifier(specifier)) {
         if (current === index) return specifier;
         current++;
@@ -129,7 +129,7 @@ export function moduleImports(source: AstTable, selfhost = false): string[] {
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
       const literal = readUtf8(source.source, source.starts[child], nodeLength(source, child));
-      const specifier = decodeStringLiteral(literal);
+      const specifier = decodeStringLiteral(source, child);
       if (selfhost && isSelfhostIgnoredSpecifier(specifier)) break;
       specifiers.push(specifier);
       break;
