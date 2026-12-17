@@ -654,9 +654,11 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         sf,
         visitStatement,
         (expression, table, context) => {
-          const kind = table.kinds[expression];
-          if (kind === SyntaxKind.ObjectLiteralExpression ||
-              kind === SyntaxKind.ArrayLiteralExpression) {
+          let value = expression;
+          while (table.kinds[value] === SyntaxKind.ParenthesizedExpression)
+            value = table.firstChildren[value];
+          const kind = value < 0 ? -1 : table.kinds[value];
+          if (kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.ArrayLiteralExpression) {
             addWarning(context, `source ArrowFunction concise body at byte ${table.starts[expression]} cannot return an aggregate value yet`);
             return false;
           }
