@@ -183,7 +183,7 @@ test("source openSync syscall failures enter a function catch block", () => {
   )).toBe(true);
   // The syscall error edge branches through the current exception handler.
   expect(code.some((byte, index) =>
-    byte === 0x0f && code[index + 1] === 0x85,
+    byte === 0x0f && code[index + 1] === 0x8c,
   )).toBe(true);
 });
 
