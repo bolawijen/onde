@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr } from "./tables";
+import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED } from "./tables";
 import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -37,7 +37,7 @@ import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableAssignment, applyTableCompound } from "./eval-assignment";
-import { tablePropertyAccess, expressionPropertyAccess } from "./eval-property-access";
+import { tablePropertyAccess, expressionPropertyAccess, tableObjectAccess } from "./eval-property-access";
 import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
@@ -70,6 +70,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
   switch (kind) {
     case SyntaxKind.TypeOfExpression:
       return typeofValue(dest, expr, ctx, index);
+    case SyntaxKind.DeleteExpression:
+      return deleteExpression(dest, expr, ctx, index);
     case SyntaxKind.StringLiteral:
     case SyntaxKind.NoSubstitutionTemplateLiteral:
       return stringLiteral(dest, expr, ctx, index);
@@ -253,6 +255,43 @@ export function expr(dest: number, expr: ts.Expression | AstTable, ctx: Compiler
 }
 
 const evalExpression = expr;
+
+function clearDeletedProperty(
+  dest: number, base: number, offset: number, slot: number, ctx: CompilerContext,
+): boolean {
+  if (!Number.isSafeInteger(offset) || offset < -0x80000000 || offset > 0x7fffffff ||
+      !Number.isSafeInteger(slot) || slot < 0 || slot >= ctx.objectPropValueTypes.length)
+    return false;
+  // Object literal properties are configurable. The native object layout is
+  // fixed, so represent a deleted own property as undefined in its existing
+  // slot rather than shifting every following property.
+  storeElemImm(base, offset, 0, 8, ctx);
+  ctx.objectPropValues[slot] = undefined;
+  ctx.objectPropValueTypes[slot] = PROP_UNDEFINED;
+  ctx.objectPropObjectIds[slot] = -1;
+  movImm(dest, 1, ctx);
+  return true;
+}
+
+function deleteExpression(
+  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
+): boolean {
+  if (index >= 0) {
+    const table = expression as AstTable;
+    const operand = table.firstChildren[index];
+    if (operand < 0 || table.kinds[operand] !== SyntaxKind.PropertyAccessExpression)
+      return false;
+    const access = tableObjectAccess(table, operand, ctx, evalExpression);
+    if (!access || access.slot < 0) return false;
+    return clearDeletedProperty(dest, access.base, access.offset, access.slot, ctx);
+  }
+
+  const unary = expression as ts.DeleteExpression;
+  if (unary.expression.kind !== SyntaxKind.PropertyAccessExpression) return false;
+  const access = objectAccess(unary.expression, ctx);
+  if (!access) return false;
+  return clearDeletedProperty(dest, access.base, access.offset, access.slot, ctx);
+}
 
 function applyTableCompoundWithExpr(
   dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
