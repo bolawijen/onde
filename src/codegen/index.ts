@@ -15,6 +15,18 @@ export type { LinkedImport, LinkedSource } from "./module-resolution";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, nodeLength, operatorText } from "../parser/ast";
+import { store } from "./control-flow";
+import { movPatch } from "./patch";
+
+function initializeProcessStackBase(ctx: CompilerContext): void {
+  if (ctx.processStackBaseOffset >= 0) return;
+  ctx.processStackBaseOffset = ctx.internPool.length;
+  ctx.internPool.push(new Uint8Array(8));
+  // Capture the original process-entry rsp before generated code can push
+  // temporaries, reserve outgoing arguments, or enter function frames.
+  movPatch(8, ctx.processStackBaseOffset, ctx);
+  store(8, 0, 4, ctx);
+}
 
 function registerPluginFunctions(ctx: CompilerContext): void {
   for (const m of ctx.modules) {
@@ -32,6 +44,7 @@ export { loadModuleGraph } from "./module-graph";
 export { resolveModulePath, resolveModulePathSync } from "./module-resolver";
 
 export function generate(ast: AstTable, ctx) {
+  initializeProcessStackBase(ctx);
   // Intern only the members of the enabled extensions, so an extension that is
   // not enabled contributes no names (and no data bytes) to the output.
   registerPluginFunctions(ctx);
@@ -279,6 +292,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   ctx.localImportNames.length = 0;
   registerPluginFunctions(ctx);
   resetTables(ctx);
+  initializeProcessStackBase(ctx);
 
   collectFunctions(entry, ctx);
   for (const dependency of dependencies) collectFunctions(dependency.ast, ctx, true);
