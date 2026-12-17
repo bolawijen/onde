@@ -5,18 +5,22 @@ import { existsSync } from "fs";
 // Resolve from the importer file and step to its parent in the same path call.
 // Avoid a nested dirname plugin call when building the runtime candidate.
 
-function appendExtensionCandidates(candidates: string[], base: string, extensions: string[]): void {
+function appendExtensionCandidates(candidates: string[], start: number, base: string, extensions: string[]): number {
   for (let index = 0; index < extensions.length; index++) {
     const extension = extensions[index];
-    candidates.push(base + extension);
+    candidates[start] = base + extension;
+    start++;
   }
+  return start;
 }
 
-function appendIndexCandidates(candidates: string[], base: string, extensions: string[]): void {
+function appendIndexCandidates(candidates: string[], start: number, base: string, extensions: string[]): number {
   for (let index = 0; index < extensions.length; index++) {
     const extension = extensions[index];
-    candidates.push(pathJoin(base, "index" + extension));
+    candidates[start] = pathJoin(base, "index" + extension);
+    start++;
   }
+  return start;
 }
 
 function moduleCandidates(importerPath: string, specifier: string): string[] | undefined {
@@ -39,27 +43,35 @@ function moduleCandidates(importerPath: string, specifier: string): string[] | u
   const sourceExtension = extension === ".ts" || extension === ".tsx" || extension === ".mts" ||
     extension === ".cts" || extension === ".js" || extension === ".jsx" ||
     extension === ".mjs" || extension === ".cjs";
-  const candidates: string[] = [];
+  // A resolver path can produce at most nine alternatives. Keep the backing
+  // array fixed-size so the self-host runtime does not need a growable push.
+  const candidates: string[] = ["", "", "", "", "", "", "", "", ""];
+  let count = 0;
   if (directoryOnly) {
-    appendIndexCandidates(candidates, base, sourceExtensions);
+    count = appendIndexCandidates(candidates, count, base, sourceExtensions);
   } else if (extension === ".js") {
-    candidates.push(base.slice(0, -3) + ".ts", base.slice(0, -3) + ".tsx", base);
+    candidates[count++] = base.slice(0, -3) + ".ts";
+    candidates[count++] = base.slice(0, -3) + ".tsx";
+    candidates[count++] = base;
   } else if (extension === ".jsx") {
-    candidates.push(base.slice(0, -4) + ".tsx", base);
+    candidates[count++] = base.slice(0, -4) + ".tsx";
+    candidates[count++] = base;
   } else if (extension === ".mjs") {
-    candidates.push(base.slice(0, -4) + ".mts", base);
+    candidates[count++] = base.slice(0, -4) + ".mts";
+    candidates[count++] = base;
   } else if (extension === ".cjs") {
-    candidates.push(base.slice(0, -4) + ".cts", base);
+    candidates[count++] = base.slice(0, -4) + ".cts";
+    candidates[count++] = base;
   } else if (sourceExtension) {
-    candidates.push(base);
+    candidates[count++] = base;
   } else if (extension) {
-    candidates.push(base);
-    appendExtensionCandidates(candidates, base, sourceExtensions);
-    appendIndexCandidates(candidates, base, sourceExtensions);
+    candidates[count++] = base;
+    count = appendExtensionCandidates(candidates, count, base, sourceExtensions);
+    count = appendIndexCandidates(candidates, count, base, sourceExtensions);
   } else {
-    appendExtensionCandidates(candidates, base, sourceExtensions);
-    appendIndexCandidates(candidates, base, sourceExtensions);
-    candidates.push(base);
+    count = appendExtensionCandidates(candidates, count, base, sourceExtensions);
+    count = appendIndexCandidates(candidates, count, base, sourceExtensions);
+    candidates[count++] = base;
   }
   return candidates;
 }
@@ -78,6 +90,7 @@ export function resolveModulePath(
   if (candidates === undefined) return undefined;
   for (let index = 0; index < candidates.length; index++) {
     const candidate = candidates[index];
+    if (!candidate) continue;
     const canonical = pathResolve(candidate);
     if (exists(canonical)) return canonical;
   }
