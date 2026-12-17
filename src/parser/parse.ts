@@ -1281,6 +1281,8 @@ export function parse(source: Bytes): AstTable {
         const kind = tokens.kinds[token];
         if (kind === SyntaxKind.LessThanToken) angle++;
         else if (kind === SyntaxKind.GreaterThanToken) angle--;
+        else if (kind === SyntaxKind.GreaterThanGreaterThanToken) angle -= 2;
+        else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) angle -= 3;
         else if (kind === SyntaxKind.EndOfFileToken)
           throw new SyntaxError(`expected '>' in type alias at byte ${tokens.starts[token]}`);
         token++;
@@ -1305,6 +1307,12 @@ export function parse(source: Bytes): AstTable {
       else if (kind === SyntaxKind.GreaterThanToken) {
         if (angle === 0) throw new SyntaxError(`unexpected '>' in type alias at byte ${tokens.starts[token]}`);
         angle--;
+      } else if (kind === SyntaxKind.GreaterThanGreaterThanToken) {
+        if (angle < 2) throw new SyntaxError(`unexpected '>>' in type alias at byte ${tokens.starts[token]}`);
+        angle -= 2;
+      } else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) {
+        if (angle < 3) throw new SyntaxError(`unexpected '>>>' in type alias at byte ${tokens.starts[token]}`);
+        angle -= 3;
       } else if (kind === SyntaxKind.OpenBracketToken) square++;
       else if (kind === SyntaxKind.CloseBracketToken) {
         if (square === 0) throw new SyntaxError(`unexpected ']' in type alias at byte ${tokens.starts[token]}`);
