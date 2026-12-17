@@ -40,6 +40,7 @@ export function knownTruthiness(table: AstTable, index: number, ctx: CompilerCon
 
 export function isStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[index];
+  if (kind === SyntaxKind.ElementAccessExpression && argvIndex(table, index) !== undefined) return true;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression) return true;
   if (kind === SyntaxKind.ParenthesizedExpression)
