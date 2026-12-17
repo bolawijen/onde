@@ -7,6 +7,14 @@
 
 export type ResizableBytes = DataView;
 
+function isNumberArray(value: unknown): value is number[] {
+  if (value === null || typeof value !== "object") return false;
+  const descriptor = Object.getOwnPropertyDescriptor(value, "length");
+  return descriptor !== undefined && "value" in descriptor &&
+    descriptor.enumerable === false && descriptor.configurable === false &&
+    Number.isSafeInteger(descriptor.value) && descriptor.value >= 0;
+}
+
 export type OptimizedBytes = Record<number, number> & {
   push(...args: (number | number[] | Uint8Array)[]): void;
   setUint8(offset: number, value: number): void;
@@ -72,7 +80,7 @@ export class Bytes {
       if (typeof arg === "number") {
         prepared.push(arg);
         totalSize++;
-      } else if (Array.isArray(arg) || arg instanceof Uint8Array) {
+      } else if (isNumberArray(arg) || arg instanceof Uint8Array) {
         // Snapshot and convert every payload before growing or mutating this buffer.
         const bytes = Uint8Array.from(arg);
         if (!Number.isSafeInteger(totalSize + bytes.length))
