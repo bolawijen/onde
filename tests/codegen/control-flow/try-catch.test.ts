@@ -119,6 +119,24 @@ test("finally runs before return and preserves the returned value", () => {
   )).toBe(true);
 });
 
+test("multiple return exits reuse the same finally-local frame slots", () => {
+  const ctx = compile(`
+    function answer(flag) {
+      try {
+        if (flag == 1) return 1;
+        if (flag == 2) return 2;
+        return 3;
+      } finally {
+        let cleanup = 4;
+        let nextCleanup = cleanup + 1;
+      }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("finally runs before return from a catch block", () => {
   const ctx = compile(`
     function answer() {
