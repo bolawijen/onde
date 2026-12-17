@@ -46,13 +46,37 @@ test("unused catch bindings are erased while the catch body is lowered", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("reading a catch binding and using finally are rejected without partial lowering", () => {
+test("finally lowers after normal try completion", () => {
+  const baseline = compile("let count = 0;");
+  const withFinally = compile(
+    "let count = 0; try { count = count + 1; } finally { count = count + 10; }",
+  );
+
+  expect(Array.from(withFinally.warnings)).toEqual([]);
+  expect(withFinally.instructs.length).toBeGreaterThan(baseline.instructs.length);
+});
+
+test("finally lowers after an explicit throw is caught", () => {
+  const withoutFinally = compile('try { throw "stop"; } catch { let recovered = 42; }');
+  const withFinally = compile(
+    'try { throw "stop"; } catch { let recovered = 42; } finally { let cleanup = 1; }',
+  );
+
+  expect(Array.from(withFinally.warnings)).toEqual([]);
+  expect(withFinally.instructs.length).toBeGreaterThan(withoutFinally.instructs.length);
+});
+
+test("finally rejects exits that cannot yet be unwound without partial code", () => {
   const baseline = compile("let before = 7;");
   const withReadBinding = compile('let before = 7; try { let partial = 1; } catch (error) { let recovered = error; }');
-  const withFinally = compile("let before = 7; try { let partial = 1; } finally { let cleanup = 2; }");
+  const withReturn = compile("let before = 7; try { return 1; } finally { let cleanup = 2; }");
+  const withUncaughtThrow = compile('let before = 7; try { throw "stop"; } finally { let cleanup = 2; }');
+  const withFinallyReturn = compile("let before = 7; try { let partial = 1; } finally { return 2; }");
 
   expect(Array.from(withReadBinding.instructs)).toEqual(Array.from(baseline.instructs));
-  expect(Array.from(withFinally.instructs)).toEqual(Array.from(baseline.instructs));
+  for (const unsupported of [withReturn, withUncaughtThrow, withFinallyReturn]) {
+    expect(Array.from(unsupported.instructs)).toEqual(Array.from(baseline.instructs));
+    expect(Array.from(unsupported.warnings)).toHaveLength(1);
+  }
   expect(Array.from(withReadBinding.warnings)).toHaveLength(1);
-  expect(Array.from(withFinally.warnings)).toHaveLength(1);
 });
