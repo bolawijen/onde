@@ -680,7 +680,15 @@ function compileFunction(
 ): void {
   const previousSourceName = ctx.currentSourceFileName;
   const functionSource = sf as unknown as AstTable;
-  ctx.currentSourceFileName = functionSource.fileName ?? previousSourceName;
+  let sourceIndex = -1;
+  for (let sourcePosition = 0; sourcePosition < ctx.moduleSources.length; sourcePosition++) {
+    if (ctx.moduleSources[sourcePosition] === functionSource) {
+      sourceIndex = sourcePosition;
+      break;
+    }
+  }
+  if (sourceIndex >= 0) ctx.currentSourceFileName = ctx.moduleSourceNames[sourceIndex];
+  else ctx.currentSourceFileName = previousSourceName;
   ctx.funcOffsets[fi] = ctx.instructs.length;
   ctx.localNames = [];
   ctx.localNameScopes = [];
