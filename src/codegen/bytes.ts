@@ -7,7 +7,7 @@ import { readIntern, readNameLocation, writeIntern, writeNameLocation } from "..
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { mmap, mmapRegister } from "./syscall";
+import { mmap, mmapPreservingRegisters, mmapRegister } from "./syscall";
 import { getBuffer, registerBuffer, numericLiteral } from "./tables";
 import { constantNumber } from "./eval-constants";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
@@ -278,7 +278,7 @@ export function typedArrayConstruction(
   if (size === 0 || !Number.isSafeInteger(count) || count < 0 ||
       count * size > 0x7ffff000)
     return false;
-  mmap(Math.max(1, count * size), dest, ctx);
+  mmapPreservingRegisters(Math.max(1, count * size), dest, ctx);
   return true;
 }
 
