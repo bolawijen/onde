@@ -222,6 +222,88 @@ function scanTableReturns(
     scanTableReturns(table, nested, ctx, params, localLayouts, localParamIndices, result);
 }
 
+function tableArrowFunctionInfo(
+  table: AstTable, arrow: number, ctx: CompilerContext,
+): { params: number[]; body: number } | undefined {
+  if (table.kinds[arrow] !== SyntaxKind.ArrowFunction) return undefined;
+  const params: number[] = [];
+  let child = table.firstChildren[arrow];
+  while (child !== -1 && table.kinds[child] === SyntaxKind.Parameter) {
+    const name = table.firstChildren[child];
+    if (name === -1 || table.kinds[name] !== SyntaxKind.Identifier ||
+        table.nextSiblings[name] !== -1) return undefined;
+    params.push(writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx));
+    child = table.nextSiblings[child];
+  }
+  if (child === -1 || table.nextSiblings[child] !== -1) return undefined;
+  return { params, body: child };
+}
+
+function registerTableArrowFunction(
+  table: AstTable, source: AstTable, declaration: number, arrow: number, ctx: CompilerContext,
+): void {
+  const nameNode = table.firstChildren[declaration];
+  if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier) return;
+  const info = tableArrowFunctionInfo(table, arrow, ctx);
+  if (!info) {
+    addArrowWarning(table, arrow, ctx, "requires simple identifier parameters and one body");
+    return;
+  }
+  if (info.params.length > MAX_FUNCTION_PARAM_COUNT) {
+    addArrowWarning(table, arrow, ctx, `has ${info.params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
+    return;
+  }
+  // This first implementation intentionally supports module-scope bindings.
+  // There is no lexical closure environment in the current native ABI.
+  const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+  if (ctx.funcNames.some((id, index) =>
+      id === readIntern(functionName, ctx) && ctx.funcOwnerSources[index] === source)) {
+    addArrowWarning(table, arrow, ctx, `duplicates function binding "${functionName}"`);
+    return;
+  }
+
+  const params = info.params;
+  ctx.funcNames.push(writeIntern(functionName, ctx));
+  ctx.funcParamStarts.push(ctx.funcParamNames.length);
+  ctx.funcParamCounts.push(params.length);
+  ctx.funcParamNames.push(...params);
+  appendUnknownParameterLayouts(ctx, params.length);
+  ctx.funcStmts.push(arrow);
+  ctx.funcSources.push(source);
+  ctx.funcOwnerSources.push(source);
+  ctx.funcOffsets.push(-1);
+
+  const localLayouts = new Map<number, number>();
+  const localParamIndices = new Map<number, number>();
+  const localCount = scanTableLocals(table, info.body, ctx, params, localLayouts, localParamIndices);
+  const returnInfo = { layout: -1, paramIndex: -1 };
+  if (table.kinds[info.body] === SyntaxKind.Block) {
+    scanTableReturns(table, info.body, ctx, params, localLayouts, localParamIndices, returnInfo);
+  } else if (table.kinds[info.body] === SyntaxKind.ObjectLiteralExpression) {
+    // Object-valued concise bodies need the object-return ABI; leave those
+    // explicit rather than silently returning the literal's placeholder.
+    addArrowWarning(table, arrow, ctx, "object-valued concise bodies are not supported");
+    ctx.funcNames.pop();
+    ctx.funcParamStarts.pop();
+    ctx.funcParamCounts.pop();
+    ctx.funcParamNames.length -= params.length;
+    ctx.funcParamLayoutIds.length -= params.length;
+    ctx.funcLocalCounts.pop();
+    ctx.funcStmts.pop();
+    ctx.funcSources.pop();
+    ctx.funcOwnerSources.pop();
+    ctx.funcOffsets.pop();
+    return;
+  }
+  ctx.funcLocalCounts.push(localCount);
+  ctx.funcReturnLayouts.push(returnInfo.layout);
+  ctx.funcReturnParamIndices.push(returnInfo.paramIndex);
+}
+
+function addArrowWarning(table: AstTable, arrow: number, ctx: CompilerContext, detail: string): void {
+  ctx.warnings.add(`source ArrowFunction at byte ${table.starts[arrow]} ${detail}`);
+}
+
 export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append = false): void {
   if (!append) {
     ctx.funcNames.length = 0;
@@ -244,6 +326,29 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
   const table = sf as unknown as AstTable;
   if (table.source) {
     for (let si = table.firstChildren[0]; si !== -1; si = table.nextSiblings[si]) {
+      if (table.kinds[si] === SyntaxKind.VariableStatement) {
+        for (let declarationGroup = table.firstChildren[si]; declarationGroup !== -1;
+            declarationGroup = table.nextSiblings[declarationGroup]) {
+          if (table.kinds[declarationGroup] !== SyntaxKind.VariableDeclarationList &&
+              table.kinds[declarationGroup] !== SyntaxKind.VariableDeclaration) continue;
+          const declarations = table.kinds[declarationGroup] === SyntaxKind.VariableDeclaration
+            ? [declarationGroup]
+            : (() => {
+                const values: number[] = [];
+                for (let declaration = table.firstChildren[declarationGroup]; declaration !== -1;
+                    declaration = table.nextSiblings[declaration])
+                  if (table.kinds[declaration] === SyntaxKind.VariableDeclaration) values.push(declaration);
+                return values;
+              })();
+          for (const declaration of declarations) {
+            const name = table.firstChildren[declaration];
+            const initializer = name === -1 ? -1 : table.nextSiblings[name];
+            if (initializer !== -1 && table.kinds[initializer] === SyntaxKind.ArrowFunction)
+              registerTableArrowFunction(table, table, declaration, initializer, ctx);
+          }
+        }
+        continue;
+      }
       if (table.kinds[si] !== SyntaxKind.FunctionDeclaration) continue;
       let bodyNode = table.firstChildren[si];
       while (bodyNode !== -1 && table.kinds[bodyNode] !== SyntaxKind.Block) bodyNode = table.nextSiblings[bodyNode];
@@ -333,7 +438,10 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
 // walker is injected so this module stays free of a walker dependency.
 export function functionBlobs(
   index: number,
-  sf: ts.SourceFile, walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void, ctx: CompilerContext,
+  sf: ts.SourceFile,
+  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
+  ctx: CompilerContext,
 ): void {
   if (ctx.funcNames.length === 0) return;
 
@@ -363,7 +471,7 @@ export function functionBlobs(
         }
       }
       if (ctx.funcOffsets[owner] === -1)
-        compileFunction(index, ctx.funcSources[owner] ?? sf, owner, walkStatement, ctx);
+        compileFunction(index, ctx.funcSources[owner] ?? sf, owner, walkStatement, walkExpression, ctx);
 
       const offset = ctx.funcOffsets[owner];
       if (offset < 0)
@@ -386,7 +494,7 @@ export function functionBlobs(
         }
       }
       if (owner === -1) {
-        compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, ctx);
+        compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, walkExpression, ctx);
       } else {
         ctx.funcOffsets[i] = ctx.funcOffsets[owner];
       }
@@ -473,7 +581,7 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
     ctx.booleanVars[id] = 0;
     ctx.objectLayouts[id] = undefined;
     writeU32(ctx.stringVals, id, 0);
-    if (table?.source) {
+    if (table?.source && table.kinds[declaration] !== SyntaxKind.ArrowFunction) {
       const storage = functionParameterStorage(table, declaration, i);
       if (storage !== undefined) {
         if ((storage & PARAM_STORAGE_BYTES) !== 0) {
@@ -500,9 +608,23 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
 function walkTableFunctionBody(
   table: AstTable, fi: number,
   walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
   ctx: CompilerContext,
 ): void {
-  let child = table.firstChildren[ctx.funcStmts[fi]];
+  const declaration = ctx.funcStmts[fi];
+  let child = table.firstChildren[declaration];
+  if (table.kinds[declaration] === SyntaxKind.ArrowFunction) {
+    while (child !== -1 && table.kinds[child] === SyntaxKind.Parameter)
+      child = table.nextSiblings[child];
+    if (child === -1) return;
+    if (table.kinds[child] === SyntaxKind.Block) {
+      walkStatement(child, table, ctx);
+      return;
+    }
+    if (walkExpression(child, table, ctx))
+      recordReturn(jmp(ctx), ctx);
+    return;
+  }
   while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) child = table.nextSiblings[child];
   if (child !== -1) walkStatement(child, table, ctx);
 }
@@ -519,10 +641,11 @@ function walkTypeScriptFunctionBody(
 function walkFunctionBody(
   index: number, sf: ts.SourceFile, fi: number,
   walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
   ctx: CompilerContext,
 ): void {
   const table = sf as unknown as AstTable;
-  if (table.source) walkTableFunctionBody(table, fi, walkStatement, ctx);
+  if (table.source) walkTableFunctionBody(table, fi, walkStatement, walkExpression, ctx);
   else walkTypeScriptFunctionBody(index, sf, fi, walkStatement, ctx);
 }
 
@@ -557,6 +680,7 @@ function compileFunction(
   index: number,
   sf: ts.SourceFile, fi: number,
   walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
+  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
   ctx: CompilerContext,
 ): void {
   ctx.funcOffsets[fi] = ctx.instructs.length;
@@ -574,6 +698,6 @@ function compileFunction(
   ctx.exceptionReturnJumps = [];
   // Warning collection is a Set in selfhost mode; diagnostics are already
   // deduplicated at insertion time and are not rewritten by array index.
-  walkFunctionBody(index, sf, fi, walkStatement, ctx);
+  walkFunctionBody(index, sf, fi, walkStatement, walkExpression, ctx);
   finishFunction(ctx);
 }
