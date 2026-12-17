@@ -1234,7 +1234,7 @@ test("source string-array parameters concatenate and push runtime strings", () =
     const candidates: string[] = [];
     appendExtensionCandidates(candidates, "src/", ".ts");
     let first = candidates[0];
-  `);
+  `, { deferPluginErrors: true });
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });

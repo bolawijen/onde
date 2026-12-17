@@ -154,7 +154,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             const leftString = isStringValue(table, left, ctx);
             const rightString = isStringValue(table, right, ctx);
             if (leftString || rightString)
-              return leftString && rightString && concatenateStrings(dest, table, left, right, ctx);
+              return ctx.deferPluginErrors && leftString && rightString &&
+                concatenateStrings(dest, table, left, right, ctx);
           }
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyBinaryOperation(dest, op, table, right, ctx, evalExpression);

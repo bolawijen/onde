@@ -572,30 +572,6 @@ function compileFunction(
   ctx.exceptionReturnJumps = [];
   // Warning collection is a Set in selfhost mode; diagnostics are already
   // deduplicated at insertion time and are not rewritten by array index.
-  const metadata = {
-    bufferSizes: ctx.bufferSizes.slice(),
-    arrayVars: ctx.arrayVars.slice(),
-    bufferSigned: ctx.bufferSigned.slice(),
-    bufferLengths: ctx.bufferLengths.slice(),
-    runtimeStringVars: ctx.runtimeStringVars.slice(),
-    floatVars: ctx.floatVars.slice(),
-    booleanVars: ctx.booleanVars.slice(),
-    objectLayouts: ctx.objectLayouts.slice(),
-    stringValsLength: ctx.stringVals.length,
-    stringVals: ctx.stringVals.buffer.slice(0, ctx.stringVals.length),
-  };
   walkFunctionBody(index, sf, fi, walkStatement, ctx);
   finishFunction(ctx);
-  ctx.bufferSizes = metadata.bufferSizes;
-  ctx.arrayVars = metadata.arrayVars;
-  ctx.bufferSigned = metadata.bufferSigned;
-  ctx.bufferLengths = metadata.bufferLengths;
-  ctx.runtimeStringVars = metadata.runtimeStringVars;
-  ctx.floatVars = metadata.floatVars;
-  ctx.booleanVars = metadata.booleanVars;
-  ctx.objectLayouts = metadata.objectLayouts;
-  if (ctx.stringVals.buffer.length < metadata.stringValsLength)
-    throw new RangeError("string metadata buffer shrank while emitting a function");
-  ctx.stringVals.buffer.set(metadata.stringVals);
-  ctx.stringVals.length = metadata.stringValsLength;
 }

@@ -193,7 +193,8 @@ function throwMessage(table: AstTable, index: number, ctx: CompilerContext): str
 
 function isRuntimeStringThrow(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const value = throwValueNode(table, index);
-  if (value === undefined) return false;
+  if (value === undefined || table.kinds[value] === SyntaxKind.StringLiteral ||
+      table.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral) return false;
   return tableTypeof(table, value, ctx) === "string" || isRuntimeStringExpression(table, value);
 }
 function decodeStringLiteral(text: string): string | undefined {
