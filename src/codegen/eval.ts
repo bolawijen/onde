@@ -397,9 +397,19 @@ function templateExpression(
 
     pushReg(0, ctx);
     if (constant !== undefined) stringAddr(9, constant, ctx);
-    else if (!evalExpression(9, table, ctx, expression)) {
-      popReg(0, ctx);
-      return false;
+    else {
+      if (!evalExpression(9, table, ctx, expression)) {
+        popReg(0, ctx);
+        return false;
+      }
+      // Runtime strings use a null pointer for undefined argv values. Convert
+      // it before scanning bytes so a missing argument cannot dereference 0.
+      cmp({ reg: 9 }, { imm: 0 }, ctx);
+      const missing = jccFalse(cmpJccFalse(CMP_NE), ctx);
+      const present = jmp(ctx);
+      patchJump(missing, ctx.instructs.length, ctx);
+      stringAddr(9, "undefined", ctx);
+      patchJump(present, ctx.instructs.length, ctx);
     }
     popReg(8, ctx);
     if (!concatenateRuntimeStrings(0, ctx)) return false;
