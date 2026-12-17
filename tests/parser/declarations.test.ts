@@ -45,6 +45,17 @@ test("parses nested generic closers in type alias constraints and values", () =>
   expect(nodeLength(ast, declaration)).toBe(source.length);
 });
 
+test("parses nested generic closers in annotations, assertions, arrows, and heritage clauses", () => {
+  const source = [
+    "const value: Map<string, Map<number, string>> = new Map();",
+    "const cast = value as Map<string, Map<number, string>>;",
+    "const mapper = (input: Map<string, Map<number, string>>): Map<string, Map<number, string>> => input;",
+    "interface Nested extends Map<string, Map<number, string>> {}",
+    "class NestedCollection extends Map<string, Map<number, string>> {}",
+  ].join("\\n");
+  expect(() => parse(toBytes(source))).not.toThrow();
+});
+
 test("continues a union type alias across lines around the union operator", () => {
   for (const source of [
     'type NameLocation =\n  | { kind: "local"; slot: number }\n  | { kind: "global"; offset: number };',
