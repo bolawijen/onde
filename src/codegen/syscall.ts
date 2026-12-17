@@ -58,14 +58,10 @@ export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerCo
   movImm(10, MAP_ANON_PRIVATE, ctx);
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
-  ctx.instructs.push(
-    0x0f, 0x05,
-    0x48, 0x85, 0xc0,
-    0x79, 0x0c,
-    0xbf, 0x01, 0, 0, 0,
-    0xb8, SYS_EXIT, 0, 0, 0,
-    0x0f, 0x05,
-  );
+  ctx.instructs.push(0x0f, 0x05, 0x48, 0x85, 0xc0); // syscall; test rax, rax
+  const success = jccFalse(0x89, ctx); // jns success
+  emitRuntimeException(ctx);
+  patchJump(success, ctx.instructs.length, ctx);
   if (dest !== 0) movReg(dest, 0, ctx);
 }
 
