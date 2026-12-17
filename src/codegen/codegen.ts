@@ -851,6 +851,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       return;
     }
 
+    // Export declarations are consumed by module linking; they have no
+    // standalone machine-code effect once the module graph is resolved.
+    case SyntaxKind.ExportDeclaration:
     case SyntaxKind.EmptyStatement:
     case SyntaxKind.InterfaceDeclaration:
     case SyntaxKind.TypeAliasDeclaration:
