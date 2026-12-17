@@ -94,8 +94,10 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
     if (owner === undefined || owner.source !== source.source) continue;
     let ambiguous = false;
     for (let other = 0; other < ctx.funcOwnerSources.length; other++) {
-      if (other !== i && ctx.funcNames[other] === id &&
-          (ctx.funcOwnerSources[other] as AstTable | undefined)?.source === source.source) {
+      const otherOwner = ctx.funcOwnerSources[other] as AstTable | undefined;
+      let sameSource = false;
+      if (otherOwner !== undefined) sameSource = otherOwner.source === source.source;
+      if (other !== i && ctx.funcNames[other] === id && sameSource) {
         ambiguous = true;
         break;
       }
