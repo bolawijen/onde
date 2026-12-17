@@ -17,7 +17,8 @@ function appendExtensionCandidates(candidates: string[], start: number, base: st
 function appendIndexCandidates(candidates: string[], start: number, base: string, extensions: string[]): number {
   for (let index = 0; index < extensions.length; index++) {
     const extension = extensions[index];
-    candidates[start] = pathJoin(base, "index" + extension);
+    const indexName = "index" + extension;
+    candidates[start] = pathJoin(base, indexName);
     start++;
   }
   return start;
