@@ -578,13 +578,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
           const elName = astText(list, el);
           const elReg = nameValueRegister(readIntern(elName, ctx), R_RAX, ctx);
           if (elReg !== undefined) storeElem(reg, i * 8, elReg, 8, ctx);
-          else {
-            addWarning(ctx, `array identifier at byte ${list.starts[el]} cannot be lowered`);
-            return;
           }
-        } else {
-          addWarning(ctx, `array element ${syntaxKindName(elKind)} at byte ${list.starts[el]} cannot be lowered`);
-          return;
         }
       }
       return;
