@@ -22,6 +22,7 @@ import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
+import { funcIndexInSource } from "./functions";
 import { typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
@@ -789,6 +790,9 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     // evalSourceString rejects non-string or runtime operands, so numeric
     // arithmetic remains on the normal expression-lowering path.
     const kind = list.kinds[nameNode];
+    if (kind === SyntaxKind.ArrowFunction &&
+        funcIndexInSource(astText(list, binding), list, ctx) !== -1)
+      return;
     const constStringExpression = (flags & AST_FLAG_CONST) !== 0 &&
       (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.ParenthesizedExpression);
     if (kind === SyntaxKind.StringLiteral ||
