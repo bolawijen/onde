@@ -324,16 +324,18 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
             declarationGroup = table.nextSiblings[declarationGroup]) {
           if (table.kinds[declarationGroup] !== SyntaxKind.VariableDeclarationList &&
               table.kinds[declarationGroup] !== SyntaxKind.VariableDeclaration) continue;
-          const declarations = table.kinds[declarationGroup] === SyntaxKind.VariableDeclaration
-            ? [declarationGroup]
-            : (() => {
-                const values: number[] = [];
-                for (let declaration = table.firstChildren[declarationGroup]; declaration !== -1;
-                    declaration = table.nextSiblings[declaration])
-                  if (table.kinds[declaration] === SyntaxKind.VariableDeclaration) values.push(declaration);
-                return values;
-              })();
-          for (const declaration of declarations) {
+          const declarations: number[] = [];
+          if (table.kinds[declarationGroup] === SyntaxKind.VariableDeclaration) {
+            declarations[0] = declarationGroup;
+          } else {
+            for (let declaration = table.firstChildren[declarationGroup]; declaration !== -1;
+                declaration = table.nextSiblings[declaration]) {
+              if (table.kinds[declaration] === SyntaxKind.VariableDeclaration)
+                declarations[declarations.length] = declaration;
+            }
+          }
+          for (let declarationIndex = 0; declarationIndex < declarations.length; declarationIndex++) {
+            const declaration = declarations[declarationIndex];
             const name = table.firstChildren[declaration];
             const initializer = name === -1 ? -1 : table.nextSiblings[name];
             if (initializer !== -1 && table.kinds[initializer] === SyntaxKind.ArrowFunction)
@@ -356,8 +358,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
         child = table.nextSiblings[child];
       }
       if (params.length > MAX_FUNCTION_PARAM_COUNT) {
-        const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
-        ctx.warnings.add(`function "${functionName}" at byte ${table.starts[si]} has ${params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
+        ctx.warnings.add("function declaration exceeds the current parameter limit");
         continue;
       }
       ctx.funcNames.push(writeIntern(readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode)), ctx));
