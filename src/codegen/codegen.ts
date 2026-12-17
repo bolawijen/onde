@@ -29,7 +29,6 @@ import { CMP_NE } from "./ops";
 import { storeNameLocation } from "./local-storage";
 
 type CodegenCheckpoint = Record<string, unknown> & {
-  warnings: Set<string>;
   pluginErrors: string[];
 };
 
@@ -38,78 +37,88 @@ function isCheckpointArray(value: unknown): value is unknown[] {
   return Object.getPrototypeOf(value) === Array.prototype;
 }
 
-function cloneCheckpointValue(value: unknown, seen = new Map<object, unknown>()): unknown {
+function cloneCheckpointValue(
+  value: unknown, seenObjects: object[], seenCopies: unknown[],
+): unknown {
   if (value === null || typeof value !== "object") return value;
   const object = value as object;
-  const previous = seen.get(object);
-  if (previous !== undefined) return previous;
+  const previous = seenObjects.indexOf(object);
+  if (previous !== -1) return seenCopies[previous];
   if (value instanceof Uint8Array) return value.slice();
   if (value instanceof Bytes) {
-    const copy = new Bytes(value.buffer.slice(), value.length);
-    seen.set(object, copy);
+    const copy = Object.create(Bytes.prototype) as Bytes;
+    copy.buffer = value.buffer.slice();
+    copy.length = value.length;
+    seenObjects[seenObjects.length] = object;
+    seenCopies[seenCopies.length] = copy;
     return copy;
   }
   if (isCheckpointArray(value)) {
     const copy: unknown[] = [];
-    seen.set(object, copy);
-    for (const item of value) copy.push(cloneCheckpointValue(item, seen));
-    return copy;
-  }
-  if (value instanceof Map) {
-    const copy = new Map();
-    seen.set(object, copy);
-    for (const [key, item] of value) copy.set(cloneCheckpointValue(key, seen), cloneCheckpointValue(item, seen));
-    return copy;
-  }
-  if (value instanceof Set) {
-    const copy = new Set();
-    seen.set(object, copy);
-    for (const item of value) copy.add(cloneCheckpointValue(item, seen));
+    seenObjects[seenObjects.length] = object;
+    seenCopies[seenCopies.length] = copy;
+    for (let index = 0; index < value.length; index++)
+      copy[index] = cloneCheckpointValue(value[index], seenObjects, seenCopies);
     return copy;
   }
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) return value;
   const copy = Object.create(prototype) as Record<string, unknown>;
-  seen.set(object, copy);
-  for (const [key, item] of Object.entries(value as Record<string, unknown>))
-    copy[key] = cloneCheckpointValue(item, seen);
+  seenObjects[seenObjects.length] = object;
+  seenCopies[seenCopies.length] = copy;
+  const entries = Object.entries(value as Record<string, unknown>);
+  for (let index = 0; index < entries.length; index++) {
+    const key = entries[index][0];
+    const item = entries[index][1];
+    copy[key] = cloneCheckpointValue(item, seenObjects, seenCopies);
+  }
   return copy;
 }
 
 function checkpointCodegen(ctx: CompilerContext): CodegenCheckpoint {
-  const checkpoint: CodegenCheckpoint = {};
-  const seen = new Map<object, unknown>();
-  // Preserve shared references between context fields (e.g. a finally frame's
-  // scope cache and the currently active cache) in the rollback snapshot.
-  for (const [key, value] of Object.entries(ctx))
-    checkpoint[key] = cloneCheckpointValue(value, seen);
+  const checkpoint: CodegenCheckpoint = { pluginErrors: ctx.pluginErrors };
+  const seenObjects: object[] = [];
+  const seenCopies: unknown[] = [];
+  const entries = Object.entries(ctx);
+  // Warning sets stay live so diagnostics discovered inside speculative code
+  // remain visible after rollback. Other mutable arrays and plain records get
+  // independent snapshots; Map/Set instances stay shared and are read-only
+  // during a statement checkpoint.
+  for (let index = 0; index < entries.length; index++) {
+    const key = entries[index][0];
+    const value = entries[index][1];
+    if (key === "warnings" || key === "warningKeys" || key === "pluginErrors") continue;
+    checkpoint[key] = cloneCheckpointValue(value, seenObjects, seenCopies);
+  }
   return checkpoint;
 }
 
 function rollbackCodegen(ctx: CompilerContext, checkpoint: CodegenCheckpoint): void {
-  const checkpointWarnings = checkpoint.warnings;
-  const warnings: string[] = [];
-  for (const warning of ctx.warnings)
-    if (!checkpointWarnings.has(warning)) warnings.push(warning);
-  // The compiler context has a fixed set of own properties. Keep the
-  // append-only plugin error array by reference across rollback; every other
-  // context field is restored from the checkpoint snapshot.
+  // Keep the append-only diagnostics and plugin-error lanes live. The warning
+  // sets are intentionally not replaced by the checkpoint snapshot.
+  const warnings = ctx.warnings;
+  const warningKeys = ctx.warningKeys;
   const pluginErrors = ctx.pluginErrors;
-  // Active try/catch frames hold references to their jump buffers in the
-  // enclosing TryStatement visitor. Restore the buffers in place so a nested
-  // branch rollback cannot detach those references from the context stack.
   const exceptionJumps = ctx.exceptionJumps;
   const savedExceptionJumps = checkpoint.exceptionJumps as number[][];
-  for (const [key, value] of Object.entries(checkpoint))
+  const entries = Object.entries(checkpoint);
+  for (let index = 0; index < entries.length; index++) {
+    const key = entries[index][0];
+    const value = entries[index][1];
+    if (key === "pluginErrors") continue;
     ctx[key] = value;
+  }
   exceptionJumps.length = savedExceptionJumps.length;
   for (let index = 0; index < savedExceptionJumps.length; index++) {
     const live = exceptionJumps[index] ?? (exceptionJumps[index] = []);
     live.length = 0;
-    for (const operand of savedExceptionJumps[index]) live.push(operand);
+    const saved = savedExceptionJumps[index];
+    for (let operandIndex = 0; operandIndex < saved.length; operandIndex++)
+      live[live.length] = saved[operandIndex];
   }
   ctx.exceptionJumps = exceptionJumps;
-  for (const warning of warnings) addWarning(ctx, warning);
+  ctx.warnings = warnings;
+  ctx.warningKeys = warningKeys;
   ctx.pluginErrors = pluginErrors;
 }
 
