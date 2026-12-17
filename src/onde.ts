@@ -89,7 +89,7 @@ function parseSelfhostText(fileName, source, useNative) {
     bytes.writeUtf8(source);
     ast = parseTypeScriptSource(bytes);
   }
-  (ast as unknown as { fileName?: string }).fileName = fileName;
+  ast.fileName = fileName;
   return ast;
 }
 
