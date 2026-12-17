@@ -338,7 +338,8 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
     if (specialConstant) skipCountCheck = true;
     if (functionAlias) skipCountCheck = true;
     if (!skipCountCheck) {
-      if (!canDiscardModuleInitializer(source, initializer, ctx)) return false;
+      const discardable = canDiscardModuleInitializer(source, initializer, ctx);
+      if (!discardable) return false;
       const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
       if (occurrenceCount > 1) return false;
     }
@@ -370,7 +371,8 @@ function isUnreferencedDeclaration(source: AstTable, declaration: number, ctx: C
   if (name === -1) return false;
   if (source.kinds[name] !== SyntaxKind.Identifier) return false;
   const initializer = source.nextSiblings[name];
-  if (!canDiscardModuleInitializer(source, initializer, ctx)) return false;
+  const discardable = canDiscardModuleInitializer(source, initializer, ctx);
+  if (!discardable) return false;
   const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
   return text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames" ||
     (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
