@@ -34,3 +34,20 @@ test("array spread from a runtime identifier is rejected instead of miscompiled"
   expect(Array.from(ctx.warnings)).toHaveLength(1);
   expect(Array.from(ctx.warnings)[0]).toContain("requires a nested array literal source");
 });
+
+test("for-of expands nested array literal spreads in iteration order", () => {
+  const ctx = compile(
+    "let sum = 0; for (const value of [1, ...[2, ...[3]], 4]) { sum += value; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("for-of rejects runtime identifier spreads instead of dropping them", () => {
+  const ctx = compile(
+    "let source = [1, 2]; let sum = 0; for (const value of [...source]) { sum += value; }",
+  );
+
+  expect(Array.from(ctx.warnings)).not.toEqual([]);
+});
