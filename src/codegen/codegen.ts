@@ -469,6 +469,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         warnUnsupported(node, "throw statements are not supported by the TypeScript frontend", ctx);
         return;
       }
+      const handler = ctx.exceptionJumps[ctx.exceptionJumps.length - 1];
+      if (handler !== undefined) {
+        const expression = table.firstChildren[index];
+        if (expression === -1 || !expr(R_RAX, table, ctx, expression)) {
+          addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} cannot be evaluated for catch`);
+          return;
+        }
+        handler.push(jmp(ctx));
+        return;
+      }
       const message = throwMessage(table, index);
       if (message === undefined) {
         // The self-hosted compiler cannot retain arbitrary Error objects yet,
@@ -818,6 +828,59 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       } else {
         patchJump(skip, ctx.instructs.length, ctx);
       }
+      return;
+    }
+
+    case SyntaxKind.TryStatement: {
+      if (!table?.source) {
+        warnUnsupported(node, "TryStatement lowering requires the native parser AST", ctx);
+        return;
+      }
+
+      // This first native slice intentionally supports explicit throw/catch
+      // without a catch binding. Exception objects and finally-unwinding need
+      // a runtime representation and are rejected rather than miscompiled.
+      const tryBody = table.firstChildren[index];
+      const catchClause = tryBody === -1 ? -1 : table.nextSiblings[tryBody];
+      const finallyBody = catchClause === -1 ? -1 : table.nextSiblings[catchClause];
+      if (tryBody === -1 || table.kinds[tryBody] !== SyntaxKind.Block ||
+          catchClause === -1 || table.kinds[catchClause] !== SyntaxKind.CatchClause ||
+          finallyBody !== -1) {
+        addWarning(ctx, `source TryStatement at byte ${table.starts[index]} requires try/catch without finally`);
+        return;
+      }
+
+      const catchBinding = table.firstChildren[catchClause];
+      const catchBody = catchBinding === -1 ? -1 : table.nextSiblings[catchBinding];
+      if (catchBinding !== -1 || catchBody === -1 || table.kinds[catchBody] !== SyntaxKind.Block) {
+        addWarning(ctx, `source TryStatement at byte ${table.starts[index]} requires a catch block without a binding`);
+        return;
+      }
+
+      const checkpoint = checkpointCodegen(ctx);
+      const initialWarnings = ctx.warnings.size;
+      const handlerJumps: number[] = [];
+      ctx.exceptionJumps.push(handlerJumps);
+      visit(tryBody, table, ctx);
+      ctx.exceptionJumps.pop();
+
+      if (ctx.warnings.size !== initialWarnings) {
+        rollbackCodegen(ctx, checkpoint);
+        return;
+      }
+      if (handlerJumps.length === 0) return;
+
+      // Normal completion skips the handler; explicit throws branch into it.
+      const skipHandler = jmp(ctx);
+      const handlerStart = ctx.instructs.length;
+      for (const jump of handlerJumps) patchJump(jump, handlerStart, ctx);
+      const handlerWarnings = ctx.warnings.size;
+      visit(catchBody, table, ctx);
+      if (ctx.warnings.size !== handlerWarnings) {
+        rollbackCodegen(ctx, checkpoint);
+        return;
+      }
+      patchJump(skipHandler, ctx.instructs.length, ctx);
       return;
     }
 
