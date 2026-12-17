@@ -57,7 +57,7 @@ export function evalString(expr: ts.Expression, ctx: CompilerContext): string | 
   }
 }
 
-function decodeSourceString(value: string): string {
+export function decodeSourceString(value: string): string {
   let result = "";
   for (let index = 0; index < value.length; index++) {
     const current = value[index];
