@@ -125,8 +125,6 @@ export type CompilerContext = {
   runtimeExceptionCleanup: (() => void) | null,
   entryStackBaseReady: boolean,
   entryStackBaseOffset: number,
-  // Bytes pushed below the process-entry rsp during top-level expression lowering.
-  stackPointerOffset?: number,
   // Data offset containing the process-entry rsp, initialized at code start.
   processStackBaseOffset: number,
 
@@ -284,7 +282,6 @@ export function createContext(): CompilerContext {
     runtimeExceptionCleanup: null,
     entryStackBaseReady: false,
     entryStackBaseOffset: -1,
-    stackPointerOffset: 0,
     processStackBaseOffset: -1,
 
     flags: 0,
