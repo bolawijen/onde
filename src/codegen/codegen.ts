@@ -965,9 +965,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
 
-      // Returns and loop exits in the protected body emit the active
-      // finalizers inline. Throws that escape the protected region still need
-      // a runtime unwinder and are rejected until that path is implemented.
+      // Returns and loop exits emit active finalizers inline. Explicit
+      // throws retain their value while crossing finalizer frames toward an
+      // outer catch or the uncaught-throw terminator. Abrupt completion from
+      // inside finally itself is still rejected.
       if (finallyBody !== -1) {
         // At module scope, returns cannot leave a protected region. Reject
         // them before the speculative body pass so rollback cannot erase the
