@@ -615,8 +615,12 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       }
       reg = allocArray(astText(list, binding), elements.length, ctx);
       if (reg === undefined) return;
-      if (!initializeSourceArrayElements(reg, list, nameNode, ctx))
+      if (!initializeSourceArrayElements(reg, list, nameNode, ctx)) {
         addWarning(ctx, `array literal at byte ${list.starts[nameNode]} contains an element that is not lowered`);
+        return;
+      }
+      if (elements.length > 0 && elements.every(element => isStringValue(list, element, ctx)))
+        ctx.bufferSigned[nameId] = 1;
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.NewExpression) {
