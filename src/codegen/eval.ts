@@ -92,7 +92,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.TemplateExpression: {
       if (!table) return false;
-      const value = evalSourceString(table, index, ctx);
+      const value = constantTemplateString(table, index, ctx);
       if (value !== undefined) {
         stringAddr(dest, value, ctx);
         return true;
@@ -380,7 +380,10 @@ function numericTemplateConstant(
   return false;
 }
 
-function constantTemplateString(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
+function constantTemplateString(
+  table: AstTable, index: number, ctx: CompilerContext, depth = 0,
+): string | undefined {
+  if (index < 0 || depth > 64) return undefined;
   const string = evalSourceString(table, index, ctx);
   if (string !== undefined) return string;
 
@@ -395,6 +398,28 @@ function constantTemplateString(table: AstTable, index: number, ctx: CompilerCon
   if (kind === SyntaxKind.NullKeyword) return "null";
   if (kind === SyntaxKind.Identifier && astText(table, node) === "undefined")
     return "undefined";
+
+  if (kind === SyntaxKind.TemplateExpression) {
+    const head = table.firstChildren[node];
+    if (head < 0 || table.kinds[head] !== SyntaxKind.TemplateHead) return undefined;
+    let result = decodeSourceString(astText(table, head).slice(1, -2));
+    for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
+      if (table.kinds[span] !== SyntaxKind.TemplateSpan) return undefined;
+      const expression = table.firstChildren[span];
+      const tail = expression < 0 ? -1 : table.nextSiblings[expression];
+      if (expression < 0 || tail < 0) return undefined;
+      const value = constantTemplateString(table, expression, ctx, depth + 1);
+      const tailText = astText(table, tail);
+      const tailKind = table.kinds[tail];
+      const segment = tailKind === SyntaxKind.TemplateTail ? tailText.slice(1, -1)
+        : tailKind === SyntaxKind.TemplateMiddle ? tailText.slice(1, -2)
+        : undefined;
+      if (value === undefined || segment === undefined) return undefined;
+      result += value + decodeSourceString(segment);
+    }
+    return result;
+  }
+
   if (!numericTemplateConstant(table, node, ctx)) return undefined;
   const value = constantNumber(table, node, ctx);
   return value === undefined ? undefined : String(value);
