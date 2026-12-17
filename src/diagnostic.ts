@@ -3,7 +3,7 @@ import { syntaxKindName } from "./parser/syntax";
 import type { CompilerContext } from "./codegen/context";
 import { nodeLength } from "./parser/ast";
 import type { AstTable } from "./parser/ast";
-import { decodeUtf8 } from "./name";
+
 
 function withoutByteOffsets(warning: string): string {
   return warning.replace(/\s+at byte\s+\d+/gi, "");
@@ -136,7 +136,7 @@ function srcSlice(src: any, start: number, end: number): Uint8Array {
 
 function decodeDiagnosticSlice(src: any, start: number, end: number): string {
   const bytes = srcSlice(src, start, end);
-  return decodeUtf8(bytes, 0, bytes.length);
+  return new TextDecoder().decode(bytes);
 }
 
 function lineStarts(src: any): number[] {
