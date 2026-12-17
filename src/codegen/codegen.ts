@@ -850,9 +850,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
 
-      const catchBinding = table.firstChildren[catchClause];
-      const catchBody = catchBinding === -1 ? -1 : table.nextSiblings[catchBinding];
-      if (catchBinding !== -1 || catchBody === -1 || table.kinds[catchBody] !== SyntaxKind.Block) {
+      const catchFirst = table.firstChildren[catchClause];
+      const hasCatchBinding = catchFirst !== -1 && table.kinds[catchFirst] !== SyntaxKind.Block;
+      const catchBody = hasCatchBinding ? table.nextSiblings[catchFirst] : catchFirst;
+      if (hasCatchBinding || catchBody === -1 || table.kinds[catchBody] !== SyntaxKind.Block) {
         addWarning(ctx, `source TryStatement at byte ${table.starts[index]} requires a catch block without a binding`);
         return;
       }
