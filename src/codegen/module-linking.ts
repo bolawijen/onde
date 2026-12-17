@@ -373,25 +373,39 @@ function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: s
 
 function checkImportAtNode(source: AstTable, node: number, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   const info = importInfo(source, node);
-  if (ctx.ignoredImports.includes(info.spec)) return true;
-  const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+  const spec = info.spec;
+  const ignoredImports = ctx.ignoredImports;
+  let ignored = false;
+  for (let ignoredIndex = 0; ignoredIndex < ignoredImports.length; ignoredIndex++) {
+    if (ignoredImports[ignoredIndex] === spec) ignored = true;
+  }
+  if (ignored) return true;
+
+  const moduleEntryId = ctx.moduleEntryId;
+  const moduleImports = ctx.moduleImports;
+  const exports = exportsFor(source, spec, entry, moduleEntryId, dependencies, moduleImports);
+  const importerId = sourceIdFor(source, entry, moduleEntryId, dependencies);
+  const importer = importerId ?? "<entry>";
+  const pluginModule = hasPluginModule(spec, ctx);
+  const importedCount = info.importedNames.length;
+
   if (info.namespace) {
-    if (!exports && !hasPluginModule(info.spec, ctx)) {
-      ctx.warnings.add(`source selfhost cannot resolve linked namespace module "${info.spec}"`);
+    if (!exports && !pluginModule) {
+      ctx.warnings.add(`source selfhost cannot resolve linked namespace module "${spec}"`);
       return false;
     }
-    if (exports) ctx.namespaceImports.set(info.namespace, { spec: info.spec, exports });
-    const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-    if (!checkImportLocalConflicts(source, node, info, importer, ctx)) return false;
+    if (exports) ctx.namespaceImports.set(info.namespace, { spec, exports });
+    const localNamesValid = checkImportLocalConflicts(source, node, info, importer, ctx);
+    if (!localNamesValid) return false;
   }
-  if (info.importedNames.length === 0) return true;
+  if (importedCount === 0) return true;
   if (!exports) {
-    if (hasPluginModule(info.spec, ctx)) return true;
-    ctx.warnings.add(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
+    if (pluginModule) return true;
+    ctx.warnings.add(`source selfhost cannot resolve linked module "${spec}" imported by "${importer}"`);
     return false;
   }
-  const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-  if (!checkImportLocalConflicts(source, node, info, importer, ctx)) return false;
+  const localNamesValid = checkImportLocalConflicts(source, node, info, importer, ctx);
+  if (!localNamesValid) return false;
   return checkImportBindings(info, exports, importer, ctx);
 }
 function unwrapNamespaceReceiver(source: AstTable, node: number): number {
