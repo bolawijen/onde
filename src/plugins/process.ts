@@ -30,9 +30,7 @@ export function cwd(_argList: number, _ctx: CompilerContext): void {
 
 plugin({
   name: "process",
-  setup(build) {
-    build.modules.push({ specifier: "process", loader: "object", members: { exit, cwd } });
-  },
+  modules: [{ specifier: "process", loader: "object", members: { exit, cwd } }],
 });
 
 // Ganti dengan yang benar:
