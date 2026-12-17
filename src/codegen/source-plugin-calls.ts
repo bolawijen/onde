@@ -402,6 +402,11 @@ export function pluginCall(
     return false;
   }
   ctx.sourceCallResult = undefined;
+  if (resolved.name === "Array.isArray") {
+    const expression = table.owners[callee];
+    const node = expression >= 0 ? expression : callee;
+    ctx.sourcePluginCallDebug = `byte ${table.starts[callee]}: ${astText(table, node)}`;
+  }
   invokeSourceMember(table, callee, ctx, resolved, evaluate);
   if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
     movReg(dest, ctx.sourceCallResult, ctx);
