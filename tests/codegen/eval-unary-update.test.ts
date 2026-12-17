@@ -87,5 +87,5 @@ test("prefix decrement returns the updated expression value", () => {
   expect(supported).toBe(true);
   expect(updates).toEqual([false]);
   expect(evaluations).toBe(1);
-  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xe8, 0x01])).toBe(true);
+  expect(containsBytes(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0x48, 0x83, 0xe8, 0x01])).toBe(true);
 });
