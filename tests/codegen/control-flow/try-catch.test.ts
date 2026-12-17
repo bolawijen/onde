@@ -39,13 +39,20 @@ test("conditional explicit throws preserve the branch into catch", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("catch bindings and finally are rejected without partially lowering try", () => {
+test("unused catch bindings are erased while the catch body is lowered", () => {
+  const ctx = compile('try { throw "stop"; } catch (error) { let recovered = 42; }');
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("reading a catch binding and using finally are rejected without partial lowering", () => {
   const baseline = compile("let before = 7;");
-  const withCatchBinding = compile('let before = 7; try { let partial = 1; } catch (error) { let recovered = 2; }');
+  const withReadBinding = compile('let before = 7; try { let partial = 1; } catch (error) { let recovered = error; }');
   const withFinally = compile("let before = 7; try { let partial = 1; } finally { let cleanup = 2; }");
 
-  expect(Array.from(withCatchBinding.instructs)).toEqual(Array.from(baseline.instructs));
+  expect(Array.from(withReadBinding.instructs)).toEqual(Array.from(baseline.instructs));
   expect(Array.from(withFinally.instructs)).toEqual(Array.from(baseline.instructs));
-  expect(Array.from(withCatchBinding.warnings)).toHaveLength(1);
+  expect(Array.from(withReadBinding.warnings)).toHaveLength(1);
   expect(Array.from(withFinally.warnings)).toHaveLength(1);
 });
