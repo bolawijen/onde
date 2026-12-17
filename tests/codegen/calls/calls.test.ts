@@ -149,9 +149,7 @@ test("source plugin byte-buffer args fall back to a register for spilled local b
     "spilled-byte-buffer-plugin-call.ts",
     [
       "import { accept } from 'test';",
-      "function writeBuffer() {",
-      "const first = 1; const second = 2; const third = 3;",
-      "const fourth = 4; const fifth = 5; const sixth = 6;",
+      "function writeBuffer(first, second, third, fourth, fifth, sixth) {",
       "const payload = new Uint8Array(8);",
       "accept(payload);",
       "}",
