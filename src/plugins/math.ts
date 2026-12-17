@@ -146,7 +146,5 @@ export function maxExpressions(
 
 plugin({
   name: "math",
-  setup(build) {
-    build.modules.push({ specifier: "Math", loader: "object", members: { max } });
-  },
+  modules: [{ specifier: "Math", loader: "object", members: { max } }],
 });
