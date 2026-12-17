@@ -51,3 +51,15 @@ test("delete of an out-of-range array index succeeds without writing", () => {
   expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(ctx.instructs.length - 5 + i)))
     .toEqual([0xb8, 1, 0, 0, 0]);
 });
+
+test("delete clears a known object property through a computed string key", () => {
+  const ctx = compile('let state = { value: 17 }; delete state["value"];');
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValues[slot]).toBeUndefined();
+  expect(ctx.objectPropObjectIds[slot]).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
