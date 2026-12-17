@@ -24,6 +24,12 @@ test("runtime templates preserve multiple interpolation segments", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("runtime templates read the process argv from inside function frames", () => {
+  const ctx = compileTemplate("function message() { return `arg=${Bun.argv[2]}`; }");
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("runtime templates reject unsupported numeric coercion", () => {
   const ctx = compileTemplate("const message = `value=${42}`;");
   expect(ctx.warnings.size).toBeGreaterThan(0);
