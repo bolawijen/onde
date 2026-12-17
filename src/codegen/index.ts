@@ -39,7 +39,7 @@ function hasBunArgvReference(source: AstTable): boolean {
   // Its source text is a conservative fallback; false positives only reserve
   // the process stack slot for programs mentioning Bun.
   const text = (source as unknown as { text?: unknown }).text;
-  return typeof text === "string" && /\\bBun\\b/.test(text);
+  return typeof text === "string" && /\bBun\b/.test(text);
 }
 
 function initializeProcessStackBase(ctx: CompilerContext): void {
