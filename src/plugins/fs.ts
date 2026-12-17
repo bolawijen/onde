@@ -506,7 +506,9 @@ export function writevSync(args: number, ctx: CompilerContext): void {
 
 plugin({
   name: "fs",
-  setup(build) {
-    build.modules.push({ specifier: "fs", loader: "object", members: { openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync } });
-  },
+  modules: [{
+    specifier: "fs",
+    loader: "object",
+    members: { openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync },
+  }],
 });
