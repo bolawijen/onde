@@ -281,8 +281,11 @@ function runPendingFinalizers(
     // lexical scopes created inside those blocks while emitting its inline
     // copy, then restore them for the remainder of the protected body.
     const hiddenScopes = ctx.localNameScopes.slice(frame.localScopeDepth);
+    const previousScopeCache = ctx.finallyScopeCache;
     ctx.localNameScopes = ctx.localNameScopes.slice(0, frame.localScopeDepth);
+    ctx.finallyScopeCache = frame.scopeCache;
     visit(frame.node, frame.table, ctx);
+    ctx.finallyScopeCache = previousScopeCache;
     ctx.localNameScopes = ctx.localNameScopes.concat(hiddenScopes);
   }
   if (exit === "return" || exit === "throw") movReg(R_RAX, 3, ctx);
@@ -492,7 +495,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       return;
 
     case SyntaxKind.Block:
-      if (inFunction(ctx)) pushLocalNameScope(ctx);
+      if (inFunction(ctx)) {
+        const cache = ctx.finallyScopeCache;
+        const cached = cache?.get(index);
+        if (cached !== undefined) {
+          ctx.localNameScopes.push(cached);
+        } else {
+          pushLocalNameScope(ctx);
+          if (cache) cache.set(index, ctx.localNameScopes[ctx.localNameScopes.length - 1]);
+        }
+      }
       if (table) visitTableChildren(index, table, ctx);
       else visitNodeChildren(index, (node as ts.Block).statements, ctx);
       if (inFunction(ctx)) popLocalNameScope(ctx);
@@ -992,6 +1004,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           breakDepth: ctx.loopBreakStarts.length,
           continueDepth: ctx.loopContinueStarts.length,
           localScopeDepth: ctx.localNameScopes.length,
+          scopeCache: new Map<number, { nameIds: number[]; slots: number[] }>(),
         });
       }
       if (catchClause !== -1) {
@@ -1041,9 +1054,12 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (finallyBody !== -1) {
         // Return/break/continue paths have already emitted their own copy.
         // The current frame must be absent while lowering the normal path.
-        ctx.finallyStack.pop();
+        const finallyFrame = ctx.finallyStack.pop()!;
+        const previousScopeCache = ctx.finallyScopeCache;
+        ctx.finallyScopeCache = finallyFrame.scopeCache;
         const finallyWarnings = ctx.warnings.size;
         visit(finallyBody, table, ctx);
+        ctx.finallyScopeCache = previousScopeCache;
         if (ctx.warnings.size !== finallyWarnings) {
           rollbackCodegen(ctx, checkpoint);
           return;
