@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test";
+import { createSourceFile, ScriptTarget } from "typescript";
+import createContext from "../../src/codegen/context";
+import { expr } from "../../src/codegen/eval";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { typeScriptAstTable } from "../../src/parser/typescript";
+import { parse } from "../harness";
+
+function nativeNewExpression(source: string) {
+  const table = parse(source);
+  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.NewExpression);
+  expect(index).toBeGreaterThanOrEqual(0);
+  return { table, index };
+}
+
+test("native NewExpression lowers typed arrays outside variable initializers", () => {
+  const { table, index } = nativeNewExpression("consume(new Uint8Array(4));");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.warnings.size).toBe(0);
+});
+
+test("native typed-array constructors fold constant integer capacities", () => {
+  const { table, index } = nativeNewExpression("consume(new Uint16Array(2 + 2));");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native typed-array constructors allow zero-length allocation", () => {
+  const { table, index } = nativeNewExpression("consume(new Uint8Array());");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native typed-array constructors reject dynamic or invalid capacities before emitting", () => {
+  for (const source of [
+    "let count = 4; consume(new Uint8Array(count));",
+    "consume(new Uint8Array(-1));",
+    "consume(new Uint8Array(1, 2));",
+    "consume(new Float32Array(4));",
+  ]) {
+    const { table, index } = nativeNewExpression(source);
+    const ctx = createContext();
+    expect(expr(0, table, ctx, index)).toBe(false);
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
+test("TypeScript AST typed-array constructors use the same expression lowering", () => {
+  const source = createSourceFile(
+    "new-typed-array.ts",
+    "consume(new Int32Array(3));",
+    ScriptTarget.Latest,
+    true,
+  );
+  const table = typeScriptAstTable(source);
+  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.NewExpression);
+  const ctx = createContext();
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
