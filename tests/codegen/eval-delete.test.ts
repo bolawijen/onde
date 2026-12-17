@@ -32,3 +32,22 @@ test("delete clears only the nested property slot", () => {
   expect(ctx.objectPropObjectIds[valueSlot]).toBe(-1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
+
+test("delete clears a constant array index without changing its length", () => {
+  const ctx = compile("let values = [7, 11]; delete values[1];");
+  const valuesId = readIntern("values", ctx);
+
+  expect(ctx.arrayVars[valuesId]).toBe(1);
+  expect(ctx.bufferLengths[valuesId]).toBe(2);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(ctx.instructs.length - 5 + i)))
+    .toEqual([0xb8, 1, 0, 0, 0]);
+});
+
+test("delete of an out-of-range array index succeeds without writing", () => {
+  const ctx = compile("let values = [7, 11]; delete values[20];");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(ctx.instructs.length - 5 + i)))
+    .toEqual([0xb8, 1, 0, 0, 0]);
+});
