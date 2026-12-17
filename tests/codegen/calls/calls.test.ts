@@ -155,7 +155,7 @@ test("source plugin byte-buffer args fall back to a register for spilled local b
       "const payload = new Uint8Array(8);",
       "accept(payload);",
       "}",
-    ].join("\\n"),
+    ].join("\n"),
     ScriptTarget.Latest,
     true,
   );
