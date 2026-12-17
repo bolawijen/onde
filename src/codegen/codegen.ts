@@ -5,7 +5,7 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readUtf8, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
-import { cmp, jccFalse, jmp, patchJump, movImm } from "./control-flow";
+import { cmp, jccFalse, jmp, patchJump, movImm, movReg } from "./control-flow";
 import { patchImm32 } from "./patch";
 import { exitProcess, SYS_WRITE } from "./syscall";
 import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./functions";
@@ -258,7 +258,7 @@ function containsAbruptStatement(
 
 type FinallyExit = "return" | "break" | "continue";
 
-function emitPendingFinalizers(exit: FinallyExit, ctx: CompilerContext): boolean {
+function runPendingFinalizers(exit: FinallyExit, ctx: CompilerContext): boolean {
   const pending: { table: AstTable; node: number }[] = [];
   for (let index = ctx.finallyStack.length - 1; index >= 0; index--) {
     const frame = ctx.finallyStack[index];
@@ -528,7 +528,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           } else if (!expr(R_RAX, table, ctx, expression)) return;
         }
       } else if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
-      if (!emitPendingFinalizers("return", ctx)) return;
+      if (!runPendingFinalizers("return", ctx)) return;
       recordReturn(jmp(ctx), ctx);
       return;
     }
@@ -787,14 +787,14 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
 
     case SyntaxKind.BreakStatement:
       if (ctx.loopBreakStarts.length) {
-        if (!emitPendingFinalizers("break", ctx)) return;
+        if (!runPendingFinalizers("break", ctx)) return;
         ctx.loopBreakJumps.push(jmp(ctx));
       } else warnUnsupported(node, "break outside a loop or switch is ignored", ctx);
       return;
 
     case SyntaxKind.ContinueStatement:
       if (ctx.loopContinueStarts.length) {
-        if (!emitPendingFinalizers("continue", ctx)) return;
+        if (!runPendingFinalizers("continue", ctx)) return;
         ctx.loopContinueJumps.push(jmp(ctx));
       } else warnUnsupported(node, "continue outside a loop is ignored", ctx);
       return;
@@ -963,8 +963,12 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       // finalizers inline. Throws that escape the protected region still need
       // a runtime unwinder and are rejected until that path is implemented.
       if (finallyBody !== -1) {
-        if (containsAbruptStatement(table, tryBody, catchClause === -1) ||
-            catchBody !== -1 && containsAbruptStatement(table, catchBody, true) ||
+        // At module scope, returns cannot leave a protected region. Reject
+        // them before the speculative body pass so rollback cannot erase the
+        // diagnostic for a top-level return.
+        const rejectReturn = !inFunction(ctx);
+        if (containsAbruptStatement(table, tryBody, catchClause === -1, rejectReturn) ||
+            catchBody !== -1 && containsAbruptStatement(table, catchBody, true, rejectReturn) ||
             containsAbruptStatement(table, finallyBody, true, true, true)) {
           addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an abrupt path that cannot run finally safely`);
           return;
