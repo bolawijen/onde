@@ -5,6 +5,7 @@ import { nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
+import { writeU32 } from "./args";
 import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
 import { jmp, ret, patchJump, load, movImm } from "./control-flow";
@@ -458,13 +459,24 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
       load(source, 5, 16 + (i - ARG_REG_COUNT) * 8, ctx);
     }
     storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
+    // Intern ids are shared across functions. Clear old binding facts before
+    // applying this parameter's own annotation so a same-named local in a
+    // previously emitted function cannot leak its buffer/string kind here.
+    ctx.bufferSizes[id] = undefined;
+    ctx.arrayVars[id] = 0;
+    ctx.bufferSigned[id] = 0;
+    ctx.bufferLengths[id] = undefined;
+    ctx.runtimeStringVars[id] = 0;
+    ctx.floatVars[id] = 0;
+    ctx.booleanVars[id] = 0;
+    ctx.objectLayouts[id] = undefined;
+    writeU32(ctx.stringVals, id, 0);
     if (table?.source) {
       const storage = functionParameterStorage(table, declaration, i);
       if (storage !== undefined) {
         if ((storage & PARAM_STORAGE_BYTES) !== 0) {
           ctx.bufferSizes[id] = 1;
           ctx.arrayVars[id] = 1;
-          ctx.bufferSigned[id] = 0;
         } else if ((storage & PARAM_STORAGE_ARRAY) !== 0) {
           ctx.bufferSizes[id] = 8;
           ctx.arrayVars[id] = 1;
@@ -560,6 +572,30 @@ function compileFunction(
   ctx.exceptionReturnJumps = [];
   // Warning collection is a Set in selfhost mode; diagnostics are already
   // deduplicated at insertion time and are not rewritten by array index.
+  const metadata = {
+    bufferSizes: ctx.bufferSizes.slice(),
+    arrayVars: ctx.arrayVars.slice(),
+    bufferSigned: ctx.bufferSigned.slice(),
+    bufferLengths: ctx.bufferLengths.slice(),
+    runtimeStringVars: ctx.runtimeStringVars.slice(),
+    floatVars: ctx.floatVars.slice(),
+    booleanVars: ctx.booleanVars.slice(),
+    objectLayouts: ctx.objectLayouts.slice(),
+    stringValsLength: ctx.stringVals.length,
+    stringVals: ctx.stringVals.buffer.slice(0, ctx.stringVals.length),
+  };
   walkFunctionBody(index, sf, fi, walkStatement, ctx);
   finishFunction(ctx);
+  ctx.bufferSizes = metadata.bufferSizes;
+  ctx.arrayVars = metadata.arrayVars;
+  ctx.bufferSigned = metadata.bufferSigned;
+  ctx.bufferLengths = metadata.bufferLengths;
+  ctx.runtimeStringVars = metadata.runtimeStringVars;
+  ctx.floatVars = metadata.floatVars;
+  ctx.booleanVars = metadata.booleanVars;
+  ctx.objectLayouts = metadata.objectLayouts;
+  if (ctx.stringVals.buffer.length < metadata.stringValsLength)
+    throw new RangeError("string metadata buffer shrank while emitting a function");
+  ctx.stringVals.buffer.set(metadata.stringVals);
+  ctx.stringVals.length = metadata.stringValsLength;
 }

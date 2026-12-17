@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { readU32, writeU32 } from "./args";
-import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
+import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByteIndexed, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
@@ -34,6 +34,7 @@ import { literalNullishness, isStringValue, isBooleanConditionSupported } from "
 import { argvIndex } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 
+import { mmapRegister } from "./syscall";
 import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableAssignment, applyTableCompound } from "./eval-assignment";
@@ -148,8 +149,13 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         }
         if (operator !== "??") {
           const op = operator === "**" ? BIN_POW : binOpFromOperator(operator);
-          if (op === undefined || operator === "+" &&
-              (isStringValue(table, left, ctx) || isStringValue(table, right, ctx))) return false;
+          if (op === undefined) return false;
+          if (operator === "+") {
+            const leftString = isStringValue(table, left, ctx);
+            const rightString = isStringValue(table, right, ctx);
+            if (leftString || rightString)
+              return leftString && rightString && concatenateStrings(dest, table, left, right, ctx);
+          }
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
         }
@@ -255,6 +261,89 @@ export function expr(dest: number, expr: ts.Expression | AstTable, ctx: Compiler
 }
 
 const evalExpression = expr;
+
+function concatenateStrings(
+  dest: number, table: AstTable, left: number, right: number, ctx: CompilerContext,
+): boolean {
+  // Evaluate and preserve both C-string pointers across the mmap syscall.
+  if (!evalExpression(8, table, ctx, left)) return false;
+  pushReg(8, ctx);
+  if (!evalExpression(9, table, ctx, right)) {
+    popReg(8, ctx);
+    return false;
+  }
+  popReg(8, ctx);
+
+  // Calculate the byte lengths. The pointer registers remain live throughout.
+  movImm(10, 0, ctx);
+  const leftLoop = ctx.instructs.length;
+  loadByteIndexed(11, 8, 10, ctx);
+  cmp({ reg: 11 }, { imm: 0 }, ctx);
+  const leftDone = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  addImm(10, 1, ctx);
+  const leftRepeat = jmp(ctx);
+  patchJump(leftRepeat, leftLoop, ctx);
+  patchJump(leftDone, ctx.instructs.length, ctx);
+  movReg(2, 10, ctx);
+
+  movImm(11, 0, ctx);
+  const rightLoop = ctx.instructs.length;
+  loadByteIndexed(1, 9, 11, ctx);
+  cmp({ reg: 1 }, { imm: 0 }, ctx);
+  const rightDone = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  addImm(11, 1, ctx);
+  const rightRepeat = jmp(ctx);
+  patchJump(rightRepeat, rightLoop, ctx);
+  patchJump(rightDone, ctx.instructs.length, ctx);
+  addReg(2, 11, ctx);
+  addImm(2, 1, ctx);
+
+  // Preserve source pointers and lengths while mmap clobbers syscall scratch.
+  pushReg(8, ctx);
+  pushReg(9, ctx);
+  pushReg(10, ctx);
+  pushReg(11, ctx);
+  mmapRegister(2, 0, ctx);
+  popReg(11, ctx);
+  popReg(10, ctx);
+  popReg(9, ctx);
+  popReg(8, ctx);
+
+  // Copy the left bytes. R10 currently contains its original length.
+  movImm(10, 0, ctx);
+  const copyLeft = ctx.instructs.length;
+  loadByteIndexed(1, 8, 10, ctx);
+  cmp({ reg: 1 }, { imm: 0 }, ctx);
+  const copyLeftDone = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  storeElemIndexed(0, 10, 1, 1, ctx);
+  addImm(10, 1, ctx);
+  const repeatCopyLeft = jmp(ctx);
+  patchJump(repeatCopyLeft, copyLeft, ctx);
+  patchJump(copyLeftDone, ctx.instructs.length, ctx);
+  movReg(2, 10, ctx);
+
+  // Copy the right bytes immediately after the left string.
+  movImm(11, 0, ctx);
+  const copyRight = ctx.instructs.length;
+  loadByteIndexed(1, 9, 11, ctx);
+  cmp({ reg: 1 }, { imm: 0 }, ctx);
+  const copyRightDone = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  movReg(10, 2, ctx);
+  addReg(10, 11, ctx);
+  storeElemIndexed(0, 10, 1, 1, ctx);
+  addImm(11, 1, ctx);
+  const repeatCopyRight = jmp(ctx);
+  patchJump(repeatCopyRight, copyRight, ctx);
+  patchJump(copyRightDone, ctx.instructs.length, ctx);
+
+  // Terminate the new string and return its mmap pointer in dest.
+  movReg(10, 2, ctx);
+  addReg(10, 11, ctx);
+  movImm(1, 0, ctx);
+  storeElemIndexed(0, 10, 1, 1, ctx);
+  if (dest !== 0) movReg(dest, 0, ctx);
+  return true;
+}
 
 function clearDeletedProperty(
   dest: number, base: number, offset: number, slot: number, ctx: CompilerContext,
