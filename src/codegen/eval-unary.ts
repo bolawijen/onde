@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { readIntern } from "../name";
+import { readIntern, readNameLocation } from "../name";
 import { operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
@@ -71,8 +71,10 @@ export function unaryExpression(
       if (operator === "++" || operator === "--") {
         const increment = operator === "++";
         if (table.kinds[operand] === SyntaxKind.Identifier) {
+          const nameId = readIntern(astText(table, operand), ctx);
+          if (!readNameLocation(nameId, ctx)) return false;
           return updateExpressionValue(dest, table, ctx, operand, increment, true, callbacks,
-            () => callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx));
+            () => callbacks.updateName(nameId, increment, ctx));
         }
         if (stableTableUpdateProperty(table, operand)) {
           return updateExpressionValue(dest, table, ctx, operand, increment, true, callbacks,
@@ -116,8 +118,10 @@ export function unaryExpression(
     if (unary.operator === SyntaxKind.PlusPlusToken || unary.operator === SyntaxKind.MinusMinusToken) {
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
       if (unary.operand.kind === SyntaxKind.Identifier) {
+        const nameId = readIntern(identifierText(unary.operand as ts.Identifier), ctx);
+        if (!readNameLocation(nameId, ctx)) return false;
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, true, callbacks,
-          () => callbacks.updateName(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx));
+          () => callbacks.updateName(nameId, increment, ctx));
       }
       if (stableExpressionUpdateProperty(unary.operand)) {
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, true, callbacks,
@@ -151,8 +155,10 @@ export function unaryExpression(
         return false;
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
       if (unary.operand.kind === SyntaxKind.Identifier) {
+        const nameId = readIntern(identifierText(unary.operand as ts.Identifier), ctx);
+        if (!readNameLocation(nameId, ctx)) return false;
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, false, callbacks,
-          () => callbacks.updateName(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx));
+          () => callbacks.updateName(nameId, increment, ctx));
       }
       if (stableExpressionUpdateProperty(unary.operand)) {
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, false, callbacks,
@@ -165,8 +171,10 @@ export function unaryExpression(
     if (operator !== "++" && operator !== "--") return false;
     const increment = operator === "++";
     if (table.kinds[operand] === SyntaxKind.Identifier) {
+      const nameId = readIntern(astText(table, operand), ctx);
+      if (!readNameLocation(nameId, ctx)) return false;
       return updateExpressionValue(dest, table, ctx, operand, increment, false, callbacks,
-        () => callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx));
+        () => callbacks.updateName(nameId, increment, ctx));
     }
     if (stableTableUpdateProperty(table, operand)) {
       return updateExpressionValue(dest, table, ctx, operand, increment, false, callbacks,
