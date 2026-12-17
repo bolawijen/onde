@@ -19,7 +19,7 @@ export function sourceCall(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, statement = false,
   evaluate?: TableExpressionEvaluator,
 ): boolean {
-  const byteCall = bytesTableCall(dest, table, index, ctx);
+  const byteCall = bytesTableCall(dest, table, index, ctx, evaluate);
   if (byteCall !== undefined) return byteCall;
   return lowerSourceCall(dest, table, index, ctx, statement, evaluate, resolveNamespaceFunction);
 }

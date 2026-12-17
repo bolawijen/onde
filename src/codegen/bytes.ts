@@ -10,8 +10,9 @@ import { identifierText } from "../parser/identifier";
 import { mmap, mmapRegister } from "./syscall";
 import { getBuffer, registerBuffer, numericLiteral } from "./tables";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
-import { addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
-import { CMP_NE } from "./ops";
+import { addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
+import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
+import { exitProcess } from "./syscall";
 
 function astName(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
@@ -101,7 +102,24 @@ export function allocBytesFromCString(name: string, sourceName: string, ctx: Com
 
   const id = writeIntern(name, ctx);
   registerBuffer(name, 1, false, 0, ctx);
-  ctx.arrayVars[id] = 1;
+  ctx.arrayVars[id] = 3;
+  return true;
+}
+
+// Allocate a growable Bytes value with a 16-byte length/capacity header.
+export function allocDynamicBytes(name: string, capacity: number, ctx: CompilerContext): boolean {
+  if (!Number.isSafeInteger(capacity) || capacity < 0 || capacity + 16 > 0x7ffff000)
+    return false;
+  const reg = typedArrayRegister(name, ctx);
+  if (reg === undefined) return false;
+  mmap(Math.max(1, capacity + 16), reg, ctx);
+  storeElemImm(reg, 0, 0, 8, ctx);
+  storeElemImm(reg, 8, capacity, 8, ctx);
+  addImm(reg, 16, ctx);
+  commitTypedArrayRegister(name, reg, ctx);
+  const id = writeIntern(name, ctx);
+  registerBuffer(name, 1, false, 0, ctx);
+  ctx.arrayVars[id] = 3;
   return true;
 }
 
@@ -109,16 +127,59 @@ export function allocBytesFromCString(name: string, sourceName: string, ctx: Com
 /** Lower Bytes.writeUtf8(string) for a buffer created by allocBytesFromCString. */
 export function bytesTableCall(
   dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
+  evaluate?: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
 ): boolean | undefined {
   const callee = table.firstChildren[callIndex];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression ||
       operatorText(table, callee) === "?.") return undefined;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astName(table, property) !== "writeUtf8") return undefined;
+  if (receiver === -1 || property === -1 || table.kinds[receiver] !== SyntaxKind.Identifier)
+    return undefined;
 
-  const bufferId = getBuffer(astName(table, receiver), ctx);
+  const method = astName(table, property);
+  const receiverName = astName(table, receiver);
+  const bufferId = getBuffer(receiverName, ctx);
+  if (method === "getUint8") {
+    if (bufferId < 0 || ctx.arrayVars[bufferId] !== 3 || ctx.bufferSizes[bufferId] !== 1)
+      return undefined;
+    const argument = table.nextSiblings[callee];
+    if (argument === -1 || table.nextSiblings[argument] !== -1 || !evaluate) return false;
+    const location = readNameLocation(bufferId, ctx);
+    if (!location) return false;
+    const base = location.kind === "global" && location.register !== undefined
+      ? location.register : dest === 8 ? 9 : 8;
+    if (!(location.kind === "global" && location.register !== undefined))
+      loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
+    const candidates = [10, 11, 9, 8];
+    let indexRegister = -1;
+    for (let i = 0; i < candidates.length; i++)
+      if (candidates[i] !== base && candidates[i] !== dest) { indexRegister = candidates[i]; break; }
+    if (indexRegister < 0) return false;
+    pushReg(base, ctx);
+    if (!evaluate(indexRegister, table, ctx, argument)) {
+      popReg(base, ctx);
+      return false;
+    }
+    popReg(base, ctx);
+    loadElem(11, base, -16, 8, false, ctx);
+    cmp({ reg: indexRegister }, { imm: 0 }, ctx);
+    const negative = jccFalse(cmpJccFalse(CMP_GE), ctx);
+    cmp({ reg: indexRegister }, { reg: 11 }, ctx);
+    const outOfRange = jccFalse(cmpJccFalse(CMP_LT), ctx);
+    const valid = jmp(ctx);
+    const failed = ctx.instructs.length;
+    patchJump(negative, failed, ctx);
+    patchJump(outOfRange, failed, ctx);
+    exitProcess(ctx, 1);
+    patchJump(valid, ctx.instructs.length, ctx);
+    loadByteIndexed(dest, base, indexRegister, ctx);
+    return true;
+  }
+  if (method !== "writeUtf8") return undefined;
+
+  if (bufferId < 0 || ctx.arrayVars[bufferId] !== 3 || ctx.bufferSizes[bufferId] !== 1)
+    return undefined;
   if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
     return undefined;
 

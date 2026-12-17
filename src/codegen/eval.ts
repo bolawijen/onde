@@ -8,7 +8,7 @@ import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, loadElem,
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
-import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
+import { allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
@@ -199,7 +199,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.CallExpression: {
       if (table) {
-        const byteCall = bytesTableCall(dest, table, index, ctx);
+        const byteCall = bytesTableCall(dest, table, index, ctx, evalExpression);
         if (byteCall !== undefined) return byteCall;
         const mapCall = mapTableCall(dest, table, index, ctx, exprImpl);
         if (mapCall !== undefined) return mapCall;
@@ -643,6 +643,10 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
             allocBytesFromCString(astText(list, binding), astText(list, receiver), ctx))
           return;
       }
+      if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier &&
+          astText(list, callee) === "Bytes" && argument === -1 &&
+          allocDynamicBytes(astText(list, binding), 8192, ctx))
+        return;
       const capacity = argument === -1 ? undefined : constantNumber(list, argument, ctx);
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
           lastArgument === -1 && capacity !== undefined && Number.isSafeInteger(capacity) && capacity >= 0 &&

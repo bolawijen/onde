@@ -394,9 +394,48 @@ export function functionBlobs(
   }
 }
 
+function functionParameterStorage(
+  table: AstTable, declaration: number, parameterIndex: number,
+): { size: number; kind: number } | undefined {
+  let parameter = table.firstChildren[declaration];
+  if (parameter === -1) return undefined;
+  parameter = table.nextSiblings[parameter];
+  let current = 0;
+  while (parameter !== -1 && table.kinds[parameter] !== SyntaxKind.Block) {
+    if (current === parameterIndex) {
+      const start = table.starts[parameter] + nodeLength(table, parameter);
+      const next = table.nextSiblings[parameter];
+      let end: number;
+      if (next !== -1 && table.kinds[next] === SyntaxKind.Identifier) {
+        end = table.starts[next];
+      } else {
+        let block = next;
+        while (block !== -1 && table.kinds[block] !== SyntaxKind.Block)
+          block = table.nextSiblings[block];
+        end = block === -1 ? table.source.length : table.starts[block];
+        for (let at = start; at < end; at++) {
+          if (table.source.getUint8(at) === 0x29) { end = at; break; }
+        }
+      }
+      if (end < start) return undefined;
+      const annotation = readUtf8(table.source, start, end - start);
+      if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return { size: 1, kind: 3 };
+      if (/\[\s*\]/.test(annotation) || /(^|[^\w$])(?:ReadonlyArray|Array)\s*</.test(annotation))
+        return { size: 8, kind: 1 };
+      return undefined;
+    }
+    current++;
+    parameter = table.nextSiblings[parameter];
+  }
+  return undefined;
+}
+
 function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
+  const table = ctx.funcSources[fi] as AstTable;
+  const declaration = ctx.funcStmts[fi];
   for (let i = 0; i < ctx.funcParamCounts[fi]; i++) {
-    const location = writeNameLocation(ctx.funcParamNames[ctx.funcParamStarts[fi] + i], ctx);
+    const id = ctx.funcParamNames[ctx.funcParamStarts[fi] + i];
+    const location = writeNameLocation(id, ctx);
     if (location === undefined) continue;
     let source: number;
     if (i < ARG_REG_COUNT) {
@@ -406,6 +445,14 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
       load(source, 5, 16 + (i - ARG_REG_COUNT) * 8, ctx);
     }
     storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
+    if (table?.source) {
+      const storage = functionParameterStorage(table, declaration, i);
+      if (storage !== undefined) {
+        ctx.bufferSizes[id] = storage.size;
+        ctx.arrayVars[id] = storage.kind;
+        ctx.bufferSigned[id] = 0;
+      }
+    }
   }
 }
 

@@ -211,7 +211,7 @@ function userCallArguments(
   // Keep the stack aligned while preserving earlier register arguments across
   // a nested call. Stack-passed arguments live above this temporary save area.
   const preservePrevious = containsSourceCall(table, arg);
-  const preserveCount = Math.min(argIndex, ARG_REG_COUNT);
+  const preserveCount = argIndex < ARG_REG_COUNT ? argIndex : ARG_REG_COUNT;
   const alignmentPad = preservePrevious && (preserveCount & 1) !== 0;
   if (preservePrevious) {
     if (alignmentPad) subImm(4, 8, ctx);
