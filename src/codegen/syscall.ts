@@ -1,5 +1,6 @@
 import type { CompilerContext } from "./context";
-import { movImm, movReg } from "./control-flow";
+import { jccFalse, movImm, movReg, patchJump } from "./control-flow";
+import { emitRuntimeException } from "./runtime-exception";
 import { isNameVarRegister } from "../name";
 
 export const SYS_READ          = 0x00;
@@ -106,14 +107,12 @@ export function mmap(size: number, dest: number, ctx: CompilerContext): void {
     0x0f, 0x05,                                              // syscall
   );
 
-  // mmap returns -errno on failure. exit rather than treating it as a pointer.
-  ctx.instructs.push(
-    0x48, 0x85, 0xc0,             // test rax, rax
-    0x79, 0x0c,                   // jns past the 12-byte failure exit
-    0xbf, 0x01, 0, 0, 0,         // mov edi, 1
-    0xb8, SYS_EXIT, 0, 0, 0,    // mov eax, SYS_exit
-    0x0f, 0x05,
-  );
+  // mmap returns -errno on failure. Route it through the same active
+  // catch/finally stack as exceptions raised by user functions and plugins.
+  ctx.instructs.push(0x48, 0x85, 0xc0); // test rax, rax
+  const success = jccFalse(0x89, ctx); // jns success
+  emitRuntimeException(ctx);
+  patchJump(success, ctx.instructs.length, ctx);
 
   if (dest === REG_R12) ctx.instructs.push(0x49, 0x89, 0xc4); // mov r12, rax
   if (dest !== REG_R12) movReg(dest, 0, ctx);               // mov dest, rax
