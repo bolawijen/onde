@@ -1189,6 +1189,10 @@ export function parse(source: Bytes): AstTable {
         if (angle === 0 && square === 0 && brace === 0 && paren === 0 && stops.includes(kind)) return;
         if (kind === SyntaxKind.LessThanToken) angle++;
         else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+        else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle > 0)
+          angle = Math.max(0, angle - 2);
+        else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle > 0)
+          angle = Math.max(0, angle - 3);
         else if (kind === SyntaxKind.OpenBracketToken) square++;
         else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
         else if (kind === SyntaxKind.OpenBraceToken) brace++;
