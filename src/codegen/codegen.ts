@@ -960,7 +960,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
             for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
               pending.push(child);
           }
-          if (catchBindingIsRead && !inFunction(ctx)) {
+          if (catchBindingIsRead && ctx.activeFunction < 0) {
             addWarning(ctx, `source TryStatement at byte ${table.starts[index]} reads a catch binding outside a function`);
             return;
           }
@@ -985,7 +985,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         // At module scope, returns cannot leave a protected region. Reject
         // them before the speculative body pass so rollback cannot erase the
         // diagnostic for a top-level return.
-        const rejectReturn = !inFunction(ctx);
+        const rejectReturn = ctx.activeFunction < 0;
         if (containsAbruptStatement(table, tryBody, false, rejectReturn) ||
             catchBody !== -1 && containsAbruptStatement(table, catchBody, false, rejectReturn) ||
             containsAbruptStatement(table, finallyBody, true, true, true)) {
