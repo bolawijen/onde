@@ -19,7 +19,7 @@ export function arrayLiteralElements(
       return undefined;
     const nested = arrayLiteralElements(table, spread, depth + 1);
     if (nested === undefined) return undefined;
-    elements.push(...nested);
+    for (const element of nested) elements.push(element);
   }
   return elements;
 }
