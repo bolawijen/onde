@@ -8,7 +8,7 @@ import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByteIndexed, movIm
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, decodeSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
-import { allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
+import { allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
@@ -225,7 +225,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.NewExpression:
-      return mapConstruction(dest, expr, ctx, index) || setConstruction(dest, expr, ctx, index);
+      return mapConstruction(dest, expr, ctx, index) ||
+        setConstruction(dest, expr, ctx, index) ||
+        typedArrayConstruction(dest, expr, ctx, index);
 
     case SyntaxKind.Identifier: {
       const name = table
