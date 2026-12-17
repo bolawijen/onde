@@ -74,7 +74,7 @@ test("source throw resolves compile-time string identifiers", () => {
   const result = emittedText('const message = "from local"; throw message;');
 
   expect(Array.from(result.warnings)).toEqual([]);
-  expect(result.data).toContain("from local\\n");
+  expect(result.data).toContain("from local\n");
 });
 
 test("source throw prints a runtime argv string without a static message", () => {
