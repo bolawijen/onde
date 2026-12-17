@@ -63,3 +63,27 @@ test("delete clears a known object property through a computed string key", () =
   expect(ctx.objectPropObjectIds[slot]).toBe(-1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
+
+test("delete resolves a computed key from a const string binding", () => {
+  const ctx = compile('let state = { value: 17 }; const key = "value"; delete state[key];');
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValues[slot]).toBeUndefined();
+  expect(ctx.objectPropObjectIds[slot]).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("delete resolves a computed key from a folded const string expression", () => {
+  const ctx = compile('let state = { value: 17 }; const prefix = "val"; delete state[prefix + "ue"];');
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValues[slot]).toBeUndefined();
+  expect(ctx.objectPropObjectIds[slot]).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
