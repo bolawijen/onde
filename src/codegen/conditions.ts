@@ -47,7 +47,8 @@ function nodeEnvExpectedValue(table: AstTable, literal: number, ctx: CompilerCon
 }
 
 function patchNodeEnvMismatches(mismatches: number[], ctx: CompilerContext): void {
-  for (const jump of mismatches) patchJump(jump, ctx.instructs.length, ctx);
+  for (let index = 0; index < mismatches.length; index++)
+    patchJump(mismatches[index], ctx.instructs.length, ctx);
 }
 
 function emitNodeEnvCandidate(expected: string, ctx: CompilerContext, scan: number): number {
@@ -150,7 +151,8 @@ function emitOrBranches(
 }
 
 function patchBooleanJumps(jumps: number[], target: number, ctx: CompilerContext): void {
-  for (const jump of jumps) patchJump(jump, target, ctx);
+  for (let index = 0; index < jumps.length; index++)
+    patchJump(jumps[index], target, ctx);
 }
 
 function emitBooleanResult(dest: number, state: BooleanLoweringState, ctx: CompilerContext): void {
