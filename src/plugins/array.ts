@@ -46,9 +46,11 @@ export function isArray(args: number, ctx: CompilerContext): number {
   }
 
   const value = readArgValue(args, 0, ctx);
+  const detail = typeof ctx.sourcePluginCallDebug === "string"
+    ? ` (${ctx.sourcePluginCallDebug})` : "";
   if (kind === undefined || value === undefined)
-    throw new TypeError("Array.isArray cannot classify an unsupported argument");
-  throw new TypeError("Array.isArray cannot classify an unknown runtime value yet");
+    throw new TypeError(`Array.isArray cannot classify an unsupported argument${detail}`);
+  throw new TypeError(`Array.isArray cannot classify an unknown runtime value yet${detail}`);
 }
 
 plugin({
