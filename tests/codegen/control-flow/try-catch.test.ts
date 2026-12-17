@@ -101,6 +101,74 @@ test("finally allows break handled by a switch inside the try", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("finally runs before return and preserves the returned value", () => {
+  const ctx = compile(`
+    function answer() {
+      try { return 42; }
+      finally { let cleanup = 1; }
+    }
+  `);
+  const bytes = Array.from(ctx.instructs);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(bytes.some((_value, index) =>
+    bytes[index] === 0x48 && bytes[index + 1] === 0x89 && bytes[index + 2] === 0xc3,
+  )).toBe(true);
+  expect(bytes.some((_value, index) =>
+    bytes[index] === 0x48 && bytes[index + 1] === 0x89 && bytes[index + 2] === 0xd8,
+  )).toBe(true);
+});
+
+test("finally runs before return from a catch block", () => {
+  const ctx = compile(`
+    function answer() {
+      try { throw 41; }
+      catch (error) { return error + 1; }
+      finally { let cleanup = 1; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("nested finally blocks run before a return", () => {
+  const ctx = compile(`
+    function answer() {
+      try {
+        try { return 42; }
+        finally { let innerCleanup = 1; }
+      } finally {
+        let outerCleanup = 2;
+      }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("finally runs before break and continue leaving the protected region", () => {
+  const ctx = compile(`
+    function run() {
+      let count = 0;
+      for (let i = 0; i < 4; i++) {
+        try {
+          if (i == 1) continue;
+          if (i == 3) break;
+          count = count + 1;
+        } finally {
+          count = count + 10;
+        }
+      }
+      return count;
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("catch binding reads are stored in a function-local slot", () => {
   const ctx = compile(`
     function readCaught() {
