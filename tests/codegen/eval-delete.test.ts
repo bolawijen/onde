@@ -96,7 +96,7 @@ test("delete lowers a dynamic array index with bounds guards", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   // The function parameter remains a runtime value, so the dynamic path emits
   // both negative-index and length checks before its store.
-  const bytes = Array.from(ctx.instructs);
+  const bytes = Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
   expect(bytes.includes(0x0f)).toBe(true);
   expect(bytes.includes(0xe9)).toBe(true);
 });
