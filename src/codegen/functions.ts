@@ -253,6 +253,11 @@ function registerTableArrowFunction(
     addArrowWarning(table, arrow, ctx, `has ${info.params.length} parameters; the current limit is ${MAX_FUNCTION_PARAM_COUNT}`);
     return;
   }
+  if (table.kinds[info.body] === SyntaxKind.ObjectLiteralExpression ||
+      table.kinds[info.body] === SyntaxKind.ArrayLiteralExpression) {
+    addArrowWarning(table, arrow, ctx, "object/array concise bodies are not supported");
+    return;
+  }
   // This first implementation intentionally supports module-scope bindings.
   // There is no lexical closure environment in the current native ABI.
   const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
@@ -279,21 +284,6 @@ function registerTableArrowFunction(
   const returnInfo = { layout: -1, paramIndex: -1 };
   if (table.kinds[info.body] === SyntaxKind.Block) {
     scanTableReturns(table, info.body, ctx, params, localLayouts, localParamIndices, returnInfo);
-  } else if (table.kinds[info.body] === SyntaxKind.ObjectLiteralExpression) {
-    // Object-valued concise bodies need the object-return ABI; leave those
-    // explicit rather than silently returning the literal's placeholder.
-    addArrowWarning(table, arrow, ctx, "object-valued concise bodies are not supported");
-    ctx.funcNames.pop();
-    ctx.funcParamStarts.pop();
-    ctx.funcParamCounts.pop();
-    ctx.funcParamNames.length -= params.length;
-    ctx.funcParamLayoutIds.length -= params.length;
-    ctx.funcLocalCounts.pop();
-    ctx.funcStmts.pop();
-    ctx.funcSources.pop();
-    ctx.funcOwnerSources.pop();
-    ctx.funcOffsets.pop();
-    return;
   }
   ctx.funcLocalCounts.push(localCount);
   ctx.funcReturnLayouts.push(returnInfo.layout);
