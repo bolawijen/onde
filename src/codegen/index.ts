@@ -316,11 +316,13 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
     if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
     const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
     const initializer = source.nextSiblings[name];
-    // Dead const removal is only valid when evaluating the initializer has no
-    // runtime effects. In particular, an unused result binding must not erase
-    // a function call initializer.
-    if (!canDiscardModuleInitializer(source, initializer, ctx)) return false;
-    if (text !== "CmpOp" && text !== "BinOp" && text !== "syntaxKindNames") {
+    const specialConstant = text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames";
+    const functionAlias = initializer !== -1 && source.kinds[initializer] === SyntaxKind.Identifier &&
+      funcIndexInSource(readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer)), source, ctx) !== -1;
+    // These compiler metadata tables are deliberately erased, and imported
+    // function aliases are compile-time names even when their alias is used.
+    if (!specialConstant && !functionAlias && !canDiscardModuleInitializer(source, initializer, ctx)) return false;
+    if (!specialConstant && !functionAlias) {
       const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
       if (occurrenceCount > 1) return false;
     }
