@@ -122,6 +122,7 @@ export type CompilerContext = {
   exceptionReturnJumps: number[] | null,
   callExceptionHandler: (() => void) | null,
   entryStackBaseReady: boolean,
+  entryStackBaseOffset: number,
 
   // Packed global compile-time flags: a bitset over the FLAG_* bit masks below.
   // Test a flag with `flags & FLAG_X`, set it with `flags |= FLAG_X`.
@@ -275,6 +276,7 @@ export function createContext(): CompilerContext {
     exceptionReturnJumps: null,
     callExceptionHandler: null,
     entryStackBaseReady: false,
+    entryStackBaseOffset: -1,
 
     flags: 0,
     warnings: new Set<string>(),

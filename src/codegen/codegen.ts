@@ -5,8 +5,8 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readUtf8, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
-import { cmp, jccFalse, jmp, patchJump, movImm, movReg, subImm } from "./control-flow";
-import { patchImm32 } from "./patch";
+import { cmp, jccFalse, jmp, load, patchJump, movImm, movReg, store, subImm } from "./control-flow";
+import { movPatch, patchImm32 } from "./patch";
 import { exitProcess, SYS_WRITE } from "./syscall";
 import { collectFunctions, functionBlobs, inFunction, recordReturn, recordExceptionReturn } from "./functions";
 import { resetTables } from "./tables";
@@ -326,12 +326,27 @@ function runPendingFinalizers(
 // payload in RAX. Restore the caller's stable stack baseline before running
 // finalizers or entering a catch block: argument evaluation may have temporary
 // pushes or outgoing stack arguments outstanding at the call site.
-function handleCallException(ctx: CompilerContext): void {
-  movReg(4, 5, ctx); // rsp = rbp (entry baseline at module level)
-  if (ctx.functionFrame) subImm(4, ctx.functionFrame.frameSize, ctx);
+function saveEntryStackBase(ctx: CompilerContext): void {
+  if (ctx.entryStackBaseOffset < 0) {
+    ctx.entryStackBaseOffset = ctx.internPool.length;
+    ctx.internPool.push(new Uint8Array(8));
+  }
+  movPatch(8, ctx.entryStackBaseOffset, ctx);
+  store(8, 0, 4, ctx);
+  ctx.entryStackBaseReady = true;
+}
 
+function handleCallException(ctx: CompilerContext): void {
   const handlerIndex = ctx.exceptionJumps.length - 1;
   const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
+  if (inFunction(ctx)) {
+    movReg(4, 5, ctx);
+    if (ctx.functionFrame) subImm(4, ctx.functionFrame.frameSize, ctx);
+  } else if (ctx.entryStackBaseReady &&
+      (handler !== undefined || ctx.finallyStack.length > 0)) {
+    movPatch(8, ctx.entryStackBaseOffset, ctx);
+    load(4, 8, 0, ctx);
+  }
   if (handler !== undefined) {
     const depth = ctx.exceptionFinallyDepths[handlerIndex] ?? ctx.finallyStack.length;
     if (!runPendingFinalizers("throw", ctx, depth)) {
@@ -546,12 +561,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
   switch (kind) {
     case SyntaxKind.SourceFile: {
       const sf = node as ts.SourceFile & AstTable;
-      // Keep the process-entry stack pointer available to module-level catch
-      // handlers. Function prologues temporarily replace rbp and restore it.
-      if (!ctx.entryStackBaseReady) {
-        movReg(5, 4, ctx);
-        ctx.entryStackBaseReady = true;
-      }
+      // Exception edges are checked at user-function call sites. A module
+      // stack baseline is saved lazily only when a top-level try can catch or
+      // run finally; programs without try/catch keep their normal entry ABI.
       ctx.callExceptionHandler = () => handleCallException(ctx);
       collectFunctions(sf, ctx);
       if (sf.source) visitTableChildren(index, sf, ctx);
@@ -1075,6 +1087,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           return;
         }
       }
+
+      if (!inFunction(ctx) && (catchClause !== -1 || finallyBody !== -1))
+        saveEntryStackBase(ctx);
 
       const checkpoint = checkpointCodegen(ctx);
       const initialWarnings = ctx.warnings.size;
