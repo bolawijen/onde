@@ -74,6 +74,75 @@ function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContex
   return resolveNamespaceFunction(table, receiver, property, ctx);
 }
 
+function inferCallParameterLayouts(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  let changed = false;
+  if (table.kinds[index] === SyntaxKind.CallExpression) {
+    const target = resolveUserFunction(table, index, ctx);
+    if (target >= 0) {
+      const start = ctx.funcParamStarts[target] ?? 0;
+      const count = ctx.funcParamCounts[target] ?? 0;
+      const callee = table.firstChildren[index];
+      let argument = callee === -1 ? -1 : table.nextSiblings[callee];
+      for (let parameter = 0; parameter < count && argument !== -1; parameter++) {
+        const inferred = objectValueLayout(table, argument, ctx);
+        if (inferred >= 0) {
+          const layoutIndex = start + parameter;
+          const state = ctx.funcParamLayoutStates[layoutIndex] ?? 0;
+          if (state === 0) {
+            ctx.funcParamLayoutIds[layoutIndex] = inferred;
+            ctx.funcParamLayoutStates[layoutIndex] = 1;
+            changed = true;
+          } else if (state === 1 && ctx.funcParamLayoutIds[layoutIndex] !== inferred) {
+            ctx.funcParamLayoutStates[layoutIndex] = 2;
+            changed = true;
+          }
+        }
+        argument = table.nextSiblings[argument];
+      }
+    }
+  }
+  for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
+    if (table.kinds[child] === SyntaxKind.FunctionDeclaration) continue;
+    if (inferCallParameterLayouts(table, child, ctx)) changed = true;
+  }
+  return changed;
+}
+
+// Resolve object-parameter layouts before emitting any function body. Without
+// this pass, a callee emitted earlier than its caller sees unknown parameters
+// and loses otherwise-lowerable property/condition expressions. Iterate because
+// a caller may itself receive a known object layout from another function.
+export function inferFunctionParameterLayouts(ctx: CompilerContext): void {
+  const previousFunction = ctx.activeFunction;
+  const sources = ctx.moduleSources;
+  const maxPasses = ctx.funcNames.length + 1;
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let changed = false;
+    ctx.activeFunction = -1;
+    for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
+      const table = sources[sourceIndex];
+      for (let node = table.firstChildren[0]; node !== -1; node = table.nextSiblings[node]) {
+        if (table.kinds[node] === SyntaxKind.FunctionDeclaration) continue;
+        if (inferCallParameterLayouts(table, node, ctx)) changed = true;
+      }
+    }
+    for (let fi = 0; fi < ctx.funcNames.length; fi++) {
+      const table = ctx.funcSources[fi] as AstTable;
+      const declaration = ctx.funcStmts[fi];
+      let body = table.firstChildren[declaration];
+      while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
+        body = table.nextSiblings[body];
+      if (body === -1) continue;
+      ctx.activeFunction = fi;
+      for (let node = table.firstChildren[body]; node !== -1; node = table.nextSiblings[node]) {
+        if (inferCallParameterLayouts(table, node, ctx)) changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  ctx.activeFunction = previousFunction;
+}
+
 // Lower calls to functions declared in the current source AST. Arguments are
 // evaluated directly into the platform argument registers, then the shared
 // rel32 call record is patched after function bodies are emitted.

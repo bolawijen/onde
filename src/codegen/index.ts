@@ -5,6 +5,7 @@ import { visit } from "./codegen";
 import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
+import { inferFunctionParameterLayouts } from "./call-user";
 import { validateLinkedDependencies } from "./module-validation";
 import { checkImports, exportsFor, importInfo, linkedDependency, resolveExportBinding, sourceIdFor } from "./module-linking";
 import { moduleImports } from "./module-resolution";
@@ -491,6 +492,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       addWarning(ctx, `source linked import "${name}" is not a linked function or constant`);
     }
   }
+  inferFunctionParameterLayouts(ctx);
   functionBlobs(0, entry, visit, ctx);
   return ctx;
 }
