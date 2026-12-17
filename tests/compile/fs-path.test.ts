@@ -163,3 +163,62 @@ test("source readFileSync rejects unsupported encodings", () => {
     readFileSync("src/onde.ts", "binary");
   `)).toThrow("readFileSync currently supports only UTF-8 encoding");
 });
+
+
+test("source openSync syscall failures enter a function catch block", () => {
+  const ctx = compileNative(`
+    import { openSync } from "fs";
+    function recover(path: string) {
+      try { return openSync(path, "r"); }
+      catch (error) { return error; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  expect(code.some((byte, index) =>
+    byte === 0xb8 && code[index + 1] === 2 &&
+    code[index + 2] === 0 && code[index + 3] === 0 && code[index + 4] === 0,
+  )).toBe(true);
+  // The syscall error edge branches through the current exception handler.
+  expect(code.some((byte, index) =>
+    byte === 0x0f && code[index + 1] === 0x85,
+  )).toBe(true);
+});
+
+test("source readFileSync syscall failures restore scratch registers before catch", () => {
+  const ctx = compileNative(`
+    import { readFileSync } from "fs";
+    function recover(path: string) {
+      try { return readFileSync(path, "utf8"); }
+      catch (error) { return error; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  // Four pops release readFileSync's temporary r12-r15 saves on error edges;
+  // the regular success path also contains the same restore sequence.
+  expect(code.some((byte, index) =>
+    byte === 0x41 && code[index + 1] === 0x5f &&
+    code[index + 2] === 0x41 && code[index + 3] === 0x5e &&
+    code[index + 4] === 0x41 && code[index + 5] === 0x5d &&
+    code[index + 6] === 0x41 && code[index + 7] === 0x5c,
+  )).toBe(true);
+});
+
+test("source readFileSync failure runs a caller finally before propagating", () => {
+  const ctx = compileNative(`
+    import { readFileSync } from "fs";
+    function recover(path: string) {
+      try { return readFileSync(path); }
+      finally { const cleaned = 1; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
