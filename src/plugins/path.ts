@@ -409,6 +409,6 @@ export function resolve(args: number, ctx: CompilerContext): number {
 plugin({
   name: "path",
   setup(build) {
-    build.module("path", "object", { basename, dirname, extname, join: resolve, resolve });
+    build.modules.push({ specifier: "path", loader: "object", members: { basename, dirname, extname, join: resolve, resolve } });
   },
 });
