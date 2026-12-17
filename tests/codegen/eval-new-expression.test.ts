@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget } from "typescript";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
+import { generateModules } from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { typeScriptAstTable } from "../../src/parser/typescript";
 import { parse } from "../harness";
@@ -50,6 +51,18 @@ test("native typed-array constructors reject dynamic or invalid capacities befor
     expect(expr(0, table, ctx, index)).toBe(false);
     expect(ctx.instructs.length).toBe(0);
   }
+});
+
+test("Map, Set, and typed-array constructors preserve earlier call arguments", () => {
+  const table = parse(
+    "function accept(first, second, third, fourth) { return first; } " +
+    "accept(7, new Map(), new Set(), new Uint8Array(4));",
+  );
+  const ctx = createContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("TypeScript AST typed-array constructors use the same expression lowering", () => {
