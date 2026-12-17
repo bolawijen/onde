@@ -18,6 +18,30 @@ import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, nodeLength, operatorText } 
 import { store } from "./control-flow";
 import { movPatch } from "./patch";
 
+function hasBunArgvReference(source: AstTable): boolean {
+  const table = source as AstTable;
+  if (table.kinds && table.firstChildren && table.nextSiblings) {
+    for (let index = 0; index < table.nodeCount; index++) {
+      if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) continue;
+      const receiver = table.firstChildren[index];
+      const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+      if (receiver === -1 || property === -1 ||
+          table.kinds[receiver] !== SyntaxKind.Identifier ||
+          table.kinds[property] !== SyntaxKind.Identifier) continue;
+      if (readUtf8(table.source, table.starts[receiver], nodeLength(table, receiver)) === "Bun" &&
+          readUtf8(table.source, table.starts[property], nodeLength(table, property)) === "argv")
+        return true;
+    }
+    return false;
+  }
+
+  // The TypeScript compatibility frontend does not expose packed child links.
+  // Its source text is a conservative fallback; false positives only reserve
+  // the process stack slot for programs mentioning Bun.
+  const text = (source as unknown as { text?: unknown }).text;
+  return typeof text === "string" && /\\bBun\\b/.test(text);
+}
+
 function initializeProcessStackBase(ctx: CompilerContext): void {
   if (ctx.processStackBaseOffset >= 0) return;
   ctx.processStackBaseOffset = ctx.internPool.length;
@@ -44,7 +68,7 @@ export { loadModuleGraph } from "./module-graph";
 export { resolveModulePath, resolveModulePathSync } from "./module-resolver";
 
 export function generate(ast: AstTable, ctx) {
-  initializeProcessStackBase(ctx);
+  if (hasBunArgvReference(ast)) initializeProcessStackBase(ctx);
   // Intern only the members of the enabled extensions, so an extension that is
   // not enabled contributes no names (and no data bytes) to the output.
   registerPluginFunctions(ctx);
@@ -292,7 +316,8 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   ctx.localImportNames.length = 0;
   registerPluginFunctions(ctx);
   resetTables(ctx);
-  initializeProcessStackBase(ctx);
+  if (moduleSources(entry, dependencies).some(hasBunArgvReference))
+    initializeProcessStackBase(ctx);
 
   collectFunctions(entry, ctx);
   for (const dependency of dependencies) collectFunctions(dependency.ast, ctx, true);
