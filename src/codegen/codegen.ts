@@ -442,30 +442,70 @@ function forOfValues(table: AstTable, index: number, ctx: CompilerContext): { na
 function forInTableKeys(table: AstTable, iterable: number): string[] | undefined {
   const kind = table.kinds[iterable];
   if (kind === SyntaxKind.ArrayLiteralExpression) {
+    const elements = arrayLiteralElements(table, iterable);
+    if (elements === undefined) return undefined;
     const keys: string[] = [];
-    for (let child = table.firstChildren[iterable]; child !== -1; child = table.nextSiblings[child])
-      keys.push(String(keys.length));
+    for (let index = 0; index < elements.length; index++) keys.push(String(index));
     return keys;
   }
   if (kind !== SyntaxKind.ObjectLiteralExpression) return undefined;
+
   const keys: string[] = [];
-  for (let property = table.firstChildren[iterable]; property !== -1; property = table.nextSiblings[property]) {
-    if (table.kinds[property] === SyntaxKind.SpreadAssignment) return undefined;
-    const name = table.firstChildren[property];
-    if (name === -1) return undefined;
-    const text = readUtf8(table.source, table.starts[name], nodeLength(table, name));
-    if (table.kinds[name] === SyntaxKind.StringLiteral) {
-      const key = decodeStringLiteral(text);
-      if (key === undefined) return undefined;
-      keys.push(key);
-    } else if (table.kinds[name] === SyntaxKind.NumericLiteral) {
-      const key = Number(text);
-      if (!Number.isFinite(key)) return undefined;
-      keys.push(String(key));
-    } else if (table.kinds[name] === SyntaxKind.Identifier) keys.push(text);
-    else return undefined;
+  const seen = new Set<string>();
+  const appendObjectKeys = (object: number, depth: number): boolean => {
+    if (depth > 64) return false;
+    for (let property = table.firstChildren[object]; property !== -1; property = table.nextSiblings[property]) {
+      if (table.kinds[property] === SyntaxKind.SpreadAssignment) {
+        const source = table.firstChildren[property];
+        if (source === -1 || table.kinds[source] !== SyntaxKind.ObjectLiteralExpression ||
+            !appendObjectKeys(source, depth + 1)) return false;
+        continue;
+      }
+      if (table.kinds[property] !== SyntaxKind.PropertyAssignment &&
+          table.kinds[property] !== SyntaxKind.ShorthandPropertyAssignment) return false;
+      const name = table.firstChildren[property];
+      if (name === -1) return false;
+      const raw = readUtf8(table.source, table.starts[name], nodeLength(table, name));
+      let key: string;
+      if (table.kinds[name] === SyntaxKind.StringLiteral) {
+        const decoded = decodeStringLiteral(raw);
+        if (decoded === undefined) return false;
+        key = decoded;
+      } else if (table.kinds[name] === SyntaxKind.NumericLiteral) {
+        const numeric = Number(raw.replaceAll("_", ""));
+        if (!Number.isFinite(numeric)) return false;
+        key = String(numeric);
+      } else if (table.kinds[name] === SyntaxKind.Identifier) {
+        key = raw;
+      } else return false;
+
+      // Repeated own keys do not create another for-in iteration. Keep the
+      // first insertion position, including when a later spread overwrites it.
+      if (!seen.has(key)) {
+        seen.add(key);
+        keys.push(key);
+      }
+    }
+    return true;
+  };
+  if (!appendObjectKeys(iterable, 0)) return undefined;
+
+  // ECMAScript enumerates integer-index keys in ascending order before
+  // the remaining string keys, whose insertion order is preserved.
+  const indices: number[] = [];
+  const strings: string[] = [];
+  for (const key of keys) {
+    if (/^(0|[1-9][0-9]*)$/.test(key)) {
+      const numeric = Number(key);
+      if (numeric < 0xffff_ffff && Number.isSafeInteger(numeric)) {
+        indices.push(numeric);
+        continue;
+      }
+    }
+    strings.push(key);
   }
-  return keys;
+  indices.sort((left, right) => left - right);
+  return indices.map(String).concat(strings);
 }
 
 
