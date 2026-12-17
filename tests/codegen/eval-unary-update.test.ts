@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
 import { movImm } from "../../src/codegen/control-flow";
 import { unaryExpression } from "../../src/codegen/eval-unary";
+import { writeIntern, writeNameLocation } from "../../src/name";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -11,6 +12,8 @@ function lower(source: string) {
     kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.PostfixUnaryExpression);
   expect(index).toBeGreaterThanOrEqual(0);
   const ctx = createContext();
+  const nameId = writeIntern("value", ctx);
+  writeNameLocation(nameId, ctx);
   const updates: boolean[] = [];
   let evaluations = 0;
 
