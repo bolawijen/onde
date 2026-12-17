@@ -253,8 +253,8 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 2, ctx); // SEEK_END
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
-  exitWhenComparisonFails(CMP_LE, REG_RAX, MAX_READ_FILE_SIZE, ctx);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => restoreReadFileScratchRegisters(ctx));
+  raiseWhenComparisonFails(CMP_LE, REG_RAX, MAX_READ_FILE_SIZE, ctx, () => restoreReadFileScratchRegisters(ctx));
   movReg(REG_R13, REG_RAX, ctx);
 
   // Rewind before reading the file contents.
@@ -263,7 +263,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 0, ctx); // SEEK_SET
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => restoreReadFileScratchRegisters(ctx));
 
   // mmap(fileLength + 1) leaves room for a trailing NUL, including empty files.
   ctx.instructs.push(0xb8, SYS_MMAP, 0, 0, 0);
@@ -275,7 +275,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => restoreReadFileScratchRegisters(ctx));
   movReg(REG_R14, REG_RAX, ctx);
 
   // Loop until the lseek-reported byte count has been read. A short read is
@@ -291,7 +291,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movReg(REG_RDX, REG_R13, ctx);
   subReg(REG_RDX, REG_R15, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => restoreReadFileScratchRegisters(ctx));
   cmp({ reg: REG_RAX }, { imm: 0 }, ctx);
   const eof = jccFalse(cmpJccFalse(CMP_NE), ctx);
   addReg(REG_R15, REG_RAX, ctx);
