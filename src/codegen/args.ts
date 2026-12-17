@@ -17,11 +17,7 @@ export const ARG_TYPED_BUFFER = 11;
 
 function isArrayStorage(value: unknown): value is unknown[] {
   if (typeof value !== "object" || value === null) return false;
-  const descriptor = Object.getOwnPropertyDescriptor(value, "length");
-  return descriptor !== undefined && "value" in descriptor &&
-    descriptor.writable === true && descriptor.enumerable === false &&
-    descriptor.configurable === false &&
-    Number.isSafeInteger(descriptor.value) && descriptor.value >= 0;
+  return Object.getPrototypeOf(value) === Array.prototype;
 }
 
 export function writeU32(bytes: Bytes, index: number, value: number): void {
