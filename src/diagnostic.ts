@@ -22,9 +22,11 @@ export function addWarning(ctx: CompilerContext, warning: string): void {
   const key = warningKey(normalized);
   if (ctx.warningKeys.has(key)) return;
   ctx.warningKeys.add(key);
-  // Keep the first source byte for selfhost failures so a blocked dependency
-  // can be located in its module text. Ordinary diagnostics stay normalized.
-  ctx.warnings.add(ctx.deferPluginErrors ? warning : normalized);
+  // Keep byte offsets for native source-table lowering failures. TypeScript
+  // frontend diagnostics already carry file/line/column locations and retain
+  // their normalized public format.
+  const hasFileLocation = /^[^:]+:[0-9]+:[0-9]+: warning:/.test(warning);
+  ctx.warnings.add(ctx.deferPluginErrors && !hasFileLocation ? warning : normalized);
 }
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
