@@ -5,11 +5,11 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readUtf8, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
-import { cmp, jccFalse, jmp, load, patchJump, movImm, movReg, store, subImm } from "./control-flow";
+import { addImm, cmp, cmpByteIndexedImm, cmpJccFalse, jccFalse, jmp, load, patchJump, movImm, movReg, store, subImm } from "./control-flow";
 import { movPatch, patchImm32 } from "./patch";
 import { exitProcess, SYS_WRITE } from "./syscall";
 import { collectFunctions, functionBlobs, inFunction, recordReturn, recordExceptionReturn } from "./functions";
-import { resetTables } from "./tables";
+import { evalSourceString, resetTables } from "./tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
   evalCall, resolveConditionAst as resolveCondition,
@@ -23,6 +23,9 @@ import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { arrayLiteralElements } from "./eval-array";
+import { isRuntimeStringExpression } from "./eval-runtime-strings";
+import { tableTypeof } from "./call-types";
+import { CMP_NE } from "./ops";
 import { storeNameLocation } from "./local-storage";
 
 type CodegenCheckpoint = Record<string, unknown> & {
@@ -158,13 +161,12 @@ function isLocalModuleImport(table: AstTable, spec: string, ctx: CompilerContext
   return owner !== undefined;
 }
 
-function throwMessage(table: AstTable, index: number): string | undefined {
+function throwValueNode(table: AstTable, index: number): number | undefined {
   let value = table.firstChildren[index];
   if (value === -1) return undefined;
   if (table.kinds[value] === SyntaxKind.NewExpression) {
-    // The handwritten parser stores a CallExpression beneath NewExpression,
-    // while the TypeScript adapter exposes the constructor and arguments as
-    // direct children. Accept both normalized layouts.
+    // Accept both the native parser's CallExpression wrapper and the
+    // TypeScript adapter's direct constructor/argument child layout.
     let callee = table.firstChildren[value];
     if (callee === -1) return undefined;
     if (table.kinds[callee] === SyntaxKind.CallExpression)
@@ -175,11 +177,25 @@ function throwMessage(table: AstTable, index: number): string | undefined {
     value = table.nextSiblings[callee];
     if (value === -1 || table.nextSiblings[value] !== -1) return undefined;
   }
-  if (table.kinds[value] !== SyntaxKind.StringLiteral) return undefined;
-  const text = readUtf8(table.source, table.starts[value], nodeLength(table, value));
-  return decodeStringLiteral(text);
+  return value;
 }
 
+function throwMessage(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
+  const value = throwValueNode(table, index);
+  if (value === undefined) return undefined;
+  if (table.kinds[value] === SyntaxKind.StringLiteral) {
+    const text = readUtf8(table.source, table.starts[value], nodeLength(table, value));
+    return decodeStringLiteral(text);
+  }
+  // Resolve strings folded into const locals, concatenations, and templates.
+  return evalSourceString(table, value, ctx);
+}
+
+function isRuntimeStringThrow(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const value = throwValueNode(table, index);
+  if (value === undefined) return false;
+  return tableTypeof(table, value, ctx) === "string" || isRuntimeStringExpression(table, value);
+}
 function decodeStringLiteral(text: string): string | undefined {
   if (text.length < 2 || text[0] !== text[text.length - 1] ||
       text[0] !== "'" && text[0] !== '"') return undefined;
@@ -232,6 +248,29 @@ function emitThrowMessage(message: string, ctx: CompilerContext): void {
   patchImm32(ctx, offset);
   ctx.instructs.push(0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff, 0x0f, 0x05);
   exitProcess(ctx, 1);
+}
+
+// Print a runtime UTF-8 C string carried in RAX. The scan stops at its
+// terminating NUL; a null pointer falls back to a stable generic diagnostic.
+function emitRuntimeStringThrow(ctx: CompilerContext): void {
+  cmp({ reg: R_RAX }, { imm: 0 }, ctx);
+  const missing = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  movReg(6, R_RAX, ctx); // rsi = string pointer
+  movImm(10, 0, ctx); // r10 = byte length
+  const scan = ctx.instructs.length;
+  cmpByteIndexedImm(6, 10, 0, ctx);
+  const done = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  addImm(10, 1, ctx);
+  patchJump(jmp(ctx), scan, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+
+  ctx.instructs.push(0xb8, SYS_WRITE, 0, 0, 0, 0xbf, 2, 0, 0, 0);
+  movReg(2, 10, ctx); // rdx = scanned byte length
+  ctx.instructs.push(0x0f, 0x05);
+  emitThrowMessage("", ctx);
+
+  patchJump(missing, ctx.instructs.length, ctx);
+  emitThrowMessage("uncaught exception", ctx);
 }
 
 function containsAbruptStatement(
@@ -701,14 +740,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
 
       if (!runPendingFinalizers("throw", ctx, 0)) return;
-      const message = throwMessage(table, index);
-      if (message === undefined) {
-        // The self-hosted compiler cannot retain arbitrary Error objects yet,
-        // but a top-level throw must still terminate its generated program.
+      const message = throwMessage(table, index, ctx);
+      if (message !== undefined) {
+        emitThrowMessage(message, ctx);
+      } else if (isRuntimeStringThrow(table, index, ctx)) {
+        emitRuntimeStringThrow(ctx);
+      } else {
+        // Arbitrary Error objects and non-string dynamic values still need a
+        // general runtime formatter. Keep the selfhost fallback explicit.
         if (ctx.deferPluginErrors) emitThrowMessage("uncaught exception", ctx);
         else addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} is not lowered`);
-      } else {
-        emitThrowMessage(message, ctx);
       }
       return;
     }
