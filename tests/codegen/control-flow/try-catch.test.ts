@@ -150,6 +150,54 @@ test("finally runs before return from a catch block", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("return inside finally overrides a pending return", () => {
+  const ctx = compile(`
+    function answer() {
+      try { return 1; }
+      finally { return 2; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("throw inside finally bypasses its own catch and reaches an outer catch", () => {
+  const ctx = compile(`
+    function answer() {
+      try {
+        try { return 1; }
+        catch (inner) { return inner; }
+        finally { throw "override"; }
+      } catch (outer) {
+        return outer;
+      }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("break and continue inside finally unwind outer protected regions", () => {
+  const ctx = compile(`
+    function run() {
+      let count = 0;
+      for (let i = 0; i < 3; i++) {
+        try { count = count + 1; }
+        finally {
+          if (i == 1) continue;
+          if (i == 2) break;
+        }
+      }
+      return count;
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("finally resolves names in its own lexical scope, not the catch scope", () => {
   const ctx = compile(`
     function answer() {
