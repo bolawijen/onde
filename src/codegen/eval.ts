@@ -41,7 +41,7 @@ import { tablePropertyAccess, expressionPropertyAccess, tableObjectAccess } from
 import { tableElementAccess, expressionElementAccess, canLowerTableElementIndex } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
-import { arrayElementTotal } from "./eval-array";
+import { arrayLiteralElements } from "./eval-array";
 import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { BIN_POW } from "./ops";
@@ -552,23 +552,39 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       }
     }
     if (list.kinds[nameNode] === SyntaxKind.ArrayLiteralExpression) {
-      reg = allocArray(astText(list, binding), arrayElementTotal(list, nameNode), ctx);
+      const elements = arrayLiteralElements(list, nameNode);
+      if (elements === undefined) {
+        addWarning(ctx, `array literal spread at byte ${list.starts[nameNode]} requires a nested array literal source`);
+        return;
+      }
+      reg = allocArray(astText(list, binding), elements.length, ctx);
       if (reg === undefined) return;
-      let i = 0;
-      for (let el = list.firstChildren[nameNode]; el !== -1; el = list.nextSiblings[el], i++) {
+      for (let i = 0; i < elements.length; i++) {
+        const el = elements[i];
         const elKind = list.kinds[el];
         if (elKind === SyntaxKind.NumericLiteral) {
-          const val = Number(astText(list, el));
+          const val = Number(astText(list, el).replaceAll("_", ""));
+          if (!Number.isFinite(val)) {
+            addWarning(ctx, `array element at byte ${list.starts[el]} is not a finite number`);
+            return;
+          }
           storeElemImm(reg, i * 8, val, 8, ctx);
         } else if (elKind === SyntaxKind.StringLiteral) {
           const str = astText(list, el).slice(1, -1);
           const off = internBytes(str, ctx);
-          dataAddr(0, off, ctx);
-          storeElem(reg, i * 8, 0, 8, ctx);
+          dataAddr(R_RAX, off, ctx);
+          storeElem(reg, i * 8, R_RAX, 8, ctx);
         } else if (elKind === SyntaxKind.Identifier) {
           const elName = astText(list, el);
           const elReg = nameValueRegister(readIntern(elName, ctx), R_RAX, ctx);
           if (elReg !== undefined) storeElem(reg, i * 8, elReg, 8, ctx);
+          else {
+            addWarning(ctx, `array identifier at byte ${list.starts[el]} cannot be lowered`);
+            return;
+          }
+        } else {
+          addWarning(ctx, `array element ${syntaxKindName(elKind)} at byte ${list.starts[el]} cannot be lowered`);
+          return;
         }
       }
       return;
