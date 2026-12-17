@@ -47,7 +47,7 @@ function hasPluginModule(specifier: string, ctx: CompilerContext): boolean {
 }
 
 function addImportedNames(info: ImportInfo, names: string[]): void {
-  for (const binding of info.bindings) names.push(binding.local);
+  for (let index = 0; index < info.localNames.length; index++) names.push(info.localNames[index]);
   if (info.namespace !== undefined) names.push(info.namespace);
 }
 
@@ -234,28 +234,29 @@ export function exportsFor(source: AstTable, specifier: string, entry: AstTable,
     : collectExportedNames(dependency.ast, dependency.sourceId, dependencies, imports);
 }
 
-function importBinding(source: AstTable, child: number): { imported: string; local: string } {
-  const imported = source.firstChildren[child];
-  const local = source.nextSiblings[imported];
-  return {
-    imported: readUtf8(source.source, source.starts[imported], nodeLength(source, imported)),
-    local: local === -1
-      ? readUtf8(source.source, source.starts[imported], nodeLength(source, imported))
-      : readUtf8(source.source, source.starts[local], nodeLength(source, local)),
-  };
-}
+// Import names are stored in parallel columns rather than an array of
+// binding records. This keeps the self-host graph's runtime arrays SoA.
+type ImportInfo = {
+  spec: string;
+  namespace: string | undefined;
+  defaultLocal: string | undefined;
+  importedNames: string[];
+  localNames: string[];
+};
 
-export function importInfo(source: AstTable, node: number): { spec: string; namespace: string | undefined; defaultLocal: string | undefined; bindings: { imported: string; local: string }[] } {
+export function importInfo(source: AstTable, node: number): ImportInfo {
   let spec = "";
   let namespace: string | undefined;
   let defaultLocal: string | undefined;
-  const bindings: { imported: string; local: string }[] = [];
+  const importedNames = [];
+  const localNames = [];
   for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
     if (source.kinds[child] === SyntaxKind.DefaultClause) {
       const local = source.firstChildren[child];
       if (local !== -1) {
         defaultLocal = readUtf8(source.source, source.starts[local], nodeLength(source, local));
-        bindings.push({ imported: "default", local: defaultLocal });
+        importedNames.push("default");
+        localNames.push(defaultLocal);
       }
     } else if (source.kinds[child] === SyntaxKind.StringLiteral) {
       spec = decodeStringLiteral(readUtf8(source.source, source.starts[child], nodeLength(source, child)));
@@ -263,21 +264,16 @@ export function importInfo(source: AstTable, node: number): { spec: string; name
       const local = source.firstChildren[child];
       if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));
     } else if (source.kinds[child] === SyntaxKind.ImportSpecifier) {
-      bindings.push(importBinding(source, child));
+      const imported = source.firstChildren[child];
+      const local = source.nextSiblings[imported];
+      importedNames.push(readUtf8(source.source, source.starts[imported], nodeLength(source, imported)));
+      localNames.push(local === -1
+        ? readUtf8(source.source, source.starts[imported], nodeLength(source, imported))
+        : readUtf8(source.source, source.starts[local], nodeLength(source, local)));
     }
   }
-  return { spec, namespace, defaultLocal, bindings };
+  return { spec, namespace, defaultLocal, importedNames, localNames };
 }
-
-// Link named imports between source source tables when every dependency has
-// function-only module scope. Runtime module state and re-exports need a real
-// module storage model and are rejected here instead of being flattened.
-type ImportInfo = {
-  spec: string;
-  namespace: string | undefined;
-  defaultLocal: string | undefined;
-  bindings: { imported: string; local: string }[];
-};
 
 function addBindingNames(source: AstTable, node: number, names: Set<string>): void {
   const kind = source.kinds[node];
@@ -314,7 +310,7 @@ function addBindingNames(source: AstTable, node: number, names: Set<string>): vo
 }
 
 function checkImportLocalConflicts(source: AstTable, node: number, info: ImportInfo, importer: string, ctx: CompilerContext): boolean {
-  if (info.bindings.length === 0 && info.namespace === undefined) return true;
+  if (info.localNames.length === 0 && info.namespace === undefined) return true;
   const localDeclarations = new Set<string>();
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
@@ -365,9 +361,10 @@ function checkImportLocalConflicts(source: AstTable, node: number, info: ImportI
 }
 
 function checkImportBindings(info: ImportInfo, exports: Set<string>, importer: string, ctx: CompilerContext): boolean {
-  for (const binding of info.bindings) {
-    if (!exports.has(binding.imported)) {
-      ctx.warnings.add(`linked module "${info.spec}" imported by "${importer}" does not export member "${binding.imported}"`);
+  for (let index = 0; index < info.importedNames.length; index++) {
+    const imported = info.importedNames[index];
+    if (!exports.has(imported)) {
+      ctx.warnings.add(`linked module "${info.spec}" imported by "${importer}" does not export member "${imported}"`);
       return false;
     }
   }
@@ -387,7 +384,7 @@ function checkImportAtNode(source: AstTable, node: number, entry: AstTable, depe
     const importer = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
     if (!checkImportLocalConflicts(source, node, info, importer, ctx)) return false;
   }
-  if (info.bindings.length === 0) return true;
+  if (info.importedNames.length === 0) return true;
   if (!exports) {
     if (hasPluginModule(info.spec, ctx)) return true;
     ctx.warnings.add(`source selfhost cannot resolve linked module "${info.spec}" imported by "${sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>"}"`);
