@@ -52,7 +52,7 @@ test("parses nested generic closers in annotations, assertions, arrows, and heri
     "const mapper = (input: Map<string, Map<number, string>>): Map<string, Map<number, string>> => input;",
     "interface Nested extends Map<string, Map<number, string>> {}",
     "class NestedCollection extends Map<string, Map<number, string>> {}",
-  ].join("\\n");
+  ].join("\n");
   expect(() => parse(toBytes(source))).not.toThrow();
 });
 
