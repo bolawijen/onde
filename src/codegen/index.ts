@@ -257,35 +257,54 @@ function registerLocalFunctionAliases(source: AstTable, ctx: CompilerContext): v
 }
 
 function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContext): boolean {
-  if (source.kinds[node] !== SyntaxKind.VariableStatement ||
-      (source.flags[node] & AST_FLAG_CONST) === 0) return false;
+  const kind = source.kinds[node];
+  const flags = source.flags[node];
+  if (kind !== SyntaxKind.VariableStatement) return false;
+  if ((flags & AST_FLAG_CONST) === 0) return false;
   const declarations = variableDeclarations(source, node);
-  if (declarations.length === 0) return false;
-  for (const declaration of declarations) {
+  const declarationCount = declarations.length;
+  if (declarationCount === 0) return false;
+  for (let index = 0; index < declarationCount; index++) {
+    const declaration = declarations[index];
     const name = source.firstChildren[declaration];
-    if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
+    if (name === -1) return false;
+    const nameKind = source.kinds[name];
+    if (nameKind !== SyntaxKind.Identifier) return false;
     const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
     const initializer = source.nextSiblings[name];
-    if (initializer !== -1 && source.kinds[initializer] === SyntaxKind.Identifier &&
-        funcIndexInSource(
-          readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer)),
-          source, ctx,
-        ) !== -1) continue;
-    // CmpOp/BinOp runtime objects are retained for the public TypeScript API;
-    // the compiler imports their types only and lowers through scalar IDs.
+    let aliasesFunction = false;
+    if (initializer !== -1) {
+      const initializerKind = source.kinds[initializer];
+      if (initializerKind === SyntaxKind.Identifier) {
+        const initializerName = readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer));
+        const functionIndex = funcIndexInSource(initializerName, source, ctx);
+        if (functionIndex !== -1) aliasesFunction = true;
+      }
+    }
+    if (aliasesFunction) continue;
     if (text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames") continue;
-    if ((ctx.moduleIdentifierCounts.get(text) ?? 0) > 1) return false;
+    const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
+    if (occurrenceCount > 1) return false;
   }
   return true;
 }
 
 function allConstantsMaterialized(source: AstTable, node: number, ctx: CompilerContext): boolean {
-  if ((source.flags[node] & AST_FLAG_CONST) === 0) return false;
+  const flags = source.flags[node];
+  if ((flags & AST_FLAG_CONST) === 0) return false;
   const declarations = variableDeclarations(source, node);
-  if (declarations.length === 0) return false;
+  const declarationCount = declarations.length;
+  if (declarationCount === 0) return false;
   const materialized = ctx.materializedConstants.get(source);
-  for (const declaration of declarations)
-    if (!materialized?.has(declaration) && !isUnreferencedDeclaration(source, declaration, ctx)) return false;
+  if (materialized === undefined) return false;
+  for (let index = 0; index < declarationCount; index++) {
+    const declaration = declarations[index];
+    const isPresent = materialized.has(declaration);
+    if (!isPresent) {
+      const isUnused = isUnreferencedDeclaration(source, declaration, ctx);
+      if (!isUnused) return false;
+    }
+  }
   return true;
 }
 
