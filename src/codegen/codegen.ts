@@ -220,7 +220,8 @@ function emitThrowMessage(message: string, ctx: CompilerContext): void {
 }
 
 function containsAbruptStatement(
-  table: AstTable, root: number, includeThrow: boolean, includeReturn = false,
+  table: AstTable, root: number, includeThrow: boolean,
+  includeReturn = false, includeLoopExit = false,
 ): boolean {
   const pending = [{ node: root, breakDepth: 0, continueDepth: 0 }];
   while (pending.length > 0) {
@@ -229,8 +230,8 @@ function containsAbruptStatement(
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.FunctionExpression ||
         kind === SyntaxKind.ArrowFunction) continue;
     if (includeReturn && kind === SyntaxKind.ReturnStatement ||
-        kind === SyntaxKind.BreakStatement && frame.breakDepth === 0 ||
-        kind === SyntaxKind.ContinueStatement && frame.continueDepth === 0 ||
+        includeLoopExit && kind === SyntaxKind.BreakStatement && frame.breakDepth === 0 ||
+        includeLoopExit && kind === SyntaxKind.ContinueStatement && frame.continueDepth === 0 ||
         includeThrow && kind === SyntaxKind.ThrowStatement) return true;
 
     const isLoop = kind === SyntaxKind.ForStatement || kind === SyntaxKind.ForOfStatement ||
@@ -938,13 +939,13 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
 
-      // A finally block must run on every exit path. Until return/break/
-      // continue unwinding is available, only lower finally when those exits
-      // cannot leave the protected region. An uncaught throw is also rejected.
+      // Returns and loop exits in the protected body emit the active
+      // finalizers inline. Throws that escape the protected region still need
+      // a runtime unwinder and are rejected until that path is implemented.
       if (finallyBody !== -1) {
         if (containsAbruptStatement(table, tryBody, catchClause === -1) ||
             catchBody !== -1 && containsAbruptStatement(table, catchBody, true) ||
-            containsAbruptStatement(table, finallyBody, true, true)) {
+            containsAbruptStatement(table, finallyBody, true, true, true)) {
           addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an abrupt path that cannot run finally safely`);
           return;
         }
