@@ -269,8 +269,9 @@ test("module-level catch binding reads and unsafe finally exits are rejected", (
   const withUncaughtThrow = compile('let before = 7; try { throw "stop"; } finally { let cleanup = 2; }');
   const withFinallyReturn = compile("let before = 7; try { let partial = 1; } finally { return 2; }");
 
-  for (const unsupported of [withReadBinding, withReturn, withUncaughtThrow, withFinallyReturn]) {
-    expect(Array.from(unsupported.instructs)).toEqual(Array.from(baseline.instructs));
-    expect(Array.from(unsupported.warnings)).toHaveLength(1);
-  }
+  const unsupported = [withReadBinding, withReturn, withUncaughtThrow, withFinallyReturn];
+  for (const result of unsupported)
+    expect(Array.from(result.instructs.buffer.subarray(0, result.instructs.length)))
+      .toEqual(Array.from(baseline.instructs.buffer.subarray(0, baseline.instructs.length)));
+  expect(unsupported.map((result) => result.warnings.size)).toEqual([1, 1, 1, 1]);
 });
