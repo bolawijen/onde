@@ -313,8 +313,9 @@ export function sourceArrayMethodCall(
   const name = astText(table, receiver);
   const size = sequenceElementSize(name, ctx);
   if (size === undefined) return false;
-  const argument = table.nextSiblings[callee];
-  if (method === "pop" ? argument !== -1 : argument !== -1 && table.nextSiblings[argument] !== -1) return false;
+  let argument = table.nextSiblings[callee];
+  if (method === "pop" && argument !== -1) return false;
+  if (method === "unshift" && argument !== -1 && table.nextSiblings[argument] !== -1) return false;
   const base = arrayReceiverRegister(name, dest, ctx);
   if (base === undefined) return false;
   if (method === "pop") return removeSequenceValue(dest, base, size, ctx);
@@ -322,12 +323,26 @@ export function sourceArrayMethodCall(
     readSequenceLength(dest, base, ctx);
     return true;
   }
-  pushReg(base, ctx);
-  const isStringElement = size === 8 && isStringValue(table, argument, ctx);
-  const lowered = evaluate(RAX, table, ctx, argument);
-  popReg(base, ctx);
-  if (!lowered) return false;
-  if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
-  if (method === "unshift") return addSequenceFront(dest, base, size, ctx);
-  return appendSequenceValue(dest, base, size, ctx);
+  if (method === "unshift") {
+    pushReg(base, ctx);
+    const isStringElement = size === 8 && isStringValue(table, argument, ctx);
+    const lowered = evaluate(RAX, table, ctx, argument);
+    popReg(base, ctx);
+    if (!lowered) return false;
+    if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
+    return addSequenceFront(dest, base, size, ctx);
+  }
+  // Array.prototype.push appends every argument in source order and returns
+  // the updated length. Each argument is evaluated exactly once.
+  while (argument !== -1) {
+    const isStringElement = size === 8 && isStringValue(table, argument, ctx);
+    pushReg(base, ctx);
+    const lowered = evaluate(RAX, table, ctx, argument);
+    popReg(base, ctx);
+    if (!lowered) return false;
+    if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
+    if (!appendSequenceValue(dest, base, size, ctx)) return false;
+    argument = table.nextSiblings[argument];
+  }
+  return true;
 }
