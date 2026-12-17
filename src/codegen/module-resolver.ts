@@ -103,6 +103,7 @@ export function resolveModulePathSync(importerPath: string, specifier: string): 
   if (candidates === undefined) return undefined;
   for (let index = 0; index < candidates.length; index++) {
     const candidate = candidates[index];
+    if (!candidate) continue;
     const canonical = pathResolve(candidate);
     if (existsSync(canonical)) return canonical;
   }
