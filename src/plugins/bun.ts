@@ -88,7 +88,7 @@ const members = { mmap, spawn, nanoseconds };
 plugin({
   name: "bun",
   setup(build) {
-    build.module("bun", "object", members);
-    build.module("Bun", "object", members);
+    build.modules.push({ specifier: "bun", loader: "object", members });
+    build.modules.push({ specifier: "Bun", loader: "object", members });
   },
 });
