@@ -1017,7 +1017,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         // diagnostic for a top-level return.
         const rejectReturn = ctx.activeFunction < 0;
         if (containsAbruptStatement(table, tryBody, false, rejectReturn) ||
-            catchBody !== -1 && containsAbruptStatement(table, catchBody, false, rejectReturn)) {
+            catchBody !== -1 && containsAbruptStatement(table, catchBody, false, rejectReturn) ||
+            containsAbruptStatement(table, finallyBody, false, rejectReturn)) {
           addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an abrupt path that cannot run finally safely`);
           return;
         }
