@@ -400,9 +400,11 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         }
         ctx.namespaceImportCounts.push(count);
       }
-      for (const binding of info.bindings) {
-        const localId = writeIntern(binding.local, ctx);
-        const resolved = resolveExportBinding(dependency.ast, binding.imported, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+      for (let bindingIndex = 0; bindingIndex < info.importedNames.length; bindingIndex++) {
+        const imported = info.importedNames[bindingIndex];
+        const local = info.localNames[bindingIndex];
+        const localId = writeIntern(local, ctx);
+        const resolved = resolveExportBinding(dependency.ast, imported, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
         if (resolved === undefined) continue;
         const exportedName = resolved.localName;
         const importedId = readIntern(exportedName, ctx);
