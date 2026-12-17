@@ -425,7 +425,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   // different local name (for example, { original as alias }).
   ctx.moduleSources = moduleSources(entry, dependencies);
   ctx.moduleSourceNames.length = 0;
-  ctx.moduleSourceNames[0] = entryId ?? "<entry>";
+  ctx.moduleSourceNames[0] = ctx.moduleEntryId ?? "<entry>";
   for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
     const dependency = dependencies[dependencyIndex];
     ctx.moduleSourceNames[dependencyIndex + 1] = dependency.sourceId ?? dependency.specifier;
