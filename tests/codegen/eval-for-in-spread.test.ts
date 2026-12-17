@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { readIntern } from "../../src/name";
+import { readU32 } from "../../src/codegen/args";
 import { SyntaxKind } from "../../src/parser/syntax";
 
 function lastBoundKey(ctx: ReturnType<typeof compile>, name = "key"): number {
-  return ctx.stringVals[readIntern(name, ctx)];
+  return readU32(ctx.stringVals, readIntern(name, ctx)) ?? -1;
 }
 
 test("native parser represents for-in object spreads with SpreadAssignment", () => {
