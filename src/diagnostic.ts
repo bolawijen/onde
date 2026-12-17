@@ -17,6 +17,17 @@ export function warningKey(warning: string): string {
     .replace(/^(.*?):[0-9]+:[0-9]+: warning:/, "$1: warning:");
 }
 
+export function recordWarning(ctx: CompilerContext, warning: string): void {
+  let located = warning;
+  const sourceName = ctx.currentSourceFileName;
+  if (ctx.deferPluginErrors && sourceName !== undefined &&
+      !warning.startsWith(sourceName + ": ")) {
+    located = sourceName + ": " + warning;
+  }
+  ctx.warnings.add(located);
+  ctx.warningMessages[ctx.warningMessages.length] = located;
+}
+
 export function addWarning(ctx: CompilerContext, warning: string): void {
   const normalized = withoutByteOffsets(warning);
   const key = warningKey(normalized);
