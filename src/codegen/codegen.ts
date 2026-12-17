@@ -635,6 +635,18 @@ function emitReturnObjectBranch(
   return expr(R_RAX, table, ctx, branch);
 }
 
+export function arrowBodyValue(expression: number, table: AstTable, context: CompilerContext): boolean {
+  let value = expression;
+  while (table.kinds[value] === SyntaxKind.ParenthesizedExpression)
+    value = table.firstChildren[value];
+  const kind = value < 0 ? -1 : table.kinds[value];
+  if (kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.ArrayLiteralExpression) {
+    addWarning(context, `source ArrowFunction concise body at byte ${table.starts[expression]} cannot return an aggregate value yet`);
+    return false;
+  }
+  return expr(R_RAX, table, context, expression);
+}
+
 export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
   const table = (node as AstTable).kinds ? (node as AstTable) : undefined;
   const kind = table ? table.kinds[index] : (node as ts.Node).kind;
@@ -653,17 +665,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         index,
         sf,
         visitStatement,
-        (expression, table, context) => {
-          let value = expression;
-          while (table.kinds[value] === SyntaxKind.ParenthesizedExpression)
-            value = table.firstChildren[value];
-          const kind = value < 0 ? -1 : table.kinds[value];
-          if (kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.ArrayLiteralExpression) {
-            addWarning(context, `source ArrowFunction concise body at byte ${table.starts[expression]} cannot return an aggregate value yet`);
-            return false;
-          }
-          return expr(R_RAX, table, context, expression);
-        },
+        arrowBodyValue,
         ctx,
       );
       return;
