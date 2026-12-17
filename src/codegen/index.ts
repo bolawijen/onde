@@ -3,7 +3,7 @@ import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, 
 import { funcIndex, funcIndexInSource } from "./functions";
 import { arrowBodyValue, visit } from "./codegen";
 import type { CompilerContext } from "./context";
-import { evalSourceString, resetTables } from "./tables";
+import { resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { inferFunctionParameterLayouts } from "./call-user";
 import { validateLinkedDependencies } from "./module-validation";
@@ -286,22 +286,33 @@ function nextVariableDeclaration(source: AstTable, statement: number, declaratio
   return -1;
 }
 
-function canDiscardModuleInitializer(source: AstTable, initializer: number, ctx: CompilerContext): boolean {
-  if (initializer < 0) return false;
+function canDiscardModuleInitializer(source: AstTable, initializer: number, ctx: CompilerContext, depth = 0): boolean {
+  if (initializer < 0 || depth > 64) return false;
   const kind = source.kinds[initializer];
   if (kind === SyntaxKind.ArrowFunction ||
       kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.FalseKeyword ||
       kind === SyntaxKind.NullKeyword ||
       kind === SyntaxKind.StringLiteral ||
-      kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
-  const numericValue = numericConstant(source, initializer, ctx);
-  if (numericValue !== undefined) return true;
-  const stringValue = evalSourceString(source, initializer, ctx);
-  if (stringValue !== undefined) return true;
-  if (kind === SyntaxKind.Identifier) {
-    const name = readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer));
-    return funcIndexInSource(name, source, ctx) !== -1;
+      kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.NumericLiteral) return true;
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return canDiscardModuleInitializer(source, source.firstChildren[initializer], ctx, depth + 1);
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operator = operatorText(source, initializer);
+    if (operator !== "+" && operator !== "-" && operator !== "~" && operator !== "!") return false;
+    return canDiscardModuleInitializer(source, source.firstChildren[initializer], ctx, depth + 1);
+  }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(source, initializer);
+    if (operator !== "+" && operator !== "-" && operator !== "*" && operator !== "/" &&
+        operator !== "%" && operator !== "|" && operator !== "&" && operator !== "^" &&
+        operator !== "<<" && operator !== ">>" && operator !== ">>>") return false;
+    const left = source.firstChildren[initializer];
+    const right = left === -1 ? -1 : source.nextSiblings[left];
+    return left !== -1 && right !== -1 &&
+      canDiscardModuleInitializer(source, left, ctx, depth + 1) &&
+      canDiscardModuleInitializer(source, right, ctx, depth + 1);
   }
   return false;
 }
