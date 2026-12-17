@@ -73,7 +73,9 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
   if (!isArrayStorage(callArgStarts) || !isArrayStorage(callArgCounts) ||
       callArgStarts.length !== callArgCounts.length)
     throw new RangeError("invalid argument-list metadata storage");
-  for (const bytes of [ctx.argKinds, ctx.argVals]) {
+  const byteColumns = [ctx.argKinds, ctx.argVals];
+  for (let columnIndex = 0; columnIndex < byteColumns.length; columnIndex++) {
+    const bytes = byteColumns[columnIndex];
     if (!(bytes instanceof Bytes) || !Number.isSafeInteger(bytes.length) || bytes.length < 0 ||
         !(bytes.buffer instanceof Uint8Array) || bytes.buffer.length < bytes.length)
       throw new RangeError("invalid argument-list byte storage");
