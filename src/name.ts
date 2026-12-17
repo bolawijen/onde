@@ -32,12 +32,11 @@ export function utf8ByteLength(text: string): number {
 //   return offset;
 // }
 
-function readUtf8Byte(bytes: any, index: number): number {
-  if (bytes instanceof Bytes) return bytes.getUint8(index);
-  return bytes[index] ?? 0;
+function readUtf8Byte(bytes: Bytes, index: number): number {
+  return bytes.getUint8(index);
 }
 
-export function decodeUtf8(bytes: any, start: number, length: number): string {
+export function decodeUtf8(bytes: Bytes, start: number, length: number): string {
   let text = "";
   for (let i = start; i < start + length;) {
     const a = readUtf8Byte(bytes, i++);
