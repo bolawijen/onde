@@ -190,7 +190,7 @@ function raiseWhenComparisonFails(
   const accepted = jccFalse(cmpJccFalse(op), ctx);
   // Some emitters keep callee-saved scratch registers on the stack while
   // building a result. Restore them on the exceptional edge before unwinding.
-  cleanup?.();
+  if (cleanup) cleanup();
   emitRuntimeException(ctx);
   patchJump(accepted, ctx.instructs.length, ctx);
 }
