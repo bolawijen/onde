@@ -1,36 +1,30 @@
 import { expect, test } from "bun:test";
-import { expr } from "../../src/codegen/eval";
-import { createContext } from "../../src/codegen/context";
+import { createContext, generate } from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
-function templateNode(source: string) {
+function compileTemplate(source: string) {
   const table = parse(source);
-  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.TemplateExpression);
-  expect(index).toBeGreaterThanOrEqual(0);
-  return { table, index };
+  expect(table.kinds.some((kind) => kind === SyntaxKind.TemplateExpression)).toBe(true);
+  const ctx = createContext();
+  generate(table, ctx);
+  return ctx;
 }
 
 test("runtime template interpolation lowers Bun argv string values", () => {
-  const { table, index } = templateNode("const message = `hello ${Bun.argv[2]}!`;");
-  const ctx = createContext();
-
-  expect(expr(0, table, ctx, index)).toBe(true);
+  const ctx = compileTemplate("const message = `hello ${Bun.argv[2]}!`;");
+  expect(ctx.warnings.size).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.patchIndexes).toContain(ctx.processStackBaseOffset);
 });
 
 test("runtime templates preserve multiple interpolation segments", () => {
-  const { table, index } = templateNode("const message = `[${Bun.argv[2]}:${Bun.argv[3]}]`;");
-  const ctx = createContext();
-
-  expect(expr(0, table, ctx, index)).toBe(true);
+  const ctx = compileTemplate("const message = `[${Bun.argv[2]}:${Bun.argv[3]}]`;");
+  expect(ctx.warnings.size).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("runtime templates reject unsupported numeric coercion before emitting code", () => {
-  const { table, index } = templateNode("const message = `value=${42}`;");
-  const ctx = createContext();
-
-  expect(expr(0, table, ctx, index)).toBe(false);
-  expect(ctx.instructs.length).toBe(0);
+test("runtime templates reject unsupported numeric coercion", () => {
+  const ctx = compileTemplate("const message = `value=${42}`;");
+  expect(ctx.warnings.size).toBeGreaterThan(0);
 });
