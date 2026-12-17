@@ -1,0 +1,72 @@
+import { expect, test } from "bun:test";
+import { createContext, generate } from "../../src/codegen";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../harness";
+
+function compile(source: string) {
+  const table = parse(source);
+  expect(table.kinds.some((kind) => kind === SyntaxKind.ArrowFunction)).toBe(true);
+  const ctx = createContext();
+  generate(table, ctx);
+  return ctx;
+}
+
+test("module variable block-bodied arrows are registered and callable", () => {
+  const ctx = compile(
+    "const add = (left, right) => { return left + right; }; " +
+    "const result = add(20, 22);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([2]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("module variable concise arrows return their expression result", () => {
+  const ctx = compile(
+    "const double = (value) => value * 2; " +
+    "const result = double(21);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([1]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("single-parameter concise arrows are callable", () => {
+  const ctx = compile(
+    "const increment = value => value + 1; " +
+    "const result = increment(41);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([1]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+});
+
+test("multiple arrow declarations in one variable statement register separately", () => {
+  const ctx = compile(
+    "const increment = value => value + 1, " +
+    "double = value => value * 2; " +
+    "const result = increment(double(20));",
+  );
+
+  expect(ctx.funcNames.length).toBe(2);
+  expect(ctx.funcParamCounts).toEqual([1, 1]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(2);
+});
+
+test("arrow concise aggregate returns are rejected instead of returning placeholders", () => {
+  const ctx = compile(
+    "const make = () => ({ value: 42 }); " +
+    "const result = make();",
+  );
+
+  expect(ctx.warnings.size).toBeGreaterThan(0);
+});
