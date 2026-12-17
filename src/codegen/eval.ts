@@ -4,9 +4,9 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { readU32, writeU32 } from "./args";
-import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
+import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
 import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
@@ -38,7 +38,7 @@ import { objectReturnLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableAssignment, applyTableCompound } from "./eval-assignment";
 import { tablePropertyAccess, expressionPropertyAccess, tableObjectAccess } from "./eval-property-access";
-import { tableElementAccess, expressionElementAccess } from "./eval-element-access";
+import { tableElementAccess, expressionElementAccess, canLowerTableElementIndex } from "./eval-element-access";
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayElementTotal } from "./eval-array";
@@ -307,20 +307,49 @@ function deleteExpression(
       const length = buffer < 0 ? undefined : ctx.bufferLengths[buffer];
       const elementIndex = constantNumber(table, argument, ctx);
       if (buffer < 0 || ctx.arrayVars[buffer] !== 1 ||
-          typeof length !== "number" || !Number.isSafeInteger(length) || length < 0 ||
-          elementIndex === undefined || !Number.isSafeInteger(elementIndex))
+          typeof length !== "number" || !Number.isSafeInteger(length) || length < 0)
         return false;
-      if (elementIndex >= 0 && elementIndex < length) {
-        const displacement = elementIndex * 8;
-        if (!Number.isSafeInteger(displacement) || displacement > 0x7fffffff)
-          return false;
-        const base = nameValueRegister(buffer, dest === 8 ? 9 : 8, ctx);
-        if (base === undefined || base === dest) return false;
-        storeElemImm(base, displacement, 0, 8, ctx);
+      const base = nameValueRegister(buffer, dest === 8 ? 9 : 8, ctx);
+      if (base === undefined || base === dest) return false;
+      if (elementIndex !== undefined) {
+        // Non-integer, negative, and out-of-range numeric keys are not array
+        // indexes. They cannot address the fixed backing store.
+        if (Number.isSafeInteger(elementIndex) && elementIndex >= 0 && elementIndex < length) {
+          const displacement = elementIndex * 8;
+          if (!Number.isSafeInteger(displacement) || displacement > 0x7fffffff)
+            return false;
+          storeElemImm(base, displacement, 0, 8, ctx);
+        }
+        movImm(dest, 1, ctx);
+        return true;
       }
-      // Deleting an array index leaves its length unchanged. Out-of-range and
-      // negative indexes are ordinary absent properties and still succeed.
+      if (!canLowerTableElementIndex(table, argument, ctx)) return false;
+      const indexReg = [10, 11, 8, 9, 0].find(reg => reg !== dest && reg !== base);
+      const lengthReg = [11, 10, 9, 8, 0].find(reg =>
+        reg !== dest && reg !== base && reg !== indexReg);
+      if (indexReg === undefined || lengthReg === undefined) return false;
+      // Preserve the receiver while evaluating a computed index: index
+      // arithmetic is allowed to use the normal scratch registers.
+      pushReg(base, ctx);
+      if (!expr(indexReg, table, ctx, argument)) {
+        popReg(base, ctx);
+        return false;
+      }
+      popReg(base, ctx);
+      cmp({ reg: indexReg }, { imm: 0 }, ctx);
+      const negative = jccFalse(cmpJccFalse(CMP_GE), ctx);
+      loadElem(lengthReg, base, -16, 8, false, ctx);
+      cmp({ reg: indexReg }, { reg: lengthReg }, ctx);
+      const outside = jccFalse(cmpJccFalse(CMP_LT), ctx);
+      movImm(dest, 0, ctx);
+      storeElemIndexed(base, indexReg, dest, 8, ctx);
+      const done = jmp(ctx);
+      patchJump(negative, ctx.instructs.length, ctx);
+      patchJump(outside, ctx.instructs.length, ctx);
+      // Deleting an array index leaves its length unchanged. Negative and
+      // out-of-range indexes succeed without touching the backing store.
       movImm(dest, 1, ctx);
+      patchJump(done, ctx.instructs.length, ctx);
       return true;
     }
     return false;
