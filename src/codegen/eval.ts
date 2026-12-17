@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer } from "./tables";
+import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
 import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -288,8 +288,20 @@ function deleteExpression(
     if (table.kinds[operand] === SyntaxKind.ElementAccessExpression) {
       const object = table.firstChildren[operand];
       const argument = object < 0 ? -1 : table.nextSiblings[object];
-      if (object < 0 || argument < 0 || table.kinds[object] !== SyntaxKind.Identifier)
-        return false;
+      if (object < 0 || argument < 0) return false;
+      if (table.kinds[object] === SyntaxKind.Identifier &&
+          table.kinds[argument] === SyntaxKind.StringLiteral) {
+        const objectId = readIntern(astText(table, object), ctx);
+        const layout = objectId < 0 ? -1 : (ctx.objectLayouts[objectId] ?? -1);
+        const property = astText(table, argument).slice(1, -1);
+        const slot = layout < 0 ? -1 : objectPropertySlot(layout, property, ctx);
+        if (slot < 0) return false;
+        const base = nameValueRegister(objectId, dest === 8 ? 9 : 8, ctx);
+        if (base === undefined || base === dest) return false;
+        const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+        return clearDeletedProperty(dest, base, offset, slot, ctx);
+      }
+      if (table.kinds[object] !== SyntaxKind.Identifier) return false;
       const buffer = getBuffer(astText(table, object), ctx);
       const length = buffer < 0 ? undefined : ctx.bufferLengths[buffer];
       const elementIndex = constantNumber(table, argument, ctx);
@@ -323,6 +335,17 @@ function deleteExpression(
     const element = unary.expression as ts.ElementAccessExpression;
     if (element.expression.kind !== SyntaxKind.Identifier || !element.argumentExpression)
       return false;
+    if (element.argumentExpression.kind === SyntaxKind.StringLiteral) {
+      const objectId = readIntern(identifierText(element.expression as ts.Identifier), ctx);
+      const layout = objectId < 0 ? -1 : (ctx.objectLayouts[objectId] ?? -1);
+      const property = (element.argumentExpression as ts.StringLiteral).text;
+      const slot = layout < 0 ? -1 : objectPropertySlot(layout, property, ctx);
+      if (slot < 0) return false;
+      const base = nameValueRegister(objectId, dest === 8 ? 9 : 8, ctx);
+      if (base === undefined || base === dest) return false;
+      const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+      return clearDeletedProperty(dest, base, offset, slot, ctx);
+    }
     const buffer = getBuffer(identifierText(element.expression as ts.Identifier), ctx);
     const length = buffer < 0 ? undefined : ctx.bufferLengths[buffer];
     const argument = element.argumentExpression;
