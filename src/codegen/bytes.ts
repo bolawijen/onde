@@ -9,6 +9,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { mmap, mmapRegister } from "./syscall";
 import { getBuffer, registerBuffer, numericLiteral } from "./tables";
+import { constantNumber } from "./eval-constants";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { addImm, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
@@ -231,6 +232,53 @@ export function bytesTableCall(
   // Publish the logical length after all bytes are copied.
   storeElem(8, -16, 10, 8, ctx);
   if (dest !== 10) movReg(dest, 10, ctx);
+  return true;
+}
+
+// Lower typed-array constructors used as expression values (including nested
+// call arguments). The expression result is the backing pointer; named
+// declarations continue to register their element width and logical length.
+export function typedArrayConstruction(
+  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1,
+): boolean {
+  let typeName: string;
+  let count: number;
+
+  if (index < 0) {
+    const constructor = expression as ts.NewExpression;
+    if (constructor.expression.kind !== SyntaxKind.Identifier) return false;
+    typeName = identifierText(constructor.expression as ts.Identifier);
+    const args = constructor.arguments ?? [];
+    if (args.length > 1) return false;
+    count = args.length === 0 ? 0 : numericLiteral(args[0]);
+    if (count === undefined) return false;
+  } else {
+    const table = expression as AstTable;
+    const first = table.firstChildren[index];
+    const call = first !== -1 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
+    const callee = call === -1 ? first : table.firstChildren[call];
+    if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
+    typeName = astName(table, callee);
+
+    let argument = table.nextSiblings[callee];
+    while (argument !== -1 &&
+        (table.kinds[argument] === SyntaxKind.TypeReference ||
+         table.kinds[argument] === SyntaxKind.TypeArgument))
+      argument = table.nextSiblings[argument];
+    if (argument === -1) count = 0;
+    else {
+      if (table.nextSiblings[argument] !== -1) return false;
+      const value = constantNumber(table, argument, ctx);
+      if (value === undefined) return false;
+      count = value;
+    }
+  }
+
+  const size = typedArraySize(typeName);
+  if (size === 0 || !Number.isSafeInteger(count) || count < 0 ||
+      count * size > 0x7ffff000)
+    return false;
+  mmap(Math.max(1, count * size), dest, ctx);
   return true;
 }
 
