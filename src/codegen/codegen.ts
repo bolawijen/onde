@@ -837,9 +837,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
 
-      // This first native slice intentionally supports explicit throw/catch
-      // without a catch binding. Exception objects and finally-unwinding need
-      // a runtime representation and are rejected rather than miscompiled.
+      // This first native slice supports explicit throw/catch when the
+      // catch binding is absent or unused. Exception values and finally
+      // unwinding need runtime representations and are rejected for now.
       const tryBody = table.firstChildren[index];
       const catchClause = tryBody === -1 ? -1 : table.nextSiblings[tryBody];
       const finallyBody = catchClause === -1 ? -1 : table.nextSiblings[catchClause];
