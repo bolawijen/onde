@@ -33,10 +33,11 @@ export function loadModules(): OndeModule[] {
   const modules: OndeModule[] = [];
   const registryCount = registry.length;
   for (let index = 0; index < registryCount; index++) {
-    const contributed = registry[index].modules;
+    const pluginEntry = registry[index];
+    const contributed = pluginEntry.modules;
     const contributedCount = contributed.length;
     for (let moduleIndex = 0; moduleIndex < contributedCount; moduleIndex++)
-      modules[modules.length] = contributed[moduleIndex];
+      modules.push(contributed[moduleIndex]);
   }
   return modules;
 }
