@@ -106,7 +106,9 @@ function collectExportedNames(
         else if (current.ast.kinds[child] === SyntaxKind.NamespaceExport &&
             current.ast.firstChildren[child] !== -1) hasExportClause = true;
         else if (current.ast.kinds[child] === SyntaxKind.StringLiteral) {
-          specifier = decodeStringLiteral(current.ast, child);
+          specifier = decodeStringLiteral(readUtf8(
+            current.ast.source, current.ast.starts[child], nodeLength(current.ast, child),
+          ));
         }
       }
       // Only a bare `export *` traverses the dependency; namespace exports are explicit names.
@@ -197,7 +199,7 @@ export function resolveExportBinding(
         else if (current.ast.kinds[child] === SyntaxKind.NamespaceExport &&
             current.ast.firstChildren[child] !== -1) hasClause = true;
         else if (current.ast.kinds[child] === SyntaxKind.StringLiteral)
-          specifier = decodeStringLiteral(current.ast, child);
+          specifier = decodeStringLiteral(readUtf8(current.ast.source, current.ast.starts[child], nodeLength(current.ast, child)));
       }
       if (specifier === undefined) continue;
       const dependency = current.sourceId === undefined || imports === undefined
@@ -257,7 +259,7 @@ export function importInfo(source: AstTable, node: number): ImportInfo {
         localNames.push(defaultLocal);
       }
     } else if (source.kinds[child] === SyntaxKind.StringLiteral) {
-      spec = decodeStringLiteral(source, child);
+      spec = decodeStringLiteral(readUtf8(source.source, source.starts[child], nodeLength(source, child)));
     } else if (source.kinds[child] === SyntaxKind.NamespaceImport) {
       const local = source.firstChildren[child];
       if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));
@@ -529,7 +531,7 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
     return false;
   }
   const member = elementAccess
-    ? decodeStringLiteral(source, memberNode)
+    ? decodeStringLiteral(readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode)))
     : readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode));
   if (!namespace.exports.has(member)) {
     ctx.warnings.add(`linked module "${namespace.spec}" does not export namespace member "${member}"`);
