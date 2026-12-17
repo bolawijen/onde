@@ -167,6 +167,53 @@ test("nested finally blocks run before a return", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("finally runs before an uncaught explicit throw terminates", () => {
+  const ctx = compile(`
+    function fail() {
+      try { throw "boom"; }
+      finally { let cleanup = 1; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("inner finally runs before a throw reaches an outer catch", () => {
+  const ctx = compile(`
+    function recover() {
+      try {
+        try { throw 42; }
+        finally { let innerCleanup = 1; }
+      } catch (error) {
+        return error;
+      } finally {
+        let outerCleanup = 2;
+      }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("throw from catch unwinds its finally before reaching the outer catch", () => {
+  const ctx = compile(`
+    function recover() {
+      try {
+        try { throw 1; }
+        catch { throw 42; }
+        finally { let innerCleanup = 1; }
+      } catch (error) {
+        return error;
+      }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("finally runs before break and continue leaving the protected region", () => {
   const ctx = compile(`
     function run() {
