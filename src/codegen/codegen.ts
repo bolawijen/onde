@@ -5,10 +5,10 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, readUtf8, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
-import { cmp, jccFalse, jmp, patchJump, movImm, movReg } from "./control-flow";
+import { cmp, jccFalse, jmp, patchJump, movImm, movReg, subImm } from "./control-flow";
 import { patchImm32 } from "./patch";
 import { exitProcess, SYS_WRITE } from "./syscall";
-import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./functions";
+import { collectFunctions, functionBlobs, inFunction, recordReturn, recordExceptionReturn } from "./functions";
 import { resetTables } from "./tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
@@ -322,6 +322,41 @@ function runPendingFinalizers(
   return ctx.warnings.size === warningsBefore;
 }
 
+// A source-function call reports an exception in EDX and keeps the thrown
+// payload in RAX. Restore the caller's stable stack baseline before running
+// finalizers or entering a catch block: argument evaluation may have temporary
+// pushes or outgoing stack arguments outstanding at the call site.
+function handleCallException(ctx: CompilerContext): void {
+  movReg(4, 5, ctx); // rsp = rbp (entry baseline at module level)
+  if (ctx.functionFrame) subImm(4, ctx.functionFrame.frameSize, ctx);
+
+  const handlerIndex = ctx.exceptionJumps.length - 1;
+  const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
+  if (handler !== undefined) {
+    const depth = ctx.exceptionFinallyDepths[handlerIndex] ?? ctx.finallyStack.length;
+    if (!runPendingFinalizers("throw", ctx, depth)) {
+      emitThrowMessage("uncaught exception", ctx);
+      return;
+    }
+    // The exception is now owned by this function's catch block. Clear the
+    // callee status so calls made from the catch block start from a clean state.
+    movImm(2, 0, ctx);
+    handler.push(jmp(ctx));
+    return;
+  }
+
+  if (!runPendingFinalizers("throw", ctx, 0)) {
+    emitThrowMessage("uncaught exception", ctx);
+    return;
+  }
+  if (inFunction(ctx)) {
+    movImm(2, 1, ctx);
+    recordExceptionReturn(jmp(ctx), ctx);
+  } else {
+    emitThrowMessage("uncaught exception", ctx);
+  }
+}
+
 function forOfName(table: AstTable, nameNode: number): string {
   let name = "";
   for (let i = table.starts[nameNode]; i < table.starts[nameNode] + nodeLength(table, nameNode); i++)
@@ -511,6 +546,13 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
   switch (kind) {
     case SyntaxKind.SourceFile: {
       const sf = node as ts.SourceFile & AstTable;
+      // Keep the process-entry stack pointer available to module-level catch
+      // handlers. Function prologues temporarily replace rbp and restore it.
+      if (!ctx.entryStackBaseReady) {
+        movReg(5, 4, ctx);
+        ctx.entryStackBaseReady = true;
+      }
+      ctx.callExceptionHandler = () => handleCallException(ctx);
       collectFunctions(sf, ctx);
       if (sf.source) visitTableChildren(index, sf, ctx);
       else visitNodeChildren(index, sf.statements, ctx);
@@ -585,22 +627,32 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
       const handlerIndex = ctx.exceptionJumps.length - 1;
       const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
-      if (handler !== undefined) {
+      if (handler !== undefined || inFunction(ctx)) {
         const expression = table.firstChildren[index];
         if (expression === -1 || !expr(R_RAX, table, ctx, expression)) {
-          addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} cannot be evaluated for catch`);
+          addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} cannot be evaluated for propagation`);
           return;
         }
-        const handlerFinallyDepth = ctx.exceptionFinallyDepths[handlerIndex] ?? ctx.finallyStack.length;
-        if (!runPendingFinalizers("throw", ctx, handlerFinallyDepth)) return;
-        handler.push(jmp(ctx));
+        if (handler !== undefined) {
+          const handlerFinallyDepth = ctx.exceptionFinallyDepths[handlerIndex] ?? ctx.finallyStack.length;
+          if (!runPendingFinalizers("throw", ctx, handlerFinallyDepth)) return;
+          movImm(2, 0, ctx);
+          handler.push(jmp(ctx));
+          return;
+        }
+        if (!runPendingFinalizers("throw", ctx, 0)) return;
+        // Return the thrown payload in RAX and mark EDX so each caller can
+        // either catch it, run its finally blocks, or propagate it further.
+        movImm(2, 1, ctx);
+        recordExceptionReturn(jmp(ctx), ctx);
         return;
       }
+
       if (!runPendingFinalizers("throw", ctx, 0)) return;
       const message = throwMessage(table, index);
       if (message === undefined) {
         // The self-hosted compiler cannot retain arbitrary Error objects yet,
-        // but a throw must still terminate its generated program.
+        // but a top-level throw must still terminate its generated program.
         if (ctx.deferPluginErrors) emitThrowMessage("uncaught exception", ctx);
         else addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} is not lowered`);
       } else {
