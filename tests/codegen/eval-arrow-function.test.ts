@@ -70,3 +70,16 @@ test("arrow concise aggregate returns are rejected instead of returning placehol
 
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
+
+test("nested arrow closures are rejected until lexical captures are supported", () => {
+  const ctx = compile(
+    "const makeAdder = (base) => { " +
+    "const add = (value) => value + base; " +
+    "return add(1); " +
+    "}; " +
+    "const result = makeAdder(41);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.warnings.size).toBeGreaterThan(0);
+});
