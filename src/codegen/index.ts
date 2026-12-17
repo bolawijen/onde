@@ -157,7 +157,7 @@ function visitModuleTopLevel(
   source: AstTable, importsOnly: boolean, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext,
 ): void {
   const previousSourceName = ctx.currentSourceFileName;
-  ctx.currentSourceFileName = source.fileName ?? sourceIdFor(source, entry, ctx.moduleEntryId, dependencies);
+  ctx.currentSourceFileName = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies);
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration ||
@@ -424,6 +424,12 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   // call-site lookup name-based while allowing an imported function to have a
   // different local name (for example, { original as alias }).
   ctx.moduleSources = moduleSources(entry, dependencies);
+  ctx.moduleSourceNames.length = 0;
+  ctx.moduleSourceNames[0] = entryId ?? "<entry>";
+  for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
+    const dependency = dependencies[dependencyIndex];
+    ctx.moduleSourceNames[dependencyIndex + 1] = dependency.sourceId ?? dependency.specifier;
+  }
   ctx.moduleIdentifierCounts.clear();
   for (const source of ctx.moduleSources) {
     for (let node = 0; node < source.kinds.length; node++) {
