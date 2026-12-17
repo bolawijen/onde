@@ -122,9 +122,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
             namespaceExport = exportedName !== -1 &&
               dependency.ast.kinds[exportedName] === SyntaxKind.Identifier;
           } else if (dependency.ast.kinds[child] === SyntaxKind.StringLiteral) {
-            specifier = decodeStringLiteral(readUtf8(
-              dependency.ast.source, dependency.ast.starts[child], nodeLength(dependency.ast, child),
-            ));
+            specifier = decodeStringLiteral(dependency.ast, child);
           }
         }
         if (namespaceExport) {
