@@ -1,0 +1,34 @@
+import { expect, test } from "bun:test";
+import { compile } from "../harness";
+import { readIntern } from "../../src/name";
+import { objectPropertySlot, PROP_OBJECT, PROP_UNDEFINED } from "../../src/codegen/tables";
+
+test("delete clears a known own object property and evaluates to true", () => {
+  const ctx = compile("let state = { value: 17 }; delete state.value;");
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValues[slot]).toBeUndefined();
+  expect(ctx.objectPropObjectIds[slot]).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(ctx.instructs.length - 5 + i)))
+    .toEqual([0xb8, 1, 0, 0, 0]);
+});
+
+test("delete clears only the nested property slot", () => {
+  const ctx = compile("let state = { nested: { value: 17 } }; delete state.nested.value;");
+  const stateId = readIntern("state", ctx);
+  const rootLayout = ctx.objectLayouts[stateId];
+  const nestedSlot = objectPropertySlot(rootLayout, "nested", ctx);
+  const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
+  const valueSlot = objectPropertySlot(nestedLayout, "value", ctx);
+
+  expect(ctx.objectPropValueTypes[nestedSlot]).toBe(PROP_OBJECT);
+  expect(ctx.objectPropObjectIds[nestedSlot]).toBe(nestedLayout);
+  expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValues[valueSlot]).toBeUndefined();
+  expect(ctx.objectPropObjectIds[valueSlot]).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
