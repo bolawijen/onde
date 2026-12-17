@@ -3,7 +3,7 @@ import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readNameId, readUtf8, writeIntern, pushLocalNameScope, popLocalNameScope } from "../name";
+import { readIntern, readNameId, readUtf8, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
 import { cmp, jccFalse, jmp, patchJump, movImm } from "./control-flow";
 import { patchImm32 } from "./patch";
@@ -23,6 +23,7 @@ import { nodeLength } from "../parser/ast";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { arrayLiteralElements } from "./eval-array";
+import { storeNameLocation } from "./local-storage";
 
 type CodegenCheckpoint = Record<string, unknown> & {
   warnings: Set<string>;
@@ -857,6 +858,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       let next = tryBody === -1 ? -1 : table.nextSiblings[tryBody];
       let catchClause = -1;
       let catchBody = -1;
+      let catchBindingName = "";
+      let catchBindingIsRead = false;
       let finallyBody = -1;
       if (next !== -1 && table.kinds[next] === SyntaxKind.CatchClause) {
         catchClause = next;
@@ -872,21 +875,20 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
             addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an unsupported catch binding`);
             return;
           }
-          const bindingName = readUtf8(table.source, table.starts[catchFirst], nodeLength(table, catchFirst));
+          catchBindingName = readUtf8(table.source, table.starts[catchFirst], nodeLength(table, catchFirst));
           const pending = [catchBody];
-          let bindingIsRead = false;
-          while (pending.length > 0 && !bindingIsRead) {
+          while (pending.length > 0 && !catchBindingIsRead) {
             const current = pending.pop()!;
             if (table.kinds[current] === SyntaxKind.Identifier &&
-                readUtf8(table.source, table.starts[current], nodeLength(table, current)) === bindingName) {
-              bindingIsRead = true;
+                readUtf8(table.source, table.starts[current], nodeLength(table, current)) === catchBindingName) {
+              catchBindingIsRead = true;
               break;
             }
             for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
               pending.push(child);
           }
-          if (bindingIsRead) {
-            addWarning(ctx, `source TryStatement at byte ${table.starts[index]} reads an unsupported catch binding`);
+          if (catchBindingIsRead && !inFunction(ctx)) {
+            addWarning(ctx, `source TryStatement at byte ${table.starts[index]} reads a catch binding outside a function`);
             return;
           }
         }
@@ -932,7 +934,22 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const handlerStart = ctx.instructs.length;
         for (const jump of handlerJumps) patchJump(jump, handlerStart, ctx);
         const handlerWarnings = ctx.warnings.size;
-        visit(catchBody, table, ctx);
+        if (catchBindingIsRead) {
+          pushLocalNameScope(ctx);
+          const bindingId = writeIntern(catchBindingName, ctx);
+          const bindingLocation = writeNameLocation(bindingId, ctx);
+          if (bindingLocation === undefined) {
+            popLocalNameScope(ctx);
+            rollbackCodegen(ctx, checkpoint);
+            addWarning(ctx, `source TryStatement at byte ${table.starts[index]} cannot allocate catch binding`);
+            return;
+          }
+          storeNameLocation(bindingLocation, R_RAX, ctx.functionFrame ?? undefined, ctx);
+          visit(catchBody, table, ctx);
+          popLocalNameScope(ctx);
+        } else {
+          visit(catchBody, table, ctx);
+        }
         if (ctx.warnings.size !== handlerWarnings) {
           rollbackCodegen(ctx, checkpoint);
           return;
