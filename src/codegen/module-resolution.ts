@@ -17,7 +17,11 @@ function hexDigit(byte: number): number {
 function hexValue(bytes: Uint8Array, start: number, length: number): number {
   let value = 0;
   for (let index = 0; index < length; index++) {
-    const digit = hexDigit(bytes[start + index]);
+    const byte = bytes[start + index];
+    let digit = -1;
+    if (byte >= 48 && byte <= 57) digit = byte - 48;
+    else if (byte >= 65 && byte <= 70) digit = byte - 55;
+    else if (byte >= 97 && byte <= 102) digit = byte - 87;
     if (digit < 0) return -1;
     value = value * 16 + digit;
   }
