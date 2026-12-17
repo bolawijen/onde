@@ -10,7 +10,7 @@ import {
   patchJump, popReg, pushReg, storeElem, storeElemIndexed,
 } from "../codegen/control-flow";
 import { CMP_EQ, CMP_LT } from "../codegen/ops";
-import { exitProcess, mmap } from "../codegen/syscall";
+import { exitProcess, mmapPreservingRegisters } from "../codegen/syscall";
 
 const RAX = 0;
 const RCX = 1;
@@ -30,7 +30,7 @@ type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, inde
 type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
 
 function allocateMap(dest: number, ctx: CompilerContext): boolean {
-  mmap(MAP_BYTES, dest, ctx);
+  mmapPreservingRegisters(MAP_BYTES, dest, ctx);
   return true;
 }
 
