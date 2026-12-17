@@ -98,6 +98,7 @@ export type CompilerContext = {
   loopContinueJumps: number[],
   // Pending explicit throws targeting the innermost native try/catch.
   exceptionJumps: number[][],
+  exceptionFinallyDepths: number[],
   finallyStack: { table: AstTable; node: number; breakDepth: number; continueDepth: number; localScopeDepth: number }[],
   loopBreakStarts: number[],
   loopContinueStarts: number[],
@@ -247,6 +248,7 @@ export function createContext(): CompilerContext {
     loopBreakJumps: [],
     loopContinueJumps: [],
     exceptionJumps: [],
+    exceptionFinallyDepths: [],
     finallyStack: [],
     loopBreakStarts: [],
     loopContinueStarts: [],
