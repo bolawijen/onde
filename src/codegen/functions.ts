@@ -419,7 +419,7 @@ function functionParameterStorage(
       }
       if (end < start) return undefined;
       const annotation = readUtf8(table.source, start, end - start);
-      if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return { size: 1, kind: 3 };
+      if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return { size: 1, kind: 1 };
       if (/\[\s*\]/.test(annotation) || /(^|[^\w$])(?:ReadonlyArray|Array)\s*</.test(annotation))
         return { size: 8, kind: 1 };
       return undefined;

@@ -102,7 +102,7 @@ export function allocBytesFromCString(name: string, sourceName: string, ctx: Com
 
   const id = writeIntern(name, ctx);
   registerBuffer(name, 1, false, 0, ctx);
-  ctx.arrayVars[id] = 3;
+  ctx.arrayVars[id] = 1;
   return true;
 }
 
@@ -119,7 +119,7 @@ export function allocDynamicBytes(name: string, capacity: number, ctx: CompilerC
   commitTypedArrayRegister(name, reg, ctx);
   const id = writeIntern(name, ctx);
   registerBuffer(name, 1, false, 0, ctx);
-  ctx.arrayVars[id] = 3;
+  ctx.arrayVars[id] = 1;
   return true;
 }
 
@@ -141,7 +141,7 @@ export function bytesTableCall(
   const receiverName = astName(table, receiver);
   const bufferId = getBuffer(receiverName, ctx);
   if (method === "getUint8") {
-    if (bufferId < 0 || ctx.arrayVars[bufferId] !== 3 || ctx.bufferSizes[bufferId] !== 1)
+    if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
       return undefined;
     const argument = table.nextSiblings[callee];
     if (argument === -1 || table.nextSiblings[argument] !== -1 || !evaluate) return false;

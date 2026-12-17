@@ -191,7 +191,7 @@ function sequenceElementSize(name: string, ctx: CompilerContext): number | undef
   if (id < 0 || buffer < 0) return undefined;
   const size = bufferSize(buffer, ctx);
   if (ctx.arrayVars[id] === 1 && size === 8) return 8;
-  if (ctx.arrayVars[id] === 3 && size === 1) return 1;
+  if (ctx.arrayVars[id] === 1 && size === 1) return 1;
   return undefined;
 }
 
