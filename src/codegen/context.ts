@@ -125,6 +125,8 @@ export type CompilerContext = {
   runtimeExceptionCleanup: (() => void) | null,
   entryStackBaseReady: boolean,
   entryStackBaseOffset: number,
+  // Bytes pushed below the process-entry rsp during top-level expression lowering.
+  stackPointerOffset?: number,
 
   // Packed global compile-time flags: a bitset over the FLAG_* bit masks below.
   // Test a flag with `flags & FLAG_X`, set it with `flags |= FLAG_X`.
@@ -280,6 +282,7 @@ export function createContext(): CompilerContext {
     runtimeExceptionCleanup: null,
     entryStackBaseReady: false,
     entryStackBaseOffset: -1,
+    stackPointerOffset: 0,
 
     flags: 0,
     warnings: new Set<string>(),
