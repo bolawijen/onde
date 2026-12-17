@@ -66,17 +66,40 @@ test("finally lowers after an explicit throw is caught", () => {
   expect(withFinally.instructs.length).toBeGreaterThan(withoutFinally.instructs.length);
 });
 
-test("finally rejects exits that cannot yet be unwound without partial code", () => {
+test("catch binding reads are stored in a function-local slot", () => {
+  const ctx = compile(`
+    function readCaught() {
+      try { throw 42; }
+      catch (error) { return error; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("catch bindings do not resolve outside their catch block", () => {
+  const ctx = compile(`
+    function readCaught() {
+      try { throw 42; }
+      catch (error) { let recovered = error; }
+      return error;
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toHaveLength(1);
+  expect(Array.from(ctx.warnings)[0]).toContain("error");
+});
+
+test("module-level catch binding reads and unsafe finally exits are rejected", () => {
   const baseline = compile("let before = 7;");
   const withReadBinding = compile('let before = 7; try { let partial = 1; } catch (error) { let recovered = error; }');
   const withReturn = compile("let before = 7; try { return 1; } finally { let cleanup = 2; }");
   const withUncaughtThrow = compile('let before = 7; try { throw "stop"; } finally { let cleanup = 2; }');
   const withFinallyReturn = compile("let before = 7; try { let partial = 1; } finally { return 2; }");
 
-  expect(Array.from(withReadBinding.instructs)).toEqual(Array.from(baseline.instructs));
-  for (const unsupported of [withReturn, withUncaughtThrow, withFinallyReturn]) {
+  for (const unsupported of [withReadBinding, withReturn, withUncaughtThrow, withFinallyReturn]) {
     expect(Array.from(unsupported.instructs)).toEqual(Array.from(baseline.instructs));
     expect(Array.from(unsupported.warnings)).toHaveLength(1);
   }
-  expect(Array.from(withReadBinding.warnings)).toHaveLength(1);
 });
