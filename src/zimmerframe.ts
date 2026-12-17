@@ -66,30 +66,17 @@ function walkStatement(index, stmt: ts.Statement, ctx: CompilerContext): void {
     walk(index, stmt, ctx);
 }
 
-function children(index: number, nodes: readonly (ts.Node | number)[] | ts.Block | AstTable, source: ts.SourceFile | AstTable, ctx: CompilerContext): void {
-  if (!Array.isArray(nodes)) {
-    if ((nodes as AstTable).source) {
-      const table = nodes as AstTable;
-      for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
-        if (table.kinds[child] !== SyntaxKind.FunctionDeclaration) walk(child, table, ctx);
-      return;
-    }
-    nodes = (nodes as ts.Block).statements;
-  }
-  for (let stmt of nodes) {
-    let kind
-    if (typeof stmt === "number") {
-      kind = source.kinds[stmt];
-      index = stmt
-      stmt = source
-    } else {
-      const indexedStmt = stmt as UpstreamNode;
-      indexedStmt.kinds ??= [indexedStmt.kind];
-      indexedStmt.kinds[index] ??= indexedStmt.kind;
-      kind = indexedStmt.kinds[index]
-    }
+function visitTableChildren(index: number, table: AstTable, ctx: CompilerContext): void {
+  for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
+    if (table.kinds[child] !== SyntaxKind.FunctionDeclaration) walk(child, table, ctx);
+}
 
-    if (kind !== SyntaxKind.FunctionDeclaration) walk(index, stmt, ctx);
+function visitNodeChildren(index: number, nodes: readonly ts.Node[], ctx: CompilerContext): void {
+  for (const stmt of nodes) {
+    const indexedStmt = stmt as UpstreamNode;
+    indexedStmt.kinds ??= [indexedStmt.kind];
+    indexedStmt.kinds[index] ??= indexedStmt.kind;
+    if (indexedStmt.kinds[index] !== SyntaxKind.FunctionDeclaration) walk(index, stmt, ctx);
   }
 }
 
@@ -143,7 +130,8 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       resetTables(ctx);
 
       collectFunctions(sf, ctx);
-      children(index, sf.source ? sf : sf.statements, sf, ctx);
+      if (sf.source) visitTableChildren(index, sf, ctx);
+      else visitNodeChildren(index, sf.statements, ctx);
 
       functionBlobs(index, sf, walkStatement, ctx);
       return;
@@ -156,7 +144,9 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       return;
 
     case SyntaxKind.Block:
-      children(index, node as ts.Block | AstTable, node as ts.SourceFile | AstTable, ctx);
+      const table = node as AstTable;
+      if (table.source) visitTableChildren(index, table, ctx);
+      else visitNodeChildren(index, (node as ts.Block).statements, ctx);
       return;
 
     case SyntaxKind.ReturnStatement: {
