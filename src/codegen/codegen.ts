@@ -220,17 +220,23 @@ function emitThrowMessage(message: string, ctx: CompilerContext): void {
 }
 
 function containsAbruptStatement(table: AstTable, root: number, includeThrow: boolean): boolean {
-  const pending = [root];
+  const pending = [{ node: root, breakDepth: 0, continueDepth: 0 }];
   while (pending.length > 0) {
-    const current = pending.pop()!;
-    const kind = table.kinds[current];
+    const frame = pending.pop()!;
+    const kind = table.kinds[frame.node];
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.FunctionExpression ||
         kind === SyntaxKind.ArrowFunction) continue;
-    if (kind === SyntaxKind.ReturnStatement || kind === SyntaxKind.BreakStatement ||
-        kind === SyntaxKind.ContinueStatement || includeThrow && kind === SyntaxKind.ThrowStatement)
-      return true;
-    for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
-      pending.push(child);
+    if (kind === SyntaxKind.ReturnStatement ||
+        kind === SyntaxKind.BreakStatement && frame.breakDepth === 0 ||
+        kind === SyntaxKind.ContinueStatement && frame.continueDepth === 0 ||
+        includeThrow && kind === SyntaxKind.ThrowStatement) return true;
+
+    const isLoop = kind === SyntaxKind.ForStatement || kind === SyntaxKind.ForOfStatement ||
+      kind === SyntaxKind.ForInStatement || kind === SyntaxKind.WhileStatement;
+    const breakDepth = frame.breakDepth + (isLoop || kind === SyntaxKind.SwitchStatement ? 1 : 0);
+    const continueDepth = frame.continueDepth + (isLoop ? 1 : 0);
+    for (let child = table.firstChildren[frame.node]; child !== -1; child = table.nextSiblings[child])
+      pending.push({ node: child, breakDepth, continueDepth });
   }
   return false;
 }
