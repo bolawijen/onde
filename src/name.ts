@@ -33,7 +33,8 @@ export function utf8ByteLength(text: string): number {
 // }
 
 function readUtf8Byte(bytes: any, index: number): number {
-  return typeof bytes.getUint8 === "function" ? bytes.getUint8(index) : bytes[index] ?? 0;
+  if (bytes instanceof Bytes) return bytes.getUint8(index);
+  return bytes[index] ?? 0;
 }
 
 export function decodeUtf8(bytes: any, start: number, length: number): string {
