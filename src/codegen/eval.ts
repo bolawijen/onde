@@ -790,7 +790,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     // evalSourceString rejects non-string or runtime operands, so numeric
     // arithmetic remains on the normal expression-lowering path.
     const kind = list.kinds[nameNode];
-    if (kind === SyntaxKind.ArrowFunction &&
+    if (ctx.localNames === null && kind === SyntaxKind.ArrowFunction &&
         funcIndexInSource(astText(list, binding), list, ctx) !== -1)
       return;
     const constStringExpression = (flags & AST_FLAG_CONST) !== 0 &&
