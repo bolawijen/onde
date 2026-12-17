@@ -160,9 +160,20 @@ function visitModuleTopLevel(
     const kind = source.kinds[node];
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ExportDeclaration ||
         kind === SyntaxKind.ExportAssignment || kind === SyntaxKind.ClassDeclaration) continue;
-    if (kind === SyntaxKind.ImportDeclaration && ctx.ignoredImports.includes(importInfo(source, node).spec)) continue;
-    if (kind === SyntaxKind.VariableStatement &&
-        (allConstantsMaterialized(source, node, ctx) || isUnreferencedConst(source, node, ctx))) continue;
+    if (kind === SyntaxKind.ImportDeclaration) {
+      const info = importInfo(source, node);
+      const ignoredImports = ctx.ignoredImports;
+      let ignored = false;
+      for (let ignoredIndex = 0; ignoredIndex < ignoredImports.length; ignoredIndex++) {
+        if (ignoredImports[ignoredIndex] === info.spec) ignored = true;
+      }
+      if (ignored) continue;
+    }
+    if (kind === SyntaxKind.VariableStatement) {
+      const materialized = allConstantsMaterialized(source, node, ctx);
+      const unreferenced = isUnreferencedConst(source, node, ctx);
+      if (materialized || unreferenced) continue;
+    }
     if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
     const warningsBefore = new Set(ctx.warnings);
     visit(node, source, ctx);
