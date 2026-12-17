@@ -6,11 +6,17 @@ import { existsSync } from "fs";
 // Avoid a nested dirname plugin call when building the runtime candidate.
 
 function appendExtensionCandidates(candidates: string[], base: string, extensions: string[]): void {
-  for (const extension of extensions) candidates.push(base + extension);
+  for (let index = 0; index < extensions.length; index++) {
+    const extension = extensions[index];
+    candidates.push(base + extension);
+  }
 }
 
 function appendIndexCandidates(candidates: string[], base: string, extensions: string[]): void {
-  for (const extension of extensions) candidates.push(pathJoin(base, "index" + extension));
+  for (let index = 0; index < extensions.length; index++) {
+    const extension = extensions[index];
+    candidates.push(pathJoin(base, "index" + extension));
+  }
 }
 
 function moduleCandidates(importerPath: string, specifier: string): string[] | undefined {
@@ -70,7 +76,8 @@ export function resolveModulePath(
 ): string | undefined {
   const candidates = moduleCandidates(importerPath, specifier);
   if (candidates === undefined) return undefined;
-  for (const candidate of candidates) {
+  for (let index = 0; index < candidates.length; index++) {
+    const candidate = candidates[index];
     const canonical = pathResolve(candidate);
     if (exists(canonical)) return canonical;
   }
@@ -81,7 +88,8 @@ export function resolveModulePath(
 export function resolveModulePathSync(importerPath: string, specifier: string): string | undefined {
   const candidates = moduleCandidates(importerPath, specifier);
   if (candidates === undefined) return undefined;
-  for (const candidate of candidates) {
+  for (let index = 0; index < candidates.length; index++) {
+    const candidate = candidates[index];
     const canonical = pathResolve(candidate);
     if (existsSync(canonical)) return canonical;
   }

@@ -402,7 +402,7 @@ export function functionBlobs(
 
 function functionParameterStorage(
   table: AstTable, declaration: number, parameterIndex: number,
-): { size: number; kind: number } | undefined {
+): { size?: number; kind?: number; string?: boolean } | undefined {
   let parameter = table.firstChildren[declaration];
   if (parameter === -1) return undefined;
   parameter = table.nextSiblings[parameter];
@@ -427,7 +427,8 @@ function functionParameterStorage(
       const annotation = readUtf8(table.source, start, end - start);
       if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return { size: 1, kind: 1 };
       if (/\[\s*\]/.test(annotation) || /(^|[^\w$])(?:ReadonlyArray|Array)\s*</.test(annotation))
-        return { size: 8, kind: 1 };
+        return { size: 8, kind: 1, string: /(^|[^\w$])string([^\w$]|$)/.test(annotation) };
+      if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return { string: true };
       return undefined;
     }
     current++;
@@ -454,9 +455,12 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
     if (table?.source) {
       const storage = functionParameterStorage(table, declaration, i);
       if (storage !== undefined) {
-        ctx.bufferSizes[id] = storage.size;
-        ctx.arrayVars[id] = storage.kind;
-        ctx.bufferSigned[id] = 0;
+        if (storage.size !== undefined) ctx.bufferSizes[id] = storage.size;
+        if (storage.kind !== undefined) ctx.arrayVars[id] = storage.kind;
+        if (storage.string) {
+          if (storage.size === undefined) ctx.runtimeStringVars[id] = 1;
+          else ctx.bufferSigned[id] = 1;
+        }
       }
     }
   }

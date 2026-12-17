@@ -1,6 +1,7 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
+import { isStringValue } from "./eval-predicates";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -322,9 +323,11 @@ export function sourceArrayMethodCall(
     return true;
   }
   pushReg(base, ctx);
+  const isStringElement = size === 8 && isStringValue(table, argument, ctx);
   const lowered = evaluate(RAX, table, ctx, argument);
   popReg(base, ctx);
   if (!lowered) return false;
+  if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
   if (method === "unshift") return addSequenceFront(dest, base, size, ctx);
   return appendSequenceValue(dest, base, size, ctx);
 }

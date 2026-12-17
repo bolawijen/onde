@@ -69,6 +69,13 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
   }
   if (kind === SyntaxKind.Identifier)
     return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
+  if (kind === SyntaxKind.ElementAccessExpression) {
+    const receiver = table.firstChildren[index];
+    if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier) {
+      const id = readIntern(astText(table, receiver), ctx);
+      return id >= 0 && ctx.arrayVars[id] === 1 && ctx.bufferSizes[id] === 8 && ctx.bufferSigned[id] === 1;
+    }
+  }
   return false;
 }
 
