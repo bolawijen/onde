@@ -1,5 +1,5 @@
 import type { CompilerContext } from "./context";
-import { jccFalse, movImm, movReg, patchJump } from "./control-flow";
+import { jccFalse, movImm, movReg, patchJump, popReg, pushReg } from "./control-flow";
 import { emitRuntimeException } from "./runtime-exception";
 import { isNameVarRegister } from "../name";
 
@@ -88,6 +88,17 @@ export function exitProcessReg(reg: number, ctx: CompilerContext): void {
 // Anonymous mmap of `size` zero-filled bytes; the base address comes back in
 // rax and is parked in `dest`. addr = NULL, fd = -1, offset = 0, so the kernel
 // picks the address.
+// Constructor allocations can be evaluated while earlier call arguments are
+// still held in ABI registers. mmap clobbers the SysV volatile set, so keep
+// every live volatile value except the destination across the syscall.
+export function mmapPreservingRegisters(size: number, dest: number, ctx: CompilerContext): void {
+  const registers = [0, 1, 2, 6, 7, 8, 9, 10, 11].filter(register => register !== dest);
+  for (const register of registers) pushReg(register, ctx);
+  mmap(size, dest, ctx);
+  for (let index = registers.length - 1; index >= 0; index--)
+    popReg(registers[index], ctx);
+}
+
 export function mmap(size: number, dest: number, ctx: CompilerContext): void {
   if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MMAP_SIZE)
     throw new RangeError(`mmap size must be an integer in [1, ${MAX_MMAP_SIZE}]: ${size}`);
