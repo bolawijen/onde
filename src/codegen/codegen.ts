@@ -219,14 +219,16 @@ function emitThrowMessage(message: string, ctx: CompilerContext): void {
   exitProcess(ctx, 1);
 }
 
-function containsAbruptStatement(table: AstTable, root: number, includeThrow: boolean): boolean {
+function containsAbruptStatement(
+  table: AstTable, root: number, includeThrow: boolean, includeReturn = false,
+): boolean {
   const pending = [{ node: root, breakDepth: 0, continueDepth: 0 }];
   while (pending.length > 0) {
     const frame = pending.pop()!;
     const kind = table.kinds[frame.node];
     if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.FunctionExpression ||
         kind === SyntaxKind.ArrowFunction) continue;
-    if (kind === SyntaxKind.ReturnStatement ||
+    if (includeReturn && kind === SyntaxKind.ReturnStatement ||
         kind === SyntaxKind.BreakStatement && frame.breakDepth === 0 ||
         kind === SyntaxKind.ContinueStatement && frame.continueDepth === 0 ||
         includeThrow && kind === SyntaxKind.ThrowStatement) return true;
@@ -239,6 +241,29 @@ function containsAbruptStatement(table: AstTable, root: number, includeThrow: bo
       pending.push({ node: child, breakDepth, continueDepth });
   }
   return false;
+}
+
+type FinallyExit = "return" | "break" | "continue";
+
+function emitPendingFinalizers(exit: FinallyExit, ctx: CompilerContext): boolean {
+  const pending: { table: AstTable; node: number }[] = [];
+  for (let index = ctx.finallyStack.length - 1; index >= 0; index--) {
+    const frame = ctx.finallyStack[index];
+    if (exit === "return" ||
+        exit === "break" && ctx.loopBreakStarts.length <= frame.breakDepth ||
+        exit === "continue" && ctx.loopContinueStarts.length <= frame.continueDepth)
+      pending.push(frame);
+  }
+  if (pending.length === 0) return true;
+
+  const warningsBefore = ctx.warnings.size;
+  // rbx is preserved by the function prologue and is not allocated to
+  // function locals. Keep the pending return value across arbitrary finally
+  // expressions, calls, and nested finalizers.
+  if (exit === "return") movReg(3, R_RAX, ctx);
+  for (const frame of pending) visit(frame.node, frame.table, ctx);
+  if (exit === "return") movReg(R_RAX, 3, ctx);
+  return ctx.warnings.size === warningsBefore;
 }
 
 function forOfName(table: AstTable, nameNode: number): string {
@@ -482,6 +507,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           } else if (!expr(R_RAX, table, ctx, expression)) return;
         }
       } else if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
+      if (!emitPendingFinalizers("return", ctx)) return;
       recordReturn(jmp(ctx), ctx);
       return;
     }
@@ -739,15 +765,17 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     }
 
     case SyntaxKind.BreakStatement:
-      if (ctx.loopBreakStarts.length)
+      if (ctx.loopBreakStarts.length) {
+        if (!emitPendingFinalizers("break", ctx)) return;
         ctx.loopBreakJumps.push(jmp(ctx));
-      else warnUnsupported(node, "break outside a loop or switch is ignored", ctx);
+      } else warnUnsupported(node, "break outside a loop or switch is ignored", ctx);
       return;
 
     case SyntaxKind.ContinueStatement:
-      if (ctx.loopContinueStarts.length)
+      if (ctx.loopContinueStarts.length) {
+        if (!emitPendingFinalizers("continue", ctx)) return;
         ctx.loopContinueJumps.push(jmp(ctx));
-      else warnUnsupported(node, "continue outside a loop is ignored", ctx);
+      } else warnUnsupported(node, "continue outside a loop is ignored", ctx);
       return;
 
     case SyntaxKind.WhileStatement: {
@@ -916,7 +944,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (finallyBody !== -1) {
         if (containsAbruptStatement(table, tryBody, catchClause === -1) ||
             catchBody !== -1 && containsAbruptStatement(table, catchBody, true) ||
-            containsAbruptStatement(table, finallyBody, true)) {
+            containsAbruptStatement(table, finallyBody, true, true)) {
           addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an abrupt path that cannot run finally safely`);
           return;
         }
@@ -925,6 +953,14 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const checkpoint = checkpointCodegen(ctx);
       const initialWarnings = ctx.warnings.size;
       const handlerJumps: number[] = [];
+      if (finallyBody !== -1) {
+        ctx.finallyStack.push({
+          table,
+          node: finallyBody,
+          breakDepth: ctx.loopBreakStarts.length,
+          continueDepth: ctx.loopContinueStarts.length,
+        });
+      }
       if (catchClause !== -1) ctx.exceptionJumps.push(handlerJumps);
       visit(tryBody, table, ctx);
       if (catchClause !== -1) ctx.exceptionJumps.pop();
@@ -964,6 +1000,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
 
       if (finallyBody !== -1) {
+        // Return/break/continue paths have already emitted their own copy.
+        // The current frame must be absent while lowering the normal path.
+        ctx.finallyStack.pop();
         const finallyWarnings = ctx.warnings.size;
         visit(finallyBody, table, ctx);
         if (ctx.warnings.size !== finallyWarnings) {
