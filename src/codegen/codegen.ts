@@ -218,6 +218,22 @@ function emitThrowMessage(message: string, ctx: CompilerContext): void {
   exitProcess(ctx, 1);
 }
 
+function containsAbruptStatement(table: AstTable, root: number, includeThrow: boolean): boolean {
+  const pending = [root];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    const kind = table.kinds[current];
+    if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.FunctionExpression ||
+        kind === SyntaxKind.ArrowFunction) continue;
+    if (kind === SyntaxKind.ReturnStatement || kind === SyntaxKind.BreakStatement ||
+        kind === SyntaxKind.ContinueStatement || includeThrow && kind === SyntaxKind.ThrowStatement)
+      return true;
+    for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
+      pending.push(child);
+  }
+  return false;
+}
+
 function forOfName(table: AstTable, nameNode: number): string {
   let name = "";
   for (let i = table.starts[nameNode]; i < table.starts[nameNode] + nodeLength(table, nameNode); i++)
@@ -837,46 +853,63 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
 
-      // This first native slice supports explicit throw/catch when the
-      // catch binding is absent or unused. Exception values and finally
-      // unwinding need runtime representations and are rejected for now.
       const tryBody = table.firstChildren[index];
-      const catchClause = tryBody === -1 ? -1 : table.nextSiblings[tryBody];
-      const finallyBody = catchClause === -1 ? -1 : table.nextSiblings[catchClause];
+      let next = tryBody === -1 ? -1 : table.nextSiblings[tryBody];
+      let catchClause = -1;
+      let catchBody = -1;
+      let finallyBody = -1;
+      if (next !== -1 && table.kinds[next] === SyntaxKind.CatchClause) {
+        catchClause = next;
+        const catchFirst = table.firstChildren[catchClause];
+        const hasCatchBinding = catchFirst !== -1 && table.kinds[catchFirst] !== SyntaxKind.Block;
+        catchBody = hasCatchBinding ? table.nextSiblings[catchFirst] : catchFirst;
+        if (catchBody === -1 || table.kinds[catchBody] !== SyntaxKind.Block) {
+          addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has no catch block`);
+          return;
+        }
+        if (hasCatchBinding) {
+          if (table.kinds[catchFirst] !== SyntaxKind.Identifier) {
+            addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an unsupported catch binding`);
+            return;
+          }
+          const bindingName = readUtf8(table.source, table.starts[catchFirst], nodeLength(table, catchFirst));
+          const pending = [catchBody];
+          let bindingIsRead = false;
+          while (pending.length > 0 && !bindingIsRead) {
+            const current = pending.pop()!;
+            if (table.kinds[current] === SyntaxKind.Identifier &&
+                readUtf8(table.source, table.starts[current], nodeLength(table, current)) === bindingName) {
+              bindingIsRead = true;
+              break;
+            }
+            for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
+              pending.push(child);
+          }
+          if (bindingIsRead) {
+            addWarning(ctx, `source TryStatement at byte ${table.starts[index]} reads an unsupported catch binding`);
+            return;
+          }
+        }
+        next = table.nextSiblings[catchClause];
+      }
+      if (next !== -1 && table.kinds[next] === SyntaxKind.Block) {
+        finallyBody = next;
+        next = table.nextSiblings[finallyBody];
+      }
       if (tryBody === -1 || table.kinds[tryBody] !== SyntaxKind.Block ||
-          catchClause === -1 || table.kinds[catchClause] !== SyntaxKind.CatchClause ||
-          finallyBody !== -1) {
-        addWarning(ctx, `source TryStatement at byte ${table.starts[index]} requires try/catch without finally`);
+          catchClause === -1 && finallyBody === -1 || next !== -1) {
+        addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an unsupported clause layout`);
         return;
       }
 
-      const catchFirst = table.firstChildren[catchClause];
-      const hasCatchBinding = catchFirst !== -1 && table.kinds[catchFirst] !== SyntaxKind.Block;
-      const catchBody = hasCatchBinding ? table.nextSiblings[catchFirst] : catchFirst;
-      if (catchBody === -1 || table.kinds[catchBody] !== SyntaxKind.Block) {
-        addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has no catch block`);
-        return;
-      }
-      if (hasCatchBinding) {
-        if (table.kinds[catchFirst] !== SyntaxKind.Identifier) {
-          addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an unsupported catch binding`);
-          return;
-        }
-        const bindingName = readUtf8(table.source, table.starts[catchFirst], nodeLength(table, catchFirst));
-        const pending = [catchBody];
-        let bindingIsRead = false;
-        while (pending.length > 0 && !bindingIsRead) {
-          const current = pending.pop()!;
-          if (table.kinds[current] === SyntaxKind.Identifier &&
-              readUtf8(table.source, table.starts[current], nodeLength(table, current)) === bindingName) {
-            bindingIsRead = true;
-            break;
-          }
-          for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
-            pending.push(child);
-        }
-        if (bindingIsRead) {
-          addWarning(ctx, `source TryStatement at byte ${table.starts[index]} reads an unsupported catch binding`);
+      // A finally block must run on every exit path. Until return/break/
+      // continue unwinding is available, only lower finally when those exits
+      // cannot leave the protected region. An uncaught throw is also rejected.
+      if (finallyBody !== -1) {
+        if (containsAbruptStatement(table, tryBody, catchClause === -1) ||
+            catchBody !== -1 && containsAbruptStatement(table, catchBody, true) ||
+            containsAbruptStatement(table, finallyBody, true)) {
+          addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an abrupt path that cannot run finally safely`);
           return;
         }
       }
@@ -884,27 +917,37 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const checkpoint = checkpointCodegen(ctx);
       const initialWarnings = ctx.warnings.size;
       const handlerJumps: number[] = [];
-      ctx.exceptionJumps.push(handlerJumps);
+      if (catchClause !== -1) ctx.exceptionJumps.push(handlerJumps);
       visit(tryBody, table, ctx);
-      ctx.exceptionJumps.pop();
+      if (catchClause !== -1) ctx.exceptionJumps.pop();
 
       if (ctx.warnings.size !== initialWarnings) {
         rollbackCodegen(ctx, checkpoint);
         return;
       }
-      if (handlerJumps.length === 0) return;
 
-      // Normal completion skips the handler; explicit throws branch into it.
-      const skipHandler = jmp(ctx);
-      const handlerStart = ctx.instructs.length;
-      for (const jump of handlerJumps) patchJump(jump, handlerStart, ctx);
-      const handlerWarnings = ctx.warnings.size;
-      visit(catchBody, table, ctx);
-      if (ctx.warnings.size !== handlerWarnings) {
-        rollbackCodegen(ctx, checkpoint);
-        return;
+      if (handlerJumps.length > 0) {
+        // Normal completion skips the handler; explicit throws enter it.
+        const skipHandler = jmp(ctx);
+        const handlerStart = ctx.instructs.length;
+        for (const jump of handlerJumps) patchJump(jump, handlerStart, ctx);
+        const handlerWarnings = ctx.warnings.size;
+        visit(catchBody, table, ctx);
+        if (ctx.warnings.size !== handlerWarnings) {
+          rollbackCodegen(ctx, checkpoint);
+          return;
+        }
+        patchJump(skipHandler, ctx.instructs.length, ctx);
       }
-      patchJump(skipHandler, ctx.instructs.length, ctx);
+
+      if (finallyBody !== -1) {
+        const finallyWarnings = ctx.warnings.size;
+        visit(finallyBody, table, ctx);
+        if (ctx.warnings.size !== finallyWarnings) {
+          rollbackCodegen(ctx, checkpoint);
+          return;
+        }
+      }
       return;
     }
 
