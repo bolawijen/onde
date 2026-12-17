@@ -1,6 +1,5 @@
-// Bundled API plugins register here. `onde.plugins` controls these optional
-// modules. Core syntax lowerers are always included and are deliberately not
-// toggled by package configuration.
+// Bundled API plugins register static module records here. Core syntax
+// lowerers are always included independently of these API modules.
 import "./console";
 import "./process";
 import "./path";
