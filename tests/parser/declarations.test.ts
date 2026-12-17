@@ -37,6 +37,14 @@ test("parses generic type aliases with nested object and intersection types", ()
   expect(nodeLength(ast, declaration)).toBe(source.length);
 });
 
+test("parses nested generic closers in type alias constraints and values", () => {
+  const source = "type Nested<T extends Map<string, Set<number>>> = Map<string, Map<string, T>>;";
+  const ast = parse(toBytes(source));
+  const declaration = ast.firstChildren[0];
+  expect(ast.kinds[declaration]).toBe(SyntaxKind.TypeAliasDeclaration);
+  expect(nodeLength(ast, declaration)).toBe(source.length);
+});
+
 test("continues a union type alias across lines around the union operator", () => {
   for (const source of [
     'type NameLocation =\n  | { kind: "local"; slot: number }\n  | { kind: "global"; offset: number };',
