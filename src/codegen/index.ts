@@ -3,7 +3,7 @@ import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, 
 import { funcIndex, funcIndexInSource } from "./functions";
 import { arrowBodyValue, visit } from "./codegen";
 import type { CompilerContext } from "./context";
-import { resetTables } from "./tables";
+import { evalSourceString, resetTables } from "./tables";
 import { collectFunctions, functionBlobs } from "./functions";
 import { inferFunctionParameterLayouts } from "./call-user";
 import { validateLinkedDependencies } from "./module-validation";
@@ -286,6 +286,24 @@ function nextVariableDeclaration(source: AstTable, statement: number, declaratio
   return -1;
 }
 
+function canDiscardModuleInitializer(source: AstTable, initializer: number, ctx: CompilerContext): boolean {
+  if (initializer < 0) return false;
+  const kind = source.kinds[initializer];
+  if (kind === SyntaxKind.ArrowFunction ||
+      kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword ||
+      kind === SyntaxKind.NullKeyword ||
+      kind === SyntaxKind.StringLiteral ||
+      kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
+  if (numericConstant(source, initializer, ctx) !== undefined ||
+      evalSourceString(source, initializer, ctx) !== undefined) return true;
+  if (kind === SyntaxKind.Identifier) {
+    const name = readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer));
+    return funcIndexInSource(name, source, ctx) !== -1;
+  }
+  return false;
+}
+
 function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = source.kinds[node];
   const flags = source.flags[node];
@@ -295,21 +313,14 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
   if (declaration === -1) return false;
   while (declaration !== -1) {
     const name = source.firstChildren[declaration];
-    if (name === -1) return false;
-    const nameKind = source.kinds[name];
-    if (nameKind !== SyntaxKind.Identifier) return false;
+    if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
     const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
     const initializer = source.nextSiblings[name];
-    let aliasesFunction = false;
-    if (initializer !== -1) {
-      const initializerKind = source.kinds[initializer];
-      if (initializerKind === SyntaxKind.Identifier) {
-        const initializerName = readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer));
-        const functionIndex = funcIndexInSource(initializerName, source, ctx);
-        if (functionIndex !== -1) aliasesFunction = true;
-      }
-    }
-    if (!aliasesFunction && text !== "CmpOp" && text !== "BinOp" && text !== "syntaxKindNames") {
+    // Dead const removal is only valid when evaluating the initializer has no
+    // runtime effects. In particular, an unused result binding must not erase
+    // a function call initializer.
+    if (!canDiscardModuleInitializer(source, initializer, ctx)) return false;
+    if (text !== "CmpOp" && text !== "BinOp" && text !== "syntaxKindNames") {
       const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
       if (occurrenceCount > 1) return false;
     }
@@ -338,7 +349,9 @@ function allConstantsMaterialized(source: AstTable, node: number, ctx: CompilerC
 
 function isUnreferencedDeclaration(source: AstTable, declaration: number, ctx: CompilerContext): boolean {
   const name = source.firstChildren[declaration];
-  if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
+  const initializer = name === -1 ? -1 : source.nextSiblings[name];
+  if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier ||
+      !canDiscardModuleInitializer(source, initializer, ctx)) return false;
   const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
   return text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames" ||
     (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
