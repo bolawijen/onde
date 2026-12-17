@@ -264,14 +264,16 @@ type FinallyExit = "return" | "break" | "continue" | "throw";
 function runPendingFinalizers(
   exit: FinallyExit, ctx: CompilerContext, exceptionFinallyDepth = 0,
 ): boolean {
-  const pending: { table: AstTable; node: number; localScopeDepth: number }[] = [];
-  for (let index = ctx.finallyStack.length - 1; index >= 0; index--) {
-    const frame = ctx.finallyStack[index];
+  const stack = ctx.finallyStack;
+  const frames = stack.slice();
+  const pending: { frame: typeof frames[number]; index: number }[] = [];
+  for (let index = frames.length - 1; index >= 0; index--) {
+    const frame = frames[index];
     if (exit === "return" ||
         exit === "break" && ctx.loopBreakStarts.length <= frame.breakDepth ||
         exit === "continue" && ctx.loopContinueStarts.length <= frame.continueDepth ||
         exit === "throw" && index >= exceptionFinallyDepth)
-      pending.push(frame);
+      pending.push({ frame, index });
   }
   if (pending.length === 0) return true;
 
@@ -279,7 +281,26 @@ function runPendingFinalizers(
   // rbx is preserved by the function prologue and is not allocated to
   // function locals. Keep return/throw values across finally expressions.
   if (exit === "return" || exit === "throw") movReg(3, R_RAX, ctx);
-  for (const frame of pending) {
+  for (const entry of pending) {
+    const { frame, index } = entry;
+    // The currently emitted finally is no longer active. Abrupt completion
+    // from it must unwind only outer finally frames and must not be caught by
+    // the catch clause belonging to this same try statement.
+    ctx.finallyStack = frames.slice(0, index);
+    const savedExceptionJumps = ctx.exceptionJumps;
+    const savedExceptionDepths = ctx.exceptionFinallyDepths;
+    const outerHandlers: number[][] = [];
+    const outerDepths: number[] = [];
+    for (let handler = 0; handler < savedExceptionJumps.length; handler++) {
+      const depth = savedExceptionDepths[handler] ?? 0;
+      if (depth <= index) {
+        outerHandlers.push(savedExceptionJumps[handler]);
+        outerDepths.push(depth);
+      }
+    }
+    ctx.exceptionJumps = outerHandlers;
+    ctx.exceptionFinallyDepths = outerDepths;
+
     // A finally block is a sibling of the protected try/catch blocks. Hide
     // lexical scopes created inside those blocks while emitting its inline
     // copy, then restore them for the remainder of the protected body.
@@ -290,6 +311,12 @@ function runPendingFinalizers(
     visit(frame.node, frame.table, ctx);
     ctx.finallyScopeCache = previousScopeCache;
     ctx.localNameScopes = ctx.localNameScopes.concat(hiddenScopes);
+
+    ctx.exceptionJumps = savedExceptionJumps;
+    ctx.exceptionFinallyDepths = savedExceptionDepths;
+    stack.length = 0;
+    for (const active of frames) stack.push(active);
+    ctx.finallyStack = stack;
   }
   if (exit === "return" || exit === "throw") movReg(R_RAX, 3, ctx);
   return ctx.warnings.size === warningsBefore;
@@ -990,8 +1017,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         // diagnostic for a top-level return.
         const rejectReturn = ctx.activeFunction < 0;
         if (containsAbruptStatement(table, tryBody, false, rejectReturn) ||
-            catchBody !== -1 && containsAbruptStatement(table, catchBody, false, rejectReturn) ||
-            containsAbruptStatement(table, finallyBody, true, true, true)) {
+            catchBody !== -1 && containsAbruptStatement(table, catchBody, false, rejectReturn)) {
           addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an abrupt path that cannot run finally safely`);
           return;
         }
