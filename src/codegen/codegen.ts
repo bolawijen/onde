@@ -75,8 +75,11 @@ function cloneCheckpointValue(value: unknown, seen = new Map<object, unknown>())
 
 function checkpointCodegen(ctx: CompilerContext): CodegenCheckpoint {
   const checkpoint: CodegenCheckpoint = {};
+  const seen = new Map<object, unknown>();
+  // Preserve shared references between context fields (e.g. a finally frame's
+  // scope cache and the currently active cache) in the rollback snapshot.
   for (const [key, value] of Object.entries(ctx))
-    checkpoint[key] = cloneCheckpointValue(value);
+    checkpoint[key] = cloneCheckpointValue(value, seen);
   return checkpoint;
 }
 
