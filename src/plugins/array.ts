@@ -5,7 +5,7 @@ import {
 } from "../codegen/args";
 import type { CompilerContext } from "../codegen/context";
 import { movImm } from "../codegen/control-flow";
-import { emitRuntimeArrayIdentityCheck } from "../codegen/runtime-array-registry";
+import { runtimeArrayIdentityCheck } from "../codegen/runtime-array-registry";
 import { plugin } from "../plugin";
 
 const RAX = 0;
@@ -48,7 +48,7 @@ export function isArray(args: number, ctx: CompilerContext): number {
 
   const value = readArgValue(args, 0, ctx);
   if (kind === ARG_REGISTER && value !== undefined) {
-    emitRuntimeArrayIdentityCheck(value, ctx);
+    runtimeArrayIdentityCheck(value, ctx);
     return RAX;
   }
   const detail = typeof ctx.sourcePluginCallDebug === "string"

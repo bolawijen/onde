@@ -442,43 +442,37 @@ function initializeSourceArrayElements(
     if (kind === SyntaxKind.ArrayLiteralExpression) {
       const childElements = arrayLiteralElements(table, element);
       if (childElements === undefined) return false;
+      // Alternate r10/r11 for child pointers. Save the parent because mmap
+      // and the registry use caller-scratch registers while allocating a child.
+      const childBase = base === 10 ? 11 : 10;
       pushReg(base, ctx);
-      allocArrayValue(R_RAX, childElements.length, ctx);
-      const initialized = initializeSourceArrayElements(R_RAX, table, element, ctx);
-      const restoredBase = base === R_RAX ? R_R10 : base;
-      popReg(restoredBase, ctx);
-      if (!initialized) {
-        if (restoredBase !== base) movReg(base, restoredBase, ctx);
-        return false;
-      }
-      storeElem(restoredBase, displacement, R_RAX, 8, ctx);
-      if (restoredBase !== base) movReg(base, restoredBase, ctx);
+      allocArrayValue(childBase, childElements.length, ctx);
+      const initialized = initializeSourceArrayElements(childBase, table, element, ctx);
+      popReg(base, ctx);
+      if (!initialized) return false;
+      storeElem(base, displacement, childBase, 8, ctx);
       continue;
     }
 
     if (kind === SyntaxKind.StringLiteral) {
       const text = astText(table, element).slice(1, -1);
       const offset = internBytes(text, ctx);
-      pushReg(base, ctx);
       dataAddr(R_RAX, offset, ctx);
-      const restoredBase = base === R_RAX ? R_R10 : base;
-      popReg(restoredBase, ctx);
-      storeElem(restoredBase, displacement, R_RAX, 8, ctx);
-      if (restoredBase !== base) movReg(base, restoredBase, ctx);
+      storeElem(base, displacement, R_RAX, 8, ctx);
       continue;
     }
 
     if (kind === SyntaxKind.Identifier) {
+      // A global identifier load may use r10 as its address scratch.
       pushReg(base, ctx);
       const valueReg = nameValueRegister(readIntern(astText(table, element), ctx), R_RAX, ctx);
-      const restoredBase = base === R_RAX ? R_R10 : base;
-      popReg(restoredBase, ctx);
-      if (valueReg !== undefined) storeElem(restoredBase, displacement, valueReg, 8, ctx);
-      if (restoredBase !== base) movReg(base, restoredBase, ctx);
+      popReg(base, ctx);
+      if (valueReg !== undefined) storeElem(base, displacement, valueReg, 8, ctx);
     }
   }
   return true;
 }
+
 
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
