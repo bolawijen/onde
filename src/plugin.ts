@@ -31,10 +31,12 @@ export function plugin(p: OndePlugin): void {
 // executing setup callbacks or parsing package.json at compile time.
 export function loadModules(): OndeModule[] {
   const modules: OndeModule[] = [];
-  for (let index = 0; index < registry.length; index++) {
+  const registryCount = registry.length;
+  for (let index = 0; index < registryCount; index++) {
     const contributed = registry[index].modules;
-    for (let moduleIndex = 0; moduleIndex < contributed.length; moduleIndex++)
-      modules.push(contributed[moduleIndex]);
+    const contributedCount = contributed.length;
+    for (let moduleIndex = 0; moduleIndex < contributedCount; moduleIndex++)
+      modules[modules.length] = contributed[moduleIndex];
   }
   return modules;
 }
