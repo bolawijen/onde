@@ -853,9 +853,32 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const catchFirst = table.firstChildren[catchClause];
       const hasCatchBinding = catchFirst !== -1 && table.kinds[catchFirst] !== SyntaxKind.Block;
       const catchBody = hasCatchBinding ? table.nextSiblings[catchFirst] : catchFirst;
-      if (hasCatchBinding || catchBody === -1 || table.kinds[catchBody] !== SyntaxKind.Block) {
-        addWarning(ctx, `source TryStatement at byte ${table.starts[index]} requires a catch block without a binding`);
+      if (catchBody === -1 || table.kinds[catchBody] !== SyntaxKind.Block) {
+        addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has no catch block`);
         return;
+      }
+      if (hasCatchBinding) {
+        if (table.kinds[catchFirst] !== SyntaxKind.Identifier) {
+          addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an unsupported catch binding`);
+          return;
+        }
+        const bindingName = readUtf8(table.source, table.starts[catchFirst], nodeLength(table, catchFirst));
+        const pending = [catchBody];
+        let bindingIsRead = false;
+        while (pending.length > 0 && !bindingIsRead) {
+          const current = pending.pop()!;
+          if (table.kinds[current] === SyntaxKind.Identifier &&
+              readUtf8(table.source, table.starts[current], nodeLength(table, current)) === bindingName) {
+            bindingIsRead = true;
+            break;
+          }
+          for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child])
+            pending.push(child);
+        }
+        if (bindingIsRead) {
+          addWarning(ctx, `source TryStatement at byte ${table.starts[index]} reads an unsupported catch binding`);
+          return;
+        }
       }
 
       const checkpoint = checkpointCodegen(ctx);
