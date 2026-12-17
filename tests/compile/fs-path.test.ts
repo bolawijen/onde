@@ -222,3 +222,30 @@ test("source readFileSync failure runs a caller finally before propagating", () 
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("source writeSync and chmodSync failures enter caller catch blocks", () => {
+  const ctx = compileNative(`
+    import { writeSync, chmodSync } from "fs";
+    function write() {
+      try { writeSync(2, "message"); }
+      catch (error) { return error; }
+    }
+    function changeMode() {
+      try { chmodSync("target", 420); }
+      catch (error) { return error; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  for (const syscall of [1, 90]) {
+    const sequence = [0xb8, syscall, 0, 0, 0];
+    expect(code.some((_, index) =>
+      index + sequence.length <= code.length &&
+      sequence.every((byte, offset) => code[index + offset] === byte),
+    )).toBe(true);
+  }
+  expect(code.some((byte, index) => byte === 0x0f && code[index + 1] === 0x8c)).toBe(true);
+});
