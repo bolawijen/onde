@@ -1,0 +1,87 @@
+import { expect, test } from "bun:test";
+import { createContext } from "../../src/codegen/context";
+import { movImm } from "../../src/codegen/control-flow";
+import { unaryExpression } from "../../src/codegen/eval-unary";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../harness";
+
+function lower(source: string) {
+  const table = parse(source);
+  const index = table.kinds.findIndex((kind) =>
+    kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.PostfixUnaryExpression);
+  expect(index).toBeGreaterThanOrEqual(0);
+  const ctx = createContext();
+  const updates: boolean[] = [];
+  let evaluations = 0;
+
+  const supported = unaryExpression(0, table, ctx, index, {
+    evaluate(dest, _table, context) {
+      evaluations++;
+      movImm(dest, 41, context);
+      return true;
+    },
+    isFloat() {
+      return false;
+    },
+    updateName(_nameId, increment, context) {
+      updates.push(increment);
+      movImm(12, increment ? 42 : 40, context);
+      return true;
+    },
+    updateProperty() {
+      return false;
+    },
+    updateTableProperty() {
+      return false;
+    },
+  });
+  return { ctx, updates, evaluations, supported };
+}
+
+function containsBytes(bytes: Uint8Array, sequence: number[]): boolean {
+  for (let start = 0; start <= bytes.length - sequence.length; start++) {
+    let matches = true;
+    for (let offset = 0; offset < sequence.length; offset++)
+      if (bytes[start + offset] !== sequence[offset]) { matches = false; break; }
+    if (matches) return true;
+  }
+  return false;
+}
+
+test("postfix increment preserves the old expression value", () => {
+  const { ctx, updates, evaluations, supported } = lower("value++;");
+
+  expect(supported).toBe(true);
+  expect(updates).toEqual([true]);
+  expect(evaluations).toBe(1);
+  expect(containsBytes(ctx.instructs, [0x50])).toBe(true);
+  expect(containsBytes(ctx.instructs, [0x58])).toBe(true);
+  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xc0, 0x01])).toBe(false);
+});
+
+test("prefix increment returns the updated expression value", () => {
+  const { ctx, updates, evaluations, supported } = lower("++value;");
+
+  expect(supported).toBe(true);
+  expect(updates).toEqual([true]);
+  expect(evaluations).toBe(1);
+  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xc0, 0x01])).toBe(true);
+});
+
+test("postfix decrement preserves the old expression value", () => {
+  const { ctx, updates, evaluations, supported } = lower("value--;");
+
+  expect(supported).toBe(true);
+  expect(updates).toEqual([false]);
+  expect(evaluations).toBe(1);
+  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xe8, 0x01])).toBe(false);
+});
+
+test("prefix decrement returns the updated expression value", () => {
+  const { ctx, updates, evaluations, supported } = lower("--value;");
+
+  expect(supported).toBe(true);
+  expect(updates).toEqual([false]);
+  expect(evaluations).toBe(1);
+  expect(containsBytes(ctx.instructs, [0x48, 0x83, 0xe8, 0x01])).toBe(true);
+});
