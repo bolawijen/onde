@@ -351,6 +351,55 @@ function concatenateRuntimeStrings(dest: number, ctx: CompilerContext): boolean 
   return true;
 }
 
+function numericTemplateConstant(
+  table: AstTable, index: number, ctx: CompilerContext, depth = 0,
+): boolean {
+  if (index < 0 || depth > 64) return false;
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.NumericLiteral) return true;
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    return name === "NaN" || name === "Infinity" ||
+      readNumericConstant(readIntern(name, ctx), ctx) !== undefined;
+  }
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return numericTemplateConstant(table, table.firstChildren[index], ctx, depth + 1);
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operator = operatorText(table, index);
+    return (operator === "+" || operator === "-") &&
+      numericTemplateConstant(table, table.firstChildren[index], ctx, depth + 1);
+  }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const left = table.firstChildren[index];
+    const right = left < 0 ? -1 : table.nextSiblings[left];
+    const operator = operatorText(table, index);
+    return ["+", "-", "*", "/", "%", "**", "|", "&", "^", "<<", ">>", ">>>"].includes(operator) &&
+      numericTemplateConstant(table, left, ctx, depth + 1) &&
+      numericTemplateConstant(table, right, ctx, depth + 1);
+  }
+  return false;
+}
+
+function constantTemplateString(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
+  const string = evalSourceString(table, index, ctx);
+  if (string !== undefined) return string;
+
+  let node = index;
+  while (node >= 0 && table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+  if (node < 0) return undefined;
+
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.TrueKeyword) return "true";
+  if (kind === SyntaxKind.FalseKeyword) return "false";
+  if (kind === SyntaxKind.NullKeyword) return "null";
+  if (kind === SyntaxKind.Identifier && astText(table, node) === "undefined")
+    return "undefined";
+  if (!numericTemplateConstant(table, node, ctx)) return undefined;
+  const value = constantNumber(table, node, ctx);
+  return value === undefined ? undefined : String(value);
+}
+
 function templateStringSupported(
   table: AstTable, index: number, ctx: CompilerContext, depth = 0,
 ): boolean {
@@ -360,7 +409,7 @@ function templateStringSupported(
     node = table.firstChildren[node];
 
   // Constant string expressions need no runtime interpolation support.
-  if (evalSourceString(table, node, ctx) !== undefined) return true;
+  if (constantTemplateString(table, node, ctx) !== undefined) return true;
   if (table.kinds[node] !== SyntaxKind.TemplateExpression)
     return isStringValue(table, node, ctx);
 
@@ -393,7 +442,7 @@ function templateExpression(
   for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
     const expression = table.firstChildren[span];
     const tail = table.nextSiblings[expression];
-    const constant = evalSourceString(table, expression, ctx);
+    const constant = constantTemplateString(table, expression, ctx);
 
     pushReg(0, ctx);
     if (constant !== undefined) stringAddr(9, constant, ctx);
