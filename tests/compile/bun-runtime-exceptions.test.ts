@@ -39,3 +39,32 @@ test("Bun.nanoseconds restores its stack allocation before catch on syscall fail
     code[index + 3] === 0x0f && code[index + 4] === 0x89,
   )).toBe(true);
 });
+
+
+test("runtime-sized Bytes allocation propagates mmapRegister failures", () => {
+  const ctx = compileNative(`
+    const source = Bun.argv[2];
+    function recover() {
+      try {
+        const copy = new Bytes(source.length);
+        return copy;
+      } catch (error) {
+        return error;
+      }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const mmap = [0xb8, 9, 0, 0, 0];
+  expect(code.some((_, index) =>
+    index + mmap.length <= code.length &&
+    mmap.every((byte, offset) => code[index + offset] === byte),
+  )).toBe(true);
+  // Register-sized mmap uses the same negative-errno dispatcher as fixed mmap.
+  expect(code.some((byte, index) =>
+    byte === 0x48 && code[index + 1] === 0x85 && code[index + 2] === 0xc0 &&
+    code[index + 3] === 0x0f && code[index + 4] === 0x89,
+  )).toBe(true);
+});
