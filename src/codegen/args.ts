@@ -15,6 +15,15 @@ export const ARG_ARRAY = 9;
 export const ARG_OBJECT = 10;
 export const ARG_TYPED_BUFFER = 11;
 
+function isArrayStorage(value: unknown): value is unknown[] {
+  if (typeof value !== "object" || value === null) return false;
+  const descriptor = Object.getOwnPropertyDescriptor(value, "length");
+  return descriptor !== undefined && "value" in descriptor &&
+    descriptor.writable === true && descriptor.enumerable === false &&
+    descriptor.configurable === false &&
+    Number.isSafeInteger(descriptor.value) && descriptor.value >= 0;
+}
+
 export function writeU32(bytes: Bytes, index: number, value: number): void {
   if (!(bytes instanceof Bytes))
     throw new TypeError("u32 write requires Bytes storage");
@@ -65,8 +74,7 @@ export function writeArgList(count: number, ctx: CompilerContext): number {
   const callArgStarts = ctx.callArgStarts;
   const callArgCounts = ctx.callArgCounts;
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`argument count out of range: ${count}`);
-  if (!Number.isSafeInteger(callArgStarts.length) || callArgStarts.length < 0 ||
-      !Number.isSafeInteger(callArgCounts.length) || callArgCounts.length < 0 ||
+  if (!isArrayStorage(callArgStarts) || !isArrayStorage(callArgCounts) ||
       callArgStarts.length !== callArgCounts.length)
     throw new RangeError("invalid argument-list metadata storage");
   for (const bytes of [ctx.argKinds, ctx.argVals]) {
@@ -117,7 +125,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
         typeof length !== "number" || !Number.isSafeInteger(length) || length < 0)
       throw new RangeError(`array argument id out of range: ${value}`);
   }
-  if (kind === ARG_NUMBER && (!Number.isSafeInteger(ctx.argNumbers.length) || ctx.argNumbers.length < 0))
+  if (kind === ARG_NUMBER && !isArrayStorage(ctx.argNumbers))
     throw new RangeError("invalid argument-number storage");
   const slot = ctx.callArgStarts[list] + index;
   if (kind === ARG_NUMBER) {
@@ -150,8 +158,7 @@ export function writeArg(list: number, index: number, kind: number, value: numbe
 }
 
 export function readArgCount(list: number, ctx: CompilerContext): number | undefined {
-  if (!Number.isSafeInteger(ctx.callArgStarts.length) || ctx.callArgStarts.length < 0 ||
-      !Number.isSafeInteger(ctx.callArgCounts.length) || ctx.callArgCounts.length < 0 ||
+  if (!isArrayStorage(ctx.callArgStarts) || !isArrayStorage(ctx.callArgCounts) ||
       ctx.callArgStarts.length !== ctx.callArgCounts.length ||
       !Number.isSafeInteger(list) || list < 0 ||
       list >= ctx.callArgStarts.length || list >= ctx.callArgCounts.length)
@@ -191,7 +198,7 @@ export function readArgValue(list: number, index: number, ctx: CompilerContext):
   if (slot === undefined) return undefined;
   const kind = ctx.argKinds.getUint8(slot);
   if (kind === ARG_NUMBER) {
-    if (!Number.isSafeInteger(ctx.argNumbers.length) || ctx.argNumbers.length < 0) return undefined;
+    if (!isArrayStorage(ctx.argNumbers)) return undefined;
     const value = ctx.argNumbers[slot];
     return typeof value === "number" ? value : undefined;
   }
@@ -207,7 +214,7 @@ export function readArgListSlot(list: number, index: number, ctx: CompilerContex
 export function readArgNumber(list: number, index: number, ctx: CompilerContext): number | undefined {
   const slot = argSlot(list, index, ctx);
   if (slot === undefined || ctx.argKinds.getUint8(slot) !== ARG_NUMBER ||
-      (!Number.isSafeInteger(ctx.argNumbers.length) || ctx.argNumbers.length < 0)) return undefined;
+      !isArrayStorage(ctx.argNumbers)) return undefined;
   const value = ctx.argNumbers[slot];
   return typeof value === "number" ? value : undefined;
 }
