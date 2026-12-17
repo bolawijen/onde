@@ -30,10 +30,7 @@ type CodegenCheckpoint = Record<string, unknown> & {
 
 function isCheckpointArray(value: unknown): value is unknown[] {
   if (value === null || typeof value !== "object") return false;
-  const descriptor = Object.getOwnPropertyDescriptor(value, "length");
-  return descriptor !== undefined && "value" in descriptor &&
-    descriptor.enumerable === false && descriptor.configurable === false &&
-    Number.isSafeInteger(descriptor.value) && descriptor.value >= 0;
+  return Object.getPrototypeOf(value) === Array.prototype;
 }
 
 function cloneCheckpointValue(value: unknown, seen = new Map<object, unknown>()): unknown {
