@@ -178,8 +178,6 @@ export function bytesTableCall(
   }
   if (method !== "writeUtf8") return undefined;
 
-  if (bufferId < 0 || ctx.arrayVars[bufferId] !== 3 || ctx.bufferSizes[bufferId] !== 1)
-    return undefined;
   if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
     return undefined;
 
