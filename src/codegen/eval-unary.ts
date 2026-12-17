@@ -6,8 +6,10 @@ import { operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
-import { addImm, subImm, cmp, cmpJccFalse, jccFalse, jmp, movImm, movFloatImm, neg, floatNeg, bitwiseNot32, patchJump, pushReg, popReg } from "./control-flow";
+import { addImm, subImm, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, loadElem, storeElem, movFloatImm, neg, floatNeg, bitwiseNot32, patchJump, pushReg, popReg } from "./control-flow";
 import { CMP_NE } from "./ops";
+import { tableObjectAccess } from "./eval-property-access";
+import { PROP_NUMBER } from "./tables";
 
 export interface UnaryExpressionCallbacks {
   evaluate: (dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
@@ -17,13 +19,52 @@ export interface UnaryExpressionCallbacks {
   updateTableProperty: (table: AstTable, index: number, increment: boolean, ctx: CompilerContext, evaluate: UnaryExpressionCallbacks["evaluate"]) => boolean;
 }
 
+function stableTableReceiver(table: AstTable, index: number): boolean {
+  while (index !== -1 && (
+    table.kinds[index] === SyntaxKind.ParenthesizedExpression ||
+    table.kinds[index] === SyntaxKind.AsExpression ||
+    table.kinds[index] === SyntaxKind.NonNullExpression ||
+    table.kinds[index] === SyntaxKind.SatisfiesExpression
+  )) index = table.firstChildren[index];
+  if (index === -1) return false;
+  if (table.kinds[index] === SyntaxKind.Identifier ||
+      table.kinds[index] === SyntaxKind.CallExpression) return true;
+  if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression ||
+      operatorText(table, index) === "?.") return false;
+  return stableTableReceiver(table, table.firstChildren[index]);
+}
+
 function stableTableUpdateProperty(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression ||
       operatorText(table, index) === "?.") return false;
-  const receiver = table.firstChildren[index];
-  if (receiver === -1) return false;
-  return table.kinds[receiver] === SyntaxKind.Identifier ||
-    stableTableUpdateProperty(table, receiver);
+  return stableTableReceiver(table, table.firstChildren[index]);
+}
+
+function updateTablePropertyValue(
+  dest: number, table: AstTable, index: number, increment: boolean, prefix: boolean,
+  ctx: CompilerContext, evaluate: UnaryExpressionCallbacks["evaluate"],
+): boolean {
+  const access = tableObjectAccess(table, index, ctx, evaluate);
+  if (!access || dest === access.base) return false;
+  let scratchRegister = 11;
+  if (scratchRegister === dest || scratchRegister === access.base) scratchRegister = 9;
+  if (scratchRegister === dest || scratchRegister === access.base) scratchRegister = 8;
+  if (scratchRegister === dest || scratchRegister === access.base) return false;
+
+  // Resolve the receiver once. This matters for lvalues such as
+  // identity(holder.child).value++, whose receiver call must not be repeated.
+  loadElem(dest, access.base, access.offset, 8, false, ctx);
+  movReg(scratchRegister, dest, ctx);
+  if (increment) addImm(scratchRegister, 1, ctx);
+  else subImm(scratchRegister, 1, ctx);
+  storeElem(access.base, access.offset, scratchRegister, 8, ctx);
+  if (access.slot >= 0) {
+    ctx.objectPropValues[access.slot] = undefined;
+    ctx.objectPropObjectIds[access.slot] = -1;
+    ctx.objectPropValueTypes[access.slot] = PROP_NUMBER;
+  }
+  if (prefix) movReg(dest, scratchRegister, ctx);
+  return true;
 }
 
 function stableExpressionUpdateProperty(expression: ts.Expression): boolean {
@@ -79,10 +120,8 @@ export function unaryExpression(
           return updateExpressionValue(dest, table, ctx, operand, increment, true, callbacks,
             () => callbacks.updateName(nameId, increment, ctx));
         }
-        if (stableTableUpdateProperty(table, operand)) {
-          return updateExpressionValue(dest, table, ctx, operand, increment, true, callbacks,
-            () => callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate));
-        }
+        if (stableTableUpdateProperty(table, operand))
+          return updateTablePropertyValue(dest, table, operand, increment, true, ctx, callbacks.evaluate);
         return false;
       }
       if (operator === "~") {
@@ -179,10 +218,8 @@ export function unaryExpression(
       return updateExpressionValue(dest, table, ctx, operand, increment, false, callbacks,
         () => callbacks.updateName(nameId, increment, ctx));
     }
-    if (stableTableUpdateProperty(table, operand)) {
-      return updateExpressionValue(dest, table, ctx, operand, increment, false, callbacks,
-        () => callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate));
-    }
+    if (stableTableUpdateProperty(table, operand))
+      return updateTablePropertyValue(dest, table, operand, increment, false, ctx, callbacks.evaluate);
   }
   return false;
 }
