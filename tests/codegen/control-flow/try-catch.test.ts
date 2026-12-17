@@ -197,7 +197,7 @@ test("inner finally runs before a throw reaches an outer catch", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("throw from catch unwinds its finally before reaching the outer catch", () => {
+test("throw from catch unwinds nested finalizers before reaching an outer catch", () => {
   const ctx = compile(`
     function recover() {
       try {
@@ -206,6 +206,8 @@ test("throw from catch unwinds its finally before reaching the outer catch", () 
         finally { let innerCleanup = 1; }
       } catch (error) {
         return error;
+      } finally {
+        let outerCleanup = 2;
       }
     }
   `);
