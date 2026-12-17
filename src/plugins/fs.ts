@@ -1,6 +1,7 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_EXIT, SYS_LSEEK, SYS_MMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE } from "../codegen/syscall";
+import { emitRuntimeException } from "../codegen/call-exceptions";
+import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, patchJump, popReg, pushReg, storeElemIndexed, subReg } from "../codegen/control-flow";
 import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "../codegen/ops";
@@ -149,14 +150,9 @@ export function openSync(args: number, ctx: CompilerContext): number | undefined
     0xbe, flags & 0xff, (flags >> 8) & 0xff, 0, 0,
     0xba, mode & 0xff, (mode >> 8) & 0xff, 0, 0,
     0x0f, 0x05,
-    // Linux returns -errno in rax. Stop instead of letting an invalid fd flow
-    // into later operations; there is no exception/unwind runtime yet.
-    0x48, 0x85, 0xc0,             // test rax, rax
-    0x79, 0x0c,                   // jns past the 12-byte failure exit
-    0xbf, 0x01, 0, 0, 0,         // mov edi, 1
-    0xb8, SYS_EXIT, 0, 0, 0,    // mov eax, SYS_exit
-    0x0f, 0x05,
   );
+  // Linux returns -errno in rax. Preserve that payload for catch(error).
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
 
   return REG_RAX;
 }
@@ -185,15 +181,24 @@ const REG_R13 = 13; // file length
 const REG_R14 = 14; // mapped output buffer
 const REG_R15 = 15; // bytes read
 
-function exitWhenComparisonFails(op: number, left: number, right: number, ctx: CompilerContext): void {
+function raiseWhenComparisonFails(
+  op: number, left: number, right: number, ctx: CompilerContext,
+  cleanup?: () => void,
+): void {
   cmp({ reg: left }, { imm: right }, ctx);
   const accepted = jccFalse(cmpJccFalse(op), ctx);
-  ctx.instructs.push(
-    0xbf, 1, 0, 0, 0,
-    0xb8, SYS_EXIT, 0, 0, 0,
-    0x0f, 0x05,
-  );
+  // Some emitters keep callee-saved scratch registers on the stack while
+  // building a result. Restore them on the exceptional edge before unwinding.
+  cleanup?.();
+  emitRuntimeException(ctx);
   patchJump(accepted, ctx.instructs.length, ctx);
+}
+
+function restoreReadFileScratchRegisters(ctx: CompilerContext): void {
+  popReg(REG_R15, ctx);
+  popReg(REG_R14, ctx);
+  popReg(REG_R13, ctx);
+  popReg(REG_R12, ctx);
 }
 
 export function readFileSync(args: number, ctx: CompilerContext): number {
@@ -239,7 +244,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  exitWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => restoreReadFileScratchRegisters(ctx));
   movReg(REG_R12, REG_RAX, ctx);
 
   // lseek(fd, 0, SEEK_END) gives the exact regular-file size.
