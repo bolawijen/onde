@@ -18,7 +18,8 @@ export interface UnaryExpressionCallbacks {
 }
 
 function stableTableUpdateProperty(table: AstTable, index: number): boolean {
-  if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
+  if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression ||
+      operatorText(table, index) === "?.") return false;
   const receiver = table.firstChildren[index];
   if (receiver === -1) return false;
   return table.kinds[receiver] === SyntaxKind.Identifier ||
@@ -27,7 +28,9 @@ function stableTableUpdateProperty(table: AstTable, index: number): boolean {
 
 function stableExpressionUpdateProperty(expression: ts.Expression): boolean {
   if (expression.kind !== SyntaxKind.PropertyAccessExpression) return false;
-  const receiver = (expression as ts.PropertyAccessExpression).expression;
+  const property = expression as ts.PropertyAccessExpression;
+  if (property.questionDotToken) return false;
+  const receiver = property.expression;
   return receiver.kind === SyntaxKind.Identifier || stableExpressionUpdateProperty(receiver);
 }
 
