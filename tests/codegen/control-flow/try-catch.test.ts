@@ -328,7 +328,7 @@ test("catch bindings do not resolve outside their catch block", () => {
   expect(Array.from(ctx.warnings)[0]).toContain("Identifier");
 });
 
-test("module-level catch binding reads and unsafe finally exits are rejected", () => {
+test("module-level catch bindings and returns are rejected while uncaught throws run finally", () => {
   const baseline = compile("let before = 7;");
   const withReadBinding = compile('let before = 7; try { let partial = 1; } catch (error) { let recovered = error; }');
   const withReturn = compile("let before = 7; try { return 1; } finally { let cleanup = 2; }");
@@ -340,8 +340,16 @@ test("module-level catch binding reads and unsafe finally exits are rejected", (
 
   expect(bytes(withReadBinding)).toEqual(baselineBytes);
   expect(bytes(withReturn)).toEqual(baselineBytes);
-  expect(bytes(withUncaughtThrow)).toEqual(baselineBytes);
+  expect(withUncaughtThrow.warnings.size).toBe(0);
+  const throwBytes = bytes(withUncaughtThrow);
+  expect(throwBytes.length).toBeGreaterThan(baselineBytes.length);
+  // The finally body initializes cleanup to 2 before the uncaught-throw exit.
+  expect(throwBytes.some((_value, index) =>
+    throwBytes[index] === 0x41 && throwBytes[index + 1] === 0xbd &&
+    throwBytes[index + 2] === 2 && throwBytes[index + 3] === 0 &&
+    throwBytes[index + 4] === 0 && throwBytes[index + 5] === 0,
+  )).toBe(true);
   expect(bytes(withFinallyReturn)).toEqual(baselineBytes);
-  expect([withReadBinding, withReturn, withUncaughtThrow, withFinallyReturn]
-    .map((result) => result.warnings.size)).toEqual([1, 1, 1, 1]);
+  expect([withReadBinding.warnings.size, withReturn.warnings.size, withFinallyReturn.warnings.size])
+    .toEqual([1, 1, 1]);
 });
