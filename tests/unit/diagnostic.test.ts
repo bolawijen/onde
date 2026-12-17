@@ -4,7 +4,7 @@ import { addWarning, assertNoUnsupported } from "../../src/diagnostic";
 
 test("selfhost diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
-  ctx.warnings.add("src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
+  addWarning(ctx, "src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
 
   expect(() => assertNoUnsupported(ctx)).toThrow(
     "selfhost lowering reached 1 unsupported construct(s)\n" +
@@ -14,7 +14,7 @@ test("selfhost diagnostics include the unsupported lowering details", () => {
 
 test("selfhost diagnostics cap the detail list without hiding the total", () => {
   const ctx = createContext();
-  for (let i = 0; i < 25; i++) ctx.warnings.add(`unsupported #${i + 1}`);
+  for (let i = 0; i < 25; i++) addWarning(ctx, `unsupported #${i + 1}`);
 
   let message = "";
   try {
@@ -49,8 +49,8 @@ test("unsupported diagnostics deduplicate by rule instead of source offset", () 
 test("selfhost diagnostics deduplicate repeated source locations within each file", () => {
   const ctx = createContext();
   ctx.warnings.add("src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
-  ctx.warnings.add("src/a.ts:8:4: warning: unsupported expression at byte 9821 (CallExpression)");
-  ctx.warnings.add("src/b.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
+  addWarning(ctx, "src/a.ts:8:4: warning: unsupported expression at byte 9821 (CallExpression)");
+  addWarning(ctx, "src/b.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
 
   let message = "";
   try {
