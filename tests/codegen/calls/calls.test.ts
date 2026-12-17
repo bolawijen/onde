@@ -35,6 +35,7 @@ test("source user calls forward Bun.argv as an indexed argument vector", () => {
   ctx.funcParamNames.push(parameterId);
 
   expect(sourceUserCall(0, callTable, callIndex, ctx, () => false)).toBe(true);
+  expect(ctx.patchIndexes).toContain(ctx.processStackBaseOffset);
   expect(ctx.arrayVars[parameterId]).toBe(2);
 
   const accessFile = createSourceFile("argv-index.ts", "argv[2];", ScriptTarget.Latest, true);
