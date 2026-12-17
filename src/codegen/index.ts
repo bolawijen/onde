@@ -295,8 +295,10 @@ function canDiscardModuleInitializer(source: AstTable, initializer: number, ctx:
       kind === SyntaxKind.NullKeyword ||
       kind === SyntaxKind.StringLiteral ||
       kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
-  if (numericConstant(source, initializer, ctx) !== undefined ||
-      evalSourceString(source, initializer, ctx) !== undefined) return true;
+  const numericValue = numericConstant(source, initializer, ctx);
+  if (numericValue !== undefined) return true;
+  const stringValue = evalSourceString(source, initializer, ctx);
+  if (stringValue !== undefined) return true;
   if (kind === SyntaxKind.Identifier) {
     const name = readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer));
     return funcIndexInSource(name, source, ctx) !== -1;
