@@ -13,7 +13,7 @@ import type { CompilerContext, OndeModule } from "./codegen/context";
 export type OndeFunction = OndeModule["members"][string];
 
 export type Build = {
-  module(specifier: string, loader: string, contents: { [name: string]: OndeFunction }): void;
+  modules: OndeModule[];
 };
 
 export type OndePlugin = {
@@ -41,26 +41,17 @@ function enabledNames(): string[] | undefined {
   return Array.isArray(list) ? list : undefined;
 }
 
-let collectingModules: OndeModule[] | undefined;
-
-function collectModule(specifier: string, loader: string, contents: { [name: string]: OndeFunction }): void {
-  if (collectingModules !== undefined)
-    collectingModules.push({ specifier, loader, members: contents });
-}
-
-// Run the enabled plugins setups and collect the modules they contribute.
+// Run the enabled plugins setups and collect their module records in local state.
 export function loadModules(): OndeModule[] {
   const names = enabledNames();
   const modules: OndeModule[] = [];
-  collectingModules = modules;
-  const build: Build = { module: collectModule };
+  const build: Build = { modules };
 
   for (let index = 0; index < registry.length; index++) {
     const p = registry[index];
     if (names && !names.includes(p.name)) continue;
     p.setup(build);
   }
-  collectingModules = undefined;
   return modules;
 }
 
