@@ -1008,9 +1008,9 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       }
 
       // Returns and loop exits emit active finalizers inline. Explicit
-      // throws retain their value while crossing finalizer frames toward an
-      // outer catch or the uncaught-throw terminator. Abrupt completion from
-      // inside finally itself is still rejected.
+      // throws retain their value while crossing finalizer frames. Abrupt
+      // completion inside finally overrides the pending exit and unwinds only
+      // outer frames, never the finally block currently being emitted.
       if (finallyBody !== -1) {
         // At module scope, returns cannot leave a protected region. Reject
         // them before the speculative body pass so rollback cannot erase the
