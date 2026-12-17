@@ -165,11 +165,13 @@ test("Array.isArray rejects an unsupported argument kind", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
-test("Array.isArray rejects an unclassified runtime pointer", () => {
+test("Array.isArray emits a runtime SoA registry lookup for an unclassified pointer", () => {
   const ctx = createContext();
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_REGISTER, 3, ctx);
-  expect(() => isArray(args, ctx)).toThrow("cannot classify an unknown runtime value");
+  expect(isArray(args, ctx)).toBe(0);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(5);
 });
 
 

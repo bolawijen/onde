@@ -1,10 +1,11 @@
 import {
   ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER,
   ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT,
-  ARG_STRING, readArgCount, readArgKind, readArgListSlot, readArgValue, readU32,
+  ARG_REGISTER, ARG_STRING, readArgCount, readArgKind, readArgListSlot, readArgValue, readU32,
 } from "../codegen/args";
 import type { CompilerContext } from "../codegen/context";
 import { movImm } from "../codegen/control-flow";
+import { emitRuntimeArrayIdentityCheck } from "../codegen/runtime-array-registry";
 import { plugin } from "../plugin";
 
 const RAX = 0;
@@ -46,6 +47,10 @@ export function isArray(args: number, ctx: CompilerContext): number {
   }
 
   const value = readArgValue(args, 0, ctx);
+  if (kind === ARG_REGISTER && value !== undefined) {
+    emitRuntimeArrayIdentityCheck(value, ctx);
+    return RAX;
+  }
   const detail = typeof ctx.sourcePluginCallDebug === "string"
     ? ` (${ctx.sourcePluginCallDebug})` : "";
   if (kind === undefined || value === undefined)

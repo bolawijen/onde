@@ -44,3 +44,27 @@ test("Array.isArray classifies known array and object bindings", () => {
   expect(Array.from(object.warnings)).toEqual([]);
   expect(object.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("Array.isArray resolves runtime array parameters through the SoA registry", () => {
+  const ctx = compile(`
+    function isArrayValue(value) { return Array.isArray(value); }
+    let values = [1, 2];
+    let result = isArrayValue(values);
+  `, { modules: loadModules() });
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Array.isArray recognizes a child of a multidimensional runtime array", () => {
+  const ctx = compile(`
+    let matrix = [[1, 2], [3], [4, [5, 6]]];
+    let child = matrix[0];
+    let nested = matrix[2][1];
+    let result = Array.isArray(matrix[2][1]);
+  `, { modules: loadModules() });
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});

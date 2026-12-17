@@ -179,6 +179,7 @@ export function createContext(): CompilerContext {
     internStarts: [],
     internLengths: [],
     dataOffsets: [],
+    runtimeArrayRegistryHeadOffset: -1,
     builtins: [],
     namedImports: [],
     importOffsets: [],

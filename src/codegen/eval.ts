@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, allocArray, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
+import { evalSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
 import { allocBytesFromCString, allocTypedArray, allocTypedArrayByName, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -418,6 +418,68 @@ function evaluateMaterializedObjectValue(
   return evalExpression(dest, table, ctx, index);
 }
 
+// Fill a source-table array using independent runtime allocations for children.
+// Metadata for every level is appended to the runtime registry's SoA lanes.
+function initializeSourceArrayElements(
+  base: number, table: AstTable, index: number, ctx: CompilerContext,
+): boolean {
+  const elements = arrayLiteralElements(table, index);
+  if (elements === undefined) return false;
+
+  for (let i = 0; i < elements.length; i++) {
+    const element = elements[i];
+    const kind = table.kinds[element];
+    const displacement = i * 8;
+    if (!Number.isSafeInteger(displacement) || displacement > 0x7fffffff) return false;
+
+    if (kind === SyntaxKind.NumericLiteral) {
+      const value = Number(astText(table, element).replaceAll("_", ""));
+      if (!Number.isFinite(value)) return false;
+      storeElemImm(base, displacement, value, 8, ctx);
+      continue;
+    }
+
+    if (kind === SyntaxKind.ArrayLiteralExpression) {
+      const childElements = arrayLiteralElements(table, element);
+      if (childElements === undefined) return false;
+      pushReg(base, ctx);
+      allocArrayValue(R_RAX, childElements.length, ctx);
+      const initialized = initializeSourceArrayElements(R_RAX, table, element, ctx);
+      const restoredBase = base === R_RAX ? R_R10 : base;
+      popReg(restoredBase, ctx);
+      if (!initialized) {
+        if (restoredBase !== base) movReg(base, restoredBase, ctx);
+        return false;
+      }
+      storeElem(restoredBase, displacement, R_RAX, 8, ctx);
+      if (restoredBase !== base) movReg(base, restoredBase, ctx);
+      continue;
+    }
+
+    if (kind === SyntaxKind.StringLiteral) {
+      const text = astText(table, element).slice(1, -1);
+      const offset = internBytes(text, ctx);
+      pushReg(base, ctx);
+      dataAddr(R_RAX, offset, ctx);
+      const restoredBase = base === R_RAX ? R_R10 : base;
+      popReg(restoredBase, ctx);
+      storeElem(restoredBase, displacement, R_RAX, 8, ctx);
+      if (restoredBase !== base) movReg(base, restoredBase, ctx);
+      continue;
+    }
+
+    if (kind === SyntaxKind.Identifier) {
+      pushReg(base, ctx);
+      const valueReg = nameValueRegister(readIntern(astText(table, element), ctx), R_RAX, ctx);
+      const restoredBase = base === R_RAX ? R_R10 : base;
+      popReg(restoredBase, ctx);
+      if (valueReg !== undefined) storeElem(restoredBase, displacement, valueReg, 8, ctx);
+      if (restoredBase !== base) movReg(base, restoredBase, ctx);
+    }
+  }
+  return true;
+}
+
 //  an assignment to an identifier target: `x = e`, `x += e`, ...
 export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerContext, index = -1): boolean {
   if (index >= 0) return assignTableAssignment(be as AstTable, index, ctx, {
@@ -559,27 +621,8 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       }
       reg = allocArray(astText(list, binding), elements.length, ctx);
       if (reg === undefined) return;
-      for (let i = 0; i < elements.length; i++) {
-        const el = elements[i];
-        const elKind = list.kinds[el];
-        if (elKind === SyntaxKind.NumericLiteral) {
-          const val = Number(astText(list, el).replaceAll("_", ""));
-          if (!Number.isFinite(val)) {
-            addWarning(ctx, `array element at byte ${list.starts[el]} is not a finite number`);
-            return;
-          }
-          storeElemImm(reg, i * 8, val, 8, ctx);
-        } else if (elKind === SyntaxKind.StringLiteral) {
-          const str = astText(list, el).slice(1, -1);
-          const off = internBytes(str, ctx);
-          dataAddr(R_RAX, off, ctx);
-          storeElem(reg, i * 8, R_RAX, 8, ctx);
-        } else if (elKind === SyntaxKind.Identifier) {
-          const elName = astText(list, el);
-          const elReg = nameValueRegister(readIntern(elName, ctx), R_RAX, ctx);
-          if (elReg !== undefined) storeElem(reg, i * 8, elReg, 8, ctx);
-        }
-      }
+      if (!initializeSourceArrayElements(reg, list, nameNode, ctx))
+        addWarning(ctx, `array literal at byte ${list.starts[nameNode]} contains an element that is not lowered`);
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.NewExpression) {

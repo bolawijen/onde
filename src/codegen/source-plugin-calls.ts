@@ -298,14 +298,15 @@ function writeSourceArg(
     writeArg(list, argIndex, ARG_REGISTER, register, ctx);
     return true;
   }
-  if (table.kinds[index] === SyntaxKind.ElementAccessExpression) return writeSourceArgv(list, argIndex, table, index, ctx);
+  if (table.kinds[index] === SyntaxKind.ElementAccessExpression && writeSourceArgv(list, argIndex, table, index, ctx)) return true;
   if (table.kinds[index] === SyntaxKind.ArrayLiteralExpression)
     return writeArrayArg(list, argIndex, table, index, ctx, savedRegisters, evaluate);
   if ((table.kinds[index] === SyntaxKind.ConditionalExpression ||
        table.kinds[index] === SyntaxKind.CallExpression ||
        table.kinds[index] === SyntaxKind.BinaryExpression ||
        table.kinds[index] === SyntaxKind.PrefixUnaryExpression ||
-       table.kinds[index] === SyntaxKind.PropertyAccessExpression) &&
+       table.kinds[index] === SyntaxKind.PropertyAccessExpression ||
+       table.kinds[index] === SyntaxKind.ElementAccessExpression) &&
       savedRegisters.length < NAME_VAR_COUNT - 1) {
     const register = nameVarRegister(savedRegisters.length);
     pushReg(register, ctx);
