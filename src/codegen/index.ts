@@ -77,15 +77,9 @@ export function generate(ast: AstTable, ctx) {
   ctx.localModuleImportSpecs.length = 0;
   ctx.localImportNames.length = 0;
   // console.debug('generate', {ast, ctx})
-  const kinds = (ast as AstTable).kinds;
-  if (kinds) {
-    if (kinds.length) visit(0, ast, ctx);
-  } else {
-    // Keep TypeScript nodes intact. A synthetic kinds property makes the
-    // visitor mistake the SourceFile for an AstTable and read SoA fields
-    // from an upstream node.
-    visit(0, ast, ctx);
-  }
+  // visit() distinguishes packed source tables from the TypeScript
+  // compatibility AST. Do not branch on the optional kinds column here.
+  visit(0, ast, ctx);
 
   // console.debug('after codegen', ctx)
 
@@ -316,8 +310,12 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   ctx.localImportNames.length = 0;
   registerPluginFunctions(ctx);
   resetTables(ctx);
-  if (moduleSources(entry, dependencies).some(hasBunArgvReference))
-    initializeProcessStackBase(ctx);
+  let needsProcessStackBase = hasBunArgvReference(entry);
+  for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
+    if (hasBunArgvReference(dependencies[dependencyIndex].ast))
+      needsProcessStackBase = true;
+  }
+  if (needsProcessStackBase) initializeProcessStackBase(ctx);
 
   collectFunctions(entry, ctx);
   for (const dependency of dependencies) collectFunctions(dependency.ast, ctx, true);
