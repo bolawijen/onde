@@ -49,8 +49,8 @@ function storeArrayElement(
 }
 
 export function initializeArray(name: string, elements: readonly ts.Expression[], ctx: CompilerContext, expr: expr): boolean {
-  for (const element of elements)
-    if (element.kind === SyntaxKind.OmittedExpression) return false;
+  for (let index = 0; index < elements.length; index++)
+    if (elements[index].kind === SyntaxKind.OmittedExpression) return false;
   const base = allocArray(name, elements.length, ctx);
   if (base === undefined) return false;
   for (let i = 0; i < elements.length; i++)
