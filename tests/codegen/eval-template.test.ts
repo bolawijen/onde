@@ -38,7 +38,14 @@ test("runtime templates read the process argv from inside function frames", () =
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("runtime templates reject unsupported numeric coercion", () => {
-  const ctx = compileTemplate("const message = `value=${42}`;");
+test("template literals fold constant numbers and primitive values", () => {
+  const ctx = compileTemplate(
+    "const message = `number=${42}; bool=${true}; null=${null}; undefined=${undefined}`;",
+  );
+  expect(ctx.warnings.size).toBe(0);
+});
+
+test("runtime templates reject unsupported dynamic numeric coercion", () => {
+  const ctx = compileTemplate("let value = 42; const message = `value=${value}`;");
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
