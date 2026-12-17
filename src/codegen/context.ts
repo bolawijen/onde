@@ -96,6 +96,8 @@ export type CompilerContext = {
   callFuncs: number[],
   loopBreakJumps: number[],
   loopContinueJumps: number[],
+  // Pending explicit throws targeting the innermost native try/catch.
+  exceptionJumps: number[][],
   loopBreakStarts: number[],
   loopContinueStarts: number[],
   switchDispatchJumps: number[],
@@ -242,6 +244,7 @@ export function createContext(): CompilerContext {
     callFuncs: [],
     loopBreakJumps: [],
     loopContinueJumps: [],
+    exceptionJumps: [],
     loopBreakStarts: [],
     loopContinueStarts: [],
     switchDispatchJumps: [],
