@@ -186,11 +186,23 @@ export function configureSelfhostContext(ctx: CompilerContext): void {
 }
 
 export function createContext(): CompilerContext {
-  return {
+  const instructs = new Bytes(32);
+  const internPool = new Bytes(32);
+  const argKinds = new Bytes(32);
+  const argVals = new Bytes(32);
+  const stringVals = new Bytes(32);
+  const integerVars = new Uint8Array(0);
+  const funcParamLayoutStates = new Uint8Array(0);
+  const warnings = new Set<string>();
+  const warningKeys = new Set<string>();
+  const namespaceImports = new Map();
+  const moduleIdentifierCounts = new Map();
+  const materializedConstants = new Map();
+  const context: CompilerContext = {
     instructLength: 0,
-    instructs: new Bytes(32),
+    instructs,
     // symbolPool: new Bytes(0, { maxByteLength: 256 }),
-    internPool: new Bytes(32),
+    internPool,
     internStarts: [],
     internLengths: [],
     dataOffsets: [],
@@ -202,14 +214,14 @@ export function createContext(): CompilerContext {
     // func calls
     callArgStarts: [],
     callArgCounts: [],
-    argKinds: new Bytes(32),
-    argVals: new Bytes(32),
+    argKinds,
+    argVals,
     argNumbers: [],
-    stringVals: new Bytes(32),
+    stringVals,
     runtimeStringVars: [],
     floatVars: [],
     booleanVars: [],
-    integerVars: new Uint8Array(0),
+    integerVars,
     bufferSizes: [],
     arrayVars: [],
     bufferSigned: [],
@@ -253,7 +265,7 @@ export function createContext(): CompilerContext {
     funcOffsets: [],
     funcReturnLayouts: [],
     funcReturnParamIndices: [],
-    funcParamLayoutStates: new Uint8Array(0),
+    funcParamLayoutStates,
     funcParamLayoutIds: [],
     activeFunction: -1,
     currentSourceFileName: undefined,
@@ -288,8 +300,8 @@ export function createContext(): CompilerContext {
     processStackBaseOffset: -1,
 
     flags: 0,
-    warnings: new Set<string>(),
-    warningKeys: new Set<string>(),
+    warnings,
+    warningKeys,
     warningMessages: [],
     pluginErrors: [],
     sourceCallResult: undefined,
@@ -312,11 +324,13 @@ export function createContext(): CompilerContext {
     modules: [],
     ignoredImports: [],
     moduleImports: [],
-    namespaceImports: new Map(),
+    namespaceImports,
     moduleSources: [],
-    moduleIdentifierCounts: new Map(),
-    materializedConstants: new Map(),
-  }
+    moduleSourceNames: [],
+    moduleIdentifierCounts,
+    materializedConstants,
+  };
+  return context;
 }
 
 export default createContext;
