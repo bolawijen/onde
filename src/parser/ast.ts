@@ -152,16 +152,20 @@ function typeAliasEnd(table: AstTable, start: number): number {
 
 function importSpecifierEnd(table: AstTable, start: number): number {
   let at = start;
-  while (at < table.source.length) {
+  const sourceLength = table.source.length;
+  while (at < sourceLength) {
     const byte = table.source.getUint8(at);
     if (byte === 0x2c || byte === 0x7d || byte === 0x22 || byte === 0x27) break;
-    if (byte === 0x20 && at + 6 <= table.source.length &&
+    if (byte === 0x20 && at + 6 <= sourceLength &&
         table.source.getUint8(at + 1) === 0x66 &&
         table.source.getUint8(at + 2) === 0x72 && table.source.getUint8(at + 3) === 0x6f &&
         table.source.getUint8(at + 4) === 0x6d && isSpace(table.source.getUint8(at + 5))) break;
     at++;
   }
-  while (at > start && isSpace(table.source.getUint8(at - 1))) at--;
+  while (at > start) {
+    if (!isSpace(table.source.getUint8(at - 1))) break;
+    at--;
+  }
   return at;
 }
 
