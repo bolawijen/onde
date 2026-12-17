@@ -1,0 +1,41 @@
+import { expect, test } from "bun:test";
+import "../../src/plugins/index";
+import { generate } from "../../src/codegen";
+import { createContext } from "../../src/codegen/context";
+import { loadModules } from "../../src/plugin";
+import { parse } from "../../src/parser/parse";
+import { toBytes } from "../harness";
+import { SYS_CLOCK_GETTIME } from "../../src/codegen/syscall";
+
+function compileNative(source: string) {
+  const ctx = createContext();
+  ctx.modules = loadModules();
+  return generate(parse(toBytes(source)), ctx);
+}
+
+test("Bun.nanoseconds restores its stack allocation before catch on syscall failure", () => {
+  const ctx = compileNative(`
+    function recover() {
+      try { Bun.nanoseconds(); }
+      catch (error) { return error; }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const syscall = [0xb8, SYS_CLOCK_GETTIME, 0, 0, 0];
+  expect(code.some((_, index) =>
+    index + syscall.length <= code.length &&
+    syscall.every((byte, offset) => code[index + offset] === byte),
+  )).toBe(true);
+  // The exceptional edge releases the 16-byte timespec before dispatch.
+  expect(code.some((byte, index) =>
+    byte === 0x48 && code[index + 1] === 0x83 &&
+    code[index + 2] === 0xc4 && code[index + 3] === 0x10,
+  )).toBe(true);
+  expect(code.some((byte, index) =>
+    byte === 0x48 && code[index + 1] === 0x85 && code[index + 2] === 0xc0 &&
+    code[index + 3] === 0x0f && code[index + 4] === 0x89,
+  )).toBe(true);
+});
