@@ -25,6 +25,64 @@ const AST_TABLE_FIELDS = [
   "starts", "flags", "tails", "owners", "ends", "building",
 ];
 
+function compilerContextFieldIndex(name: string): number {
+  for (let index = 0; index < COMPILER_CONTEXT_FIELDS.length; index++)
+    if (COMPILER_CONTEXT_FIELDS[index] === name) return index;
+  return -1;
+}
+
+function astTableFieldIndex(name: string): number {
+  for (let index = 0; index < AST_TABLE_FIELDS.length; index++)
+    if (AST_TABLE_FIELDS[index] === name) return index;
+  return -1;
+}
+
+function compilerContextArrayField(name: string): boolean {
+  switch (name) {
+    case "internStarts": case "internLengths": case "dataOffsets":
+    case "builtins": case "namedImports": case "importOffsets":
+    case "callArgStarts": case "callArgCounts": case "argNumbers":
+    case "runtimeStringVars": case "floatVars": case "booleanVars":
+    case "bufferSizes": case "arrayVars": case "bufferSigned": case "bufferLengths":
+    case "objectPropStarts": case "objectPropCounts": case "objectPropNames":
+    case "objectPropValues": case "objectLayouts": case "objectPropRootNames":
+    case "objectPropRootLayouts": case "objectPropValueTypes": case "objectPropObjectIds":
+    case "objectInitIndices": case "blobLengths": case "blobOffsets": case "blobTypes":
+    case "patchOffsets": case "patchIndexes": case "patchKinds":
+    case "identifiers": case "identifierPaths": case "imports": case "vars":
+    case "globalNameIds": case "globalOffsets": case "constantIds": case "constantValues":
+    case "funcNames": case "funcParamStarts": case "funcParamCounts": case "funcParamNames":
+    case "funcLocalCounts": case "funcStmts": case "funcSources": case "funcOwnerSources":
+    case "funcOffsets": case "funcReturnLayouts": case "funcReturnParamIndices":
+    case "funcParamLayoutIds": case "callOperands": case "callFuncs":
+    case "loopBreakJumps": case "loopContinueJumps": case "loopBreakStarts":
+    case "loopContinueStarts": case "switchDispatchJumps": case "switchClauseStarts":
+    case "switchDispatchStarts": case "switchClauseStartStarts": case "switchDefaultNodes":
+    case "switchDefaultIndexes": case "switchCurrentClauses": case "switchNodes":
+    case "localNames": case "localNameScopes": case "returnJumps":
+    case "localModuleSpecs": case "localModuleImportTables": case "localModuleImportSpecs":
+    case "localImportNames": case "namespaceImportIds": case "namespaceImportStarts":
+    case "namespaceImportCounts": case "namespaceImportMemberIds": case "namespaceImportFunctions":
+    case "namespaceConstantIds": case "namespaceConstantStarts": case "namespaceConstantCounts":
+    case "namespaceConstantMemberIds": case "namespaceConstantValueIds": case "modules":
+    case "ignoredImports": case "moduleImports": case "moduleSources":
+      return true;
+    default:
+      return false;
+  }
+}
+
+function frameLayoutFieldIndex(name: string): number {
+  switch (name) {
+    case "localSlots": return 0;
+    case "spillSlots": return 1;
+    case "slotCount": return 2;
+    case "frameSize": return 3;
+    case "stackAllocationSize": return 4;
+    default: return -1;
+  }
+}
+
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
 export function tablePropertyAccess(
@@ -193,11 +251,15 @@ export function tableObjectAccess(
     if (isContextParameter && properties.length === 2) {
       const field = readInternText(properties[0], ctx);
       const member = readInternText(properties[1], ctx);
-      const fieldIndex = COMPILER_CONTEXT_FIELDS.indexOf(field ?? "");
+      const fieldIndex = compilerContextFieldIndex(field ?? "");
       if (fieldIndex >= 0) {
         const base = nameValueRegister(rootId, 8, ctx);
         if (base === undefined) return undefined;
         const pointer = base === 10 ? 11 : 10;
+        if (member === "length" && compilerContextArrayField(field ?? "")) {
+          loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
+          return { base: pointer, offset: -16, slot: -1 };
+        }
         if (field === "instructs" || field === "internPool") {
           if (member === "buffer") return { base, offset: fieldIndex * 8, slot: -1 };
           if (member === "length") {
@@ -214,6 +276,26 @@ export function tableObjectAccess(
   }
   let layout = -1;
   let base: number | undefined;
+  if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "frame" &&
+      properties.length === 1 && ctx.activeFunction >= 0) {
+    const rootId = readIntern(astText(table, root), ctx);
+    const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+    const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+    let isFrameParameter = false;
+    for (let parameter = 0; parameter < parameterCount; parameter++) {
+      if (ctx.funcParamNames[parameterStart + parameter] === rootId) {
+        isFrameParameter = true;
+        break;
+      }
+    }
+    const field = readInternText(properties[0], ctx);
+    const fieldIndex = frameLayoutFieldIndex(field ?? "");
+    if (isFrameParameter && fieldIndex >= 0) {
+      const frameBase = nameValueRegister(rootId, 8, ctx);
+      if (frameBase === undefined) return undefined;
+      return { base: frameBase, offset: fieldIndex * 8, slot: -1 };
+    }
+  }
   if (table.kinds[root] === SyntaxKind.Identifier) {
     const rootId = readIntern(astText(table, root), ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
@@ -261,7 +343,7 @@ export function tableObjectAccess(
           readInternText(properties[1], ctx) === "length") {
         const contextBase = nameValueRegister(rootId, 8, ctx);
         if (contextBase === undefined) return undefined;
-        loadElem(9, contextBase, COMPILER_CONTEXT_FIELDS.indexOf(
+        loadElem(9, contextBase, compilerContextFieldIndex(
           readInternText(properties[0], ctx) ?? ""
         ) * 8, 8, false, ctx);
         return { base: 9, offset: 8, slot: -1 };
@@ -274,7 +356,7 @@ export function tableObjectAccess(
         (astText(table, root) === "table" || astText(table, root) === "ast" ||
          astText(table, root) === "source" || astText(table, root) === "entry")) {
       const field = readInternText(properties[0], ctx);
-      const fieldIndex = AST_TABLE_FIELDS.indexOf(field ?? "");
+      const fieldIndex = astTableFieldIndex(field ?? "");
       if (fieldIndex >= 0) {
         const tableBase = nameValueRegister(rootId, 8, ctx);
         if (tableBase === undefined) return undefined;
@@ -319,12 +401,16 @@ export function tableObjectAccess(
     // module's object layout in their local compile table.
     const rootId = table.kinds[root] === SyntaxKind.Identifier
       ? readIntern(astText(table, root), ctx) : -1;
-    const isContextParameter = rootId >= 0 && astText(table, root) === "ctx" &&
-      ctx.activeFunction >= 0 &&
-      ctx.funcParamNames.slice(
-        ctx.funcParamStarts[ctx.activeFunction] ?? 0,
-        (ctx.funcParamStarts[ctx.activeFunction] ?? 0) + (ctx.funcParamCounts[ctx.activeFunction] ?? 0),
-      ).includes(rootId);
+    let isContextParameter = false;
+    if (rootId >= 0 && astText(table, root) === "ctx" && ctx.activeFunction >= 0) {
+      const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+      const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+      for (let parameter = 0; parameter < count; parameter++)
+        if (ctx.funcParamNames[start + parameter] === rootId) {
+          isContextParameter = true;
+          break;
+        }
+    }
     if (isContextParameter && properties.length === 1 &&
         properties[0] === readIntern("argNumbers", ctx))
       return { base, offset: 13 * 8, slot: -1 };
