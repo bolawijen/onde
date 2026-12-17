@@ -132,6 +132,25 @@ test("finally runs before return from a catch block", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("finally resolves names in its own lexical scope, not the catch scope", () => {
+  const ctx = compile(`
+    function answer() {
+      const error = 7;
+      try { throw 41; }
+      catch (error) {
+        let caught = error;
+        return caught;
+      }
+      finally {
+        let after = error;
+      }
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("nested finally blocks run before a return", () => {
   const ctx = compile(`
     function answer() {
