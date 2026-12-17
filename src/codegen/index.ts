@@ -286,7 +286,7 @@ function nextVariableDeclaration(source: AstTable, statement: number, declaratio
   return -1;
 }
 
-function canDiscardModuleInitializer(source: AstTable, initializer: number, ctx: CompilerContext, depth = 0): boolean {
+function canDiscardModuleInitializer(source: AstTable, initializer: number, ctx: CompilerContext, depth: number): boolean {
   if (initializer < 0 || depth > 64) return false;
   const kind = source.kinds[initializer];
   if (kind === SyntaxKind.ArrowFunction ||
@@ -338,7 +338,7 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
     if (specialConstant) skipCountCheck = true;
     if (functionAlias) skipCountCheck = true;
     if (!skipCountCheck) {
-      const discardable = canDiscardModuleInitializer(source, initializer, ctx);
+      const discardable = canDiscardModuleInitializer(source, initializer, ctx, 0);
       if (!discardable) return false;
       const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
       if (occurrenceCount > 1) return false;
@@ -371,7 +371,7 @@ function isUnreferencedDeclaration(source: AstTable, declaration: number, ctx: C
   if (name === -1) return false;
   if (source.kinds[name] !== SyntaxKind.Identifier) return false;
   const initializer = source.nextSiblings[name];
-  const discardable = canDiscardModuleInitializer(source, initializer, ctx);
+  const discardable = canDiscardModuleInitializer(source, initializer, ctx, 0);
   if (!discardable) return false;
   const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
   return text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames" ||
@@ -411,7 +411,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   }
   if (needsProcessStackBase) initializeProcessStackBase(ctx);
 
-  collectFunctions(entry, ctx);
+  collectFunctions(entry, ctx, false);
   for (const dependency of dependencies) collectFunctions(dependency.ast, ctx, true);
 
   const functionSources = moduleSources(entry, dependencies);
