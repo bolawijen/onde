@@ -25,8 +25,14 @@ export function addWarning(ctx: CompilerContext, warning: string): void {
   // Keep byte offsets for native source-table lowering failures. TypeScript
   // frontend diagnostics already carry file/line/column locations and retain
   // their normalized public format.
-  const hasFileLocation = /^[^:]+:[0-9]+:[0-9]+: warning:/.test(warning);
-  ctx.warnings.add(ctx.deferPluginErrors && !hasFileLocation ? warning : normalized);
+  let located = warning;
+  const sourceName = ctx.currentSourceFileName;
+  if (ctx.deferPluginErrors && sourceName !== undefined &&
+      !warning.startsWith(sourceName + ": ")) {
+    located = sourceName + ": " + warning;
+  }
+  const hasFileLocation = /^[^:]+:[0-9]+:[0-9]+: warning:/.test(located);
+  ctx.warnings.add(ctx.deferPluginErrors && !hasFileLocation ? located : withoutByteOffsets(located));
 }
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
