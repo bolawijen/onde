@@ -312,8 +312,10 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   resetTables(ctx);
   let needsProcessStackBase = hasBunArgvReference(entry);
   for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
-    if (hasBunArgvReference(dependencies[dependencyIndex].ast))
-      needsProcessStackBase = true;
+    const dependency = dependencies[dependencyIndex];
+    const dependencySource = dependency.ast;
+    const dependencyUsesArgv = hasBunArgvReference(dependencySource);
+    if (dependencyUsesArgv) needsProcessStackBase = true;
   }
   if (needsProcessStackBase) initializeProcessStackBase(ctx);
 
