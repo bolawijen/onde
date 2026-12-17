@@ -39,8 +39,11 @@ export function bunArg(dest: number, index: number, ctx: CompilerContext): void 
   // nested calls, temporary pushes, outgoing stack arguments, and function
   // frames must not change the location of the original argc/argv vector.
   const scratch: number[] = [];
-  for (const register of [10, 11, 8, 9, 0])
-    if (register !== dest) scratch.push(register);
+  const candidates = [10, 11, 8, 9, 0];
+  for (let index = 0; index < candidates.length; index++) {
+    const register = candidates[index];
+    if (register !== dest) scratch[scratch.length] = register;
+  }
   const baseRegister = scratch[0];
   const countRegister = scratch[1];
   if (baseRegister === undefined || countRegister === undefined)
