@@ -351,8 +351,6 @@ function concatenateRuntimeStrings(dest: number, ctx: CompilerContext): boolean 
   return true;
 }
 
-}
-
 function templateStringSupported(
   table: AstTable, index: number, ctx: CompilerContext, depth = 0,
 ): boolean {
