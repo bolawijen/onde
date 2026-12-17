@@ -20,6 +20,8 @@ test("source user calls forward Bun.argv as an indexed argument vector", () => {
   const callTable = typeScriptAstTable(callFile);
   const callIndex = callTable.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
   const ctx = createContext();
+  ctx.processStackBaseOffset = ctx.internPool.length;
+  ctx.internPool.push(new Uint8Array(8));
   const namespaceId = writeIntern("ns", ctx);
   const memberId = writeIntern("run", ctx);
   const parameterId = writeIntern("argv", ctx);
