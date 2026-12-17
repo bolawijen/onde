@@ -59,6 +59,6 @@ export function error(argList: number, ctx: CompilerContext): void {
 plugin({
   name: "console",
   setup(build) {
-    build.module("console", "object", { log, error });
+    build.modules.push({ specifier: "console", loader: "object", members: { log, error } });
   },
 });
