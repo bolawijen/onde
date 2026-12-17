@@ -144,6 +144,37 @@ test("source plugin calls lower identifier arguments without missing helpers", (
   expect(argumentValue).toBe(123);
 });
 
+test("source plugin byte-buffer args fall back to a register for spilled local buffers", () => {
+  const file = createSourceFile(
+    "spilled-byte-buffer-plugin-call.ts",
+    [
+      "import { accept } from 'test';",
+      "function writeBuffer() {",
+      "const first = 1; const second = 2; const third = 3;",
+      "const fourth = 4; const fifth = 5; const sixth = 6;",
+      "const payload = new Uint8Array(8);",
+      "accept(payload);",
+      "}",
+    ].join("\\n"),
+    ScriptTarget.Latest,
+    true,
+  );
+  const ctx = createContext();
+  let argumentKind = -1;
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    members: {
+      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+        argumentKind = readArgKind(args, 0, context);
+      },
+    },
+  });
+  generateModules(typeScriptAstTable(file), [], ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(argumentKind).toBe(ARG_REGISTER);
+});
+
 test("source plugin calls lower conditional arguments into runtime registers", () => {
   const file = createSourceFile(
     "conditional-call.ts",
