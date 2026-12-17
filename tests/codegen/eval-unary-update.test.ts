@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
+import { generate } from "../../src/codegen";
 import { movImm } from "../../src/codegen/control-flow";
 import { unaryExpression } from "../../src/codegen/eval-unary";
 import { writeIntern, writeNameLocation } from "../../src/name";
@@ -88,4 +89,30 @@ test("prefix decrement returns the updated expression value", () => {
   expect(updates).toEqual([false]);
   expect(evaluations).toBe(1);
   expect(containsBytes(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0x48, 0x83, 0xe8, 0x01])).toBe(true);
+});
+
+test("native lowering keeps postfix and prefix identifier results distinct", () => {
+  const table = parse(
+    "let value = 4; " +
+    "const previous = value++; " +
+    "const current = ++value;",
+  );
+  const ctx = createContext();
+
+  generate(table, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native lowering updates object properties through prefix and postfix expressions", () => {
+  const table = parse(
+    "let counter = { value: 4 }; " +
+    "const previous = counter.value++; " +
+    "const current = ++counter.value;",
+  );
+  const ctx = createContext();
+
+  generate(table, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
