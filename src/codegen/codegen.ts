@@ -330,7 +330,8 @@ function runPendingFinalizers(
   // rbx is preserved by the function prologue and is not allocated to
   // function locals. Keep return/throw values across finally expressions.
   if (exit === "return" || exit === "throw") movReg(3, R_RAX, ctx);
-  for (const entry of pending) {
+  for (let pendingIndex = 0; pendingIndex < pending.length; pendingIndex++) {
+    const entry = pending[pendingIndex];
     const { frame, index } = entry;
     // The currently emitted finally is no longer active. Abrupt completion
     // from it must unwind only outer finally frames and must not be caught by
@@ -364,7 +365,8 @@ function runPendingFinalizers(
     ctx.exceptionJumps = savedExceptionJumps;
     ctx.exceptionFinallyDepths = savedExceptionDepths;
     stack.length = 0;
-    for (const active of frames) stack.push(active);
+    for (let frameIndex = 0; frameIndex < frames.length; frameIndex++)
+      stack[stack.length] = frames[frameIndex];
     ctx.finallyStack = stack;
   }
   if (exit === "return" || exit === "throw") movReg(R_RAX, 3, ctx);
@@ -544,7 +546,8 @@ function forInTableKeys(table: AstTable, iterable: number): string[] | undefined
   // the remaining string keys, whose insertion order is preserved.
   const indices: number[] = [];
   const strings: string[] = [];
-  for (const key of keys) {
+  for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+    const key = keys[keyIndex];
     if (/^(0|[1-9][0-9]*)$/.test(key)) {
       const numeric = Number(key);
       if (numeric < 0xffff_ffff && Number.isSafeInteger(numeric)) {
@@ -567,7 +570,9 @@ function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: Compi
   }
   if (stmt.kind === SyntaxKind.Block) {
     if (inFunction(ctx)) pushLocalNameScope(ctx);
-    for (const s of (stmt as ts.Block).statements) visit(index, s, ctx);
+    const statements = (stmt as ts.Block).statements;
+    for (let statementIndex = 0; statementIndex < statements.length; statementIndex++)
+      visit(index, statements[statementIndex], ctx);
     if (inFunction(ctx)) popLocalNameScope(ctx);
   } else
     visit(index, stmt, ctx);
@@ -579,7 +584,8 @@ function visitTableChildren(index: number, table: AstTable, ctx: CompilerContext
 }
 
 function visitNodeChildren(index: number, nodes: readonly ts.Node[], ctx: CompilerContext): void {
-  for (const stmt of nodes) {
+  for (let statementIndex = 0; statementIndex < nodes.length; statementIndex++) {
+    const stmt = nodes[statementIndex];
     // Keep TypeScript nodes ordinary. A synthetic kinds array makes visit()
     // classify them as AstTable and read missing SoA columns from the node.
     if (stmt.kind !== SyntaxKind.FunctionDeclaration) visit(index, stmt, ctx);
@@ -812,7 +818,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         warnUnsupported(node, "only named plugin imports are supported", ctx);
       if (source?.namespace && specModule) {
         let module = ctx.modules[0];
-        for (const candidate of ctx.modules) {
+        for (let moduleIndex = 0; moduleIndex < ctx.modules.length; moduleIndex++) {
+          const candidate = ctx.modules[moduleIndex];
           if (candidate.specifier === spec) {
             module = candidate;
             break;
@@ -822,14 +829,17 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           addWarning(ctx, `source namespace import from "${spec}" is not a registered plugin module`);
           return;
         }
-        for (const member of Object.keys(module.members)) {
+        const memberNames = Object.keys(module.members);
+        for (let memberIndex = 0; memberIndex < memberNames.length; memberIndex++) {
+          const member = memberNames[memberIndex];
           const id = writeIntern(`${source.namespace}.${member}`, ctx);
           ctx.imports.push(id);
           ctx.builtins[id] = module.members[member];
         }
       }
       if (source) {
-        for (const binding of source.bindings) {
+        for (let bindingIndex = 0; bindingIndex < source.bindings.length; bindingIndex++) {
+          const binding = source.bindings[bindingIndex];
           const importedId = readIntern(binding.imported, ctx);
           const localId = writeIntern(binding.local, ctx);
           ctx.imports.push(localId);
@@ -841,7 +851,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           }
         }
       } else if (bindings) {
-        for (const elem of bindings) {
+        for (let bindingIndex = 0; bindingIndex < bindings.length; bindingIndex++) {
+          const elem = bindings[bindingIndex];
           const namedImport = identifierText(elem.name)
           ctx.imports.push(readIntern(namedImport, ctx))
         }
@@ -950,7 +961,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
       beginLoop(ctx);
-      for (const v of values) {
+      for (let valueIndex = 0; valueIndex < values.length; valueIndex++) {
+        const v = values[valueIndex];
         bindIteration(name, v, ctx);
         const continueStart = ctx.loopContinueJumps.length;
         visitStatement(index, fo.statement, ctx);
@@ -979,7 +991,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         if (nameNode !== -1 && iterable !== -1 && body !== -1 && keys !== undefined) {
           const name = forOfName(table, nameNode);
           beginLoop(ctx);
-          for (const key of keys) {
+          for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+            const key = keys[keyIndex];
             bindIteration(name, { str: key }, ctx);
             const continueStart = ctx.loopContinueJumps.length;
             visit(body, table, ctx);
@@ -999,7 +1012,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         return;
       }
       beginLoop(ctx);
-      for (const k of keys) {
+      for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+        const k = keys[keyIndex];
         bindIteration(name, { str: k }, ctx);
         const continueStart = ctx.loopContinueJumps.length;
         visitStatement(index, fi.statement, ctx);
@@ -1235,7 +1249,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         // Normal completion skips the handler; explicit throws enter it.
         const skipHandler = jmp(ctx);
         const handlerStart = ctx.instructs.length;
-        for (const jump of handlerJumps) patchJump(jump, handlerStart, ctx);
+        for (let jumpIndex = 0; jumpIndex < handlerJumps.length; jumpIndex++)
+          patchJump(handlerJumps[jumpIndex], handlerStart, ctx);
         const handlerWarnings = ctx.warnings.size;
         if (catchBindingIsRead) {
           pushLocalNameScope(ctx);
