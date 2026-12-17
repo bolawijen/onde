@@ -61,7 +61,9 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
 export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number): void {
   const seen = new Set<string>();
   const warnings: string[] = [];
-  for (const warning of ctx.warnings) {
+  const warningValues = Array.from(ctx.warnings);
+  for (let warningIndex = 0; warningIndex < warningValues.length; warningIndex++) {
+    const warning = warningValues[warningIndex];
     const key = warningKey(warning);
     if (seen.has(key)) continue;
     seen.add(key);
