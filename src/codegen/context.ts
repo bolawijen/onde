@@ -121,6 +121,8 @@ export type CompilerContext = {
   // normal-return status reset cannot erase the exceptional status.
   exceptionReturnJumps: number[] | null,
   callExceptionHandler: (() => void) | null,
+  // Temporary stack saves owned by the currently emitted API plugin call.
+  runtimeExceptionCleanup: (() => void) | null,
   entryStackBaseReady: boolean,
   entryStackBaseOffset: number,
 
@@ -275,6 +277,7 @@ export function createContext(): CompilerContext {
     returnJumps: null,
     exceptionReturnJumps: null,
     callExceptionHandler: null,
+    runtimeExceptionCleanup: null,
     entryStackBaseReady: false,
     entryStackBaseOffset: -1,
 
