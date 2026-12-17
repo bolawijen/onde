@@ -232,7 +232,7 @@ function tableArrowFunctionInfo(
     const name = table.firstChildren[child];
     if (name === -1 || table.kinds[name] !== SyntaxKind.Identifier ||
         table.nextSiblings[name] !== -1) return undefined;
-    params[params.length] = writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx));
+    params[params.length] = writeIntern(readUtf8(table.source, table.starts[name], nodeLength(table, name)), ctx))
     child = table.nextSiblings[child];
   }
   if (child === -1 || table.nextSiblings[child] !== -1) return undefined;
@@ -352,7 +352,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       let child = table.nextSiblings[nameNode];
       while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) {
         if (table.kinds[child] !== SyntaxKind.Identifier) break;
-        params[params.length] = writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx));
+        params[params.length] = writeIntern(readUtf8(table.source, table.starts[child], nodeLength(table, child)), ctx))
         child = table.nextSiblings[child];
       }
       if (params.length > MAX_FUNCTION_PARAM_COUNT) {
@@ -402,13 +402,14 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     let supported = fn.parameters.length <= MAX_FUNCTION_PARAM_COUNT;
     if (!supported)
       warnUnsupported(fn, `functions support at most ${MAX_FUNCTION_PARAM_COUNT} parameters`, ctx);
-    for (const param of fn.parameters) {
+    for (let paramIndex = 0; paramIndex < fn.parameters.length; paramIndex++) {
+      const param = fn.parameters[paramIndex];
       if (param.name.kind !== SyntaxKind.Identifier || param.initializer || param.dotDotDotToken) {
         supported = false;
         warnUnsupported(param, "destructured, default, and rest parameters are not supported", ctx);
         break;
       }
-      params[params.length] = writeIntern(identifierText(param.name as ts.Identifier), ctx));
+      params[params.length] = writeIntern(identifierText(param.name as ts.Identifier), ctx))
     }
     if (!supported) continue;
 
