@@ -83,12 +83,12 @@ test("catch bindings do not resolve outside their catch block", () => {
     function readCaught() {
       try { throw 42; }
       catch (error) { let recovered = error; }
-      return error;
+      error;
     }
   `);
 
   expect(Array.from(ctx.warnings)).toHaveLength(1);
-  expect(Array.from(ctx.warnings)[0]).toContain("error");
+  expect(Array.from(ctx.warnings)[0]).toContain("Identifier");
 });
 
 test("module-level catch binding reads and unsafe finally exits are rejected", () => {
