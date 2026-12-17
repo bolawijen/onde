@@ -286,9 +286,9 @@ function addBindingNames(source: AstTable, node: number, names: Set<string>): vo
       if (childKind !== SyntaxKind.Identifier && childKind !== SyntaxKind.ObjectBindingPattern &&
           childKind !== SyntaxKind.ArrayBindingPattern) continue;
       if (binding !== -1) {
-        const from = source.starts[binding] + nodeLength(source, binding);
+        const bindingValueStart = source.starts[binding] + nodeLength(source, binding);
         const to = source.starts[child];
-        for (let at = from; at < to; at++) {
+        for (let at = bindingValueStart; at < to; at++) {
           if (source.source.getUint8(at) === 0x3d) {
             addBindingNames(source, binding, names);
             return;
