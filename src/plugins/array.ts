@@ -54,6 +54,6 @@ export function isArray(args: number, ctx: CompilerContext): number {
 plugin({
   name: "array",
   setup(build) {
-    build.module("Array", "object", { isArray });
+    build.modules.push({ specifier: "Array", loader: "object", members: { isArray } });
   },
 });
