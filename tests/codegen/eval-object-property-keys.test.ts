@@ -1,0 +1,81 @@
+import { expect, test } from "bun:test";
+import { compile, parse } from "../harness";
+import { readIntern } from "../../src/name";
+import {
+  objectPropertySlot, PROP_NUMBER, PROP_UNKNOWN,
+} from "../../src/codegen/tables";
+import { SyntaxKind } from "../../src/parser/syntax";
+
+test("native parser emits string and numeric object property names", () => {
+  const ast = parse('let state = { "display-name": 7, 0x10: 8, 1.5: 9 };');
+
+  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.StringLiteral);
+  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.NumericLiteral);
+});
+
+test("object lowering materializes string and numeric property names", () => {
+  const ctx = compile('let state = { "display-name": 7, 0x10: 8, 1.5: 9 };');
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const label = objectPropertySlot(layout, "display-name", ctx);
+  const hexKey = objectPropertySlot(layout, "16", ctx);
+  const fractionKey = objectPropertySlot(layout, "1.5", ctx);
+
+  expect(label).toBeGreaterThanOrEqual(0);
+  expect(hexKey).toBeGreaterThanOrEqual(0);
+  expect(fractionKey).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValues[label]).toBe(7);
+  expect(ctx.objectPropValues[hexKey]).toBe(8);
+  expect(ctx.objectPropValues[fractionKey]).toBe(9);
+  expect([label, hexKey, fractionKey].map(slot => ctx.objectPropValueTypes[slot]))
+    .toEqual([PROP_NUMBER, PROP_NUMBER, PROP_NUMBER]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("escaped string property names are decoded before interning", () => {
+  const source = String.raw`let state = { "line\nkey": 12 };`;
+  const ctx = compile(source);
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const slot = objectPropertySlot(layout, "line\nkey", ctx);
+
+  expect(slot).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValues[slot]).toBe(12);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("equivalent numeric and string keys collapse to one last-write-wins slot", () => {
+  const ctx = compile('let state = { 16: 1, "16": 2, 0x10: 3 };');
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const slot = objectPropertySlot(layout, "16", ctx);
+
+  expect(ctx.objectPropCounts[layout]).toBe(1);
+  expect(ctx.objectPropValues[slot]).toBe(3);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("object shorthand properties are lowered as runtime values", () => {
+  const ast = parse("let value = 7; let state = { value };");
+  expect(Array.from(ast.kinds).slice(0, ast.nodeCount))
+    .toContain(SyntaxKind.ShorthandPropertyAssignment);
+
+  const ctx = compile("let value = 7; let state = { value };");
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(slot).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNKNOWN);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("object spreads preserve shorthand values and normalize equivalent keys", () => {
+  const ctx = compile(
+    'let value = 7; let state = { ...{ "value": 1 }, value };',
+  );
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const slot = objectPropertySlot(layout, "value", ctx);
+
+  expect(ctx.objectPropCounts[layout]).toBe(1);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNKNOWN);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
