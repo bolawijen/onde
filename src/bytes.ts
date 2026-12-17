@@ -9,10 +9,7 @@ export type ResizableBytes = DataView;
 
 function isNumberArray(value: unknown): value is number[] {
   if (value === null || typeof value !== "object") return false;
-  const descriptor = Object.getOwnPropertyDescriptor(value, "length");
-  return descriptor !== undefined && "value" in descriptor &&
-    descriptor.enumerable === false && descriptor.configurable === false &&
-    Number.isSafeInteger(descriptor.value) && descriptor.value >= 0;
+  return Object.getPrototypeOf(value) === Array.prototype;
 }
 
 export type OptimizedBytes = Record<number, number> & {
