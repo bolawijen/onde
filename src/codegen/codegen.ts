@@ -658,7 +658,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       // stack baseline is saved lazily only when a top-level try can catch or
       // run finally; programs without try/catch keep their normal entry ABI.
       ctx.callExceptionHandler = () => handleCallException(ctx);
-      collectFunctions(sf, ctx);
+      collectFunctions(sf, ctx, false);
       if (sf.source) visitTableChildren(index, sf, ctx);
       else visitNodeChildren(index, sf.statements, ctx);
       functionBlobs(
