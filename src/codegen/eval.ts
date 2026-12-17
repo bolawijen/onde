@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, writeIntern } from "../name";
+import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { readU32, writeU32 } from "./args";
 import { cmpJccFalse, cmp, jccFalse, jmp, movImm, movFloatImm, movReg, storeElem, storeElemImm, patchJump } from "./control-flow";
 
