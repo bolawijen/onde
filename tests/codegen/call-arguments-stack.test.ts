@@ -1,33 +1,38 @@
 import { expect, test } from "bun:test";
 import { bunArg } from "../../src/codegen/call-arguments";
 import { createContext } from "../../src/codegen/context";
-import { popReg, pushReg } from "../../src/codegen/control-flow";
+import { pushReg } from "../../src/codegen/control-flow";
 
-test("Bun argv loads account for temporary top-level pushes", () => {
+function contextWithProcessStack() {
   const ctx = createContext();
+  ctx.processStackBaseOffset = ctx.internPool.length;
+  ctx.internPool.push(new Uint8Array(8));
+  return ctx;
+}
+
+test("Bun argv loads use a saved process-entry stack pointer after temporary pushes", () => {
+  const ctx = contextWithProcessStack();
 
   pushReg(0, ctx);
-  expect(ctx.stackPointerOffset).toBe(8);
-
   bunArg(9, 2, ctx);
-  expect(Array.from(ctx.instructs.buffer.slice(1, 6))).toEqual([
-    0x4c, 0x8b, 0x5c, 0x24, 0x08,
-  ]);
 
-  popReg(0, ctx);
-  expect(ctx.stackPointerOffset).toBe(0);
+  expect(ctx.patchIndexes).toEqual([ctx.processStackBaseOffset]);
+  expect(ctx.patchOffsets[0]).toBeGreaterThan(1);
+  expect(ctx.instructs.length).toBeGreaterThan(ctx.patchOffsets[0] + 4);
 });
 
-test("Bun argv loads use the stable frame pointer inside functions", () => {
-  const ctx = createContext();
-  ctx.localNames = [];
+test("Bun argv loads use the same process stack base inside function frames", () => {
+  const topLevel = contextWithProcessStack();
+  const functionBody = contextWithProcessStack();
+  functionBody.localNames = [];
 
-  pushReg(0, ctx);
-  bunArg(9, 2, ctx);
-  expect(Array.from(ctx.instructs.buffer.slice(1, 5))).toEqual([
-    0x4c, 0x8b, 0x5d, 0x10,
-  ]);
+  pushReg(0, topLevel);
+  pushReg(0, functionBody);
+  bunArg(9, 2, topLevel);
+  bunArg(9, 2, functionBody);
 
-  popReg(0, ctx);
-  expect(ctx.stackPointerOffset).toBe(0);
+  expect(topLevel.patchIndexes).toEqual([topLevel.processStackBaseOffset]);
+  expect(functionBody.patchIndexes).toEqual([functionBody.processStackBaseOffset]);
+  expect(Array.from(topLevel.instructs.buffer.slice(1, topLevel.instructs.length)))
+    .toEqual(Array.from(functionBody.instructs.buffer.slice(1, functionBody.instructs.length)));
 });
