@@ -427,7 +427,7 @@ function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContex
     if (table.kinds[element] === SyntaxKind.StringLiteral || table.kinds[element] === SyntaxKind.NoSubstitutionTemplateLiteral) {
       values.push({ str: readUtf8(table.source, table.starts[element], nodeLength(table, element)).slice(1, -1) });
     } else if (table.kinds[element] === SyntaxKind.NumericLiteral) {
-      const value = Number(readUtf8(table.source, table.starts[element], nodeLength(table, element)));
+      const value = Number(readUtf8(table.source, table.starts[element], nodeLength(table, element)).replaceAll("_", ""));
       if (!Number.isFinite(value)) return undefined;
       values.push({ imm: value });
     } else if (table.kinds[element] === SyntaxKind.TrueKeyword || table.kinds[element] === SyntaxKind.FalseKeyword) {
