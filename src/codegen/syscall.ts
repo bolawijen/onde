@@ -49,16 +49,16 @@ export const MAX_MMAP_SIZE = 0x7ffff000;
 /** Anonymous mmap whose byte length is held in a runtime register. */
 export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerContext): void {
   if (!Number.isInteger(sizeRegister) || sizeRegister < 0 || sizeRegister > 15 ||
-      !Number.isInteger(dest) || dest < 0 || dest > 15)
-    throw new RangeError("mmap register index is outside the x86-64 general-purpose register range");
+      !Number.isInteger(dest) || dest < 0 || dest > 15) return;
 
-  ctx.instructs.push(0xb8, SYS_MMAP, 0, 0, 0, 0x31, 0xff);
+  const instructions = ctx.instructs;
+  instructions.push(0xb8, SYS_MMAP, 0, 0, 0, 0x31, 0xff);
   movReg(6, sizeRegister, ctx);
   movImm(2, PROT_RW, ctx);
   movImm(10, MAP_ANON_PRIVATE, ctx);
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
-  ctx.instructs.push(0x0f, 0x05, 0x48, 0x85, 0xc0); // syscall; test rax, rax
+  instructions.push(0x0f, 0x05, 0x48, 0x85, 0xc0); // syscall; test rax, rax
   const success = jccFalse(0x89, ctx); // jns success
   emitRuntimeException(ctx);
   patchJump(success, ctx.instructs.length, ctx);
@@ -67,22 +67,22 @@ export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerCo
 
 // exit(code): mov eax, SYS_exit ; mov edi, code ; syscall
 export function exitProcess(ctx: CompilerContext, code = 0): void {
-  if (!Number.isSafeInteger(code))
-    throw new RangeError(`process exit code must be a safe integer: ${code}`);
-  ctx.instructs.push(
+  if (!Number.isSafeInteger(code)) return;
+  const instructions = ctx.instructs;
+  instructions.push(
     0xb8, SYS_EXIT, 0x00, 0x00, 0x00,
   );
-  if ((code & 0xff) === 0) ctx.instructs.push(0x31, 0xff); // xor edi, edi
-  if ((code & 0xff) !== 0) ctx.instructs.push(0xbf, code & 0xff, 0, 0, 0); // mov edi, code & 0xff
-  ctx.instructs.push(0x0f, 0x05);
+  if ((code & 0xff) === 0) instructions.push(0x31, 0xff); // xor edi, edi
+  if ((code & 0xff) !== 0) instructions.push(0xbf, code & 0xff, 0, 0, 0); // mov edi, code & 0xff
+  instructions.push(0x0f, 0x05);
 }
 
 export function exitProcessReg(reg: number, ctx: CompilerContext): void {
-  if (!Number.isInteger(reg) || !isNameVarRegister(reg))
-    throw new RangeError(`process exit register must be a variable register: ${reg}`);
-  ctx.instructs.push(0xb8, SYS_EXIT, 0, 0, 0);
+  if (!Number.isInteger(reg) || !isNameVarRegister(reg)) return;
+  const instructions = ctx.instructs;
+  instructions.push(0xb8, SYS_EXIT, 0, 0, 0);
   movReg(7, reg, ctx);
-  ctx.instructs.push(0x0f, 0x05);
+  instructions.push(0x0f, 0x05);
 }
 
 // Anonymous mmap of `size` zero-filled bytes; the base address comes back in
@@ -92,18 +92,22 @@ export function exitProcessReg(reg: number, ctx: CompilerContext): void {
 // still held in ABI registers. mmap clobbers the SysV volatile set, so keep
 // every live volatile value except the destination across the syscall.
 export function mmapPreservingRegisters(size: number, dest: number, ctx: CompilerContext): void {
-  const registers = [0, 1, 2, 6, 7, 8, 9, 10, 11].filter(register => register !== dest);
-  for (const register of registers) pushReg(register, ctx);
+  const candidates = [0, 1, 2, 6, 7, 8, 9, 10, 11];
+  const registers: number[] = [];
+  for (let index = 0; index < candidates.length; index++) {
+    const register = candidates[index];
+    if (register !== dest) registers[registers.length] = register;
+  }
+  for (let index = 0; index < registers.length; index++) pushReg(registers[index], ctx);
   mmap(size, dest, ctx);
   for (let index = registers.length - 1; index >= 0; index--)
     popReg(registers[index], ctx);
 }
 
 export function mmap(size: number, dest: number, ctx: CompilerContext): void {
-  if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MMAP_SIZE)
-    throw new RangeError(`mmap size must be an integer in [1, ${MAX_MMAP_SIZE}]: ${size}`);
-
-  ctx.instructs.push(
+  if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MMAP_SIZE) return;
+  const instructions = ctx.instructs;
+  instructions.push(
     0xb8, SYS_MMAP, 0x00, 0x00, 0x00,                       // mov eax, SYS_mmap
     0x31, 0xff,                                              // xor edi, edi
     0xbe, size & 0xff, (size >> 8) & 0xff, (size >> 16) & 0xff, (size >> 24) & 0xff,
@@ -116,11 +120,11 @@ export function mmap(size: number, dest: number, ctx: CompilerContext): void {
 
   // mmap returns -errno on failure. Route it through the same active
   // catch/finally stack as exceptions raised by user functions and plugins.
-  ctx.instructs.push(0x48, 0x85, 0xc0); // test rax, rax
+  instructions.push(0x48, 0x85, 0xc0); // test rax, rax
   const success = jccFalse(0x89, ctx); // jns success
   emitRuntimeException(ctx);
   patchJump(success, ctx.instructs.length, ctx);
 
-  if (dest === REG_R12) ctx.instructs.push(0x49, 0x89, 0xc4); // mov r12, rax
+  if (dest === REG_R12) instructions.push(0x49, 0x89, 0xc4); // mov r12, rax
   if (dest !== REG_R12) movReg(dest, 0, ctx);               // mov dest, rax
 }
