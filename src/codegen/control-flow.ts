@@ -70,11 +70,13 @@ export function ret(ctx: CompilerContext): void {
 export function pushReg(reg: number, ctx: CompilerContext): void {
   if (reg >= 8) ctx.instructs.push(0x41);
   ctx.instructs.push(0x50 + (reg & 7));
+  ctx.stackPointerOffset = (ctx.stackPointerOffset ?? 0) + 8;
 }
 
 export function popReg(reg: number, ctx: CompilerContext): void {
   if (reg >= 8) ctx.instructs.push(0x41);
   ctx.instructs.push(0x58 + (reg & 7));
+  ctx.stackPointerOffset = (ctx.stackPointerOffset ?? 0) - 8;
 }
 
 // Patch a rel32 operand so the jump lands on `target` (an index into ctx.instructs).
