@@ -6,7 +6,7 @@ import { operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
-import { cmp, cmpJccFalse, jccFalse, jmp, movImm, movFloatImm, neg, floatNeg, bitwiseNot32, patchJump } from "./control-flow";
+import { addImm, subImm, cmp, cmpJccFalse, jccFalse, jmp, movImm, movFloatImm, neg, floatNeg, bitwiseNot32, patchJump, pushReg, popReg } from "./control-flow";
 import { CMP_NE } from "./ops";
 
 export interface UnaryExpressionCallbacks {
@@ -15,6 +15,44 @@ export interface UnaryExpressionCallbacks {
   updateName: (nameId: number, increment: boolean, ctx: CompilerContext) => boolean;
   updateProperty: (expression: ts.Expression, increment: boolean, ctx: CompilerContext) => boolean;
   updateTableProperty: (table: AstTable, index: number, increment: boolean, ctx: CompilerContext, evaluate: UnaryExpressionCallbacks["evaluate"]) => boolean;
+}
+
+function stableTableUpdateProperty(table: AstTable, index: number): boolean {
+  if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[index];
+  if (receiver === -1) return false;
+  return table.kinds[receiver] === SyntaxKind.Identifier ||
+    stableTableUpdateProperty(table, receiver);
+}
+
+function stableExpressionUpdateProperty(expression: ts.Expression): boolean {
+  if (expression.kind !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = (expression as ts.PropertyAccessExpression).expression;
+  return receiver.kind === SyntaxKind.Identifier || stableExpressionUpdateProperty(receiver);
+}
+
+function updateExpressionValue(
+  dest: number,
+  expression: ts.Expression | AstTable,
+  ctx: CompilerContext,
+  index: number,
+  increment: boolean,
+  prefix: boolean,
+  callbacks: UnaryExpressionCallbacks,
+  update: () => boolean,
+): boolean {
+  // Preserve the pre-update value across the store/update helper. Postfix
+  // leaves it in dest; prefix adjusts that saved value to the new value.
+  if (!callbacks.evaluate(dest, expression, ctx, index)) return false;
+  pushReg(dest, ctx);
+  const updated = update();
+  popReg(dest, ctx);
+  if (!updated) return false;
+  if (prefix) {
+    if (increment) addImm(dest, 1, ctx);
+    else subImm(dest, 1, ctx);
+  }
+  return true;
 }
 
 export function unaryExpression(
@@ -32,10 +70,14 @@ export function unaryExpression(
       const operator = operatorText(table, index);
       if (operator === "++" || operator === "--") {
         const increment = operator === "++";
-        if (table.kinds[operand] === SyntaxKind.Identifier)
-          return callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx);
-        if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
-          return callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate);
+        if (table.kinds[operand] === SyntaxKind.Identifier) {
+          return updateExpressionValue(dest, table, ctx, operand, increment, true, callbacks,
+            () => callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx));
+        }
+        if (stableTableUpdateProperty(table, operand)) {
+          return updateExpressionValue(dest, table, ctx, operand, increment, true, callbacks,
+            () => callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate));
+        }
         return false;
       }
       if (operator === "~") {
@@ -73,9 +115,15 @@ export function unaryExpression(
     const unary = expression as ts.PrefixUnaryExpression;
     if (unary.operator === SyntaxKind.PlusPlusToken || unary.operator === SyntaxKind.MinusMinusToken) {
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
-      return unary.operand.kind === SyntaxKind.Identifier
-        ? callbacks.updateName(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx)
-        : callbacks.updateProperty(unary.operand, increment, ctx);
+      if (unary.operand.kind === SyntaxKind.Identifier) {
+        return updateExpressionValue(dest, unary.operand, ctx, -1, increment, true, callbacks,
+          () => callbacks.updateName(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx));
+      }
+      if (stableExpressionUpdateProperty(unary.operand)) {
+        return updateExpressionValue(dest, unary.operand, ctx, -1, increment, true, callbacks,
+          () => callbacks.updateProperty(unary.operand, increment, ctx));
+      }
+      return false;
     }
     if (unary.operator === SyntaxKind.MinusToken) {
       const literal = unary.operand.kind === SyntaxKind.NumericLiteral
@@ -102,18 +150,28 @@ export function unaryExpression(
       if (unary.operator !== SyntaxKind.PlusPlusToken && unary.operator !== SyntaxKind.MinusMinusToken)
         return false;
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
-      return unary.operand.kind === SyntaxKind.Identifier
-        ? callbacks.updateName(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx)
-        : callbacks.updateProperty(unary.operand, increment, ctx);
+      if (unary.operand.kind === SyntaxKind.Identifier) {
+        return updateExpressionValue(dest, unary.operand, ctx, -1, increment, false, callbacks,
+          () => callbacks.updateName(readIntern(identifierText(unary.operand as ts.Identifier), ctx), increment, ctx));
+      }
+      if (stableExpressionUpdateProperty(unary.operand)) {
+        return updateExpressionValue(dest, unary.operand, ctx, -1, increment, false, callbacks,
+          () => callbacks.updateProperty(unary.operand, increment, ctx));
+      }
+      return false;
     }
     const operand = table.firstChildren[index];
     const operator = operatorText(table, index);
     if (operator !== "++" && operator !== "--") return false;
     const increment = operator === "++";
-    if (table.kinds[operand] === SyntaxKind.Identifier)
-      return callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx);
-    if (table.kinds[operand] === SyntaxKind.PropertyAccessExpression)
-      return callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate);
+    if (table.kinds[operand] === SyntaxKind.Identifier) {
+      return updateExpressionValue(dest, table, ctx, operand, increment, false, callbacks,
+        () => callbacks.updateName(readIntern(astText(table, operand), ctx), increment, ctx));
+    }
+    if (stableTableUpdateProperty(table, operand)) {
+      return updateExpressionValue(dest, table, ctx, operand, increment, false, callbacks,
+        () => callbacks.updateTableProperty(table, operand, increment, ctx, callbacks.evaluate));
+    }
   }
   return false;
 }
