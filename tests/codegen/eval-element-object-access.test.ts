@@ -3,6 +3,21 @@ import { compile } from "../harness";
 import { readIntern } from "../../src/name";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 
+test("AstTable SoA columns and Bytes fields expose their runtime lengths", () => {
+  const ctx = compile(
+    "function countAstColumns(table) { " +
+    "return table.kinds.length + table.firstChildren.length + table.nextSiblings.length + " +
+    "table.starts.length + table.operatorKinds.length + table.numericValues.length + " +
+    "table.nameIds.length + table.literalStarts.length + table.literalLengths.length + " +
+    "table.literalValid.length + table.parameterTypes.length + table.returnTypes.length + " +
+    "table.flags.length + table.tails.length + table.owners.length + table.ends.length + " +
+    "table.source.length + table.literalBytes.length; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("property reads from typed LinkedSource array elements use the record layout", () => {
   const ctx = compile(
     'type LinkedSource = { specifier: string; ast: number; sourceId?: string; importerId?: string }; ' +

@@ -21,8 +21,16 @@ const COMPILER_CONTEXT_FIELDS = ["instructLength","instructs","internPool","inte
 
 
 const AST_TABLE_FIELDS = [
-  "source", "nodeCount", "kinds", "firstChildren", "nextSiblings",
-  "starts", "operatorKinds", "flags", "tails", "owners", "ends", "building",
+  "source", "nodeCount", "kinds", "firstChildren", "nextSiblings", "starts",
+  "operatorKinds", "numericValues", "nameIds", "literalStarts", "literalLengths",
+  "literalValid", "parameterTypes", "returnTypes", "literalBytes", "flags",
+  "tails", "owners", "ends", "building",
+];
+
+const AST_TABLE_ARRAY_FIELDS = [
+  "kinds", "firstChildren", "nextSiblings", "starts", "operatorKinds",
+  "numericValues", "nameIds", "literalStarts", "literalLengths", "literalValid",
+  "parameterTypes", "returnTypes", "flags", "tails", "owners", "ends",
 ];
 
 const COMPILER_CONTEXT_ARRAY_FIELDS = [
@@ -55,6 +63,10 @@ function compilerContextFieldIndex(id: number, ctx: CompilerContext): number {
 
 function astTableFieldIndex(id: number, ctx: CompilerContext): number {
   return internTextIndex(id, AST_TABLE_FIELDS, ctx);
+}
+
+function astTableArrayField(id: number, ctx: CompilerContext): boolean {
+  return internTextIndex(id, AST_TABLE_ARRAY_FIELDS, ctx) !== -1;
 }
 
 function compilerContextArrayField(id: number, ctx: CompilerContext): boolean {
@@ -446,25 +458,30 @@ export function tableObjectAccess(
     // AstTable is a fixed-layout compiler runtime record. Its parameters are
     // passed between parser/codegen helpers across module boundaries, where
     // ordinary call-site object-layout inference may not have propagated yet.
-    if (rootId >= 0 && layout === -1 && properties.length === 1 &&
+    if (rootId >= 0 && layout === -1 &&
         (astTextEquals(table, root, "table") === true || astTextEquals(table, root, "ast") === true ||
          astTextEquals(table, root, "source") === true || astTextEquals(table, root, "entry") === true)) {
       const fieldId = properties[0];
       const fieldIndex = astTableFieldIndex(fieldId, ctx);
-      if (fieldIndex >= 0) {
-        const tableBase = nameValueRegister(rootId, 8, ctx);
-        if (tableBase === undefined) return undefined;
+      const tableBase = nameValueRegister(rootId, 8, ctx);
+      if (tableBase === undefined) return undefined;
+      if (properties.length === 1 && fieldIndex >= 0)
         return { base: tableBase, offset: fieldIndex * 8, slot: -1 };
-      }
-      // The source column is a Bytes object. Its fixed layout is
-      // { buffer, length }, matching the compiler's other Bytes fast paths.
-      if (properties.length === 2 &&
-          internTextEquals(fieldId, "source", ctx) &&
+
+      if (properties.length === 2 && fieldIndex >= 0 &&
           internTextEquals(properties[1], "length", ctx)) {
-        const tableBase = nameValueRegister(rootId, 8, ctx);
-        if (tableBase === undefined) return undefined;
-        loadElem(9, tableBase, AST_TABLE_FIELDS.indexOf("source") * 8, 8, false, ctx);
-        return { base: 9, offset: 8, slot: -1 };
+        // AstTable's typed columns are SoA runtime arrays: their pointer is
+        // stored in the record and their logical length is at pointer - 16.
+        // source and literalBytes are Bytes records, whose length is +8.
+        if (internTextEquals(fieldId, "source", ctx) ||
+            internTextEquals(fieldId, "literalBytes", ctx)) {
+          loadElem(9, tableBase, fieldIndex * 8, 8, false, ctx);
+          return { base: 9, offset: 8, slot: -1 };
+        }
+        if (astTableArrayField(fieldId, ctx)) {
+          loadElem(9, tableBase, fieldIndex * 8, 8, false, ctx);
+          return { base: 9, offset: -16, slot: -1 };
+        }
       }
     }
     // Imported helpers can be compiled before their caller's parameter
