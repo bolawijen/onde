@@ -354,7 +354,7 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
   while (declaration !== -1) {
     const name = source.firstChildren[declaration];
     if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
-    const id = astInternId(source, name, ctx);
+    const id = astNameId(source, name, ctx);
     const initializer = source.nextSiblings[name];
     const specialConstant = astTextEquals(source, name, "CmpOp") ||
       astTextEquals(source, name, "BinOp") || astTextEquals(source, name, "syntaxKindNames");
