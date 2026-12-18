@@ -174,6 +174,16 @@ test("native Math.max accepts only known integer or float argument representatio
   expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
 });
 
+test("native Math.max accepts integer function calls with an explicit number return type", () => {
+  const ctx = compile(
+    "function getValue(): number { return 2; } " +
+    "let result = Math.max(1.5, getValue());",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
+});
+
 test("native Math.max rejects arguments with unknown numeric representation atomically", () => {
   const source = "function getValue() { return 2; } let source = 1.5;";
   const baseline = compile(source);
