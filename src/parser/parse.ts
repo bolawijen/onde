@@ -435,7 +435,8 @@ function parseEnumDeclaration(state: ParserState, parent: number) : void {
       if (state.tokens.kinds[state.token] === SyntaxKind.EndOfFileToken)
         throw new SyntaxError(`expected '}' after enum members at byte ${state.tokens.starts[state.token]}`);
       if (!isIdentifierName(state.tokens.kinds[state.token]) && state.tokens.kinds[state.token] !== SyntaxKind.StringLiteral &&
-          state.tokens.kinds[state.token] !== SyntaxKind.NumericLiteral)
+          state.tokens.kinds[state.token] !== SyntaxKind.NumericLiteral &&
+        state.tokens.kinds[state.token] !== SyntaxKind.BigIntLiteral)
         throw new SyntaxError(`expected enum member name at byte ${state.tokens.starts[state.token]}`);
       const memberStart = state.tokens.starts[state.token];
       const member = appendNode(state.ast, SyntaxKind.EnumMember, declaration, memberStart, 0);
@@ -1336,7 +1337,7 @@ function parseAtom(state: ParserState) : number {
         } else {
           const propertyKind = state.tokens.kinds[state.token];
           if (!isIdentifierName(propertyKind) && propertyKind !== SyntaxKind.StringLiteral &&
-              propertyKind !== SyntaxKind.NumericLiteral)
+              propertyKind !== SyntaxKind.NumericLiteral && propertyKind !== SyntaxKind.BigIntLiteral)
             throw new SyntaxError(`expected object property name at byte ${state.tokens.starts[state.token]}`);
           const propertyStart = state.tokens.starts[state.token];
           const nameLength = tokenLength(state.tokens, state.tokenLengths, state.token);
@@ -1350,7 +1351,7 @@ function parseAtom(state: ParserState) : number {
             0,
           );
           appendNode(state.ast,
-            propertyKind === SyntaxKind.StringLiteral || propertyKind === SyntaxKind.NumericLiteral
+            propertyKind === SyntaxKind.StringLiteral || propertyKind === SyntaxKind.NumericLiteral || propertyKind === SyntaxKind.BigIntLiteral
               ? propertyKind : SyntaxKind.Identifier,
             property, propertyStart, nameLength);
           state.token++;
@@ -1605,7 +1606,7 @@ function parseAtom(state: ParserState) : number {
       return unary;
     }
     const kind = state.tokens.kinds[state.token];
-    if (kind !== SyntaxKind.NumericLiteral && kind !== SyntaxKind.StringLiteral &&
+    if (kind !== SyntaxKind.NumericLiteral && kind !== SyntaxKind.BigIntLiteral && kind !== SyntaxKind.StringLiteral &&
         kind !== SyntaxKind.RegularExpressionLiteral &&
         kind !== SyntaxKind.NoSubstitutionTemplateLiteral && kind !== SyntaxKind.TemplateHead &&
         kind !== SyntaxKind.Identifier && kind !== SyntaxKind.TypeKeyword &&
@@ -1859,6 +1860,7 @@ function copyExpression(state: ParserState, expressionStart: number, sourceTable
           parent,
           expressionStart + sourceTable.starts[sourceNode],
           nodeLength(sourceTable, sourceNode),
+          false,
         );
         state.ast.operatorKinds[copy] = sourceTable.operatorKinds[sourceNode];
         state.ast.numericValues[copy] = sourceTable.numericValues[sourceNode];
