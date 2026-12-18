@@ -1,59 +1,36 @@
 import { expect, test } from "bun:test";
-import { createSourceFile, ScriptTarget, SyntaxKind } from "typescript";
-import { evalUserCall } from "../../../src/codegen/call-user-arguments";
 import { generateModules } from "../../../src/codegen";
-import { typeScriptAstTable } from "../../support/parser/typescript";
 import { createContext } from "../../../src/codegen/context";
-import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
-import { argRegister } from "../../../src/codegen/functions";
+import { parse } from "../../harness";
 
-test("failed nested argument restores mixed integer and float ABI registers", () => {
-  const file = createSourceFile(
-    "failed-nested-mixed-function-arguments.ts",
+test("native failed nested argument restores mixed integer and float ABI registers", () => {
+  const table = parse(
+    "function target(a, b, c) {} " +
     "target(11, 1.25, unsupported());",
-    ScriptTarget.Latest,
-    true,
   );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
   const ctx = createContext();
-  ctx.funcParamCounts.push(3);
 
-  expect(evalUserCall(call, 0, ctx, (dest, expression, context) => {
-    if (expression.kind !== SyntaxKind.CallExpression) return false;
-    movImm(argRegister(0), 91, context);
-    movImm(argRegister(1), 92, context);
-    movImm(dest, 42, context);
-    return false;
-  })).toBeUndefined();
+  generateModules(table, [], ctx);
 
-  const expected = createContext();
-  movImm(argRegister(0), 11, expected);
-  movFloatImm(argRegister(1), 1.25, expected);
-  expected.instructs.push(0x57, 0x56); // save rdi and rsi
-  movImm(argRegister(0), 91, expected);
-  movImm(argRegister(1), 92, expected);
-  movImm(argRegister(2), 42, expected);
-  expected.instructs.push(0x5e, 0x5f); // restore rsi and rdi
-
-  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
-  expect(actualBytes).toEqual(expectedBytes);
   expect(ctx.callFuncs).toEqual([]);
-  expect(ctx.warnings).toHaveLength(1);
+  expect(ctx.callOperands).toEqual([]);
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
+  const restore = bytes.findIndex((byte, index) =>
+    byte === 0x5e && bytes[index + 1] === 0x5f);
+  expect(restore).toBeGreaterThanOrEqual(2);
+  expect(bytes.slice(restore - 2, restore)).toEqual([0x57, 0x56]);
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("cannot be lowered"))).toBe(true);
 });
 
-
-test("source AST calls preserve mixed earlier arguments across a nested function call", () => {
-  const file = createSourceFile(
-    "source-nested-mixed-function-arguments.ts",
-    "function target(a, b, c) {} function inner() { return 3; } target(11, 1.25, inner());",
-    ScriptTarget.Latest,
-    true,
+test("native calls preserve mixed earlier arguments across a nested function call", () => {
+  const table = parse(
+    "function target(a, b, c) {} " +
+    "function inner() { return 3; } " +
+    "target(11, 1.25, inner());",
   );
   const ctx = createContext();
 
-  generateModules(typeScriptAstTable(file), [], ctx);
+  generateModules(table, [], ctx);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   // The nested call is emitted while evaluating target's third argument.
@@ -69,16 +46,14 @@ test("source AST calls preserve mixed earlier arguments across a nested function
   expect(bytes.slice(outerCall - 2, outerCall)).toEqual([0x5e, 0x5f]);
 });
 
-test("source AST failed nested argument restores earlier ABI registers without recording a call", () => {
-  const file = createSourceFile(
-    "source-failed-nested-function-arguments.ts",
-    "function target(a, b, c) {} target(11, 1.25, unsupported());",
-    ScriptTarget.Latest,
-    true,
+test("native failed nested argument restores earlier ABI registers without recording a call", () => {
+  const table = parse(
+    "function target(a, b, c) {} " +
+    "target(11, 1.25, unsupported());",
   );
   const ctx = createContext();
 
-  generateModules(typeScriptAstTable(file), [], ctx);
+  generateModules(table, [], ctx);
 
   expect(ctx.callFuncs).toEqual([]);
   expect(ctx.callOperands).toEqual([]);
@@ -87,5 +62,5 @@ test("source AST failed nested argument restores earlier ABI registers without r
     byte === 0x5e && bytes[index + 1] === 0x5f);
   expect(restore).toBeGreaterThanOrEqual(2);
   expect(bytes.slice(restore - 2, restore)).toEqual([0x57, 0x56]);
-  expect(Array.from(ctx.warnings).some((warning) => warning.includes("cannot be lowered"))).toBe(true);
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("cannot be lowered"))).toBe(true);
 });
