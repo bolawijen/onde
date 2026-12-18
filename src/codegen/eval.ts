@@ -19,7 +19,6 @@ import { materializeObjectLiteral } from "./object-literal";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
-import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSource } from "./functions";
@@ -81,13 +80,14 @@ function tableLogicalExpressionImpl(
   const left = table.firstChildren[index];
   const right = left < 0 ? -1 : table.nextSiblings[left];
   if (left < 0 || right < 0) return false;
-  const operator = operatorText(table, index);
-  if (operator !== "&&" && operator !== "||") return false;
+  const operator = table.operatorKinds[index];
+  if (operator !== SyntaxKind.AmpersandAmpersandToken &&
+      operator !== SyntaxKind.BarBarToken) return false;
 
   // Static literals have no side effects, so select their value arm directly.
   const known = knownTruthiness(table, left, ctx);
   if (known !== undefined) {
-    const selected = operator === "&&"
+    const selected = operator === SyntaxKind.AmpersandAmpersandToken
       ? (known ? right : left)
       : (known ? left : right);
     return exprImpl(dest, table, ctx, selected);
@@ -100,7 +100,7 @@ function tableLogicalExpressionImpl(
     movQXmmFromReg(0, dest, ctx);
     ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
     ucomisd(0, 1, ctx);
-    if (operator === "&&") {
+    if (operator === SyntaxKind.AmpersandAmpersandToken) {
       const shortCircuit = jccFalse(0x84, ctx); // JE: +0, -0, or NaN.
       if (!exprImpl(dest, table, ctx, right)) return false;
       patchJump(shortCircuit, ctx.instructs.length, ctx);
@@ -141,7 +141,7 @@ function tableLogicalExpressionImpl(
     cmp({ reg: scratch }, { imm: 0 }, ctx);
     const emptyString = jccFalse(cmpJccFalse(CMP_NE), ctx);
 
-    if (operator === "&&") {
+    if (operator === SyntaxKind.AmpersandAmpersandToken) {
       if (!exprImpl(dest, table, ctx, right)) return false;
       const done = jmp(ctx);
       const shortCircuit = ctx.instructs.length;
@@ -303,8 +303,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       if (table) {
         const left = table.firstChildren[index];
         const right = table.nextSiblings[left];
-        const operator = operatorText(table, index);
-        if (operator === "===" || operator === "==") {
+        const operator = table.operatorKinds[index];
+        if (operator === SyntaxKind.EqualsEqualsEqualsToken ||
+            operator === SyntaxKind.EqualsEqualsToken) {
           const leftArgv = argvIndex(table, left);
           const rightArgv = argvIndex(table, right);
           if (leftArgv !== undefined && table.kinds[right] === SyntaxKind.StringLiteral)
@@ -312,11 +313,18 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
             return argvStringEquals(dest, table, rightArgv, left, ctx);
         }
-        if (operator === "&&" || operator === "||")
+        if (operator === SyntaxKind.AmpersandAmpersandToken ||
+            operator === SyntaxKind.BarBarToken)
           return tableLogicalExpression(dest, table, index, ctx);
-        if (operator === "==" || operator === "===" || operator === "!=" ||
-            operator === "!==" || operator === "<" || operator === "<=" ||
-            operator === ">" || operator === ">=" || operator === "in") {
+        if (operator === SyntaxKind.EqualsEqualsToken ||
+            operator === SyntaxKind.EqualsEqualsEqualsToken ||
+            operator === SyntaxKind.ExclamationEqualsToken ||
+            operator === SyntaxKind.ExclamationEqualsEqualsToken ||
+            operator === SyntaxKind.LessThanToken ||
+            operator === SyntaxKind.LessThanEqualsToken ||
+            operator === SyntaxKind.GreaterThanToken ||
+            operator === SyntaxKind.GreaterThanEqualsToken ||
+            operator === SyntaxKind.InKeyword) {
           if (!isBooleanConditionSupported(table, index, ctx)) return false;
           const condition = resolveConditionAst(table, ctx, index);
           if (!condition) return false;
@@ -564,15 +572,19 @@ function numericTemplateConstant(
   if (kind === SyntaxKind.ParenthesizedExpression)
     return numericTemplateConstant(table, table.firstChildren[index], ctx, depth + 1);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, index);
-    return (operator === "+" || operator === "-") &&
+    const operator = table.operatorKinds[index];
+    return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken) &&
       numericTemplateConstant(table, table.firstChildren[index], ctx, depth + 1);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const left = table.firstChildren[index];
     const right = left < 0 ? -1 : table.nextSiblings[left];
-    const operator = operatorText(table, index);
-    return ["+", "-", "*", "/", "%", "**", "|", "&", "^", "<<", ">>", ">>>"].includes(operator) &&
+    const operator = table.operatorKinds[index];
+    return [SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken,
+      SyntaxKind.SlashToken, SyntaxKind.PercentToken, SyntaxKind.AsteriskAsteriskToken,
+      SyntaxKind.BarToken, SyntaxKind.AmpersandToken, SyntaxKind.CaretToken,
+      SyntaxKind.LessThanLessThanToken, SyntaxKind.GreaterThanGreaterThanToken,
+      SyntaxKind.GreaterThanGreaterThanGreaterThanToken].includes(operator) &&
       numericTemplateConstant(table, left, ctx, depth + 1) &&
       numericTemplateConstant(table, right, ctx, depth + 1);
   }

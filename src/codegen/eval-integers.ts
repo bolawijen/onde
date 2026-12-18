@@ -1,24 +1,27 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { operatorText } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 
 function integerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-" || operator === "~") &&
+  const operator = table.operatorKinds[index];
+  return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+    operator === SyntaxKind.TildeToken) &&
     isIntegerExpression(table, table.firstChildren[index], ctx);
 }
 
 function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
-  const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-" || operator === "*" || operator === "%" ||
-    operator === "&" || operator === "|" || operator === "^" ||
-    operator === "<<" || operator === ">>" || operator === ">>>") &&
+  const operator = table.operatorKinds[index];
+  return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+    operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken ||
+    operator === SyntaxKind.AmpersandToken || operator === SyntaxKind.BarToken ||
+    operator === SyntaxKind.CaretToken || operator === SyntaxKind.LessThanLessThanToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) &&
     isIntegerExpression(table, left, ctx) && isIntegerExpression(table, right, ctx);
 }
 
