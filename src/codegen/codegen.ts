@@ -13,7 +13,7 @@ import {
   R_RAX, declareVariables, assignment, expr, step,
   evalCall,
 } from "./eval";
-import { resolveCondition } from "./conditions";
+import { compareCondition } from "./conditions";
 import { bindIteration } from "./iteration";
 import type { IterationValue } from "./iteration";
 import { switchStatementTable } from "./switch";
@@ -667,10 +667,9 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
           const conditionIndex = table.firstChildren[expression];
           const whenTrue = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
           const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
-          const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
-          if (!condition || whenTrue === -1 || whenFalse === -1) return;
-          cmp(condition.left, condition.right, ctx);
-          const otherwise = jccFalse(condition.jcc, ctx);
+          const conditionJump = conditionIndex === -1 ? -1 : compareCondition(table, ctx, conditionIndex);
+          if (conditionJump < 0 || whenTrue === -1 || whenFalse === -1) return;
+          const otherwise = jccFalse(conditionJump, ctx);
           if (!emitReturnObjectBranch(table, whenTrue, ctx, returnLayout)) return;
           const done = jmp(ctx);
           patchJump(otherwise, ctx.instructs.length, ctx);

@@ -830,6 +830,13 @@ export function resolveCondition(expr: ts.Expression | AstTable, ctx: CompilerCo
     : resolveTypeScriptCondition(expr as ts.Expression, ctx);
 }
 
+export function compareCondition(table: AstTable, ctx: CompilerContext, index: number): number {
+  const condition = resolveTableCondition(table, index, ctx);
+  if (!condition) return -1;
+  cmp(condition.left, condition.right, ctx);
+  return condition.jcc;
+}
+
 function isMissingObjectProperty(expr: ts.Expression, ctx: CompilerContext): boolean {
   if (expr.kind !== SyntaxKind.PropertyAccessExpression) return false;
   const access = expr as ts.PropertyAccessExpression;
