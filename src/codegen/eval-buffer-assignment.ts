@@ -1,6 +1,7 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { astNameId, astText, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
+import { numericLiteralValue as astNumericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { getBufferById, bufferSize } from "./tables";
@@ -15,7 +16,7 @@ type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, inde
 type BufferTarget = { register: number; size: number; displacement?: number };
 
 function numericLiteralValue(table: AstTable, index: number): number {
-  return Number(astText(table, index).replace(/_/g, ""));
+  return astNumericLiteralValue(table, index);
 }
 function unsafeNumericLiteral(table: AstTable, index: number): boolean {
   const kind = table.kinds[index];
