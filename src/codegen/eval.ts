@@ -289,6 +289,12 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (operator !== "??") {
           const op = operator === "**" ? BIN_POW : binOpFromOperator(operator);
           if (op === undefined) return false;
+          // The native AST arithmetic emitter currently lowers integer values.
+          // Never run it on IEEE-754 bit patterns until native float operations
+          // have their own lowering path.
+          if (["+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"].includes(operator) &&
+              (isFloatTableExpression(table, left, ctx) ||
+               isFloatTableExpression(table, right, ctx))) return false;
           if (operator === "+") {
             const leftString = isStringValue(table, left, ctx);
             const rightString = isStringValue(table, right, ctx);
@@ -1032,7 +1038,6 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     reg = variableDestination(nameId, ctx);
     if (reg === undefined) return;
     setIntegerVariable(ctx, nameId, isIntegerExpression(list, nameNode, ctx));
-    const numericValue = constantNumber(list, nameNode, ctx);
     ctx.floatVars[nameId] = isFloatTableExpression(list, nameNode, ctx) ? 1 : 0;
     ctx.booleanVars[nameId] = tableTypeof(list, nameNode, ctx) === "boolean" ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
