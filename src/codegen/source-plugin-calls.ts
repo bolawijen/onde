@@ -6,6 +6,7 @@ import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
+import { numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndexById } from "./functions";
 import { loadNameLocation } from "./local-storage";
@@ -101,8 +102,7 @@ function writeIdentifierArgById(
   return writeIdentifierRegisterArg(list, argIndex, id, ctx, savedRegisters);
 }
 
-function writeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
-  const value = Number(text.replaceAll("_", ""));
+function writeNumberArg(list: number, argIndex: number, value: number, ctx: CompilerContext): boolean {
   if (!Number.isFinite(value)) return false;
   writeArg(list, argIndex, ARG_NUMBER, value, ctx);
   return true;
@@ -135,7 +135,7 @@ function tableArgvIndex(table: AstTable, index: number): number | undefined {
       astTextEquals(table, table.firstChildren[base], "Bun") !== true ||
       astTextEquals(table, table.nextSiblings[table.firstChildren[base]], "argv") !== true ||
       table.kinds[table.nextSiblings[base]] !== SyntaxKind.NumericLiteral) return undefined;
-  const argvIndex = Number(astText(table, table.nextSiblings[base]));
+  const argvIndex = numericLiteralValue(table, table.nextSiblings[base]);
   return Number.isSafeInteger(argvIndex) && argvIndex >= 2 ? argvIndex : undefined;
 }
 
@@ -192,7 +192,7 @@ function writeSourceArg(
     writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
     return true;
   }
-  if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
+  if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, numericLiteralValue(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.Identifier) {
     const id = astNameId(table, index, ctx);
     if (writeIdentifierArgById(list, argIndex, id, ctx, savedRegisters)) return true;
