@@ -345,7 +345,8 @@ export function assignTableAssignment(
       if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier) {
         const id = astNameId(table, receiver, ctx);
         if (id >= 0 && ctx.arrayVars[id] === 1)
-          ctx.integerArrayVars[id] = isIntegerExpression(table, right, ctx) ? 1 : 0;
+          ctx.integerArrayVars[id] = ctx.integerArrayVars[id] === 1 &&
+            isIntegerExpression(table, right, ctx) ? 1 : 0;
       }
     }
     return assigned;
