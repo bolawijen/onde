@@ -3,7 +3,7 @@ import type { AstTable } from "../parser/ast";
 import { arrayLiteralElements } from "./eval-array";
 import { sourceCallArguments, typeScriptCallArguments } from "./call-spread";
 import { warnUnsupported } from "../diagnostic";
-import { astText, astTextEquals } from "./ast-text";
+import { astNameId, astText, astTextEquals } from "./ast-text";
 import { isStringValue } from "./eval-predicates";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -13,7 +13,7 @@ import {
   addImm, cmp, cmpJccFalse, jccFalse, jmp, loadElem, loadElemIndexed,
   movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed, subImm,
 } from "./control-flow";
-import { allocArray, allocArrayValue, bufferSize, bufferSigned, evalString, getBuffer, numericLiteral, stringAddr } from "./tables";
+import { allocArray, allocArrayValue, bufferSize, bufferSigned, evalString, getBuffer, getBufferById, numericLiteral, stringAddr } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { CMP_GT, CMP_LT } from "./ops";
 import { exitProcess } from "./syscall";
@@ -279,6 +279,20 @@ function arrayReceiverRegister(name: string, avoid: number, ctx: CompilerContext
   return nameValueRegister(readIntern(name, ctx), avoid === 8 ? 9 : 8, ctx);
 }
 
+function sequenceElementSizeById(id: number, ctx: CompilerContext): number | undefined {
+  const buffer = getBufferById(id, ctx);
+  if (id < 0 || buffer < 0) return undefined;
+  const size = bufferSize(buffer, ctx);
+  if (ctx.arrayVars[id] === 1 && size === 8) return 8;
+  if (ctx.arrayVars[id] === 1 && size === 1) return 1;
+  return undefined;
+}
+
+function arrayReceiverRegisterById(id: number, avoid: number, ctx: CompilerContext): number | undefined {
+  if (sequenceElementSizeById(id, ctx) === undefined) return undefined;
+  return nameValueRegister(id, avoid === 8 ? 9 : 8, ctx);
+}
+
 function readSequenceLength(dest: number, base: number, ctx: CompilerContext): void {
   loadElem(dest, base, -16, 8, false, ctx);
 }
@@ -400,8 +414,8 @@ export function sourceArrayMethodCall(
   const isPop = astTextEquals(table, property, "pop");
   const isUnshift = astTextEquals(table, property, "unshift");
   if (!isPush && !isPop && !isUnshift) return false;
-  const name = astText(table, receiver);
-  const size = sequenceElementSize(name, ctx);
+  const nameId = astNameId(table, receiver, ctx);
+  const size = sequenceElementSizeById(nameId, ctx);
   if (size === undefined) return false;
   const argumentsList = sourceCallArguments(table, index);
   if (argumentsList === undefined) {
@@ -410,7 +424,7 @@ export function sourceArrayMethodCall(
   }
   if (isPop && argumentsList.length !== 0) return false;
   if (isUnshift && argumentsList.length > 1) return false;
-  const base = arrayReceiverRegister(name, dest, ctx);
+  const base = arrayReceiverRegisterById(nameId, dest, ctx);
   if (base === undefined) return false;
   if (isPop) return removeSequenceValue(dest, base, size, ctx);
   if (argumentsList.length === 0) {
@@ -424,7 +438,7 @@ export function sourceArrayMethodCall(
     const lowered = evaluate(RAX, table, ctx, argument);
     popReg(base, ctx);
     if (!lowered) return false;
-    if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
+    if (isStringElement) ctx.bufferSigned[nameId] = 1;
     return addSequenceFront(dest, base, size, ctx);
   }
   // Array.prototype.push appends every expanded argument in source order and
@@ -435,7 +449,7 @@ export function sourceArrayMethodCall(
     const lowered = evaluate(RAX, table, ctx, argument);
     popReg(base, ctx);
     if (!lowered) return false;
-    if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
+    if (isStringElement) ctx.bufferSigned[nameId] = 1;
     if (!appendSequenceValue(dest, base, size, ctx)) return false;
   }
   return true;
