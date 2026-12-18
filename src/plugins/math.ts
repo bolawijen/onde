@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "../codegen/context";
 import { ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
-import { cmpJccFalse, cvtsi2sd, jmp, maxSd, movFloatImm, movQRegFromXmm, movQXmmFromReg, ucomisd, patchJump } from "../codegen/control-flow";
+import { addImm, cmpJccFalse, cvtsi2sd, jmp, maxSd, movFloatImm, movQRegFromXmm, movQXmmFromReg, popReg, pushReg, subImm, ucomisd, patchJump } from "../codegen/control-flow";
 import { plugin } from "../plugin";
 import { floatValue } from "../codegen/arith";
 import { isNameVarRegister } from "../name";
@@ -96,16 +96,41 @@ export function maxTableExpressions(
     return REG_RAX;
   }
   if (args.length > MAX_ARGS) throw new RangeError(`Math.max supports at most ${MAX_ARGS} arguments`);
+  const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
+  for (let i = 0; i < args.length; i++)
+    if (!isInteger(table, args[i], ctx) && !isFloat(table, args[i], ctx))
+      return undefined;
   const unordered: number[] = [];
   for (let i = 0; i < args.length; i++) {
     const integer = isInteger(table, args[i], ctx);
     const floating = isFloat(table, args[i], ctx);
     if (!integer && !floating) return undefined;
-    if (!evaluate(REG_RAX, table, ctx, args[i])) return undefined;
+    if (i > 0) {
+      // Keep the accumulated XMM0 value safe across argument evaluation,
+      // which may itself lower nested calls and clobber caller-saved XMM regs.
+      movQRegFromXmm(REG_R10, XMM0, ctx);
+      pushReg(REG_R10, ctx);
+      subImm(4, 8, ctx);
+    }
+    if (!evaluate(REG_RAX, table, ctx, args[i])) {
+      if (i > 0) {
+        addImm(4, 8, ctx);
+        popReg(REG_R10, ctx);
+      }
+      ctx.instructs.length = checkpoint;
+      ctx.callOperands.length = callOperandCheckpoint;
+      ctx.callFuncs.length = callFunctionCheckpoint;
+      return undefined;
+    }
     const xmm = i === 0 ? XMM0 : XMM1;
     if (integer) cvtsi2sd(xmm, REG_RAX, ctx);
     else movQXmmFromReg(xmm, REG_RAX, ctx);
     if (i === 0) continue;
+    addImm(4, 8, ctx);
+    popReg(REG_R10, ctx);
+    movQXmmFromReg(XMM0, REG_R10, ctx);
     ucomisd(XMM0, XMM1, ctx);
     ctx.instructs.push(0x0f, 0x8a, 0, 0, 0, 0);
     unordered.push(ctx.instructs.length - 4);
