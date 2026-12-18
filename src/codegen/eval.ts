@@ -92,8 +92,27 @@ function tableLogicalExpressionImpl(
     return exprImpl(dest, table, ctx, selected);
   }
 
-  // Dynamic float truthiness is unsupported in the native scalar ABI.
-  if (isFloatTableExpression(table, left, ctx)) return false;
+  // A double is truthy exactly when it is not equal to +0/-0. UCOMISD
+  // also sets ZF for unordered NaN, which is correctly falsy in JavaScript.
+  if (isFloatTableExpression(table, left, ctx)) {
+    if (!exprImpl(dest, table, ctx, left)) return false;
+    movQXmmFromReg(0, dest, ctx);
+    ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
+    ucomisd(0, 1, ctx);
+    if (operator === SyntaxKind.AmpersandAmpersandToken) {
+      const shortCircuit = jccFalse(0x84, ctx); // JE: +0, -0, or NaN.
+      if (!exprImpl(dest, table, ctx, right)) return false;
+      patchJump(shortCircuit, ctx.instructs.length, ctx);
+      return true;
+    }
+    const evaluateRight = jccFalse(0x84, ctx);
+    const done = jmp(ctx);
+    patchJump(evaluateRight, ctx.instructs.length, ctx);
+    if (!exprImpl(dest, table, ctx, right)) return false;
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
+
 
   // Nested logical expressions that contain a float but are not themselves
   // known float values still need a dedicated composed truthiness path.
@@ -353,10 +372,6 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               isFloatTableExpression(table, left, ctx) ||
               isFloatTableExpression(table, right, ctx);
             if (usesFloat) {
-              // Native packed arithmetic currently has no general dynamic
-              // Float64 operator lowering. Integer division remains supported.
-              if (isFloatTableExpression(table, left, ctx) ||
-                  isFloatTableExpression(table, right, ctx)) return false;
               if (tableTypeof(table, index, ctx) !== "number") return false;
               const leftType = tableTypeof(table, left, ctx);
               const rightType = tableTypeof(table, right, ctx);
