@@ -103,6 +103,26 @@ test("function frame capacity covers one hundred local bindings", () => {
   expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
 });
 
+test("function local array and object pointers can be read independently", () => {
+  const array = compile(`
+    function arrayValue() {
+      let values = [3, 4];
+      return values[1];
+    }
+    let result = arrayValue();
+  `);
+  expect(Array.from(array.warnings)).toEqual([]);
+
+  const object = compile(`
+    function objectValue() {
+      let item = { count: 5 };
+      return item.count;
+    }
+    let result = objectValue();
+  `);
+  expect(Array.from(object.warnings)).toEqual([]);
+});
+
 test("function aggregate pointers are stored in local frame slots", () => {
   const ctx = compile(`
     function aggregate() {
