@@ -1,6 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { operatorText } from "../parser/ast";
 import { readIntern, readNumericConstant } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
@@ -13,27 +12,27 @@ function constantIdentifier(table: AstTable, index: number, ctx: CompilerContext
 }
 
 function constantPrefix(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const operator = operatorText(table, index);
+  const operator = table.operatorKinds[index];
   const value = constantNumber(table, table.firstChildren[index], ctx);
   if (value === undefined) return undefined;
-  if (operator === "+") return value;
-  if (operator === "-") return -value;
+  if (operator === SyntaxKind.PlusToken) return value;
+  if (operator === SyntaxKind.MinusToken) return -value;
   return undefined;
 }
 
-function constantBinaryValue(left: number, right: number, operator: string): number | undefined {
-  if (operator === "+") return left + right;
-  if (operator === "-") return left - right;
-  if (operator === "*") return left * right;
-  if (operator === "/") return left / right;
-  if (operator === "%") return left % right;
-  if (operator === "**") return left ** right;
-  if (operator === "|") return left | right;
-  if (operator === "&") return left & right;
-  if (operator === "^") return left ^ right;
-  if (operator === "<<") return left << right;
-  if (operator === ">>") return left >> right;
-  if (operator === ">>>") return left >>> right;
+function constantBinaryValue(left: number, right: number, operator: number): number | undefined {
+  if (operator === SyntaxKind.PlusToken) return left + right;
+  if (operator === SyntaxKind.MinusToken) return left - right;
+  if (operator === SyntaxKind.AsteriskToken) return left * right;
+  if (operator === SyntaxKind.SlashToken) return left / right;
+  if (operator === SyntaxKind.PercentToken) return left % right;
+  if (operator === SyntaxKind.AsteriskAsteriskToken) return left ** right;
+  if (operator === SyntaxKind.BarToken) return left | right;
+  if (operator === SyntaxKind.AmpersandToken) return left & right;
+  if (operator === SyntaxKind.CaretToken) return left ^ right;
+  if (operator === SyntaxKind.LessThanLessThanToken) return left << right;
+  if (operator === SyntaxKind.GreaterThanGreaterThanToken) return left >> right;
+  if (operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) return left >>> right;
   return undefined;
 }
 
@@ -41,7 +40,7 @@ function constantBinary(table: AstTable, index: number, ctx: CompilerContext): n
   const leftValue = constantNumber(table, table.firstChildren[index], ctx);
   const rightValue = constantNumber(table, table.nextSiblings[table.firstChildren[index]], ctx);
   if (leftValue === undefined || rightValue === undefined) return undefined;
-  return constantBinaryValue(leftValue, rightValue, operatorText(table, index));
+  return constantBinaryValue(leftValue, rightValue, table.operatorKinds[index]);
 }
 
 export function constantNumber(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
