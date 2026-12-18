@@ -133,6 +133,41 @@ export function writeIntern(name: string | Uint8Array, ctx: CompilerContext): nu
   return id;
 }
 
+/** Compare an interned UTF-8 name with a fixed string without decoding it. */
+export function internTextEquals(id: number, text: string, ctx: CompilerContext): boolean {
+  const start = ctx.internStarts[id];
+  const length = ctx.internLengths[id];
+  if (start === undefined || length === undefined) return false;
+
+  if (text.length === length) {
+    let ascii = true;
+    for (let offset = 0; offset < length; offset++) {
+      const code = text.charCodeAt(offset);
+      if (code > 0x7f) {
+        ascii = false;
+        break;
+      }
+      if (ctx.internPool.getUint8(start + offset) !== code) return false;
+    }
+    if (ascii) return true;
+  }
+
+  const encoded = new TextEncoder().encode(text);
+  if (length !== encoded.length) return false;
+  for (let offset = 0; offset < length; offset++)
+    if (ctx.internPool.getUint8(start + offset) !== encoded[offset]) return false;
+  return true;
+}
+
+/** Find a fixed compiler field name by its intern id, without string decoding. */
+export function internTextIndex(
+  id: number, values: readonly string[], ctx: CompilerContext,
+): number {
+  for (let index = 0; index < values.length; index++)
+    if (internTextEquals(id, values[index], ctx)) return index;
+  return -1;
+}
+
 export function readInternText(id: number, ctx: CompilerContext): string | undefined {
   const start = ctx.internStarts[id];
   const length = ctx.internLengths[id];
