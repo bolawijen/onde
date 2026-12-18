@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
-  BIN_ADD, BIN_DIV, BIN_MOD, BIN_MUL, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR,
+  BIN_ADD, BIN_AND, BIN_DIV, BIN_MOD, BIN_MUL, BIN_OR, BIN_SUB, BIN_XOR,
+  BIN_SHL, BIN_SHR, BIN_USHR,
   binOpOf, compoundOpOf,
 } from "../../src/codegen/ops";
 import { binOpFromOperator } from "../../src/codegen/eval-operators";
@@ -146,7 +147,7 @@ test("native codegen applies signed 32-bit semantics to bitwise operators", () =
   const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
   expect(ctx.warnings.size).toBe(0);
   expect(containsInstruction(bytes, [0x81])).toBe(true);
-  expect(containsInstruction(bytes, [0x48, 0x63])).toBe(true);
+  expect(bytes.some((byte, index) => (byte & 0xf8) === 0x48 && bytes[index + 1] === 0x63)).toBe(true);
 });
 
 test("TypeScript frontend lowers bitwise operators with Int32 instructions", () => {
