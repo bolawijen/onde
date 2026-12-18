@@ -36,16 +36,8 @@ const CONTEXT_SEQUENCE_WORD_SIZE = 8;
 export function contextSequenceElementSize(
   table: AstTable, receiver: number, ctx: CompilerContext,
 ): number | undefined {
-  if (receiver < 0 || ctx.activeFunction < 0 ||
-      ctx.funcSources[ctx.activeFunction] !== table) return undefined;
+  if (receiver < 0 || ctx.activeFunction < 0) return undefined;
 
-  const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-  const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
-
-  // exceptionJumps is a nested context sequence: indexing the outer
-  // CompilerContext field returns an inner number[] whose elements are
-  // eight-byte jump offsets. Keep this source shape explicit so Array.push
-  // lowering can recognize ctx.exceptionJumps[index] without alias metadata.
   if (table.kinds[receiver] === SyntaxKind.ElementAccessExpression &&
       (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) === 0) {
     const sequence = table.firstChildren[receiver];
@@ -59,42 +51,25 @@ export function contextSequenceElementSize(
           table.kinds[context] === SyntaxKind.Identifier &&
           table.kinds[field] === SyntaxKind.Identifier &&
           (astTextEquals(table, context, "ctx") || astTextEquals(table, context, "context")) &&
-          astTextEquals(table, field, "exceptionJumps")) {
-        const contextId = astNameId(table, context, ctx);
-        for (let parameter = 0; parameter < parameterCount; parameter++)
-          if (ctx.funcParamNames[parameterStart + parameter] === contextId)
-            return CONTEXT_SEQUENCE_WORD_SIZE;
-      }
+          astTextEquals(table, field, "exceptionJumps"))
+        return CONTEXT_SEQUENCE_WORD_SIZE;
     }
-  }
 
-  // PluginModuleTable is a six-column SoA tuple. Every column stores an
-  // eight-byte value (string pointer, number, or function pointer).
-  if (table.kinds[receiver] === SyntaxKind.ElementAccessExpression &&
-      (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) === 0) {
     const modules = table.firstChildren[receiver];
-    const column = modules === -1 ? -1 : table.nextSiblings[modules];
-    if (modules !== -1 && column !== -1 &&
+    const column = modules < 0 ? -1 : table.nextSiblings[modules];
+    if (modules >= 0 && column >= 0 &&
         table.kinds[modules] === SyntaxKind.PropertyAccessExpression &&
         (table.flags[modules] & AST_FLAG_OPTIONAL_ACCESS) === 0 &&
         table.kinds[column] === SyntaxKind.NumericLiteral) {
       const context = table.firstChildren[modules];
-      const field = context === -1 ? -1 : table.nextSiblings[context];
-      if (context !== -1 && field !== -1 &&
+      const field = context < 0 ? -1 : table.nextSiblings[context];
+      if (context >= 0 && field >= 0 &&
           table.kinds[context] === SyntaxKind.Identifier &&
           table.kinds[field] === SyntaxKind.Identifier &&
           (astTextEquals(table, context, "ctx") || astTextEquals(table, context, "context")) &&
           astTextEquals(table, field, "modules")) {
-        const contextId = astNameId(table, context, ctx);
-        let isContextParameter = false;
-        for (let parameter = 0; parameter < parameterCount; parameter++) {
-          if (ctx.funcParamNames[parameterStart + parameter] === contextId) {
-            isContextParameter = true;
-            break;
-          }
-        }
         const columnIndex = numericLiteralValue(table, column);
-        if (isContextParameter && columnIndex >= 0 && columnIndex < PLUGIN_MODULE_COLUMN_COUNT)
+        if (columnIndex >= 0 && columnIndex < PLUGIN_MODULE_COLUMN_COUNT)
           return CONTEXT_SEQUENCE_WORD_SIZE;
       }
     }
@@ -104,25 +79,18 @@ export function contextSequenceElementSize(
   if (table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression ||
       (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
   const context = table.firstChildren[receiver];
-  const field = context === -1 ? -1 : table.nextSiblings[context];
-  if (context === -1 || field === -1 || table.kinds[context] !== SyntaxKind.Identifier ||
+  const field = context < 0 ? -1 : table.nextSiblings[context];
+  if (context < 0 || field < 0 ||
+      table.kinds[context] !== SyntaxKind.Identifier ||
       table.kinds[field] !== SyntaxKind.Identifier ||
-      (!astTextEquals(table, context, "ctx") && !astTextEquals(table, context, "context")) ||
-      ctx.activeFunction < 0) return undefined;
+      (!astTextEquals(table, context, "ctx") && !astTextEquals(table, context, "context")))
+    return undefined;
 
-  const contextId = astNameId(table, context, ctx);
-  let isContextParameter = false;
-  for (let parameter = 0; parameter < parameterCount; parameter++) {
-    if (ctx.funcParamNames[parameterStart + parameter] === contextId) {
-      isContextParameter = true;
-      break;
-    }
-  }
-  if (!isContextParameter) return undefined;
-
-  for (const name of CONTEXT_BYTE_SEQUENCE_FIELDS)
-    if (astTextEquals(table, field, name)) return CONTEXT_SEQUENCE_BYTE_SIZE;
-  for (const name of CONTEXT_WORD_SEQUENCE_FIELDS)
-    if (astTextEquals(table, field, name)) return CONTEXT_SEQUENCE_WORD_SIZE;
+  for (let index = 0; index < CONTEXT_BYTE_SEQUENCE_FIELDS.length; index++)
+    if (astTextEquals(table, field, CONTEXT_BYTE_SEQUENCE_FIELDS[index]))
+      return CONTEXT_SEQUENCE_BYTE_SIZE;
+  for (let index = 0; index < CONTEXT_WORD_SEQUENCE_FIELDS.length; index++)
+    if (astTextEquals(table, field, CONTEXT_WORD_SEQUENCE_FIELDS[index]))
+      return CONTEXT_SEQUENCE_WORD_SIZE;
   return undefined;
 }
