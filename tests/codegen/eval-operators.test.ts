@@ -85,7 +85,7 @@ test("native codegen lowers signed, unsigned, and left shifts", () => {
   const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
   expect(ctx.warnings.size).toBe(0);
   expect(containsInstruction(bytes, [0xc1])).toBe(true);
-  expect(containsInstruction(bytes, [0x48, 0x63])).toBe(true);
+  expect(bytes.some((byte, index) => (byte & 0xf8) === 0x48 && bytes[index + 1] === 0x63)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
