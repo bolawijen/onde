@@ -41,3 +41,16 @@ test("typeof does not infer an untyped shadowing parameter from a global variabl
   )).toBe(true);
   expect(internedText(ctx).split(String.fromCharCode(0))).not.toContain("string");
 });
+
+test("typeof module lookup ignores locals declared inside other functions", () => {
+  const ctx = createContext();
+  generate(parse(
+    "function hidden() { const value = \"inner string\"; return value; } " +
+    "const kind = typeof value;",
+  ), ctx);
+
+  expect(Array.from(ctx.warnings).some(message =>
+    message.includes("TypeOfExpression") || message.includes("typeof")
+  )).toBe(true);
+  expect(internedText(ctx).split(String.fromCharCode(0))).not.toContain("string");
+});
