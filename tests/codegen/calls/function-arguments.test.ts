@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind } from "typescript";
 import { evalUserCall } from "../../../src/codegen/call-user-arguments";
 import { generateModules } from "../../../src/codegen";
-import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { typeScriptAstTable } from "../../support/parser/typescript";
 import { createContext } from "../../../src/codegen/context";
 import { movFloatImm, movImm } from "../../../src/codegen/control-flow";
 import { argRegister } from "../../../src/codegen/functions";
