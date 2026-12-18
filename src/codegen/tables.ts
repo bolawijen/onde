@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { astLiteralText, astNameId } from "./ast-text";
+import { astLiteralText, astLiteralIsValid, astNameId } from "./ast-text";
 import { readU32, writeU32 } from "./args";
 import { readNameId, readNameLocation, readIntern, readInternText, writeIntern, writeNameLocation } from "../name";
 import { mmap } from "./syscall";
@@ -96,7 +96,7 @@ export function evalSourceString(
   const kind = table.kinds[node];
 
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
-    return astLiteralText(table, node);
+    return astLiteralIsValid(table, node) ? astLiteralText(table, node) : undefined;
 
   if (kind === SyntaxKind.Identifier) {
     const id = astNameId(table, node, ctx);
@@ -116,6 +116,7 @@ export function evalSourceString(
   if (kind === SyntaxKind.TemplateExpression) {
     const head = table.firstChildren[node];
     if (head === -1 || table.kinds[head] !== SyntaxKind.TemplateHead) return undefined;
+    if (!astLiteralIsValid(table, head)) return undefined;
     let result = astLiteralText(table, head);
     for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
       if (table.kinds[span] !== SyntaxKind.TemplateSpan) return undefined;
@@ -124,6 +125,7 @@ export function evalSourceString(
       if (expression === -1 || tail === -1) return undefined;
       const value = evalSourceString(table, expression, ctx, depth + 1);
       if (value === undefined) return undefined;
+      if (!astLiteralIsValid(table, tail)) return undefined;
       result += value + astLiteralText(table, tail);
     }
     return result;
