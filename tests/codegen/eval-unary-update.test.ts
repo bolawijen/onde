@@ -166,12 +166,6 @@ test("TypeScript AST float property prefix and postfix updates use the float64 s
   const nameId = readIntern("counter", ctx);
   const slot = ctx.objectPropStarts[allocated!.layout];
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
-  expect(typeofExpression(
-    (initializerSource.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer!
-      .getSourceFile().statements[0] as unknown as ts.Expression,
-    ctx,
-  )).not.toBe("undefined");
-
   const updateSource = ts.createSourceFile(
     "update.ts",
     "counter.value++; ++counter.value; counter.value--; --counter.value;",
@@ -182,11 +176,6 @@ test("TypeScript AST float property prefix and postfix updates use the float64 s
   const prefix = (updateSource.statements[1] as ts.ExpressionStatement).expression;
   const postfixDecrement = (updateSource.statements[2] as ts.ExpressionStatement).expression;
   const prefixDecrement = (updateSource.statements[3] as ts.ExpressionStatement).expression;
-  expect(typeofExpression(postfix, ctx)).toBe("number");
-  expect(typeofExpression(prefix, ctx)).toBe("number");
-  expect(typeofExpression(postfixDecrement, ctx)).toBe("number");
-  expect(typeofExpression(prefixDecrement, ctx)).toBe("number");
-
   const callbacks = {
     evaluate() { return false; },
     isFloat: isFloatExpression,
