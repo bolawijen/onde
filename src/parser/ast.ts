@@ -258,7 +258,8 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.parameterTypes[id] = AST_PARAMETER_UNKNOWN;
   if (kind === SyntaxKind.NumericLiteral) {
     table.numericValues[id] = Number(readUtf8(table.source, start, length).replaceAll("_", ""));
-    table.numericLiteralSafeIntegers[id] = numericLiteralSafeIntegerFromSource(table.source, start, start + length) ? 1 : 0;
+    table.numericLiteralSafeIntegers[id] = start >= 0 && length > 0 && start + length <= table.source.length &&
+      numericLiteralSafeIntegerFromSource(table.source, start, start + length) ? 1 : 0;
   } else if (kind === SyntaxKind.BigIntLiteral) {
     const digits = readUtf8(table.source, start, length).replaceAll("_", "");
     table.numericValues[id] = Number(BigInt(digits.slice(0, -1)));
