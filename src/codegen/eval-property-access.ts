@@ -1,5 +1,5 @@
 import type * as ts from "typescript";
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, AST_PARAMETER_AST_TABLE } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
@@ -498,7 +498,7 @@ function isLinkedSourceArrayElement(
 }
 
 /** Whether a current function parameter is explicitly declared as AstTable. */
-function isAstTableParameter(rootId: number, ctx: CompilerContext): boolean {
+function isAstTableParameter(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
   const functionIndex = ctx.activeFunction;
   if (functionIndex < 0) return false;
   const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
@@ -507,6 +507,26 @@ function isAstTableParameter(rootId: number, ctx: CompilerContext): boolean {
     const index = parameterStart + parameter;
     if (ctx.funcParamNames[index] === rootId &&
         ctx.funcParamLayoutStates[index] === PARAM_LAYOUT_AST_TABLE) return true;
+  }
+
+  // Call-site layout propagation and import aliases can leave the cached byte
+  // marker unknown. The source declaration is the authoritative type record.
+  const declaration = ctx.funcStmts[functionIndex] ?? -1;
+  if (declaration < 0) return false;
+  let parameter = table.firstChildren[declaration];
+  if (parameter >= 0 && table.kinds[parameter] === SyntaxKind.Identifier)
+    parameter = table.nextSiblings[parameter];
+  while (parameter >= 0 && table.kinds[parameter] !== SyntaxKind.Block) {
+    if (table.kinds[parameter] === SyntaxKind.Parameter) {
+      const name = table.firstChildren[parameter];
+      if (name >= 0 && astNameId(table, name, ctx) === rootId &&
+          table.parameterTypes[parameter] === AST_PARAMETER_AST_TABLE) return true;
+    } else if (table.kinds[parameter] === SyntaxKind.Identifier &&
+        astNameId(table, parameter, ctx) === rootId &&
+        table.parameterTypes[parameter] === AST_PARAMETER_AST_TABLE) {
+      return true;
+    }
+    parameter = table.nextSiblings[parameter];
   }
   return false;
 }
@@ -564,7 +584,7 @@ function isAstTableArrayElement(table: AstTable, localId: number, ctx: CompilerC
 }
 
 function isAstTableValue(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
-  return isAstTableParameter(rootId, ctx) || isAstTableArrayElement(table, rootId, ctx);
+  return isAstTableParameter(table, rootId, ctx) || isAstTableArrayElement(table, rootId, ctx);
 }
 
 function isLinkedImportArrayElement(
