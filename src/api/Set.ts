@@ -228,7 +228,7 @@ function applySetOperation(dest: number, method: string, ctx: CompilerContext, s
   movImm(dest, 0, ctx);
   const missed = jmp(ctx);
   patchJump(found, ctx.instructs.length, ctx);
-  else if (method === "has") movImm(dest, 1, ctx);
+  if (method === "has") movImm(dest, 1, ctx);
   else if (method === "delete") {
     movImm(RAX, 2, ctx);
     storeAt(SET_STATES_OFFSET, RAX, ctx);
