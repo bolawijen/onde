@@ -136,12 +136,11 @@ test("source plugin calls lower identifier arguments without missing helpers", (
   ctx.modules.push({
     specifier: "test",
     loader: "object",
-    members: {
-      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
         argumentKind = readArgKind(args, 0, context);
         argumentValue = readArgNumber(args, 0, context);
-      },
-    },
+      }],
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -167,11 +166,10 @@ test("source plugin byte-buffer args fall back to a register for spilled local b
   ctx.modules.push({
     specifier: "test",
     loader: "object",
-    members: {
-      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
         argumentKind = readArgKind(args, 0, context);
-      },
-    },
+      }],
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -190,11 +188,10 @@ test("source plugin calls lower conditional arguments into runtime registers", (
   ctx.modules.push({
     specifier: "test",
     loader: "object",
-    members: {
-      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
         argumentKind = readArgKind(args, 0, context);
-      },
-    },
+      }],
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -211,11 +208,10 @@ test("source call argument counting handles long sibling lists without recursion
   ctx.modules.push({
     specifier: "test",
     loader: "object",
-    members: {
-      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
         receivedCount = context.callArgCounts[args] ?? -1;
-      },
-    },
+      }],
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(receivedCount).toBe(count);
@@ -674,11 +670,10 @@ test("source plugin call arguments parse numeric separators", () => {
     ctx.modules.push({
       specifier: "test",
       loader: "object",
-      members: {
-        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           argumentValue = readArgNumber(args, 0, context);
-        },
-      },
+        }],
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(Array.from(ctx.warnings)).toEqual([]);
@@ -851,12 +846,11 @@ test("source call typeof arguments classify void, function, delete, and nested t
     ctx.modules.push({
       specifier: "test",
       loader: "object",
-      members: {
-        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
-        },
-      },
+        }],
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
@@ -887,12 +881,11 @@ test("source call typeof arguments classify binary expression results", () => {
     ctx.modules.push({
       specifier: "test",
       loader: "object",
-      members: {
-        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
-        },
-      },
+        }],
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
@@ -920,12 +913,11 @@ test("source call typeof arguments classify bigint and regular expression litera
     ctx.modules.push({
       specifier: "test",
       loader: "object",
-      members: {
-        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
-        },
-      },
+        }],
     });
 
     generateModules(typeScriptAstTable(file), [], ctx);
@@ -955,12 +947,11 @@ test("source call typeof logical expressions infer the selected operand type", (
     ctx.modules.push({
       specifier: "test",
       loader: "object",
-      members: {
-        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
-        },
-      },
+        }],
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(Array.from(ctx.warnings)).toEqual([]);
@@ -978,12 +969,11 @@ test("source call typeof arguments classify runtime string variables", () => {
   ctx.modules.push({
     specifier: "test",
     loader: "object",
-    members: {
-      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
         expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
         argumentValue = readArgString(args, 0, context);
-      },
-    },
+      }],
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -1003,14 +993,13 @@ test("source call typeof arguments infer initialized primitive locals", () => {
   ctx.modules.push({
     specifier: "test",
     loader: "object",
-    members: {
-      accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
         for (let i = 0; i < 2; i++) {
           expect(readArgKind(args, i, context)).toBe(ARG_STRING);
           values.push(readArgString(args, i, context)!);
         }
-      },
-    },
+      }],
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -1036,12 +1025,11 @@ test("source call typeof conditional arguments infer matching branch types", () 
     ctx.modules.push({
       specifier: "test",
       loader: "object",
-      members: {
-        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
-        },
-      },
+        }],
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(Array.from(ctx.warnings)).toEqual([]);
@@ -1090,12 +1078,11 @@ test("source call typeof conditional arguments select statically known branches"
     ctx.modules.push({
       specifier: "test",
       loader: "object",
-      members: {
-        accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberNames: ["accept"],
+      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
-        },
-      },
+        }],
     });
     generateModules(typeScriptAstTable(file), [], ctx);
     expect(Array.from(ctx.warnings)).toEqual([]);
