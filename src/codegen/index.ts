@@ -255,7 +255,7 @@ function registerLocalFunctionAliases(source: AstTable, ctx: CompilerContext): v
       if (name === -1 || initializer === -1 ||
           source.kinds[name] !== SyntaxKind.Identifier ||
           source.kinds[initializer] !== SyntaxKind.Identifier) continue;
-      const target = funcIndexInSourceById(astNameId(source, initializer, ctx), source, ctx);
+      const target = funcIndexInSourceById(astInternId(source, initializer, ctx), source, ctx);
       if (target === -1) continue;
       const aliasId = astInternId(source, name, ctx);
       if (funcIndexInSourceById(aliasId, source, ctx) !== -1) continue;
