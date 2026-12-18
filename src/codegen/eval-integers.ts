@@ -6,6 +6,7 @@ import { astText, astNameId, astTextEquals } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
+import { funcIndexById } from "./functions";
 
 function integerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const operator = table.operatorKinds[index];
@@ -46,6 +47,47 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
     Number.isSafeInteger(ctx.objectPropValues[slot]);
 }
 
+function integerCallExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const callee = table.firstChildren[index];
+  if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
+  const functionIndex = funcIndexById(astNameId(table, callee, ctx), ctx);
+  if (functionIndex < 0) return false;
+  const source = ctx.funcSources[functionIndex] as AstTable | undefined;
+  const declaration = ctx.funcStmts[functionIndex];
+  if (!source?.kinds || declaration < 0) return false;
+
+  // Admit integer kernels only when their arguments are proven integers and
+  // their body contains no fractional literal, division, string, or aggregate.
+  for (let argument = table.nextSiblings[callee]; argument !== -1; argument = table.nextSiblings[argument])
+    if (!isIntegerExpression(table, argument, ctx)) return false;
+
+  let body = source.firstChildren[declaration];
+  while (body !== -1 && source.kinds[body] !== SyntaxKind.Block)
+    body = source.nextSiblings[body];
+  if (body === -1) return false;
+  const pending = [body];
+  let hasReturn = false;
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    const kind = source.kinds[node];
+    if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction)) continue;
+    if (kind === SyntaxKind.ReturnStatement) {
+      if (source.firstChildren[node] < 0) return false;
+      hasReturn = true;
+    }
+    if (kind === SyntaxKind.NumericLiteral &&
+        !Number.isSafeInteger(Number(astText(source, node).replace(/_/g, "")))) return false;
+    if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+        kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.ObjectLiteralExpression ||
+        kind === SyntaxKind.ArrayLiteralExpression) return false;
+    if (kind === SyntaxKind.BinaryExpression &&
+        source.operatorKinds[node] === SyntaxKind.SlashToken) return false;
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
+      pending.push(child);
+  }
+  return hasReturn;
+}
+
 export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   return integerConstantExpression(table, index, ctx) ||
     integerKindExpression(table, index, ctx);
@@ -68,6 +110,8 @@ function integerKindExpression(table: AstTable, index: number, ctx: CompilerCont
       return integerBinaryExpression(table, index, ctx);
     case SyntaxKind.PropertyAccessExpression:
       return integerPropertyExpression(table, index, ctx);
+    case SyntaxKind.CallExpression:
+      return integerCallExpression(table, index, ctx);
     default:
       return false;
   }

@@ -657,7 +657,8 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
       (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
     return undefined;
   if ((isActiveTableParameter(table, leftNode, ctx) || isActiveTableParameter(table, rightNode, ctx)) &&
-      (tableTypeof(table, leftNode, ctx) === undefined || tableTypeof(table, rightNode, ctx) === undefined))
+      (tableTypeof(table, leftNode, ctx) === undefined || tableTypeof(table, rightNode, ctx) === undefined) &&
+      (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
     return undefined;
   if (op === undefined) {
     if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
