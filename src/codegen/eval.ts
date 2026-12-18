@@ -948,7 +948,8 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = isFloatExpression(be.right, ctx) ? 1 : 0;
     ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
-    ctx.integerVars[nameId] = isTypeScriptIntegerExpression(be.right, ctx) ? 1 : 0;
+    ctx.integerVars[nameId] = typeofExpression(be.right, ctx) === "number" &&
+      !isFloatExpression(be.right, ctx) ? 1 : 0;
     return true;
   }
 
@@ -1225,7 +1226,8 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     if (reg === undefined) continue;
     ctx.booleanVars[nameId] = typeofExpression(decl.initializer, ctx) === "boolean" ? 1 : 0;
     ctx.floatVars[nameId] = isFloatExpression(decl.initializer, ctx) ? 1 : 0;
-    ctx.integerVars[nameId] = isTypeScriptIntegerExpression(decl.initializer, ctx) ? 1 : 0;
+    ctx.integerVars[nameId] = typeofExpression(decl.initializer, ctx) === "number" &&
+      !isFloatExpression(decl.initializer, ctx) ? 1 : 0;
 
 
     const runtimeBasename = decl.initializer.kind === SyntaxKind.CallExpression &&
