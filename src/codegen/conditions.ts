@@ -91,15 +91,17 @@ function compareNodeEnv(table: AstTable, literal: number, ctx: CompilerContext):
   return true;
 }
 
-export function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Operand | undefined {
+export function resolveOperand(
+  expr: ts.Expression, ctx: CompilerContext, scratch = R_R10,
+): Operand | undefined {
   if (expr.kind === SyntaxKind.NumericLiteral)
     return { imm: Number((expr as ts.NumericLiteral).text) };
   if (expr.kind === SyntaxKind.Identifier) {
     const location = readNameLocation(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
     if (location?.kind === "global" && location.register !== undefined) return { reg: location.register };
     if (location) {
-      loadNameLocation(R_R10, location, ctx.functionFrame ?? undefined, ctx);
-      return { reg: R_R10 };
+      loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
+      return { reg: scratch };
     }
     const reg = readNameId(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
     return reg !== undefined ? { reg } : undefined;
