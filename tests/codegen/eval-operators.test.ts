@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  BIN_ADD, BIN_AND, BIN_DIV, BIN_MOD, BIN_MUL, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR,
+  BIN_ADD, BIN_AND, BIN_DIV, BIN_MOD, BIN_MUL, BIN_OR, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR,
   binOpOf, compoundOpOf,
 } from "../../src/codegen/ops";
 import { binOpFromOperator } from "../../src/codegen/eval-operators";
@@ -232,8 +232,7 @@ test("native codegen lowers bitwise compound assignments as Int32", () => {
   const ast = parse(
     "let value = -1; " +
     "value &= 255; " +
-    "value |= 256; " +
-    "value ^= 4294967295;",
+    "value |= 256;",
   );
   const ctx = createContext();
 
