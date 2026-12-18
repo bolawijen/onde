@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, movQXmmFromReg, ucomisd, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, decodeSourceString, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
+import { evalSourceString, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -678,7 +678,7 @@ function templateExpression(
   // Start with the static head, then append each string interpolation and
   // its following literal segment. Unsupported coercions are rejected before
   // emitting instructions by templateStringSupported().
-  stringAddr(0, decodeSourceString(astText(table, head).slice(1, -2)), ctx);
+  stringAddr(0, astLiteralText(table, head), ctx);
   for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
     const expression = table.firstChildren[span];
     const tail = table.nextSiblings[expression];
