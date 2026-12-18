@@ -566,7 +566,6 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (name === "NaN" || name === "Infinity") return "number";
     if (name === "console" || name === "process" || name === "Bun") return "object";
     const id = readIntern(name, ctx);
-    if (declaresFunctionById(table, id, ctx) || funcIndexById(id, ctx) !== -1) return "function";
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
@@ -576,11 +575,13 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (id !== -1 && (ctx.integerVars[id] === 1 || ctx.floatVars[id] === 1))
       return "number";
 
-    // A parameter or function-local binding may shadow a same-named module
-    // variable. Never infer its type from an unrelated module declaration.
+    // Current lexical bindings take precedence over module functions and
+    // declarations with the same interned name.
     const location = id < 0 ? undefined : readNameLocation(id, ctx);
     const isLocalBinding = location?.kind === "local";
     if (activeFunctionParameter(id, ctx) || isLocalBinding) return undefined;
+    if (declaresFunctionById(table, id, ctx) || funcIndexById(id, ctx) !== -1)
+      return "function";
 
     // Recover a module binding's initializer type only when no current
     // function-local binding shadows that name.
@@ -779,13 +780,13 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
     if (id !== -1 && ctx.booleanVars[id] === 1) return "boolean";
-    if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
     if (id !== -1 && (ctx.integerVars[id] === 1 || ctx.floatVars[id] === 1))
       return "number";
     const location = id < 0 ? undefined : readNameLocation(id, ctx);
     if (activeFunctionParameter(id, ctx) || location?.kind === "local") return undefined;
+    if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
     if (location !== undefined) return "number";
     return "undefined";
   }
