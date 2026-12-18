@@ -1,4 +1,3 @@
-import * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -19,32 +18,32 @@ const MAX_ACCESS_DEPTH = 256;
 const MAX_NESTING_DEPTH = 64;
 
 export type ObjectAccess = { base: number; offset: number; slot: number };
-type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
-type ValueType = (expr: ts.Expression, ctx: CompilerContext) => string | undefined;
-type FloatType = (expr: ts.Expression, ctx: CompilerContext) => boolean;
+type expr = (dest: number, expr: any, ctx: CompilerContext) => boolean;
+type ValueType = (expr: any, ctx: CompilerContext) => string | undefined;
+type FloatType = (expr: any, ctx: CompilerContext) => boolean;
 
-function unwrapObjectAccessExpression(expression: ts.Expression): ts.Expression {
+function unwrapObjectAccessExpression(expression: any): any {
   let node = expression;
   // This resolver consumes TypeScript AST nodes, not parser-table nodes.
   // Use TypeScript's predicates rather than the parser's separate SyntaxKind enum.
-  while (ts.isParenthesizedExpression(node) ||
-         ts.isAsExpression(node) ||
-         ts.isNonNullExpression(node) ||
-         ts.isSatisfiesExpression(node))
+  while (node.kind === SyntaxKind.ParenthesizedExpression ||
+         node.kind === SyntaxKind.AsExpression ||
+         node.kind === SyntaxKind.NonNullExpression ||
+         node.kind === SyntaxKind.SatisfiesExpression)
     node = node.expression;
   return node;
 }
 
-function objectAccessRoot(expr: ts.Expression, properties: string[]): string | undefined {
+function objectAccessRoot(expr: any, properties: string[]): string | undefined {
   let node = unwrapObjectAccessExpression(expr);
   while (node.kind === SyntaxKind.PropertyAccessExpression) {
-    properties.unshift(identifierText((node as ts.PropertyAccessExpression).name));
+    properties.unshift(identifierText((node as any).name));
     if (properties.length > MAX_ACCESS_DEPTH)
       throw new RangeError(`object property access exceeds maximum depth ${MAX_ACCESS_DEPTH}`);
-    node = unwrapObjectAccessExpression((node as ts.PropertyAccessExpression).expression);
+    node = unwrapObjectAccessExpression((node as any).expression);
   }
   if (node.kind !== SyntaxKind.Identifier || properties.length === 0) return undefined;
-  return identifierText(node as ts.Identifier);
+  return identifierText(node as any);
 }
 
 function objectAccessPath(
@@ -71,7 +70,7 @@ function objectBaseRegister(root: string, ctx: CompilerContext): number | undefi
   return undefined;
 }
 
-export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectAccess | undefined {
+export function objectAccess(expr: any, ctx: CompilerContext): ObjectAccess | undefined {
   const properties: string[] = [];
   const root = objectAccessRoot(expr, properties);
   if (root === undefined) return undefined;
@@ -81,39 +80,39 @@ export function objectAccess(expr: ts.Expression, ctx: CompilerContext): ObjectA
   return objectAccessPath(base, layout, properties, 0, ctx);
 }
 
-export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.PropertyAssignment[] | undefined {
+export function objectAssignments(expr: any): any[] | undefined {
   for (const property of expr.properties)
     if (property.kind !== SyntaxKind.PropertyAssignment || property.name.kind !== SyntaxKind.Identifier)
       return undefined;
-  return expr.properties as unknown as ts.PropertyAssignment[];
+  return expr.properties as unknown as any[];
 }
 
-function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
-  if (expr.kind === ts.SyntaxKind.ParenthesizedExpression)
-    return staticExpressionTruthiness((expr as ts.ParenthesizedExpression).expression, ctx);
-  if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (expr.kind === ts.SyntaxKind.FalseKeyword || expr.kind === ts.SyntaxKind.NullKeyword ||
-      expr.kind === ts.SyntaxKind.Identifier &&
-        identifierText(expr as ts.Identifier) === "undefined") return false;
-  if (expr.kind === ts.SyntaxKind.NumericLiteral) {
+function staticExpressionTruthiness(expr: any, ctx: CompilerContext): boolean | undefined {
+  if (expr.kind === SyntaxKind.ParenthesizedExpression)
+    return staticExpressionTruthiness((expr as any).expression, ctx);
+  if (expr.kind === SyntaxKind.TrueKeyword) return true;
+  if (expr.kind === SyntaxKind.FalseKeyword || expr.kind === SyntaxKind.NullKeyword ||
+      expr.kind === SyntaxKind.Identifier &&
+        identifierText(expr as any) === "undefined") return false;
+  if (expr.kind === SyntaxKind.NumericLiteral) {
     const value = numericLiteral(expr);
     return value === undefined ? undefined : value !== 0;
   }
-  if (expr.kind === ts.SyntaxKind.StringLiteral || expr.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
-      expr.kind === ts.SyntaxKind.TemplateExpression) {
+  if (expr.kind === SyntaxKind.StringLiteral || expr.kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      expr.kind === SyntaxKind.TemplateExpression) {
     const value = evalString(expr, ctx);
     return value === null ? undefined : value.length !== 0;
   }
   return undefined;
 }
 
-function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpression: ValueType, isFloat?: FloatType): number {
+function objectPropType(expr: any, ctx: CompilerContext, typeofExpression: ValueType, isFloat?: FloatType): number {
   const floatExpression = isFloat !== undefined && isFloat(expr, ctx);
   if (floatExpression) return PROP_FLOAT;
   // Exponentiation is a numeric operation even when its operands are
   // identifiers whose value types are not statically tracked.
-  if (expr.kind === ts.SyntaxKind.BinaryExpression) {
-    const binary = expr as ts.BinaryExpression;
+  if (expr.kind === SyntaxKind.BinaryExpression) {
+    const binary = expr as any;
     const operator = binary.operatorToken.kind;
     if (operator === SyntaxKind.AsteriskAsteriskToken) return floatExpression ? PROP_FLOAT : PROP_NUMBER;
     if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken) {
@@ -144,7 +143,7 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
 }
 
 export function initializeObject(
-  base: number, layout: number, assignments: ts.PropertyAssignment[], ctx: CompilerContext,
+  base: number, layout: number, assignments: any[], ctx: CompilerContext,
   expr: expr, typeofExpression: ValueType, isFloat?: FloatType,
 ): boolean {
   if (ctx.objectDepth > MAX_NESTING_DEPTH)
@@ -170,11 +169,11 @@ export function initializeObject(
       stringAddr(RAX, string, ctx);
       storeElem(base, offset, RAX, 8, ctx);
     } else if (value.kind === SyntaxKind.ObjectLiteralExpression) {
-      const children = objectAssignments(value as ts.ObjectLiteralExpression);
+      const children = objectAssignments(value as any);
       if (!children) { ctx.objectInitIndices.pop(); return false; }
       const childNames: number[] = [];
       for (const property of children)
-        childNames.push(writeIntern(identifierText(property.name as ts.Identifier), ctx));
+        childNames.push(writeIntern(identifierText(property.name as any), ctx));
       const childLayout = createObjectLayout(childNames, ctx);
       ctx.objectPropValueTypes[slot] = PROP_OBJECT;
       ctx.objectPropObjectIds[slot] = childLayout;
@@ -203,10 +202,10 @@ export function initializeObject(
   return true;
 }
 
-export function allocateObject(name: string, properties: ts.PropertyAssignment[], ctx: CompilerContext): { base: number; layout: number } | undefined {
+export function allocateObject(name: string, properties: any[], ctx: CompilerContext): { base: number; layout: number } | undefined {
   const propertyIds: number[] = [];
   for (const property of properties)
-    propertyIds.push(writeIntern(identifierText(property.name as ts.Identifier), ctx));
+    propertyIds.push(writeIntern(identifierText(property.name as any), ctx));
   const layout = ctx.objectPropStarts.length;
   const base = allocObject(name, propertyIds, ctx);
   if (base === undefined) return undefined;
@@ -215,7 +214,7 @@ export function allocateObject(name: string, properties: ts.PropertyAssignment[]
   return { base, layout };
 }
 
-export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, ctx: CompilerContext, evalExpr: expr, typeofExpression: ValueType, isFloat?: FloatType): boolean {
+export function storeObjectProperty(access: ObjectAccess, expr: any, ctx: CompilerContext, evalExpr: expr, typeofExpression: ValueType, isFloat?: FloatType): boolean {
   const imm = numericLiteral(expr);
   if (imm !== undefined) {
     ctx.objectPropValues[access.slot] = imm;
@@ -238,7 +237,7 @@ export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, c
   return true;
 }
 
-export function assignObjectVariable(name: string, properties: ts.PropertyAssignment[], ctx: CompilerContext, expr: expr, typeofExpression: ValueType): void {
+export function assignObjectVariable(name: string, properties: any[], ctx: CompilerContext, expr: expr, typeofExpression: ValueType): void {
   const allocated = allocateObject(name, properties, ctx);
   if (!allocated) return;
   initializeObject(allocated.base, allocated.layout, properties, ctx, expr, typeofExpression);
