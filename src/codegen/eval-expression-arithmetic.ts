@@ -37,13 +37,13 @@ function resolveRightOperand(
   const simple = resolveOperand(expression, ctx, scratch);
   if (simple) return simple;
 
-  const scratch = dest === ARITH_RAX ? R_R11 : ARITH_RAX;
+  const expressionScratch = dest === ARITH_RAX ? R_R11 : ARITH_RAX;
   if (expression.kind === SyntaxKind.BinaryExpression || expression.kind === SyntaxKind.ParenthesizedExpression) {
     const guarded = containsDivMod(expression) && (dest === ARITH_RAX || dest === R_R10 || dest === R_R11);
     if (guarded) pushReg(dest, ctx);
-    const ok = evaluate(scratch, expression, ctx);
+    const ok = evaluate(expressionScratch, expression, ctx);
     if (guarded) popReg(dest, ctx);
-    if (ok) return { reg: scratch };
+    if (ok) return { reg: expressionScratch };
   }
 
   return undefined;
