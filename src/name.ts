@@ -4,18 +4,7 @@ import { Bytes } from "./bytes";
 
 
 export function utf8ByteLength(text: string): number {
-  let length = 0;
-  for (let i = 0; i < text.length; i++) {
-    const cp = text.charCodeAt(i);
-    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < text.length &&
-        text.charCodeAt(i + 1) >= 0xdc00 && text.charCodeAt(i + 1) <= 0xdfff) {
-      i++;
-      length += 4;
-    } else if (cp < 0x80) length++;
-    else if (cp < 0x800) length += 2;
-    else length += 3;
-  }
-  return length;
+  return new TextEncoder().encode(text).length;
 }
 
 // // Append UTF-8 payload bytes without a terminator, or append a C string with
@@ -67,29 +56,12 @@ export function readUtf8(bytes: ByteSource, start: number, length: number): stri
 
 // Find an interned name's id, or -1 when it was never interned.
 export function readIntern(name: string, ctx: CompilerContext): number {
-  // Compare encoded bytes in place without allocating an encoded string buffer.
   const encodedLength = utf8ByteLength(name);
   for (let id = 0; id < ctx.internStarts.length; id++) {
     const start = ctx.internStarts[id];
     const length = ctx.internLengths[id];
     if (length !== encodedLength) continue;
-    let same = true;
-    let at = start;
-    for (let i = 0; i < name.length; i++) {
-      let cp = name.charCodeAt(i);
-      if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < name.length) {
-        const low = name.charCodeAt(i + 1);
-        if (low >= 0xdc00 && low <= 0xdfff) { cp = 0x10000 + ((cp - 0xd800) << 10) + low - 0xdc00; i++; }
-        else cp = 0xfffd;
-      } else if (cp >= 0xdc00 && cp <= 0xdfff) cp = 0xfffd;
-      if (cp < 0x80) { if (ctx.internPool.getUint8(at++) !== cp) { same = false; break; } }
-      else if (cp < 0x800) {
-        if (ctx.internPool.getUint8(at++) !== (0xc0 | (cp >> 6)) || ctx.internPool.getUint8(at++) !== (0x80 | (cp & 0x3f))) { same = false; break; }
-      } else if (cp < 0x10000) {
-        if (ctx.internPool.getUint8(at++) !== (0xe0 | (cp >> 12)) || ctx.internPool.getUint8(at++) !== (0x80 | ((cp >> 6) & 0x3f)) || ctx.internPool.getUint8(at++) !== (0x80 | (cp & 0x3f))) { same = false; break; }
-      } else if (ctx.internPool.getUint8(at++) !== (0xf0 | (cp >> 18)) || ctx.internPool.getUint8(at++) !== (0x80 | ((cp >> 12) & 0x3f)) || ctx.internPool.getUint8(at++) !== (0x80 | ((cp >> 6) & 0x3f)) || ctx.internPool.getUint8(at++) !== (0x80 | (cp & 0x3f))) { same = false; break; }
-    }
-    if (same) return id;
+    if (decodeUtf8(ctx.internPool, start, length) === name) return id;
   }
   return -1;
 }
@@ -97,8 +69,15 @@ export function readIntern(name: string, ctx: CompilerContext): number {
 // Intern a name, returning its id. Idempotent: an already-interned name keeps
 // its id.
 export function writeIntern(name: string | Uint8Array, ctx: CompilerContext): number {
-  const encoded = typeof name === "string" ? new TextEncoder().encode(name) : name;
-  const text = typeof name === "string" ? name : new TextDecoder().decode(name);
+  let encoded: Uint8Array;
+  let text: string;
+  if (typeof name === "string") {
+    encoded = new TextEncoder().encode(name);
+    text = name;
+  } else {
+    encoded = name;
+    text = new TextDecoder().decode(name);
+  }
   const existing = readIntern(text, ctx);
   if (existing !== -1) return existing;
   const id = ctx.internStarts.length;
