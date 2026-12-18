@@ -7,7 +7,9 @@ import type { CompilerContext } from "./context";
 import { evalSourceString } from "./tables";
 import { constantNumber } from "./eval-constants";
 
-function isConstStringBinding(table: AstTable, nameId: number): boolean {
+function isConstStringBinding(
+  table: AstTable, nameId: number, ctx: CompilerContext,
+): boolean {
   if (nameId < 0) return false;
   for (let node = 0; node < table.nodeCount; node++) {
     if (table.kinds[node] !== SyntaxKind.VariableDeclarationList ||
@@ -17,7 +19,7 @@ function isConstStringBinding(table: AstTable, nameId: number): boolean {
       if (table.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
       const name = table.firstChildren[declaration];
       if (name !== -1 && table.kinds[name] === SyntaxKind.Identifier &&
-          readIntern(astText(table, name), { ...({} as CompilerContext) } as CompilerContext) === nameId)
+          readIntern(astText(table, name), ctx) === nameId)
         return true;
     }
   }
@@ -40,7 +42,7 @@ function isStaticStringKeyExpression(
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return true;
   if (kind === SyntaxKind.Identifier)
-    return isConstStringBinding(table, readIntern(astText(table, node), ctx));
+    return isConstStringBinding(table, readIntern(astText(table, node), ctx), ctx);
   if (kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "+") {
     const left = table.firstChildren[node];
     const right = left < 0 ? -1 : table.nextSiblings[left];
