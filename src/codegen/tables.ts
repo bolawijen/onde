@@ -214,6 +214,7 @@ export const PROP_OBJECT = 3;
 export const PROP_BOOLEAN = 4;
 export const PROP_FUNCTION = 5;
 export const PROP_UNDEFINED = 6;
+export const PROP_FLOAT = 7;
 export const MAX_OBJECT_LAYOUTS = 4096;
 export const MAX_OBJECT_PROPERTIES = 4096;
 export const MAX_OBJECT_SLOTS = 65536;
