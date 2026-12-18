@@ -45,8 +45,7 @@ test("packed switch case call expressions remain direct runtime calls", () => {
   `);
   const switchNode = table.kinds.findIndex((kind) => kind === ts.SyntaxKind.SwitchStatement);
   const selector = table.firstChildren[switchNode];
-  const caseBlock = table.nextSiblings[selector];
-  const clause = table.firstChildren[caseBlock];
+  const clause = table.nextSiblings[selector];
   const caseExpression = table.firstChildren[clause];
   const ctx = createContext();
 
