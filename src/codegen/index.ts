@@ -14,7 +14,7 @@ export { moduleImportAt, moduleImportCount, moduleImports, resolveLinkedSource }
 export type { LinkedImport, LinkedSource } from "./module-resolution";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, nodeLength, operatorText } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, nodeLength } from "../parser/ast";
 import { store } from "./control-flow";
 import { movPatch } from "./patch";
 
@@ -138,10 +138,10 @@ function numericConstant(source: AstTable, index: number, ctx: CompilerContext):
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const value = numericConstant(source, source.firstChildren[index], ctx);
     if (value === undefined) return undefined;
-    const operator = operatorText(source, index);
-    if (operator === "+") return value;
-    if (operator === "-") return -value;
-    if (operator === "~") return ~value;
+    const operator = source.operatorKinds[index];
+    if (operator === SyntaxKind.PlusToken) return value;
+    if (operator === SyntaxKind.MinusToken) return -value;
+    if (operator === SyntaxKind.TildeToken) return ~value;
     return undefined;
   }
   if (kind === SyntaxKind.BinaryExpression) {
@@ -150,18 +150,18 @@ function numericConstant(source: AstTable, index: number, ctx: CompilerContext):
     const a = numericConstant(source, left, ctx);
     const b = numericConstant(source, right, ctx);
     if (a === undefined || b === undefined) return undefined;
-    switch (operatorText(source, index)) {
-      case "+": return a + b;
-      case "-": return a - b;
-      case "*": return a * b;
-      case "/": return a / b;
-      case "%": return a % b;
-      case "|": return a | b;
-      case "&": return a & b;
-      case "^": return a ^ b;
-      case "<<": return a << b;
-      case ">>": return a >> b;
-      case ">>>": return a >>> b;
+    switch (source.operatorKinds[index]) {
+      case SyntaxKind.PlusToken: return a + b;
+      case SyntaxKind.MinusToken: return a - b;
+      case SyntaxKind.AsteriskToken: return a * b;
+      case SyntaxKind.SlashToken: return a / b;
+      case SyntaxKind.PercentToken: return a % b;
+      case SyntaxKind.BarToken: return a | b;
+      case SyntaxKind.AmpersandToken: return a & b;
+      case SyntaxKind.CaretToken: return a ^ b;
+      case SyntaxKind.LessThanLessThanToken: return a << b;
+      case SyntaxKind.GreaterThanGreaterThanToken: return a >> b;
+      case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return a >>> b;
       default: return undefined;
     }
   }
@@ -321,15 +321,20 @@ function canDiscardModuleInitializer(source: AstTable, initializer: number, ctx:
   if (kind === SyntaxKind.ParenthesizedExpression)
     return canDiscardModuleInitializer(source, source.firstChildren[initializer], ctx, depth + 1);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(source, initializer);
-    if (operator !== "+" && operator !== "-" && operator !== "~" && operator !== "!") return false;
+    const operator = source.operatorKinds[initializer];
+    if (operator !== SyntaxKind.PlusToken && operator !== SyntaxKind.MinusToken &&
+        operator !== SyntaxKind.TildeToken && operator !== SyntaxKind.ExclamationToken) return false;
     return canDiscardModuleInitializer(source, source.firstChildren[initializer], ctx, depth + 1);
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(source, initializer);
-    if (operator !== "+" && operator !== "-" && operator !== "*" && operator !== "/" &&
-        operator !== "%" && operator !== "|" && operator !== "&" && operator !== "^" &&
-        operator !== "<<" && operator !== ">>" && operator !== ">>>") return false;
+    const operator = source.operatorKinds[initializer];
+    if (operator !== SyntaxKind.PlusToken && operator !== SyntaxKind.MinusToken &&
+        operator !== SyntaxKind.AsteriskToken && operator !== SyntaxKind.SlashToken &&
+        operator !== SyntaxKind.PercentToken && operator !== SyntaxKind.BarToken &&
+        operator !== SyntaxKind.AmpersandToken && operator !== SyntaxKind.CaretToken &&
+        operator !== SyntaxKind.LessThanLessThanToken &&
+        operator !== SyntaxKind.GreaterThanGreaterThanToken &&
+        operator !== SyntaxKind.GreaterThanGreaterThanGreaterThanToken) return false;
     const left = source.firstChildren[initializer];
     const right = left === -1 ? -1 : source.nextSiblings[left];
     return left !== -1 && right !== -1 &&

@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { addAstFlags, appendNode, attachChild, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, setNodeOperatorKind, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
 import type { AstTable } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
@@ -148,7 +148,7 @@ export function parse(source: Bytes): AstTable {
     let expression = initial;
     while (true) {
       if (tokens.kinds[token] === SyntaxKind.QuestionDotToken) {
-        token++;
+        const operatorKind = tokens.kinds[token++];
         if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) {
           token++;
           const index = tokens.kinds[token] === SyntaxKind.CloseBracketToken ? -1 : parseBinary(1);
@@ -171,6 +171,7 @@ export function parse(source: Bytes): AstTable {
         const end = ast.starts[property] + nodeLength(ast, property);
         const access = appendNode(ast, SyntaxKind.PropertyAccessExpression, -1, start, end - start);
         addAstFlags(ast, access, AST_FLAG_OPTIONAL_ACCESS);
+        setNodeOperatorKind(ast, access, operatorKind);
         attachChild(ast, access, expression);
         attachChild(ast, access, property);
         expression = access;
@@ -178,13 +179,14 @@ export function parse(source: Bytes): AstTable {
         continue;
       }
       if (tokens.kinds[token] === SyntaxKind.DotToken) {
-        token++;
+        const operatorKind = tokens.kinds[token++];
         if (!isIdentifierName(tokens.kinds[token]))
           throw new SyntaxError(`expected property name at byte ${tokens.starts[token]}`);
         const property = appendNode(ast, SyntaxKind.Identifier, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
         const start = ast.starts[expression];
         const end = ast.starts[property] + nodeLength(ast, property);
         const access = appendNode(ast, SyntaxKind.PropertyAccessExpression, -1, start, end - start);
+        setNodeOperatorKind(ast, access, operatorKind);
         attachChild(ast, access, expression);
         attachChild(ast, access, property);
         expression = access;
@@ -233,6 +235,7 @@ export function parse(source: Bytes): AstTable {
         const operator = token++;
         const end = tokens.starts[operator] + tokenLength(tokens, tokenLengths, operator);
         const update = appendNode(ast, SyntaxKind.PostfixUnaryExpression, -1, ast.starts[expression], end - ast.starts[expression]);
+        setNodeOperatorKind(ast, update, tokens.kinds[operator]);
         attachChild(ast, update, expression);
         expression = update;
         continue;
@@ -241,6 +244,7 @@ export function parse(source: Bytes): AstTable {
         const operator = token++;
         const end = tokens.starts[operator] + tokenLength(tokens, tokenLengths, operator);
         const nonNull = appendNode(ast, SyntaxKind.NonNullExpression, -1, ast.starts[expression], end - ast.starts[expression]);
+        setNodeOperatorKind(ast, nonNull, tokens.kinds[operator]);
         attachChild(ast, nonNull, expression);
         expression = nonNull;
         continue;
@@ -615,10 +619,12 @@ export function parse(source: Bytes): AstTable {
       }
       const end = ast.starts[target] + nodeLength(ast, target);
       const expression = appendNode(ast, SyntaxKind.NewExpression, -1, start, end - start);
+      setNodeOperatorKind(ast, expression, SyntaxKind.NewKeyword);
       attachChild(ast, expression, target);
       return expression;
     }
     if (isAwait || isTypeOf || isPrefix || isDelete) {
+      const operatorKind = tokens.kinds[token];
       const start = tokens.starts[token++];
       const operand = parseAtom();
       const end = ast.starts[operand] + nodeLength(ast, operand);
@@ -626,6 +632,7 @@ export function parse(source: Bytes): AstTable {
         isDelete ? SyntaxKind.DeleteExpression : isAwait ? SyntaxKind.AwaitExpression :
           isTypeOf ? SyntaxKind.TypeOfExpression : SyntaxKind.PrefixUnaryExpression,
         -1, start, end - start);
+      setNodeOperatorKind(ast, unary, operatorKind);
       attachChild(ast, unary, operand);
       return unary;
     }
@@ -672,7 +679,7 @@ export function parse(source: Bytes): AstTable {
     let left = parseAtom();
     while (true) {
       if (minimum <= 1 && tokens.kinds[token] === SyntaxKind.QuestionToken) {
-        token++;
+        const operatorKind = tokens.kinds[token++];
         const whenTrue = parseBinary(1, allowIn);
         if (tokens.kinds[token] !== SyntaxKind.ColonToken)
           throw new SyntaxError(`expected ':' in conditional expression at byte ${tokens.starts[token]}`);
@@ -681,6 +688,7 @@ export function parse(source: Bytes): AstTable {
         const end = ast.starts[whenFalse] + nodeLength(ast, whenFalse);
         const conditional = appendNode(ast, SyntaxKind.ConditionalExpression, -1,
           ast.starts[left], end - ast.starts[left]);
+        setNodeOperatorKind(ast, conditional, operatorKind);
         attachChild(ast, conditional, left);
         attachChild(ast, conditional, whenTrue);
         attachChild(ast, conditional, whenFalse);
@@ -698,6 +706,7 @@ export function parse(source: Bytes): AstTable {
       const end = ast.starts[right] + nodeLength(ast, right);
       const expression = appendNode(ast, SyntaxKind.BinaryExpression,
         -1, start, end - start);
+      setNodeOperatorKind(ast, expression, operatorKind);
       attachChild(ast, expression, left);
       attachChild(ast, expression, right);
       if (operatorKind === SyntaxKind.AmpersandAmpersandToken)
