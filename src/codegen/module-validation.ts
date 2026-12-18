@@ -1,4 +1,4 @@
-import { identifierTextForId, numericLiteralValue } from "../parser/ast";
+import { numericLiteralValue } from "../parser/ast";
 import { decodeStringLiteral } from "./module-resolution";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
@@ -7,6 +7,7 @@ import type { CompilerContext } from "./context";
 import { addWarning, recordWarning } from "../diagnostic";
 import type { LinkedSource } from "./module-resolution";
 import { validateUniqueExports } from "./module-symbols";
+import { astText } from "./ast-text";
 
 export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   ctx.localModuleSpecs.length = 0;
@@ -88,7 +89,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
             return false;
           }
 
-          const stateName = identifierTextForId(ast.nameIds[name]) ?? "";
+          const stateName = astText(ast, name);
           const hasNumeric = ast.kinds[initializer] === SyntaxKind.NumericLiteral;
           const numericValue = hasNumeric ? numericLiteralValue(ast, initializer) : 0;
           const exported = (flags & AST_FLAG_EXPORTED) !== 0;
@@ -118,7 +119,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const expression = ast.firstChildren[node];
         const callee = expression === -1 ? -1 : ast.firstChildren[expression];
         const calleeName = callee === -1 ? "" :
-          identifierTextForId(ast.nameIds[callee]) ?? "";
+          astText(ast, callee);
         if (expression === -1 || ast.kinds[expression] !== SyntaxKind.CallExpression ||
             callee === -1 || ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
           recordWarning(ctx, "linked module has unsupported top-level state");
@@ -127,7 +128,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
       } else if (kind === SyntaxKind.EnumDeclaration) {
         const name = ast.firstChildren[node];
         const enumName = name === -1 ? "" :
-          identifierTextForId(ast.nameIds[name]) ?? "";
+          astText(ast, name);
         if (enumName !== "AstColumn") {
           recordWarning(ctx, "linked module has unsupported top-level enum");
           return false;
@@ -135,7 +136,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
       } else if (kind === SyntaxKind.ClassDeclaration) {
         const name = ast.firstChildren[node];
         const className = name === -1 ? "" :
-          identifierTextForId(ast.nameIds[name]) ?? "";
+          astText(ast, name);
         if (className !== "Bytes") {
           recordWarning(ctx, "linked module has unsupported top-level class");
           return false;

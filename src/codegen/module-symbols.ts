@@ -1,14 +1,14 @@
-import { identifierTextForId, astLiteralText } from "../parser/ast";
+import { astLiteralText } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED } from "../parser/ast";
-import { astTextEquals } from "./ast-text";
+import { astText, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 
 function moduleSymbolText(source: AstTable, node: number): string {
   if (node < 0) return "";
   if (source.kinds[node] === SyntaxKind.Identifier)
-    return identifierTextForId(source.nameIds[node]) ?? "";
+    return astText(source, node);
   if (source.kinds[node] === SyntaxKind.StringLiteral)
     return astLiteralText(source, node);
   return "";

@@ -50,28 +50,40 @@ function populateModuleCandidates(candidates: string[], importerPath: string, sp
   if (directoryOnly) {
     count = appendIndexCandidates(candidates, count, base, sourceExtensions);
   } else if (extension === ".js") {
-    candidates[count++] = base.slice(0, -3) + ".ts";
-    candidates[count++] = base.slice(0, -3) + ".tsx";
-    candidates[count++] = base;
+    candidates[count] = base.slice(0, -3) + ".ts";
+    count++;
+    candidates[count] = base.slice(0, -3) + ".tsx";
+    count++;
+    candidates[count] = base;
+    count++;
   } else if (extension === ".jsx") {
-    candidates[count++] = base.slice(0, -4) + ".tsx";
-    candidates[count++] = base;
+    candidates[count] = base.slice(0, -4) + ".tsx";
+    count++;
+    candidates[count] = base;
+    count++;
   } else if (extension === ".mjs") {
-    candidates[count++] = base.slice(0, -4) + ".mts";
-    candidates[count++] = base;
+    candidates[count] = base.slice(0, -4) + ".mts";
+    count++;
+    candidates[count] = base;
+    count++;
   } else if (extension === ".cjs") {
-    candidates[count++] = base.slice(0, -4) + ".cts";
-    candidates[count++] = base;
+    candidates[count] = base.slice(0, -4) + ".cts";
+    count++;
+    candidates[count] = base;
+    count++;
   } else if (sourceExtension) {
-    candidates[count++] = base;
+    candidates[count] = base;
+    count++;
   } else if (extension) {
-    candidates[count++] = base;
+    candidates[count] = base;
+    count++;
     count = appendExtensionCandidates(candidates, count, base, sourceExtensions);
     count = appendIndexCandidates(candidates, count, base, sourceExtensions);
   } else {
     count = appendExtensionCandidates(candidates, count, base, sourceExtensions);
     count = appendIndexCandidates(candidates, count, base, sourceExtensions);
-    candidates[count++] = base;
+    candidates[count] = base;
+    count++;
   }
   return count;
 }
