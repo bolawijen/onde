@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { readIntern, readInternText, readNameLocation, readNumericConstant } from "../name";
+import { readInternText, readNameLocation, readNumericConstant } from "../name";
 import { readU32 } from "./args";
 import {
   cmpJccFalse, cmp, cvtsi2sd, jccFalse, jmp, movImm, movQRegFromXmm,
@@ -16,6 +16,7 @@ import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { loadNameLocation } from "./local-storage";
 import { bunArg } from "./call-arguments";
+import { argvIndex } from "./eval-strings";
 import { pluginCall } from "./source-plugin-calls";
 import { sourceArrayMethodCall } from "./array";
 
@@ -50,18 +51,14 @@ function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx:
 
   // Direct Bun.argv[n] is a runtime C string even though its receiver is an
   // ElementAccessExpression rather than a plugin namespace identifier.
-  const receiverText = astText(table, receiver);
-  const argvMatch = /^Bun\.argv\[(\d+)\]$/.exec(receiverText);
-  if (argvMatch) {
-    const index = Number(argvMatch[1]);
-    if (!Number.isSafeInteger(index) || index < 2) return false;
-    bunArg(CALL_CALL_R_RAX, index, ctx);
+  const argv = argvIndex(table, receiver);
+  if (argv !== undefined) {
+    bunArg(CALL_CALL_R_RAX, argv, ctx);
     return cStringStartsWith(dest, CALL_CALL_R_RAX, prefix, ctx);
   }
 
   if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
-  const name = astText(table, receiver);
-  const id = readIntern(name, ctx);
+  const id = astNameId(table, receiver, ctx);
   if (id === -1) return false;
 
   // A compile-time string binding can be folded without loading a runtime
@@ -139,17 +136,14 @@ function stringIncludes(dest: number, table: AstTable, callIndex: number, ctx: C
     return true;
   }
 
-  const receiverText = astText(table, receiver);
-  const argvMatch = /^Bun\.argv\[(\d+)\]$/.exec(receiverText);
-  if (argvMatch) {
-    const index = Number(argvMatch[1]);
-    if (!Number.isSafeInteger(index) || index < 2) return false;
-    bunArg(CALL_CALL_R_RAX, index, ctx);
+  const argv = argvIndex(table, receiver);
+  if (argv !== undefined) {
+    bunArg(CALL_CALL_R_RAX, argv, ctx);
     return cStringIncludes(dest, CALL_CALL_R_RAX, needle, ctx);
   }
 
   if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
-  const id = readIntern(receiverText, ctx);
+  const id = astNameId(table, receiver, ctx);
   if (id === -1) return false;
   const stored = readU32(ctx.stringVals, id);
   if (stored !== undefined && stored !== 0) {
@@ -197,8 +191,10 @@ function numberPredicate(
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (receiver === -1 || property === -1 || astTextEquals(table, receiver, "Number") !== true) return false;
-  const method = astText(table, property);
-  if (method !== "isSafeInteger" && method !== "isInteger" && method !== "isFinite") return false;
+  const method = astTextEquals(table, property, "isSafeInteger") ? 1 :
+    astTextEquals(table, property, "isInteger") ? 2 :
+      astTextEquals(table, property, "isFinite") ? 3 : 0;
+  if (method === 0) return false;
   const argument = table.nextSiblings[callee];
   if (argument === -1 || table.nextSiblings[argument] !== -1) return false;
 
@@ -209,10 +205,9 @@ function numberPredicate(
   if (table.kinds[argument] === SyntaxKind.NumericLiteral) {
     constant = Number(astText(table, argument));
   } else if (table.kinds[argument] === SyntaxKind.Identifier) {
-    const argumentName = astText(table, argument);
-    valueId = readIntern(argumentName, ctx);
-    constant = argumentName === "Infinity" ? Infinity : argumentName === "NaN" ? NaN :
-      readNumericConstant(valueId, ctx);
+    valueId = astNameId(table, argument, ctx);
+    constant = astTextEquals(table, argument, "Infinity") ? Infinity :
+      astTextEquals(table, argument, "NaN") ? NaN : readNumericConstant(valueId, ctx);
     if (constant === undefined) {
       const location = readNameLocation(valueId, ctx);
       if (location) loadNameLocation(valueRegister, location, ctx.functionFrame ?? undefined, ctx);
@@ -224,8 +219,8 @@ function numberPredicate(
   }
 
   if (constant !== undefined) {
-    const result = method === "isSafeInteger" ? Number.isSafeInteger(constant) :
-      method === "isInteger" ? Number.isInteger(constant) : Number.isFinite(constant);
+    const result = method === 1 ? Number.isSafeInteger(constant) :
+      method === 2 ? Number.isInteger(constant) : Number.isFinite(constant);
     movImm(dest, result ? 1 : 0, ctx);
     return true;
   }
@@ -236,7 +231,7 @@ function numberPredicate(
       (storedString !== undefined && storedString !== 0))) return false;
 
   if (!isFloat) {
-    if (method === "isInteger" || method === "isFinite") {
+    if (method === 2 || method === 3) {
       movImm(dest, 1, ctx);
       return true;
     }
@@ -257,10 +252,10 @@ function numberPredicate(
     return true;
   }
 
-  if (isFloat && method === "isSafeInteger") return false;
+  if (isFloat && method === 1) return false;
   movQXmmFromReg(0, valueRegister, ctx);
   const integerRegister = valueRegister === 10 ? 11 : 10;
-  if (method === "isFinite") {
+  if (method === 3) {
     emitFloatExponent(valueRegister, ctx);
     movImm(dest, 1, ctx);
     cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
@@ -273,7 +268,7 @@ function numberPredicate(
     return true;
   }
 
-  if (method === "isInteger") {
+  if (method === 2) {
     movImm(dest, 0, ctx);
     emitFloatExponent(valueRegister, ctx);
     cmp({ reg: valueRegister }, { imm: 0x7ff }, ctx);
