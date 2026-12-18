@@ -62,6 +62,14 @@ export function storeTableName(table: AstTable, left: number, source: number, ct
   if (location) storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
 }
 
+export function storeNameValue(nameId: number, source: number, ctx: CompilerContext): boolean {
+  const location = readNameLocation(nameId, ctx);
+  if (!location) return false;
+  storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
+  writeU32(ctx.stringVals, nameId, 0);
+  return true;
+}
+
 export function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContext): boolean {
   const location = readNameLocation(nameId, ctx);
   if (!location) return false;
