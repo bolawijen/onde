@@ -559,9 +559,22 @@ function numericLiteralSafeIntegerFromSource(source: Bytes, start: number, end: 
       for (let at = start + 2; at < end; at++) {
         const byte = source.getUint8(at);
         if (byte === 0x5f) continue;
-        const digit = byte >= 0x30 && byte <= 0x39 ? byte - 0x30 :
-          byte >= 0x41 && byte <= 0x46 ? byte - 0x41 + 10 :
-          byte >= 0x61 && byte <= 0x66 ? byte - 0x61 + 10 : -1;
+        let digit: number;
+        switch (byte) {
+          case 0x30: case 0x31: case 0x32: case 0x33: case 0x34:
+          case 0x35: case 0x36: case 0x37: case 0x38: case 0x39:
+            digit = byte - 0x30;
+            break;
+          case 0x41: case 0x42: case 0x43: case 0x44: case 0x45: case 0x46:
+            digit = byte - 0x41 + 10;
+            break;
+          case 0x61: case 0x62: case 0x63: case 0x64: case 0x65: case 0x66:
+            digit = byte - 0x61 + 10;
+            break;
+          default:
+            digit = -1;
+            break;
+        }
         if (digit < 0 || digit >= radix) return false;
         if (value > (Number.MAX_SAFE_INTEGER - digit) / radix) return false;
         value = value * radix + digit;
@@ -637,7 +650,20 @@ function numericLiteralSafeIntegerFromSource(source: Bytes, start: number, end: 
   for (let at = start; at < effectiveEnd; at++) {
     const byte = source.getUint8(at);
     if (byte === 0x5f || byte === 0x2e) continue;
-    const digit = byte - 0x30;
+    let digit: number;
+    switch (byte) {
+      case 0x30: digit = 0; break;
+      case 0x31: digit = 1; break;
+      case 0x32: digit = 2; break;
+      case 0x33: digit = 3; break;
+      case 0x34: digit = 4; break;
+      case 0x35: digit = 5; break;
+      case 0x36: digit = 6; break;
+      case 0x37: digit = 7; break;
+      case 0x38: digit = 8; break;
+      case 0x39: digit = 9; break;
+      default: return false;
+    }
     if (value > (Number.MAX_SAFE_INTEGER - digit) / 10) return false;
     value = value * 10 + digit;
   }
