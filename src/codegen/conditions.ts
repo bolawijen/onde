@@ -612,9 +612,13 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
       tableTypeof(table, rightNode, ctx) === "number" &&
       (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
     return undefined;
+  const runtimeStringEquality = (op === CMP_EQ || op === CMP_NE) &&
+    (isStringValue(table, leftNode, ctx) || isStringValue(table, rightNode, ctx) ||
+     tableTypeof(table, leftNode, ctx) === "string" || tableTypeof(table, rightNode, ctx) === "string");
   if ((isActiveTableParameter(table, leftNode, ctx) || isActiveTableParameter(table, rightNode, ctx)) &&
       (tableTypeof(table, leftNode, ctx) === undefined || tableTypeof(table, rightNode, ctx) === undefined) &&
-      (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
+      (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)) &&
+      !runtimeStringEquality)
     return undefined;
   if (op === undefined) {
     if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;

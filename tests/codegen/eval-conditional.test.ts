@@ -623,6 +623,19 @@ test("conditional expression validates destination before inspecting malformed A
   expect(ctx.instructs.length).toBe(checkpoint);
 });
 
+test("strict equality lowers local optional-string aliases against string parameters", () => {
+  const ast = parse(
+    "function same(dependency, entryId?: string) { " +
+    "const dependencySourceId = dependency.sourceId; " +
+    "return dependencySourceId === entryId; }",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("conditional expressions use string length rather than pointer truthiness", () => {
   const ast = parse(
     'const empty = ""; const nonempty = "ready"; ' +
