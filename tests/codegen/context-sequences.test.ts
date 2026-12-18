@@ -34,3 +34,14 @@ test("CompilerContext finally stack supports push and pop", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("indexed CompilerContext exception jump sequence supports ctx after earlier parameters", () => {
+  const ctx = compile(`
+    function appendJump(handlerIndex, ctx, jump) {
+      ctx.exceptionJumps[handlerIndex].push(jump);
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
