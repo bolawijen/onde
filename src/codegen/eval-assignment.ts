@@ -16,6 +16,7 @@ import { registerObjectLiteral } from "./object-literal";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, operatorText } from "../parser/ast";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
+import { tableTypeof } from "./call-types";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
