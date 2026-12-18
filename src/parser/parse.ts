@@ -540,8 +540,14 @@ export function parse(source: Bytes): AstTable {
         arrowToken++;
         while (arrowToken < tokens.kinds.length) {
           const kind = tokens.kinds[arrowToken];
-          if (kind === SyntaxKind.EqualsGreaterThanToken && angle === 0 && square === 0 &&
-              brace === 0 && paren === 0) break;
+          if (angle === 0 && square === 0 && brace === 0 && paren === 0) {
+            if (kind === SyntaxKind.EqualsGreaterThanToken) break;
+            if (kind === SyntaxKind.SemicolonToken || kind === SyntaxKind.CommaToken ||
+                kind === SyntaxKind.CloseBraceToken || kind === SyntaxKind.EndOfFileToken) {
+              arrowToken = tokens.kinds.length;
+              break;
+            }
+          }
           if (kind === SyntaxKind.LessThanToken) angle++;
           else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
           else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
