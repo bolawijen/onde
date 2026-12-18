@@ -187,7 +187,7 @@ function raiseWhenComparisonFails(
   cleanup?: () => void,
 ): void {
   cmp({ reg: left }, { imm: right }, ctx);
-  const accepted = jccFalse(cmpJccFalse(op), ctx);
+  const accepted = jccFalse(cmpJccFalse(op) ^ 1, ctx); // continue only when the comparison succeeds
   // Some emitters keep callee-saved scratch registers on the stack while
   // building a result. Restore them on the exceptional edge before unwinding.
   if (cleanup) cleanup();
