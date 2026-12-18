@@ -13,6 +13,7 @@ import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { addImm, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
 import { exitProcess } from "./syscall";
+import { constantNumber } from "./eval-constants";
 
 // Return the fixed capacity for supported Bytes/Uint8Array constructor forms.
 // Reject dynamic, missing, extra, fractional, unsafe, and negative capacities.
