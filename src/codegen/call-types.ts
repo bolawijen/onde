@@ -8,7 +8,7 @@ import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
-import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
+import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { funcIndex } from "./functions";
 import { funcIndexById } from "./functions";
@@ -403,7 +403,7 @@ function tableObjectPropertyType(layout: number, propertyId: number, ctx: Compil
   if (slot < 0) return undefined;
   const propertyType = ctx.objectPropValueTypes[slot];
   if (propertyType === PROP_BOOLEAN) return "boolean";
-  if (propertyType === PROP_NUMBER) return "number";
+  if (propertyType === PROP_NUMBER || propertyType === PROP_FLOAT) return "number";
   if (propertyType === PROP_STRING) return "string";
   if (propertyType === PROP_OBJECT) return "object";
   if (propertyType === PROP_UNDEFINED) return "undefined";
