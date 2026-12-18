@@ -1667,6 +1667,7 @@ function parseBindingPattern(state: ParserState, parent: number) : number {
         const propertyLength = tokenLength(state.tokens, state.tokenLengths, state.token);
         state.token++;
         if (state.tokens.kinds[state.token] === SyntaxKind.ColonToken) {
+          setNodeOperatorKind(state.ast, binding, SyntaxKind.ColonToken);
           appendNode(state.ast, SyntaxKind.Identifier, binding, propertyStart, propertyLength);
           state.token++;
           if (state.tokens.kinds[state.token] === SyntaxKind.OpenBraceToken || state.tokens.kinds[state.token] === SyntaxKind.OpenBracketToken)
