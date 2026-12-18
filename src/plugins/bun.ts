@@ -95,12 +95,13 @@ export function nanoseconds(argList: number[], ctx: CompilerContext) {
   );
 }
 
-const members = { mmap, spawn, nanoseconds };
+const memberNames = ["mmap", "spawn", "nanoseconds"];
+const memberFunctions = [mmap, spawn, nanoseconds];
 
 plugin({
   name: "bun",
   modules: [
-    { specifier: "bun", loader: "object", members },
-    { specifier: "Bun", loader: "object", members },
+    { specifier: "bun", loader: "object", memberNames, memberFunctions },
+    { specifier: "Bun", loader: "object", memberNames, memberFunctions },
   ],
 });
