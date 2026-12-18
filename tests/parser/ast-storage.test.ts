@@ -29,15 +29,19 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
 test("finalized AST trims columns and rejects mutation", () => {
   const ast = createAstTable(new Bytes(0));
   const root = appendNode(ast, SyntaxKind.SourceFile, -1, 0, 0);
-  const child = appendNode(ast, SyntaxKind.Identifier, root, 0, 0);
+  const child = appendNode(ast, SyntaxKind.Parameter, root, 0, 0);
+  const initializer = appendNode(ast, SyntaxKind.NumericLiteral, -1, 0, 0);
+  ast.parameterInitializers[child] = initializer;
 
   finalizeAstTable(ast);
 
-  expect(ast.kinds.length).toBe(2);
+  expect(ast.kinds.length).toBe(3);
   expect(ast.firstChildren.length).toBe(2);
   expect(ast.nextSiblings.length).toBe(2);
   expect(ast.starts.length).toBe(2);
-  expect(ast.operatorKinds.length).toBe(2);
+  expect(ast.operatorKinds.length).toBe(3);
+  expect(ast.parameterInitializers.length).toBe(3);
+  expect(ast.parameterInitializers[child]).toBe(initializer);
   expect("lengths" in ast).toBe(false);
   expect("operatorStarts" in ast).toBe(false);
   expect("operatorLengths" in ast).toBe(false);

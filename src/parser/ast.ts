@@ -840,6 +840,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.literalLengths = table.literalLengths.slice(0, table.nodeCount);
   table.literalValid = table.literalValid.slice(0, table.nodeCount);
   table.parameterTypes = table.parameterTypes.slice(0, table.nodeCount);
+  table.parameterInitializers = table.parameterInitializers.slice(0, table.nodeCount);
   table.returnTypes = table.returnTypes.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
   table.tails = table.tails.slice(0, table.nodeCount);
