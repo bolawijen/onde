@@ -1,7 +1,7 @@
 import { readIntern, readNameLocation, readNumericConstant, writeNameLocation } from "../name";
 import { writeU32 } from "./args";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { addImm, movImm, subImm } from "./control-flow";
 import type { CompilerContext } from "./context";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
@@ -48,17 +48,17 @@ export function nameValueRegister(nameId: number, scratch: number, ctx: Compiler
 
 
 export function tableNameDestination(table: AstTable, left: number, ctx: CompilerContext): number | undefined {
-  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
+  const location = readNameLocation(astNameId(table, left, ctx), ctx);
   return location ? R_R10 : undefined;
 }
 
 export function loadTableName(table: AstTable, left: number, destination: number, ctx: CompilerContext): void {
-  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
+  const location = readNameLocation(astNameId(table, left, ctx), ctx);
   if (location) loadNameLocation(destination, location, ctx.functionFrame ?? undefined, ctx);
 }
 
 export function storeTableName(table: AstTable, left: number, source: number, ctx: CompilerContext): void {
-  const location = readNameLocation(readIntern(astText(table, left), ctx), ctx);
+  const location = readNameLocation(astNameId(table, left, ctx), ctx);
   if (location) storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
 }
 
