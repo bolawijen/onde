@@ -31,14 +31,14 @@ test("typeof boolean module bindings preserves the boolean primitive type", () =
 
 test("table typeof reads primitive annotations from packed function parameter spans", () => {
   const table = parse(
-    "function inspect(value: number, flag: boolean, label: string) {}",
+    "function inspect(value: number, flag: boolean, label: string, absent: undefined) {}",
   );
   const functionIndex = Array.from(table.kinds).findIndex(
     (kind) => kind === SyntaxKind.FunctionDeclaration,
   );
   expect(functionIndex).toBeGreaterThanOrEqual(0);
 
-  const parameterNames = ["value", "flag", "label"].map((name) => {
+  const parameterNames = ["value", "flag", "label", "absent"].map((name) => {
     for (let index = 0; index < table.kinds.length; index++) {
       if (table.kinds[index] === SyntaxKind.Identifier && astTextEquals(table, index, name))
         return index;
@@ -58,6 +58,7 @@ test("table typeof reads primitive annotations from packed function parameter sp
   expect(tableTypeof(table, parameterNames[0], ctx)).toBe("number");
   expect(tableTypeof(table, parameterNames[1], ctx)).toBe("boolean");
   expect(tableTypeof(table, parameterNames[2], ctx)).toBe("string");
+  expect(tableTypeof(table, parameterNames[3], ctx)).toBe("undefined");
 });
 
 test("recursive fib keeps packed parameter annotations safe during native lowering", () => {
