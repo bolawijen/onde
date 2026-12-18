@@ -40,17 +40,22 @@ function safeIndexDivision(left: number, right: number): number | undefined {
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
-function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number {
-  // JavaScript number bitwise operators coerce both operands with ToInt32;
-  // array-index folding must use the same signed 32-bit result.
-  const a = left | 0;
-  const b = right | 0;
-  return operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
+function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
+  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
+  // Packed native array indexes preserve the full safe-integer width. These
+  // are compiler index constants, not JavaScript Number bitwise results.
+  const a = BigInt(left);
+  const b = BigInt(right);
+  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
+  const result = Number(value);
+  return Number.isSafeInteger(result) ? result : undefined;
 }
 
-function safeIndexNot(value: number): number {
-  // Unary bitwise NOT applies ToInt32 before complementing the bits.
-  return ~(value | 0);
+function safeIndexNot(value: number): number | undefined {
+  if (!Number.isSafeInteger(value)) return undefined;
+  // Preserve the full signed integer width for native index folding.
+  const result = Number(~BigInt(value));
+  return Number.isSafeInteger(result) ? result : undefined;
 }
 
 function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
