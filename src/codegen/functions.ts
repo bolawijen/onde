@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind as TypeScriptSyntaxKind } from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED } from "../parser/ast";
+import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierTextForId, nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
@@ -680,7 +680,7 @@ function functionParameterStorage(
 ): number | undefined {
   const kind = functionParameterTypeTag(table, declaration, parameterIndex);
   if (kind === AST_PARAMETER_BYTES) return PARAM_STORAGE_BYTES;
-  if (kind === AST_PARAMETER_ARRAY) return PARAM_STORAGE_ARRAY;
+  if (kind === AST_PARAMETER_ARRAY || kind === AST_PARAMETER_LINKED_SOURCE_ARRAY) return PARAM_STORAGE_ARRAY;
   if (kind === AST_PARAMETER_STRING_ARRAY)
     return PARAM_STORAGE_ARRAY | PARAM_STORAGE_STRING_ELEMENTS;
   if (kind === AST_PARAMETER_STRING) return PARAM_STORAGE_STRING;
