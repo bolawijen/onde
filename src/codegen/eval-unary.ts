@@ -5,11 +5,12 @@ import { readIntern, readNameLocation } from "../name";
 import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
-import { addImm, subImm, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, loadElem, storeElem, movFloatImm, neg, floatNeg, patchJump, pushReg, popReg } from "./control-flow";
+import { addImm, subImm, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, movQXmmFromReg, movQRegFromXmm, floatBinary, loadElem, storeElem, movFloatImm, neg, floatNeg, patchJump, pushReg, popReg } from "./control-flow";
 import { bitwiseNot32 } from "./bitwise";
 import { CMP_NE } from "./ops";
 import { tableObjectAccess } from "./eval-property-access";
-import { PROP_NUMBER } from "./tables";
+import { objectAccess } from "./object";
+import { PROP_FLOAT, PROP_NUMBER } from "./tables";
 
 export interface UnaryExpressionCallbacks {
   evaluate: (dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
@@ -17,6 +18,7 @@ export interface UnaryExpressionCallbacks {
   isFloatTable: (table: AstTable, index: number, ctx: CompilerContext) => boolean;
   evaluateFloat: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
   updateFloatName: (table: AstTable, index: number, increment: boolean, ctx: CompilerContext) => boolean;
+  updateFloatExpression: (expression: ts.Expression, increment: boolean, ctx: CompilerContext) => boolean;
   isIntegerTable: (table: AstTable, index: number, ctx: CompilerContext) => boolean;
   updateName: (nameId: number, increment: boolean, ctx: CompilerContext) => boolean;
   updateProperty: (expression: ts.Expression, increment: boolean, ctx: CompilerContext) => boolean;
@@ -42,6 +44,39 @@ function stableTableUpdateProperty(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression ||
       (table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
   return stableTableReceiver(table, table.firstChildren[index]);
+}
+
+
+function updateFloatPropertyValue(
+  dest: number,
+  access: { base: number; offset: number; slot: number },
+  increment: boolean,
+  prefix: boolean,
+  ctx: CompilerContext,
+): boolean {
+  if (access.slot < 0 || dest === access.base || access.base === 0 ||
+      ctx.objectPropValueTypes[access.slot] !== PROP_FLOAT) return false;
+  const candidates = [11, 9, 8, 10, 1, 2];
+  const updatedRegister = candidates.find(register =>
+    register !== dest && register !== access.base);
+  if (updatedRegister === undefined) return false;
+
+  loadElem(0, access.base, access.offset, 8, false, ctx);
+  movQXmmFromReg(0, 0, ctx);
+  movFloatImm(updatedRegister, 1, ctx);
+  movQXmmFromReg(1, updatedRegister, ctx);
+  floatBinary(increment ? "add" : "sub", 0, 1, ctx);
+  movQRegFromXmm(updatedRegister, 0, ctx);
+  storeElem(access.base, access.offset, updatedRegister, 8, ctx);
+
+  const previous = ctx.objectPropValues[access.slot];
+  ctx.objectPropValues[access.slot] = typeof previous === "number"
+    ? previous + (increment ? 1 : -1)
+    : undefined;
+  ctx.objectPropObjectIds[access.slot] = -1;
+  ctx.objectPropValueTypes[access.slot] = PROP_FLOAT;
+  movReg(dest, prefix ? updatedRegister : 0, ctx);
+  return true;
 }
 
 function updateTablePropertyValue(
@@ -137,6 +172,10 @@ export function unaryExpression(
             () => callbacks.updateName(nameId, increment, ctx));
         }
         if (stableTableUpdateProperty(table, operand)) {
+          const access = tableObjectAccess(table, operand, ctx, callbacks.evaluate);
+          if (!access) return false;
+          if (access.slot >= 0 && ctx.objectPropValueTypes[access.slot] === PROP_FLOAT)
+            return updateFloatPropertyValue(dest, access, increment, true, ctx);
           if (!callbacks.isIntegerTable(table, operand, ctx)) return false;
           return updateTablePropertyValue(dest, table, operand, increment, true, ctx, callbacks.evaluate);
         }
@@ -184,11 +223,22 @@ export function unaryExpression(
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
       if (unary.operand.kind === SyntaxKind.Identifier) {
         const nameId = readIntern(identifierText(unary.operand as ts.Identifier), ctx);
-        if (!readNameLocation(nameId, ctx) || callbacks.isFloat(unary.operand, ctx)) return false;
+        if (!readNameLocation(nameId, ctx)) return false;
+        if (callbacks.isFloat(unary.operand, ctx)) {
+          if (!callbacks.updateFloatExpression(unary.operand, increment, ctx)) return false;
+          return callbacks.evaluate(dest, unary.operand, ctx);
+        }
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, true, callbacks,
           () => callbacks.updateName(nameId, increment, ctx));
       }
       if (stableExpressionUpdateProperty(unary.operand)) {
+        const access = objectAccess(unary.operand, ctx);
+        if (!access || access.slot < 0) return false;
+        if (ctx.objectPropValueTypes[access.slot] === PROP_FLOAT)
+          return updateFloatPropertyValue(dest, access, increment, true, ctx);
+        const previous = ctx.objectPropValues[access.slot];
+        if (typeof previous !== "number" || !Number.isSafeInteger(previous) ||
+            ctx.objectPropValueTypes[access.slot] !== PROP_NUMBER) return false;
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, true, callbacks,
           () => callbacks.updateProperty(unary.operand, increment, ctx));
       }
@@ -221,11 +271,25 @@ export function unaryExpression(
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
       if (unary.operand.kind === SyntaxKind.Identifier) {
         const nameId = readIntern(identifierText(unary.operand as ts.Identifier), ctx);
-        if (!readNameLocation(nameId, ctx) || callbacks.isFloat(unary.operand, ctx)) return false;
+        if (!readNameLocation(nameId, ctx)) return false;
+        if (callbacks.isFloat(unary.operand, ctx)) {
+          if (!callbacks.evaluate(dest, unary.operand, ctx)) return false;
+          pushReg(dest, ctx);
+          const updated = callbacks.updateFloatExpression(unary.operand, increment, ctx);
+          popReg(dest, ctx);
+          return updated;
+        }
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, false, callbacks,
           () => callbacks.updateName(nameId, increment, ctx));
       }
       if (stableExpressionUpdateProperty(unary.operand)) {
+        const access = objectAccess(unary.operand, ctx);
+        if (!access || access.slot < 0) return false;
+        if (ctx.objectPropValueTypes[access.slot] === PROP_FLOAT)
+          return updateFloatPropertyValue(dest, access, increment, false, ctx);
+        const previous = ctx.objectPropValues[access.slot];
+        if (typeof previous !== "number" || !Number.isSafeInteger(previous) ||
+            ctx.objectPropValueTypes[access.slot] !== PROP_NUMBER) return false;
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, false, callbacks,
           () => callbacks.updateProperty(unary.operand, increment, ctx));
       }
@@ -249,6 +313,10 @@ export function unaryExpression(
         () => callbacks.updateName(nameId, increment, ctx));
     }
     if (stableTableUpdateProperty(table, operand)) {
+      const access = tableObjectAccess(table, operand, ctx, callbacks.evaluate);
+      if (!access) return false;
+      if (access.slot >= 0 && ctx.objectPropValueTypes[access.slot] === PROP_FLOAT)
+        return updateFloatPropertyValue(dest, access, increment, false, ctx);
       if (!callbacks.isIntegerTable(table, operand, ctx)) return false;
       return updateTablePropertyValue(dest, table, operand, increment, false, ctx, callbacks.evaluate);
     }
