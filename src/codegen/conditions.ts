@@ -812,10 +812,6 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
   }
   if (isFloatExpression(be.left, ctx) || isFloatExpression(be.right, ctx))
     return resolveTypeScriptFloatComparison(be.left, be.right, cmpOpOf(be.operatorToken.kind), ctx);
-  if (typeofExpression(be.left, ctx) === "number" &&
-      typeofExpression(be.right, ctx) === "number" &&
-      (!isTypeScriptIntegerExpression(be.left, ctx) || !isTypeScriptIntegerExpression(be.right, ctx)))
-    return undefined;
   const missing = resolveMissingPropertyComparison(be, op, ctx);
   return missing ?? resolveTypeScriptBinaryOperands(be, op, ctx);
 }
