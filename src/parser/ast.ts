@@ -896,18 +896,6 @@ function lexicalLength(source: Bytes, start: number, kind: number): number {
     }
     return at - start;
   }
-  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral) {
-    while (at < source.length) {
-      const byte = source.getUint8(at);
-      if (byte >= 0x30 && byte <= 0x39 || byte >= 0x41 && byte <= 0x5a ||
-          byte >= 0x61 && byte <= 0x7a || byte === 0x5f || byte === 0x2e) at++;
-      else if ((byte === 0x2b || byte === 0x2d) && at > start &&
-          (source.getUint8(at - 1) === 0x65 || source.getUint8(at - 1) === 0x45 ||
-           source.getUint8(at - 1) === 0x70 || source.getUint8(at - 1) === 0x50)) at++;
-      else break;
-    }
-    return at - start;
-  }
   while (at < source.length) {
     const byte = source.getUint8(at);
     if (byte === 0x24 || byte === 0x5f || byte >= 0x80 ||
