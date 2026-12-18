@@ -53,8 +53,14 @@ function initializeProcessStackBase(ctx: CompilerContext): void {
 }
 
 function registerPluginFunctions(ctx: CompilerContext): void {
-  for (const m of ctx.modules) {
-    for (const [name, fn] of Object.entries(m.members)) {
+  const moduleCount = ctx.modules.length;
+  for (let moduleIndex = 0; moduleIndex < moduleCount; moduleIndex++) {
+    const module = ctx.modules[moduleIndex];
+    const entries = Object.entries(module.members);
+    for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
+      const entry = entries[entryIndex];
+      const name = entry[0];
+      const fn = entry[1];
       const id = writeIntern(name, ctx);
       ctx.builtins[id] = fn;
     }
@@ -196,9 +202,12 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   if (entryId !== undefined) {
     for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
       const dependency = dependencies[dependencyIndex];
-      if (dependency.sourceId !== entryId) continue;
-      addWarning(ctx, `linked module identity "${entryId}" duplicates the entry module`);
-      return ctx;
+      const dependencySourceId = dependency.sourceId;
+      const duplicateIdentity = dependencySourceId === entryId;
+      if (duplicateIdentity) {
+        addWarning(ctx, `linked module identity "${entryId}" duplicates the entry module`);
+        return ctx;
+      }
     }
   }
   return generateModulesInternal(entry, dependencies, ctx);
