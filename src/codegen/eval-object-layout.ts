@@ -4,7 +4,7 @@ import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { funcIndexById } from "./functions";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { objectPropertySlotById, PROP_OBJECT } from "./tables";
 
 /**
@@ -30,7 +30,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return -1;
-    properties.unshift(readIntern(astText(table, property), ctx));
+    properties.unshift(astNameId(table, property, ctx));
     root = receiver;
     while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
            table.kinds[root] === SyntaxKind.AsExpression ||
@@ -44,7 +44,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   if (table.kinds[root] === SyntaxKind.CallExpression) {
     layout = objectReturnLayout(table, root, ctx);
   } else if (table.kinds[root] === SyntaxKind.Identifier) {
-    const rootId = readIntern(astText(table, root), ctx);
+    const rootId = astNameId(table, root, ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
     if (rootId >= 0 && ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
@@ -101,8 +101,8 @@ function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContex
   const property = receiverNode === -1 ? -1 : table.nextSiblings[receiverNode];
   const receiver = unwrapExpression(table, receiverNode);
   if (receiver === -1 || property === -1) return -1;
-  const namespaceId = readIntern(astText(table, receiver), ctx);
-  const memberId = readIntern(astText(table, property), ctx);
+  const namespaceId = astNameId(table, receiver, ctx);
+  const memberId = astNameId(table, property, ctx);
   if (namespaceId < 0 || memberId < 0) return -1;
   return namespaceFunction(namespaceId, memberId, ctx) ?? funcIndexById(memberId, ctx);
 }
@@ -122,7 +122,7 @@ export function objectReturnLayout(table: AstTable, call: number, ctx: CompilerC
   if (callee === -1) return -1;
   let fi = -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) {
-    fi = funcIndexById(readIntern(astText(table, callee), ctx), ctx);
+    fi = funcIndexById(astNameId(table, callee, ctx), ctx);
   } else if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiverNode = table.firstChildren[callee];
     const receiver = unwrapExpression(table, receiverNode);
