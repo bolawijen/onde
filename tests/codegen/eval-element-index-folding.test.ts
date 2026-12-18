@@ -4,7 +4,7 @@ import { expr } from "../../src/codegen/eval";
 import { elementIndexConstant } from "../../src/codegen/eval-element-access";
 import { compile } from "../harness";
 
-test("element index bitwise constants use JavaScript ToInt32 semantics", () => {
+test("element index bitwise constants preserve native 64-bit semantics", () => {
   const ctx = compile(
     "let values = [10, 20, 30, 40]; " +
     "const andValue = values[4294967297 & 3]; " +
@@ -34,7 +34,7 @@ test("TypeScript expression adapter folds bitwise element indexes with 32-bit co
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("elementIndexConstant applies JavaScript ToInt32 to bitwise operands", () => {
+test("elementIndexConstant preserves native 64-bit bitwise operands", () => {
   const ctx = compile("");
   const source = createSourceFile(
     "element-index-bitwise.ts",
@@ -53,5 +53,5 @@ test("elementIndexConstant applies JavaScript ToInt32 to bitwise operands", () =
   );
 
   expect(expressions.map(expression => elementIndexConstant(expression, ctx)))
-    .toEqual([1, 1, 3, 1]);
+    .toEqual([1, 4294967297, 3, -4294967295]);
 });
