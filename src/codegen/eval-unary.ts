@@ -162,7 +162,7 @@ export function unaryExpression(
       if (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) {
         const increment = operator === SyntaxKind.PlusPlusToken;
         if (table.kinds[operand] === SyntaxKind.Identifier) {
-          const nameId = readIntern(astText(table, operand), ctx);
+          const nameId = astNameId(table, operand, ctx);
           if (!readNameLocation(nameId, ctx)) return false;
           if (ctx.floatVars[nameId] === 1) {
             if (!callbacks.updateFloatName(table, operand, increment, ctx)) return false;
@@ -300,7 +300,7 @@ export function unaryExpression(
     if (operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken) return false;
     const increment = operator === SyntaxKind.PlusPlusToken;
     if (table.kinds[operand] === SyntaxKind.Identifier) {
-      const nameId = readIntern(astText(table, operand), ctx);
+      const nameId = astNameId(table, operand, ctx);
       if (!readNameLocation(nameId, ctx)) return false;
       if (ctx.floatVars[nameId] === 1) {
         if (!callbacks.evaluateFloat(dest, table, ctx, operand)) return false;
