@@ -8,8 +8,9 @@ import { parse } from "../harness";
 type Context = ReturnType<typeof createContext>;
 
 function emittedStrings(ctx: Context): string[] {
-  const bytes = ctx.internPool.buffer.subarray(0, ctx.internPool.length);
-  return new TextDecoder().decode(bytes).split(String.fromCharCode(0));
+  const decoder = new TextDecoder();
+  return ctx.internStarts.map((start, id) =>
+    decoder.decode(ctx.internPool.buffer.subarray(start, start + ctx.internLengths[id])));
 }
 
 function compileNative(source: string): Context {
