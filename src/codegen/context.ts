@@ -6,12 +6,12 @@ import type { AstTable } from "../parser/ast";
 import type { FunctionFrameLayout } from "./frame-layout";
 
 export type PluginModuleTable = [
-  specifiers: string[],
-  loaders: string[],
-  memberStarts: number[],
-  memberCounts: number[],
-  memberNames: string[],
-  memberFunctions: ((argList: number, ctx: CompilerContext) => any)[],
+  string[],
+  string[],
+  number[],
+  number[],
+  string[],
+  ((argList: number, ctx: CompilerContext) => any)[],
 ];
 
 export const PARAM_LAYOUT_LINKED_SOURCE_ARRAY = 3;
