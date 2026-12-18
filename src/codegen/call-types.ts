@@ -409,6 +409,20 @@ function tableObjectPropertyType(layout: number, propertyId: number, ctx: Compil
   return undefined;
 }
 
+export function tableIsNull(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  let node = index;
+  while (node >= 0 && (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression))
+    node = table.firstChildren[node];
+  if (node < 0) return false;
+  if (table.kinds[node] === SyntaxKind.NullKeyword) return true;
+  if (table.kinds[node] !== SyntaxKind.Identifier) return false;
+  const id = astNameId(table, node, ctx);
+  return id >= 0 && ctx.nullVars[id] === 1;
+}
+
 export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
@@ -590,6 +604,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
     if (id !== -1 && ctx.undefinedVars[id] === 1) return "undefined";
+    if (id !== -1 && ctx.nullVars[id] === 1) return "object";
     if (id !== -1 && ctx.booleanVars[id] === 1) return "boolean";
     if (id !== -1 && ctx.activeFunction !== undefined && ctx.activeFunction >= 0) {
       const fi = ctx.activeFunction;
