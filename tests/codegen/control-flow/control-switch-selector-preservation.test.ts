@@ -19,7 +19,7 @@ function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>
   return false;
 }
 
-function expectSwitchSelectorSpill(instructions: Uint8Array): void {
+function expectSwitchSelectorSpill(instructions: ArrayLike<number>): void {
   const spill = createContext();
   subImm(4, 16, spill);
   store(4, 0, 10, spill);
