@@ -29,10 +29,31 @@ import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { tableTypeof } from "./call-types";
 import { CMP_NE } from "./ops";
 import { storeNameLocation } from "./local-storage";
+import { isIntegerExpression } from "./eval-integers";
 
 type CodegenCheckpoint = Record<string, unknown> & {
   pluginErrors: string[];
 };
+
+function thrownValuesAreIntegers(table: AstTable, body: number, ctx: CompilerContext): boolean {
+  if (body < 0) return false;
+  const pending = [body];
+  let found = false;
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    const kind = table.kinds[node];
+    if (node !== body &&
+        (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction)) continue;
+    if (kind === SyntaxKind.ThrowStatement) {
+      const value = table.firstChildren[node];
+      if (value < 0 || !isIntegerExpression(table, value, ctx)) return false;
+      found = true;
+    }
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+      pending.push(child);
+  }
+  return found;
+}
 
 function isCheckpointArray(value: unknown): value is unknown[] {
   if (value === null || typeof value !== "object") return false;
@@ -1220,9 +1241,17 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
             addWarning(ctx, `source TryStatement at byte ${table.starts[index]} cannot allocate catch binding`);
             return;
           }
+          const previousInteger = ctx.integerVars[bindingId] ?? 0;
+          const previousFloat = ctx.floatVars[bindingId] ?? 0;
+          if (thrownValuesAreIntegers(table, tryBody, ctx)) {
+            ctx.integerVars[bindingId] = 1;
+            ctx.floatVars[bindingId] = 0;
+          }
           storeNameLocation(bindingLocation, R_RAX, ctx.functionFrame ?? undefined, ctx);
           visit(catchBody, table, ctx);
           popLocalNameScope(ctx);
+          ctx.integerVars[bindingId] = previousInteger;
+          ctx.floatVars[bindingId] = previousFloat;
         } else {
           visit(catchBody, table, ctx);
         }
