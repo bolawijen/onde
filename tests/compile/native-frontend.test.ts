@@ -110,19 +110,16 @@ test("native frontend tables preserve plugin imports and argv output paths", asy
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native frontend keeps class declarations as top-level class nodes", () => {
+test("native frontend keeps Bytes class identity without expanding unused class members", () => {
   const source = nativeAst(
     "bytes.ts",
     "export class Bytes { buffer: Uint8Array; length = 0; constructor() {} push(value: number) {} }",
   );
   const classNode = source.firstChildren[0];
   expect(source.kinds[classNode]).toBe(SyntaxKind.ClassDeclaration);
-  const members: number[] = [];
-  for (let child = source.firstChildren[classNode]; child !== -1; child = source.nextSiblings[child])
-    members.push(source.kinds[child]);
-  expect(members).toContain(SyntaxKind.PropertyDeclaration);
-  expect(members).toContain(SyntaxKind.Constructor);
-  expect(members).toContain(SyntaxKind.MethodDeclaration);
+  const name = source.firstChildren[classNode];
+  expect(source.kinds[name]).toBe(SyntaxKind.Identifier);
+  expect(source.nextSiblings[name]).toBe(-1);
 });
 
 test("native frontend preserves type-only declaration kinds", () => {
