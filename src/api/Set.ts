@@ -67,6 +67,8 @@ export function setConstruction(
 
 function emitSearch(ctx: CompilerContext): number {
   loadElem(RDX, R8, 0, 8, false, ctx);
+  // Remember the first deleted slot so inserts can reuse tombstones.
+  movImm(R10, -1, ctx);
   movImm(R11, 0, ctx);
   const loop = ctx.instructs.length;
   cmp({ reg: R11 }, { reg: RDX }, ctx);
@@ -76,22 +78,40 @@ function emitSearch(ctx: CompilerContext): number {
   addImm(RCX, SET_STATES_OFFSET, ctx);
   loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
   cmp({ reg: RAX }, { imm: 1 }, ctx);
-  const skipInactive = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  const notActive = jccFalse(cmpJccFalse(CMP_EQ), ctx);
 
   movReg(RCX, R8, ctx);
   addImm(RCX, SET_KEYS_OFFSET, ctx);
   loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
   cmp({ reg: RAX }, { reg: R9 }, ctx);
-  const skipDifferentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  const differentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   const found = jmp(ctx);
 
+  const inactive = ctx.instructs.length;
+  patchJump(notActive, inactive, ctx);
+  // State 2 is a deleted slot; keep the first one for a later insertion.
+  cmp({ reg: RAX }, { imm: 2 }, ctx);
+  const notDeleted = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  cmp({ reg: R10 }, { imm: -1 }, ctx);
+  const alreadyRemembered = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  movReg(R10, R11, ctx);
+  patchJump(alreadyRemembered, ctx.instructs.length, ctx);
+
   const next = ctx.instructs.length;
-  patchJump(skipInactive, next, ctx);
-  patchJump(skipDifferentKey, next, ctx);
+  patchJump(differentKey, next, ctx);
+  patchJump(notDeleted, next, ctx);
   addImm(R11, 1, ctx);
   patchJump(jmp(ctx), loop, ctx);
 
-  patchJump(exhausted, ctx.instructs.length, ctx);
+  const end = ctx.instructs.length;
+  patchJump(exhausted, end, ctx);
+  cmp({ reg: R10 }, { imm: -1 }, ctx);
+  const noDeletedSlot = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  const selected = jmp(ctx);
+  const deletedSlot = ctx.instructs.length;
+  movReg(R11, R10, ctx);
+  patchJump(noDeletedSlot, deletedSlot, ctx);
+  patchJump(selected, ctx.instructs.length, ctx);
   return found;
 }
 
@@ -115,9 +135,14 @@ function emitAppend(dest: number, ctx: CompilerContext): void {
   movImm(RAX, 1, ctx);
   storeAt(SET_STATES_OFFSET, RAX, ctx);
 
+  // Advance the high-water mark only when appending past its end.
+  loadElem(RDX, R8, 0, 8, false, ctx);
+  cmp({ reg: R11 }, { reg: RDX }, ctx);
+  const reused = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   movReg(RAX, R11, ctx);
   addImm(RAX, 1, ctx);
   storeElem(R8, 0, RAX, 8, ctx);
+  patchJump(reused, ctx.instructs.length, ctx);
   loadElem(RAX, R8, 8, 8, false, ctx);
   addImm(RAX, 1, ctx);
   storeElem(R8, 8, RAX, 8, ctx);
@@ -138,7 +163,9 @@ function emitMapOperation(dest: number, method: string, ctx: CompilerContext): v
     return;
   }
 
+  if (method === "set" || method === "add") pushReg(R10, ctx);
   const found = emitSearch(ctx);
+  if (method === "set" || method === "add") popReg(R10, ctx);
   if (method === "set" || method === "add") {
     emitAppend(dest, ctx);
     patchJump(found, ctx.instructs.length, ctx);
