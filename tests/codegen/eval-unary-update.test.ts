@@ -37,6 +37,9 @@ function lower(source: string) {
     updateFloatName() {
       return true;
     },
+    updateFloatExpression() {
+      return true;
+    },
     isIntegerTable() {
       return true;
     },
