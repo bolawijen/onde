@@ -17,7 +17,7 @@ import { validatePatches } from "./stage0/internals/patch";
 // self compile. using bun bundler for now
 if (["build", "compile"].includes(Bun.argv[2])) {
   const proc = Bun.spawn(["./bin/stage0", "./src/stage0.ts", "-o", "./bin/stage0"], {
-  // const proc = Bun.spawn(["bun", "build", "./src/onde.ts", "--outfile=./bin/onde", "--compile"], {
+  // The Bun launcher is only the first-stage driver; Stage0 emits the native ELF.
     stdio: ["inherit", "inherit", "inherit"],
   });
   process.exit(await proc.exited);
@@ -28,7 +28,7 @@ const src = await Bun.file(inputPath).text();
 const oIdx = Bun.argv.indexOf("-o");
 const out = oIdx !== -1 && Bun.argv[oIdx + 1] ? Bun.argv[oIdx + 1] : (Bun.argv[4] ?? "out");
 
-console.log(`== ONDE ==\nCompiling ${inputPath} ...`);
+console.log("== STAGE0 ==\nCompiling source...");
 
 // ─── Parse ───────────────────────────────────────────────────────────────
 const sf = ts.createSourceFile(path.basename(inputPath), src, ts.ScriptTarget.Latest, true);
@@ -77,4 +77,4 @@ closeSync(fd);
 chmodSync(out, 0o755);
 
 if (process.env.NODE_ENV !== 'test')
-  console.log(`wrote ${out} (${fileSize} bytes)`);
+  console.log("Stage0 ELF written.");
