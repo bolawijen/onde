@@ -20,6 +20,8 @@ import { store } from "./control-flow";
 import { movPatch } from "./patch";
 
 function hasBunArgvReference(table: AstTable): boolean {
+  if (table.kinds === undefined || table.firstChildren === undefined ||
+      table.nextSiblings === undefined) return false;
   for (let index = 0; index < table.nodeCount; index++) {
     if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) continue;
     const receiver = table.firstChildren[index];
