@@ -89,9 +89,11 @@ test("AST identifier spans intern directly from UTF-8 bytes", () => {
     internPool: new Bytes(0),
   } as unknown as CompilerContext;
 
-  const first = astNameId(ast, identifiers[0], ctx);
-  const second = astInternId(ast, identifiers[1], ctx);
+  const missing = astNameId(ast, identifiers[0], ctx);
+  const first = astInternId(ast, identifiers[0], ctx);
+  const second = astNameId(ast, identifiers[1], ctx);
 
+  expect(missing).toBe(-1);
   expect(first).toBe(second);
   expect(ctx.internStarts.length).toBe(1);
   expect(readInternText(first, ctx)).toBe("λ");
