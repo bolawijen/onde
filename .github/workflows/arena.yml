@@ -13,6 +13,7 @@ on:
       - arena/run-all.ts
       - arena/arena.ts
       - src/codegen/**
+      - src/parser/**
       - src/plugins/fs.ts
 
 permissions:
