@@ -244,7 +244,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     if (ts.isFunctionLike(node)) {
       for (const parameter of node.parameters) {
         if (ts.isIdentifier(parameter.name))
-          parameterTypes.set(parameter.name.getStart(sourceFile), parameterTypeKind(parameter.type));
+          parameterTypes.set(sourceNodeStart(text, parameter.name.pos, parameter.name.end), parameterTypeKind(parameter.type));
       }
     }
     ts.forEachChild(node, collectParameterTypes);
