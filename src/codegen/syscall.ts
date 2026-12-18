@@ -1,5 +1,5 @@
 import type { CompilerContext } from "./context";
-import { jccFalse, movImm, movReg, patchJump, popReg, pushReg } from "./control-flow";
+import { cmp, jccFalse, movImm, movReg, patchJump, popReg, pushReg } from "./control-flow";
 import { emitRuntimeException } from "./runtime-exception";
 import { isNameVarRegister } from "../name";
 
@@ -41,6 +41,16 @@ export const CLOCK_MONOTONIC = 1;
 const REG_R12 = 12;
 const PROT_RW = PROT_READ | PROT_WRITE;
 const MAP_ANON_PRIVATE = MAP_PRIVATE | MAP_ANONYMOUS;
+
+// Linux x86-64 reserves only -4095..-1 for syscall errors. Checking the
+// unsigned boundary avoids treating every negative RAX value as errno.
+export function checkSyscallResult(ctx: CompilerContext, cleanup?: () => void): void {
+  cmp({ reg: 0 }, { imm: -4095 }, ctx);
+  const success = jccFalse(0x82, ctx); // jb: unsigned RAX < -4095 means no errno
+  if (cleanup) cleanup();
+  emitRuntimeException(ctx);
+  patchJump(success, ctx.instructs.length, ctx);
+}
 // Sizes are passed through `mov esi, imm32`; keep requested allocations within
 // a conservative positive signed-32-bit limit.
 export const MAX_MMAP_SIZE = 0x7ffff000;
@@ -57,10 +67,8 @@ export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerCo
   movImm(10, MAP_ANON_PRIVATE, ctx);
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
-  ctx.instructs.push(0x0f, 0x05, 0x48, 0x85, 0xc0); // syscall; test rax, rax
-  const success = jccFalse(0x89, ctx); // jns success
-  emitRuntimeException(ctx);
-  patchJump(success, ctx.instructs.length, ctx);
+  ctx.instructs.push(0x0f, 0x05); // syscall
+  checkSyscallResult(ctx);
   if (dest !== 0) movReg(dest, 0, ctx);
 }
 
@@ -114,12 +122,8 @@ export function mmap(size: number, dest: number, ctx: CompilerContext): void {
     0x0f, 0x05,                                              // syscall
   );
 
-  // mmap returns -errno on failure. Route it through the same active
-  // catch/finally stack as exceptions raised by user functions and plugins.
-  ctx.instructs.push(0x48, 0x85, 0xc0); // test rax, rax
-  const success = jccFalse(0x89, ctx); // jns success
-  emitRuntimeException(ctx);
-  patchJump(success, ctx.instructs.length, ctx);
+  // Route Linux syscall errors through the active catch/finally stack.
+  checkSyscallResult(ctx);
 
   if (dest === REG_R12) ctx.instructs.push(0x49, 0x89, 0xc4); // mov r12, rax
   if (dest !== REG_R12) movReg(dest, 0, ctx);               // mov dest, rax
