@@ -369,5 +369,132 @@ test("actual onde -> codegen index -> codegen source chain lowers AstTable", asy
   )).toBe(false);
 });
 
+test("actual selfhost dependency graph preserves AstTable visit lowering", async () => {
+  const entryId = process.cwd() + "/src/onde.ts";
+  const entryText = await Bun.file(entryId).text();
+  const entry = nativeAst(entryId, entryText);
+  const modules = [];
+  const imports = [];
+  const loadedIds = [entryId];
+  const stackSources = [entryId];
+  const stackAsts = [entry];
+  const stackIndexes = [0];
 
+  while (stackSources.length > 0) {
+    const depth = stackSources.length - 1;
+    const sourceId = stackSources[depth];
+    const sourceAst = stackAsts[depth];
+    const next = stackIndexes[depth];
+    if (next >= moduleImportCount(sourceAst)) {
+      stackSources.pop();
+      stackAsts.pop();
+      stackIndexes.pop();
+      continue;
+    }
+    const specifier = moduleImportAt(sourceAst, next);
+    stackIndexes[depth] = next + 1;
+    if (specifier === undefined) continue;
+    const targetId = resolveModulePathSync(sourceId, specifier);
+    let edgeIndex = -1;
+    for (let i = 0; i < imports.length; i++) {
+      if (imports[i].importerId === sourceId && imports[i].specifier === specifier) {
+        edgeIndex = i;
+        break;
+      }
+    }
+    if (edgeIndex !== -1) continue;
+    if (targetId === undefined) continue;
+    imports.push({ importerId: sourceId, specifier, sourceId: targetId });
+    let isLoaded = false;
+    for (let i = 0; i < loadedIds.length; i++) {
+      if (loadedIds[i] === targetId) { isLoaded = true; break; }
+    }
+    if (isLoaded) continue;
+
+    const text = await Bun.file(targetId).text();
+    const ast = nativeAst(targetId, text);
+    loadedIds.push(targetId);
+    modules.push({ specifier, sourceId: targetId, ast });
+    stackSources.push(targetId);
+    stackAsts.push(ast);
+    stackIndexes.push(0);
+  }
+
+  const ctx = createContext();
+  ctx.modules = loadModules();
+  configureSelfhostContext(ctx);
+  generateModules(entry, modules, ctx, entryId, imports);
+
+  expect(modules.length).toBeGreaterThan(10);
+  const codegenModule = modules.find(module => module.sourceId.endsWith("/src/codegen/codegen.ts"));
+  expect(codegenModule).toBeDefined();
+
+  const visitIndices = ctx.funcNames.map((id, index) => index).filter(index =>
+    readInternText(ctx.funcNames[index], ctx) === "visit" &&
+    ctx.funcSources[index]?.source.length === codegenModule?.ast.source.length
+  );
+  expect(visitIndices.length).toBeGreaterThanOrEqual(2);
+
+  const codegenVisitIndex = visitIndices.find(index =>
+    ctx.funcOwnerSources[index] === ctx.funcSources[index]
+  );
+  expect(codegenVisitIndex).toBeDefined();
+  const aliasVisitIndex = visitIndices.find(index =>
+    ctx.funcOwnerSources[index] !== ctx.funcSources[index]
+  );
+  expect(aliasVisitIndex).toBeDefined();
+
+  const astTableFields = new Set([
+    "source", "nodeCount", "kinds", "firstChildren", "nextSiblings", "starts",
+    "operatorKinds", "numericValues", "nameIds", "literalStarts", "literalLengths",
+    "literalValid", "parameterTypes", "parameterInitializers", "returnTypes",
+    "literalBytes", "flags", "owners", "ends", "building",
+  ]);
+  const visitIndicesToCheck = [codegenVisitIndex as number, aliasVisitIndex as number];
+  for (const visitIndex of visitIndicesToCheck) {
+    const parameterStart = ctx.funcParamStarts[visitIndex];
+    expect(readInternText(ctx.funcParamNames[parameterStart + 1], ctx)).toBe("table");
+    expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
+
+    ctx.activeFunction = visitIndex;
+    const codegenSource = ctx.funcSources[visitIndex];
+    const declaration = ctx.funcStmts[visitIndex] ?? -1;
+    expect(declaration).toBeGreaterThanOrEqual(0);
+
+    // Find AstTable field accesses structurally inside this visit declaration.
+    // Diagnostic byte offsets are deliberately not used: warning offsets can
+    // refer to a different aliased source instance in the full module graph.
+    const pending = [declaration];
+    let resolvedTableAccesses = 0;
+    while (pending.length > 0) {
+      const node = pending.pop()!;
+      const kind = codegenSource.kinds[node];
+      if (node !== declaration &&
+          (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
+        continue;
+
+      if (kind === SyntaxKind.PropertyAccessExpression) {
+        const receiver = codegenSource.firstChildren[node];
+        const property = receiver < 0 ? -1 : codegenSource.nextSiblings[receiver];
+        if (receiver >= 0 && property >= 0 &&
+            codegenSource.kinds[receiver] === SyntaxKind.Identifier &&
+            readUtf8(codegenSource.source, codegenSource.starts[receiver], nodeLength(codegenSource, receiver)) === "table") {
+          const propertyName = readUtf8(
+            codegenSource.source,
+            codegenSource.starts[property],
+            nodeLength(codegenSource, property),
+          );
+          if (astTableFields.has(propertyName)) {
+            expect(tableObjectAccess(codegenSource, node, ctx)).toBeDefined();
+            resolvedTableAccesses++;
+          }
+        }
+      }
+
+      for (let child = codegenSource.firstChildren[node]; child !== -1; child = codegenSource.nextSiblings[child])
+        pending.push(child);
+    }
+    expect(resolvedTableAccesses).toBeGreaterThan(0);
+  }
+});
 
