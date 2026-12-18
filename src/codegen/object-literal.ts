@@ -1,15 +1,81 @@
 import { SyntaxKind } from "../parser/syntax";
 import { nodeLength } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { readUtf8 } from "../name";
+import { readUtf8, readIntern, readNumericConstant } from "../name";
 import { writeIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { byteInstanceCapacity, ensureByteInstanceLayout } from "./bytes";
-import { createObjectLayout, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, stringAddr } from "./tables";
+import { createObjectLayout, evalSourceString, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, PROP_UNDEFINED, stringAddr } from "./tables";
 import { mmap } from "./syscall";
 import { movImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow";
 
 type LiteralProperty = { name: string; type: number; value: any };
+
+function sourceValuePropertyType(
+  table: AstTable, index: number, ctx: CompilerContext, depth = 0,
+): number {
+  if (index < 0 || depth > 64) return PROP_UNKNOWN;
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression) {
+    node = table.firstChildren[node];
+    if (node < 0) return PROP_UNKNOWN;
+  }
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.TypeOfExpression)
+    return PROP_STRING;
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.PrefixUnaryExpression)
+    return kind === SyntaxKind.PrefixUnaryExpression &&
+      operatorText(table, node) === "!" ? PROP_BOOLEAN : PROP_NUMBER;
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ||
+      kind === SyntaxKind.DeleteExpression) return PROP_BOOLEAN;
+  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.NewExpression)
+    return PROP_OBJECT;
+  if (kind === SyntaxKind.VoidExpression) return PROP_UNDEFINED;
+  if (kind === SyntaxKind.Identifier) {
+    const name = readUtf8(table.source, table.starts[node], nodeLength(table, node));
+    if (name === "undefined") return PROP_UNDEFINED;
+    const id = readIntern(name, ctx);
+    if (id < 0) return PROP_UNKNOWN;
+    if (ctx.runtimeStringVars[id] || evalSourceString(table, node, ctx) !== undefined)
+      return PROP_STRING;
+    if (ctx.booleanVars[id]) return PROP_BOOLEAN;
+    if (ctx.floatVars[id] || ctx.integerVars[id] || readNumericConstant(id, ctx) !== undefined)
+      return PROP_NUMBER;
+    if (ctx.arrayVars[id] === 1 || (ctx.objectLayouts[id] ?? -1) >= 0)
+      return PROP_OBJECT;
+    return PROP_UNKNOWN;
+  }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, node);
+    const left = table.firstChildren[node];
+    const right = left < 0 ? -1 : table.nextSiblings[left];
+    if (left < 0 || right < 0) return PROP_UNKNOWN;
+    if (["==", "===", "!=", "!==", "<", "<=", ">", ">=", "in"].includes(operator))
+      return PROP_BOOLEAN;
+    const leftType = sourceValuePropertyType(table, left, ctx, depth + 1);
+    const rightType = sourceValuePropertyType(table, right, ctx, depth + 1);
+    if (operator === "+")
+      return leftType === PROP_STRING || rightType === PROP_STRING ? PROP_STRING : PROP_NUMBER;
+    if (operator === "&&" || operator === "||" || operator === "??")
+      return leftType === rightType ? leftType : PROP_UNKNOWN;
+    return PROP_NUMBER;
+  }
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const condition = table.firstChildren[node];
+    const whenTrue = condition < 0 ? -1 : table.nextSiblings[condition];
+    const whenFalse = whenTrue < 0 ? -1 : table.nextSiblings[whenTrue];
+    if (whenTrue < 0 || whenFalse < 0) return PROP_UNKNOWN;
+    const trueType = sourceValuePropertyType(table, whenTrue, ctx, depth + 1);
+    const falseType = sourceValuePropertyType(table, whenFalse, ctx, depth + 1);
+    return trueType === falseType ? trueType : PROP_UNKNOWN;
+  }
+  return PROP_UNKNOWN;
+}
 
 function decodePropertyString(text: string): string | undefined {
   if (text.length < 2 || text[0] !== text[text.length - 1] ||
@@ -316,7 +382,8 @@ function materializeObjectLiteralState(args: any): number | undefined {
       args.ctx.objectPropValues[state.slot] = state.number;
       storeElemImm(args.dest, state.offset, state.number, 8, args.ctx);
     } else if (state.kind === SyntaxKind.NullKeyword) {
-      args.ctx.objectPropValueTypes[state.slot] = PROP_UNKNOWN;
+      args.ctx.objectPropValueTypes[state.slot] = PROP_OBJECT;
+      args.ctx.objectPropObjectIds[state.slot] = -1;
       storeElemImm(args.dest, state.offset, 0, 8, args.ctx);
     } else if (state.kind === SyntaxKind.StringLiteral || state.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
       state.raw = readUtf8(args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value));
@@ -354,12 +421,37 @@ function materializeObjectLiteralState(args: any): number | undefined {
       args.ctx.objectPropValueTypes[state.slot] = PROP_OBJECT;
       storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
     } else {
+      // A shorthand/static string alias may have no runtime variable slot:
+      // materialize its known initializer directly instead of dropping it.
+      state.staticString = evalSourceString(args.table, state.value, args.ctx);
       pushReg(args.dest, args.ctx);
-      state.evaluated = args.evalValue(state.scratch, args.table, state.value, args.ctx);
+      if (state.staticString !== undefined) {
+        stringAddr(state.scratch, state.staticString, args.ctx);
+        state.evaluated = true;
+      } else {
+        state.evaluated = args.evalValue(state.scratch, args.table, state.value, args.ctx);
+      }
       popReg(args.dest, args.ctx);
       if (!state.evaluated) return undefined;
-      args.ctx.objectPropValueTypes[state.slot] =
-        state.kind === SyntaxKind.ArrayLiteralExpression ? PROP_OBJECT : PROP_UNKNOWN;
+
+      state.valueType = sourceValuePropertyType(args.table, state.value, args.ctx);
+      args.ctx.objectPropValueTypes[state.slot] = state.valueType;
+      if (state.valueType === PROP_STRING && state.staticString !== undefined)
+        args.ctx.objectPropValues[state.slot] = writeIntern(state.staticString, args.ctx);
+      if (state.valueType === PROP_NUMBER && args.table.kinds[state.value] === SyntaxKind.Identifier) {
+        state.valueId = readIntern(readUtf8(
+          args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value),
+        ), args.ctx);
+        args.ctx.objectPropValues[state.slot] =
+          state.valueId < 0 ? undefined : readNumericConstant(state.valueId, args.ctx);
+      }
+      if (state.valueType === PROP_OBJECT && args.table.kinds[state.value] === SyntaxKind.Identifier) {
+        state.valueId = readIntern(readUtf8(
+          args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value),
+        ), args.ctx);
+        args.ctx.objectPropObjectIds[state.slot] =
+          state.valueId < 0 ? -1 : (args.ctx.objectLayouts[state.valueId] ?? -1);
+      }
       storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
     }
   }
