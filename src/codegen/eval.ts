@@ -408,7 +408,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
                 astTextEquals(table, receiver, "base") &&
                 property >= 0 && astTextEquals(table, property, "slice") &&
                 firstArgument >= 0 && table.kinds[firstArgument] === SyntaxKind.NumericLiteral &&
-                secondArgument >= 0 && table.kinds[secondArgument] === SyntaxKind.NumericLiteral &&
+                secondArgument >= 0 &&
+                (table.kinds[secondArgument] === SyntaxKind.NumericLiteral ||
+                  table.kinds[secondArgument] === SyntaxKind.PrefixUnaryExpression &&
+                    table.kinds[table.firstChildren[secondArgument]] === SyntaxKind.NumericLiteral) &&
                 table.nextSiblings[secondArgument] === -1 &&
                 (suffix === ".ts" || suffix === ".tsx");
               return leftString && rightString && (ctx.deferPluginErrors || modulePathSuffix) &&
