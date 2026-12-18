@@ -39,5 +39,5 @@ test("typeof does not infer an untyped shadowing parameter from a global variabl
   expect(Array.from(ctx.warnings).some(message =>
     message.includes("TypeOfExpression") || message.includes("typeof")
   )).toBe(true);
-  expect(internedText(ctx)).not.toContain("module string");
+  expect(internedText(ctx).split("\\0")).not.toContain("string");
 });
