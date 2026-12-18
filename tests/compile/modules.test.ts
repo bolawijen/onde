@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../src/codegen";
 import { visit } from "../../src/codegen/codegen";
-import { createContext } from "../../src/codegen/context";
+import { createContext, type PluginModuleTable } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { Bytes } from "../../src/bytes";
 import { parse as parseSource } from "../../src/parser/parse";
@@ -11,6 +11,14 @@ import { exportedLocalName, exportedNames } from "../../src/codegen/module-symbo
 import { loadModuleGraph } from "../../src/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
 import type * as ts from "typescript";
+
+function pluginModuleTable(
+  specifier: string,
+  memberNames: string[],
+  memberFunctions: ((argList: number, ctx: any) => any)[],
+): PluginModuleTable {
+  return [[specifier], ["object"], [0], [memberNames.length], memberNames, memberFunctions];
+}
 
 test("named export aliases resolve to their local symbol", () => {
   const source = parse("function internal() { return 1; } export { internal as public };");
@@ -313,12 +321,11 @@ test("linker resolves function calls across transitive modules in either order",
 
 test("linked dependency resolves a named plugin import", () => {
   const ctx = createContext();
-  ctx.modules = [{
-    specifier: "probe",
-    loader: "object",
-    memberNames: ["ping"],
-    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
-  }];
+  ctx.modules = pluginModuleTable(
+    "probe",
+    ["ping"],
+    [(_args, state) => { state.instructs.push(0x90); }],
+  );
 
   generateModules(
     parse('import { run } from "./runner"; run();'),
@@ -335,12 +342,11 @@ test("linked dependency resolves a named plugin import", () => {
 
 test("linked dependency accepts a plugin side-effect import", () => {
   const ctx = createContext();
-  ctx.modules = [{
-    specifier: "probe",
-    loader: "object",
-    memberNames: ["ping"],
-    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
-  }];
+  ctx.modules = pluginModuleTable(
+    "probe",
+    ["ping"],
+    [(_args, state) => { state.instructs.push(0x90); }],
+  );
 
   generateModules(
     parse('import { run } from "./runner"; run();'),
@@ -565,12 +571,11 @@ test("linker erases explicit type-only namespace imports", () => {
 
 test("import binds an aliased plugin function to its local name", () => {
   const ctx = createContext();
-  ctx.modules = [{
-    specifier: "probe",
-    loader: "object",
-    memberNames: ["ping"],
-    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
-  }];
+  ctx.modules = pluginModuleTable(
+    "probe",
+    ["ping"],
+    [(_args, state) => { state.instructs.push(0x90); }],
+  );
 
   generate(parse('import { ping as pong } from "probe"; pong();'), ctx);
 
@@ -580,12 +585,11 @@ test("import binds an aliased plugin function to its local name", () => {
 
 test("import lowers a plugin namespace and member call", () => {
   const ctx = createContext();
-  ctx.modules = [{
-    specifier: "probe",
-    loader: "object",
-    memberNames: ["ping"],
-    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
-  }];
+  ctx.modules = pluginModuleTable(
+    "probe",
+    ["ping"],
+    [(_args, state) => { state.instructs.push(0x90); }],
+  );
 
   generate(parse('import * as api from "probe"; api.ping();'), ctx);
 
@@ -727,12 +731,11 @@ test("if conditions combine imported constants with namespace factory object fie
 
 test("linked dependency lowers a plugin namespace import", () => {
   const ctx = createContext();
-  ctx.modules = [{
-    specifier: "probe",
-    loader: "object",
-    memberNames: ["ping"],
-    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
-  }];
+  ctx.modules = pluginModuleTable(
+    "probe",
+    ["ping"],
+    [(_args, state) => { state.instructs.push(0x90); }],
+  );
 
   generateModules(
     parse('import { run } from "./runner"; run();'),
@@ -749,12 +752,11 @@ test("linked dependency lowers a plugin namespace import", () => {
 
 test("side-effect import accepts a registered plugin module without bindings", () => {
   const ctx = createContext();
-  ctx.modules = [{
-    specifier: "probe",
-    loader: "object",
-    memberNames: ["ping"],
-    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
-  }];
+  ctx.modules = pluginModuleTable(
+    "probe",
+    ["ping"],
+    [(_args, state) => { state.instructs.push(0x90); }],
+  );
 
   generate(parse('import "probe";'), ctx);
 
