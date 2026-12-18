@@ -60,7 +60,7 @@ export type AstTable = {
   returnTypes: Uint8Array;
   literalBytes: Bytes;
   flags: Uint8Array;
-  tails: Int32Array;
+  tails: Int32Array | undefined;
   owners: Int32Array;
   ends: Uint32Array;
   building: boolean;
@@ -108,6 +108,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.parameterInitializers = grow(table.parameterInitializers, capacity);
   table.returnTypes = grow(table.returnTypes, capacity);
   table.flags = grow(table.flags, capacity);
+  if (table.tails === undefined) throw new Error("cannot modify a finalized AST");
   table.tails = grow(table.tails, capacity);
   table.owners = grow(table.owners, capacity);
   table.ends = grow(table.ends, capacity);
@@ -812,6 +813,7 @@ export function attachChild(table: AstTable, parent: number, child: number): voi
   if (!table.building) throw new Error("cannot modify a finalized AST");
   if (table.owners[child] === parent) return;
   table.owners[child] = parent;
+  if (table.tails === undefined) throw new Error("cannot modify a finalized AST");
   const last = table.tails[parent];
   if (last === -1) table.firstChildren[parent] = child;
   else table.nextSiblings[last] = child;
@@ -819,15 +821,18 @@ export function attachChild(table: AstTable, parent: number, child: number): voi
 }
 
 export function lastChild(table: AstTable, parent: number): number {
-  if (table.building) return table.tails[parent];
+  if (table.building) {
+    if (table.tails === undefined) throw new Error("building AST is missing construction tails");
+    return table.tails[parent];
+  }
   let child = table.firstChildren[parent];
   if (child === -1) return -1;
   while (table.nextSiblings[child] !== -1) child = table.nextSiblings[child];
   return child;
 }
 
-// Discard construction-only tails/ownership and trim every packed column to
-// the node count before exposing the AST to code generation.
+// Discard the construction-only tail index. Keep owners as the persistent
+// parent index used by module linking after AST finalization.
 export function finalizeAstTable(table: AstTable): AstTable {
   table.kinds = table.kinds.slice(0, table.nodeCount);
   table.firstChildren = table.firstChildren.slice(0, table.nodeCount);
@@ -843,7 +848,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.parameterInitializers = table.parameterInitializers.slice(0, table.nodeCount);
   table.returnTypes = table.returnTypes.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
-  table.tails = table.tails.slice(0, table.nodeCount);
+  table.tails = undefined;
   table.owners = table.owners.slice(0, table.nodeCount);
   table.ends = table.ends.slice(0, table.nodeCount);
   table.building = false;

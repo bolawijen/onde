@@ -42,6 +42,10 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.operatorKinds.length).toBe(3);
   expect(ast.parameterInitializers.length).toBe(3);
   expect(ast.parameterInitializers[child]).toBe(initializer);
+  expect(ast.tails).toBeUndefined();
+  expect(ast.owners).toBeInstanceOf(Int32Array);
+  expect(ast.owners.length).toBe(ast.nodeCount);
+  expect(ast.owners[child]).toBe(root);
   expect("lengths" in ast).toBe(false);
   expect("operatorStarts" in ast).toBe(false);
   expect("operatorLengths" in ast).toBe(false);
