@@ -223,10 +223,10 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
 }
 function eraseTypeIdentifiers(source: AstTable, node: number, ctx: CompilerContext): void {
   if (source.kinds[node] === SyntaxKind.Identifier) {
-    const id = astNameId(source, node, ctx);
-    const count = ctx.moduleIdentifierCounts.get(id) ?? 0;
-    if (count <= 1) ctx.moduleIdentifierCounts.delete(id);
-    else ctx.moduleIdentifierCounts.set(id, count - 1);
+    const text = readUtf8(source.source, source.starts[node], nodeLength(source, node));
+    const count = ctx.moduleIdentifierCounts.get(text) ?? 0;
+    if (count <= 1) ctx.moduleIdentifierCounts.delete(text);
+    else ctx.moduleIdentifierCounts.set(text, count - 1);
   }
   for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
     eraseTypeIdentifiers(source, child, ctx);
@@ -354,10 +354,9 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
   while (declaration !== -1) {
     const name = source.firstChildren[declaration];
     if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) return false;
-    const id = astNameId(source, name, ctx);
+    const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
     const initializer = source.nextSiblings[name];
-    const specialConstant = astTextEquals(source, name, "CmpOp") ||
-      astTextEquals(source, name, "BinOp") || astTextEquals(source, name, "syntaxKindNames");
+    const specialConstant = text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames";
     const functionAlias = initializer !== -1 && source.kinds[initializer] === SyntaxKind.Identifier &&
       funcIndexInSource(readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer)), source, ctx) !== -1;
     // These compiler metadata tables are deliberately erased, and imported
@@ -368,7 +367,7 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
     if (!skipCountCheck) {
       const discardable = canDiscardModuleInitializer(source, initializer, ctx, 0);
       if (!discardable) return false;
-      const occurrenceCount = ctx.moduleIdentifierCounts.get(id) ?? 0;
+      const occurrenceCount = ctx.moduleIdentifierCounts.get(text) ?? 0;
       if (occurrenceCount > 1) return false;
     }
     declaration = nextVariableDeclaration(source, node, declaration);
@@ -401,10 +400,9 @@ function isUnreferencedDeclaration(source: AstTable, declaration: number, ctx: C
   const initializer = source.nextSiblings[name];
   const discardable = canDiscardModuleInitializer(source, initializer, ctx, 0);
   if (!discardable) return false;
-  const id = astNameId(source, name, ctx);
-  return astTextEquals(source, name, "CmpOp") || astTextEquals(source, name, "BinOp") ||
-    astTextEquals(source, name, "syntaxKindNames") ||
-    (ctx.moduleIdentifierCounts.get(id) ?? 0) <= 1;
+  const text = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+  return text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames" ||
+    (ctx.moduleIdentifierCounts.get(text) ?? 0) <= 1;
 }
 
 function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext): CompilerContext {
@@ -460,8 +458,8 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   for (const source of ctx.moduleSources) {
     for (let node = 0; node < source.kinds.length; node++) {
       if (source.kinds[node] !== SyntaxKind.Identifier) continue;
-      const id = astInternId(source, node, ctx);
-      ctx.moduleIdentifierCounts.set(id, (ctx.moduleIdentifierCounts.get(id) ?? 0) + 1);
+      const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
+      ctx.moduleIdentifierCounts.set(name, (ctx.moduleIdentifierCounts.get(name) ?? 0) + 1);
     }
   }
   // Type aliases and interfaces are erased; none of their identifiers are
