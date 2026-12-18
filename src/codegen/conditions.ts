@@ -21,7 +21,7 @@ import { constantNumber } from "./eval-constants";
 import { astText } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
-import { isStringValue } from "./eval-predicates";
+import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { typeofExpression } from "./call-types";
 
 const R_R10 = 10;
@@ -522,6 +522,11 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
     return resolveTablePrefixCondition(table, index, ctx);
   if (kind === SyntaxKind.BinaryExpression)
     return resolveTableBinaryCondition(table, index, ctx);
+  const known = knownTruthiness(table, index, ctx);
+  if (known !== undefined) {
+    movImm(R_R10, known ? 1 : 0, ctx);
+    return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+  }
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
   if (isStringValue(table, index, ctx))
     return resolveStringTruthiness(R_R10, ctx);
