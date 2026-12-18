@@ -7,48 +7,6 @@ import type { CompilerContext } from "./context";
 import { evalSourceString } from "./tables";
 import { constantNumber } from "./eval-constants";
 
-function isConstStringBinding(
-  table: AstTable, nameId: number, ctx: CompilerContext,
-): boolean {
-  if (nameId < 0) return false;
-  let declarationCount = 0;
-  let moduleConstFound = false;
-
-  for (let node = 0; node < table.nodeCount; node++) {
-    const kind = table.kinds[node];
-
-    if (kind === SyntaxKind.VariableDeclaration) {
-      const name = table.firstChildren[node];
-      if (name < 0 || table.kinds[name] !== SyntaxKind.Identifier ||
-          astNameId(table, name, ctx) !== nameId) continue;
-
-      declarationCount++;
-      const declarationList = table.owners[node];
-      const statement = declarationList < 0 ? -1 : table.owners[declarationList];
-      if (declarationList < 0 || table.kinds[declarationList] !== SyntaxKind.VariableDeclarationList ||
-          (table.flags[declarationList] & AST_FLAG_CONST) === 0 ||
-          statement < 0 || table.kinds[statement] !== SyntaxKind.VariableStatement ||
-          table.owners[statement] !== 0)
-        return false;
-      moduleConstFound = true;
-      continue;
-    }
-
-    // A parameter or named function/class binding can shadow a module-level
-    // const inside a function or nested scope. Until binding resolution is
-    // scope-aware, any same-name binding makes constant folding unsafe.
-    if (kind === SyntaxKind.Parameter || kind === SyntaxKind.FunctionDeclaration ||
-        kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ClassDeclaration ||
-        kind === SyntaxKind.ClassExpression) {
-      const name = table.firstChildren[node];
-      if (name >= 0 && table.kinds[name] === SyntaxKind.Identifier &&
-          astNameId(table, name, ctx) === nameId)
-        return false;
-    }
-  }
-
-  return moduleConstFound && declarationCount === 1;
-}
 function isStaticStringKeyExpression(
   table: AstTable, index: number, ctx: CompilerContext, depth = 0,
 ): boolean {
@@ -65,7 +23,7 @@ function isStaticStringKeyExpression(
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return true;
   if (kind === SyntaxKind.Identifier)
-    return isConstStringBinding(table, astNameId(table, node, ctx), ctx);
+    return evalSourceString(table, node, ctx) !== undefined;
   if (kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === SyntaxKind.PlusToken) {
     const left = table.firstChildren[node];
     const right = left < 0 ? -1 : table.nextSiblings[left];
