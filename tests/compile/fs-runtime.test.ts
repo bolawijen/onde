@@ -29,7 +29,7 @@ async function compileAndRun(source: string, directory: string): Promise<{ exitC
   return { exitCode, stdout, stderr };
 }
 
-test("native filesystem syscalls open, write, read, close, and exists", async () => {
+test("native filesystem syscalls open, write, read, close, exists, and errno detection", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-fs-syscall-"));
   const target = join(directory, "payload.txt");
   const missing = join(directory, "missing", "payload.txt");
@@ -56,8 +56,12 @@ test("native filesystem syscalls open, write, read, close, and exists", async ()
     if (result.exitCode !== 0) throw new Error("native filesystem program failed (" + result.exitCode + ")\nstdout:\n" + result.stdout + "\nstderr:\n" + result.stderr);
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("after-open\nafter-write\nafter-close\nexists\nread\ncaught\n");
+    expect(result.stdout).toBe("after-open\nafter-write\nafter-close\nexists\nread\n");
     expect(readFileSync(target, "utf8")).toBe("payload\n");
+    const missingSource = 'import { openSync } from "fs";\nopenSync(' + JSON.stringify(missing) + ', "r");';
+    const missingResult = await compileAndRun(missingSource, directory);
+    expect(missingResult.exitCode).toBe(1);
+    expect(missingResult.stderr).toContain("uncaught exception");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
