@@ -5,6 +5,7 @@ import { expr, assignment } from "./eval";
 import { sourceCall, sourceUserCall } from "./calls";
 import { mapTableCall } from "../api/Map";
 import { setTableCall } from "../api/Set";
+import { dataViewTableCall } from "../api/DataView";
 import type { AstTable } from "../parser/ast";
 import type * as ts from "typescript";
 
@@ -18,6 +19,8 @@ export function visitExpressionStatement(index: number, expression: ts.Expressio
     while (table.kinds[literal] === SyntaxKind.ParenthesizedExpression)
       literal = table.firstChildren[literal];
     if (table.kinds[literal] === SyntaxKind.CallExpression) {
+      const dataViewCall = dataViewTableCall(dest, table, literal, ctx, expr);
+      if (dataViewCall !== undefined) return dataViewCall;
       const mapCall = mapTableCall(dest, table, literal, ctx, expr);
       if (mapCall !== undefined) return mapCall;
       const setCall = setTableCall(dest, table, literal, ctx, expr);

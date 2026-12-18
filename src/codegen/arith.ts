@@ -16,6 +16,7 @@ import type { FloatBinaryOp } from "./control-flow";
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV } from "./ops";
 import type { BinOp } from "./ops";
 import { numericLiteral, objectPropertySlotById, PROP_FLOAT } from "./tables";
+import { constantNumber } from "./eval-constants";
 import { objectAccess } from "./object";
 import { isIntegerExpression } from "./eval-integers";
 import { tableTypeof } from "./call-types";
@@ -261,6 +262,13 @@ function tableFloatValueToRax(
     }
     if (astTextEquals(table, index, "Infinity")) {
       movFloatImm(RAX, Number.POSITIVE_INFINITY, ctx);
+      return true;
+    }
+    // Const numeric bindings have no runtime register; materialise their
+    // compile-time value directly as the binary64 payload.
+    const constant = constantNumber(table, index, ctx);
+    if (constant !== undefined) {
+      movFloatImm(RAX, constant, ctx);
       return true;
     }
     const nameId = astNameId(table, index, ctx);
