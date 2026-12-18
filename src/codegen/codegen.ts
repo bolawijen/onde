@@ -916,7 +916,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       const cond = resolveCondition(table, ctx, conditionIndex);
       if (!cond) {
         rollbackCodegen(ctx, checkpoint);
-        addWarning(ctx, "source IfStatement condition is not lowered");
+        addWarning(ctx, `source IfStatement condition at byte ${table.starts[index]} is not lowered`);
         return;
       }
       cmp(cond.left, cond.right, ctx);
