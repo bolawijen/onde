@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   BIN_ADD, BIN_DIV, BIN_MOD, BIN_MUL, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR,
-  binOpOf,
+  binOpOf, compoundOpOf,
 } from "../../src/codegen/ops";
 import { binOpFromOperator } from "../../src/codegen/eval-operators";
 import createContext from "../../src/codegen/context";
@@ -34,6 +34,9 @@ test("JavaScript shift operators map to distinct backend operations", () => {
   expect(binOpOf(SyntaxKind.LessThanLessThanToken)).toBe(BIN_SHL);
   expect(binOpOf(SyntaxKind.GreaterThanGreaterThanToken)).toBe(BIN_SHR);
   expect(binOpOf(SyntaxKind.GreaterThanGreaterThanGreaterThanToken)).toBe(BIN_USHR);
+  expect(compoundOpOf(SyntaxKind.LessThanLessThanEqualsToken)).toBe(BIN_SHL);
+  expect(compoundOpOf(SyntaxKind.GreaterThanGreaterThanEqualsToken)).toBe(BIN_SHR);
+  expect(compoundOpOf(SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken)).toBe(BIN_USHR);
 });
 
 
@@ -101,4 +104,27 @@ test("native codegen lowers variable shift counts through CL", () => {
   expect(ctx.warnings.size).toBe(0);
   expect(containsInstruction(bytes, [0xd3])).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native codegen lowers shift compound assignments", () => {
+  const ast = parse(
+    "let value = -8; " +
+    "value <<= 2; " +
+    "value >>= 1; " +
+    "value >>>= 1;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native codegen coerces fractional constant shift counts", () => {
+  const ast = parse("let value = 8; const shifted = value << 1.5;");
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(containsInstruction(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0xc1])).toBe(true);
 });
