@@ -120,9 +120,13 @@ export function contextSequenceElementSize(
   }
   if (!isContextParameter) return undefined;
 
-  for (const name of CONTEXT_BYTE_SEQUENCE_FIELDS)
+  for (let __byteFieldIndex = 0; __byteFieldIndex < CONTEXT_BYTE_SEQUENCE_FIELDS.length; __byteFieldIndex++) {
+    const name = CONTEXT_BYTE_SEQUENCE_FIELDS[__byteFieldIndex];
     if (astTextEquals(table, field, name)) return CONTEXT_SEQUENCE_BYTE_SIZE;
-  for (const name of CONTEXT_WORD_SEQUENCE_FIELDS)
+  }
+  for (let __wordFieldIndex = 0; __wordFieldIndex < CONTEXT_WORD_SEQUENCE_FIELDS.length; __wordFieldIndex++) {
+    const name = CONTEXT_WORD_SEQUENCE_FIELDS[__wordFieldIndex];
     if (astTextEquals(table, field, name)) return CONTEXT_SEQUENCE_WORD_SIZE;
+  }
   return undefined;
 }
