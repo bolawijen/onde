@@ -56,7 +56,7 @@ export function isTextEncoderEncodeCall(table: AstTable, callIndex: number): boo
 
 const RAX = 0, R8 = 8, R10 = 10, R11 = 11, BYTE_SCRATCH = 1;
 
-function emitEncode(dest: number, source: number, ctx: CompilerContext): boolean {
+function encodeCString(dest: number, source: number, ctx: CompilerContext): boolean {
   if (source === RAX || source === BYTE_SCRATCH || source === R10 || source === R11) return false;
   pushReg(source, ctx);
   movImm(R10, 0, ctx);
@@ -107,7 +107,7 @@ export function encode(args: number, ctx: CompilerContext): number {
   } else {
     throw new TypeError("TextEncoder.encode requires a string literal or runtime string");
   }
-  if (!emitEncode(RAX, source, ctx))
+  if (!encodeCString(RAX, source, ctx))
     throw new TypeError("TextEncoder.encode could not lower its input register");
   return RAX;
 }
