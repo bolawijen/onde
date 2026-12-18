@@ -463,7 +463,6 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   for (const source of ctx.moduleSources) {
     for (let node = 0; node < source.kinds.length; node++) {
       if (source.kinds[node] !== SyntaxKind.Identifier) continue;
-      astInternId(source, node, ctx);
       const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
       ctx.moduleIdentifierCounts.set(name, (ctx.moduleIdentifierCounts.get(name) ?? 0) + 1);
     }
