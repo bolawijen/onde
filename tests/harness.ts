@@ -78,6 +78,7 @@ export function statementIndices(ast: AstTable): number[] {
 
 function testContext(initial = {}) {
   const ctx = createContext()
+  ctx.modules = loadModules()
   Object.assign(ctx, initial)
   return ctx
 }
