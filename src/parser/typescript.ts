@@ -1,5 +1,5 @@
 import * as ts from "../../lib/typescript.js";
-import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, appendNode, createAstTable } from "./ast";
+import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, appendNode, createAstTable } from "./ast";
 import type { AstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
@@ -246,6 +246,54 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
     if (!isSynthetic) {
+      // Preserve operator metadata from TypeScript AST nodes for the compatibility frontend.
+      switch (node.kind) {
+        case ts.SyntaxKind.BinaryExpression: {
+          const operator = (node as ts.BinaryExpression).operatorToken.kind;
+          table.operatorKinds[index] = operator;
+          if (operator === ts.SyntaxKind.AmpersandAmpersandToken)
+            table.flags[index] |= AST_FLAG_LOGICAL_AND;
+          else if (operator === ts.SyntaxKind.BarBarToken)
+            table.flags[index] |= AST_FLAG_LOGICAL_OR;
+          break;
+        }
+        case ts.SyntaxKind.PrefixUnaryExpression:
+        case ts.SyntaxKind.PostfixUnaryExpression:
+          table.operatorKinds[index] = (node as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression).operator;
+          break;
+        case ts.SyntaxKind.PropertyAccessExpression: {
+          const optional = (node as ts.PropertyAccessExpression).questionDotToken;
+          table.operatorKinds[index] = optional?.kind ?? ts.SyntaxKind.DotToken;
+          if (optional) table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
+          break;
+        }
+        case ts.SyntaxKind.ElementAccessExpression: {
+          const optional = (node as ts.ElementAccessExpression).questionDotToken;
+          if (optional) {
+            table.operatorKinds[index] = optional.kind;
+            table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
+          }
+          break;
+        }
+        case ts.SyntaxKind.NonNullExpression:
+          table.operatorKinds[index] = ts.SyntaxKind.ExclamationToken;
+          break;
+        case ts.SyntaxKind.ConditionalExpression:
+          table.operatorKinds[index] = ts.SyntaxKind.QuestionToken;
+          break;
+        case ts.SyntaxKind.NewExpression:
+          table.operatorKinds[index] = ts.SyntaxKind.NewKeyword;
+          break;
+        case ts.SyntaxKind.AwaitExpression:
+          table.operatorKinds[index] = ts.SyntaxKind.AwaitKeyword;
+          break;
+        case ts.SyntaxKind.TypeOfExpression:
+          table.operatorKinds[index] = ts.SyntaxKind.TypeOfKeyword;
+          break;
+        case ts.SyntaxKind.DeleteExpression:
+          table.operatorKinds[index] = ts.SyntaxKind.DeleteKeyword;
+          break;
+      }
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
       if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
         table.flags[index] |= AST_FLAG_EXPORTED;
