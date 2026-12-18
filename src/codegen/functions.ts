@@ -5,7 +5,7 @@ import { identifierTextForId } from "../parser/ast";
 import { PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { visitStatement, arrowBodyValue } from "./codegen";
-import { readIntern, pushLocalNameScope, writeNameLocation } from "../name";
+import { readIntern, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { writeU32 } from "./args";
 import { storeNameLocation, storeLocalSlot, loadLocalSlot, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
