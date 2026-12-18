@@ -330,6 +330,7 @@ test("native object float compound assignments are rejected before integer lower
     ["let counter = { value: 1.5 };", "counter.value += 1;"],
     ["let counter = { value: 1 };", "counter.value += 1.5;"],
     ["let counter = { value: 1.5 };", "counter.value -= 1;"],
+    ["let counter = { value: 1 };", "counter.value /= 4;"],
   ];
 
   for (const [setup, assignment] of cases) {
