@@ -25,7 +25,8 @@
     "main": "./lib/typescript.js",
     "typings": "./lib/typescript.d.ts",
     "bin": {
-        "onde": "./bin/onde"
+        "onde": "./bin/onde",
+        "stage0": "./bin/stage0"
     },
     "files": [
         "bin",
@@ -51,7 +52,9 @@
         "selfhost": "bun ./src/codegen/selfhost.ts",
         "arena": "bun arena/arena.ts",
         "arena:all": "bun arena/run-all.ts",
-        "bench": "bun arena/arena.ts"
+        "bench": "bun arena/arena.ts",
+        "stage0": "bun ./src/stage0.ts",
+        "stage0:build": "bun ./src/stage0.ts build"
     },
     "onde": {
         "plugins": [
