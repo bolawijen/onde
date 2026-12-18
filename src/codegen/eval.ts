@@ -966,7 +966,16 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     ctx.integerVars[nameId] = 0;
     return true;
   }
-  if (plain === undefined || !applyExpressionOperation(dest, plain, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod })) return false;
+  const integerCompound = plain === BIN_ADD || plain === BIN_SUB || plain === BIN_MUL ||
+    plain === BIN_MOD || plain === BIN_AND || plain === BIN_OR || plain === BIN_XOR ||
+    plain === BIN_SHL || plain === BIN_SHR || plain === BIN_USHR;
+  const wasBoolean = ctx.booleanVars[nameId] === 1;
+  const previousInteger = ctx.integerVars[nameId] ?? 0;
+  if (wasBoolean && integerCompound) ctx.integerVars[nameId] = 1;
+  if (plain === undefined || !applyExpressionOperation(dest, plain, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod })) {
+    if (wasBoolean && integerCompound) ctx.integerVars[nameId] = previousInteger;
+    return false;
+  }
   commitVariableDestination(nameId, dest, ctx);
   ctx.floatVars[nameId] = 0;
   const operator = be.operatorToken.kind;
