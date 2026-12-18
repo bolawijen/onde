@@ -288,10 +288,10 @@ function tableFloatValueToRax(
     const operator = table.operatorKinds[index];
     if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
       return evaluate(RAX, table, ctx, index);
-    const floatOp = operator === SyntaxKind.PlusToken ? "add" :
-      operator === SyntaxKind.MinusToken ? "sub" :
-      operator === SyntaxKind.AsteriskToken ? "mul" :
-      operator === SyntaxKind.SlashToken ? "div" : undefined;
+    const floatOp = operator === SyntaxKind.PlusToken ? SyntaxKind.PlusToken :
+      operator === SyntaxKind.MinusToken ? SyntaxKind.MinusToken :
+      operator === SyntaxKind.AsteriskToken ? SyntaxKind.AsteriskToken :
+      operator === SyntaxKind.SlashToken ? SyntaxKind.SlashToken : undefined;
     if (floatOp === undefined) return false;
     const left = table.firstChildren[index];
     const right = left < 0 ? -1 : table.nextSiblings[left];
@@ -344,7 +344,7 @@ export function floatTableStep(
   movQXmmFromReg(XMM0, RAX, ctx);
   movFloatImm(RAX, 1, ctx);
   movQXmmFromReg(XMM1, RAX, ctx);
-  floatBinary(increment ? "add" : "sub", XMM0, XMM1, ctx);
+  floatBinary(increment ? SyntaxKind.PlusToken : "sub", XMM0, XMM1, ctx);
   movQRegFromXmm(dest, XMM0, ctx);
   return true;
 }
@@ -380,10 +380,10 @@ export function floatTableAssignment(
   ctx: CompilerContext,
   evaluate: TableExpressionLowerer,
 ): boolean {
-  const floatOp = operator === SyntaxKind.PlusEqualsToken ? "add" :
-    operator === SyntaxKind.MinusEqualsToken ? "sub" :
-    operator === SyntaxKind.AsteriskEqualsToken ? "mul" :
-    operator === SyntaxKind.SlashEqualsToken ? "div" : undefined;
+  const floatOp = operator === SyntaxKind.PlusEqualsToken ? SyntaxKind.PlusEqualsToken :
+    operator === SyntaxKind.MinusEqualsToken ? SyntaxKind.MinusEqualsToken :
+    operator === SyntaxKind.AsteriskEqualsToken ? SyntaxKind.AsteriskEqualsToken :
+    operator === SyntaxKind.SlashEqualsToken ? SyntaxKind.SlashEqualsToken : undefined;
   if (floatOp === undefined) return false;
   const checkpoint = ctx.instructs.length;
   const callOperandCheckpoint = ctx.callOperands.length;
@@ -422,10 +422,10 @@ export function floatTableCompoundFromValue(
   ctx: CompilerContext,
   evaluate: TableExpressionLowerer,
 ): boolean {
-  const floatOp = operator === SyntaxKind.PlusEqualsToken ? "add" :
-    operator === SyntaxKind.MinusEqualsToken ? "sub" :
-    operator === SyntaxKind.AsteriskEqualsToken ? "mul" :
-    operator === SyntaxKind.SlashEqualsToken ? "div" : undefined;
+  const floatOp = operator === SyntaxKind.PlusEqualsToken ? SyntaxKind.PlusToken :
+    operator === SyntaxKind.MinusEqualsToken ? SyntaxKind.MinusToken :
+    operator === SyntaxKind.AsteriskEqualsToken ? SyntaxKind.AsteriskToken :
+    operator === SyntaxKind.SlashEqualsToken ? SyntaxKind.SlashToken : undefined;
   if (floatOp === undefined) return false;
 
   const checkpoint = ctx.instructs.length;
@@ -526,10 +526,10 @@ export function floatValue(
   if (expr.kind === SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
     const op = binary.operatorToken.kind;
-    const floatOp = op === SyntaxKind.PlusToken ? "add" :
-      op === SyntaxKind.MinusToken ? "sub" :
-      op === SyntaxKind.AsteriskToken ? "mul" :
-      op === SyntaxKind.SlashToken ? "div" : undefined;
+    const floatOp = op === SyntaxKind.PlusToken ? SyntaxKind.PlusToken :
+      op === SyntaxKind.MinusToken ? SyntaxKind.MinusToken :
+      op === SyntaxKind.AsteriskToken ? SyntaxKind.AsteriskToken :
+      op === SyntaxKind.SlashToken ? SyntaxKind.SlashToken : undefined;
     if (!floatOp || !floatValue(binary.left, ctx, evalExpr, callExpression)) return false;
     pushAlignedFloatTemporary(ctx);
     if (!floatValue(binary.right, ctx, evalExpr, callExpression)) {
@@ -574,14 +574,14 @@ export function floatExpressionStep(
   movQXmmFromReg(XMM0, RAX, ctx);
   movFloatImm(RAX, 1, ctx);
   movQXmmFromReg(XMM1, RAX, ctx);
-  floatBinary(increment ? "add" : "sub", XMM0, XMM1, ctx);
+  floatBinary(increment ? SyntaxKind.PlusToken : "sub", XMM0, XMM1, ctx);
   movQRegFromXmm(dest, XMM0, ctx);
   return true;
 }
 
 export function floatAssignment(
   dest: number,
-  op: "add" | "sub" | "mul" | "div",
+  op: number,
   left: ts.Expression,
   right: ts.Expression,
   ctx: CompilerContext,
