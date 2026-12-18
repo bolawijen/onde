@@ -19,7 +19,7 @@ import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iterat
 import type { IterationValue } from "./iteration";
 import { switchStatement, switchStatementTable } from "./switch";
 import { addWarning, notLowered, warnUnsupported } from "../diagnostic";
-import { astLiteralText, identifierTextForId, numericLiteralValue } from "../parser/ast";
+import { astLiteralText, astLiteralIsValid, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astNameId, astTextEquals, internAstNames } from "./ast-text";
 import { visitExpressionStatement } from "./expression";
@@ -197,7 +197,7 @@ function throwMessage(table: AstTable, index: number, ctx: CompilerContext): str
   const value = throwValueNode(table, index);
   if (value === undefined) return undefined;
   if (table.kinds[value] === SyntaxKind.StringLiteral) {
-    return astLiteralText(table, value);
+    return astLiteralIsValid(table, value) ? astLiteralText(table, value) : undefined;
   }
   // Resolve strings folded into const locals, concatenations, and templates.
   return evalSourceString(table, value, ctx);
