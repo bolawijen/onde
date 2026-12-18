@@ -517,12 +517,19 @@ function finallyFrameObjectLayout(ctx: CompilerContext): number {
   return layout;
 }
 
-function isFinallyFrameIdentifier(table: AstTable, root: number, ctx: CompilerContext): boolean {
-  if (ctx.activeFunction < 0) return false;
-  if (astTextEquals(table, root, "finallyFrame"))
-    return internTextEquals(ctx.funcNames[ctx.activeFunction], "visitStatement", ctx);
-  return astTextEquals(table, root, "frame") &&
-    internTextEquals(ctx.funcNames[ctx.activeFunction], "runPendingFinalizers", ctx);
+function isFinallyFrameIdentifier(
+  table: AstTable, root: number, properties: number[], ctx: CompilerContext,
+): boolean {
+  if (!astTextEquals(table, root, "frame") &&
+      !astTextEquals(table, root, "finallyFrame")) return false;
+  if (properties.length !== 1) return false;
+  const field = properties[0];
+  return internTextEquals(field, "table", ctx) ||
+    internTextEquals(field, "node", ctx) ||
+    internTextEquals(field, "breakDepth", ctx) ||
+    internTextEquals(field, "continueDepth", ctx) ||
+    internTextEquals(field, "localScopeDepth", ctx) ||
+    internTextEquals(field, "scopeCache", ctx);
 }
 
 function objectLayoutMatchesAccess(
@@ -771,7 +778,7 @@ export function tableObjectAccess(
     // layout has propagated. If the requested field identifies exactly one
     // registered object shape, use that shape as a structural fallback.
     if (rootId >= 0 && !objectLayoutMatchesAccess(layout, properties, ctx) &&
-        isFinallyFrameIdentifier(table, root, ctx)) {
+        isFinallyFrameIdentifier(table, root, properties, ctx)) {
       layout = finallyFrameObjectLayout(ctx);
     }
     base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
