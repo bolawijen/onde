@@ -129,11 +129,13 @@ export function assignTableIdentifierValue(
   const usesFloat = leftIsFloat || rightIsFloat;
   const floatCompound = operator === "+=" || operator === "-=" ||
     operator === "*=" || operator === "/=";
+  const leftType = tableTypeof(table, left, ctx);
+  const rightType = tableTypeof(table, right, ctx);
+  const numericOperand = (type: string | undefined) => type === "number" || type === "boolean";
   const assignedFloat = operator === "="
     ? rightIsFloat
     : usesFloat && floatCompound &&
-      tableTypeof(table, right, ctx) !== "bigint" &&
-      !(operator === "+=" && tableTypeof(table, right, ctx) === "string");
+      numericOperand(leftType) && numericOperand(rightType);
   if (operator === "=") {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
   } else if (usesFloat) {
