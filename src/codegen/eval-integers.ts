@@ -34,13 +34,7 @@ export function isTypeScriptIntegerExpression(
   }
   if (expression.kind === SyntaxKind.BinaryExpression) {
     const binary = expression as ts.BinaryExpression;
-    const integerOperators = [
-      SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken,
-      SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken,
-      SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken,
-      SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
-    ];
-    return integerOperators.includes(binary.operatorToken.kind) &&
+    return integerReturnBinaryOperator(binary.operatorToken.kind) &&
       isTypeScriptIntegerExpression(binary.left, ctx, depth + 1) &&
       isTypeScriptIntegerExpression(binary.right, ctx, depth + 1);
   }
@@ -66,8 +60,10 @@ function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerCo
     // JavaScript ToUint32 coercion makes finite fractional, boolean, nullish,
     // and static string counts valid; the shift result is still an Int32/Uint32.
     const kind = table.kinds[right];
-    if (kind === SyntaxKind.NumericLiteral)
-      return Number.isFinite(numericLiteralValue(table, right));
+    if (kind === SyntaxKind.NumericLiteral) {
+      const value = numericLiteralValue(table, right);
+      return value === value && value !== Infinity && value !== -Infinity;
+    }
     if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ||
         kind === SyntaxKind.NullKeyword) return true;
     if (kind === SyntaxKind.Identifier &&
@@ -296,7 +292,9 @@ function integerFunctionReturns(
   for (let parameter = 0; parameter < parameterCount; parameter++)
     parameters[parameters.length] = ctx.funcParamNames[parameterStart + parameter];
   const scope: IntegerFunctionScope = { functionIndex, table: source, body, parameters };
-  const nextStack = functionStack.slice();
+  const nextStack: number[] = [];
+  for (let stackIndex = 0; stackIndex < functionStack.length; stackIndex++)
+    nextStack[nextStack.length] = functionStack[stackIndex];
   nextStack[nextStack.length] = functionIndex;
 
   const pending = [body];
