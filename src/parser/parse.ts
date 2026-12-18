@@ -24,24 +24,25 @@ function tokenTextEquals(tokens: TokenTable, lengths: Uint32Array, token: number
 
 function parameterTypeKind(tokens: TokenTable, lengths: Uint32Array, start: number, end: number): number {
   if (start < 0 || end <= start) return 0;
-  const first = tokens.kinds[start];
   const count = end - start;
+  // Primitive type words are context-sensitive in the lexer: treat them as
+  // token spellings here so the same classifier works before type keywords
+  // receive dedicated token kinds.
   if (count === 1) {
-    if (first === SyntaxKind.BooleanKeyword) return AST_PARAMETER_BOOLEAN;
-    if (first === SyntaxKind.NumberKeyword) return AST_PARAMETER_NUMBER;
-    if (first === SyntaxKind.StringKeyword) return AST_PARAMETER_STRING;
-    if (first === SyntaxKind.UndefinedKeyword) return AST_PARAMETER_UNDEFINED;
-    if (first === SyntaxKind.Identifier && tokenTextEquals(tokens, lengths, start, "Bytes"))
-      return AST_PARAMETER_BYTES;
+    if (tokenTextEquals(tokens, lengths, start, "boolean")) return AST_PARAMETER_BOOLEAN;
+    if (tokenTextEquals(tokens, lengths, start, "number")) return AST_PARAMETER_NUMBER;
+    if (tokenTextEquals(tokens, lengths, start, "string")) return AST_PARAMETER_STRING;
+    if (tokenTextEquals(tokens, lengths, start, "undefined")) return AST_PARAMETER_UNDEFINED;
+    if (tokenTextEquals(tokens, lengths, start, "Bytes")) return AST_PARAMETER_BYTES;
   }
   if (count >= 3 && tokens.kinds[end - 2] === SyntaxKind.OpenBracketToken &&
       tokens.kinds[end - 1] === SyntaxKind.CloseBracketToken)
-    return first === SyntaxKind.StringKeyword ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
-  if (count >= 4 && first === SyntaxKind.Identifier &&
-      (tokenTextEquals(tokens, lengths, start, "Array") ||
-       tokenTextEquals(tokens, lengths, start, "ReadonlyArray")) &&
+    return tokenTextEquals(tokens, lengths, start, "string")
+      ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+  if (count >= 4 && (tokenTextEquals(tokens, lengths, start, "Array") ||
+      tokenTextEquals(tokens, lengths, start, "ReadonlyArray")) &&
       tokens.kinds[start + 1] === SyntaxKind.LessThanToken)
-    return tokens.kinds[start + 2] === SyntaxKind.StringKeyword
+    return tokenTextEquals(tokens, lengths, start + 2, "string")
       ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
   return 0;
 }
