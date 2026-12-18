@@ -225,6 +225,13 @@ export function typedArrayElementWidth(table: AstTable, object: number): number 
   const receiver = table.firstChildren[object];
   const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
   if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return undefined;
+  // CompilerContext stores parameter-layout states in a Uint8Array; keep
+  // indexed reads/writes byte-sized instead of using the generic word default.
+  if (astTextEquals(table, receiver, "ctx") === true ||
+      astTextEquals(table, receiver, "context") === true) {
+    if (astTextEquals(table, property, "funcParamLayoutStates") === true) return 1;
+    return undefined;
+  }
   // These fixed-size columns belong to the canonical AstTable record. Do not
   // infer a typed-array width from an unrelated object's similarly named field.
   if (astTextEquals(table, receiver, "table") !== true &&
@@ -553,4 +560,17 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
 
   const value = evalString(expression.expression, ctx);
   return value !== null && stringChar(dest, value, expression.argumentExpression, ctx);
+}
+
+
+/** Return the byte width used when storing through an indexed sequence expression. */
+export function tableElementStoreWidth(table: AstTable, object: number): number {
+  const typedWidth = typedArrayElementWidth(table, object);
+  if (typedWidth !== undefined) return Math.abs(typedWidth);
+  if (table.kinds[object] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[object];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    if (property >= 0 && astTextEquals(table, property, "buffer") === true) return 1;
+  }
+  return 8;
 }

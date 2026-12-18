@@ -7,7 +7,7 @@ import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } fr
 import { getBufferById, bufferSize } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { elementDisplacement } from "./element-displacement";
-import { canLowerTableElementIndex } from "./eval-element-access";
+import { canLowerTableElementIndex, tableElementStoreWidth } from "./eval-element-access";
 
 const BUFFER_ASSIGN_RAX = 0;
 const R_R10 = 10;
@@ -102,10 +102,7 @@ export function assignTableElement(
     }
     popReg(indexReg, ctx);
     popReg(baseReg, ctx);
-    const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
-      ? table.firstChildren[obj] : -1;
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    const size = property !== -1 && astTextEquals(table, property, "buffer") === true ? 1 : 8;
+    const size = tableElementStoreWidth(table, obj);
     storeElemIndexed(baseReg, indexReg, valueReg, size, ctx);
     return true;
   }

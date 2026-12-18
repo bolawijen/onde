@@ -380,3 +380,13 @@ test("compiled AstTable parameters use canonical field and element access in any
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
+
+
+test("CompilerContext parameter-layout state indexed accesses stay byte-sized", () => {
+  const ast = parse("function read(ctx, index) { return ctx.funcParamLayoutStates[index]; }");
+  const element = ast.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  const object = ast.firstChildren[element];
+  expect(typedArrayElementWidth(ast, object)).toBe(1);
+  expect(tableElementLoadWidth(ast, object)).toBe(1);
+  expect(tableElementStoreWidth(ast, object)).toBe(1);
+});

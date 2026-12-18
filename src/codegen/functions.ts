@@ -922,12 +922,11 @@ export function appendFunctionParameterAlias(target: number, ctx: CompilerContex
   const sourceStart = ctx.funcParamStarts[target] ?? 0;
   const count = ctx.funcParamCounts[target] ?? 0;
   const aliasStart = ctx.funcParamNames.length;
-  const previous = ctx.funcParamLayoutStates;
   const required = aliasStart + count;
-  if (required > previous.length) {
-    const capacity = Math.max(required, previous.length === 0 ? 8 : previous.length * 2);
+  if (required > ctx.funcParamLayoutStates.length) {
+    const capacity = Math.max(required, ctx.funcParamLayoutStates.length === 0 ? 8 : ctx.funcParamLayoutStates.length * 2);
     const states = new Uint8Array(capacity);
-    states.set(previous);
+    states.set(ctx.funcParamLayoutStates);
     ctx.funcParamLayoutStates = states;
   }
 
@@ -937,6 +936,6 @@ export function appendFunctionParameterAlias(target: number, ctx: CompilerContex
     const sourceIndex = sourceStart + index;
     ctx.funcParamNames.push(ctx.funcParamNames[sourceIndex]);
     ctx.funcParamLayoutIds.push(ctx.funcParamLayoutIds[sourceIndex] ?? 0);
-    ctx.funcParamLayoutStates[aliasStart + index] = previous[sourceIndex] ?? 0;
+    ctx.funcParamLayoutStates[aliasStart + index] = ctx.funcParamLayoutStates[sourceIndex] ?? 0;
   }
 }
