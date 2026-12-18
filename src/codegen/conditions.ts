@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import { astLiteralText, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { readIntern } from "../name";
+import { readIntern, writeIntern } from "../name";
 import { readNameId, readNameLocation } from "../name";
 import type { Operand } from "./control-flow";
 import { cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patchJump, pushReg, popReg, subImm, movQXmmFromReg, ucomisd } from "./control-flow";
@@ -234,8 +234,12 @@ function processNodeEnv(table: AstTable, index: number): boolean {
 function nodeEnvExpectedValue(table: AstTable, literal: number, ctx: CompilerContext): string | undefined {
   if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return undefined;
   const expected = "NODE_ENV=" + astLiteralText(table, literal);
-  for (let i = 0; i < expected.length; i++)
-    if (expected.charCodeAt(i) > 0x7f) return undefined;
+  const id = writeIntern(expected, ctx);
+  const start = ctx.internStarts[id];
+  const length = ctx.internLengths[id];
+  if (start === undefined || length === undefined) return undefined;
+  for (let i = 0; i < length; i++)
+    if (ctx.internPool.getUint8(start + i) > 0x7f) return undefined;
   return expected;
 }
 
@@ -246,10 +250,13 @@ function patchNodeEnvMismatches(mismatches: number[], ctx: CompilerContext): voi
 
 function emitNodeEnvCandidate(expected: string, ctx: CompilerContext, scan: number): number {
   movReg(9, R_R11, ctx);
+  const id = writeIntern(expected, ctx);
+  const start = ctx.internStarts[id] ?? 0;
+  const length = ctx.internLengths[id] ?? 0;
   const mismatches: number[] = [];
-  for (let i = 0; i <= expected.length; i++) {
+  for (let i = 0; i <= length; i++) {
     loadByte(R_R11, 9, i, ctx);
-    cmp({ reg: R_R11 }, { imm: i === expected.length ? 0 : expected.charCodeAt(i) }, ctx);
+    cmp({ reg: R_R11 }, { imm: i === length ? 0 : ctx.internPool.getUint8(start + i) }, ctx);
     mismatches.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
   }
   movImm(CONDITION_R_RAX, 1, ctx);
