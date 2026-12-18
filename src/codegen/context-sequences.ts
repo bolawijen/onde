@@ -17,7 +17,7 @@ const CONTEXT_WORD_SEQUENCE_FIELDS = [
   "funcParamStarts", "funcParamCounts", "funcParamNames", "funcLocalCounts", "funcStmts",
   "funcSources", "funcOwnerSources", "funcOffsets", "funcReturnLayouts",
   "funcReturnParamIndices", "funcReturnArraySizes", "funcReturnArrayFlags", "funcParamLayoutIds", "callOperands", "callFuncs",
-  "loopBreakJumps", "loopContinueJumps", "loopBreakStarts", "loopContinueStarts",
+  "loopBreakJumps", "loopContinueJumps", "exceptionJumps", "loopBreakStarts", "loopContinueStarts",
   "switchDispatchJumps", "switchClauseStarts", "switchDispatchStarts",
   "switchClauseStartStarts", "switchDefaultNodes", "switchDefaultIndexes",
   "switchCurrentClauses", "switchNodes", "localNames", "localNameScopes", "returnJumps",
@@ -41,6 +41,32 @@ export function contextSequenceElementSize(
 
   const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
   const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+
+  // exceptionJumps is a nested context sequence: indexing the outer
+  // CompilerContext field returns an inner number[] whose elements are
+  // eight-byte jump offsets. Keep this source shape explicit so Array.push
+  // lowering can recognize ctx.exceptionJumps[index] without alias metadata.
+  if (table.kinds[receiver] === SyntaxKind.ElementAccessExpression &&
+      (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) === 0) {
+    const sequence = table.firstChildren[receiver];
+    const argument = sequence < 0 ? -1 : table.nextSiblings[sequence];
+    if (sequence >= 0 && argument >= 0 &&
+        table.kinds[sequence] === SyntaxKind.PropertyAccessExpression &&
+        (table.flags[sequence] & AST_FLAG_OPTIONAL_ACCESS) === 0) {
+      const context = table.firstChildren[sequence];
+      const field = context < 0 ? -1 : table.nextSiblings[context];
+      if (context >= 0 && field >= 0 &&
+          table.kinds[context] === SyntaxKind.Identifier &&
+          table.kinds[field] === SyntaxKind.Identifier &&
+          (astTextEquals(table, context, "ctx") || astTextEquals(table, context, "context")) &&
+          astTextEquals(table, field, "exceptionJumps")) {
+        const contextId = astNameId(table, context, ctx);
+        for (let parameter = 0; parameter < parameterCount; parameter++)
+          if (ctx.funcParamNames[parameterStart + parameter] === contextId)
+            return CONTEXT_SEQUENCE_WORD_SIZE;
+      }
+    }
+  }
 
   // PluginModuleTable is a six-column SoA tuple. Every column stores an
   // eight-byte value (string pointer, number, or function pointer).
