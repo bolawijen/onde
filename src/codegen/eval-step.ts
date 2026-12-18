@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { readIntern } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import type { CompilerContext } from "./context";
@@ -60,7 +60,7 @@ export function tableLoopStep(
     const operator = table.operatorKinds[index];
     if (table.kinds[operand] !== SyntaxKind.Identifier ||
         (operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken) ||
-        !callbacks.updateName(readIntern(astText(table, operand), ctx), operator === SyntaxKind.PlusPlusToken, ctx)) {
+        !callbacks.updateName(astNameId(table, operand, ctx), operator === SyntaxKind.PlusPlusToken, ctx)) {
       ctx.warnings.add(`source loop increment at byte ${table.starts[index]} is not lowered`);
       return;
     }
