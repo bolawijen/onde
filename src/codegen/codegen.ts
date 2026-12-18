@@ -651,19 +651,12 @@ export function arrowBodyValue(expression: number, table: AstTable, context: Com
 export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
   let table: AstTable | undefined;
   if ((node as AstTable).kinds) table = node as AstTable;
-  // Direct codegen entry points (including focused codegen tests) may bypass
-  // generateModulesInternal's source prepass. Intern every source identifier
-  // before lowering so byte-backed lookups have the same complete name set.
-  if (index === 0 && table && table.kinds[0] === SyntaxKind.SourceFile) {
+  // Direct native codegen entry points may bypass generateModulesInternal's
+  // source prepass. Native source tables are already the runtime frontend;
+  // TypeScript compatibility sources are converted to AstTable by the test
+  // adapter and are not part of the minimal selfhost dependency graph.
+  if (index === 0 && table && table.kinds[0] === SyntaxKind.SourceFile)
     internAstNames(table, ctx);
-  } else if (index === 0 && !table && (node as ts.Node).kind === SyntaxKind.SourceFile) {
-    const pending: ts.Node[] = [node as ts.Node];
-    while (pending.length > 0) {
-      const current = pending.pop()!;
-      if (isIdentifier(current)) writeIntern(identifierText(current), ctx);
-      forEachChild(current, (child) => { pending.push(child); });
-    }
-  }
   let kind: number;
   if (table) kind = table.kinds[index];
   else kind = (node as ts.Node).kind;
