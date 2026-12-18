@@ -1,23 +1,19 @@
 import type { CompilerContext } from "./context";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_OPTIONAL_ACCESS, nodeLength } from "../parser/ast";
-import { readUtf8 } from "../name";
+import { internTextEquals, readIntern, readNameLocation, readUtf8, writeIntern, writeNameLocation } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
-import { readIntern, readNameLocation, writeIntern, writeNameLocation } from "../name";
+import { astNameId, astTextEquals } from "./ast-text";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { mmap, mmapPreservingRegisters, mmapRegister } from "./syscall";
-import { getBuffer, registerBuffer, numericLiteral } from "./tables";
+import { getBufferById, registerBufferById, numericLiteral } from "./tables";
 import { constantNumber } from "./eval-constants";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { addImm, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
 import { exitProcess } from "./syscall";
-
-function astName(table: AstTable, index: number): string {
-  return readUtf8(table.source, table.starts[index], nodeLength(table, index));
-}
 
 // Return the fixed capacity for supported Bytes/Uint8Array constructor forms.
 // Reject dynamic, missing, extra, fractional, unsafe, and negative capacities.
@@ -28,7 +24,7 @@ export function byteInstanceCapacity(table: AstTable, index: number): number | u
   const argument = callee === -1 ? -1 : table.nextSiblings[callee];
   if (call === -1 || table.kinds[call] !== SyntaxKind.CallExpression || callee === -1 ||
       table.kinds[callee] !== SyntaxKind.Identifier ||
-      astName(table, callee) !== "Bytes" && astName(table, callee) !== "Uint8Array" ||
+      !astTextEquals(table, callee, "Bytes") && !astTextEquals(table, callee, "Uint8Array") ||
       argument === -1 || table.kinds[argument] !== SyntaxKind.NumericLiteral || table.nextSiblings[argument] !== -1) return undefined;
   const capacity = Number(readUtf8(table.source, table.starts[argument], nodeLength(table, argument)));
   return Number.isSafeInteger(capacity) && capacity >= 0 ? capacity : undefined;
@@ -66,8 +62,8 @@ export function ensureByteInstanceLayout(ctx: CompilerContext, existing = -1): n
  * UTF-8 string. Bytes uses the same 16-byte length/capacity header as dynamic
  * arrays, with one byte per element and an initially empty logical length.
  */
-export function allocBytesFromCString(name: string, sourceName: string, ctx: CompilerContext): boolean {
-  const sourceId = readIntern(sourceName, ctx);
+export function allocBytesFromCStringById(nameId: number, sourceId: number, ctx: CompilerContext): boolean {
+  if (nameId < 0 || sourceId < 0) return false;
   const sourceLocation = readNameLocation(sourceId, ctx);
   if (!sourceLocation) return false;
 
@@ -76,7 +72,7 @@ export function allocBytesFromCString(name: string, sourceName: string, ctx: Com
   if (!(sourceLocation.kind === "global" && sourceLocation.register !== undefined))
     loadNameLocation(sourceRegister, sourceLocation, ctx.functionFrame ?? undefined, ctx);
 
-  const destination = typedArrayRegister(name, ctx);
+  const destination = typedArrayRegisterById(nameId, ctx);
   if (destination === undefined) return false;
 
   // readFileSync returns a NUL-terminated UTF-8 byte string. Count its bytes,
@@ -99,28 +95,29 @@ export function allocBytesFromCString(name: string, sourceName: string, ctx: Com
   storeElem(0, 8, 10, 8, ctx);
   addImm(0, 16, ctx);
   movReg(destination, 0, ctx);
-  commitTypedArrayRegister(name, destination, ctx);
-
-  const id = writeIntern(name, ctx);
-  registerBuffer(name, 1, false, 0, ctx);
-  ctx.arrayVars[id] = 1;
+  commitTypedArrayRegisterById(nameId, destination, ctx);
+  registerBufferById(nameId, 1, false, 0, ctx);
+  ctx.arrayVars[nameId] = 1;
   return true;
 }
 
+export function allocBytesFromCString(name: string, sourceName: string, ctx: CompilerContext): boolean {
+  return allocBytesFromCStringById(writeIntern(name, ctx), readIntern(sourceName, ctx), ctx);
+}
+
 // Allocate a growable Bytes value with a 16-byte length/capacity header.
-export function allocDynamicBytes(name: string, capacity: number, ctx: CompilerContext): boolean {
-  if (!Number.isSafeInteger(capacity) || capacity < 0 || capacity + 16 > 0x7ffff000)
+export function allocDynamicBytesById(nameId: number, capacity: number, ctx: CompilerContext): boolean {
+  if (nameId < 0 || !Number.isSafeInteger(capacity) || capacity < 0 || capacity + 16 > 0x7ffff000)
     return false;
-  const reg = typedArrayRegister(name, ctx);
+  const reg = typedArrayRegisterById(nameId, ctx);
   if (reg === undefined) return false;
   mmap(Math.max(1, capacity + 16), reg, ctx);
   storeElemImm(reg, 0, 0, 8, ctx);
   storeElemImm(reg, 8, capacity, 8, ctx);
   addImm(reg, 16, ctx);
-  commitTypedArrayRegister(name, reg, ctx);
-  const id = writeIntern(name, ctx);
-  registerBuffer(name, 1, false, 0, ctx);
-  ctx.arrayVars[id] = 1;
+  commitTypedArrayRegisterById(nameId, reg, ctx);
+  registerBufferById(nameId, 1, false, 0, ctx);
+  ctx.arrayVars[nameId] = 1;
   return true;
 }
 
@@ -137,11 +134,12 @@ export function bytesTableCall(
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (receiver === -1 || property === -1) return undefined;
 
-  const method = astName(table, property);
+  const isGetUint8 = astTextEquals(table, property, "getUint8");
+  const isWriteUtf8 = astTextEquals(table, property, "writeUtf8");
   const directReceiver = table.kinds[receiver] === SyntaxKind.Identifier;
-  const receiverName = directReceiver ? astName(table, receiver) : "";
-  const bufferId = directReceiver ? getBuffer(receiverName, ctx) : -1;
-  if (method === "getUint8") {
+  const receiverId = directReceiver ? astNameId(table, receiver, ctx) : -1;
+  const bufferId = directReceiver ? getBufferById(receiverId, ctx) : -1;
+  if (isGetUint8) {
     const argument = table.nextSiblings[callee];
     if (argument === -1 || table.nextSiblings[argument] !== -1 || !evaluate) return false;
 
@@ -205,7 +203,7 @@ export function bytesTableCall(
     loadByteIndexed(dest, base, indexRegister, ctx);
     return true;
   }
-  if (!directReceiver || method !== "writeUtf8") return undefined;
+  if (!directReceiver || !isWriteUtf8) return undefined;
 
   if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
     return undefined;
@@ -213,7 +211,7 @@ export function bytesTableCall(
   const source = table.nextSiblings[callee];
   if (source === -1 || table.nextSiblings[source] !== -1 ||
       table.kinds[source] !== SyntaxKind.Identifier) return false;
-  const sourceId = readIntern(astName(table, source), ctx);
+  const sourceId = astNameId(table, source, ctx);
   const bufferLocation = readNameLocation(bufferId, ctx);
   const sourceLocation = readNameLocation(sourceId, ctx);
   if (!bufferLocation || !sourceLocation) return false;
@@ -241,7 +239,8 @@ export function bytesTableCall(
 export function typedArrayConstruction(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1,
 ): boolean {
-  let typeName: string;
+  let typeName: string | undefined;
+  let typeNameId = -1;
   let count: number;
 
   if (index < 0) {
@@ -258,7 +257,7 @@ export function typedArrayConstruction(
     const call = first !== -1 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
     const callee = call === -1 ? first : table.firstChildren[call];
     if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
-    typeName = astName(table, callee);
+    typeNameId = astNameId(table, callee, ctx);
 
     let argument = table.nextSiblings[callee];
     while (argument !== -1 &&
@@ -274,7 +273,7 @@ export function typedArrayConstruction(
     }
   }
 
-  const size = typedArraySize(typeName);
+  const size = index < 0 ? typedArraySize(typeName!) : typedArraySizeById(typeNameId, ctx);
   if (size === 0 || !Number.isSafeInteger(count) || count < 0 ||
       count * size > 0x7ffff000)
     return false;
@@ -295,8 +294,18 @@ function typedArraySize(name: string): number {
   }
 }
 
-function typedArraySigned(name: string): boolean {
-  return name === "Int8Array" || name === "Int16Array" || name === "Int32Array";
+function typedArraySizeById(id: number, ctx: CompilerContext): number {
+  if (internTextEquals(id, "Uint8Array", ctx) || internTextEquals(id, "Int8Array", ctx)) return 1;
+  if (internTextEquals(id, "Uint16Array", ctx) || internTextEquals(id, "Int16Array", ctx)) return 2;
+  if (internTextEquals(id, "Uint32Array", ctx) || internTextEquals(id, "Int32Array", ctx)) return 4;
+  if (internTextEquals(id, "Uint64Array", ctx)) return 8;
+  return 0;
+}
+
+function typedArraySignedById(id: number, ctx: CompilerContext): boolean {
+  return internTextEquals(id, "Int8Array", ctx) ||
+    internTextEquals(id, "Int16Array", ctx) ||
+    internTextEquals(id, "Int32Array", ctx);
 }
 
 // `new Uint8Array(count)` -> mmap(count * width); bind the pointer to `name`.
@@ -313,30 +322,35 @@ export function allocTypedArray(name: string, newExpr: ts.NewExpression, ctx: Co
 
 // Allocate the binding separately so the AST-table lowering function keeps
 // its temporary count bounded while global values remain addressable.
-function typedArrayRegister(name: string, ctx: CompilerContext): number | undefined {
-  const id = writeIntern(name, ctx);
+function typedArrayRegisterById(id: number, ctx: CompilerContext): number | undefined {
   const location = writeNameLocation(id, ctx);
   return location?.kind === "global" ? location.register ?? 8 : location ? 10 : undefined;
 }
 
-function commitTypedArrayRegister(name: string, reg: number, ctx: CompilerContext): void {
-  const location = readNameLocation(writeIntern(name, ctx), ctx);
+function commitTypedArrayRegisterById(id: number, reg: number, ctx: CompilerContext): void {
+  const location = readNameLocation(id, ctx);
   if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
 }
 
 // Source AST-table counterpart to allocTypedArray. The allocator is shared
 // across parser paths so buffer metadata cannot diverge.
-export function allocTypedArrayByName(name: string, typeName: string, count: number, ctx: CompilerContext): boolean {
-  const size = typedArraySize(typeName);
-  if (size === 0 || !Number.isSafeInteger(count) || count < 0 || count * size > 0x7ffff000)
+export function allocTypedArrayByIds(
+  nameId: number, typeNameId: number, count: number, ctx: CompilerContext,
+): boolean {
+  const size = typedArraySizeById(typeNameId, ctx);
+  if (nameId < 0 || size === 0 || !Number.isSafeInteger(count) || count < 0 || count * size > 0x7ffff000)
     return false;
 
-  const reg = typedArrayRegister(name, ctx);
+  const reg = typedArrayRegisterById(nameId, ctx);
   if (reg === undefined) return false;
   mmap(Math.max(1, count * size), reg, ctx);
-  commitTypedArrayRegister(name, reg, ctx);
-  registerBuffer(name, size, typedArraySigned(typeName), count, ctx);
+  commitTypedArrayRegisterById(nameId, reg, ctx);
+  registerBufferById(nameId, size, typedArraySignedById(typeNameId, ctx), count, ctx);
   return true;
+}
+
+export function allocTypedArrayByName(name: string, typeName: string, count: number, ctx: CompilerContext): boolean {
+  return allocTypedArrayByIds(writeIntern(name, ctx), writeIntern(typeName, ctx), count, ctx);
 }
 
 
