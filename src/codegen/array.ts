@@ -280,8 +280,9 @@ function arrayReceiverRegister(name: string, avoid: number, ctx: CompilerContext
 }
 
 function sequenceElementSizeById(id: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
   const buffer = getBufferById(id, ctx);
-  if (id < 0 || buffer < 0) return undefined;
+  if (buffer < 0) return undefined;
   const size = bufferSize(buffer, ctx);
   if (ctx.arrayVars[id] === 1 && size === 8) return 8;
   if (ctx.arrayVars[id] === 1 && size === 1) return 1;
