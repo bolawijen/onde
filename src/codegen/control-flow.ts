@@ -170,7 +170,13 @@ export function maxSd(dest: number, src: number, ctx: CompilerContext): void {
 }
 
 
-export function floatBinary(op: number, dest: number, src: number, ctx: CompilerContext): void {
+export type FloatBinaryOp =
+  | typeof SyntaxKind.PlusToken | typeof SyntaxKind.MinusToken
+  | typeof SyntaxKind.AsteriskToken | typeof SyntaxKind.SlashToken
+  | typeof SyntaxKind.PlusEqualsToken | typeof SyntaxKind.MinusEqualsToken
+  | typeof SyntaxKind.AsteriskEqualsToken | typeof SyntaxKind.SlashEqualsToken;
+
+export function floatBinary(op: FloatBinaryOp, dest: number, src: number, ctx: CompilerContext): void {
   const opcode =
     op === SyntaxKind.PlusToken || op === SyntaxKind.PlusEqualsToken ? 0x58 :
     op === SyntaxKind.MinusToken || op === SyntaxKind.MinusEqualsToken ? 0x5c :
