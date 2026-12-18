@@ -29,8 +29,12 @@ function numericIndexLiteral(text: string): number | undefined {
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
-function safeIndexArithmetic(left: number, right: number, operator: "+" | "-" | "*"): number | undefined {
-  const value = operator === "+" ? left + right : operator === "-" ? left - right : left * right;
+function safeIndexArithmetic(
+  left: number, right: number,
+  operator: typeof SyntaxKind.PlusToken | typeof SyntaxKind.MinusToken | typeof SyntaxKind.AsteriskToken,
+): number | undefined {
+  const value = operator === SyntaxKind.PlusToken ? left + right :
+    operator === SyntaxKind.MinusToken ? left - right : left * right;
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
@@ -58,24 +62,6 @@ function safeIndexNot(value: number): number | undefined {
   return Number.isSafeInteger(result) ? result : undefined;
 }
 
-function safeTableIndexBitwise(
-  left: number, right: number, operator: BitwiseOp,
-): number | undefined {
-  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
-  const a = BigInt(left);
-  const b = BigInt(right);
-  const value = operator === SyntaxKind.AmpersandToken ? a & b :
-    operator === SyntaxKind.BarToken ? a | b : a ^ b;
-  const result = Number(value);
-  return Number.isSafeInteger(result) ? result : undefined;
-}
-
-function safeTableIndexNot(value: number): number | undefined {
-  if (!Number.isSafeInteger(value)) return undefined;
-  const result = Number(~BigInt(value));
-  return Number.isSafeInteger(result) ? result : undefined;
-}
-
 function tableNumericIndexLiteral(table: AstTable, node: number): number | undefined {
   const value = numericLiteralValue(table, node);
   return Number.isSafeInteger(value) ? value : undefined;
@@ -94,7 +80,7 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
     if (value === undefined) return undefined;
     if (operator === SyntaxKind.PlusToken) return value;
     if (operator === SyntaxKind.MinusToken) return -value;
-    if (operator === SyntaxKind.TildeToken) return safeTableIndexNot(value);
+    if (operator === SyntaxKind.TildeToken) return safeIndexNot(value);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const right = table.nextSiblings[child];
@@ -103,14 +89,14 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
     const rightValue = tableIndexConstant(table, right, ctx);
     if (leftValue === undefined || rightValue === undefined) return undefined;
     switch (table.operatorKinds[node]) {
-      case SyntaxKind.PlusToken: return safeIndexArithmetic(leftValue, rightValue, "+");
-      case SyntaxKind.MinusToken: return safeIndexArithmetic(leftValue, rightValue, "-");
-      case SyntaxKind.AsteriskToken: return safeIndexArithmetic(leftValue, rightValue, "*");
+      case SyntaxKind.PlusToken: return safeIndexArithmetic(leftValue, rightValue, SyntaxKind.PlusToken);
+      case SyntaxKind.MinusToken: return safeIndexArithmetic(leftValue, rightValue, SyntaxKind.MinusToken);
+      case SyntaxKind.AsteriskToken: return safeIndexArithmetic(leftValue, rightValue, SyntaxKind.AsteriskToken);
       case SyntaxKind.SlashToken: return safeIndexDivision(leftValue, rightValue);
       case SyntaxKind.PercentToken: return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
-      case SyntaxKind.AmpersandToken: return safeTableIndexBitwise(leftValue, rightValue, SyntaxKind.AmpersandToken);
-      case SyntaxKind.BarToken: return safeTableIndexBitwise(leftValue, rightValue, SyntaxKind.BarToken);
-      case SyntaxKind.CaretToken: return safeTableIndexBitwise(leftValue, rightValue, SyntaxKind.CaretToken);
+      case SyntaxKind.AmpersandToken: return safeIndexBitwise(leftValue, rightValue, SyntaxKind.AmpersandToken);
+      case SyntaxKind.BarToken: return safeIndexBitwise(leftValue, rightValue, SyntaxKind.BarToken);
+      case SyntaxKind.CaretToken: return safeIndexBitwise(leftValue, rightValue, SyntaxKind.CaretToken);
       // JavaScript masks every shift count to the low five bits, including negatives.
       case SyntaxKind.LessThanLessThanToken: return leftValue << (rightValue & 31);
       case SyntaxKind.GreaterThanGreaterThanToken: return leftValue >> (rightValue & 31);
