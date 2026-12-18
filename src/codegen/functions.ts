@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED } from "../parser/ast";
+import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierTextForId } from "../parser/ast";
 import { PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
@@ -7,9 +7,10 @@ import type { CompilerContext } from "./context";
 import { visitStatement, arrowBodyValue } from "./codegen";
 import { readIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { writeU32 } from "./args";
-import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
+import { storeNameLocation, storeLocalSlot, loadLocalSlot, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
-import { jmp, ret, patchJump, load, movImm } from "./control-flow";
+import { jmp, ret, patchJump, load, movImm, movFloatImm, cmp, cmpJccFalse, jccFalse } from "./control-flow";
+import { CMP_GT } from "./ops";
 import { recordWarning } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 import { astInternId } from "./ast-text";
@@ -611,6 +612,50 @@ export function functionReturnType(table: AstTable, declaration: number): string
   return table.returnTypes[declaration] === AST_PARAMETER_NUMBER ? "number" : undefined;
 }
 
+/** Return the initializer AST node for a positional source parameter, or -1. */
+export function functionParameterInitializer(
+  table: AstTable, declaration: number, parameterIndex: number,
+): number {
+  let parameter = table.firstChildren[declaration];
+  // Function declarations store their name before their positional parameters.
+  if (parameter !== -1 && table.kinds[parameter] === SyntaxKind.Identifier)
+    parameter = table.nextSiblings[parameter];
+  let current = 0;
+  while (parameter !== -1 && table.kinds[parameter] !== SyntaxKind.Block) {
+    if (current === parameterIndex) {
+      if (table.kinds[parameter] === SyntaxKind.Parameter) {
+        const name = table.firstChildren[parameter];
+        const initializer = table.parameterInitializers[parameter] ?? -1;
+        return initializer >= 0 ? initializer :
+          name >= 0 ? table.parameterInitializers[name] ?? -1 : -1;
+      }
+      return table.parameterInitializers[parameter] ?? -1;
+    }
+    current++;
+    parameter = table.nextSiblings[parameter];
+  }
+  return -1;
+}
+
+/** Count required leading parameters; defaulted parameters form the optional tail. */
+export function requiredFunctionParameterCount(
+  table: AstTable, declaration: number, parameterCount: number,
+): number {
+  let required = parameterCount;
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    if (functionParameterInitializer(table, declaration, parameter) !== -1) {
+      required = parameter;
+      break;
+    }
+  }
+  // A required parameter after the first default is not a valid optional tail.
+  for (let parameter = required; parameter < parameterCount; parameter++) {
+    if (functionParameterInitializer(table, declaration, parameter) === -1)
+      return parameterCount;
+  }
+  return required;
+}
+
 function functionParameterTypeTag(
   table: AstTable, declaration: number, parameterIndex: number,
 ): number {
@@ -655,21 +700,23 @@ function functionParameterStorage(
 function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
   const table = ctx.funcSources[fi] as AstTable;
   const declaration = ctx.funcStmts[fi];
-  for (let i = 0; i < ctx.funcParamCounts[fi]; i++) {
+  const parameterCount = ctx.funcParamCounts[fi] ?? 0;
+  const frame = ctx.functionFrame;
+  if (!frame) throw new Error("function parameter binding requires an active frame");
+
+  // r11 carries the caller's actual argument count. Preserve it in a hidden
+  // frame slot before any default initializer can make a nested call.
+  const argumentCountSlot = parameterCount + functionLocalSlotCapacity(table, fi, ctx);
+  storeLocalSlot(argumentCountSlot, 11, frame, ctx);
+
+  for (let i = 0; i < parameterCount; i++) {
     const id = ctx.funcParamNames[ctx.funcParamStarts[fi] + i];
     const location = writeNameLocation(id, ctx);
     if (location === undefined) continue;
-    let source: number;
-    if (i < ARG_REG_COUNT) {
-      source = argRegister(i);
-    } else {
-      source = 0;
-      load(source, 5, 16 + (i - ARG_REG_COUNT) * 8, ctx);
-    }
-    storeNameLocation(location, source, ctx.functionFrame ?? undefined, ctx);
+
     // Intern ids are shared across functions. Clear old binding facts before
-    // applying this parameter's own annotation so a same-named local in a
-    // previously emitted function cannot leak its buffer/string kind here.
+    // applying this parameter's own annotation/default so stale facts from a
+    // previously emitted function cannot leak into this binding.
     ctx.bufferSizes[id] = undefined;
     ctx.arrayVars[id] = 0;
     ctx.bufferSigned[id] = 0;
@@ -680,6 +727,55 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
     if (id < ctx.integerVars.length) ctx.integerVars[id] = 0;
     ctx.objectLayouts[id] = undefined;
     writeU32(ctx.stringVals, id, 0);
+
+    const initializer = table.kinds[declaration] === SyntaxKind.ArrowFunction
+      ? -1 : functionParameterInitializer(table, declaration, i);
+    let useDefault = -1;
+    if (initializer !== -1) {
+      loadLocalSlot(10, argumentCountSlot, frame, ctx);
+      cmp({ reg: 10 }, { imm: i }, ctx);
+      // Jump to the initializer when argc <= this parameter index.
+      useDefault = jccFalse(cmpJccFalse(CMP_GT), ctx);
+    }
+
+    let source: number;
+    if (i < ARG_REG_COUNT) {
+      source = argRegister(i);
+    } else {
+      source = 0;
+      load(source, 5, 16 + (i - ARG_REG_COUNT) * 8, ctx);
+    }
+    storeNameLocation(location, source, frame, ctx);
+
+    if (initializer !== -1) {
+      const supplied = jmp(ctx);
+      patchJump(useDefault, ctx.instructs.length, ctx);
+      let defaultValue: number | undefined;
+      const kind = table.kinds[initializer];
+      if (kind === SyntaxKind.NumericLiteral) {
+        defaultValue = numericLiteralValue(table, initializer);
+      } else if (kind === SyntaxKind.PrefixUnaryExpression) {
+        const operand = table.firstChildren[initializer];
+        if (operand !== -1 && table.kinds[operand] === SyntaxKind.NumericLiteral) {
+          const magnitude = numericLiteralValue(table, operand);
+          defaultValue = table.operatorKinds[initializer] === SyntaxKind.MinusToken
+            ? -magnitude : magnitude;
+        }
+      }
+      if (defaultValue === undefined || !Number.isFinite(defaultValue)) {
+        recordWarning(ctx, `default parameter at byte ${table.starts[initializer]} requires a numeric literal initializer`);
+        movImm(10, 0, ctx);
+      } else if (Number.isSafeInteger(defaultValue)) {
+        movImm(10, defaultValue, ctx);
+        if (id < ctx.integerVars.length) ctx.integerVars[id] = 1;
+      } else {
+        movFloatImm(10, defaultValue, ctx);
+        ctx.floatVars[id] = 1;
+      }
+      storeNameLocation(location, 10, frame, ctx);
+      patchJump(supplied, ctx.instructs.length, ctx);
+    }
+
     if (table.kinds[declaration] !== SyntaxKind.ArrowFunction) {
       const storage = functionParameterStorage(table, declaration, i);
       if (storage !== undefined) {
@@ -775,8 +871,10 @@ function compileFunction(
   ctx.localNames = [];
   ctx.localNameScopes = [];
   ctx.activeFunction = fi;
+  // One hidden local stores the caller's actual argument count so each
+  // default parameter can choose its ABI value or initializer at runtime.
   ctx.functionFrame = createFunctionFrameLayout(
-    ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx),
+    ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx) + 1,
     0,
   );
   compileFunctionFramePrologue(ctx.functionFrame, ctx);
