@@ -65,6 +65,7 @@ function registerPluginFunctions(ctx: CompilerContext): void {
   }
 }
 
+export { callExpression } from "./calls";
 export * from "./string";
 export * from "./type";
 export { createContext, configureSelfhostContext } from "./context";
