@@ -4,7 +4,7 @@ import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
-import { readIntern, readNameId, readUtf8, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
+import { readIntern, readNameId, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
 import { addImm, cmp, cmpByteIndexedImm, cmpJccFalse, jccFalse, jmp, load, patchJump, movImm, movReg, store, subImm } from "./control-flow";
 import { movPatch, patchImm32 } from "./patch";
@@ -19,8 +19,8 @@ import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iterat
 import type { IterationValue } from "./iteration";
 import { switchStatement, switchStatementTable } from "./switch";
 import { addWarning, notLowered, warnUnsupported } from "../diagnostic";
+import { astLiteralText, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { nodeLength } from "../parser/ast";
 import { astNameId, astTextEquals, internAstNames } from "./ast-text";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
@@ -132,22 +132,22 @@ function sourceImport(index: number, table: AstTable): { spec: string; bindings:
   const bindings: { imported: string; local: string }[] = [];
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child]) {
     if (table.kinds[child] === SyntaxKind.StringLiteral) {
-      spec = readUtf8(table.source, table.starts[child], nodeLength(table, child)).slice(1, -1);
+      spec = astLiteralText(table, child);
     } else if (table.kinds[child] === SyntaxKind.DefaultClause) {
       const local = table.firstChildren[child];
       if (local !== -1) bindings.push({
         imported: "default",
-        local: readUtf8(table.source, table.starts[local], nodeLength(table, local)),
+        local: identifierTextForId(table.nameIds[local]) ?? "",
       });
     } else if (table.kinds[child] === SyntaxKind.NamespaceImport) {
       const local = table.firstChildren[child];
-      if (local !== -1) namespace = readUtf8(table.source, table.starts[local], nodeLength(table, local));
+      if (local !== -1) namespace = identifierTextForId(table.nameIds[local]) ?? "";
     } else if (table.kinds[child] === SyntaxKind.ImportSpecifier) {
       const importedNode = table.firstChildren[child];
       if (importedNode === -1) continue;
       const localNode = table.nextSiblings[importedNode];
-      const imported = readUtf8(table.source, table.starts[importedNode], nodeLength(table, importedNode));
-      const local = localNode === -1 ? imported : readUtf8(table.source, table.starts[localNode], nodeLength(table, localNode));
+      const imported = identifierTextForId(table.nameIds[importedNode]) ?? "";
+      const local = localNode === -1 ? imported : identifierTextForId(table.nameIds[localNode]) ?? "";
       bindings.push({ imported, local });
     }
   }
@@ -197,8 +197,7 @@ function throwMessage(table: AstTable, index: number, ctx: CompilerContext): str
   const value = throwValueNode(table, index);
   if (value === undefined) return undefined;
   if (table.kinds[value] === SyntaxKind.StringLiteral) {
-    const text = readUtf8(table.source, table.starts[value], nodeLength(table, value));
-    return decodeStringLiteral(text);
+    return astLiteralText(table, value);
   }
   // Resolve strings folded into const locals, concatenations, and templates.
   return evalSourceString(table, value, ctx);
@@ -210,51 +209,6 @@ function isRuntimeStringThrow(table: AstTable, index: number, ctx: CompilerConte
       table.kinds[value] === SyntaxKind.NoSubstitutionTemplateLiteral) return false;
   return tableTypeof(table, value, ctx) === "string" || isRuntimeStringExpression(table, value);
 }
-function decodeStringLiteral(text: string): string | undefined {
-  if (text.length < 2 || text[0] !== text[text.length - 1] ||
-      text[0] !== "'" && text[0] !== '"') return undefined;
-  let result = "";
-  for (let i = 1; i < text.length - 1; i++) {
-    const char = text[i];
-    if (char !== "\\") { result += char; continue; }
-    if (++i >= text.length - 1) return undefined;
-    const escaped = text[i];
-    if (escaped === "\n") continue;
-    if (escaped === "\r") { if (text[i + 1] === "\n") i++; continue; }
-    const simple: Record<string, string> = {
-      "\\": "\\", "'": "'", '"': '"', b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", 0: "\0",
-    };
-    if ((escaped === "0" || escaped === "8" || escaped === "9") && /\d/.test(text[i + 1] ?? ""))
-      return undefined;
-    if (simple[escaped] !== undefined) { result += simple[escaped]; continue; }
-    if (escaped === "x") {
-      const hex = text.slice(i + 1, i + 3);
-      if (!/^[\da-fA-F]{2}$/.test(hex)) return undefined;
-      result += String.fromCharCode(parseInt(hex, 16));
-      i += 2;
-      continue;
-    }
-    if (escaped === "u") {
-      if (text[i + 1] === "{") {
-        const close = text.indexOf("}", i + 2);
-        const hex = close < 0 ? "" : text.slice(i + 2, close);
-        const point = /^[\da-fA-F]{1,6}$/.test(hex) ? parseInt(hex, 16) : -1;
-        if (point < 0 || point > 0x10ffff) return undefined;
-        result += String.fromCodePoint(point);
-        i = close;
-        continue;
-      }
-      const hex = text.slice(i + 1, i + 5);
-      if (!/^[\da-fA-F]{4}$/.test(hex)) return undefined;
-      result += String.fromCharCode(parseInt(hex, 16));
-      i += 4;
-      continue;
-    }
-    result += escaped;
-  }
-  return result;
-}
-
 function emitThrowMessage(message: string, ctx: CompilerContext): void {
   const length = ctx.internPool.writeUtf8(message + "\n");
   const offset = ctx.internPool.length - length;
@@ -428,12 +382,8 @@ function handleCallException(ctx: CompilerContext): void {
 }
 
 function forOfName(table: AstTable, nameNode: number): string {
-  let name = "";
-  for (let i = table.starts[nameNode]; i < table.starts[nameNode] + nodeLength(table, nameNode); i++)
-    name += String.fromCharCode(table.source.getUint8(i));
-  return name;
+  return identifierTextForId(table.nameIds[nameNode]) ?? "";
 }
-
 function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContext): IterationValue[] | undefined {
   const elements = arrayLiteralElements(table, iterable);
   if (elements === undefined) return undefined;
@@ -441,9 +391,9 @@ function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContex
   for (let elementIndex = 0; elementIndex < elements.length; elementIndex++) {
     const element = elements[elementIndex];
     if (table.kinds[element] === SyntaxKind.StringLiteral || table.kinds[element] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-      values.push({ str: readUtf8(table.source, table.starts[element], nodeLength(table, element)).slice(1, -1) });
+      values.push({ str: astLiteralText(table, element) });
     } else if (table.kinds[element] === SyntaxKind.NumericLiteral) {
-      const value = Number(readUtf8(table.source, table.starts[element], nodeLength(table, element)).replaceAll("_", ""));
+      const value = numericLiteralValue(table, element);
       if (!Number.isFinite(value)) return undefined;
       values.push({ imm: value });
     } else if (table.kinds[element] === SyntaxKind.TrueKeyword || table.kinds[element] === SyntaxKind.FalseKeyword) {
@@ -459,19 +409,8 @@ function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContex
 }
 
 function forOfStringValues(table: AstTable, iterable: number): IterationValue[] {
-  const start = table.starts[iterable] + 1;
-  const end = table.starts[iterable] + nodeLength(table, iterable) - 1;
-  const values: IterationValue[] = [];
-  for (let offset = start; offset < end;) {
-    const first = table.source.getUint8(offset);
-    const length = first < 0x80 ? 1 : first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
-    if (offset + length > end) return [];
-    values.push({ str: readUtf8(table.source, offset, length) });
-    offset += length;
-  }
-  return values;
+  return Array.from(astLiteralText(table, iterable), (value) => ({ str: value }));
 }
-
 function forOfArrayResult(
   table: AstTable, nameNode: number, iterable: number, ctx: CompilerContext,
 ): { name: string; values: IterationValue[]; body: number } | undefined {
@@ -521,18 +460,15 @@ function forInTableKeys(table: AstTable, iterable: number): string[] | undefined
           table.kinds[property] !== SyntaxKind.ShorthandPropertyAssignment) return false;
       const name = table.firstChildren[property];
       if (name === -1) return false;
-      const raw = readUtf8(table.source, table.starts[name], nodeLength(table, name));
       let key: string;
       if (table.kinds[name] === SyntaxKind.StringLiteral) {
-        const decoded = decodeStringLiteral(raw);
-        if (decoded === undefined) return false;
-        key = decoded;
+        key = astLiteralText(table, name);
       } else if (table.kinds[name] === SyntaxKind.NumericLiteral) {
-        const numeric = Number(raw.replaceAll("_", ""));
+        const numeric = numericLiteralValue(table, name);
         if (!Number.isFinite(numeric)) return false;
         key = String(numeric);
       } else if (table.kinds[name] === SyntaxKind.Identifier) {
-        key = raw;
+        key = identifierTextForId(table.nameIds[name]) ?? "";
       } else return false;
 
       // Repeated own keys do not create another for-in iteration. Keep the
@@ -1189,12 +1125,12 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
             addWarning(ctx, `source TryStatement at byte ${table.starts[index]} has an unsupported catch binding`);
             return;
           }
-          catchBindingName = readUtf8(table.source, table.starts[catchFirst], nodeLength(table, catchFirst));
+          const catchBindingId = table.nameIds[catchFirst];
           const pending = [catchBody];
           while (pending.length > 0 && !catchBindingIsRead) {
             const current = pending.pop()!;
             if (table.kinds[current] === SyntaxKind.Identifier &&
-                astTextEquals(table, current, catchBindingName)) {
+                table.nameIds[current] === catchBindingId) {
               catchBindingIsRead = true;
               break;
             }
