@@ -89,11 +89,8 @@ export function isFloatTableExpression(
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[expression];
     const operator = table.operatorKinds[expression];
-    if ((operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) && operand >= 0 &&
-        table.kinds[operand] === SyntaxKind.Identifier) {
-      const id = readIntern(astText(table, operand), ctx);
-      return id >= 0 && ctx.floatVars[id] === 1;
-    }
+    if (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken)
+      return operand >= 0 && isFloatTableExpression(table, operand, ctx, depth + 1);
     return operator === SyntaxKind.MinusToken && operand >= 0 &&
       (isFloatTableExpression(table, operand, ctx, depth + 1) ||
        table.kinds[operand] === SyntaxKind.NumericLiteral &&
@@ -102,10 +99,8 @@ export function isFloatTableExpression(
   if (kind === SyntaxKind.PostfixUnaryExpression) {
     const operand = table.firstChildren[expression];
     const operator = table.operatorKinds[expression];
-    if ((operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken) || operand < 0 ||
-        table.kinds[operand] !== SyntaxKind.Identifier) return false;
-    const id = readIntern(astText(table, operand), ctx);
-    return id >= 0 && ctx.floatVars[id] === 1;
+    return (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) &&
+      operand >= 0 && isFloatTableExpression(table, operand, ctx, depth + 1);
   }
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[expression];
@@ -160,8 +155,15 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
   }
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expr as ts.PrefixUnaryExpression;
+    if (unary.operator === SyntaxKind.PlusPlusToken || unary.operator === SyntaxKind.MinusMinusToken)
+      return isFloatExpression(unary.operand, ctx);
     return unary.operator === SyntaxKind.MinusToken &&
       (isFloatExpression(unary.operand, ctx) || numericLiteral(unary.operand) === 0);
+  }
+  if (expr.kind === SyntaxKind.PostfixUnaryExpression) {
+    const unary = expr as ts.PostfixUnaryExpression;
+    return (unary.operator === SyntaxKind.PlusPlusToken || unary.operator === SyntaxKind.MinusMinusToken) &&
+      isFloatExpression(unary.operand, ctx);
   }
   if (expr.kind === SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
@@ -262,11 +264,25 @@ function tableFloatValueToRax(
   }
 
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    if (table.operatorKinds[index] !== SyntaxKind.MinusToken) return false;
+    const operator = table.operatorKinds[index];
     const operand = table.firstChildren[index];
-    if (!tableFloatOperandValue(table, operand, ctx, evaluate, depth + 1)) return false;
-    floatNeg(RAX, ctx);
-    return true;
+    if (operator === SyntaxKind.MinusToken) {
+      if (!tableFloatOperandValue(table, operand, ctx, evaluate, depth + 1)) return false;
+      floatNeg(RAX, ctx);
+      return true;
+    }
+    if ((operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) &&
+        isFloatTableExpression(table, index, ctx))
+      return evaluate(RAX, table, ctx, index);
+    return false;
+  }
+
+  if (kind === SyntaxKind.PostfixUnaryExpression) {
+    const operator = table.operatorKinds[index];
+    if ((operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) &&
+        isFloatTableExpression(table, index, ctx))
+      return evaluate(RAX, table, ctx, index);
+    return false;
   }
 
   if (kind === SyntaxKind.BinaryExpression) {
@@ -432,9 +448,20 @@ export function floatValue(
   }
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expr as ts.PrefixUnaryExpression;
-    if (unary.operator !== SyntaxKind.MinusToken || !floatValue(unary.operand, ctx, evalExpr, callExpression)) return false;
-    floatNeg(RAX, ctx);
-    return true;
+    if (unary.operator === SyntaxKind.MinusToken) {
+      if (!floatValue(unary.operand, ctx, evalExpr, callExpression)) return false;
+      floatNeg(RAX, ctx);
+      return true;
+    }
+    if ((unary.operator === SyntaxKind.PlusPlusToken || unary.operator === SyntaxKind.MinusMinusToken) &&
+        isFloatExpression(expr, ctx)) return evalExpr(RAX, expr, ctx);
+    return false;
+  }
+  if (expr.kind === SyntaxKind.PostfixUnaryExpression) {
+    const unary = expr as ts.PostfixUnaryExpression;
+    if ((unary.operator === SyntaxKind.PlusPlusToken || unary.operator === SyntaxKind.MinusMinusToken) &&
+        isFloatExpression(expr, ctx)) return evalExpr(RAX, expr, ctx);
+    return false;
   }
   if (expr.kind === SyntaxKind.PropertyAccessExpression) {
     if (!isFloatExpression(expr, ctx) || !evalExpr(RAX, expr, ctx)) return false;
