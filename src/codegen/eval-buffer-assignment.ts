@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { getBuffer, bufferSize } from "./tables";
@@ -104,7 +104,7 @@ export function assignTableElement(
     const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
       ? table.firstChildren[obj] : -1;
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    const size = property !== -1 && astText(table, property) === "buffer" ? 1 : 8;
+    const size = property !== -1 && astTextEquals(table, property, "buffer") === true ? 1 : 8;
     storeElemIndexed(baseReg, indexReg, valueReg, size, ctx);
     return true;
   }
