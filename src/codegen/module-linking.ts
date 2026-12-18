@@ -1,7 +1,7 @@
-import { readUtf8 } from "../name";
+
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_VAR, nodeLength } from "../parser/ast";
+import { AST_FLAG_VAR, identifierTextForId, nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { addWarning, recordWarning } from "../diagnostic";
 import { exportedLocalName, exportedNames } from "./module-symbols";
@@ -216,7 +216,7 @@ export function resolveExportBinding(
           pending.push({
             ast: dependency.ast,
             sourceId: dependency.sourceId,
-            name: readUtf8(current.ast.source, current.ast.starts[imported], nodeLength(current.ast, imported)),
+            name: identifierTextForId(current.ast.nameIds[imported]) ?? "",
           });
         }
       } else if (!hasClause && current.name !== "default") {
@@ -254,7 +254,7 @@ export function importInfo(source: AstTable, node: number): ImportInfo {
     if (source.kinds[child] === SyntaxKind.DefaultClause) {
       const local = source.firstChildren[child];
       if (local !== -1) {
-        defaultLocal = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+        defaultLocal = identifierTextForId(source.nameIds[local]) ?? "";
         importedNames.push("default");
         localNames.push(defaultLocal);
       }
@@ -262,14 +262,14 @@ export function importInfo(source: AstTable, node: number): ImportInfo {
       spec = decodeStringLiteral(source, child);
     } else if (source.kinds[child] === SyntaxKind.NamespaceImport) {
       const local = source.firstChildren[child];
-      if (local !== -1) namespace = readUtf8(source.source, source.starts[local], nodeLength(source, local));
+      if (local !== -1) namespace = identifierTextForId(source.nameIds[local]) ?? "";
     } else if (source.kinds[child] === SyntaxKind.ImportSpecifier) {
       const imported = source.firstChildren[child];
       const local = source.nextSiblings[imported];
-      importedNames.push(readUtf8(source.source, source.starts[imported], nodeLength(source, imported)));
+      importedNames.push(identifierTextForId(source.nameIds[imported]) ?? "");
       localNames.push(local === -1
-        ? readUtf8(source.source, source.starts[imported], nodeLength(source, imported))
-        : readUtf8(source.source, source.starts[local], nodeLength(source, local)));
+        ? identifierTextForId(source.nameIds[imported]) ?? ""
+        : identifierTextForId(source.nameIds[local]) ?? "");
     }
   }
   return { spec, namespace, defaultLocal, importedNames, localNames };
@@ -278,7 +278,7 @@ export function importInfo(source: AstTable, node: number): ImportInfo {
 function addBindingNames(source: AstTable, node: number, names: Set<string>): void {
   const kind = source.kinds[node];
   if (kind === SyntaxKind.Identifier) {
-    names.add(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
+    names.add(identifierTextForId(source.nameIds[node]) ?? "");
     return;
   }
   if (kind === SyntaxKind.BindingElement) {
@@ -532,9 +532,7 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   const namespaceReceiver = unwrapNamespaceReceiver(source, receiver);
   if (receiver === -1 || property === -1 || namespaceReceiver === -1 ||
       source.kinds[namespaceReceiver] !== SyntaxKind.Identifier) return true;
-  const namespaceName = readUtf8(
-    source.source, source.starts[namespaceReceiver], nodeLength(source, namespaceReceiver),
-  );
+  const namespaceName = identifierTextForId(source.nameIds[namespaceReceiver]) ?? "";
   if (isShadowedByLocalBinding(source, node, namespaceName)) return true;
   const namespace = ctx.namespaceImports.get(namespaceName);
   if (!namespace) return true;
@@ -550,7 +548,7 @@ function checkNamespaceProperty(source: AstTable, node: number, ctx: CompilerCon
   }
   const member = elementAccess
     ? decodeStringLiteral(source, memberNode)
-    : readUtf8(source.source, source.starts[memberNode], nodeLength(source, memberNode));
+    : identifierTextForId(source.nameIds[memberNode]) ?? "";
   if (!namespace.exports.has(member)) {
     recordWarning(ctx, `linked module "${namespace.spec}" does not export namespace member "${member}"`);
     return false;
@@ -604,7 +602,7 @@ function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
     }
     if (typeOnly) continue;
 
-    const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
+    const name = identifierTextForId(source.nameIds[node]) ?? "";
     const namespace = ctx.namespaceImports.get(name);
     if (!namespace || isShadowedByLocalBinding(source, node, name)) continue;
 
