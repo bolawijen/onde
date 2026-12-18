@@ -216,12 +216,6 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   return true;
 }
 
-function siblingCount(table: AstTable, node: number): number {
-  let count = 0;
-  for (let child = node; child !== -1; child = table.nextSiblings[child]) count++;
-  return count;
-}
-
 function tableArgvIndex(table: AstTable, index: number): number | undefined {
   const base = table.firstChildren[index];
   if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
