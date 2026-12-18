@@ -788,8 +788,6 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
   if (expr.kind !== SyntaxKind.BinaryExpression) {
     if (isFloatExpression(expr, ctx))
       return resolveTypeScriptFloatTruthiness(expr, ctx);
-    if (typeofExpression(expr, ctx) === "number" &&
-        !isTypeScriptIntegerExpression(expr, ctx)) return undefined;
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     if (typeofExpression(expr, ctx) === "string")
       return resolveStringTruthiness(R_R10, ctx);
@@ -801,8 +799,6 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
     // A non-comparison binary expression can still produce an IEEE-754 Number.
     if (isFloatExpression(expr, ctx))
       return resolveTypeScriptFloatTruthiness(expr, ctx);
-    if (typeofExpression(expr, ctx) === "number" &&
-        !isTypeScriptIntegerExpression(expr, ctx)) return undefined;
     // Materialise other values and use string-length truthiness when needed.
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     if (typeofExpression(expr, ctx) === "string")
