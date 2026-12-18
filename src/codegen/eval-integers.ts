@@ -20,7 +20,7 @@ export function isTypeScriptIntegerExpression(
     return Number.isSafeInteger(Number((expression as ts.NumericLiteral).text.replace(/_/g, "")));
   if (expression.kind === SyntaxKind.Identifier) {
     const id = readIntern(identifierText(expression as ts.Identifier), ctx);
-    return id >= 0 && (ctx.integerVars[id] === 1 || ctx.booleanVars[id] === 1);
+    return id >= 0 && ctx.integerVars[id] === 1;
   }
   if (expression.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expression as ts.PrefixUnaryExpression;
