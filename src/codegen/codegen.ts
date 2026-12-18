@@ -18,7 +18,7 @@ import {
 import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./iteration";
 import type { IterationValue } from "./iteration";
 import { switchStatement, switchStatementTable } from "./switch";
-import { addWarning, notLowered, warnUnsupported } from "../diagnostic";
+import { addWarning, warnUnsupported } from "../diagnostic";
 import { astLiteralText, astLiteralIsValid, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astNameId, astTextEquals, internAstNames } from "./ast-text";
@@ -1052,10 +1052,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
         const cond = resolveCondition(table, ctx, conditionIndex);
         if (!cond) {
           rollbackCodegen(ctx, checkpoint);
-          addWarning(ctx, notLowered(table, index, {
-            what: `source IfStatement condition at byte ${table.starts[conditionIndex]}`,
-            kindNames: syntaxKindName,
-          }).message);
+          addWarning(ctx, "source IfStatement condition is not lowered");
           return;
         }
         cmp(cond.left, cond.right, ctx);
