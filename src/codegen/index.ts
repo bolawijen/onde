@@ -46,15 +46,11 @@ function initializeProcessStackBase(ctx: CompilerContext): void {
 }
 
 function registerPluginFunctions(ctx: CompilerContext): void {
-  const moduleCount = ctx.modules.length;
-  for (let moduleIndex = 0; moduleIndex < moduleCount; moduleIndex++) {
-    const module = ctx.modules[moduleIndex];
-    const names = module.memberNames;
-    const functions = module.memberFunctions;
-    for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
-      const id = writeIntern(names[memberIndex], ctx);
-      ctx.builtins[id] = functions[memberIndex];
-    }
+  const names = ctx.modules[4];
+  const functions = ctx.modules[5];
+  for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
+    const id = writeIntern(names[memberIndex], ctx);
+    ctx.builtins[id] = functions[memberIndex];
   }
 }
 
