@@ -5,7 +5,6 @@ import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
 import { astText, astLiteralText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
-import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
 import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
@@ -127,44 +126,86 @@ export function literalNullish(table: AstTable, index: number, ctx: CompilerCont
   return undefined;
 }
 
+function isFunctionOrClassNode(node: any): boolean {
+  const kind = node.kind;
+  return kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.FunctionExpression ||
+    kind === SyntaxKind.ArrowFunction || kind === SyntaxKind.MethodDeclaration ||
+    kind === SyntaxKind.Constructor || kind === SyntaxKind.GetAccessor ||
+    kind === SyntaxKind.SetAccessor || kind === SyntaxKind.MethodSignature ||
+    kind === SyntaxKind.CallSignature || kind === SyntaxKind.ConstructSignature ||
+    kind === SyntaxKind.IndexSignature || kind === SyntaxKind.ClassDeclaration ||
+    kind === SyntaxKind.ClassExpression;
+}
+
+function visitStructuralChildren(node: any, visit: (child: any) => void): void {
+  const record = node as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (key === "parent" || key === "symbol" || key === "locals" ||
+        key === "flowNode" || key === "emitNode" || key === "original" ||
+        key === "jsDocCache") continue;
+    const value = record[key];
+    if (value === null || typeof value !== "object") continue;
+    const child = value as { kind?: unknown; length?: unknown; [key: string]: unknown };
+    if (typeof child.kind === "number") {
+      visit(child);
+      continue;
+    }
+    if (typeof child.length !== "number") continue;
+    for (let index = 0; index < (child.length as number); index++) {
+      const item = child[String(index)];
+      if (item !== null && typeof item === "object" &&
+          typeof (item as { kind?: unknown }).kind === "number")
+        visit(item);
+    }
+  }
+}
+
+function isTransparentExpression(expression: any): boolean {
+  return expression.kind === SyntaxKind.ParenthesizedExpression ||
+    expression.kind === SyntaxKind.AsExpression ||
+    expression.kind === SyntaxKind.TypeAssertionExpression ||
+    expression.kind === SyntaxKind.NonNullExpression ||
+    expression.kind === SyntaxKind.SatisfiesExpression;
+}
+
 type ReturnTruthinessState = { sawReturn: boolean; allTruthy: boolean; allTruthyStrings: boolean };
 
 function scanTruthyStringReturns(
-  node: ts.Node, root: ts.Node, ctx: CompilerContext, state: ReturnTruthinessState,
+  node: any, root: any, ctx: CompilerContext, state: ReturnTruthinessState,
 ): void {
-  if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
-  if (ts.isReturnStatement(node)) {
+  if (node !== root && (isFunctionOrClassNode(node))) return;
+  if (node.kind === SyntaxKind.ReturnStatement) {
     state.sawReturn = true;
     if (!node.expression || typeofExpression(node.expression, ctx) !== "string" ||
         staticExpressionTruthiness(node.expression, ctx) !== true)
       state.allTruthyStrings = false;
     return;
   }
-  ts.forEachChild(node, (child) => {
+  visitStructuralChildren(node, (child) => {
     scanTruthyStringReturns(child, root, ctx, state);
   });
 }
 
 function scanTruthyReturns(
-  node: ts.Node, root: ts.Node, ctx: CompilerContext, state: ReturnTruthinessState,
+  node: any, root: any, ctx: CompilerContext, state: ReturnTruthinessState,
 ): void {
-  if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node))) return;
-  if (ts.isReturnStatement(node)) {
+  if (node !== root && (isFunctionOrClassNode(node))) return;
+  if (node.kind === SyntaxKind.ReturnStatement) {
     state.sawReturn = true;
     if (!node.expression || staticExpressionTruthiness(node.expression, ctx) !== true)
       state.allTruthy = false;
     return;
   }
-  ts.forEachChild(node, (child) => {
+  visitStructuralChildren(node, (child) => {
     scanTruthyReturns(child, root, ctx, state);
   });
 }
 
 type TypeofReturnState = { foundReturn: boolean; inferred: string | undefined };
 
-function scanTypeofReturns(node: ts.Node, root: ts.Node, ctx: CompilerContext, state: TypeofReturnState): boolean {
-  if (node !== root && (ts.isFunctionLike(node) || ts.isClassLike(node))) return false;
-  if (ts.isReturnStatement(node)) {
+function scanTypeofReturns(node: any, root: any, ctx: CompilerContext, state: TypeofReturnState): boolean {
+  if (node !== root && (isFunctionOrClassNode(node))) return false;
+  if (node.kind === SyntaxKind.ReturnStatement) {
     state.foundReturn = true;
     const result = node.expression ? typeofExpression(node.expression, ctx) : "undefined";
     if (result === undefined || state.inferred !== undefined && state.inferred !== result) {
@@ -175,7 +216,7 @@ function scanTypeofReturns(node: ts.Node, root: ts.Node, ctx: CompilerContext, s
     return false;
   }
   let failed = false;
-  ts.forEachChild(node, (child) => {
+  visitStructuralChildren(node, (child) => {
     if (scanTypeofReturns(child, root, ctx, state)) {
       failed = true;
       return true;
@@ -193,9 +234,9 @@ function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: C
   if (nameId < 0) return false;
   const functionIndex = funcIndexById(nameId, ctx);
   const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex];
-  if (functionSource && ts.isSourceFile(functionSource)) {
+  if (functionSource && functionSource.kind === SyntaxKind.SourceFile) {
     const statement = functionSource.statements[ctx.funcStmts[functionIndex]];
-    if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
+    if (!statement || !statement.kind === SyntaxKind.FunctionDeclaration || !statement.body) return false;
     const state: ReturnTruthinessState = { sawReturn: false, allTruthy: true, allTruthyStrings: true };
     scanTruthyStringReturns(statement.body, statement.body, ctx, state);
     return state.sawReturn && state.allTruthyStrings;
@@ -625,15 +666,15 @@ function tableTypeofImpl(
         if (source && "kinds" in source)
           return functionParameterType(source, ctx.funcStmts[fi], parameterIndex);
 
-        if (source && ts.isSourceFile(source)) {
+        if (source && source.kind === SyntaxKind.SourceFile) {
           const statementIndex = ctx.funcStmts[fi];
           const statement = Number.isInteger(statementIndex)
-            ? source.statements[statementIndex] as ts.FunctionDeclaration | undefined
+            ? source.statements[statementIndex] as any | undefined
             : undefined;
           const parameterType = statement?.parameters[parameterIndex]?.type;
-          if (parameterType?.kind === ts.SyntaxKind.BooleanKeyword) return "boolean";
-          if (parameterType?.kind === ts.SyntaxKind.NumberKeyword) return "number";
-          if (parameterType?.kind === ts.SyntaxKind.StringKeyword) return "string";
+          if (parameterType?.kind === SyntaxKind.BooleanKeyword) return "boolean";
+          if (parameterType?.kind === SyntaxKind.NumberKeyword) return "number";
+          if (parameterType?.kind === SyntaxKind.StringKeyword) return "string";
         }
         return undefined;
       }
@@ -696,14 +737,14 @@ function tableTypeofImpl(
   }
 }
 
-function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext): boolean {
-  if (!ts.isIdentifier(expr.expression)) return false;
+function staticCallReturnsTruthy(expr: any, ctx: CompilerContext): boolean {
+  if (!expr.expression?.kind === SyntaxKind.Identifier) return false;
   const fi = funcIndex(expr.expression.text, ctx);
   if (fi < 0) return false;
   const source = ctx.funcSources[fi];
-  if (source && ts.isSourceFile(source)) {
+  if (source && source.kind === SyntaxKind.SourceFile) {
     const statement = source.statements[ctx.funcStmts[fi]];
-    if (!statement || !ts.isFunctionDeclaration(statement) || !statement.body) return false;
+    if (!statement || !statement.kind === SyntaxKind.FunctionDeclaration || !statement.body) return false;
     const state: ReturnTruthinessState = { sawReturn: false, allTruthy: true, allTruthyStrings: true };
     scanTruthyReturns(statement.body, statement.body, ctx, state);
     return state.sawReturn && state.allTruthy;
@@ -723,63 +764,61 @@ function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext):
   return false;
 }
 
-function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
+function staticExpressionTruthiness(expr: any, ctx: CompilerContext): boolean | undefined {
   const kind = expr.kind;
-  if (kind === ts.SyntaxKind.ParenthesizedExpression ||
-      kind === ts.SyntaxKind.AsExpression ||
-      kind === ts.SyntaxKind.TypeAssertionExpression ||
-      kind === ts.SyntaxKind.NonNullExpression ||
-      kind === ts.SyntaxKind.SatisfiesExpression)
-    return staticExpressionTruthiness((expr as ts.ParenthesizedExpression).expression, ctx);
-  if (kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (kind === ts.SyntaxKind.FalseKeyword || kind === ts.SyntaxKind.NullKeyword ||
-      kind === ts.SyntaxKind.VoidExpression) return false;
-  if (kind === ts.SyntaxKind.TemplateExpression) return true;
-  if (kind === ts.SyntaxKind.NumericLiteral)
-    return Number((expr as ts.NumericLiteral).text.replaceAll("_", "")) !== 0;
-  if (kind === ts.SyntaxKind.StringLiteral || kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral)
-    return (expr as ts.StringLiteral).text.length !== 0;
-  if (kind === ts.SyntaxKind.ArrayLiteralExpression || kind === ts.SyntaxKind.ObjectLiteralExpression ||
-      kind === ts.SyntaxKind.FunctionExpression || kind === ts.SyntaxKind.ArrowFunction)
+  if (kind === SyntaxKind.ParenthesizedExpression ||
+      kind === SyntaxKind.AsExpression ||
+      kind === SyntaxKind.TypeAssertionExpression ||
+      kind === SyntaxKind.NonNullExpression ||
+      kind === SyntaxKind.SatisfiesExpression)
+    return staticExpressionTruthiness((expr as any).expression, ctx);
+  if (kind === SyntaxKind.TrueKeyword) return true;
+  if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
+      kind === SyntaxKind.VoidExpression) return false;
+  if (kind === SyntaxKind.TemplateExpression) return true;
+  if (kind === SyntaxKind.NumericLiteral)
+    return Number((expr as any).text.replaceAll("_", "")) !== 0;
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
+    return (expr as any).text.length !== 0;
+  if (kind === SyntaxKind.ArrayLiteralExpression || kind === SyntaxKind.ObjectLiteralExpression ||
+      kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction)
     return true;
-  if (kind === ts.SyntaxKind.PrefixUnaryExpression) {
-    const unary = expr as ts.PrefixUnaryExpression;
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = expr as any;
     const value = staticExpressionTruthiness(unary.operand, ctx);
-    if (unary.operator === ts.SyntaxKind.ExclamationToken)
+    if (unary.operator === SyntaxKind.ExclamationToken)
       return value === undefined ? undefined : !value;
-    if (unary.operator === ts.SyntaxKind.PlusToken || unary.operator === ts.SyntaxKind.MinusToken ||
-        unary.operator === ts.SyntaxKind.TildeToken) {
-      let operand: ts.Expression = unary.operand;
-      while (ts.isParenthesizedExpression(operand) || ts.isAsExpression(operand) ||
-          ts.isTypeAssertionExpression(operand) || ts.isNonNullExpression(operand) ||
-          ts.isSatisfiesExpression(operand)) operand = operand.expression;
-      if (ts.isNumericLiteral(operand)) {
+    if (unary.operator === SyntaxKind.PlusToken || unary.operator === SyntaxKind.MinusToken ||
+        unary.operator === SyntaxKind.TildeToken) {
+      let operand: any = unary.operand;
+      while (isTransparentExpression(operand)) operand = operand.expression;
+      if (operand.kind === SyntaxKind.NumericLiteral) {
         const number = Number(operand.text.replaceAll("_", ""));
-        const result = unary.operator === ts.SyntaxKind.PlusToken ? +number
-          : unary.operator === ts.SyntaxKind.MinusToken ? -number : ~number;
+        const result = unary.operator === SyntaxKind.PlusToken ? +number
+          : unary.operator === SyntaxKind.MinusToken ? -number : ~number;
         return result !== 0;
       }
-      if (ts.isBigIntLiteral(operand) && unary.operator !== ts.SyntaxKind.PlusToken) {
+      if (operand.kind === SyntaxKind.BigIntLiteral && unary.operator !== SyntaxKind.PlusToken) {
         const number = Number(operand.text.replaceAll("_", "").slice(0, -1));
         if (!Number.isSafeInteger(number)) return undefined;
-        return unary.operator === ts.SyntaxKind.MinusToken ? number !== 0 : number !== -1;
+        return unary.operator === SyntaxKind.MinusToken ? number !== 0 : number !== -1;
       }
     }
     return undefined;
   }
-  if (kind === ts.SyntaxKind.BinaryExpression) {
-    const binary = expr as ts.BinaryExpression;
+  if (kind === SyntaxKind.BinaryExpression) {
+    const binary = expr as any;
     const left = staticExpressionTruthiness(binary.left, ctx);
-    if (binary.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+    if (binary.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken) {
       if (left === false) return false;
       if (left === true) return staticExpressionTruthiness(binary.right, ctx);
-    } else if (binary.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+    } else if (binary.operatorToken.kind === SyntaxKind.BarBarToken) {
       if (left === true) return true;
       if (left === false) return staticExpressionTruthiness(binary.right, ctx);
     }
   }
-  if (kind === ts.SyntaxKind.ConditionalExpression) {
-    const conditional = expr as ts.ConditionalExpression;
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const conditional = expr as any;
     const condition = staticExpressionTruthiness(conditional.condition, ctx);
     if (condition !== undefined)
       return staticExpressionTruthiness(condition ? conditional.whenTrue : conditional.whenFalse, ctx);
@@ -790,12 +829,12 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
   return undefined;
 }
 
-export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | undefined {
+export function typeofExpression(expr: any, ctx: CompilerContext): string | undefined {
   const kind = expr.kind;
-  if (kind === ts.SyntaxKind.ParenthesizedExpression)
-    return typeofExpression((expr as ts.ParenthesizedExpression).expression, ctx);
-  if (kind === ts.SyntaxKind.ConditionalExpression) {
-    const conditional = expr as ts.ConditionalExpression;
+  if (kind === SyntaxKind.ParenthesizedExpression)
+    return typeofExpression((expr as any).expression, ctx);
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const conditional = expr as any;
     const condition = staticExpressionTruthiness(conditional.condition, ctx);
     if (condition !== undefined)
       return typeofExpression(condition ? conditional.whenTrue : conditional.whenFalse, ctx);
@@ -803,30 +842,30 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     const whenFalse = typeofExpression(conditional.whenFalse, ctx);
     return whenTrue !== undefined && whenTrue === whenFalse ? whenTrue : undefined;
   }
-  if (kind === ts.SyntaxKind.StringLiteral || kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === ts.SyntaxKind.TemplateExpression) return "string";
-  if (kind === ts.SyntaxKind.NumericLiteral) return "number";
-  if (kind === ts.SyntaxKind.BigIntLiteral) return "bigint";
-  if (kind === ts.SyntaxKind.RegularExpressionLiteral) return "object";
-  if (kind === ts.SyntaxKind.TrueKeyword || kind === ts.SyntaxKind.FalseKeyword) return "boolean";
-  if (kind === ts.SyntaxKind.NullKeyword || kind === ts.SyntaxKind.ArrayLiteralExpression ||
-      kind === ts.SyntaxKind.ObjectLiteralExpression) return "object";
-  if (kind === ts.SyntaxKind.FunctionExpression || kind === ts.SyntaxKind.ArrowFunction) return "function";
-  if (kind === ts.SyntaxKind.TypeOfExpression) return "string";
-  if (kind === ts.SyntaxKind.VoidExpression) return "undefined";
-  if (kind === ts.SyntaxKind.DeleteExpression) return "boolean";
-  if (kind === ts.SyntaxKind.BinaryExpression) {
-    const be = expr as ts.BinaryExpression;
-    if (be.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken || be.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
-        be.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsToken || be.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
-        be.operatorToken.kind === ts.SyntaxKind.LessThanToken || be.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken ||
-        be.operatorToken.kind === ts.SyntaxKind.GreaterThanToken || be.operatorToken.kind === ts.SyntaxKind.GreaterThanEqualsToken)
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateExpression) return "string";
+  if (kind === SyntaxKind.NumericLiteral) return "number";
+  if (kind === SyntaxKind.BigIntLiteral) return "bigint";
+  if (kind === SyntaxKind.RegularExpressionLiteral) return "object";
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword) return "boolean";
+  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression) return "object";
+  if (kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction) return "function";
+  if (kind === SyntaxKind.TypeOfExpression) return "string";
+  if (kind === SyntaxKind.VoidExpression) return "undefined";
+  if (kind === SyntaxKind.DeleteExpression) return "boolean";
+  if (kind === SyntaxKind.BinaryExpression) {
+    const be = expr as any;
+    if (be.operatorToken.kind === SyntaxKind.EqualsEqualsToken || be.operatorToken.kind === SyntaxKind.EqualsEqualsEqualsToken ||
+        be.operatorToken.kind === SyntaxKind.ExclamationEqualsToken || be.operatorToken.kind === SyntaxKind.ExclamationEqualsEqualsToken ||
+        be.operatorToken.kind === SyntaxKind.LessThanToken || be.operatorToken.kind === SyntaxKind.LessThanEqualsToken ||
+        be.operatorToken.kind === SyntaxKind.GreaterThanToken || be.operatorToken.kind === SyntaxKind.GreaterThanEqualsToken)
       return "boolean";
-    if (be.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
-        be.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+    if (be.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken ||
+        be.operatorToken.kind === SyntaxKind.BarBarToken) {
       const known = staticExpressionTruthiness(be.left, ctx);
       if (known !== undefined) {
-        const selected = be.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+        const selected = be.operatorToken.kind === SyntaxKind.AmpersandAmpersandToken
           ? (known ? be.right : be.left)
           : (known ? be.left : be.right);
         return typeofExpression(selected, ctx);
@@ -835,14 +874,14 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
       const rightType = typeofExpression(be.right, ctx);
       return leftType !== undefined && leftType === rightType ? leftType : undefined;
     }
-    return evalString(expr, ctx) !== null || be.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+    return evalString(expr, ctx) !== null || be.operatorToken.kind === SyntaxKind.PlusToken &&
       (typeofExpression(be.left, ctx) === "string" || typeofExpression(be.right, ctx) === "string")
       ? "string" : "number";
   }
-  if (kind === ts.SyntaxKind.PrefixUnaryExpression)
-    return (expr as ts.PrefixUnaryExpression).operator === ts.SyntaxKind.ExclamationToken ? "boolean" : "number";
-  if (kind === ts.SyntaxKind.PostfixUnaryExpression) return "number";
-  if (kind === ts.SyntaxKind.Identifier) {
+  if (kind === SyntaxKind.PrefixUnaryExpression)
+    return (expr as any).operator === SyntaxKind.ExclamationToken ? "boolean" : "number";
+  if (kind === SyntaxKind.PostfixUnaryExpression) return "number";
+  if (kind === SyntaxKind.Identifier) {
     const id = readIntern(identifierText(expr), ctx);
     if (identifierText(expr) === "undefined") return "undefined";
     if (identifierText(expr) === "NaN" || identifierText(expr) === "Infinity") return "number";
@@ -861,21 +900,21 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (location !== undefined) return "number";
     return "undefined";
   }
-  if (kind === ts.SyntaxKind.CallExpression) {
-    const callExpr = expr as ts.CallExpression;
-    if (callExpr.expression.kind === ts.SyntaxKind.PropertyAccessExpression) {
-      const access = callExpr.expression as ts.PropertyAccessExpression;
-      return access.expression.kind === ts.SyntaxKind.Identifier &&
-        identifierText(access.expression as ts.Identifier) === "Math" &&
+  if (kind === SyntaxKind.CallExpression) {
+    const callExpr = expr as any;
+    if (callExpr.expression.kind === SyntaxKind.PropertyAccessExpression) {
+      const access = callExpr.expression as any;
+      return access.expression.kind === SyntaxKind.Identifier &&
+        identifierText(access.expression as any) === "Math" &&
         identifierText(access.name) === "max" ? "number" : undefined;
     }
-    if (callExpr.expression.kind !== ts.SyntaxKind.Identifier) return undefined;
-    const fi = funcIndex(identifierText(callExpr.expression as ts.Identifier), ctx);
+    if (callExpr.expression.kind !== SyntaxKind.Identifier) return undefined;
+    const fi = funcIndex(identifierText(callExpr.expression as any), ctx);
     if (fi < 0) return undefined;
-    const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
+    const source = ctx.funcSources[fi] as any | undefined;
     const statement = source?.statements[ctx.funcStmts[fi]];
-    if (!statement || statement.kind !== ts.SyntaxKind.FunctionDeclaration) return undefined;
-    const fn = statement as ts.FunctionDeclaration;
+    if (!statement || statement.kind !== SyntaxKind.FunctionDeclaration) return undefined;
+    const fn = statement as any;
     if (!fn.body) return undefined;
     const state: TypeofReturnState = { inferred: undefined, foundReturn: false };
     scanTypeofReturns(fn.body, fn.body, ctx, state);
