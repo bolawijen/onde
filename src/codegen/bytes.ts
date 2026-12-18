@@ -12,7 +12,7 @@ import { getBufferById, registerBufferById, numericLiteral } from "./tables";
 import { constantNumber } from "./eval-constants";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { nameValueRegister } from "./eval-storage";
-import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, store, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
+import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, store, storeElem, storeElemImm, storeElemIndexed, subImm } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
 import { exitProcess } from "./syscall";
 
