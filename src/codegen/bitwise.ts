@@ -1,6 +1,8 @@
 import type { CompilerContext } from "./context";
 import { SyntaxKind } from "../parser/syntax";
 
+export const JS_SHIFT_COUNT_MASK = 0b1_1111;
+
 export type BitwiseOp =
   | typeof SyntaxKind.AmpersandToken
   | typeof SyntaxKind.BarToken
@@ -98,7 +100,7 @@ export function shiftRightArithmeticImm(reg: number, amount: number, ctx: Compil
 
 function shift32Immediate(reg: number, extension: number, amount: number, ctx: CompilerContext): void {
   assertRegister(reg);
-  if (!Number.isInteger(amount) || amount < 0 || amount > 31)
+  if (!Number.isInteger(amount) || amount < 0 || amount > JS_SHIFT_COUNT_MASK)
     throw new RangeError("invalid 32-bit shift operand");
   if (amount === 0) return;
   pushRex(ctx, false, false, reg >= 8);
