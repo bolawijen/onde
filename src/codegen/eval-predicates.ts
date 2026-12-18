@@ -145,13 +145,6 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
 
 
 function isDecimalNumericPropertyKey(table: AstTable, index: number): boolean {
-  const start = table.starts[index];
-  const end = table.ends[index];
-  if (start < 0 || end <= start) return false;
-  for (let offset = start; offset < end; offset++) {
-    const byte = table.source[offset];
-    if (byte < 0x30 || byte > 0x39) return false;
-  }
   return numericLiteralIsSafeInteger(table, index);
 }
 
