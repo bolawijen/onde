@@ -7,7 +7,6 @@ import {
   patchJump, popReg, pushReg, subImm, subReg, bitwise32Imm, bitwise32Reg, signExtend32To64,
   shiftLeft32Imm, shiftRight32ArithmeticImm,
   shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
-  signExtend32To64,
 } from "./control-flow";
 import type { BinOp } from "./ops";
 import {
