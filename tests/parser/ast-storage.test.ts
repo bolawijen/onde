@@ -93,6 +93,7 @@ test("AST identifier spans intern directly from UTF-8 bytes", () => {
   const second = astNameId(ast, identifiers[1], ctx);
 
   expect(first).toBe(second);
+  expect(ctx.internStarts.length).toBe(1);
   expect(readInternText(first, ctx)).toBe("λ");
   expect(ctx.internLengths[first]).toBe(2);
 });
