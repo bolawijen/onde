@@ -267,8 +267,12 @@ export function floatTableValue(
   evaluate: TableExpressionLowerer,
 ): boolean {
   const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
   if (!tableFloatValueToRax(table, index, ctx, evaluate, 0)) {
     ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
     return false;
   }
   if (dest !== RAX) movReg(dest, RAX, ctx);
@@ -291,14 +295,20 @@ export function floatTableAssignment(
     operator === "/=" ? "div" : undefined;
   if (floatOp === undefined) return false;
   const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
   if (!tableFloatOperandValue(table, left, ctx, evaluate, 0)) {
     ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
     return false;
   }
   pushAlignedFloatTemporary(ctx);
   if (!tableFloatOperandValue(table, right, ctx, evaluate, 0)) {
     popAlignedFloatTemporary(ctx);
     ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
     return false;
   }
   movQXmmFromReg(XMM1, RAX, ctx);
