@@ -1126,6 +1126,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
             return;
           }
           const catchBindingId = table.nameIds[catchFirst];
+          catchBindingName = identifierTextForId(catchBindingId) ?? "";
           const pending = [catchBody];
           while (pending.length > 0 && !catchBindingIsRead) {
             const current = pending.pop()!;
