@@ -17,7 +17,8 @@ import {
   shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm,
   shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
 } from "./bitwise";
-import { astText, astNameId } from "./ast-text";
+import { astTextEquals, astNameId } from "./ast-text";
+import { numericLiteralValue } from "../parser/ast";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
 import { needsRaxSave } from "./eval-analysis";
@@ -51,7 +52,7 @@ function resolveArithmeticOperand(
   const folded = constantNumber(table, right, ctx);
   if (folded !== undefined && Number.isSafeInteger(folded)) return { imm: folded };
   if (table.kinds[right] === SyntaxKind.NumericLiteral) {
-    const value = Number(astText(table, right).replace(/_/g, ""));
+    const value = numericLiteralValue(table, right);
     if (Number.isSafeInteger(value)) return { imm: value };
   }
   if (table.kinds[right] === SyntaxKind.Identifier) {
@@ -142,14 +143,14 @@ function applyBitwiseOperation(
 function constantShiftAmount(table: AstTable, right: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[right];
   if (kind === SyntaxKind.NumericLiteral) {
-    const numeric = Number(astText(table, right).replaceAll("_", ""));
+    const numeric = numericLiteralValue(table, right);
     return Number.isFinite(numeric) ? Math.trunc(numeric) & 31 : 0;
   }
   if (kind === SyntaxKind.TrueKeyword) return 1;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return 0;
   if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, right);
-    if (name === "undefined" || name === "NaN" || name === "Infinity") return 0;
+    if (astTextEquals(table, right, "undefined") || astTextEquals(table, right, "NaN") ||
+        astTextEquals(table, right, "Infinity")) return 0;
   }
   const stringValue = evalSourceString(table, right, ctx);
   if (stringValue !== undefined) {
