@@ -123,6 +123,21 @@ test("packed array and byte declarations allocate storage from intern ids", () =
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+
+test("context byte buffers lower push through a nested property receiver", () => {
+  const ctx = compile("function append(ctx) { ctx.instructs.push(7); }");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("context word arrays lower push through a nested property receiver", () => {
+  const ctx = compile("function append(ctx) { ctx.objectPropNames.push(7); }");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
   const ctx = compile(
     'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',

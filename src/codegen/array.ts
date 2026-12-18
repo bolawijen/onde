@@ -1,4 +1,5 @@
 import type * as ts from "typescript";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { arrayLiteralElements } from "./eval-array";
 import { sourceCallArguments, typeScriptCallArguments } from "./call-spread";
@@ -294,6 +295,60 @@ function arrayReceiverRegisterById(id: number, avoid: number, ctx: CompilerConte
   return nameValueRegister(id, avoid === 8 ? 9 : 8, ctx);
 }
 
+
+const CONTEXT_BYTE_SEQUENCE_FIELDS = ["instructs", "internPool", "argKinds", "argVals", "stringVals"];
+const CONTEXT_WORD_SEQUENCE_FIELDS = [
+  "internStarts", "internLengths", "dataOffsets", "builtins", "namedImports",
+  "importOffsets", "callArgStarts", "callArgCounts", "argNumbers", "runtimeStringVars",
+  "floatVars", "booleanVars", "bufferSizes", "arrayVars", "integerArrayVars", "bufferSigned", "bufferLengths",
+  "objectPropStarts", "objectPropCounts", "objectPropNames", "objectPropValues",
+  "objectLayouts", "objectPropRootNames", "objectPropRootLayouts", "objectPropValueTypes",
+  "objectPropObjectIds", "objectInitIndices", "blobLengths", "blobOffsets", "blobTypes",
+  "patchOffsets", "patchIndexes", "patchKinds", "identifiers", "identifierPaths", "imports",
+  "vars", "globalNameIds", "globalOffsets", "constantIds", "constantValues", "funcNames",
+  "funcParamStarts", "funcParamCounts", "funcParamNames", "funcLocalCounts", "funcStmts",
+  "funcSources", "funcOwnerSources", "funcOffsets", "funcReturnLayouts",
+  "funcReturnParamIndices", "funcParamLayoutIds", "callOperands", "callFuncs",
+  "loopBreakJumps", "loopContinueJumps", "loopBreakStarts", "loopContinueStarts",
+  "switchDispatchJumps", "switchClauseStarts", "switchDispatchStarts",
+  "switchClauseStartStarts", "switchDefaultNodes", "switchDefaultIndexes",
+  "switchCurrentClauses", "switchNodes", "localNames", "localNameScopes", "returnJumps",
+  "localModuleSpecs", "localModuleImportTables", "localModuleImportSpecs", "localImportNames",
+  "namespaceImportIds", "namespaceImportStarts", "namespaceImportCounts",
+  "namespaceImportMemberIds", "namespaceImportFunctions", "namespaceConstantIds",
+  "namespaceConstantStarts", "namespaceConstantCounts", "namespaceConstantMemberIds",
+  "namespaceConstantValueIds", "modules", "ignoredImports", "moduleImports", "moduleSources",
+];
+
+function contextSequenceElementSize(table: AstTable, receiver: number, ctx: CompilerContext): number | undefined {
+  if (table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression ||
+      (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
+  const context = table.firstChildren[receiver];
+  const field = context === -1 ? -1 : table.nextSiblings[context];
+  if (context === -1 || field === -1 || table.kinds[context] !== SyntaxKind.Identifier ||
+      table.kinds[field] !== SyntaxKind.Identifier ||
+      (!astTextEquals(table, context, "ctx") && !astTextEquals(table, context, "context")) ||
+      ctx.activeFunction < 0) return undefined;
+
+  const contextId = astNameId(table, context, ctx);
+  const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+  const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+  let isContextParameter = false;
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    if (ctx.funcParamNames[parameterStart + parameter] === contextId) {
+      isContextParameter = true;
+      break;
+    }
+  }
+  if (!isContextParameter) return undefined;
+
+  for (const name of CONTEXT_BYTE_SEQUENCE_FIELDS)
+    if (astTextEquals(table, field, name)) return 1;
+  for (const name of CONTEXT_WORD_SEQUENCE_FIELDS)
+    if (astTextEquals(table, field, name)) return 8;
+  return undefined;
+}
+
 function readSequenceLength(dest: number, base: number, ctx: CompilerContext): void {
   loadElem(dest, base, -16, 8, false, ctx);
 }
@@ -410,13 +465,17 @@ export function sourceArrayMethodCall(
   if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[callee];
   const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-  if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+  if (receiver < 0 || property < 0) return false;
   const isPush = astTextEquals(table, property, "push");
   const isPop = astTextEquals(table, property, "pop");
   const isUnshift = astTextEquals(table, property, "unshift");
   if (!isPush && !isPop && !isUnshift) return false;
-  const nameId = astNameId(table, receiver, ctx);
-  const size = sequenceElementSizeById(nameId, ctx);
+
+  const directReceiver = table.kinds[receiver] === SyntaxKind.Identifier;
+  const nameId = directReceiver ? astNameId(table, receiver, ctx) : -1;
+  const size = directReceiver
+    ? sequenceElementSizeById(nameId, ctx)
+    : contextSequenceElementSize(table, receiver, ctx);
   if (size === undefined) return false;
   const argumentsList = sourceCallArguments(table, index);
   if (argumentsList === undefined) {
@@ -425,8 +484,15 @@ export function sourceArrayMethodCall(
   }
   if (isPop && argumentsList.length !== 0) return false;
   if (isUnshift && argumentsList.length > 1) return false;
-  const base = arrayReceiverRegisterById(nameId, dest, ctx);
-  if (base === undefined) return false;
+  let base: number;
+  if (directReceiver) {
+    const register = arrayReceiverRegisterById(nameId, dest, ctx);
+    if (register === undefined) return false;
+    base = register;
+  } else {
+    base = dest === 8 ? 9 : 8;
+    if (!evaluate(base, table, ctx, receiver)) return false;
+  }
   if (isPop) return removeSequenceValue(dest, base, size, ctx);
   if (argumentsList.length === 0) {
     readSequenceLength(dest, base, ctx);
@@ -439,7 +505,7 @@ export function sourceArrayMethodCall(
     const lowered = evaluate(RAX, table, ctx, argument);
     popReg(base, ctx);
     if (!lowered) return false;
-    if (isStringElement) ctx.bufferSigned[nameId] = 1;
+    if (isStringElement && nameId >= 0) ctx.bufferSigned[nameId] = 1;
     return addSequenceFront(dest, base, size, ctx);
   }
   // Array.prototype.push appends every expanded argument in source order and
