@@ -254,6 +254,87 @@ function isLinkedSourceArrayElement(
   return visit(body);
 }
 
+const ONDE_MODULE_FIELD_SIZE = 8;
+const ONDE_MODULE_SPECIFIER_INDEX = 0;
+const ONDE_MODULE_LOADER_INDEX = 1;
+const ONDE_MODULE_MEMBER_NAMES_INDEX = 2;
+const ONDE_MODULE_MEMBER_FUNCTIONS_INDEX = 3;
+
+function ondeModuleFieldIndex(fieldId: number, ctx: CompilerContext): number {
+  if (internTextEquals(fieldId, "specifier", ctx)) return ONDE_MODULE_SPECIFIER_INDEX;
+  if (internTextEquals(fieldId, "loader", ctx)) return ONDE_MODULE_LOADER_INDEX;
+  if (internTextEquals(fieldId, "memberNames", ctx)) return ONDE_MODULE_MEMBER_NAMES_INDEX;
+  if (internTextEquals(fieldId, "memberFunctions", ctx)) return ONDE_MODULE_MEMBER_FUNCTIONS_INDEX;
+  return -1;
+}
+
+/** Find a local record initialized from the compiler context's module table. */
+function isCompilerContextModuleArrayElement(
+  table: AstTable, localId: number, ctx: CompilerContext,
+): boolean {
+  const functionIndex = ctx.activeFunction;
+  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
+
+  const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
+  const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
+  let contextId = -1;
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    const parameterId = ctx.funcParamNames[parameterStart + parameter];
+    const declarationNode = ctx.funcStmts[functionIndex] ?? -1;
+    let parameterNode = declarationNode === -1 ? -1 : table.firstChildren[declarationNode];
+    while (parameterNode !== -1 && table.kinds[parameterNode] !== SyntaxKind.Parameter)
+      parameterNode = table.nextSiblings[parameterNode];
+    let parameterIndex = 0;
+    while (parameterNode !== -1 && parameterIndex < parameter) {
+      parameterNode = table.nextSiblings[parameterNode];
+      parameterIndex++;
+    }
+    const parameterName = parameterNode === -1 ? -1 : table.firstChildren[parameterNode];
+    if (parameterName !== -1 && astNameId(table, parameterName, ctx) === parameterId &&
+        (astTextEquals(table, parameterName, "ctx") || astTextEquals(table, parameterName, "context"))) {
+      contextId = parameterId;
+      break;
+    }
+  }
+  if (contextId < 0) return false;
+
+  const declaration = ctx.funcStmts[functionIndex] ?? -1;
+  if (declaration < 0) return false;
+  let body = table.firstChildren[declaration];
+  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
+    body = table.nextSiblings[body];
+  if (body === -1) return false;
+
+  const visit = (node: number): boolean => {
+    if (node < 0) return false;
+    const kind = table.kinds[node];
+    if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
+      return false;
+    if (kind === SyntaxKind.VariableDeclaration) {
+      const name = table.firstChildren[node];
+      const initializer = name === -1 ? -1 : table.nextSiblings[name];
+      if (name !== -1 && astNameId(table, name, ctx) === localId &&
+          initializer !== -1 && table.kinds[initializer] === SyntaxKind.ElementAccessExpression) {
+        const array = table.firstChildren[initializer];
+        if (array !== -1 && table.kinds[array] === SyntaxKind.PropertyAccessExpression &&
+            (table.flags[array] & AST_FLAG_OPTIONAL_ACCESS) === 0) {
+          const receiver = table.firstChildren[array];
+          const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+          if (receiver !== -1 && property !== -1 &&
+              table.kinds[receiver] === SyntaxKind.Identifier &&
+              astNameId(table, receiver, ctx) === contextId &&
+              astTextEquals(table, property, "modules")) return true;
+        }
+      }
+    }
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+      if (visit(child)) return true;
+    return false;
+  };
+
+  return visit(body);
+}
+
 /** Resolve an identifier-rooted table property chain to its runtime slot. */
 export function tableObjectAccess(
   table: AstTable, index: number, ctx: CompilerContext,
@@ -380,6 +461,18 @@ export function tableObjectAccess(
   }
   if (table.kinds[root] === SyntaxKind.Identifier && properties.length === 1) {
     const rootId = astNameId(table, root, ctx);
+    if (rootId >= 0 && isCompilerContextModuleArrayElement(table, rootId, ctx)) {
+      const fieldIndex = ondeModuleFieldIndex(properties[0], ctx);
+      if (fieldIndex >= 0) {
+        const recordBase = nameValueRegister(rootId, 8, ctx);
+        if (recordBase === undefined) return undefined;
+        return {
+          base: recordBase,
+          offset: fieldIndex * ONDE_MODULE_FIELD_SIZE,
+          slot: -1,
+        };
+      }
+    }
     if (rootId >= 0 && isLinkedSourceArrayElement(table, rootId, ctx)) {
       const fieldIndex = linkedSourceFieldIndex(properties[0], ctx);
       if (fieldIndex >= 0) {
