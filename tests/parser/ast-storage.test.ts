@@ -110,6 +110,15 @@ test("BigInt literal values are accumulated from bytes without decoding source t
   expect(numericLiteralValue(ast, node)).toBe(9007199254740992);
 });
 
+test("BigInt token safe-integer metadata uses the exact integer value", () => {
+  const ast = parseSource("[9007199254740991n, 9007199254740992n, 0x1fffffffffffffn];");
+  const nodes = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.BigIntLiteral ? index : -1).filter(index => index !== -1);
+
+  expect(nodes.map(node => numericLiteralIsSafeInteger(ast, node)))
+    .toEqual([true, false, true]);
+});
+
 test("binding aliases record the colon delimiter in AST metadata", () => {
   const ast = parseSource("const { original: local, shorthand } = source;");
   const alias = Array.from(ast.kinds, (kind, index) =>
