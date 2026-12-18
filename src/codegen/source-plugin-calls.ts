@@ -256,13 +256,26 @@ type SourceCallResolution = { name?: string; nameId: number; member: SourceCallE
 function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerContext, resolveNamespaceFunction: NamespaceFunctionResolver): SourceCallResolution | undefined {
   if (sourceTable.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiver = sourceTable.firstChildren[callee];
-    if (sourceTable.kinds[receiver] !== SyntaxKind.Identifier) {
+    const property = sourceTable.nextSiblings[receiver];
+    let moduleName: string;
+    let receiverId: number;
+    if (sourceTable.kinds[receiver] === SyntaxKind.Identifier) {
+      if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
+      receiverId = astNameId(sourceTable, receiver, ctx);
+      moduleName = readInternText(receiverId, ctx) ??
+        identifierTextForId(sourceTable.nameIds[receiver]) ?? String(receiverId);
+    } else if (sourceTable.kinds[receiver] === SyntaxKind.NewExpression) {
+      const first = sourceTable.firstChildren[receiver];
+      const constructorCall = first >= 0 && sourceTable.kinds[first] === SyntaxKind.CallExpression ? first : -1;
+      const constructor = constructorCall >= 0 ? sourceTable.firstChildren[constructorCall] : first;
+      if (constructor < 0 || sourceTable.kinds[constructor] !== SyntaxKind.Identifier ||
+          astTextEquals(sourceTable, constructor, "TextEncoder") !== true) return undefined;
+      moduleName = "TextEncoder";
+      receiverId = writeIntern(moduleName, ctx);
+    } else {
       addWarning(ctx, `plugin call receiver at byte ${sourceTable.starts[receiver]} is not an identifier`);
       return undefined;
     }
-    const property = sourceTable.nextSiblings[receiver];
-    if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
-    const receiverId = astNameId(sourceTable, receiver, ctx);
     const memberId = astNameId(sourceTable, property, ctx);
     const nameId = readQualifiedInternId(receiverId, memberId, ctx);
     const importedMember = nameId >= 0 && ctx.imports.includes(nameId)
@@ -270,7 +283,16 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
       : undefined;
     if (importedMember !== undefined) return { nameId, member: importedMember };
 
-    const moduleName = readInternText(receiverId, ctx) ?? identifierTextForId(sourceTable.nameIds[receiver]) ?? String(receiverId);
+    const name = `${moduleName}.${readInternText(memberId, ctx) ?? identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId)}`;
+    const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
+    const fallbackMember = fallbackId >= 0 && ctx.imports.includes(fallbackId)
+      ? ctx.builtins[fallbackId] as SourceCallEmitter | undefined
+      : undefined;
+    return {
+      name,
+      nameId: fallbackId,
+      member: fallbackMember ?? resolveMember(moduleName, readInternText(memberId, ctx) ?? identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId), ctx),
+    };
     const memberName = readInternText(memberId, ctx) ?? identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId);
     const name = `${moduleName}.${memberName}`;
     const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
