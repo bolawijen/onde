@@ -76,7 +76,7 @@ export function isFloatTableExpression(
     if (functionIndex < 0) return false;
     const source = ctx.funcSources[functionIndex] as AstTable | undefined;
     const declaration = ctx.funcStmts[functionIndex];
-    if (!source?.kinds || declaration < 0 ||
+    if (source === undefined || declaration < 0 ||
         source.kinds[declaration] !== SyntaxKind.FunctionDeclaration) return false;
     let body = source.firstChildren[declaration];
     while (body !== -1 && source.kinds[body] !== SyntaxKind.Block)
