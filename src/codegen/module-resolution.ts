@@ -45,17 +45,17 @@ export function decodeStringLiteral(source: AstTable, node: number): string {
   for (let at = contentStart; at < contentEnd; at++) {
     if (bytes[at] !== 92) continue;
     if (at > segmentStart)
-      value += readUtf8(byteSource, segmentStart, at - segmentStart);
+      value = value + readUtf8(byteSource, segmentStart, at - segmentStart);
     at++;
     if (at >= contentEnd) break;
     const escaped = bytes[at];
-    if (escaped === 98) value += "\b";
-    else if (escaped === 102) value += "\f";
-    else if (escaped === 110) value += "\n";
-    else if (escaped === 114) value += "\r";
-    else if (escaped === 116) value += "\t";
-    else if (escaped === 118) value += "\v";
-    else if (escaped === 48) value += "\0";
+    if (escaped === 98) value = value + "\b";
+    else if (escaped === 102) value = value + "\f";
+    else if (escaped === 110) value = value + "\n";
+    else if (escaped === 114) value = value + "\r";
+    else if (escaped === 116) value = value + "\t";
+    else if (escaped === 118) value = value + "\v";
+    else if (escaped === 48) value = value + "\0";
     else if (escaped === 10) {
       segmentStart = at + 1;
       continue;
@@ -66,9 +66,9 @@ export function decodeStringLiteral(source: AstTable, node: number): string {
       at += 2;
     } else if (escaped === 120) {
       const point = hexValue(bytes, at + 1, 2);
-      if (point < 0) value += "x";
+      if (point < 0) value = value + "x";
       else {
-        value += String.fromCharCode(point);
+        value = value + String.fromCharCode(point);
         at += 2;
       }
     } else if (escaped === 117) {
@@ -78,29 +78,29 @@ export function decodeStringLiteral(source: AstTable, node: number): string {
         const digits = close - at - 2;
         const point = digits >= 1 && digits <= 6 ? hexValue(bytes, at + 2, digits) : -1;
         if (point >= 0 && point <= 0x10ffff) {
-          if (point <= 0xffff) value += String.fromCharCode(point);
+          if (point <= 0xffff) value = value + String.fromCharCode(point);
           else {
             const adjusted = point - 0x10000;
-            value += String.fromCharCode(0xd800 + (adjusted >> 10));
-            value += String.fromCharCode(0xdc00 + (adjusted & 0x3ff));
+            value = value + String.fromCharCode(0xd800 + (adjusted >> 10));
+            value = value + String.fromCharCode(0xdc00 + (adjusted & 0x3ff));
           }
           at = close;
-        } else value += "u";
+        } else value = value + "u";
       } else {
         const point = hexValue(bytes, at + 1, 4);
-        if (point < 0) value += "u";
+        if (point < 0) value = value + "u";
         else {
-          value += String.fromCharCode(point);
+          value = value + String.fromCharCode(point);
           at += 4;
         }
       }
     } else {
-      value += readUtf8(byteSource, at, 1);
+      value = value + readUtf8(byteSource, at, 1);
     }
     segmentStart = at + 1;
   }
   if (segmentStart < contentEnd)
-    value += readUtf8(byteSource, segmentStart, contentEnd - segmentStart);
+    value = value + readUtf8(byteSource, segmentStart, contentEnd - segmentStart);
   return value;
 }
 export type LinkedSource = {
