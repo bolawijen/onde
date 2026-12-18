@@ -120,6 +120,7 @@ function fixedKindLength(kind: number): number {
     case SyntaxKind.EndOfFileToken:
     case SyntaxKind.Identifier:
     case SyntaxKind.NumericLiteral:
+    case SyntaxKind.BigIntLiteral:
     case SyntaxKind.StringLiteral:
     case SyntaxKind.RegularExpressionLiteral:
     case SyntaxKind.TemplateHead:
@@ -221,6 +222,38 @@ function isSpace(byte: number): boolean {
 function isDigit(byte: number): boolean { return byte >= 0x30 && byte <= 0x39; }
 function isHexDigit(byte: number): boolean {
   return isDigit(byte) || (byte >= 0x41 && byte <= 0x46) || (byte >= 0x61 && byte <= 0x66);
+}
+
+function validateNumericSeparators(source: Bytes, start: number, end: number, radix: number): void {
+  for (let at = start; at < end; at++) {
+    if (source.getUint8(at) !== 0x5f) continue;
+    if (at === start || at + 1 >= end)
+      throw new SyntaxError(`numeric separator must be between digits at byte ${at}`);
+    const previous = source.getUint8(at - 1);
+    const next = source.getUint8(at + 1);
+    let previousIsDigit = false;
+    let nextIsDigit = false;
+    switch (radix) {
+      case 2:
+        previousIsDigit = previous === 0x30 || previous === 0x31;
+        nextIsDigit = next === 0x30 || next === 0x31;
+        break;
+      case 8:
+        previousIsDigit = previous >= 0x30 && previous <= 0x37;
+        nextIsDigit = next >= 0x30 && next <= 0x37;
+        break;
+      case 16:
+        previousIsDigit = isHexDigit(previous);
+        nextIsDigit = isHexDigit(next);
+        break;
+      default:
+        previousIsDigit = isDigit(previous);
+        nextIsDigit = isDigit(next);
+        break;
+    }
+    if (!previousIsDigit || !nextIsDigit)
+      throw new SyntaxError(`numeric separator must be between digits at byte ${at}`);
+  }
 }
 function isIdentStart(byte: number): boolean {
   return byte === 0x24 || byte === 0x5f || (byte >= 0x41 && byte <= 0x5a) ||
@@ -488,44 +521,68 @@ export function lex(source: Bytes): LexResult {
       continue;
     }
     if (isDigit(byte)) {
-      // Detect a 0x, 0b, or 0o prefix so the whole base-prefixed value is one token.
+      // Keep radix-prefixed integers as one token and validate separators in-place.
       if (byte === 0x30 && cursor + 1 < source.length) {
         const prefix = source.getUint8(cursor + 1) | 0x20;
-        // Lowercasing the ASCII prefix byte lets this recognize x, b, and o in either case.
         if (prefix === 0x78 || prefix === 0x62 || prefix === 0x6f) {
+          const radix = prefix === 0x78 ? 16 : prefix === 0x62 ? 2 : 8;
           cursor += 2;
+          let digitCount = 0;
           while (cursor < source.length) {
             const current = source.getUint8(cursor);
             let digit: boolean;
-            switch (prefix) {
-              case 0x78: digit = isHexDigit(current); break;
-              case 0x62: digit = current === 0x30 || current === 0x31; break;
+            switch (radix) {
+              case 16: digit = isHexDigit(current); break;
+              case 2: digit = current === 0x30 || current === 0x31; break;
               default: digit = current >= 0x30 && current <= 0x37;
             }
-            // Underscores are allowed between digits but are not part of the numeric value.
-            if (digit || current === 0x5f) cursor++;
-            else break;
+            if (digit) {
+              digitCount++;
+              cursor++;
+            } else if (current === 0x5f) {
+              cursor++;
+            } else {
+              break;
+            }
           }
-          if (cursor === start + 2) throw new SyntaxError(`numeric base prefix requires digits at byte ${start}`);
-          recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, SyntaxKind.NumericLiteral, start), start, cursor);
+          if (digitCount === 0) throw new SyntaxError(`numeric base prefix requires digits at byte ${start}`);
+          validateNumericSeparators(source, start + 2, cursor, radix);
+          let kind = SyntaxKind.NumericLiteral;
+          if (source.getUint8(cursor) === 0x6e) {
+            kind = SyntaxKind.BigIntLiteral;
+            cursor++;
+          }
+          recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, kind, start), start, cursor);
           continue;
         }
       }
+
       cursor++;
       while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
+      let hasDecimalPoint = false;
+      let hasExponent = false;
       // A decimal point belongs to this number only when it follows the integer digits.
       if (cursor < source.length && source.getUint8(cursor) === 0x2e) {
+        hasDecimalPoint = true;
         cursor++;
         while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
       }
       // Consume an exponent suffix, including its optional sign and decimal digits.
       if (cursor < source.length && (source.getUint8(cursor) === 0x65 || source.getUint8(cursor) === 0x45)) {
+        hasExponent = true;
         cursor++;
-        // The sign is part of the exponent, not a separate unary operator.
         if (cursor < source.length && (source.getUint8(cursor) === 0x2b || source.getUint8(cursor) === 0x2d)) cursor++;
+        const exponentStart = cursor;
         while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
+        if (cursor === exponentStart) throw new SyntaxError(`numeric exponent requires digits at byte ${start}`);
       }
-      recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, SyntaxKind.NumericLiteral, start), start, cursor);
+      validateNumericSeparators(source, start, cursor, 10);
+      let kind = SyntaxKind.NumericLiteral;
+      if (!hasDecimalPoint && !hasExponent && source.getUint8(cursor) === 0x6e) {
+        kind = SyntaxKind.BigIntLiteral;
+        cursor++;
+      }
+      recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, kind, start), start, cursor);
       continue;
     }
     // Dispatch from the first byte; operatorToken consumes the longest match.
