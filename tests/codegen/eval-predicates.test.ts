@@ -37,6 +37,17 @@ test("boolean operand analysis accepts literals and rejects calls", () => {
   expect(isBooleanOperandSupported(call.ast, call.index, createContext())).toBe(false);
 });
 
+test("packed boolean operands resolve built-in constants from AST spans", () => {
+  const undefinedValue = expression("const value = undefined === 0;", SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(undefinedValue.ast, undefinedValue.index, createContext())).toBe(true);
+
+  const nanValue = expression("const value = NaN > 0;", SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(nanValue.ast, nanValue.index, createContext())).toBe(true);
+
+  const infinityKey = expression("const value = Infinity in {};", SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(infinityKey.ast, infinityKey.index, createContext())).toBe(true);
+});
+
 test("boolean condition analysis accepts comparisons and short-circuit logic", () => {
   const comparison = expression("const value = 1 < 2;", SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(comparison.ast, comparison.index, createContext())).toBe(true);
