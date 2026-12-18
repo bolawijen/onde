@@ -24,6 +24,20 @@ test("module variable block-bodied arrows are registered and callable", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("packed function calls resolve local declarations through interned symbol ids", () => {
+  const table = parse(
+    "function increment(value) { return value + 1; } " +
+    "const result = increment(41);",
+  );
+  const ctx = createContext();
+  generateModules(table, [], ctx);
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("module variable concise arrows return their expression result", () => {
   const ctx = compile(
     "const double = (value) => value * 2; " +
