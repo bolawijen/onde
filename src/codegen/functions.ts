@@ -532,6 +532,11 @@ const PARAM_STORAGE_STRING = 4;
 const PARAM_STORAGE_STRING_ELEMENTS = 8;
 const PARAM_STORAGE_BOOLEAN = 16;
 
+/** Declared scalar return type from parser-owned AST metadata. */
+export function functionReturnType(table: AstTable, declaration: number): string | undefined {
+  return table.returnTypes[declaration] === AST_PARAMETER_NUMBER ? "number" : undefined;
+}
+
 function functionParameterTypeTag(
   table: AstTable, declaration: number, parameterIndex: number,
 ): number {
