@@ -12,6 +12,8 @@ export type OndeModule = {
   memberFunctions: ((argList: number, ctx: CompilerContext) => any)[],
 };
 
+export const PARAM_LAYOUT_LINKED_SOURCE_ARRAY = 3;
+
 export type CompilerContext = {
   [key: string]: unknown,
   instructLength: number,
