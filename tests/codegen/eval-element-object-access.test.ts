@@ -65,3 +65,20 @@ test("computed object reads require const bindings for identifier string keys", 
 
   expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
 });
+
+test("computed object reads fold a const string alias", () => {
+  const ctx = compile(
+    'const key = "value"; let state = { value: 1 }; const result = state[key];',
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("computed object reads do not fold an unchanged let string alias", () => {
+  const ctx = compile(
+    'let key = "value"; let state = { value: 1 }; const result = state[key];',
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
+});
