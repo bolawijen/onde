@@ -52,7 +52,8 @@ function tableEncodeArgument(table: AstTable, callIndex: number): number | undef
   return argument;
 }
 
-function encodeCString(dest: number, source: number, ctx: CompilerContext): boolean {
+/** Emit TextEncoder.encode(): allocate a Uint8Array and copy the UTF-8 payload. */
+export function encode(dest: number, source: number, ctx: CompilerContext): boolean {
   if (source === RAX || source === BYTE_SCRATCH || source === R10 || source === R11)
     return false;
 
@@ -113,7 +114,7 @@ export function textEncoderTableCall(
 
   const source = dest === R8 ? R9 : R8;
   if (!evaluateTableInput(source, table, argument, ctx, evaluate)) return false;
-  return encodeCString(dest, source, ctx);
+  return encode(dest, source, ctx);
 }
 
 export function registerTextEncoderResult(nameId: number, ctx: CompilerContext): void {
