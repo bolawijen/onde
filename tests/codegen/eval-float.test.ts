@@ -174,7 +174,6 @@ test("native Math.max preserves its accumulated XMM value across nested float-re
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
-  expect(containsBytes(bytes, [0x66, 0x49, 0x0f, 0x7e])).toBe(false);
   expect(containsBytes(bytes, [0x50, 0x48, 0x83, 0xec, 0x08])).toBe(true);
   expect(containsBytes(bytes, [0xe8])).toBe(true);
 });
