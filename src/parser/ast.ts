@@ -727,7 +727,7 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
   if (!hasSignificantDigit) return { value: 0, safeInteger: true };
 
   exponent *= exponentSign;
-  const decimalScale = exponent - fractionalDigits + droppedDigits;
+  let decimalScale = exponent - fractionalDigits + droppedDigits;
   const decimalOrder = significantDigits + exponent - fractionalDigits - 1;
 
   const lowDigits = Math.min(2, Math.max(0, significantDigits - 15));
