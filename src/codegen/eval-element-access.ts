@@ -363,7 +363,7 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
       else if (unary.operator === SyntaxKind.TildeToken) {
         const scratch = indexScratch(dest, reserved);
         movImm(scratch, -1, ctx);
-        bitwiseReg("xor", dest, scratch, ctx);
+        bitwiseReg(94, dest, scratch, ctx);
       }
       return;
     }
@@ -377,9 +377,9 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
       if (binary.operatorToken.kind === SyntaxKind.PlusToken) addReg(dest, scratch, ctx);
       else if (binary.operatorToken.kind === SyntaxKind.MinusToken) subReg(dest, scratch, ctx);
       else if (binary.operatorToken.kind === SyntaxKind.AsteriskToken) imulReg(dest, scratch, ctx);
-      else if (binary.operatorToken.kind === SyntaxKind.AmpersandToken) bitwiseReg("and", dest, scratch, ctx);
-      else if (binary.operatorToken.kind === SyntaxKind.BarToken) bitwiseReg("or", dest, scratch, ctx);
-      else if (binary.operatorToken.kind === SyntaxKind.CaretToken) bitwiseReg("xor", dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.AmpersandToken) bitwiseReg(38, dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.BarToken) bitwiseReg(124, dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.CaretToken) bitwiseReg(94, dest, scratch, ctx);
       else divMod(dest, dest, scratch, binary.operatorToken.kind === SyntaxKind.PercentToken, ctx);
       return;
     }
