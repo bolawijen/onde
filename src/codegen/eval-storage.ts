@@ -1,4 +1,5 @@
 import { readIntern, readNameLocation, readNumericConstant, writeNameLocation } from "../name";
+import { writeU32 } from "./args";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { addImm, movImm, subImm } from "./control-flow";
@@ -71,5 +72,7 @@ export function updateNameByOne(nameId: number, increment: boolean, ctx: Compile
   if (increment) addImm(reg, 1, ctx);
   else subImm(reg, 1, ctx);
   storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
+  // A write invalidates any compile-time string cached for this mutable name.
+  writeU32(ctx.stringVals, nameId, 0);
   return true;
 }
