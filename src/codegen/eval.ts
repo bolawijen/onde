@@ -13,7 +13,7 @@ import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
-import { initializeArray } from "./array";
+import { initializeArray, arrayLiteralExpression } from "./array";
 import { objectLiteralExpression } from "./eval-object-expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
@@ -44,7 +44,6 @@ import { tableElementAccess, expressionElementAccess, canLowerTableElementIndex 
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayLiteralElements } from "./eval-array";
-import { arrayLiteralExpression } from "./array";
 import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { BIN_POW } from "./ops";
