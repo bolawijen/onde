@@ -353,6 +353,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               isFloatTableExpression(table, left, ctx) ||
               isFloatTableExpression(table, right, ctx);
             if (usesFloat) {
+              // Native packed arithmetic currently has no general dynamic
+              // Float64 operator lowering. Integer division remains supported.
+              if (isFloatTableExpression(table, left, ctx) ||
+                  isFloatTableExpression(table, right, ctx)) return false;
               if (tableTypeof(table, index, ctx) !== "number") return false;
               const leftType = tableTypeof(table, left, ctx);
               const rightType = tableTypeof(table, right, ctx);
@@ -365,9 +369,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               return floatTableValue(dest, table, index, ctx, evalExpression);
             }
           } else if (isFloatTableExpression(table, left, ctx) ||
-              isFloatTableExpression(table, right, ctx)) {
+              (isFloatTableExpression(table, right, ctx) &&
+               !(shiftOperator && constantShiftAmount(table, right, ctx) !== undefined))) {
             // Float modulo, exponentiation and bitwise operators need their
-            // own exact semantics; never feed IEEE-754 bits to integer ops.
+            // own exact semantics. Fractional shift counts are the exception:
+            // ToInt32/ToUint32 coercion is applied before the shift.
             return false;
           }
           if (!exprImpl(dest, table, ctx, left)) return false;
