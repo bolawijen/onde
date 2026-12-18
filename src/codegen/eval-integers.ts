@@ -2,7 +2,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
-import { astText, astNameId } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
@@ -33,7 +33,7 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
   if (property === -1) return false;
   // A property named length is numeric; expression lowering still decides
   // whether the particular receiver can be read.
-  if (astText(table, property) === "length") return true;
+  if (astTextEquals(table, property, "length") === true) return true;
 
   // Statically-known object slots preserve their numeric representation.
   // Only fold a slot as integer while its tracked value is itself an integer;
