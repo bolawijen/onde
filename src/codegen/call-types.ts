@@ -591,6 +591,21 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
     if (id !== -1 && ctx.booleanVars[id] === 1) return "boolean";
+    if (id !== -1 && ctx.activeFunction !== undefined && ctx.activeFunction >= 0) {
+      const fi = ctx.activeFunction;
+      const start = ctx.funcParamStarts[fi] ?? 0;
+      const count = ctx.funcParamCounts[fi] ?? 0;
+      for (let parameterIndex = 0; parameterIndex < count; parameterIndex++) {
+        if (ctx.funcParamNames[start + parameterIndex] !== id) continue;
+        const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
+        const statement = source?.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration | undefined;
+        const parameterType = statement?.parameters[parameterIndex]?.type;
+        if (parameterType?.kind === ts.SyntaxKind.BooleanKeyword) return "boolean";
+        if (parameterType?.kind === ts.SyntaxKind.NumberKeyword) return "number";
+        if (parameterType?.kind === ts.SyntaxKind.StringKeyword) return "string";
+        return undefined;
+      }
+    }
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
     if (id !== -1 && (ctx.integerVars[id] === 1 || ctx.floatVars[id] === 1))
