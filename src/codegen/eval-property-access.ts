@@ -772,15 +772,6 @@ export function tableObjectAccess(
         isFinallyFrameIdentifier(table, root, ctx)) {
       layout = finallyFrameObjectLayout(ctx);
     }
-    if (rootId >= 0 && !objectLayoutMatchesAccess(layout, properties, ctx)) {
-      let candidate = -1;
-      for (let possible = 0; possible < ctx.objectPropStarts.length; possible++) {
-        if (!objectLayoutMatchesAccess(possible, properties, ctx)) continue;
-        if (candidate !== -1) { candidate = -2; break; }
-        candidate = possible;
-      }
-      if (candidate >= 0) layout = candidate;
-    }
     base = rootId < 0 ? undefined : nameValueRegister(rootId, 8, ctx);
   } else if (table.kinds[root] === SyntaxKind.CallExpression && evaluate) {
     layout = objectReturnLayout(table, root, ctx);
