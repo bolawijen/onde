@@ -16,6 +16,7 @@ test("AstTable property access falls back when a parameter has an incomplete inf
     const ast = parse(source);
     const ctx = createContext();
     const tableId = writeIntern("table", ctx);
+    writeIntern("kinds", ctx);
     const unrelatedId = writeIntern("unrelated", ctx);
     const tableNode = ast.identify("table");
     const partialLayout = createObjectLayout([unrelatedId], ctx);
