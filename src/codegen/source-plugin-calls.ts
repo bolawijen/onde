@@ -5,7 +5,7 @@ import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFE
 import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
 import { loadNameLocation } from "./local-storage";
@@ -135,10 +135,10 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
   // Pass the operand, not the keyword token, to the type classifier.
   let operand = table.firstChildren[index];
   if (operand !== -1 && (table.kinds[operand] === SyntaxKind.TypeOfKeyword ||
-      astText(table, operand) === "typeof"))
+      astTextEquals(table, operand, "typeof") === true))
     operand = table.nextSiblings[operand];
   const runtimeStringId = operand !== -1 && table.kinds[operand] === SyntaxKind.Identifier
-    ? readIntern(astText(table, operand), ctx) : -1;
+    ? astNameId(table, operand, ctx) : -1;
   let type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
     ? "string" : tableTypeof(table, operand, ctx);
   // Check both the operand node and its complete TypeOfExpression source span.
@@ -219,8 +219,8 @@ function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: 
 function tableArgvIndex(table: AstTable, index: number): number | undefined {
   const base = table.firstChildren[index];
   if (table.kinds[base] !== SyntaxKind.PropertyAccessExpression ||
-      astText(table, table.firstChildren[base]) !== "Bun" ||
-      astText(table, table.nextSiblings[table.firstChildren[base]]) !== "argv" ||
+      astTextEquals(table, table.firstChildren[base], "Bun") !== true ||
+      astTextEquals(table, table.nextSiblings[table.firstChildren[base]], "argv") !== true ||
       table.kinds[table.nextSiblings[base]] !== SyntaxKind.NumericLiteral) return undefined;
   const argvIndex = Number(astText(table, table.nextSiblings[base]));
   return Number.isSafeInteger(argvIndex) && argvIndex >= 2 ? argvIndex : undefined;
