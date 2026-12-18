@@ -14,6 +14,7 @@ import { loadNameLocation } from "./local-storage";
 import { evalSourceString, getBuffer, getBufferById, bufferSize } from "./tables";
 import { tableTypeof } from "./call-types";
 import { expandSourceCallArguments } from "./call-spread";
+import { encode as textEncoderEncode } from "../api/TextEncoder";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
@@ -272,6 +273,21 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
           astTextEquals(sourceTable, constructor, "TextEncoder") !== true) return undefined;
       moduleName = "TextEncoder";
       receiverId = writeIntern(moduleName, ctx);
+      const memberId = astNameId(sourceTable, property, ctx);
+      if (astTextEquals(sourceTable, property, "encode") === true) {
+        const constructorArgs = constructorCall >= 0
+          ? sourceTable.nextSiblings[constructor] : sourceTable.nextSiblings[constructor];
+        let actualArg = constructorArgs;
+        while (actualArg >= 0 &&
+          (sourceTable.kinds[actualArg] === SyntaxKind.TypeReference ||
+           sourceTable.kinds[actualArg] === SyntaxKind.TypeArgument))
+          actualArg = sourceTable.nextSiblings[actualArg];
+        if (actualArg >= 0) {
+          addWarning(ctx, "TextEncoder constructor does not accept arguments");
+          return undefined;
+        }
+        return { name: "TextEncoder.encode", nameId: writeIntern("TextEncoder.encode", ctx), member: textEncoderEncode };
+      }
     } else {
       addWarning(ctx, `plugin call receiver at byte ${sourceTable.starts[receiver]} is not an identifier`);
       return undefined;
