@@ -1,13 +1,13 @@
 import { SyntaxKind } from "../parser/syntax";
 import { addWarning } from "../diagnostic";
-import { NAME_VAR_COUNT, isNameVarRegister, nameVarRegister, readIntern, readInternText, readNameLocation, readNameId, readNumericConstant, writeIntern } from "../name";
+import { NAME_VAR_COUNT, internTextEquals, isNameVarRegister, nameVarRegister, readIntern, readInternText, readNameLocation, readNameId, readNumericConstant, writeIntern } from "../name";
 import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeArg, writeArgList } from "./args";
 import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
-import { ARG_REG_COUNT, funcIndex } from "./functions";
+import { ARG_REG_COUNT, funcIndexById } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { evalSourceString, getBuffer, getBufferById, bufferSize } from "./tables";
 import { tableTypeof, typeofExpression } from "./call-types";
@@ -337,7 +337,7 @@ function buildSourceCallArguments(
 }
 
 type SourceCallEmitter = (args: number, ctx: CompilerContext) => any;
-type SourceCallResolution = { name: string; member: SourceCallEmitter | undefined };
+type SourceCallResolution = { name?: string; nameId: number; member: SourceCallEmitter | undefined };
 
 function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerContext, resolveNamespaceFunction: NamespaceFunctionResolver): SourceCallResolution | undefined {
   if (sourceTable.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
@@ -348,21 +348,24 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
     }
     const property = sourceTable.nextSiblings[receiver];
     if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
-    const name = `${astText(sourceTable, receiver)}.${astText(sourceTable, property)}`;
-    const member = ctx.imports.includes(readIntern(name, ctx))
-      ? ctx.builtins[readIntern(name, ctx)] as SourceCallEmitter | undefined
-      : resolveMember(astText(sourceTable, receiver), astText(sourceTable, property), ctx);
-    return { name, member };
+    const moduleName = astText(sourceTable, receiver);
+    const memberName = astText(sourceTable, property);
+    const name = `${moduleName}.${memberName}`;
+    const nameId = readIntern(name, ctx);
+    const member = ctx.imports.includes(nameId)
+      ? ctx.builtins[nameId] as SourceCallEmitter | undefined
+      : resolveMember(moduleName, memberName, ctx);
+    return { name, nameId, member };
   }
   if (sourceTable.kinds[callee] === SyntaxKind.Identifier) {
-    const name = astText(sourceTable, callee);
-    if (funcIndex(name, ctx) !== -1) return undefined;
-    const id = readIntern(name, ctx);
-    if (id === -1 || !ctx.imports.includes(id)) {
+    const id = astNameId(sourceTable, callee, ctx);
+    if (funcIndexById(id, ctx) !== -1) return undefined;
+    if (id < 0 || !ctx.imports.includes(id)) {
+      const name = astText(sourceTable, callee);
       addWarning(ctx, `plugin function "${name}" is not registered as an import`);
       return undefined;
     }
-    return { name, member: ctx.builtins[id] as SourceCallEmitter | undefined };
+    return { nameId: id, member: ctx.builtins[id] as SourceCallEmitter | undefined };
   }
   addWarning(ctx, `plugin call callee at byte ${sourceTable.starts[callee]} (kind ${sourceTable.kinds[callee]}) is not supported`);
   return undefined;
@@ -398,21 +401,21 @@ export function pluginCall(
   // intentionally absent from the generated selfhost dependency graph. Native
   // selfhost binaries always take the other parseSelfhostText branch, so erase
   // these bootstrap-only calls instead of treating them as missing plugins.
-  if (ctx.deferPluginErrors && table.kinds[callee] === SyntaxKind.Identifier) {
-    const name = astText(table, callee);
-    if (name === "parseTypeScriptSource" || name === "typeScriptAstTable") {
-      movImm(dest, 0, ctx);
-      return true;
-    }
+  if (ctx.deferPluginErrors && table.kinds[callee] === SyntaxKind.Identifier &&
+      (astTextEquals(table, callee, "parseTypeScriptSource") ||
+       astTextEquals(table, callee, "typeScriptAstTable"))) {
+    movImm(dest, 0, ctx);
+    return true;
   }
   const resolved = resolveSourceCall(table, callee, ctx, resolveNamespaceFunction);
   if (!resolved) return false;
   if (!resolved.member) {
-    addWarning(ctx, `plugin function "${resolved.name}" has no registered emitter`);
+    const name = resolved.name ?? readInternText(resolved.nameId, ctx) ?? String(resolved.nameId);
+    addWarning(ctx, `plugin function "${name}" has no registered emitter`);
     return false;
   }
   ctx.sourceCallResult = undefined;
-  if (resolved.name === "Array.isArray") {
+  if (internTextEquals(resolved.nameId, "Array.isArray", ctx)) {
     const expression = table.owners[callee];
     const node = expression >= 0 ? expression : callee;
     const fileName = (table as AstTable & { fileName?: string }).fileName ?? "<unknown source>";
