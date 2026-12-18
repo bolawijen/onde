@@ -1,16 +1,16 @@
 import path from "path";
 import * as ts from "typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
-import "./stage0/plugins/console";
-import "./stage0/plugins/process";
-import "./stage0/plugins/fs";
-import "./stage0/plugins/bun";
-import zimmerframe from "./stage0/zimmerframe.ts";
-import { ELF_CODE_OFFSET, writeHeader } from "./stage0/elf";
-import { loadModules } from "./stage0/plugin.ts";
-import { emitExit } from "./stage0/syscall.ts";
-import * as internals from "./stage0/internals";
-import { validatePatches } from "./stage0/internals/patch";
+import "./plugins/console";
+import "./plugins/process";
+import "./plugins/fs";
+import "./plugins/bun";
+import zimmerframe from "./zimmerframe.ts";
+import { ELF_CODE_OFFSET, writeHeader } from "./elf";
+import { loadModules } from "./plugin.ts";
+import { emitExit } from "./syscall.ts";
+import * as internals from "./internals";
+import { validatePatches } from "./internals/patch";
 
 
 const inputPath = path.resolve(Bun.argv[2]);

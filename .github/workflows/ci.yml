@@ -37,11 +37,15 @@ jobs:
       - name: Run codegen tests
         run: bun test --preload ./tests/preload.ts tests/codegen
 
-      - name: Smoke-test legacy-parser Stage0 compiler
+      - name: Build legacy-parser Stage0 compiler
         run: |
           chmod +x ./bin/stage0
-          ./bin/stage0 ./arena/cases/hello.ts -o /tmp/stage0-hello
-          test "$(/tmp/stage0-hello)" = "hello, world"
+          bun run stage0:build
+
+      - name: Smoke-test Stage0 compiler
+        run: |
+          output="$(./bin/stage0 ./arena/cases/hello.ts -o /tmp/stage0-hello && /tmp/stage0-hello)"
+          test "$output" = "hello, world"
 
       - name: Make bootstrap executable
         run: chmod +x ./bin/onde
