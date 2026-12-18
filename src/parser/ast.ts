@@ -247,7 +247,7 @@ export function astLiteralIsValid(table: AstTable, node: number): boolean {
   return table.literalValid[node] === 1;
 }
 
-export function appendNode(table: AstTable, kind: number, parent: number, start: number, length: number): number {
+export function appendNode(table: AstTable, kind: number, parent: number, start: number, length: number, parseNumeric = true): number {
   const id = table.nodeCount++;
   ensureCapacity(table, table.nodeCount);
   table.kinds[id] = kind;
@@ -256,12 +256,11 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.starts[id] = start;
   table.operatorKinds[id] = 0;
   table.parameterTypes[id] = AST_PARAMETER_UNKNOWN;
-  if (kind === SyntaxKind.NumericLiteral) {
-    const parsed = parseNumericLiteral(table.source, start, start + length);
+  if (parseNumeric && (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral)) {
+    const numericEnd = kind === SyntaxKind.BigIntLiteral ? start + length - 1 : start + length;
+    const parsed = parseNumericLiteral(table.source, start, numericEnd);
     table.numericValues[id] = parsed.value;
     table.numericLiteralSafeIntegers[id] = parsed.safeInteger ? 1 : 0;
-  } else if (kind === SyntaxKind.BigIntLiteral) {
-    table.numericValues[id] = parseBigIntLiteralValue(table.source, start, start + length);
   } else {
     table.numericValues[id] = 0;
   }
@@ -514,7 +513,7 @@ export function nodeEnd(table: AstTable, node: number): number {
   const start = table.starts[node];
   if (kind === SyntaxKind.OmittedExpression) return start;
   if (kind === SyntaxKind.SourceFile) return table.source.length;
-  if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral ||
+  if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral ||
       kind === SyntaxKind.RegularExpressionLiteral ||
       kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateHead || kind === SyntaxKind.TemplateMiddle || kind === SyntaxKind.TemplateTail ||
@@ -549,7 +548,7 @@ type ParsedNumericLiteral = {
   safeInteger: boolean;
 };
 
-/** Decode one ASCII numeric digit without materializing source text. */
+/** Decode an ASCII digit without turning the token into source text. */
 function numericDigitValue(byte: number): number {
   switch (byte) {
     case 0x30: return 0;
@@ -578,98 +577,51 @@ function numericDigitValue(byte: number): number {
   }
 }
 
-function bigintBitLength(value: bigint): number {
-  let bits = 0;
-  while (value > 0n) {
-    value >>= 1n;
-    bits++;
+function scaleDecimalValue(value: number, scale: number): number {
+  if (scale > 400) return Infinity;
+  if (scale < -400) return 0;
+
+  while (scale > 308) {
+    value *= 1e308;
+    scale -= 308;
+    if (!Number.isFinite(value)) return Infinity;
   }
-  return bits;
+  while (scale < -308) {
+    value /= 1e308;
+    scale += 308;
+    if (value === 0) return 0;
+  }
+  return value * (10 ** scale);
 }
 
-function roundedBigIntQuotient(numerator: bigint, denominator: bigint): bigint {
-  let quotient = numerator / denominator;
-  const remainder = numerator % denominator;
-  const doubledRemainder = remainder << 1n;
-  if (doubledRemainder > denominator ||
-      (doubledRemainder === denominator && (quotient & 1n) !== 0n))
-    quotient++;
-  return quotient;
+function appendSafeDigit(value: number, digit: number): number {
+  if (value > (Number.MAX_SAFE_INTEGER - digit) / 10) return -1;
+  return value * 10 + digit;
 }
 
-/** Convert an exact positive rational to the nearest IEEE-754 binary64 value. */
-function positiveRationalToNumber(numerator: bigint, denominator: bigint): number {
-  if (numerator === 0n) return 0;
-
-  let exponent = bigintBitLength(numerator) - bigintBitLength(denominator);
-  if (exponent >= 0) {
-    if (numerator < (denominator << BigInt(exponent))) exponent--;
-  } else if ((numerator << BigInt(-exponent)) < denominator) {
-    exponent--;
-  }
-
-  if (exponent > 1023) return Infinity;
-
-  if (exponent >= -1022) {
-    const shift = 52 - exponent;
-    const scaledNumerator = shift >= 0 ? numerator << BigInt(shift) : numerator;
-    const scaledDenominator = shift < 0 ? denominator << BigInt(-shift) : denominator;
-    let significand = roundedBigIntQuotient(scaledNumerator, scaledDenominator);
-    if (significand >= (1n << 53n)) {
-      significand >>= 1n;
-      exponent++;
-    }
-    if (exponent > 1023) return Infinity;
-    return Number(significand) * 2 ** (exponent - 52);
-  }
-
-  const subnormal = roundedBigIntQuotient(numerator << 1074n, denominator);
-  if (subnormal === 0n) return 0;
-  return Number(subnormal) * 2 ** -1074;
-}
-
-function parseBasePrefixedInteger(source: Bytes, start: number, end: number, radix: number): bigint {
-  const base = BigInt(radix);
-  let value = 0n;
+function parseBasePrefixedInteger(source: Bytes, start: number, end: number, radix: number): ParsedNumericLiteral {
+  let value = 0;
+  let safeValue = 0;
+  let safeInteger = true;
   for (let at = start + 2; at < end; at++) {
     const byte = source.getUint8(at);
     if (byte === 0x5f) continue;
     const digit = numericDigitValue(byte);
-    if (digit < 0 || digit >= radix) return -1n;
-    value = value * base + BigInt(digit);
-  }
-  return value;
-}
-
-/** Parse a BigInt token directly from its UTF-8 bytes; the trailing n is syntax only. */
-function parseBigIntLiteralValue(source: Bytes, start: number, end: number): number {
-  if (start < 0 || end <= start || end > source.length) return 0;
-  if (source.getUint8(end - 1) === 0x6e) end--;
-  if (end <= start) return 0;
-
-  if (source.getUint8(start) === 0x30 && start + 1 < end) {
-    const prefix = source.getUint8(start + 1) | 0x20;
-    const radix = prefix === 0x78 ? 16 : prefix === 0x62 ? 2 : prefix === 0x6f ? 8 : 10;
-    if (radix !== 10) {
-      const value = parseBasePrefixedInteger(source, start, end, radix);
-      return value < 0n ? NaN : Number(value);
+    if (digit < 0 || digit >= radix) return { value: NaN, safeInteger: false };
+    value = value * radix + digit;
+    if (safeInteger) {
+      const next = appendSafeDigit(safeValue, digit);
+      if (next < 0) safeInteger = false;
+      else safeValue = next;
     }
   }
-
-  let value = 0n;
-  for (let at = start; at < end; at++) {
-    const byte = source.getUint8(at);
-    if (byte === 0x5f) continue;
-    const digit = numericDigitValue(byte);
-    if (digit < 0 || digit > 9) return NaN;
-    value = value * 10n + BigInt(digit);
-  }
-  return Number(value);
+  return { value, safeInteger };
 }
 
 /**
- * Parse a numeric token once from source bytes. The exact decimal rational is
- * rounded to binary64, while the same digit pass records safe-integer status.
+ * Parse a decimal or radix-prefixed numeric token directly from source bytes.
+ * Decimal conversion keeps a bounded significand and applies its decimal scale.
+ * Safe-integer status is accumulated during the same scan.
  */
 function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedNumericLiteral {
   if (start < 0 || end <= start || end > source.length)
@@ -678,26 +630,28 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
   if (source.getUint8(start) === 0x30 && start + 1 < end) {
     const prefix = source.getUint8(start + 1) | 0x20;
     const radix = prefix === 0x78 ? 16 : prefix === 0x62 ? 2 : prefix === 0x6f ? 8 : 10;
-    if (radix !== 10) {
-      const value = parseBasePrefixedInteger(source, start, end, radix);
-      return {
-        value: value < 0n ? NaN : Number(value),
-        safeInteger: value >= 0n && value <= 9007199254740991n,
-      };
-    }
+    if (radix !== 10)
+      return parseBasePrefixedInteger(source, start, end, radix);
   }
 
-  let significand = 0n;
-  let fractionalDigits = 0;
+  let significand = 0;
   let significantDigits = 0;
-  let trailingZeroes = 0;
-  let leadingZeroes = true;
+  let droppedDigits = 0;
+  let firstDroppedDigit = -1;
+  let droppedNonZero = false;
+  let fractionalDigits = 0;
   let afterDecimalPoint = false;
+  let hasSignificantDigit = false;
+
+  let safeValue = 0;
+  let safeInteger = true;
+  let safeStarted = false;
+  let pendingZeroes = 0;
+
   let exponent = 0;
   let exponentSign = 1;
-  let at = start;
 
-  for (; at < end; at++) {
+  for (let at = start; at < end; at++) {
     const byte = source.getUint8(at);
     if (byte === 0x5f) continue;
     if (byte === 0x2e) {
@@ -716,7 +670,7 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
         if (exponentByte === 0x5f) continue;
         const digit = numericDigitValue(exponentByte);
         if (digit < 0 || digit > 9) return { value: NaN, safeInteger: false };
-        exponent = Math.min(1000000, exponent * 10 + digit);
+        exponent = Math.min(100000, exponent * 10 + digit);
         exponentDigits++;
       }
       if (exponentDigits === 0) return { value: NaN, safeInteger: false };
@@ -725,57 +679,84 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
 
     const digit = numericDigitValue(byte);
     if (digit < 0 || digit > 9) return { value: NaN, safeInteger: false };
-    significand = significand * 10n + BigInt(digit);
     if (afterDecimalPoint) fractionalDigits++;
-    if (leadingZeroes) {
-      if (digit !== 0) {
-        leadingZeroes = false;
-        significantDigits = 1;
-      }
+
+    if (!hasSignificantDigit && digit === 0) {
+      continue;
+    }
+    hasSignificantDigit = true;
+    significantDigits++;
+
+    if (significantDigits <= 17) {
+      significand = significand * 10 + digit;
     } else {
-      significantDigits++;
-      if (digit === 0) trailingZeroes++;
-      else trailingZeroes = 0;
+      droppedDigits++;
+      if (firstDroppedDigit === -1) firstDroppedDigit = digit;
+      else if (digit !== 0) droppedNonZero = true;
+    }
+
+    if (safeInteger) {
+      if (!safeStarted) {
+        if (digit !== 0) {
+          safeStarted = true;
+          safeValue = digit;
+        }
+      } else if (digit === 0) {
+        pendingZeroes++;
+      } else {
+        if (pendingZeroes > 15) safeInteger = false;
+        while (safeInteger && pendingZeroes > 0) {
+          safeValue = appendSafeDigit(safeValue, 0);
+          if (safeValue < 0) safeInteger = false;
+          pendingZeroes--;
+        }
+        if (safeInteger) {
+          const next = appendSafeDigit(safeValue, digit);
+          if (next < 0) safeInteger = false;
+          else safeValue = next;
+        }
+      }
     }
   }
 
-  if (significand === 0n) return { value: 0, safeInteger: true };
+  if (!hasSignificantDigit) return { value: 0, safeInteger: true };
 
   exponent *= exponentSign;
-  let decimalScale = exponent - fractionalDigits;
+  const decimalScale = exponent - fractionalDigits + droppedDigits;
+  const decimalOrder = significantDigits + exponent - fractionalDigits - 1;
 
-  // Remove insignificant trailing zeroes before constructing the exact ratio.
-  while (trailingZeroes > 0) {
-    significand /= 10n;
-    decimalScale++;
-    trailingZeroes--;
+  if (firstDroppedDigit > 5 ||
+      (firstDroppedDigit === 5 && droppedNonZero) ||
+      (firstDroppedDigit === 5 && !droppedNonZero && significand % 2 !== 0))
+    significand++;
+
+  const value = decimalOrder > 308
+    ? Infinity
+    : decimalOrder < -324
+      ? 0
+      : scaleDecimalValue(significand, decimalScale);
+
+  const safeScale = exponent - fractionalDigits + pendingZeroes;
+  if (safeInteger) {
+    if (safeScale < 0) safeInteger = false;
+    else {
+      let scale = safeScale;
+      while (safeInteger && scale > 0) {
+        const next = appendSafeDigit(safeValue, 0);
+        if (next < 0) safeInteger = false;
+        else safeValue = next;
+        scale--;
+      }
+    }
   }
 
-  const decimalOrder = significantDigits + exponent - fractionalDigits - 1;
-  if (decimalOrder > 308)
-    return { value: Infinity, safeInteger: false };
-  if (decimalOrder < -324)
-    return { value: 0, safeInteger: false };
-
-  const safeInteger = decimalScale >= 0 && decimalScale <= 15 &&
-    significand * (10n ** BigInt(decimalScale)) <= 9007199254740991n;
-
-  const numerator = decimalScale >= 0
-    ? significand * (10n ** BigInt(decimalScale))
-    : significand;
-  const denominator = decimalScale < 0
-    ? 10n ** BigInt(-decimalScale)
-    : 1n;
-
-  return {
-    value: positiveRationalToNumber(numerator, denominator),
-    safeInteger,
-  };
+  return { value, safeInteger };
 }
 
 /** Return the parse-time safe-integer classification without rereading source bytes. */
 export function numericLiteralIsSafeInteger(table: AstTable, node: number): boolean {
-  return table.kinds[node] === SyntaxKind.NumericLiteral && table.numericLiteralSafeIntegers[node] === 1;
+  return (table.kinds[node] === SyntaxKind.NumericLiteral || table.kinds[node] === SyntaxKind.BigIntLiteral) &&
+    table.numericLiteralSafeIntegers[node] === 1;
 }
 export function setNodeLength(table: AstTable, node: number, length: number): void {
   if (!table.building) throw new Error("cannot modify a finalized AST");
@@ -914,7 +895,7 @@ function lexicalLength(source: Bytes, start: number, kind: number): number {
     }
     return at - start;
   }
-  if (kind === SyntaxKind.NumericLiteral) {
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral) {
     while (at < source.length) {
       const byte = source.getUint8(at);
       if (byte >= 0x30 && byte <= 0x39 || byte >= 0x41 && byte <= 0x5a ||
