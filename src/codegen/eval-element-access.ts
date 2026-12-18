@@ -224,7 +224,13 @@ export function typedArrayElementWidth(table: AstTable, object: number): number 
   if (table.kinds[object] !== SyntaxKind.PropertyAccessExpression) return undefined;
   const receiver = table.firstChildren[object];
   const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-  if (property < 0) return undefined;
+  if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return undefined;
+  // These fixed-size columns belong to the canonical AstTable record. Do not
+  // infer a typed-array width from an unrelated object's similarly named field.
+  if (astTextEquals(table, receiver, "table") !== true &&
+      astTextEquals(table, receiver, "ast") !== true &&
+      astTextEquals(table, receiver, "source") !== true &&
+      astTextEquals(table, receiver, "entry") !== true) return undefined;
 
   if (astTextEquals(table, property, "kinds") === true ||
       astTextEquals(table, property, "operatorKinds") === true) return 2;

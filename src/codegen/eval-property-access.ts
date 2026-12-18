@@ -678,8 +678,8 @@ export function tableObjectAccess(
     // passed between parser/codegen helpers across module boundaries, where
     // ordinary call-site object-layout inference may not have propagated yet.
     if (rootId >= 0 &&
-        (astTextEquals(table, root, "table") === true || astTextEquals(table, root, "ast") === true ||
-         astTextEquals(table, root, "source") === true || astTextEquals(table, root, "entry") === true)) {
+        (internTextEquals(rootId, "table", ctx) || internTextEquals(rootId, "ast", ctx) ||
+         internTextEquals(rootId, "source", ctx) || internTextEquals(rootId, "entry", ctx))) {
       const fieldId = properties[0];
       const fieldIndex = astTableFieldIndex(fieldId, ctx);
       if (fieldIndex >= 0) {

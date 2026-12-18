@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { AST_FLAG_CONST, numericLiteralIsSafeInteger, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { readIntern } from "../name";
+import { internTextEquals, readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 import { constantNumber } from "./eval-constants";
@@ -117,11 +117,11 @@ function isAstTableIntegerArrayElement(table: AstTable, index: number, ctx: Comp
     astTextEquals(table, property, "nextSiblings") ||
     astTextEquals(table, property, "starts") ||
     astTextEquals(table, property, "operatorKinds") ||
-    astTextEquals(table, property, "numericValues") ||
     astTextEquals(table, property, "nameIds") ||
     astTextEquals(table, property, "literalStarts") ||
     astTextEquals(table, property, "literalLengths") ||
     astTextEquals(table, property, "literalValid") ||
+    astTextEquals(table, property, "parameterInitializers") ||
     astTextEquals(table, property, "parameterTypes") ||
     astTextEquals(table, property, "returnTypes") ||
     astTextEquals(table, property, "flags") ||
@@ -131,6 +131,11 @@ function isAstTableIntegerArrayElement(table: AstTable, index: number, ctx: Comp
   if (!field || ctx.activeFunction < 0) return false;
 
   const receiverId = astNameId(table, receiver, ctx);
+  if (receiverId < 0 ||
+      (internTextEquals(receiverId, "table", ctx) === false &&
+       internTextEquals(receiverId, "ast", ctx) === false &&
+       internTextEquals(receiverId, "source", ctx) === false &&
+       internTextEquals(receiverId, "entry", ctx) === false)) return false;
   const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
   const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
   for (let parameter = 0; parameter < count; parameter++)

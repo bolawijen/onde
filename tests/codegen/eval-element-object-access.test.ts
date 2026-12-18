@@ -231,6 +231,14 @@ test("typed-array element access preserves AstTable column widths and signedness
   expect(actual).toEqual(fields.map(([, width]) => width));
 });
 
+test("similarly named fields on unrelated objects keep ordinary element widths", () => {
+  const ast = parse("function read(other, index) { return other.kinds[index]; }");
+  const access = ast.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  const object = ast.firstChildren[access];
+  expect(typedArrayElementWidth(ast, object)).toBeUndefined();
+  expect(tableElementLoadWidth(ast, object)).toBe(8);
+});
+
 test("ordinary property-backed arrays retain eight-byte loads and Bytes buffers use byte loads", () => {
   const valuesAst = parse("function read(state, index) { return state.values[index]; }");
   const valuesAccess = valuesAst.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
