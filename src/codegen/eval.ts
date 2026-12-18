@@ -926,7 +926,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     if (be.operatorToken.kind !== SyntaxKind.EqualsToken) return false;
     const access = objectAccess(be.left, ctx);
     if (!access) return false;
-    return storeObjectProperty(access, be.right, ctx, evalExpression, typeofExpression);
+    return storeObjectProperty(access, be.right, ctx, evalExpression, typeofExpression, isFloatExpression);
   }
 
   if (be.left.kind !== SyntaxKind.Identifier) return false;
@@ -1192,7 +1192,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
         continue;
       }
       const allocated = allocateObject(name, assignments, ctx);
-      if (allocated) initializeObject(allocated.base, allocated.layout, assignments, ctx, expr, typeofExpression);
+      if (allocated) initializeObject(allocated.base, allocated.layout, assignments, ctx, expr, typeofExpression, isFloatExpression);
       continue;
     }
 
