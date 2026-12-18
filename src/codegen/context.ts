@@ -15,6 +15,7 @@ export type PluginModuleTable = [
 ];
 
 export const PARAM_LAYOUT_LINKED_SOURCE_ARRAY = 3;
+export const PARAM_LAYOUT_AST_TABLE = 4;
 
 export type CompilerContext = {
   [key: string]: unknown,

@@ -1,10 +1,10 @@
 import type * as ts from "typescript";
-import { AST_FLAG_OPTIONAL_ACCESS, AST_PARAMETER_AST_TABLE } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
 import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
-import { namespaceConstant, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
+import { namespaceConstant, PARAM_LAYOUT_AST_TABLE, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
@@ -497,28 +497,15 @@ function isLinkedSourceArrayElement(
 }
 
 /** Whether a current function parameter is explicitly declared as AstTable. */
-function isAstTableParameter(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
+function isAstTableParameter(rootId: number, ctx: CompilerContext): boolean {
   const functionIndex = ctx.activeFunction;
-  const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex] as AstTable | undefined;
-  if (functionSource === undefined || functionSource.source.buffer !== table.source.buffer ||
-      functionSource.source.length !== table.source.length) return false;
-
+  if (functionIndex < 0) return false;
   const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
   const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
-  let isParameter = false;
   for (let parameter = 0; parameter < parameterCount; parameter++) {
-    if (ctx.funcParamNames[parameterStart + parameter] === rootId) {
-      isParameter = true;
-      break;
-    }
-  }
-  if (!isParameter) return false;
-
-  const declaration = ctx.funcStmts[functionIndex] ?? -1;
-  if (declaration < 0) return false;
-  for (let parameter = table.firstChildren[declaration]; parameter !== -1; parameter = table.nextSiblings[parameter]) {
-    if (table.kinds[parameter] === SyntaxKind.Identifier && astNameId(table, parameter, ctx) === rootId &&
-        table.parameterTypes[parameter] === AST_PARAMETER_AST_TABLE) return true;
+    const index = parameterStart + parameter;
+    if (ctx.funcParamNames[index] === rootId &&
+        ctx.funcParamLayoutStates[index] === PARAM_LAYOUT_AST_TABLE) return true;
   }
   return false;
 }
@@ -568,7 +555,7 @@ function isAstTableArrayElement(table: AstTable, localId: number, ctx: CompilerC
 }
 
 function isAstTableValue(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
-  return isAstTableParameter(table, rootId, ctx) || isAstTableArrayElement(table, rootId, ctx);
+  return isAstTableParameter(rootId, ctx) || isAstTableArrayElement(table, rootId, ctx);
 }
 
 function containsLinkedImportType(table: AstTable, node: number): boolean {

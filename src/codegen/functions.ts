@@ -1,8 +1,8 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, numericLiteralValue } from "../parser/ast";
+import { AST_PARAMETER_ARRAY, AST_PARAMETER_AST_TABLE, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierTextForId } from "../parser/ast";
-import { PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
+import { PARAM_LAYOUT_AST_TABLE, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { visitStatement, arrowBodyValue } from "./codegen";
 import { readIntern, pushLocalNameScope, writeNameLocation } from "../name";
@@ -458,7 +458,10 @@ export function collectFunctions(sf: AstTable, ctx: CompilerContext, append = fa
       appendUnknownParameterLayouts(ctx, params.length);
       const layoutStart = ctx.funcParamNames.length - params.length;
       for (let parameter = 0; parameter < params.length; parameter++) {
-        if (functionParameterTypeTag(table, si, parameter) === AST_PARAMETER_LINKED_SOURCE_ARRAY)
+        const type = functionParameterTypeTag(table, si, parameter);
+        if (type === AST_PARAMETER_AST_TABLE)
+          ctx.funcParamLayoutStates[layoutStart + parameter] = PARAM_LAYOUT_AST_TABLE;
+        else if (type === AST_PARAMETER_LINKED_SOURCE_ARRAY)
           ctx.funcParamLayoutStates[layoutStart + parameter] = PARAM_LAYOUT_LINKED_SOURCE_ARRAY;
       }
       ctx.funcStmts.push(si);

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { astNameId, astTextEquals } from "../../src/codegen/ast-text";
-import createContext from "../../src/codegen/context";
+import createContext, { PARAM_LAYOUT_AST_TABLE } from "../../src/codegen/context";
 import { tableObjectAccess, tablePropertyAccess } from "../../src/codegen/eval-property-access";
 import { tableElementLoadWidth, typedArrayElementWidth } from "../../src/codegen/eval-element-access";
 import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
@@ -34,7 +34,7 @@ test("AstTable property access falls back when a parameter has an incomplete inf
     ctx.funcParamStarts[0] = 0;
     ctx.funcParamCounts[0] = 1;
     ctx.funcParamNames[0] = tableId;
-    ctx.funcParamLayoutStates = new Uint8Array([1]);
+    ctx.funcParamLayoutStates = new Uint8Array([PARAM_LAYOUT_AST_TABLE]);
     ctx.funcParamLayoutIds[0] = partialLayout;
     writeNameLocation(tableId, ctx);
 
@@ -284,7 +284,7 @@ test("AstTable parameter aliases use canonical slots without relying on local na
     ctx.funcParamStarts[0] = 0;
     ctx.funcParamCounts[0] = 1;
     ctx.funcParamNames[0] = rootId;
-    ctx.funcParamLayoutStates = new Uint8Array([1]);
+    ctx.funcParamLayoutStates = new Uint8Array([PARAM_LAYOUT_AST_TABLE]);
     ctx.funcParamLayoutIds[0] = partialLayout;
     writeNameLocation(rootId, ctx);
 
@@ -362,8 +362,19 @@ test("AstTable parameter metadata survives equivalent source-table wrappers", ()
   ctx.funcParamStarts[0] = 0;
   ctx.funcParamCounts[0] = 1;
   ctx.funcParamNames[0] = rootId;
+  ctx.funcParamLayoutStates = new Uint8Array([PARAM_LAYOUT_AST_TABLE]);
   writeNameLocation(rootId, ctx);
 
   const resolved = tableObjectAccess(ast, propertyAccess, ctx, () => false);
   expect(resolved?.offset).toBe(0);
+});
+
+
+test("compiled AstTable parameter uses canonical field and element access", () => {
+  const ctx = compile(
+    "function read(table: AstTable, index: number) { " +
+    "return index >= 0 && table.nextSiblings[index] === -1; }",
+  );
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
