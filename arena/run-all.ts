@@ -12,6 +12,7 @@ interface CaseResult {
   name: string;
   timings?: Timing[];
   missingTargets?: string[];
+  buildDiagnostics?: string[];
   failure?: string;
 }
 
@@ -58,6 +59,34 @@ function formatFailure(output: string, error?: string): string {
   return details.join("\n\n").split("\n").slice(-40).join("\n");
 }
 
+function extractBuildDiagnostics(output: string): string[] {
+  const diagnostics: string[] = [];
+  let current: string[] = [];
+
+  const flush = () => {
+    if (current.length > 0) diagnostics.push(current.join("\n").trimEnd());
+    current = [];
+  };
+
+  for (const line of output.split("\n")) {
+    if (line.startsWith("  ✗ ")) {
+      flush();
+      current.push(line);
+      continue;
+    }
+
+    if (current.length > 0 &&
+        (line.startsWith("  ✓ ") || /^\[\d+\/4\]/.test(line))) {
+      flush();
+    }
+
+    if (current.length > 0) current.push(line);
+  }
+
+  flush();
+  return diagnostics;
+}
+
 function renderReport(results: CaseResult[], generatedAt: Date): string {
   const passed = results.filter((result) => result.timings !== undefined).length;
   const lines = [
@@ -77,6 +106,9 @@ function renderReport(results: CaseResult[], generatedAt: Date): string {
       lines.push("**Targets not included:**", "");
       for (const target of result.missingTargets) lines.push(`- ${target}`);
       lines.push("");
+    }
+    if (result.buildDiagnostics?.length) {
+      lines.push("**Build diagnostics:**", "", "```text", result.buildDiagnostics.join("\n\n"), "```", "");
     }
     if (!result.timings) {
       lines.push("**Status: failed**", "", "```text", result.failure ?? "No failure details were captured.", "```", "");
@@ -130,12 +162,14 @@ for (let index = 0; index < caseFiles.length; index++) {
     .split("\n")
     .filter((line) => line.startsWith("  ✗ "))
     .map((line) => line.slice(4));
+  const buildDiagnostics = extractBuildDiagnostics(output);
 
   if (exitCode !== 0) {
     console.error(`  FAIL ${name} (exit code ${exitCode})`);
     results.push({
       name,
       missingTargets,
+      buildDiagnostics,
       failure: formatFailure(output, `Arena exited with code ${exitCode}`),
     });
     continue;
@@ -145,12 +179,12 @@ for (let index = 0; index < caseFiles.length; index++) {
     const timings = parseTimings(await Bun.file(resultsPath).json());
     if (!timings.some((timing) => timing.command.startsWith("onde")))
       throw new Error("Hyperfine results do not include the Onde native target");
-    results.push({ name, timings, missingTargets });
+    results.push({ name, timings, missingTargets, buildDiagnostics });
     console.log(`  PASS ${name}`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`  FAIL ${name}: ${message}`);
-    results.push({ name, missingTargets, failure: formatFailure(output, message) });
+    results.push({ name, missingTargets, buildDiagnostics, failure: formatFailure(output, message) });
   }
 }
 
