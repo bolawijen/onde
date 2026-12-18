@@ -286,11 +286,10 @@ export function tableElementAccess(
   const signed = bufferSigned(buf, ctx);
   const constantIndex = tableIndexConstant(table, arg, ctx);
   const displacement = constantIndex === undefined ? undefined : elementDisplacement(constantIndex, size);
-  // Packed fixed-array literals use an immediate slot displacement. If a
-  // compile-time index cannot fit that encoding, reject it before loading
-  // the array base rather than silently changing to a runtime indexed load.
-  if (ctx.arrayVars[buf] === 1 && constantIndex !== undefined && displacement === undefined)
-    return false;
+  // A direct fixed-array literal index must fit the displacement encoding.
+  // Computed constants can still use the full-width index register path below.
+  if (ctx.arrayVars[buf] === 1 && table.kinds[arg] === SyntaxKind.NumericLiteral &&
+      constantIndex !== undefined && displacement === undefined) return false;
   const reg = nameValueRegister(buf, 8, ctx);
   if (reg === undefined) return false;
 
@@ -303,7 +302,8 @@ export function tableElementAccess(
   const idxReg = table.kinds[arg] === SyntaxKind.Identifier
     ? nameValueRegister(astNameId(table, arg, ctx), idx, ctx)
     : undefined;
-  if (idxReg !== undefined) movReg(idx, idxReg, ctx);
+  if (constantIndex !== undefined) movImm(idx, constantIndex, ctx);
+  else if (idxReg !== undefined) movReg(idx, idxReg, ctx);
   else {
     // Keep the resolved buffer base live while lowering an expression index;
     // nested index arithmetic may reuse the base register as scratch storage.
