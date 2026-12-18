@@ -574,7 +574,11 @@ export function parse(source: Bytes): AstTable {
         if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
           throw new SyntaxError(`expected ')' after arrow parameters at byte ${tokens.starts[token]}`);
         token++;
-        if (tokens.kinds[token] === SyntaxKind.ColonToken) token = arrowToken;
+        if (tokens.kinds[token] === SyntaxKind.ColonToken) {
+          const returnTypeStart = token + 1;
+          ast.returnTypes[arrow] = parameterTypeKind(tokens, tokenLengths, returnTypeStart, arrowToken);
+          token = arrowToken;
+        }
         if (tokens.kinds[token] !== SyntaxKind.EqualsGreaterThanToken)
           throw new SyntaxError(`expected '=>' after arrow parameters at byte ${tokens.starts[token]}`);
         token++;
@@ -1288,6 +1292,7 @@ export function parse(source: Bytes): AstTable {
     token++;
     if (tokens.kinds[token] === SyntaxKind.ColonToken) {
       token++;
+      const returnTypeStart = token;
       if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
         let depth = 0;
         do {
@@ -1300,6 +1305,7 @@ export function parse(source: Bytes): AstTable {
         } while (depth > 0);
       }
       skipType([SyntaxKind.OpenBraceToken, SyntaxKind.SemicolonToken]);
+      ast.returnTypes[declaration] = parameterTypeKind(tokens, tokenLengths, returnTypeStart, token);
     }
     if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
       setNodeLength(ast, declaration,
