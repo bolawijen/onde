@@ -406,12 +406,8 @@ export function resolve(args: number, ctx: CompilerContext): number {
   return RAX;
 }
 
-plugin({
-  name: "path",
-  modules: [{
-    specifier: "path",
-    loader: "object",
-    memberNames: ["basename", "dirname", "extname", "join", "resolve"],
-    memberFunctions: [basename, dirname, extname, resolve, resolve],
-  }],
-});
+plugin([[
+  "path", "object",
+  ["basename", "dirname", "extname", "join", "resolve"],
+  [basename, dirname, extname, resolve, resolve],
+]]);
