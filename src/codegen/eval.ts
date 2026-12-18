@@ -137,7 +137,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         }
         if (operator === "==" || operator === "===" || operator === "!=" ||
             operator === "!==" || operator === "<" || operator === "<=" ||
-            operator === ">" || operator === ">=" || operator === "&&" || operator === "||") {
+            operator === ">" || operator === ">=" || operator === "&&" || operator === "||" ||
+            operator === "in") {
           if (!isBooleanConditionSupported(table, index, ctx)) return false;
           const condition = resolveConditionAst(table, ctx, index);
           if (!condition) return false;
