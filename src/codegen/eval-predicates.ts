@@ -10,6 +10,7 @@ import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
 import { tableTypeof } from "./call-types";
+import { isIntegerExpression } from "./eval-integers";
 
 export function literalNullishness(expr: ts.Expression): boolean | undefined {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
@@ -97,7 +98,8 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
   if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.StringLiteral ||
       kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
-  if (kind === SyntaxKind.ElementAccessExpression) return argvIndex(table, index) !== undefined;
+  if (kind === SyntaxKind.ElementAccessExpression)
+    return argvIndex(table, index) !== undefined || isIntegerExpression(table, index, ctx);
   if (kind === SyntaxKind.CallExpression) {
     const callee = table.firstChildren[index];
     if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
