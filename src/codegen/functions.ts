@@ -197,6 +197,42 @@ function scanTableLocals(
           const paramIndex = localParamIndices.get(sourceId) ?? params.indexOf(sourceId);
           if (paramIndex >= 0) localParamIndices.set(localId, paramIndex);
         }
+      } else if (table.kinds[initializer] === SyntaxKind.CallExpression) {
+        let callee = table.firstChildren[initializer];
+        while (callee !== -1 && (
+          table.kinds[callee] === SyntaxKind.ParenthesizedExpression ||
+          table.kinds[callee] === SyntaxKind.AsExpression ||
+          table.kinds[callee] === SyntaxKind.NonNullExpression ||
+          table.kinds[callee] === SyntaxKind.SatisfiesExpression
+        )) callee = table.firstChildren[callee];
+        if (callee >= 0 && table.kinds[callee] === SyntaxKind.Identifier) {
+          const target = funcIndexInSourceById(astInternId(table, callee, ctx), table, ctx);
+          if (target >= 0) {
+            const layout = ctx.funcReturnLayouts[target] ?? -1;
+            if (layout >= 0) localLayouts.set(localId, layout);
+            const arraySize = ctx.funcReturnArraySizes[target] ?? 0;
+            if (arraySize > 0) {
+              localArraySizes.set(localId, arraySize);
+              localArrayFlags.set(localId, ctx.funcReturnArrayFlags[target] ?? 0);
+            }
+            if (layout < 0 && arraySize === 0) {
+              const parameter = ctx.funcReturnParamIndices[target] ?? -1;
+              let argument = table.nextSiblings[table.firstChildren[initializer]];
+              for (let index = 0; index < parameter && argument !== -1; index++)
+                argument = table.nextSiblings[argument];
+              if (argument >= 0 && table.kinds[argument] === SyntaxKind.Identifier) {
+                const argumentId = astInternId(table, argument, ctx);
+                const argumentLayout = localLayouts.get(argumentId);
+                if (argumentLayout !== undefined) localLayouts.set(localId, argumentLayout);
+                const argumentArraySize = localArraySizes.get(argumentId);
+                if (argumentArraySize !== undefined) {
+                  localArraySizes.set(localId, argumentArraySize);
+                  localArrayFlags.set(localId, localArrayFlags.get(argumentId) ?? 0);
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
