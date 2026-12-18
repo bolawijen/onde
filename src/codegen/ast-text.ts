@@ -1,4 +1,4 @@
-export { astLiteralText } from "../parser/ast";
+export { astLiteralText, astLiteralIsValid } from "../parser/ast";
 import { readIntern, readUtf8, writeIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { internIdentifierText, identifierTextForId, nodeLength } from "../parser/ast";
