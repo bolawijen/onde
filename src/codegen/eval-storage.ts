@@ -72,6 +72,9 @@ export function storeNameValue(nameId: number, source: number, ctx: CompilerCont
 }
 
 export function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContext): boolean {
+  // Undefined has no numeric update representation in the current value ABI.
+  // Reject before loading its zero placeholder or emitting arithmetic.
+  if (ctx.undefinedVars[nameId] === 1) return false;
   const location = readNameLocation(nameId, ctx);
   if (!location) return false;
   const reg = location.kind === "global" && location.register !== undefined ? location.register : R_R10;
