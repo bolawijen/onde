@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
-import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
 import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
