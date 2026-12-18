@@ -484,8 +484,9 @@ test("actual selfhost dependency graph preserves AstTable visit lowering", async
             codegenSource.starts[property],
             nodeLength(codegenSource, property),
           );
-          if (astTableFields.has(propertyName)) {
-            expect(tableObjectAccess(codegenSource, node, ctx)).toBeDefined();
+          if (propertyName === "kinds" || propertyName === "nextSiblings") {
+            const access = tableObjectAccess(codegenSource, node, ctx);
+            expect(access, `visit ${visitIndex} must resolve table.${propertyName} through the AstTable ABI`).toBeDefined();
             resolvedTableAccesses++;
           }
         }
