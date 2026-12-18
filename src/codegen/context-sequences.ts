@@ -29,6 +29,7 @@ const CONTEXT_WORD_SEQUENCE_FIELDS = [
   "warningMessages", "pluginErrors",
 ];
 
+const PLUGIN_MODULE_COLUMN_COUNT = 6;
 const CONTEXT_SEQUENCE_BYTE_SIZE = 1;
 const CONTEXT_SEQUENCE_WORD_SIZE = 8;
 
@@ -67,7 +68,7 @@ export function contextSequenceElementSize(
           }
         }
         const columnIndex = numericLiteralValue(table, column);
-        if (isContextParameter && columnIndex >= 0 && columnIndex < 6)
+        if (isContextParameter && columnIndex >= 0 && columnIndex < PLUGIN_MODULE_COLUMN_COUNT)
           return CONTEXT_SEQUENCE_WORD_SIZE;
       }
     }
