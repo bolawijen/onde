@@ -1,6 +1,8 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
 import { arrayLiteralElements } from "./eval-array";
+import { sourceCallArguments, typeScriptCallArguments } from "./call-spread";
+import { warnUnsupported } from "../diagnostic";
 import { astText } from "./ast-text";
 import { isStringValue } from "./eval-predicates";
 import { SyntaxKind } from "../parser/syntax";
@@ -350,9 +352,15 @@ export function arrayMethodCall(
   if (access.expression.kind !== SyntaxKind.Identifier) return undefined;
   const method = identifierText(access.name);
   if (method !== "push" && method !== "pop" && method !== "unshift") return undefined;
-  const argumentsList = callExpr.arguments;
-  const count = argumentsList ? argumentsList.length : 0;
-  if (method === "pop" && count !== 0 || method !== "pop" && count > 1) return undefined;
+
+  const argumentsList = typeScriptCallArguments(callExpr);
+  if (argumentsList === undefined) {
+    warnUnsupported(callExpr, "array method spread arguments must come from array literals", ctx);
+    return undefined;
+  }
+  const count = argumentsList.length;
+  if (method === "pop" && count !== 0 || method === "unshift" && count > 1) return undefined;
+
   const name = identifierText(access.expression as ts.Identifier);
   const size = sequenceElementSize(name, ctx);
   if (size === undefined) return undefined;
@@ -366,13 +374,17 @@ export function arrayMethodCall(
     readSequenceLength(RAX, base, ctx);
     return RAX;
   }
-  if (!argumentsList) return undefined;
-  pushReg(base, ctx);
-  const lowered = evaluate(RAX, argumentsList[0], ctx);
-  popReg(base, ctx);
-  if (!lowered) return undefined;
-  if (method === "unshift") return addSequenceFront(RAX, base, size, ctx) ? RAX : undefined;
-  return appendSequenceValue(RAX, base, size, ctx) ? RAX : undefined;
+
+  for (let index = 0; index < argumentsList.length; index++) {
+    pushReg(base, ctx);
+    const lowered = evaluate(RAX, argumentsList[index], ctx);
+    popReg(base, ctx);
+    if (!lowered) return undefined;
+    if (method === "unshift")
+      return addSequenceFront(RAX, base, size, ctx) ? RAX : undefined;
+    if (!appendSequenceValue(RAX, base, size, ctx)) return undefined;
+  }
+  return RAX;
 }
 
 export function sourceArrayMethodCall(
@@ -389,17 +401,22 @@ export function sourceArrayMethodCall(
   const name = astText(table, receiver);
   const size = sequenceElementSize(name, ctx);
   if (size === undefined) return false;
-  let argument = table.nextSiblings[callee];
-  if (method === "pop" && argument !== -1) return false;
-  if (method === "unshift" && argument !== -1 && table.nextSiblings[argument] !== -1) return false;
+  const argumentsList = sourceCallArguments(table, index);
+  if (argumentsList === undefined) {
+    ctx.warnings.add(`source array method at byte ${table.starts[index]} uses a spread argument that is not a static array literal`);
+    return false;
+  }
+  if (method === "pop" && argumentsList.length !== 0) return false;
+  if (method === "unshift" && argumentsList.length > 1) return false;
   const base = arrayReceiverRegister(name, dest, ctx);
   if (base === undefined) return false;
   if (method === "pop") return removeSequenceValue(dest, base, size, ctx);
-  if (argument === -1) {
+  if (argumentsList.length === 0) {
     readSequenceLength(dest, base, ctx);
     return true;
   }
   if (method === "unshift") {
+    const argument = argumentsList[0];
     pushReg(base, ctx);
     const isStringElement = size === 8 && isStringValue(table, argument, ctx);
     const lowered = evaluate(RAX, table, ctx, argument);
@@ -408,9 +425,9 @@ export function sourceArrayMethodCall(
     if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
     return addSequenceFront(dest, base, size, ctx);
   }
-  // Array.prototype.push appends every argument in source order and returns
-  // the updated length. Each argument is evaluated exactly once.
-  while (argument !== -1) {
+  // Array.prototype.push appends every expanded argument in source order and
+  // evaluates each element exactly once.
+  for (const argument of argumentsList) {
     const isStringElement = size === 8 && isStringValue(table, argument, ctx);
     pushReg(base, ctx);
     const lowered = evaluate(RAX, table, ctx, argument);
@@ -418,7 +435,6 @@ export function sourceArrayMethodCall(
     if (!lowered) return false;
     if (isStringElement) ctx.bufferSigned[readIntern(name, ctx)] = 1;
     if (!appendSequenceValue(dest, base, size, ctx)) return false;
-    argument = table.nextSiblings[argument];
   }
   return true;
 }
