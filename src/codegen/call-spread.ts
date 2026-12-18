@@ -22,7 +22,9 @@ export function expandSourceCallArguments(
     if (source < 0 || table.kinds[source] !== SyntaxKind.ArrayLiteralExpression)
       return undefined;
     const expanded = arrayLiteralElements(table, source);
-    if (expanded === undefined) return undefined;
+    if (expanded === undefined ||
+        expanded.some(element => table.kinds[element] === SyntaxKind.OmittedExpression))
+      return undefined;
     for (const element of expanded) args.push(element);
   }
   return args;
@@ -65,7 +67,9 @@ export function typeScriptCallArguments(call: ts.CallExpression): ts.Expression[
     const source = (argument as ts.SpreadElement).expression;
     if (source.kind !== SyntaxKind.ArrayLiteralExpression) return undefined;
     const expanded = flattenTypeScriptArray(source as ts.ArrayLiteralExpression);
-    if (expanded === undefined) return undefined;
+    if (expanded === undefined ||
+        expanded.some(element => element.kind === SyntaxKind.OmittedExpression))
+      return undefined;
     for (const element of expanded) args.push(element);
   }
   return args;
