@@ -43,7 +43,7 @@ test("native ArrayBuffer and DataView lower the selfhost float byte path", () =>
   const ctx = createContext();
 
   generateModules(table, [], ctx);
-  expect(ctx.warnings.size).toBe(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
