@@ -33,7 +33,8 @@ function resolveRightOperand(
       return { imm: -Number((unary.operand as ts.NumericLiteral).text) };
   }
 
-  const simple = resolveOperand(expression, ctx);
+  const scratch = dest === R_R10 ? R_R11 : R_R10;
+  const simple = resolveOperand(expression, ctx, scratch);
   if (simple) return simple;
 
   const scratch = dest === ARITH_RAX ? R_R11 : ARITH_RAX;
@@ -52,7 +53,7 @@ function applyDivision(
   dest: number, right: ts.Expression, modulo: boolean, ctx: CompilerContext,
   evaluate: ExpressionEvaluator, resolveOperand: OperandResolver,
 ): boolean {
-  const simple = resolveOperand(right, ctx);
+  const simple = resolveOperand(right, ctx, dest === R_R10 ? R_R11 : R_R10);
   if (simple && "reg" in simple) {
     divMod(dest, dest, simple.reg, modulo, ctx);
     return true;
