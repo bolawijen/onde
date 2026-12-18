@@ -1,4 +1,4 @@
-import type { AstTable } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
 import { readIntern, writeIntern } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import { astText } from "./ast-text";
