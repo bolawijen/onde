@@ -540,21 +540,22 @@ function functionParameterAnnotation(
   while (parameter !== -1 && table.kinds[parameter] !== SyntaxKind.Block) {
     if (current === parameterIndex) {
       const start = table.starts[parameter] + nodeLength(table, parameter);
-      const next = table.nextSiblings[parameter];
-      let end: number;
-      if (next !== -1 && table.kinds[next] === SyntaxKind.Identifier) {
-        end = table.starts[next];
-      } else {
-        let block = next;
-        while (block !== -1 && table.kinds[block] !== SyntaxKind.Block)
-          block = table.nextSiblings[block];
-        end = block === -1 ? table.source.length : table.starts[block];
-        for (let at = start; at < end; at++) {
-          if (table.source.getUint8(at) === 0x29) { end = at; break; }
-        }
+      let angle = 0, square = 0, brace = 0, paren = 0;
+      let end = start;
+      for (; end < table.source.length; end++) {
+        const byte = table.source.getUint8(end);
+        if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
+            (byte === 0x2c || byte === 0x29 || byte === 0x3d)) break;
+        if (byte === 0x3c) angle++;
+        else if (byte === 0x3e && angle > 0) angle--;
+        else if (byte === 0x5b) square++;
+        else if (byte === 0x5d && square > 0) square--;
+        else if (byte === 0x7b) brace++;
+        else if (byte === 0x7d && brace > 0) brace--;
+        else if (byte === 0x28) paren++;
+        else if (byte === 0x29 && paren > 0) paren--;
       }
-      if (end < start) return undefined;
-      return readUtf8(table.source, start, end - start);
+      return end < start ? undefined : readUtf8(table.source, start, end - start);
     }
     current++;
     parameter = table.nextSiblings[parameter];
