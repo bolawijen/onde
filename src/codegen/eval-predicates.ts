@@ -17,11 +17,12 @@ export function literalNullishness(expr: ts.Expression): boolean | undefined {
     return literalNullishness((expr as ts.ParenthesizedExpression).expression);
   if (expr.kind === SyntaxKind.NullKeyword) return true;
   if (expr.kind === SyntaxKind.Identifier && identifierText(expr as ts.Identifier) === "undefined") return true;
-  if ([
-    SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral, SyntaxKind.NumericLiteral,
-    SyntaxKind.TrueKeyword, SyntaxKind.FalseKeyword, SyntaxKind.ArrayLiteralExpression,
-    SyntaxKind.ObjectLiteralExpression, SyntaxKind.FunctionExpression, SyntaxKind.ArrowFunction,
-  ].includes(expr.kind)) return false;
+  const kind = expr.kind;
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+      kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.FunctionExpression ||
+      kind === SyntaxKind.ArrowFunction) return false;
   return undefined;
 }
 
@@ -37,7 +38,7 @@ export function knownTruthiness(table: AstTable, index: number, ctx: CompilerCon
   if (string !== undefined) return string.length > 0;
 
   const numeric = constantNumber(table, index, ctx);
-  if (numeric !== undefined) return numeric !== 0 && !Number.isNaN(numeric);
+  if (numeric !== undefined) return numeric !== 0 && numeric === numeric;
   return undefined;
 }
 
