@@ -78,5 +78,8 @@ export function compoundOpOf(kind: ts.SyntaxKind): BinOp | undefined {
   if (kind === SyntaxKind.SlashEqualsToken) return BIN_DIV;
   if (kind === SyntaxKind.PercentEqualsToken) return BIN_MOD;
   if (kind === SyntaxKind.AsteriskAsteriskEqualsToken) return BIN_POW;
+  if (kind === SyntaxKind.LessThanLessThanEqualsToken) return BIN_SHL;
+  if (kind === SyntaxKind.GreaterThanGreaterThanEqualsToken) return BIN_SHR;
+  if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken) return BIN_USHR;
   return undefined;
 }
