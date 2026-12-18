@@ -8,7 +8,6 @@ import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
-import { evalSourceString } from "./tables";
 
 export function literalNullishness(expr: ts.Expression): boolean | undefined {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
@@ -110,6 +109,32 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
   return false;
 }
 
+function staticInPropertyKey(table: AstTable, index: number, ctx: CompilerContext, depth = 0): boolean {
+  if (index < 0 || depth > 32) return false;
+  while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
+    index = table.firstChildren[index];
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return true;
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    return name === "undefined" || name === "NaN" || name === "Infinity" ||
+      constantNumber(table, index, ctx) !== undefined;
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression)
+    return constantNumber(table, index, ctx) !== undefined;
+  if (kind === SyntaxKind.BinaryExpression) {
+    if (constantNumber(table, index, ctx) !== undefined) return true;
+    if (operatorText(table, index) !== "+") return false;
+    const left = table.firstChildren[index];
+    const right = left < 0 ? -1 : table.nextSiblings[left];
+    return staticInPropertyKey(table, left, ctx, depth + 1) &&
+      staticInPropertyKey(table, right, ctx, depth + 1);
+  }
+  return false;
+}
+
 export function isBooleanConditionSupported(table: AstTable, index: number, ctx: CompilerContext): boolean {
   while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
     index = table.firstChildren[index];
@@ -121,8 +146,7 @@ export function isBooleanConditionSupported(table: AstTable, index: number, ctx:
     return isBooleanConditionSupported(table, left, ctx) &&
       isBooleanConditionSupported(table, right, ctx);
   if (operator === "in") {
-    const staticKey = evalSourceString(table, left, ctx) !== undefined ||
-      constantNumber(table, left, ctx) !== undefined;
+    const staticKey = staticInPropertyKey(table, left, ctx);
     let object = right;
     while (object >= 0 && (
       table.kinds[object] === SyntaxKind.ParenthesizedExpression ||
