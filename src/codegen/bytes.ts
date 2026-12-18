@@ -11,8 +11,7 @@ import { mmap, mmapPreservingRegisters, mmapRegister } from "./syscall";
 import { getBufferById, registerBufferById, numericLiteral } from "./tables";
 import { constantNumber } from "./eval-constants";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
-import { nameValueRegister } from "./eval-storage";
-import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, store, storeElem, storeElemImm, storeElemIndexed, subImm } from "./control-flow";
+import { addImm, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
 import { exitProcess } from "./syscall";
 
@@ -127,125 +126,6 @@ export function allocDynamicBytesById(nameId: number, capacity: number, ctx: Com
 }
 
 
-const COMPILER_CONTEXT_INSTRUCTS_OFFSET = 8;
-
-/** Resolve the storage slot for a Bytes field on the active compiler context. */
-function contextBytesSlot(
-  table: AstTable, receiver: number, ctx: CompilerContext,
-): { base: number; offset: number } | undefined {
-  if (table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression ||
-      (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
-  const root = table.firstChildren[receiver];
-  const property = root === -1 ? -1 : table.nextSiblings[root];
-  if (root === -1 || property === -1 || table.kinds[root] !== SyntaxKind.Identifier ||
-      (!astTextEquals(table, root, "ctx") && !astTextEquals(table, root, "context")) ||
-      !astTextEquals(table, property, "instructs")) return undefined;
-
-  const rootId = astNameId(table, root, ctx);
-  if (rootId < 0 || ctx.activeFunction < 0) return undefined;
-  const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-  const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
-  let isContextParameter = false;
-  for (let parameter = 0; parameter < parameterCount; parameter++) {
-    if (ctx.funcParamNames[parameterStart + parameter] === rootId) {
-      isContextParameter = true;
-      break;
-    }
-  }
-  if (!isContextParameter) return undefined;
-  const base = nameValueRegister(rootId, 8, ctx);
-  return base === undefined ? undefined : { base, offset: COMPILER_CONTEXT_INSTRUCTS_OFFSET };
-}
-
-/** Lower Bytes.push(number...) for ctx.instructs without requiring class-method lowering. */
-function pushContextBytes(
-  table: AstTable, callIndex: number, receiver: number, ctx: CompilerContext,
-  evaluate: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
-): boolean | undefined {
-  const slot = contextBytesSlot(table, receiver, ctx);
-  if (slot === undefined) return undefined;
-
-  const callee = table.firstChildren[callIndex];
-  const argumentsList: number[] = [];
-  for (let argument = table.nextSiblings[callee]; argument !== -1; argument = table.nextSiblings[argument]) {
-    if (table.kinds[argument] === SyntaxKind.SpreadElement) return undefined;
-    argumentsList[argumentsList.length] = argument;
-  }
-  if (argumentsList.length === 0) return true;
-
-  const checkpoint = ctx.instructs.length;
-  // Keep the context pointer below evaluated arguments; nested expressions may
-  // freely use volatile scratch registers without losing the destination slot.
-  pushReg(slot.base, ctx);
-  for (const argument of argumentsList) {
-    if (!evaluate(11, table, ctx, argument)) {
-      ctx.instructs.length = checkpoint;
-      return false;
-    }
-    pushReg(11, ctx);
-  }
-
-  // The byte buffer uses a 16-byte header: logical length at -16 and capacity
-  // at -8. Context fields store the data pointer itself.
-  load(0, 4, argumentsList.length * 8, ctx);
-  load(8, 0, slot.offset, ctx);
-  loadElem(9, 8, -16, 8, false, ctx);
-  loadElem(10, 8, -8, 8, false, ctx);
-  movReg(11, 9, ctx);
-  addImm(11, argumentsList.length, ctx);
-  cmp({ reg: 10 }, { reg: 11 }, ctx);
-  const grow = jccFalse(cmpJccFalse(CMP_LT), ctx);
-
-  // Grow geometrically, preserving the old pointer, length, and context slot
-  // across mmap. The mapping header remains compatible with Bytes.length.
-  addReg(10, 10, ctx);
-  cmp({ reg: 10 }, { reg: 11 }, ctx);
-  const useRequired = jccFalse(cmpJccFalse(CMP_LT), ctx);
-  movReg(10, 11, ctx);
-  patchJump(useRequired, ctx.instructs.length, ctx);
-  addImm(10, 16, ctx);
-  pushReg(0, ctx);
-  pushReg(8, ctx);
-  pushReg(9, ctx);
-  pushReg(10, ctx);
-  mmapRegister(10, 11, ctx);
-  popReg(10, ctx);
-  popReg(9, ctx);
-  popReg(8, ctx);
-  popReg(0, ctx);
-  subImm(10, 16, ctx);
-  storeElem(11, 0, 9, 8, ctx);
-  storeElem(11, 8, 10, 8, ctx);
-  addImm(11, 16, ctx);
-
-  // Copy the old logical contents before publishing the replacement pointer.
-  pushReg(0, ctx);
-  movImm(0, 0, ctx);
-  const copyLoop = ctx.instructs.length;
-  cmp({ reg: 0 }, { reg: 9 }, ctx);
-  const copyDone = jccFalse(cmpJccFalse(CMP_LT), ctx);
-  loadByteIndexed(2, 8, 0, ctx);
-  storeElemIndexed(11, 0, 2, 1, ctx);
-  addImm(0, 1, ctx);
-  patchJump(jmp(ctx), copyLoop, ctx);
-  patchJump(copyDone, ctx.instructs.length, ctx);
-  popReg(0, ctx);
-  store(0, slot.offset, 11, ctx);
-  movReg(8, 11, ctx);
-  patchJump(grow, ctx.instructs.length, ctx);
-
-  // Pop arguments in reverse order while storing to their original byte slots.
-  for (let argument = argumentsList.length - 1; argument >= 0; argument--) {
-    popReg(11, ctx);
-    movReg(0, 9, ctx);
-    addImm(0, argument, ctx);
-    storeElemIndexed(8, 0, 11, 1, ctx);
-  }
-  addImm(9, argumentsList.length, ctx);
-  storeElem(8, -16, 9, 8, ctx);
-  return true;
-}
-
 /** Lower Bytes.writeUtf8(string) for a buffer created by allocBytesFromCString. */
 export function bytesTableCall(
   dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
@@ -260,11 +140,6 @@ export function bytesTableCall(
 
   const isGetUint8 = astTextEquals(table, property, "getUint8");
   const isWriteUtf8 = astTextEquals(table, property, "writeUtf8");
-  const isPush = astTextEquals(table, property, "push");
-  if (isPush && evaluate) {
-    const pushed = pushContextBytes(table, callIndex, receiver, ctx, evaluate);
-    if (pushed !== undefined) return pushed;
-  }
   const directReceiver = table.kinds[receiver] === SyntaxKind.Identifier;
   const receiverId = directReceiver ? astNameId(table, receiver, ctx) : -1;
   const bufferId = directReceiver ? getBufferById(receiverId, ctx) : -1;
