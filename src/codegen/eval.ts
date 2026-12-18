@@ -24,7 +24,7 @@ import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, contai
 import { funcIndexInSourceById } from "./functions";
 import { literalNullish, tableTypeof, typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
-import { resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
+import { booleanValue, resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
@@ -944,7 +944,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
 
   if (be.operatorToken.kind === SyntaxKind.EqualsToken) {
     const assignedBoolean = typeofExpression(be.right, ctx) === "boolean";
-    if (!expr(dest, be.right, ctx)) return false;
+    if (assignedBoolean ? !booleanValue(dest, be.right, ctx) : !expr(dest, be.right, ctx)) return false;
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = isFloatExpression(be.right, ctx) ? 1 : 0;
     ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
@@ -1236,7 +1236,9 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
       const result = callExpression(decl.initializer as ts.CallExpression, ctx, expr);
       if (result === undefined) continue;
       if (result !== reg) movReg(reg, result, ctx);
-    } else if (!expr(reg, decl.initializer, ctx)) continue;
+    } else if (typeofExpression(decl.initializer, ctx) === "boolean"
+      ? !booleanValue(reg, decl.initializer, ctx)
+      : !expr(reg, decl.initializer, ctx)) continue;
     commitVariableDestination(nameId, reg, ctx);
   }
 }
