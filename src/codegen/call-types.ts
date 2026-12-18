@@ -191,10 +191,9 @@ function scanTypeofReturns(node: ts.Node, root: ts.Node, ctx: CompilerContext, s
 function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: CompilerContext): boolean {
   const callee = table.firstChildren[callIndex];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
-  const callName = astText(table, callee);
-  const nameId = readIntern(callName, ctx);
+  const nameId = astNameId(table, callee, ctx);
   if (nameId < 0) return false;
-  const functionIndex = funcIndex(callName, ctx);
+  const functionIndex = funcIndexById(nameId, ctx);
   const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex];
   if (functionSource && ts.isSourceFile(functionSource)) {
     const statement = functionSource.statements[ctx.funcStmts[functionIndex]];
