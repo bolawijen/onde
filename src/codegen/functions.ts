@@ -215,8 +215,8 @@ function scanTableLocals(
               localArraySizes.set(localId, arraySize);
               localArrayFlags.set(localId, ctx.funcReturnArrayFlags[target] ?? 0);
             }
-            if (layout < 0 && arraySize === 0) {
-              const parameter = ctx.funcReturnParamIndices[target] ?? -1;
+            const parameter = ctx.funcReturnParamIndices[target] ?? -1;
+            if (layout < 0 && arraySize === 0 && parameter >= 0) {
               let argument = table.nextSiblings[table.firstChildren[initializer]];
               for (let index = 0; index < parameter && argument !== -1; index++)
                 argument = table.nextSiblings[argument];
