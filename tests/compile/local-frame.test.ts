@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
+import { readInternText } from "../../src/name";
 
 function includesBytes(bytes: Uint8Array, needle: number[]): boolean {
   for (let start = 0; start <= bytes.length - needle.length; start++) {
@@ -24,6 +25,7 @@ test("function frame prologue saves all callee-saved registers and epilogue rest
     let result = frame(1);
   `);
 
+  expect(ctx.funcParamNames.map((id) => readInternText(id, ctx))).toContain("value");
   expect(Array.from(ctx.warnings)).toEqual([]);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const entry = ctx.funcOffsets[0];
