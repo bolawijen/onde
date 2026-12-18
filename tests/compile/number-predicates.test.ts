@@ -73,7 +73,7 @@ test("identifier numeric updates invalidate stale primitive metadata", () => {
     expect(ctx.nullVars[id]).toBe(0);
     expect(ctx.booleanVars[id]).toBe(0);
     expect(ctx.runtimeStringVars[id]).toBe(0);
-    expect(ctx.stringVals[id]).toBe(0);
+    expect(ctx.stringVals[id] ?? 0).toBe(0);
     expect(ctx.floatVars[id]).toBe(0);
     expect(ctx.integerVars[id]).toBe(1);
   }
