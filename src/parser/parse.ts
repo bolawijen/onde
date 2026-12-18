@@ -1862,6 +1862,7 @@ function copyExpression(state: ParserState, expressionStart: number, sourceTable
         );
         state.ast.operatorKinds[copy] = sourceTable.operatorKinds[sourceNode];
         state.ast.numericValues[copy] = sourceTable.numericValues[sourceNode];
+        state.ast.numericLiteralSafeIntegers[copy] = sourceTable.numericLiteralSafeIntegers[sourceNode];
         state.ast.nameIds[copy] = sourceTable.nameIds[sourceNode];
         state.ast.literalValid[copy] = sourceTable.literalValid[sourceNode];
         state.ast.flags[copy] = sourceTable.flags[sourceNode];
