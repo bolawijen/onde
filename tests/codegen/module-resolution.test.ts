@@ -7,6 +7,7 @@ import {
   moduleImports,
 } from "../../src/codegen/module-resolution";
 import { resolveExportBinding } from "../../src/codegen/module-linking";
+import { resolveModulePath } from "../../src/codegen/module-resolver";
 
 function sourceTable(source: string) {
   const bytes = new Bytes();
@@ -46,6 +47,15 @@ test("module import enumeration rejects invalid indexes", () => {
   expect(moduleImportAt(table, 0.5, true)).toBeUndefined();
   expect(moduleImportAt(table, Number.NaN, true)).toBeUndefined();
   expect(moduleImportAt(table, Number.POSITIVE_INFINITY, true)).toBeUndefined();
+});
+
+test("filesystem resolver reads candidate strings from caller-owned arrays", () => {
+  const resolved = resolveModulePath(
+    "/repo/src/main.ts",
+    "./parser",
+    candidate => candidate === "/repo/src/parser.ts",
+  );
+  expect(resolved).toBe("/repo/src/parser.ts");
 });
 
 test("module export aliases resolve local declarations through packed AST byte comparisons", () => {

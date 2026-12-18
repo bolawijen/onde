@@ -24,8 +24,8 @@ function appendIndexCandidates(candidates: string[], start: number, base: string
   return start;
 }
 
-function moduleCandidates(importerPath: string, specifier: string): string[] | undefined {
-  if (!specifier.startsWith("./") && !specifier.startsWith("../")) return undefined;
+function populateModuleCandidates(candidates: string[], importerPath: string, specifier: string): number {
+  if (!specifier.startsWith("./") && !specifier.startsWith("../")) return -1;
 
   const directoryOnly = specifier.endsWith("/");
   const base = pathResolve(importerPath, "..", specifier);
@@ -46,7 +46,6 @@ function moduleCandidates(importerPath: string, specifier: string): string[] | u
     extension === ".mjs" || extension === ".cjs";
   // A resolver path can produce at most nine alternatives. Keep the backing
   // array fixed-size so the self-host runtime does not need a growable push.
-  const candidates: string[] = ["", "", "", "", "", "", "", "", ""];
   let count = 0;
   if (directoryOnly) {
     count = appendIndexCandidates(candidates, count, base, sourceExtensions);
@@ -74,7 +73,7 @@ function moduleCandidates(importerPath: string, specifier: string): string[] | u
     count = appendIndexCandidates(candidates, count, base, sourceExtensions);
     candidates[count++] = base;
   }
-  return candidates;
+  return count;
 }
 
 /**
@@ -87,9 +86,10 @@ export function resolveModulePath(
   specifier: string,
   exists: (candidate: string) => boolean,
 ): string | undefined {
-  const candidates = moduleCandidates(importerPath, specifier);
-  if (candidates === undefined) return undefined;
-  for (let index = 0; index < candidates.length; index++) {
+  const candidates: string[] = ["", "", "", "", "", "", "", "", ""];
+  const count = populateModuleCandidates(candidates, importerPath, specifier);
+  if (count < 0) return undefined;
+  for (let index = 0; index < count; index++) {
     const candidate = candidates[index];
     if (!candidate) continue;
     const canonical = pathResolve(candidate);
