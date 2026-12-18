@@ -1,65 +1,81 @@
-import type { CompilerContext, OndeModule } from "./codegen/context";
+import type { CompilerContext } from "./codegen/context";
 
-// ─── onde extensions ─────────────────────────────────────────────────────
-// An onde extension is a Bun plugin: it registers once with
-// `plugin({ name, setup })` and its `setup(build)` contributes modules with
-// `build.module(specifier, loader, contents)`. `loader` is carried through for
-// Bun fidelity; onde knows how to compile the "object" loader, whose
-// `contents` maps each exported name to the codegen function that lowers a
-// call to it. Extensions live in src/extensions/ and self-register on import.
+// ─── onde extension module table ──────────────────────────────────────────
+// Inputs are compact tuples; registered modules are immediately flattened into
+// parallel columns so runtime module records are never arrays of objects.
+export type OndeFunction = (argList: number, ctx: CompilerContext) => any;
+export type OndeModule = [specifier: string, loader: string, memberNames: string[], memberFunctions: OndeFunction[]];
+export type OndePlugin = OndeModule[];
+export type Build = OndeModule[];
 
-// A module member: the codegen function behind one exported name.
-export type OndeFunction = OndeModule["memberFunctions"][number];
+type ModuleTable = [
+  specifiers: string[],
+  loaders: string[],
+  memberStarts: number[],
+  memberCounts: number[],
+  memberNames: string[],
+  memberFunctions: OndeFunction[],
+];
 
-export type Build = {
-  modules: OndeModule[];
-};
+const moduleSpecifiers: string[] = [];
+const moduleLoaders: string[] = [];
+const moduleMemberStarts: number[] = [];
+const moduleMemberCounts: number[] = [];
+const moduleMemberNames: string[] = [];
+const moduleMemberFunctions: OndeFunction[] = [];
 
-export type OndePlugin = {
-  name: string;
-  modules: OndeModule[];
-};
-
-// Keep the registration table flat. Plugin metadata does not need a runtime
-// record per plugin once its static module contributions have been registered.
-const registryModules: OndeModule[] = [];
-
-export function plugin(p: OndePlugin): void {
-  const contributed = p.modules;
-  const contributedCount = contributed.length;
-  for (let moduleIndex = 0; moduleIndex < contributedCount; moduleIndex++) {
-    const index = registryModules.length;
-    registryModules[index] = contributed[moduleIndex];
+export function plugin(contributed: OndePlugin): void {
+  for (let moduleIndex = 0; moduleIndex < contributed.length; moduleIndex++) {
+    const module = contributed[moduleIndex];
+    const outputIndex = moduleSpecifiers.length;
+    moduleSpecifiers[outputIndex] = module[0];
+    moduleLoaders[outputIndex] = module[1];
+    moduleMemberStarts[outputIndex] = moduleMemberNames.length;
+    const names = module[2];
+    const functions = module[3];
+    moduleMemberCounts[outputIndex] = names.length;
+    for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
+      const outputMember = moduleMemberNames.length;
+      moduleMemberNames[outputMember] = names[memberIndex];
+      moduleMemberFunctions[outputMember] = functions[memberIndex];
+    }
   }
 }
 
-// Plugin contributions are static module records. This keeps registration
-// data-driven and lets the native selfhost compiler link modules without
-// executing setup callbacks or parsing package.json at compile time.
-export function loadModules(): OndeModule[] {
-  return registryModules;
+export function loadModules(): ModuleTable {
+  return [
+    moduleSpecifiers,
+    moduleLoaders,
+    moduleMemberStarts,
+    moduleMemberCounts,
+    moduleMemberNames,
+    moduleMemberFunctions,
+  ];
 }
 
-// Is `specifier` a module contributed by an enabled extension? Decides whether
-// `import ... from "<specifier>"` binds anything.
+// Is `specifier` a module contributed by an enabled extension?
 export function isModule(specifier: string, ctx: CompilerContext): boolean {
-  for (let index = 0; index < ctx.modules.length; index++) {
-    const module = ctx.modules[index];
-    if (module.specifier === specifier) return true;
+  const specifiers = ctx.modules[0];
+  for (let index = 0; index < specifiers.length; index++) {
+    if (specifiers[index] === specifier) return true;
   }
   return false;
 }
 
-// The member a `<specifier>.<member>(...)` call resolves to, or undefined when
-// no enabled extension contributed it.
+// The member a <specifier>.<member>(...) call resolves to.
 export function resolveMember(specifier: string, member: string, ctx: CompilerContext): OndeFunction | undefined {
-  for (let index = 0; index < ctx.modules.length; index++) {
-    const module = ctx.modules[index];
-    if (module.specifier !== specifier) continue;
-    const names = module.memberNames;
-    const functions = module.memberFunctions;
-    for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
-      if (names[memberIndex] === member) return functions[memberIndex];
+  const specifiers = ctx.modules[0];
+  const starts = ctx.modules[2];
+  const counts = ctx.modules[3];
+  const names = ctx.modules[4];
+  const functions = ctx.modules[5];
+  for (let moduleIndex = 0; moduleIndex < specifiers.length; moduleIndex++) {
+    if (specifiers[moduleIndex] !== specifier) continue;
+    const start = starts[moduleIndex];
+    const count = counts[moduleIndex];
+    for (let memberIndex = 0; memberIndex < count; memberIndex++) {
+      const index = start + memberIndex;
+      if (names[index] === member) return functions[index];
     }
   }
   return undefined;
