@@ -1,7 +1,7 @@
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern } from "../name";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, stackArgumentAreaSize } from "./functions";
@@ -17,8 +17,8 @@ import { sourceCallArguments } from "./call-spread";
 const CALL_CALL_R_RAX = 0;
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
-  const namespaceId = readIntern(astText(table, receiver), ctx);
-  const memberId = readIntern(astText(table, property), ctx);
+  const namespaceId = astNameId(table, receiver, ctx);
+  const memberId = astNameId(table, property, ctx);
   return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
 }
 
@@ -40,8 +40,8 @@ function isBunArgv(table: AstTable, index: number): boolean {
   return receiver !== -1 && property !== -1 &&
     table.kinds[receiver] === SyntaxKind.Identifier &&
     table.kinds[property] === SyntaxKind.Identifier &&
-    astText(table, receiver) === "Bun" &&
-    astText(table, property) === "argv";
+    astTextEquals(table, receiver, "Bun") === true &&
+    astTextEquals(table, property, "argv") === true;
 }
 
 function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContext): number {
