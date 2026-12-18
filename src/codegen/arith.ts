@@ -242,6 +242,8 @@ function tableFloatValueToRax(
 
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, index);
+    if (operator === "&&" || operator === "||")
+      return evaluate(RAX, table, ctx, index);
     const floatOp = operator === "+" ? "add" :
       operator === "-" ? "sub" :
       operator === "*" ? "mul" :
@@ -267,9 +269,7 @@ function tableFloatValueToRax(
 
   // Math.max is currently the only native table call classified as a float.
   // Its call ABI already returns the float64 bit-pattern in a GPR.
-  if (kind === SyntaxKind.ConditionalExpression ||
-      kind === SyntaxKind.BinaryExpression &&
-      (operatorText(table, index) === "&&" || operatorText(table, index) === "||"))
+  if (kind === SyntaxKind.ConditionalExpression)
     return evaluate(RAX, table, ctx, index);
 
   if (kind === SyntaxKind.CallExpression)
