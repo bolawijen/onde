@@ -1,4 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
+import { numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -177,8 +178,9 @@ function lowerSourceCallArgument(
       ? table.firstChildren[numeric]
       : numeric;
     if (operand === -1 || table.kinds[operand] !== SyntaxKind.NumericLiteral) return false;
-    const expression = astText(table, numeric).replaceAll("_", "");
-    const value = Number(expression);
+    const magnitude = numericLiteralValue(table, operand);
+    const value = numeric === operand ? magnitude :
+      table.operatorKinds[numeric] === SyntaxKind.MinusToken ? -magnitude : magnitude;
     if (!Number.isFinite(value)) return false;
     if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
     else movFloatImm(dest, value, ctx);
