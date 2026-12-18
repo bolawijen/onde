@@ -164,7 +164,7 @@ export function closeSync(args: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0); // mov rax, SYS_close
   resolveFd(args, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);                // syscall
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  checkSyscallResult(ctx);
 }
 
 // Read up to the capacity of a Uint8Array allocated by the compiler. The
@@ -278,7 +278,8 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RDX, 2, ctx); // SEEK_END
   ctx.instructs.push(0x0f, 0x05);
   checkSyscallResult(ctx, () => cleanupReadFileResources(ctx, false, true));
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => cleanupReadFileResources(ctx, false, true));
+  raiseWhenComparisonFails(CMP_LE, REG_RAX, MAX_READ_FILE_SIZE, ctx,
+    () => cleanupReadFileResources(ctx, false, true));
   movReg(REG_R13, REG_RAX, ctx);
 
   // Rewind before reading the file contents.
@@ -287,7 +288,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 0, ctx); // SEEK_SET
   ctx.instructs.push(0x0f, 0x05);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => cleanupReadFileResources(ctx, false, true));
+  checkSyscallResult(ctx, () => cleanupReadFileResources(ctx, false, true));
 
   // mmap(fileLength + 1) leaves room for a trailing NUL, including empty files.
   ctx.instructs.push(0xb8, SYS_MMAP, 0, 0, 0);
@@ -299,7 +300,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => cleanupReadFileResources(ctx, false, true));
+  checkSyscallResult(ctx, () => cleanupReadFileResources(ctx, false, true));
   movReg(REG_R14, REG_RAX, ctx);
 
   // Loop until the lseek-reported byte count has been read. A short read is
@@ -365,7 +366,7 @@ export function readSync(args: number, ctx: CompilerContext): number {
     0xba, length & 0xff, (length >>> 8) & 0xff, (length >>> 16) & 0xff, (length >>> 24) & 0xff,
     0x0f, 0x05,
   );
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  checkSyscallResult(ctx);
   return REG_RAX;
 }
 
@@ -402,7 +403,7 @@ export function chmodSync(args: number, ctx: CompilerContext): void {
     0xbe, mode & 0xff, (mode >> 8) & 0xff, 0, 0,
     0x0f, 0x05,
   );
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  checkSyscallResult(ctx);
 }
 
 export function writeSync(args: number, ctx: CompilerContext): void {
@@ -462,7 +463,7 @@ export function writeSync(args: number, ctx: CompilerContext): void {
       movImm(2, length, ctx);
     }
     ctx.instructs.push(0x0f, 0x05);
-    raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+    checkSyscallResult(ctx);
     return;
   }
 
@@ -479,7 +480,7 @@ export function writeSync(args: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xbe);
   patchImm32(ctx, i);
   ctx.instructs.push(0xba, len & 0xff, (len >>> 8) & 0xff, (len >>> 16) & 0xff, (len >>> 24) & 0xff, 0x0f, 0x05);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  checkSyscallResult(ctx);
 }
 export function writevSync(args: number, ctx: CompilerContext): void {
   if (readArgCount(args, ctx) !== 2) throw new TypeError("writevSync accepts exactly fd and a literal string array");
@@ -536,7 +537,7 @@ export function writevSync(args: number, ctx: CompilerContext): void {
     0x48, 0x81, 0xc4,                       // add rsp, imm32 (restore stack pointer)
   );
   pushU32(allocBytes, ctx);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  checkSyscallResult(ctx);
 }
 
 plugin({
