@@ -62,6 +62,26 @@ for (const [frontend, compile] of [
     expect(emittedStrings(ctx)).toContain("number");
     expect(emittedStrings(ctx)).not.toContain("boolean");
   });
+
+  test(`${frontend} compound arithmetic clears stale boolean metadata`, () => {
+    const ctx = compile(
+      "let flag = true; flag += 1; const kind = typeof flag;",
+    );
+
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(emittedStrings(ctx)).toContain("number");
+    expect(emittedStrings(ctx)).not.toContain("boolean");
+  });
+
+  test(`${frontend} floating compound arithmetic clears stale boolean metadata`, () => {
+    const ctx = compile(
+      "let flag = true; flag += 1.5; const kind = typeof flag;",
+    );
+
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(emittedStrings(ctx)).toContain("number");
+    expect(emittedStrings(ctx)).not.toContain("boolean");
+  });
 }
 
 test("TypeScript function parameters retain exact boolean annotations", () => {
