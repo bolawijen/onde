@@ -1,4 +1,5 @@
-import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import { readIntern, writeIntern } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import { astText, astNameId } from "./ast-text";
@@ -12,7 +13,7 @@ import { objectValueLayout } from "./eval-object-layout";
 import { addImm, loadElem, movImm, popReg, pushReg, storeElem, subImm } from "./control-flow";
 import { evalSourceString, stringAddr, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN, PROP_UNDEFINED, objectPropertySlotById } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
-import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, type AstTable } from "../parser/ast";
+
 import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
 import { writeU32 } from "./args";
