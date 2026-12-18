@@ -4,6 +4,8 @@ import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
+import { objectValueLayout } from "./eval-object-layout";
+import { objectPropertySlotById, PROP_NUMBER } from "./tables";
 
 function integerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const operator = table.operatorKinds[index];
@@ -25,12 +27,23 @@ function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerCo
     isIntegerExpression(table, left, ctx) && isIntegerExpression(table, right, ctx);
 }
 
-function integerPropertyExpression(table: AstTable, index: number): boolean {
+function integerPropertyExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const receiver = table.firstChildren[index];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+  if (property === -1) return false;
   // A property named length is numeric; expression lowering still decides
   // whether the particular receiver can be read.
-  return property !== -1 && astText(table, property) === "length";
+  if (astText(table, property) === "length") return true;
+
+  // Statically-known object slots preserve their numeric representation.
+  // Only fold a slot as integer while its tracked value is itself an integer;
+  // float slots and values invalidated by a runtime write stay conservative.
+  const layout = objectValueLayout(table, receiver, ctx);
+  if (layout < 0) return false;
+  const propertyId = readIntern(astText(table, property), ctx);
+  const slot = objectPropertySlotById(layout, propertyId, ctx);
+  return slot >= 0 && ctx.objectPropValueTypes[slot] === PROP_NUMBER &&
+    Number.isSafeInteger(ctx.objectPropValues[slot]);
 }
 
 export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
@@ -54,7 +67,7 @@ function integerKindExpression(table: AstTable, index: number, ctx: CompilerCont
     case SyntaxKind.BinaryExpression:
       return integerBinaryExpression(table, index, ctx);
     case SyntaxKind.PropertyAccessExpression:
-      return integerPropertyExpression(table, index);
+      return integerPropertyExpression(table, index, ctx);
     default:
       return false;
   }
