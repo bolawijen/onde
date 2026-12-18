@@ -2,7 +2,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
@@ -40,7 +40,7 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
   // float slots and values invalidated by a runtime write stay conservative.
   const layout = objectValueLayout(table, receiver, ctx);
   if (layout < 0) return false;
-  const propertyId = readIntern(astText(table, property), ctx);
+  const propertyId = astNameId(table, property, ctx);
   const slot = objectPropertySlotById(layout, propertyId, ctx);
   return slot >= 0 && ctx.objectPropValueTypes[slot] === PROP_NUMBER &&
     Number.isSafeInteger(ctx.objectPropValues[slot]);
@@ -74,7 +74,7 @@ function integerKindExpression(table: AstTable, index: number, ctx: CompilerCont
 }
 
 function integerIdentifierExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  const id = readIntern(astText(table, index), ctx);
+  const id = astNameId(table, index, ctx);
   if (id < 0) return false;
   if (ctx.integerVars[id] === 1) return true;
   if (ctx.activeFunction < 0 || ctx.floatVars[id] === 1 ||
