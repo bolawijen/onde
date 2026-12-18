@@ -398,31 +398,20 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             if (leftString || rightString) {
               if (!leftString || !rightString) return false;
               let modulePathSuffix = false;
-              const callee = table.kinds[left] === SyntaxKind.CallExpression
-                ? table.firstChildren[left] : -1;
+              let leftExpression = left;
+              while (table.kinds[leftExpression] === SyntaxKind.ParenthesizedExpression ||
+                  table.kinds[leftExpression] === SyntaxKind.AsExpression ||
+                  table.kinds[leftExpression] === SyntaxKind.NonNullExpression)
+                leftExpression = table.firstChildren[leftExpression];
+              const callee = table.kinds[leftExpression] === SyntaxKind.CallExpression
+                ? table.firstChildren[leftExpression] : -1;
               if (callee >= 0 && table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
                 const receiver = table.firstChildren[callee];
                 const property = receiver >= 0 ? table.nextSiblings[receiver] : -1;
-                const firstArgument = table.nextSiblings[callee];
-                const secondArgument = firstArgument >= 0 ? table.nextSiblings[firstArgument] : -1;
-                let validSliceArguments = false;
-                if (firstArgument >= 0 && table.kinds[firstArgument] === SyntaxKind.NumericLiteral &&
-                    secondArgument >= 0) {
-                  if (table.kinds[secondArgument] === SyntaxKind.NumericLiteral) {
-                    validSliceArguments = true;
-                  } else if (table.kinds[secondArgument] === SyntaxKind.PrefixUnaryExpression) {
-                    const unaryValue = table.firstChildren[secondArgument];
-                    if (unaryValue >= 0 && table.kinds[unaryValue] === SyntaxKind.NumericLiteral)
-                      validSliceArguments = true;
-                  }
-                }
-                if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier &&
-                    astTextEquals(table, receiver, "base") &&
-                    property >= 0 && astTextEquals(table, property, "slice") &&
-                    validSliceArguments && table.nextSiblings[secondArgument] === -1) {
-                  const suffix = evalSourceString(table, right, ctx);
-                  if (suffix === ".ts" || suffix === ".tsx") modulePathSuffix = true;
-                }
+                const suffix = table.kinds[right] === SyntaxKind.StringLiteral
+                  ? astLiteralText(table, right) : "";
+                if (property >= 0 && astTextEquals(table, property, "slice") &&
+                    (suffix === ".ts" || suffix === ".tsx")) modulePathSuffix = true;
               }
               if (!ctx.deferPluginErrors && !modulePathSuffix) return false;
               return concatenateStrings(dest, table, left, right, ctx);
