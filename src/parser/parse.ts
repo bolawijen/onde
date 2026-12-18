@@ -1433,35 +1433,185 @@ export function parse(source: Bytes): AstTable {
     appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
     token++;
 
-    // Class members are retained as one syntax-only declaration for now.
-    // Their bodies are deliberately not mistaken for module-level statements.
-    let angle = 0, paren = 0, square = 0;
+    let heritageAngle = 0, heritageParen = 0, heritageSquare = 0;
     while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken &&
         tokens.kinds[token] !== SyntaxKind.OpenBraceToken) {
       const kind = tokens.kinds[token];
-      if (kind === SyntaxKind.LessThanToken) angle++;
-      else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
-          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
-          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle >= 3) angle -= 3;
-      else if (kind === SyntaxKind.OpenParenToken) paren++;
-      else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
-      else if (kind === SyntaxKind.OpenBracketToken) square++;
-      else if (kind === SyntaxKind.CloseBracketToken && square > 0) square--;
+      if (kind === SyntaxKind.LessThanToken) heritageAngle++;
+      else if (kind === SyntaxKind.GreaterThanToken && heritageAngle > 0) heritageAngle--;
+      else if (kind === SyntaxKind.GreaterThanGreaterThanToken && heritageAngle >= 2) heritageAngle -= 2;
+      else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && heritageAngle >= 3) heritageAngle -= 3;
+      else if (kind === SyntaxKind.OpenParenToken) heritageParen++;
+      else if (kind === SyntaxKind.CloseParenToken && heritageParen > 0) heritageParen--;
+      else if (kind === SyntaxKind.OpenBracketToken) heritageSquare++;
+      else if (kind === SyntaxKind.CloseBracketToken && heritageSquare > 0) heritageSquare--;
       token++;
     }
     if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
       throw new SyntaxError(`expected class body at byte ${tokens.starts[token]}`);
-    let depth = 0;
-    do {
-      const kind = tokens.kinds[token];
-      if (kind === SyntaxKind.OpenBraceToken) depth++;
-      else if (kind === SyntaxKind.CloseBraceToken) depth--;
-      token++;
-      if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+    token++;
+
+    const classBodyStart = token - 1;
+    while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
+      if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
         throw new SyntaxError(`unterminated class body at byte ${start}`);
-    } while (depth > 0);
+      if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
+        token++;
+        continue;
+      }
+
+      const memberStartToken = token;
+      while (tokenTextEquals(source, tokens, tokenLengths, token, "public") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "private") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "protected") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "static") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "readonly") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "abstract") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "declare") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "override") ||
+          tokenTextEquals(source, tokens, tokenLengths, token, "async"))
+        token++;
+      if (tokens.kinds[token] === SyntaxKind.AsteriskToken) token++;
+
+      const memberNameToken = token;
+      const memberNameKind = tokens.kinds[memberNameToken];
+      let nameNodeKind = SyntaxKind.Identifier;
+      if (memberNameKind === SyntaxKind.StringLiteral || memberNameKind === SyntaxKind.NumericLiteral)
+        nameNodeKind = memberNameKind;
+      if (!isIdentifierName(memberNameKind) && memberNameKind !== SyntaxKind.StringLiteral &&
+          memberNameKind !== SyntaxKind.NumericLiteral && memberNameKind !== SyntaxKind.OpenBracketToken) {
+        token++;
+        continue;
+      }
+
+      let computedName = false;
+      if (memberNameKind === SyntaxKind.OpenBracketToken) {
+        computedName = true;
+        let squareDepth = 0;
+        do {
+          if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) squareDepth++;
+          else if (tokens.kinds[token] === SyntaxKind.CloseBracketToken) squareDepth--;
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.EndOfFileToken && squareDepth > 0)
+            throw new SyntaxError(`unterminated computed class member name at byte ${tokens.starts[memberNameToken]}`);
+        } while (squareDepth > 0);
+      } else {
+        token++;
+      }
+
+      let scan = token;
+      let angle = 0;
+      let method = false;
+      while (tokens.kinds[scan] !== SyntaxKind.EndOfFileToken &&
+          tokens.kinds[scan] !== SyntaxKind.SemicolonToken &&
+          tokens.kinds[scan] !== SyntaxKind.EqualsToken &&
+          tokens.kinds[scan] !== SyntaxKind.CloseBraceToken) {
+        const kind = tokens.kinds[scan];
+        if (kind === SyntaxKind.LessThanToken) angle++;
+        else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
+        else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
+        else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angle >= 3) angle -= 3;
+        else if (kind === SyntaxKind.ColonToken && angle === 0) break;
+        else if (kind === SyntaxKind.OpenParenToken && angle === 0) {
+          method = true;
+          break;
+        }
+        scan++;
+      }
+
+      const isConstructor = !computedName &&
+        tokenTextEquals(source, tokens, tokenLengths, memberNameToken, "constructor");
+      const memberKind = method
+        ? isConstructor ? SyntaxKind.Constructor : SyntaxKind.MethodDeclaration
+        : SyntaxKind.PropertyDeclaration;
+      const memberStart = tokens.starts[memberStartToken];
+      const member = appendNode(ast, memberKind, declaration, memberStart, 0);
+      if (computedName) {
+        appendNode(ast, SyntaxKind.ComputedPropertyName, member,
+          tokens.starts[memberNameToken], tokens.starts[token - 1] +
+            tokenLength(tokens, tokenLengths, token - 1) - tokens.starts[memberNameToken]);
+      } else {
+        appendNode(ast, nameNodeKind, member, tokens.starts[memberNameToken],
+          tokenLength(tokens, tokenLengths, memberNameToken));
+      }
+
+      if (method) {
+        token = scan;
+        let parenDepth = 0;
+        do {
+          if (tokens.kinds[token] === SyntaxKind.OpenParenToken) parenDepth++;
+          else if (tokens.kinds[token] === SyntaxKind.CloseParenToken) parenDepth--;
+          token++;
+          if (tokens.kinds[token] === SyntaxKind.EndOfFileToken && parenDepth > 0)
+            throw new SyntaxError(`unterminated class method parameters at byte ${memberStart}`);
+        } while (parenDepth > 0);
+
+        let angleDepth = 0, squareDepth = 0;
+        while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken &&
+            tokens.kinds[token] !== SyntaxKind.OpenBraceToken &&
+            tokens.kinds[token] !== SyntaxKind.SemicolonToken &&
+            tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
+          const kind = tokens.kinds[token];
+          if (kind === SyntaxKind.LessThanToken) angleDepth++;
+          else if (kind === SyntaxKind.GreaterThanToken && angleDepth > 0) angleDepth--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angleDepth >= 2) angleDepth -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angleDepth >= 3) angleDepth -= 3;
+          else if (kind === SyntaxKind.OpenBracketToken) squareDepth++;
+          else if (kind === SyntaxKind.CloseBracketToken && squareDepth > 0) squareDepth--;
+          token++;
+        }
+        if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
+          let depth = 0;
+          do {
+            if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) depth++;
+            else if (tokens.kinds[token] === SyntaxKind.CloseBraceToken) depth--;
+            token++;
+            if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+              throw new SyntaxError(`unterminated class method body at byte ${memberStart}`);
+          } while (depth > 0);
+        } else if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
+          token++;
+        }
+      } else {
+        let parenDepth = 0, squareDepth = 0, braceDepth = 0, angleDepth = 0;
+        while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
+          const kind = tokens.kinds[token];
+          if (kind === SyntaxKind.SemicolonToken && parenDepth === 0 &&
+              squareDepth === 0 && braceDepth === 0 && angleDepth === 0) {
+            token++;
+            break;
+          }
+          if (kind === SyntaxKind.CloseBraceToken && parenDepth === 0 &&
+              squareDepth === 0 && braceDepth === 0 && angleDepth === 0) break;
+          if (token > memberNameToken + 1 && parenDepth === 0 && squareDepth === 0 &&
+              braceDepth === 0 && angleDepth === 0 &&
+              hasLineBreak(source, tokens.starts[token - 1] +
+                tokenLength(tokens, tokenLengths, token - 1), tokens.starts[token]) &&
+              isIdentifierName(kind)) break;
+          if (kind === SyntaxKind.OpenParenToken) parenDepth++;
+          else if (kind === SyntaxKind.CloseParenToken && parenDepth > 0) parenDepth--;
+          else if (kind === SyntaxKind.OpenBracketToken) squareDepth++;
+          else if (kind === SyntaxKind.CloseBracketToken && squareDepth > 0) squareDepth--;
+          else if (kind === SyntaxKind.OpenBraceToken) braceDepth++;
+          else if (kind === SyntaxKind.CloseBraceToken && braceDepth > 0) braceDepth--;
+          else if (kind === SyntaxKind.LessThanToken) angleDepth++;
+          else if (kind === SyntaxKind.GreaterThanToken && angleDepth > 0) angleDepth--;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angleDepth >= 2) angleDepth -= 2;
+          else if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken && angleDepth >= 3) angleDepth -= 3;
+          token++;
+        }
+      }
+
+      const memberEndToken = token - 1;
+      if (memberEndToken >= memberNameToken)
+        setNodeLength(ast, member,
+          tokens.starts[memberEndToken] + tokenLength(tokens, tokenLengths, memberEndToken) - memberStart);
+    }
+
+    const endToken = token++;
     setNodeLength(ast, declaration,
-      tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - start);
+      tokens.starts[endToken] + tokenLength(tokens, tokenLengths, endToken) - start);
+    if (classBodyStart < 0) throw new SyntaxError(`invalid class body at byte ${start}`);
   };
 
   const parseInterfaceDeclaration = (parent: number): void => {
