@@ -1,11 +1,9 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { mmap, SYS_CLOCK_GETTIME, SYS_EXECVE } from "../codegen/syscall";
+import { mmap, SYS_CLOCK_GETTIME, SYS_EXECVE, checkSyscallResult } from "../codegen/syscall";
 import { ARG_LIST, ARG_NUMBER, readArgCount, readArgKind, readArgNumber, readArgString, readArgValue } from "../codegen/args";
 import { MAX_MMAP_SIZE } from "../codegen/syscall";
 import { movPatch } from "../codegen/patch";
-import { addImm, jccFalse, patchJump } from "../codegen/control-flow";
-import { emitRuntimeException } from "../codegen/runtime-exception";
 
 // Bun.mmap(size) — the Bun global namespace. Registered under both its module
 // specifier ("bun") and the global name user code calls it through ("Bun").
@@ -79,13 +77,10 @@ export function nanoseconds(argList: number[], ctx: CompilerContext) {
     0x48, 0x89, 0xE6,                         // mov  rsi, rsp              ; &ts
     0x0F, 0x05,                               // syscall
   );
-  // clock_gettime returns -errno in rax. Drop the temporary timespec before
-  // transferring to catch/finally so the caller stack remains balanced.
-  ctx.instructs.push(0x48, 0x85, 0xc0); // test rax, rax
-  const success = jccFalse(0x89, ctx); // jns success
-  addImm(4, 16, ctx);
-  emitRuntimeException(ctx);
-  patchJump(success, ctx.instructs.length, ctx);
+  // Release the temporary timespec before propagating a Linux syscall error.
+  checkSyscallResult(ctx, () => {
+    ctx.instructs.push(0x48, 0x83, 0xc4, 0x10); // add rsp, 16
+  });
 
   ctx.instructs.push(
     0x48, 0x8B, 0x04, 0x24,                   // mov  rax, [rsp]            ; tv_sec
