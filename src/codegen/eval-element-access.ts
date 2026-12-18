@@ -7,9 +7,10 @@ import { readIntern, readNameId, readNameLocation, readNumericConstant } from ".
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import {
-  addReg, bitwiseReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
+  addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
+import { bitwiseReg } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, bufferSize, bufferSigned, evalString } from "./tables";
