@@ -3,14 +3,14 @@ import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
-import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
+import { internTextEquals, internTextIndex, readIntern, readNumericConstant, writeIntern } from "../name";
 import { namespaceConstant, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { astNameId, astText, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
-import { getBlob, getBuffer, getBufferById, blobLength, blobType, bufferLength, evalString, objectPropertySlotById, PROP_OBJECT, PROP_ARRAY } from "./tables";
+import { createObjectLayout, getBlob, getBuffer, getBufferById, blobLength, blobType, bufferLength, evalString, objectPropertySlotById, PROP_NUMBER, PROP_OBJECT, PROP_ARRAY } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
@@ -493,6 +493,36 @@ function isLinkedSourceArrayElement(
   return visit(body);
 }
 
+function finallyFrameObjectLayout(ctx: CompilerContext): number {
+  const names = ["table", "node", "breakDepth", "continueDepth", "localScopeDepth", "scopeCache"];
+  const ids = names.map(name => writeIntern(name, ctx));
+  for (let layout = 0; layout < ctx.objectPropStarts.length; layout++) {
+    if (ctx.objectPropCounts[layout] !== ids.length) continue;
+    const start = ctx.objectPropStarts[layout];
+    let matches = true;
+    for (let index = 0; index < ids.length; index++)
+      if (ctx.objectPropNames[start + index] !== ids[index]) { matches = false; break; }
+    if (matches) {
+      for (let index = 0; index < ids.length; index++) {
+        const slot = start + index;
+        ctx.objectPropValueTypes[slot] = index === 0 || index === 5 ? PROP_OBJECT : PROP_NUMBER;
+      }
+      return layout;
+    }
+  }
+  const layout = createObjectLayout(ids, ctx);
+  const start = ctx.objectPropStarts[layout];
+  for (let index = 0; index < ids.length; index++)
+    ctx.objectPropValueTypes[start + index] = index === 0 || index === 5 ? PROP_OBJECT : PROP_NUMBER;
+  return layout;
+}
+
+function isFinallyFrameIdentifier(table: AstTable, root: number, ctx: CompilerContext): boolean {
+  if (astTextEquals(table, root, "finallyFrame")) return true;
+  return astTextEquals(table, root, "frame") && ctx.activeFunction >= 0 &&
+    internTextEquals(ctx.funcNames[ctx.activeFunction], "runPendingFinalizers", ctx);
+}
+
 function objectLayoutMatchesAccess(
   layout: number, properties: number[], ctx: CompilerContext,
 ): boolean {
@@ -738,6 +768,10 @@ export function tableObjectAccess(
     // Imported helpers can be compiled before their caller's parameter
     // layout has propagated. If the requested field identifies exactly one
     // registered object shape, use that shape as a structural fallback.
+    if (rootId >= 0 && !objectLayoutMatchesAccess(layout, properties, ctx) &&
+        isFinallyFrameIdentifier(table, root, ctx)) {
+      layout = finallyFrameObjectLayout(ctx);
+    }
     if (rootId >= 0 && !objectLayoutMatchesAccess(layout, properties, ctx)) {
       let candidate = -1;
       for (let possible = 0; possible < ctx.objectPropStarts.length; possible++) {
