@@ -4,7 +4,6 @@ import { readIntern, readNameLocation, writeIntern } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
-import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
@@ -45,9 +44,9 @@ function literalNumberValue(table: AstTable, index: number): number | undefined 
         table.kinds[node] === SyntaxKind.SatisfiesExpression)
       node = table.firstChildren[node];
     if (table.kinds[node] !== SyntaxKind.PrefixUnaryExpression) break;
-    const operator = operatorText(table, node);
-    if (operator !== "+" && operator !== "-") return undefined;
-    if (operator === "-") sign = -sign;
+    const operator = table.operatorKinds[node];
+    if (operator !== SyntaxKind.PlusToken && operator !== SyntaxKind.MinusToken) return undefined;
+    if (operator === SyntaxKind.MinusToken) sign = -sign;
     else unaryPlus = true;
     node = table.firstChildren[node];
   }
@@ -98,10 +97,10 @@ export function literalNullish(table: AstTable, index: number, ctx: CompilerCont
     return undefined;
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, node);
+    const operator = table.operatorKinds[node];
     const left = table.firstChildren[node];
     const right = table.nextSiblings[left];
-    if (operator === "??") {
+    if (operator === SyntaxKind.QuestionQuestionToken) {
       const leftNullish = literalNullish(table, left, ctx);
       if (leftNullish === true) return literalNullish(table, right, ctx);
       if (leftNullish === false) return false;
@@ -110,9 +109,10 @@ export function literalNullish(table: AstTable, index: number, ctx: CompilerCont
       // If the fallback is always non-nullish, either branch is non-nullish.
       if (literalNullish(table, right, ctx) === false) return false;
     }
-    if (operator === "&&" || operator === "||") {
+    if (operator === SyntaxKind.AmpersandAmpersandToken ||
+        operator === SyntaxKind.BarBarToken) {
       const leftTruthiness = literalTruthiness(table, left, ctx);
-      if (operator === "&&") {
+      if (operator === SyntaxKind.AmpersandAmpersandToken) {
         if (leftTruthiness === true) return literalNullish(table, right, ctx);
         if (leftTruthiness === false) return literalNullish(table, left, ctx);
       } else {
@@ -279,7 +279,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
       ? trueTruthiness : undefined;
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, node);
+    const operator = table.operatorKinds[node];
     const left = table.firstChildren[node];
     const right = table.nextSiblings[left];
     let leftValue = left;
@@ -313,18 +313,18 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
       if (typeof a === "number" && typeof b === "number" ||
           typeof a === "bigint" && typeof b === "bigint" ||
           typeof a === "boolean" && typeof b === "boolean" || a === null && b === null) {
-        if (operator === "===" || operator === "==") return a === b;
-        if (operator === "!==" || operator === "!=") return a !== b;
+        if (operator === SyntaxKind.EqualsEqualsEqualsToken || operator === SyntaxKind.EqualsEqualsToken) return a === b;
+        if (operator === SyntaxKind.ExclamationEqualsEqualsToken || operator === SyntaxKind.ExclamationEqualsToken) return a !== b;
         if (typeof a === "number" && typeof b === "number" ||
             typeof a === "bigint" && typeof b === "bigint") {
-          if (operator === "<") return a < b;
-          if (operator === "<=") return a <= b;
-          if (operator === ">") return a > b;
-          if (operator === ">=") return a >= b;
+          if (operator === SyntaxKind.LessThanToken) return a < b;
+          if (operator === SyntaxKind.LessThanEqualsToken) return a <= b;
+          if (operator === SyntaxKind.GreaterThanToken) return a > b;
+          if (operator === SyntaxKind.GreaterThanEqualsToken) return a >= b;
         }
       }
     }
-    if (operator === "??") {
+    if (operator === SyntaxKind.QuestionQuestionToken) {
       const leftNullish = literalNullish(table, left, ctx);
       if (leftNullish === true) return literalTruthiness(table, right, ctx);
       if (leftNullish === false) return literalTruthiness(table, left, ctx);
@@ -335,11 +335,12 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
       if (leftTruthiness !== undefined && leftTruthiness === rightTruthiness)
         return leftTruthiness;
     }
-    if (operator === "&&" || operator === "||") {
+    if (operator === SyntaxKind.AmpersandAmpersandToken ||
+        operator === SyntaxKind.BarBarToken) {
       const left = table.firstChildren[node];
       const right = table.nextSiblings[left];
       const leftTruthiness = literalTruthiness(table, left, ctx);
-      if (operator === "&&") {
+      if (operator === SyntaxKind.AmpersandAmpersandToken) {
         if (leftTruthiness === false) return false;
         if (leftTruthiness === true) return literalTruthiness(table, right, ctx);
         // Either the left side is falsy, or the right side is returned.
@@ -355,26 +356,26 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const numericValue = literalNumberValue(table, node);
     if (numericValue !== undefined) return numericValue !== 0;
-    const operator = operatorText(table, node);
+    const operator = table.operatorKinds[node];
     let operand = table.firstChildren[node];
     while (table.kinds[operand] === SyntaxKind.ParenthesizedExpression ||
         table.kinds[operand] === SyntaxKind.AsExpression ||
         table.kinds[operand] === SyntaxKind.NonNullExpression ||
         table.kinds[operand] === SyntaxKind.SatisfiesExpression)
       operand = table.firstChildren[operand];
-    if (operator === "!") {
+    if (operator === SyntaxKind.ExclamationToken) {
       const operandTruthiness = literalTruthiness(table, operand, ctx);
       return operandTruthiness === undefined ? undefined : !operandTruthiness;
     }
-    if (operator === "+" || operator === "-") {
+    if (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken) {
       const numericValue = literalNumberValue(table, node);
       if (numericValue !== undefined) return numericValue !== 0;
     }
-    if (operator === "~") {
+    if (operator === SyntaxKind.TildeToken) {
       let valueNode = operand;
       let negative = false;
       if (table.kinds[valueNode] === SyntaxKind.PrefixUnaryExpression &&
-          operatorText(table, valueNode) === "-") {
+          table.operatorKinds[valueNode] === SyntaxKind.MinusToken) {
         negative = true;
         valueNode = table.firstChildren[valueNode];
         while (table.kinds[valueNode] === SyntaxKind.ParenthesizedExpression ||
@@ -478,7 +479,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     // Preserve the declared primitive type of statically-known object fields.
     // Arithmetic consumers can then widen boolean properties to number rather
     // than treating the property as an unknown/non-numeric value.
-    if (operatorText(table, index) === "?.") return undefined;
+    if ((table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
     const receiver = table.firstChildren[index];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver !== -1 && property !== -1) {
@@ -528,10 +529,12 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   }
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, index);
-    if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
-        operator === "<" || operator === "<=" || operator === ">" || operator === ">=") return "boolean";
-    if (operator === "??") {
+    const operator = table.operatorKinds[index];
+    if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.EqualsEqualsEqualsToken ||
+        operator === SyntaxKind.ExclamationEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken ||
+        operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
+        operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken) return "boolean";
+    if (operator === SyntaxKind.QuestionQuestionToken) {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
       const leftNullish = literalNullish(table, left, ctx);
@@ -542,20 +545,21 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       const rightType = tableTypeof(table, right, ctx);
       return leftType !== undefined && leftType === rightType ? leftType : undefined;
     }
-    if (operator === "&&" || operator === "||") {
+    if (operator === SyntaxKind.AmpersandAmpersandToken ||
+        operator === SyntaxKind.BarBarToken) {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
       const leftTruthiness = literalTruthiness(table, left, ctx);
-      if (operator === "&&" && leftTruthiness === true) return tableTypeof(table, right, ctx);
-      if (operator === "&&" && leftTruthiness === false) return tableTypeof(table, left, ctx);
-      if (operator === "||" && leftTruthiness === true) return tableTypeof(table, left, ctx);
-      if (operator === "||" && leftTruthiness === false) return tableTypeof(table, right, ctx);
+      if (operator === SyntaxKind.AmpersandAmpersandToken && leftTruthiness === true) return tableTypeof(table, right, ctx);
+      if (operator === SyntaxKind.AmpersandAmpersandToken && leftTruthiness === false) return tableTypeof(table, left, ctx);
+      if (operator === SyntaxKind.BarBarToken && leftTruthiness === true) return tableTypeof(table, left, ctx);
+      if (operator === SyntaxKind.BarBarToken && leftTruthiness === false) return tableTypeof(table, right, ctx);
       // Whichever operand is selected, equal operand types remain invariant.
       const leftType = tableTypeof(table, left, ctx);
       const rightType = tableTypeof(table, right, ctx);
       return leftType !== undefined && leftType === rightType ? leftType : undefined;
     }
-    if (operator === "+" &&
+    if (operator === SyntaxKind.PlusToken &&
         (tableTypeof(table, table.firstChildren[index], ctx) === "string" ||
          tableTypeof(table, table.nextSiblings[table.firstChildren[index]], ctx) === "string"))
       return "string";
@@ -563,8 +567,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
   }
   if (kind === SyntaxKind.PostfixUnaryExpression) return "number";
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, index);
-    if (operator === "!") return "boolean";
+    const operator = table.operatorKinds[index];
+    if (operator === SyntaxKind.ExclamationToken) return "boolean";
     let operand = table.firstChildren[index];
     while (operand !== -1 && (table.kinds[operand] === SyntaxKind.ParenthesizedExpression ||
         table.kinds[operand] === SyntaxKind.AsExpression ||
@@ -572,8 +576,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
         table.kinds[operand] === SyntaxKind.SatisfiesExpression))
       operand = table.firstChildren[operand];
     if (operand !== -1 && table.kinds[operand] === SyntaxKind.BigIntLiteral) {
-      if (operator === "-" || operator === "~") return "bigint";
-      if (operator === "+") return undefined;
+      if (operator === SyntaxKind.MinusToken || operator === SyntaxKind.TildeToken) return "bigint";
+      if (operator === SyntaxKind.PlusToken) return undefined;
     }
     return "number";
   }
