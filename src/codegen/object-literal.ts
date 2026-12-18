@@ -5,7 +5,7 @@ import { readIntern, readNumericConstant } from "../name";
 import { writeIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { byteInstanceCapacity, ensureByteInstanceLayout } from "./bytes";
-import { createObjectLayout, evalSourceString, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, PROP_UNDEFINED, PROP_FLOAT, stringAddr } from "./tables";
+import { createObjectLayout, evalSourceString, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, PROP_UNDEFINED, PROP_FLOAT, PROP_ARRAY, stringAddr } from "./tables";
 import { mmap } from "./syscall";
 import { movImm, movFloatImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow";
 import { astNameId, astTextEquals } from "./ast-text";
@@ -48,9 +48,10 @@ function sourceValuePropertyType(
   }
   if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ||
       kind === SyntaxKind.DeleteExpression) return PROP_BOOLEAN;
-  if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
+  if (kind === SyntaxKind.NullKeyword ||
       kind === SyntaxKind.ObjectLiteralExpression || kind === SyntaxKind.NewExpression)
     return PROP_OBJECT;
+  if (kind === SyntaxKind.ArrayLiteralExpression) return PROP_ARRAY;
   if (kind === SyntaxKind.VoidExpression) return PROP_UNDEFINED;
   if (kind === SyntaxKind.CallExpression) {
     const callee = table.firstChildren[node];
@@ -73,8 +74,8 @@ function sourceValuePropertyType(
     if (ctx.booleanVars[id]) return PROP_BOOLEAN;
     if (ctx.floatVars[id]) return PROP_FLOAT;
     if (ctx.integerVars[id] || readNumericConstant(id, ctx) !== undefined) return PROP_NUMBER;
-    if (ctx.arrayVars[id] === 1 || (ctx.objectLayouts[id] ?? -1) >= 0)
-      return PROP_OBJECT;
+    if (ctx.arrayVars[id] === 1) return PROP_ARRAY;
+    if ((ctx.objectLayouts[id] ?? -1) >= 0) return PROP_OBJECT;
     return PROP_UNKNOWN;
   }
   if (kind === SyntaxKind.BinaryExpression) {
@@ -213,6 +214,8 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
     if (!literalProperties(table, item.value)) return undefined;
     return { name: item.nameText, type: PROP_OBJECT, value: { node: item.value } };
   }
+  if (item.kind === SyntaxKind.ArrayLiteralExpression)
+    return { name: item.nameText, type: PROP_ARRAY, value: undefined };
   if (item.kind === SyntaxKind.NewExpression) {
     item.capacity = byteInstanceCapacity(table, item.value);
     if (item.capacity === undefined) return undefined;
