@@ -58,5 +58,10 @@ export function error(argList: number, ctx: CompilerContext): void {
 
 plugin({
   name: "console",
-  modules: [{ specifier: "console", loader: "object", members: { log, error } }],
+  modules: [{
+    specifier: "console",
+    loader: "object",
+    memberNames: ["log", "error"],
+    memberFunctions: [log, error],
+  }],
 });
