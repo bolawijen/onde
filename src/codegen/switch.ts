@@ -141,7 +141,7 @@ export function switchStatementTable(
     return;
   }
 
-  index = table.firstChildren[table.nextSiblings[table.firstChildren[ctx.switchNodes[index]]]];
+  index = table.nextSiblings[table.firstChildren[ctx.switchNodes[index]]];
   while (index !== -1) {
     if (table.kinds[index] === SyntaxKind.DefaultClause) {
       ctx.switchDefaultNodes[ctx.switchNodes.length - 1] = index;
@@ -170,7 +170,7 @@ export function switchStatementTable(
     ctx.switchDispatchJumps.push(jmp(ctx));
   }
 
-  index = table.firstChildren[table.nextSiblings[table.firstChildren[ctx.switchNodes[ctx.switchNodes.length - 1]]]];
+  index = table.nextSiblings[table.firstChildren[ctx.switchNodes[ctx.switchNodes.length - 1]]];
   while (index !== -1) {
     ctx.switchClauseStarts.push(ctx.instructs.length);
     if (index === ctx.switchDefaultNodes[ctx.switchNodes.length - 1])
