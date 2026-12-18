@@ -308,7 +308,7 @@ function scanTableLocals(
         const value = tableLocalPropertyValue(
           table, initializer, functionIndex, params, localLayouts, localParamIndices, ctx,
         );
-        if (value?.array)
+        if (value !== undefined && value.array)
           setFunctionLocalArray(functionIndex, localId, RETURN_ARRAY_WORD_SIZE, 0,
             localArraySizes, localArrayFlags, ctx);
         else if (value && value.layout >= 0)
