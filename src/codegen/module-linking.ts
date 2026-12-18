@@ -43,8 +43,9 @@ function indexedExportDependency(
 }
 
 function hasPluginModule(specifier: string, ctx: CompilerContext): boolean {
-  for (const module of ctx.modules)
-    if (module.specifier === specifier) return true;
+  const specifiers = ctx.modules[0];
+  for (let index = 0; index < specifiers.length; index++)
+    if (specifiers[index] === specifier) return true;
   return false;
 }
 
