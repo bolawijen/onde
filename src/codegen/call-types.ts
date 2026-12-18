@@ -3,7 +3,7 @@ import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import { readIntern, readNameLocation, writeIntern } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
-import { astText, astNameId } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
@@ -436,7 +436,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
       if (receiver !== -1 && property !== -1 &&
           table.kinds[receiver] === SyntaxKind.Identifier &&
-          astText(table, receiver) === "Math" && astText(table, property) === "max")
+          astTextEquals(table, receiver, "Math") === true && astTextEquals(table, property, "max") === true)
         return "number";
       return undefined;
     }
