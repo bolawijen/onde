@@ -12,6 +12,7 @@ import { tableTypeof } from "./call-types";
 import { stringAddr } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { checkCallException } from "./call-exceptions";
+import { sourceCallArguments } from "./call-spread";
 
 const CALL_CALL_R_RAX = 0;
 
@@ -81,12 +82,12 @@ function inferCallParameterLayouts(table: AstTable, index: number, ctx: Compiler
   if (table.kinds[index] === SyntaxKind.CallExpression) {
     const target = resolveUserFunction(table, index, ctx);
     if (target >= 0) {
+      const argumentsList = sourceCallArguments(table, index);
+      if (argumentsList === undefined) return changed;
       const start = ctx.funcParamStarts[target] ?? 0;
       const count = ctx.funcParamCounts[target] ?? 0;
-      const callee = table.firstChildren[index];
-      let argument = callee === -1 ? -1 : table.nextSiblings[callee];
-      for (let parameter = 0; parameter < count && argument !== -1; parameter++) {
-        const inferred = objectValueLayout(table, argument, ctx);
+      for (let parameter = 0; parameter < count && parameter < argumentsList.length; parameter++) {
+        const inferred = objectValueLayout(table, argumentsList[parameter], ctx);
         if (inferred >= 0) {
           const layoutIndex = start + parameter;
           const state = ctx.funcParamLayoutStates[layoutIndex] ?? 0;
@@ -99,7 +100,6 @@ function inferCallParameterLayouts(table: AstTable, index: number, ctx: Compiler
             changed = true;
           }
         }
-        argument = table.nextSiblings[argument];
       }
     }
   }
@@ -204,12 +204,13 @@ function lowerSourceCallArgument(
 
 function userCallArguments(
   table: AstTable,
-  arg: number,
+  argumentsList: number[],
   ctx: CompilerContext,
   expr: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
   argIndex: number,
 ): boolean {
-  if (arg === -1) return true;
+  if (argIndex >= argumentsList.length) return true;
+  const arg = argumentsList[argIndex];
 
   // Keep the stack aligned while preserving earlier register arguments across
   // a nested call. Stack-passed arguments live above this temporary save area.
@@ -235,9 +236,73 @@ function userCallArguments(
   if (stackArgument)
     store(4, (argIndex - ARG_REG_COUNT) * 8, CALL_CALL_R_RAX, ctx);
 
-  return userCallArguments(table, table.nextSiblings[arg], ctx, expr, argIndex + 1);
+  return userCallArguments(table, argumentsList, ctx, expr, argIndex + 1);
 }
 
+export function sourceUserCall(
+  dest: number,
+  table: AstTable,
+  index: number,
+  ctx: CompilerContext,
+  expr: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
+): boolean {
+  const fi = resolveUserFunction(table, index, ctx);
+  if (fi === -1) return false;
+  const argumentsList = sourceCallArguments(table, index);
+  if (argumentsList === undefined) {
+    ctx.warnings.add(`source function call at byte ${table.starts[index]} uses a spread argument that is not a static array literal`);
+    return false;
+  }
+  const argumentCount = argumentsList.length;
+  if (argumentCount > MAX_FUNCTION_PARAM_COUNT) {
+    ctx.warnings.add(`source function call at byte ${table.starts[index]} has too many arguments`);
+    return false;
+  }
+  const parameterCount = ctx.funcParamCounts[fi] ?? 0;
+  if (argumentCount !== parameterCount) {
+    ctx.warnings.add(
+      `source function call at byte ${table.starts[index]} expects ${parameterCount} arguments but got ${argumentCount}`,
+    );
+    return false;
+  }
+  // Function parameters do not have local object literals to establish their
+  // shape. Infer each parameter's layout from the object arguments at call
+  // sites, then use that shape while lowering property access in the body.
+  const layoutStart = ctx.funcParamStarts[fi] ?? 0;
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    const inferred = objectValueLayout(table, argumentsList[parameter], ctx);
+    if (inferred >= 0) {
+      const layoutIndex = layoutStart + parameter;
+      const state = ctx.funcParamLayoutStates[layoutIndex] ?? 0;
+      if (state === 0) {
+        ctx.funcParamLayoutIds[layoutIndex] = inferred;
+        ctx.funcParamLayoutStates[layoutIndex] = 1;
+      } else if (state === 1 && ctx.funcParamLayoutIds[layoutIndex] !== inferred) {
+        ctx.funcParamLayoutStates[layoutIndex] = 2;
+      }
+    }
+  }
+
+  const stackSize = stackArgumentAreaSize(argumentCount);
+  if (stackSize > 0) subImm(4, stackSize, ctx);
+  if (!userCallArguments(table, argumentsList, ctx, expr, 0)) {
+    if (stackSize > 0) addImm(4, stackSize, ctx);
+    ctx.warnings.add(`source function argument at byte ${table.starts[index]} cannot be lowered`);
+    return false;
+  }
+  // Tag the target parameter so its indexed reads use the forwarded argv vector.
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    if (isBunArgv(table, argumentsList[parameter])) {
+      const parameterId = ctx.funcParamNames[layoutStart + parameter];
+      if (parameterId !== undefined) ctx.arrayVars[parameterId] = 2;
+    }
+  }
+  recordCall(call(ctx), fi, ctx);
+  if (stackSize > 0) addImm(4, stackSize, ctx);
+  checkCallException(ctx);
+  if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
+  return true;
+}
 export function sourceUserCall(
   dest: number,
   table: AstTable,
