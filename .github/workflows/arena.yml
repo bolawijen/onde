@@ -118,6 +118,13 @@ jobs:
       - name: Run all Arena benchmarks
         run: bun run arena:all
 
+      - name: Print Arena report and compiler diagnostics
+        if: always()
+        run: |
+          if [ -f arena/bin/arena-report.md ]; then
+            cat arena/bin/arena-report.md
+          fi
+
       - name: Add report to workflow summary
         if: always()
         run: |
