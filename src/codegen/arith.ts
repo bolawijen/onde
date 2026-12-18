@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -54,7 +54,7 @@ export function isFloatTableExpression(
     const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
     if (receiver < 0 || property < 0) return false;
     const layout = objectValueLayout(table, receiver, ctx);
-    const slot = objectPropertySlotById(layout, readIntern(astText(table, property), ctx), ctx);
+    const slot = objectPropertySlotById(layout, astNameId(table, property, ctx), ctx);
     return slot >= 0 && ctx.objectPropValueTypes[slot] === PROP_FLOAT;
   }
   if (kind === SyntaxKind.CallExpression) {
@@ -68,7 +68,7 @@ export function isFloatTableExpression(
         astText(table, receiver) === "Math" && astText(table, property) === "max";
     }
     if (table.kinds[callee] !== SyntaxKind.Identifier) return false;
-    const functionId = readIntern(astText(table, callee), ctx);
+    const functionId = astNameId(table, callee, ctx);
     const functionIndex = funcIndexById(functionId, ctx);
     if (functionIndex < 0) return false;
     const functionSource = ctx.funcSources[functionIndex] as AstTable | undefined;
