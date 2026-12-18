@@ -427,6 +427,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               if (!ctx.deferPluginErrors && !modulePathSuffix) return false;
               return concatenateStrings(dest, table, left, right, ctx);
             }
+          }
           const shiftOperator = operator === SyntaxKind.LessThanLessThanToken ||
             operator === SyntaxKind.GreaterThanGreaterThanToken ||
             operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
