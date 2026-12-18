@@ -566,7 +566,7 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
 /** Return the byte width used when storing through an indexed sequence expression. */
 export function tableElementStoreWidth(table: AstTable, object: number): number {
   const typedWidth = typedArrayElementWidth(table, object);
-  if (typedWidth !== undefined) return Math.abs(typedWidth);
+  if (typedWidth !== undefined) return typedWidth < 0 ? -typedWidth : typedWidth;
   if (table.kinds[object] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[object];
     const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
