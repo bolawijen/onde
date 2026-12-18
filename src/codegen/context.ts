@@ -1,17 +1,15 @@
-// A module contributed by an onde extension (a Bun-style plugin). `specifier`
-// is the name the module is imported under and the namespace it is called
-// through (`<specifier>.<member>(...)`); `members` maps each exported name to
-
+// A module contributed by an onde extension (a Bun-style plugin). Member
+// names and emitters occupy parallel columns, not a record keyed by name.
 import { Bytes } from "../bytes";
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
 import type { FunctionFrameLayout } from "./frame-layout";
 
-// its codegen function.
 export type OndeModule = {
   specifier: string,
   loader: string,
-  members: { [name: string]: (argList: number, ctx: CompilerContext) => any },
+  memberNames: string[],
+  memberFunctions: ((argList: number, ctx: CompilerContext) => any)[],
 };
 
 export type CompilerContext = {
