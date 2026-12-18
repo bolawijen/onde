@@ -32,3 +32,19 @@ test("Set construction and add/has lower through the native source path", () => 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("Map and Set compare runtime string keys by contents", () => {
+  const ctx = compileNative(`
+    const first = Bun.argv[2];
+    const duplicate = first + "";
+    const values = new Map<string, number>();
+    values.set(first, 7);
+    const value = values.get(duplicate);
+
+    const seen = new Set<string>();
+    seen.add(first);
+    const present = seen.has(duplicate);
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs).toContain(0x38);
+});

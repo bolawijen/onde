@@ -411,6 +411,23 @@ export function cmpByteIndexedImm(base: number, index: number, imm: number, ctx:
   ctxField_instructs.push(imm);
 }
 
+// cmp byte [base + index], src8 -> 38 /r. Used for runtime string equality.
+export function cmpByteIndexed(base: number, index: number, src: number, ctx: CompilerContext): void {
+  const ctxField_instructs = ctx.instructs;
+  if (index < 0 || index > 15 || (index & 7) === 4)
+    throw new RangeError(`invalid indexed byte comparison register: ${index}`);
+  if (src < 0 || src > 15)
+    throw new RangeError(`invalid byte comparison source register: ${src}`);
+  const forceDisp = (base & 7) === 5;
+  ctxField_instructs.push(
+    0x40 | (src >= 8 ? 4 : 0) | (index >= 8 ? 2 : 0) | (base >= 8 ? 1 : 0),
+    0x38,
+    (forceDisp ? 0x40 : 0) | ((src & 7) << 3) | 4,
+    ((index & 7) << 3) | (base & 7),
+  );
+  if (forceDisp) ctxField_instructs.push(0);
+}
+
 // ─── typed-array element access ──────────────────────────────────────────
 // Element loads/stores for typed arrays driven by the element width `size`
 // (1/2/4/8 bytes); `signed` only affects sub-word loads (movsx vs movzx).

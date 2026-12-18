@@ -7,11 +7,13 @@ import type { CompilerContext } from "../codegen/context";
 import { readIntern } from "../name";
 import { nameValueRegister } from "../codegen/eval-storage";
 import {
-  addImm, cmp, cmpJccFalse, jccFalse, jmp, loadElem, loadElemIndexed, movImm, movReg,
+  addImm, cmp, cmpByteIndexed, cmpJccFalse, jccFalse, jmp, loadByteIndexed, loadElem, loadElemIndexed, movImm, movReg,
   patchJump, popReg, pushReg, storeElem, storeElemIndexed,
 } from "../codegen/control-flow";
 import { CMP_EQ, CMP_LT } from "../codegen/ops";
 import { exitProcess, mmapPreservingRegisters } from "../codegen/syscall";
+import { isStringValue } from "../codegen/eval-predicates";
+import { evalString } from "../codegen/tables";
 
 const RAX = 0;
 const RCX = 1;
@@ -28,6 +30,34 @@ const MAP_STATES_OFFSET = MAP_VALUES_OFFSET + MAP_CAPACITY * 8;
 const MAP_BYTES = MAP_STATES_OFFSET + MAP_CAPACITY * 8;
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
+function isStringExpression(expression: ts.Expression, ctx: CompilerContext, depth = 0): boolean {
+  if (depth > 64) return false;
+  switch (expression.kind) {
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+    case SyntaxKind.TemplateExpression:
+      return true;
+    case SyntaxKind.ParenthesizedExpression:
+    case SyntaxKind.AsExpression:
+    case SyntaxKind.NonNullExpression:
+    case SyntaxKind.SatisfiesExpression:
+      return isStringExpression((expression as ts.ParenthesizedExpression | ts.AsExpression |
+        ts.NonNullExpression | ts.SatisfiesExpression).expression, ctx, depth + 1);
+    case SyntaxKind.Identifier: {
+      const id = readIntern(identifierText(expression as ts.Identifier), ctx);
+      return id >= 0 && (!!ctx.runtimeStringVars[id] || evalString(expression, ctx) !== null);
+    }
+    case SyntaxKind.BinaryExpression: {
+      const binary = expression as ts.BinaryExpression;
+      return binary.operatorToken.kind === SyntaxKind.PlusToken &&
+        isStringExpression(binary.left, ctx, depth + 1) &&
+        isStringExpression(binary.right, ctx, depth + 1);
+    }
+    default:
+      return false;
+  }
+}
+
 type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
 
 function allocateMap(dest: number, ctx: CompilerContext): boolean {
@@ -65,7 +95,7 @@ export function mapConstruction(
   return allocateMap(dest, ctx);
 }
 
-function emitSearch(ctx: CompilerContext): number {
+function emitSearch(ctx: CompilerContext, stringKey = false): number {
   loadElem(RDX, R8, 0, 8, false, ctx);
   // Remember the first deleted slot so inserts can reuse tombstones.
   movImm(R10, -1, ctx);
@@ -83,9 +113,28 @@ function emitSearch(ctx: CompilerContext): number {
   movReg(RCX, R8, ctx);
   addImm(RCX, MAP_KEYS_OFFSET, ctx);
   loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
-  cmp({ reg: RAX }, { reg: R9 }, ctx);
-  const differentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
-  const found = jmp(ctx);
+  let differentKey: number;
+  let found: number;
+  if (stringKey) {
+    // String keys use value equality: compare UTF-8 bytes through the NUL.
+    movReg(RCX, RAX, ctx);
+    movImm(RAX, 0, ctx);
+    const compareString = ctx.instructs.length;
+    loadByteIndexed(RDX, RCX, RAX, ctx);
+    cmpByteIndexed(R9, RAX, RDX, ctx);
+    differentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+    cmp({ reg: RDX }, { imm: 0 }, ctx);
+    const stringEnd = jccFalse(cmpJccFalse(CMP_NE), ctx);
+    addImm(RAX, 1, ctx);
+    patchJump(jmp(ctx), compareString, ctx);
+    const matched = ctx.instructs.length;
+    found = jmp(ctx);
+    patchJump(stringEnd, matched, ctx);
+  } else {
+    cmp({ reg: RAX }, { reg: R9 }, ctx);
+    differentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+    found = jmp(ctx);
+  }
 
   const inactive = ctx.instructs.length;
   patchJump(notActive, inactive, ctx);
@@ -100,6 +149,7 @@ function emitSearch(ctx: CompilerContext): number {
   const next = ctx.instructs.length;
   patchJump(differentKey, next, ctx);
   patchJump(notDeleted, next, ctx);
+  if (stringKey) loadElem(RDX, R8, 0, 8, false, ctx);
   addImm(R11, 1, ctx);
   patchJump(jmp(ctx), loop, ctx);
 
@@ -154,7 +204,7 @@ function emitAppend(dest: number, ctx: CompilerContext): void {
   patchJump(appended, ctx.instructs.length, ctx);
 }
 
-function emitMapOperation(dest: number, method: string, ctx: CompilerContext): void {
+function emitMapOperation(dest: number, method: string, ctx: CompilerContext, stringKey = false): void {
   if (method === "clear") {
     movImm(RAX, 0, ctx);
     storeElem(R8, 0, RAX, 8, ctx);
@@ -164,7 +214,7 @@ function emitMapOperation(dest: number, method: string, ctx: CompilerContext): v
   }
 
   if (method === "set" || method === "add") pushReg(R10, ctx);
-  const found = emitSearch(ctx);
+  const found = emitSearch(ctx, stringKey);
   if (method === "set" || method === "add") popReg(R10, ctx);
   if (method === "set" || method === "add") {
     emitAppend(dest, ctx);
@@ -215,6 +265,7 @@ export function mapTableCall(
       expected === 1 ? firstArg === -1 || secondArg !== -1 :
       firstArg === -1 || secondArg === -1 || table.nextSiblings[secondArg] !== -1) return false;
 
+  const stringKey = firstArg !== -1 && isStringValue(table, firstArg, ctx);
   if (!evaluate(R8, table, ctx, receiver)) return false;
   pushReg(R8, ctx);
   if (firstArg !== -1) {
@@ -232,7 +283,7 @@ export function mapTableCall(
   if (method === "set" || method === "add") popReg(R10, ctx);
   if (firstArg !== -1) popReg(R9, ctx);
   popReg(R8, ctx);
-  emitMapOperation(dest, method, ctx);
+  emitMapOperation(dest, method, ctx, stringKey);
   return true;
 }
 
@@ -246,6 +297,7 @@ export function mapExpressionCall(
   if (expected === -1 || method === "add") return undefined;
   if ((call.arguments?.length ?? 0) !== expected) return false;
 
+  const stringKey = expected > 0 && isStringExpression(call.arguments[0], ctx);
   if (!evaluate(R8, callee.expression, ctx)) return false;
   pushReg(R8, ctx);
   if (expected > 0) {
@@ -263,7 +315,7 @@ export function mapExpressionCall(
   if (method === "set" || method === "add") popReg(R10, ctx);
   if (expected > 0) popReg(R9, ctx);
   popReg(R8, ctx);
-  emitMapOperation(dest, method, ctx);
+  emitMapOperation(dest, method, ctx, stringKey);
   return true;
 }
 
