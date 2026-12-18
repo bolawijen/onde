@@ -4,6 +4,7 @@ import { generate, generateModules, createContext, moduleImports } from "../../s
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { PARAM_LAYOUT_AST_TABLE } from "../../src/codegen/context";
 
 function nativeAst(_fileName: string, source: string) {
   return parseSourceText(source);
@@ -213,6 +214,23 @@ test("native frontend lowers boolean comparisons against indexed AstTable column
   );
   const ctx = generate(source, createContext());
 
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+
+test("parseSourceText preserves AstTable parameter metadata for indexed property access", () => {
+  const source = nativeAst(
+    "codegen.ts",
+    "export function visit(index: number, table: AstTable, ctx: CompilerContext) { " +
+      "let callee = index; return table.nextSiblings[callee]; }",
+  );
+  const ctx = generate(source, createContext());
+
+  const visitIndex = ctx.funcNames.findIndex(id => readInternText(id, ctx) === "visit");
+  expect(visitIndex).toBeGreaterThanOrEqual(0);
+  const parameterStart = ctx.funcParamStarts[visitIndex];
+  expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
