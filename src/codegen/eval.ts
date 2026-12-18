@@ -874,6 +874,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
   if (plain === undefined || !applyExpressionOperation(dest, plain, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod })) return false;
   commitVariableDestination(nameId, dest, ctx);
+  ctx.floatVars[nameId] = 0;
   const operator = be.operatorToken.kind;
   const logicalAssignment = operator === SyntaxKind.AmpersandAmpersandEqualsToken ||
     operator === SyntaxKind.BarBarEqualsToken || operator === SyntaxKind.QuestionQuestionEqualsToken;
@@ -1116,7 +1117,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     const reg = variableDestination(nameId, ctx);
     if (reg === undefined) continue;
     ctx.booleanVars[nameId] = typeofExpression(decl.initializer, ctx) === "boolean" ? 1 : 0;
-    if (isFloatExpression(decl.initializer, ctx)) ctx.floatVars[nameId] = 1;
+    ctx.floatVars[nameId] = isFloatExpression(decl.initializer, ctx) ? 1 : 0;
 
 
     const runtimeBasename = decl.initializer.kind === SyntaxKind.CallExpression &&
