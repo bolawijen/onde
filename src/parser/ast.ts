@@ -635,7 +635,9 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
       return parseBasePrefixedInteger(source, start, end, radix);
   }
 
-  let significand = 0;
+  // Two exact 15-digit chunks preserve enough decimal precision for binary64 rounding.
+  let highSignificand = 0;
+  let lowSignificand = 0;
   let significantDigits = 0;
   let droppedDigits = 0;
   let firstDroppedDigit = -1;
@@ -688,8 +690,10 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
     hasSignificantDigit = true;
     significantDigits++;
 
-    if (significantDigits <= 17) {
-      significand = significand * 10 + digit;
+    if (significantDigits <= 15) {
+      highSignificand = highSignificand * 10 + digit;
+    } else if (significantDigits <= 30) {
+      lowSignificand = lowSignificand * 10 + digit;
     } else {
       droppedDigits++;
       if (firstDroppedDigit === -1) firstDroppedDigit = digit;
@@ -726,16 +730,31 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
   const decimalScale = exponent - fractionalDigits + droppedDigits;
   const decimalOrder = significantDigits + exponent - fractionalDigits - 1;
 
+  const lowDigits = Math.min(15, Math.max(0, significantDigits - 15));
   if (firstDroppedDigit > 5 ||
       (firstDroppedDigit === 5 && droppedNonZero) ||
-      (firstDroppedDigit === 5 && !droppedNonZero && significand % 2 !== 0))
-    significand++;
+      (firstDroppedDigit === 5 && !droppedNonZero && lowSignificand % 2 !== 0)) {
+    lowSignificand++;
+    if (lowSignificand >= 10 ** lowDigits) {
+      lowSignificand = 0;
+      highSignificand++;
+    }
+  }
 
-  const value = decimalOrder > 308
-    ? Infinity
-    : decimalOrder < -324
-      ? 0
-      : scaleDecimalValue(significand, decimalScale);
+  let value = 0;
+  if (decimalOrder > 308) {
+    value = Infinity;
+  } else if (decimalOrder < -324) {
+    value = 0;
+  } else if (lowDigits === 0) {
+    value = scaleDecimalValue(highSignificand, decimalScale);
+  } else {
+    const highTerm = decimalScale >= 0
+      ? scaleDecimalValue(highSignificand, decimalScale) * (10 ** lowDigits)
+      : scaleDecimalValue(highSignificand * (10 ** lowDigits), decimalScale);
+    const lowTerm = scaleDecimalValue(lowSignificand, decimalScale);
+    value = highTerm + lowTerm;
+  }
 
   const safeScale = exponent - fractionalDigits + pendingZeroes;
   if (safeInteger) {
