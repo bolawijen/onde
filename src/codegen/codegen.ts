@@ -584,12 +584,6 @@ function endLoop(target: number, ctx: CompilerContext): void {
   ctx.loopContinueJumps.length = continueStart;
 }
 
-function parent(table: AstTable, index: number): number {
-  for (let child = table.firstChildren[0]; child !== -1; child = table.nextSiblings[child])
-    if (child === index) return SyntaxKind.SourceFile;
-  return -1;
-}
-
 function evaluateMaterializedObjectValue(
   dest: number, table: AstTable, value: number, ctx: CompilerContext,
 ): boolean {
@@ -637,7 +631,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
     }
 
     case SyntaxKind.FunctionDeclaration:
-      if (parent(node, index) !== SyntaxKind.SourceFile)
+      if (node.owners[index] !== 0)
         warnUnsupported(node, "nested function declarations are not supported", ctx);
       return;
 
