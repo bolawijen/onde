@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { numericLiteralIsSafeInteger, numericLiteralValue } from "../parser/ast";
+import { AST_FLAG_CONST, numericLiteralIsSafeInteger, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
@@ -154,7 +154,6 @@ function integerFunctionBindingMutated(
   while (pending.length > 0) {
     const node = pending.pop()!;
     const kind = table.kinds[node];
-    if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction)) continue;
     if (kind === SyntaxKind.BinaryExpression && integerAssignmentOperator(table.operatorKinds[node]) &&
         isIdentifierNode(table, table.firstChildren[node], nameId, ctx)) return true;
     if ((kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.PostfixUnaryExpression) &&
@@ -175,6 +174,7 @@ function integerFunctionLocalInitializer(
 ): number {
   const pending = [scope.body];
   let initializer = -1;
+  let declaration = -1;
   while (pending.length > 0) {
     const node = pending.pop()!;
     const kind = scope.table.kinds[node];
@@ -183,7 +183,8 @@ function integerFunctionLocalInitializer(
     if (kind === SyntaxKind.VariableDeclaration) {
       const name = scope.table.firstChildren[node];
       if (isIdentifierNode(scope.table, name, nameId, ctx)) {
-        if (initializer !== -1) return -2;
+        if (declaration !== -1) return -2;
+        declaration = node;
         initializer = scope.table.nextSiblings[name];
         if (initializer < 0) return -2;
       }
@@ -191,8 +192,11 @@ function integerFunctionLocalInitializer(
     for (let child = scope.table.firstChildren[node]; child !== -1; child = scope.table.nextSiblings[child])
       pending.push(child);
   }
-  if (initializer >= 0 && integerFunctionBindingMutated(scope.table, scope.body, nameId, ctx))
-    return -2;
+  if (initializer >= 0) {
+    const statement = scope.table.owners[declaration];
+    if (statement < 0 || (scope.table.flags[statement] & AST_FLAG_CONST) === 0 ||
+        integerFunctionBindingMutated(scope.table, scope.body, nameId, ctx)) return -2;
+  }
   return initializer;
 }
 
