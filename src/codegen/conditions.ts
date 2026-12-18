@@ -15,7 +15,7 @@ import { compareArgvString } from "./eval-argv";
 import {
   stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength,
   bufferSigned, bufferSize, numericLiteral, objectPropertyOffset, objectPropertySlotById,
-  evalSourceString, decodeSourceString,
+  evalSourceString,
 } from "./tables";
 import { constantNumber } from "./eval-constants";
 import { expr as evaluateExpression } from "./eval";
@@ -239,7 +239,17 @@ function resolveTableOperand(table: AstTable, operand: number, scratch: number, 
 function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
   if (node < 0) return undefined;
   const stringValue = evalSourceString(table, node, ctx);
-  if (stringValue !== undefined) return stringValue;
+  if (stringValue !== undefined) {
+    if (table.kinds[node] === SyntaxKind.StringLiteral) {
+      const raw = readUtf8(table.source, table.starts[node], nodeLength(table, node));
+      for (let index = 1; index < raw.length - 1; index++) {
+        if (raw[index] !== "\\") continue;
+        const escaped = raw[++index];
+        if (escaped === undefined || !("\\\\'\\"\"nrt0".includes(escaped))) return undefined;
+      }
+    }
+    return stringValue;
+  }
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) {
     const value = Number(readUtf8(table.source, table.starts[node], nodeLength(table, node)).replace(/_/g, ""));
@@ -248,6 +258,10 @@ function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext):
   if (kind === SyntaxKind.TrueKeyword) return "true";
   if (kind === SyntaxKind.FalseKeyword) return "false";
   if (kind === SyntaxKind.NullKeyword) return "null";
+  if (kind === SyntaxKind.Identifier) {
+    const name = readUtf8(table.source, table.starts[node], nodeLength(table, node));
+    if (name === "undefined" || name === "NaN" || name === "Infinity") return name;
+  }
   const numeric = constantNumber(table, node, ctx);
   return numeric !== undefined && Number.isFinite(numeric) ? String(numeric) : undefined;
 }
