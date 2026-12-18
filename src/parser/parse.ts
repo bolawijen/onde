@@ -14,22 +14,22 @@ function isIdentifierName(kind: number): boolean {
     (kind >= SyntaxKind.CaseKeyword && kind <= SyntaxKind.OfKeyword);
 }
 
-function tokenTextEquals(tokens: TokenTable, lengths: Uint32Array, token: number, value: string): boolean {
+function tokenTextEquals(source: Bytes, tokens: TokenTable, lengths: Uint32Array, token: number, value: string): boolean {
   if (token < 0 || token >= tokens.kinds.length || tokenLength(tokens, lengths, token) !== value.length)
     return false;
   for (let offset = 0; offset < value.length; offset++)
-    if (tokenByte(tokens.source, tokens, token, offset) !== value.charCodeAt(offset)) return false;
+    if (tokenByte(source, tokens, token, offset) !== value.charCodeAt(offset)) return false;
   return true;
 }
 
-function parameterTypeKind(tokens: TokenTable, lengths: Uint32Array, start: number, end: number): number {
+function parameterTypeKind(source: Bytes, tokens: TokenTable, lengths: Uint32Array, start: number, end: number): number {
   if (start < 0 || end <= start) return 0;
   const count = end - start;
   // Primitive type words are context-sensitive in the lexer: treat them as
   // token spellings here so the same classifier works before type keywords
   // receive dedicated token kinds.
   if (count === 1) {
-    if (tokenTextEquals(tokens, lengths, start, "boolean")) return AST_PARAMETER_BOOLEAN;
+    if (tokenTextEquals(source, tokens, lengths, start, "boolean")) return AST_PARAMETER_BOOLEAN;
     if (tokenTextEquals(tokens, lengths, start, "number")) return AST_PARAMETER_NUMBER;
     if (tokenTextEquals(tokens, lengths, start, "string")) return AST_PARAMETER_STRING;
     if (tokenTextEquals(tokens, lengths, start, "undefined")) return AST_PARAMETER_UNDEFINED;
@@ -42,7 +42,7 @@ function parameterTypeKind(tokens: TokenTable, lengths: Uint32Array, start: numb
   if (count >= 4 && (tokenTextEquals(tokens, lengths, start, "Array") ||
       tokenTextEquals(tokens, lengths, start, "ReadonlyArray")) &&
       tokens.kinds[start + 1] === SyntaxKind.LessThanToken)
-    return tokenTextEquals(tokens, lengths, start + 2, "string")
+    return tokenTextEquals(source, tokens, lengths, start + 2, "string")
       ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
   return 0;
 }
@@ -567,7 +567,7 @@ export function parse(source: Bytes): AstTable {
               else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
               token++;
             }
-            ast.parameterTypes[identifier] = parameterTypeKind(tokens, tokenLengths, typeStart, token);
+            ast.parameterTypes[identifier] = parameterTypeKind(source, tokens, tokenLengths, typeStart, token);
           }
           if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
           else break;
@@ -577,7 +577,7 @@ export function parse(source: Bytes): AstTable {
         token++;
         if (tokens.kinds[token] === SyntaxKind.ColonToken) {
           const returnTypeStart = token + 1;
-          ast.returnTypes[arrow] = parameterTypeKind(tokens, tokenLengths, returnTypeStart, arrowToken);
+          ast.returnTypes[arrow] = parameterTypeKind(source, tokens, tokenLengths, returnTypeStart, arrowToken);
           token = arrowToken;
         }
         if (tokens.kinds[token] !== SyntaxKind.EqualsGreaterThanToken)
@@ -1306,7 +1306,7 @@ export function parse(source: Bytes): AstTable {
         } while (depth > 0);
       }
       skipType([SyntaxKind.OpenBraceToken, SyntaxKind.SemicolonToken]);
-      ast.returnTypes[declaration] = parameterTypeKind(tokens, tokenLengths, returnTypeStart, token);
+      ast.returnTypes[declaration] = parameterTypeKind(source, tokens, tokenLengths, returnTypeStart, token);
     }
     if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
       setNodeLength(ast, declaration,
