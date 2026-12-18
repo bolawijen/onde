@@ -152,18 +152,18 @@ export function applyExpressionBinaryOperation(
       }
       return true;
     case BIN_AND:
-      if ("imm" in rhs) bitwise32Imm(38, dest, rhs.imm >>> 0, ctx);
-      else bitwise32Reg(38, dest, rhs.reg, ctx);
+      if ("imm" in rhs) bitwise32Imm(SyntaxKind.AmpersandToken, dest, rhs.imm >>> 0, ctx);
+      else bitwise32Reg(SyntaxKind.AmpersandToken, dest, rhs.reg, ctx);
       signExtend32To64(dest, ctx);
       return true;
     case BIN_OR:
-      if ("imm" in rhs) bitwise32Imm(124, dest, rhs.imm >>> 0, ctx);
-      else bitwise32Reg(124, dest, rhs.reg, ctx);
+      if ("imm" in rhs) bitwise32Imm(SyntaxKind.BarToken, dest, rhs.imm >>> 0, ctx);
+      else bitwise32Reg(SyntaxKind.BarToken, dest, rhs.reg, ctx);
       signExtend32To64(dest, ctx);
       return true;
     case BIN_XOR:
-      if ("imm" in rhs) bitwise32Imm(94, dest, rhs.imm >>> 0, ctx);
-      else bitwise32Reg(94, dest, rhs.reg, ctx);
+      if ("imm" in rhs) bitwise32Imm(SyntaxKind.CaretToken, dest, rhs.imm >>> 0, ctx);
+      else bitwise32Reg(SyntaxKind.CaretToken, dest, rhs.reg, ctx);
       signExtend32To64(dest, ctx);
       return true;
   }
