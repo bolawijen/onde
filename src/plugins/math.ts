@@ -146,5 +146,10 @@ export function maxExpressions(
 
 plugin({
   name: "math",
-  modules: [{ specifier: "Math", loader: "object", members: { max } }],
+  modules: [{
+    specifier: "Math",
+    loader: "object",
+    memberNames: ["max"],
+    memberFunctions: [max],
+  }],
 });
