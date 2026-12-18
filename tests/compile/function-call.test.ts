@@ -5,7 +5,7 @@ import { compile } from "../harness";
 import { isCompilerSource } from "../../src/parser/selfhost-mode";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
-import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 
 test("bare function return writes the undefined value to rax", () => {
   const ctx = compile("function empty() { return; }");

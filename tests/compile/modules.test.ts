@@ -9,7 +9,7 @@ import { resolveModulePath } from "../../src/codegen/module-resolver";
 import { checkImports, exportsFor, importInfo, resolveExportBinding, sourceIdFor } from "../../src/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../src/codegen/module-symbols";
 import { loadModuleGraph } from "../../src/codegen/module-graph";
-import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 import type * as ts from "typescript";
 
 function pluginModuleTable(
