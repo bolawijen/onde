@@ -191,6 +191,8 @@ test("TypeScript AST float property prefix and postfix updates use the float64 s
 
   expect(typeofExpression(postfix, ctx)).toBe("number");
   expect(typeofExpression(prefix, ctx)).toBe("number");
+  expect(typeofExpression(postfixDecrement, ctx)).toBe("number");
+  expect(typeofExpression(prefixDecrement, ctx)).toBe("number");
   expect(unaryExpression(0, postfix, ctx, -1, callbacks)).toBe(true);
   expect(ctx.objectPropValues[slot]).toBe(2.5);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
