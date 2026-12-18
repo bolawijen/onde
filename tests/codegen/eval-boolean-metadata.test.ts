@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import * as ts from "typescript";
 import { createContext, generate } from "../../src/codegen";
 import { visit } from "../../src/codegen/codegen";
+import { readIntern } from "../../src/name";
 import { parse } from "../harness";
 
 type Context = ReturnType<typeof createContext>;
@@ -81,6 +82,36 @@ for (const [frontend, compile] of [
     expect(Array.from(ctx.warnings)).toEqual([]);
     expect(emittedStrings(ctx)).toContain("number");
     expect(emittedStrings(ctx)).not.toContain("boolean");
+  });
+
+  test(`${frontend} float metadata follows identifier assignments`, () => {
+    const ctx = compile(
+      "let source = 1.5; let target = 2; target = source;",
+    );
+    const targetId = readIntern("target", ctx);
+
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(ctx.floatVars[targetId]).toBe(1);
+  });
+
+  test(`${frontend} integer reassignment clears stale float metadata`, () => {
+    const ctx = compile(
+      "let value = 1.5; value = 2;",
+    );
+    const valueId = readIntern("value", ctx);
+
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(ctx.floatVars[valueId]).toBe(0);
+  });
+
+  test(`${frontend} float compound arithmetic retains float metadata`, () => {
+    const ctx = compile(
+      "let value = 1.5; value += 2;",
+    );
+    const valueId = readIntern("value", ctx);
+
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(ctx.floatVars[valueId]).toBe(1);
   });
 }
 
