@@ -3,7 +3,7 @@ import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../parser/ast";
 import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astText, astLiteralText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
@@ -216,7 +216,7 @@ function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: C
         sawReturn = true;
         const value = table.firstChildren[current];
         if (value === -1 || tableTypeof(table, value, ctx) !== "string" ||
-            astText(table, unwrapTableExpression(table, value)).length <= 2) return false;
+            astLiteralText(table, unwrapTableExpression(table, value)).length === 0) return false;
         continue;
       }
       for (let child = table.firstChildren[current]; child !== -1; child = table.nextSiblings[child]) pending.push(child);
@@ -256,7 +256,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
       kind === SyntaxKind.VoidExpression) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
-    return astText(table, node).length > 2;
+    return astLiteralText(table, node).length > 0;
   if (kind === SyntaxKind.BigIntLiteral)
     return numericLiteralValue(table, node) !== 0;
   if (kind === SyntaxKind.NumericLiteral)
