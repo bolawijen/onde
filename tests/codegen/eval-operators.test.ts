@@ -40,6 +40,9 @@ test("JavaScript shift operators map to distinct backend operations", () => {
   expect(compoundOpOf(SyntaxKind.LessThanLessThanEqualsToken)).toBe(BIN_SHL);
   expect(compoundOpOf(SyntaxKind.GreaterThanGreaterThanEqualsToken)).toBe(BIN_SHR);
   expect(compoundOpOf(SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken)).toBe(BIN_USHR);
+  expect(compoundOpOf(SyntaxKind.AmpersandEqualsToken)).toBe(BIN_AND);
+  expect(compoundOpOf(SyntaxKind.BarEqualsToken)).toBe(BIN_OR);
+  expect(compoundOpOf(SyntaxKind.CaretEqualsToken)).toBe(BIN_XOR);
 });
 
 
@@ -223,4 +226,18 @@ test("TypeScript frontend lowers variable shift counts through CL", () => {
 
   expect(supported).toBe(true);
   expect(containsInstruction(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0xd3])).toBe(true);
+});
+
+test("native codegen lowers bitwise compound assignments as Int32", () => {
+  const ast = parse(
+    "let value = -1; " +
+    "value &= 255; " +
+    "value |= 256; " +
+    "value ^= 4294967295;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
