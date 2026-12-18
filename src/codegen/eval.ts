@@ -23,7 +23,7 @@ import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSource } from "./functions";
-import { literalNullish, typeofExpression } from "./call-types";
+import { literalNullish, tableTypeof, typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
@@ -850,9 +850,11 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   if (dest === undefined) return false;
 
   if (be.operatorToken.kind === SyntaxKind.EqualsToken) {
+    const assignedBoolean = typeofExpression(be.right, ctx) === "boolean";
     if (!expr(dest, be.right, ctx)) return false;
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = isFloatExpression(be.right, ctx) ? 1 : 0;
+    ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
     return true;
   }
 
@@ -870,6 +872,12 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   }
   if (plain === undefined || !applyExpressionOperation(dest, plain, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod })) return false;
   commitVariableDestination(nameId, dest, ctx);
+  const operator = be.operatorToken.kind;
+  const logicalAssignment = operator === SyntaxKind.AmpersandAmpersandEqualsToken ||
+    operator === SyntaxKind.BarBarEqualsToken || operator === SyntaxKind.QuestionQuestionEqualsToken;
+  ctx.booleanVars[nameId] = logicalAssignment &&
+    typeofExpression(be.left, ctx) === "boolean" &&
+    typeofExpression(be.right, ctx) === "boolean" ? 1 : 0;
   return true;
 }
 
@@ -1024,8 +1032,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     const numericValue = constantNumber(list, nameNode, ctx);
     ctx.floatVars[nameId] = numericValue !== undefined && Number.isFinite(numericValue) &&
       !Number.isInteger(numericValue) ? 1 : 0;
-    ctx.booleanVars[nameId] = list.kinds[nameNode] === SyntaxKind.TrueKeyword ||
-      list.kinds[nameNode] === SyntaxKind.FalseKeyword ? 1 : 0;
+    ctx.booleanVars[nameId] = tableTypeof(list, nameNode, ctx) === "boolean" ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
