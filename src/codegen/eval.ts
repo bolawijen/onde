@@ -360,8 +360,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             tableTypeof(table, operand, ctx) === "boolean";
           if (!supportedNumericOperand(left) || !supportedNumericOperand(right))
             return false;
-          if (operator === "+" || operator === "-" || operator === "*" || operator === "/") {
-            const usesFloat = operator === "/" ||
+          if (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+              operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken) {
+            const usesFloat = operator === SyntaxKind.SlashToken ||
               isFloatTableExpression(table, left, ctx) ||
               isFloatTableExpression(table, right, ctx);
             if (usesFloat) {
