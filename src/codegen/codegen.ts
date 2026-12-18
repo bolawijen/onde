@@ -658,7 +658,10 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
     internAstNames(table, ctx);
   let kind: number;
   if (table) kind = table.kinds[index];
-  else kind = (node as ts.Node).kind;
+  else {
+    const tsNode = node as ts.Node;
+    kind = tsNode.kind;
+  }
 
   switch (kind) {
     case SyntaxKind.SourceFile: {
