@@ -1,14 +1,14 @@
 import { SyntaxKind } from "../parser/syntax";
-import { nodeLength } from "../parser/ast";
+import { astLiteralText, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { readUtf8, readIntern, readNumericConstant } from "../name";
+import { readIntern, readNumericConstant } from "../name";
 import { writeIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { byteInstanceCapacity, ensureByteInstanceLayout } from "./bytes";
 import { createObjectLayout, evalSourceString, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, PROP_UNDEFINED, PROP_FLOAT, stringAddr } from "./tables";
 import { mmap } from "./syscall";
 import { movImm, movFloatImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow";
-import { astNameId, astText, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
 
 type LiteralProperty = { name: string; type: number; value: any };
 
@@ -29,7 +29,7 @@ function sourceValuePropertyType(
       kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.TypeOfExpression)
     return PROP_STRING;
   if (kind === SyntaxKind.NumericLiteral) {
-    const numeric = Number(readUtf8(table.source, table.starts[node], nodeLength(table, node)).replaceAll("_", ""));
+    const numeric = numericLiteralValue(table, node);
     return Number.isSafeInteger(numeric) ? PROP_NUMBER : PROP_FLOAT;
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
@@ -38,7 +38,7 @@ function sourceValuePropertyType(
     const operand = table.firstChildren[node];
     if (operand >= 0 && table.kinds[operand] === SyntaxKind.NumericLiteral &&
         (operator === SyntaxKind.MinusToken || operator === SyntaxKind.PlusToken)) {
-      const magnitude = Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replaceAll("_", ""));
+      const magnitude = numericLiteralValue(table, operand);
       const numeric = operator === SyntaxKind.MinusToken ? -magnitude : magnitude;
       return Number.isSafeInteger(numeric) && !Object.is(numeric, -0) ? PROP_NUMBER : PROP_FLOAT;
     }
@@ -63,7 +63,6 @@ function sourceValuePropertyType(
     return PROP_UNKNOWN;
   }
   if (kind === SyntaxKind.Identifier) {
-    const name = readUtf8(table.source, table.starts[node], nodeLength(table, node));
     if (astTextEquals(table, node, "undefined")) return PROP_UNDEFINED;
     const id = astNameId(table, node, ctx);
     if (id < 0) return PROP_UNKNOWN;
@@ -112,74 +111,17 @@ function sourceValuePropertyType(
   return PROP_UNKNOWN;
 }
 
-function decodePropertyString(text: string): string | undefined {
-  if (text.length < 2 || text[0] !== text[text.length - 1] ||
-      (text[0] !== "'" && text[0] !== '"')) return undefined;
-  let result = "";
-  for (let index = 1; index < text.length - 1; index++) {
-    const current = text[index];
-    if (current !== "\\") {
-      result += current;
-      continue;
-    }
-    if (++index >= text.length - 1) return undefined;
-    const escaped = text[index];
-    if (escaped === "\n") continue;
-    if (escaped === "\r") {
-      if (text[index + 1] === "\n") index++;
-      continue;
-    }
-    const simple: Record<string, string> = {
-      "\\": "\\", "'": "'", '"': '"', b: "\b", f: "\f", n: "\n",
-      r: "\r", t: "\t", v: "\v", 0: "\0",
-    };
-    if ((escaped === "0" || escaped === "8" || escaped === "9") && /\d/.test(text[index + 1] ?? ""))
-      return undefined;
-    if (simple[escaped] !== undefined) {
-      result += simple[escaped];
-      continue;
-    }
-    if (escaped === "x") {
-      const hex = text.slice(index + 1, index + 3);
-      if (!/^[\da-fA-F]{2}$/.test(hex)) return undefined;
-      result += String.fromCharCode(parseInt(hex, 16));
-      index += 2;
-      continue;
-    }
-    if (escaped === "u") {
-      if (text[index + 1] === "{") {
-        const close = text.indexOf("}", index + 2);
-        const hex = close < 0 ? "" : text.slice(index + 2, close);
-        const point = /^[\da-fA-F]{1,6}$/.test(hex) ? parseInt(hex, 16) : -1;
-        if (point < 0 || point > 0x10ffff) return undefined;
-        result += String.fromCodePoint(point);
-        index = close;
-        continue;
-      }
-      const hex = text.slice(index + 1, index + 5);
-      if (!/^[\da-fA-F]{4}$/.test(hex)) return undefined;
-      result += String.fromCharCode(parseInt(hex, 16));
-      index += 4;
-      continue;
-    }
-    result += escaped;
-  }
-  return result;
-}
-
 function objectPropertyName(table: AstTable, node: number): string | undefined {
   if (node < 0) return undefined;
   const kind = table.kinds[node];
-  const raw = readUtf8(table.source, table.starts[node], nodeLength(table, node));
-  if (kind === SyntaxKind.Identifier) return raw;
-  if (kind === SyntaxKind.StringLiteral) return decodePropertyString(raw);
+  if (kind === SyntaxKind.Identifier) return identifierTextForId(table.nameIds[node]);
+  if (kind === SyntaxKind.StringLiteral) return astLiteralText(table, node);
   if (kind === SyntaxKind.NumericLiteral) {
-    const numeric = Number(raw.replaceAll("_", ""));
+    const numeric = numericLiteralValue(table, node);
     return Number.isFinite(numeric) ? String(numeric) : undefined;
   }
   return undefined;
 }
-
 function objectLiteralPropertyNodes(table: AstTable, index: number, depth = 0): number[] | undefined {
   if (index < 0 || table.kinds[index] !== SyntaxKind.ObjectLiteralExpression || depth > 64)
     return undefined;
@@ -236,7 +178,7 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
   item.kind = table.kinds[item.value];
 
   if (item.kind === SyntaxKind.NumericLiteral) {
-    item.number = Number(readUtf8(table.source, table.starts[item.value], nodeLength(table, item.value)).replaceAll("_", ""));
+    item.number = numericLiteralValue(table, item.value);
     if (!Number.isFinite(item.number)) return undefined;
     return {
       name: item.nameText,
@@ -249,7 +191,7 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
     if (item.operand < 0 || table.kinds[item.operand] !== SyntaxKind.NumericLiteral) return undefined;
     const operator = table.operatorKinds[item.value];
     if (operator !== SyntaxKind.MinusToken && operator !== SyntaxKind.PlusToken) return undefined;
-    const magnitude = Number(readUtf8(table.source, table.starts[item.operand], nodeLength(table, item.operand)).replaceAll("_", ""));
+    const magnitude = numericLiteralValue(table, item.operand);
     item.number = operator === SyntaxKind.MinusToken ? -magnitude : magnitude;
     if (!Number.isFinite(item.number)) return undefined;
     const isInteger = Number.isSafeInteger(item.number) && !Object.is(item.number, -0);
@@ -258,7 +200,7 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
   if (item.kind === SyntaxKind.NullKeyword)
     return { name: item.nameText, type: PROP_UNKNOWN, value: 0 };
   if (item.kind === SyntaxKind.StringLiteral)
-    return { name: item.nameText, type: PROP_STRING, value: readUtf8(table.source, table.starts[item.value], nodeLength(table, item.value)).slice(1, -1) };
+    return { name: item.nameText, type: PROP_STRING, value: astLiteralText(table, item.value) };
   if (item.kind === SyntaxKind.TrueKeyword)
     return { name: item.nameText, type: PROP_BOOLEAN, value: 1 };
   if (item.kind === SyntaxKind.FalseKeyword)
@@ -406,7 +348,7 @@ function materializeObjectLiteralState(args: any): number | undefined {
     state.offset = state.i * 8;
 
     if (state.kind === SyntaxKind.NumericLiteral) {
-      state.number = Number(readUtf8(args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value)).replace(/_/g, ""));
+      state.number = numericLiteralValue(args.table, state.value);
       if (!Number.isFinite(state.number)) return undefined;
       const isInteger = Number.isSafeInteger(state.number);
       args.ctx.objectPropValueTypes[state.slot] = isInteger ? PROP_NUMBER : PROP_FLOAT;
@@ -421,7 +363,7 @@ function materializeObjectLiteralState(args: any): number | undefined {
       if (state.operand < 0 || args.table.kinds[state.operand] !== SyntaxKind.NumericLiteral) return undefined;
       const operator = args.table.operatorKinds[state.value];
       if (operator !== SyntaxKind.MinusToken && operator !== SyntaxKind.PlusToken) return undefined;
-      const magnitude = Number(readUtf8(args.table.source, args.table.starts[state.operand], nodeLength(args.table, state.operand)).replaceAll("_", ""));
+      const magnitude = numericLiteralValue(args.table, state.operand);
       state.number = operator === SyntaxKind.MinusToken ? -magnitude : magnitude;
       if (!Number.isFinite(state.number)) return undefined;
       const isInteger = Number.isSafeInteger(state.number) && !Object.is(state.number, -0);
@@ -437,8 +379,7 @@ function materializeObjectLiteralState(args: any): number | undefined {
       args.ctx.objectPropObjectIds[state.slot] = -1;
       storeElemImm(args.dest, state.offset, 0, 8, args.ctx);
     } else if (state.kind === SyntaxKind.StringLiteral || state.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-      state.raw = readUtf8(args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value));
-      state.string = state.raw.slice(1, -1);
+      state.string = astLiteralText(args.table, state.value);
       args.ctx.objectPropValueTypes[state.slot] = PROP_STRING;
       stringAddr(state.scratch, state.string, args.ctx);
       storeElem(args.dest, state.offset, state.scratch, 8, args.ctx);
