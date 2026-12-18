@@ -33,7 +33,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         recordWarning(ctx, "duplicate linked module identity");
         return false;
       }
-      sourceIds[sourceIds.length] = dependency.sourceId;
+      sourceIds.push(dependency.sourceId);
     } else {
       let duplicateSpecifier = false;
       for (let index = 0; index < ctx.localModuleSpecs.length; index++) {
@@ -47,7 +47,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         return false;
       }
     }
-    ctx.localModuleSpecs[ctx.localModuleSpecs.length] = dependency.specifier;
+    ctx.localModuleSpecs.push(dependency.specifier);
 
     for (let node = ast.firstChildren[0]; node !== -1; node = ast.nextSiblings[node]) {
       const kind = ast.kinds[node];
@@ -66,11 +66,11 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const declarations: number[] = [];
         for (let child = ast.firstChildren[node]; child !== -1; child = ast.nextSiblings[child]) {
           if (ast.kinds[child] === SyntaxKind.VariableDeclaration) {
-            declarations[declarations.length] = child;
+            declarations.push(child);
           } else if (ast.kinds[child] === SyntaxKind.VariableDeclarationList) {
             for (let declaration = ast.firstChildren[child]; declaration !== -1; declaration = ast.nextSiblings[declaration]) {
               if (ast.kinds[declaration] === SyntaxKind.VariableDeclaration)
-                declarations[declarations.length] = declaration;
+                declarations.push(declaration);
             }
           }
         }
@@ -110,11 +110,11 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           }
 
           const nextState = stateNames.length;
-          stateNames[nextState] = stateName;
-          stateSpecifiers[nextState] = dependency.specifier;
-          stateNumericValues[nextState] = numericValue;
-          stateHasNumeric[nextState] = hasNumeric;
-          stateExported[nextState] = exported;
+          stateNames.push(stateName);
+          stateSpecifiers.push(dependency.specifier);
+          stateNumericValues.push(numericValue);
+          stateHasNumeric.push(hasNumeric);
+          stateExported.push(exported);
         }
       } else if (kind === SyntaxKind.ExpressionStatement) {
         const expression = ast.firstChildren[node];

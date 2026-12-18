@@ -86,7 +86,7 @@ function moduleSources(entry: AstTable, dependencies: LinkedSource[]): AstTable[
   const sources: AstTable[] = [entry];
   for (let index = 0; index < dependencies.length; index++) {
     const dependency = dependencies[index];
-    sources[sources.length] = dependency.ast;
+    sources.push(dependency.ast);
   }
   return sources;
 }
@@ -102,11 +102,11 @@ function dependencyImports(dependencies: LinkedSource[]): LinkedImport[] | undef
     if (sourceId !== undefined) hasLinkedIdentity = true;
     if (importerId !== undefined) {
       if (sourceId !== undefined) {
-        imports[imports.length] = {
+        imports.push({
           importerId,
           specifier: dependency.specifier,
           sourceId,
-        };
+        });
       }
     }
   }
