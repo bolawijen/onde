@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, movQXmmFromReg, ucomisd, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
+import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot, objectPropertySlotById } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -282,7 +282,18 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (nameId >= 0) writeU32(context.stringVals, nameId, 0);
           return true;
         },
-        isIntegerTable: isIntegerExpression,
+        isIntegerTable: (sourceTable, childIndex, context) => {
+          if (isIntegerExpression(sourceTable, childIndex, context)) return true;
+          if (sourceTable.kinds[childIndex] !== SyntaxKind.PropertyAccessExpression) return false;
+          const receiver = sourceTable.firstChildren[childIndex];
+          const property = receiver < 0 ? -1 : sourceTable.nextSiblings[receiver];
+          if (receiver < 0 || property < 0) return false;
+          const layout = objectValueLayout(sourceTable, receiver, context);
+          const propertyId = writeIntern(astText(sourceTable, property), context);
+          const slot = objectPropertySlotById(layout, propertyId, context);
+          const value = slot < 0 ? undefined : context.objectPropValues[slot];
+          return typeof value === "number" && Number.isSafeInteger(value);
+        },
         updateName: updateNameByOne,
         updateProperty: updateObjectPropertyByOne,
         updateTableProperty: updateTableObjectPropertyByOne,
