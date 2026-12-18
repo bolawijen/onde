@@ -705,7 +705,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
           evaluated = expr(R_RAX, table, ctx, expression);
         }
         if (!evaluated) {
-          addWarning(ctx, \`source ThrowStatement at byte \${table.starts[index]} cannot be evaluated for propagation\`);
+          addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} cannot be evaluated for propagation`);
           return;
         }
         if (handler !== undefined) {
