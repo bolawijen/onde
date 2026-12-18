@@ -42,6 +42,15 @@ test("runtime argv strings use null-pointer rather than empty-string fallback", 
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("compile-time empty string aliases remain non-nullish", () => {
+  const ctx = compileNullish(
+    'const empty = ""; const result = empty ?? "fallback";',
+  );
+
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("runtime numeric values are rejected when nullishness is indistinguishable from zero", () => {
   const ctx = compileNullish(
     "let value = 0; const result = value ?? 42;",
