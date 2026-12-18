@@ -173,14 +173,18 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
 // before the element pointer. This preserves the existing indexed-element ABI.
 const ARRAY_DEFAULT_CAPACITY = 8192;
 
-export function allocArrayValue(reg: number, len: number, ctx: CompilerContext): number {
+export function allocArrayValue(
+  reg: number, len: number, ctx: CompilerContext, preserveRegisters = false,
+): number {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15 ||
       !Number.isSafeInteger(len) || len < 0 || len > 0x0ffff000)
     throw new RangeError("runtime array allocation is outside the supported range");
   const capacity = Math.max(ARRAY_DEFAULT_CAPACITY, len + 16);
   // Allocation and SoA registry insertion both use volatile registers. Keep
   // values from earlier call arguments alive while constructing nested arrays.
-  const preserved = [0, 1, 2, 6, 7, 8, 9, 10, 11].filter(register => register !== reg);
+  const preserved = preserveRegisters
+    ? [0, 1, 2, 6, 7, 8, 9, 10, 11].filter(register => register !== reg)
+    : [];
   for (const register of preserved) pushReg(register, ctx);
   mmap((capacity + 2) * 8, reg, ctx);
   storeElemImm(reg, 0, len, 8, ctx);
