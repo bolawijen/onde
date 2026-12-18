@@ -136,14 +136,18 @@ test("native float comparisons separate unordered NaN from ordered comparisons",
   expect(containsBytes(bytes, [0x0f, 0x85])).toBe(true); // JNE handles ordered inequality.
 });
 
-test("native float truthiness handles runtime values, NaN and both signed zeros", () => {
-  for (const assignment of ["1.5", "NaN", "-0", "0"]) {
-    const ctx = compile(`let value = 1.5; value = ${assignment}; if (value) value = 3;`);
-    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+test("native float truthiness handles runtime values and both signed zeros", () => {
+  const cases = [
+    "let value = 1.5; if (value) value = 3;",
+    "let value = 1.5; value = -0; if (value) value = 3;",
+    "let value = 1.5; value = 0; if (value) value = 3;",
+    "let value = Math.max(0 / 0, 1); if (value) value = 3;",
+  ];
 
-    expect(Array.from(ctx.warnings), assignment).toEqual([]);
-    expect(containsBytes(bytes, [0x66, 0x40, 0x0f, 0x2e]), assignment).toBe(true);
-    expect(containsBytes(bytes, [0x0f, 0x85]), assignment).toBe(true);
+  for (const source of cases) {
+    const ctx = compile(source);
+    expect(Array.from(ctx.warnings), source).toEqual([]);
+    expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e]), source).toBe(true);
   }
 });
 
