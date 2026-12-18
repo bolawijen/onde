@@ -571,6 +571,7 @@ export function functionParameterType(
   if (/^\s*:\s*boolean\s*$/.test(annotation)) return "boolean";
   if (/^\s*:\s*number\s*$/.test(annotation)) return "number";
   if (/^\s*:\s*string\s*$/.test(annotation)) return "string";
+  if (/^\s*:\s*undefined\s*$/.test(annotation)) return "undefined";
   return undefined;
 }
 
