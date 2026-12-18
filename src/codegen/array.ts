@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
+import { arrayLiteralElements } from "./eval-array";
 import { astText } from "./ast-text";
 import { isStringValue } from "./eval-predicates";
 import { SyntaxKind } from "../parser/syntax";
@@ -45,6 +46,81 @@ function storeArrayElement(
   }
   if (!expr(RAX, element, ctx)) return false;
   storeElem(arrayBaseRegister(name, base, ctx), index * 8, RAX, 8, ctx);
+  return true;
+}
+
+type ArrayValueEvaluator = (
+  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number,
+) => boolean;
+
+type ArrayValueElement = { expression: ts.Expression | AstTable; index: number };
+
+function flattenTypeScriptArray(
+  expression: ts.ArrayLiteralExpression, depth = 0,
+): ts.Expression[] | undefined {
+  if (depth > 64) return undefined;
+  const result: ts.Expression[] = [];
+  for (const element of expression.elements) {
+    if (element.kind !== SyntaxKind.SpreadElement) {
+      result.push(element);
+      continue;
+    }
+    const spread = (element as ts.SpreadElement).expression;
+    if (spread.kind !== SyntaxKind.ArrayLiteralExpression) return undefined;
+    const nested = flattenTypeScriptArray(spread as ts.ArrayLiteralExpression, depth + 1);
+    if (nested === undefined) return undefined;
+    result.push(...nested);
+  }
+  return result;
+}
+
+/** Materialize an array literal wherever an expression value is required. */
+export function arrayLiteralExpression(
+  dest: number,
+  expression: ts.Expression | AstTable,
+  ctx: CompilerContext,
+  index: number,
+  evaluate: ArrayValueEvaluator,
+): boolean {
+  let elements: ArrayValueElement[];
+  if (index >= 0) {
+    const table = expression as AstTable;
+    const expanded = arrayLiteralElements(table, index);
+    if (expanded === undefined) return false;
+    elements = expanded.map(element => ({ expression: table, index: element }));
+  } else {
+    const source = expression as ts.ArrayLiteralExpression;
+    if (source.kind !== SyntaxKind.ArrayLiteralExpression) return false;
+    const expanded = flattenTypeScriptArray(source);
+    if (expanded === undefined) return false;
+    elements = expanded.map(element => ({ expression: element, index: -1 }));
+  }
+
+  // The current array ABI stores 64-bit values and uses a 16-byte header.
+  // Keep sizes bounded before emitting allocation or element stores.
+  if (elements.length > 0x0ffff000) return false;
+  const base = dest === 8 ? 9 : 8;
+  allocArrayValue(base, elements.length, ctx);
+
+  for (let elementIndex = 0; elementIndex < elements.length; elementIndex++) {
+    const item = elements[elementIndex];
+    const kind = item.index >= 0
+      ? (item.expression as AstTable).kinds[item.index]
+      : (item.expression as ts.Expression).kind;
+    // mmap returns zeroed memory, so omitted elements already represent
+    // undefined in the current pointer/value ABI.
+    if (kind === SyntaxKind.OmittedExpression) continue;
+
+    pushReg(base, ctx);
+    const lowered = item.index >= 0
+      ? evaluate(RAX, item.expression, ctx, item.index)
+      : evaluate(RAX, item.expression, ctx);
+    popReg(base, ctx);
+    if (!lowered) return false;
+    storeElem(base, elementIndex * 8, RAX, 8, ctx);
+  }
+
+  if (dest !== base) movReg(dest, base, ctx);
   return true;
 }
 
