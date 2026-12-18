@@ -69,7 +69,7 @@ function flattenTypeScriptArray(
     if (spread.kind !== SyntaxKind.ArrayLiteralExpression) return undefined;
     const nested = flattenTypeScriptArray(spread as ts.ArrayLiteralExpression, depth + 1);
     if (nested === undefined) return undefined;
-    result.push(...nested);
+    for (const nestedElement of nested) result.push(nestedElement);
   }
   return result;
 }
