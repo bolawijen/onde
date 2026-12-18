@@ -13,8 +13,27 @@ function withoutByteOffsets(warning: string): string {
 // Source offsets identify occurrences, not distinct unsupported lowering rules.
 // Keep the first location while deduplicating the same rule within a source file.
 export function warningKey(warning: string): string {
-  return withoutByteOffsets(warning)
-    .replace(/^(.*?):[0-9]+:[0-9]+: warning:/, "$1: warning:");
+  const normalized = withoutByteOffsets(warning);
+  const marker = ": warning:";
+  const markerAt = normalized.indexOf(marker);
+  if (markerAt === -1) return normalized;
+  const location = normalized.slice(0, markerAt);
+  const columnAt = location.lastIndexOf(":");
+  if (columnAt === -1) return normalized;
+  const lineAt = location.lastIndexOf(":", columnAt - 1);
+  if (lineAt === -1) return normalized;
+  const line = location.slice(lineAt + 1, columnAt);
+  const column = location.slice(columnAt + 1);
+  if (line.length === 0 || column.length === 0) return normalized;
+  for (let index = 0; index < line.length; index++) {
+    const digit = line.charCodeAt(index);
+    if (digit < 48 || digit > 57) return normalized;
+  }
+  for (let index = 0; index < column.length; index++) {
+    const digit = column.charCodeAt(index);
+    if (digit < 48 || digit > 57) return normalized;
+  }
+  return location.slice(0, lineAt) + marker + normalized.slice(markerAt + marker.length);
 }
 
 export function recordWarning(ctx: CompilerContext, warning: string): void {
