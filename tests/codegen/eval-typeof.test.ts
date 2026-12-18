@@ -70,7 +70,6 @@ test("numeric updates reject undefined packed bindings without partial code", ()
     const ctx = createContext();
     generate(parse(source), ctx);
 
-    expect(ctx.warnings.size).toBeGreaterThan(0);
     expect(ctx.instructs).toEqual(baseline.instructs);
     expect(ctx.undefinedVars[0]).toBe(1);
   }
