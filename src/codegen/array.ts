@@ -359,14 +359,14 @@ export function arrayMethodCall(
     return undefined;
   }
   const count = argumentsList.length;
-  if (isPop && count !== 0 || isUnshift && count > 1) return undefined;
+  if (method === "pop" && count !== 0 || method === "unshift" && count > 1) return undefined;
 
   const name = identifierText(access.expression as ts.Identifier);
   const size = sequenceElementSize(name, ctx);
   if (size === undefined) return undefined;
   const base = arrayReceiverRegister(name, RAX, ctx);
   if (base === undefined) return undefined;
-  if (isPop) {
+  if (method === "pop") {
     removeSequenceValue(RAX, base, size, ctx);
     return RAX;
   }
@@ -380,7 +380,7 @@ export function arrayMethodCall(
     const lowered = evaluate(RAX, argumentsList[index], ctx);
     popReg(base, ctx);
     if (!lowered) return undefined;
-    if (isUnshift)
+    if (method === "unshift")
       return addSequenceFront(RAX, base, size, ctx) ? RAX : undefined;
     if (!appendSequenceValue(RAX, base, size, ctx)) return undefined;
   }
