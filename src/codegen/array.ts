@@ -20,6 +20,7 @@ import { CMP_GT, CMP_LT } from "./ops";
 import { exitProcess } from "./syscall";
 import { loadNameLocation } from "./local-storage";
 import { canLowerElementIndex, lowerElementIndex } from "./eval-element-access";
+import { contextSequenceElementSize } from "./context-sequences";
 
 const RAX = 0;
 const R10 = 10;
@@ -296,60 +297,7 @@ function arrayReceiverRegisterById(id: number, avoid: number, ctx: CompilerConte
 }
 
 
-const CONTEXT_BYTE_SEQUENCE_FIELDS = ["instructs", "internPool", "argKinds", "argVals", "stringVals"];
-const CONTEXT_WORD_SEQUENCE_FIELDS = [
-  "internStarts", "internLengths", "dataOffsets", "builtins", "namedImports",
-  "importOffsets", "callArgStarts", "callArgCounts", "argNumbers", "runtimeStringVars",
-  "floatVars", "booleanVars", "bufferSizes", "arrayVars", "integerArrayVars", "bufferSigned", "bufferLengths",
-  "objectPropStarts", "objectPropCounts", "objectPropNames", "objectPropValues",
-  "objectLayouts", "objectPropRootNames", "objectPropRootLayouts", "objectPropValueTypes",
-  "objectPropObjectIds", "objectInitIndices", "blobLengths", "blobOffsets", "blobTypes",
-  "patchOffsets", "patchIndexes", "patchKinds", "identifiers", "identifierPaths", "imports",
-  "vars", "globalNameIds", "globalOffsets", "constantIds", "constantValues", "funcNames",
-  "funcParamStarts", "funcParamCounts", "funcParamNames", "funcLocalCounts", "funcStmts",
-  "funcSources", "funcOwnerSources", "funcOffsets", "funcReturnLayouts",
-  "funcReturnParamIndices", "funcParamLayoutIds", "callOperands", "callFuncs",
-  "loopBreakJumps", "loopContinueJumps", "loopBreakStarts", "loopContinueStarts",
-  "switchDispatchJumps", "switchClauseStarts", "switchDispatchStarts",
-  "switchClauseStartStarts", "switchDefaultNodes", "switchDefaultIndexes",
-  "switchCurrentClauses", "switchNodes", "localNames", "localNameScopes", "returnJumps",
-  "localModuleSpecs", "localModuleImportTables", "localModuleImportSpecs", "localImportNames",
-  "namespaceImportIds", "namespaceImportStarts", "namespaceImportCounts",
-  "namespaceImportMemberIds", "namespaceImportFunctions", "namespaceConstantIds",
-  "namespaceConstantStarts", "namespaceConstantCounts", "namespaceConstantMemberIds",
-  "namespaceConstantValueIds", "modules", "ignoredImports", "moduleImports", "moduleSources",
-  "warningMessages", "pluginErrors",
-];
-
-export function contextSequenceElementSize(table: AstTable, receiver: number, ctx: CompilerContext): number | undefined {
-  if (table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression ||
-      (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
-  const context = table.firstChildren[receiver];
-  const field = context === -1 ? -1 : table.nextSiblings[context];
-  if (context === -1 || field === -1 || table.kinds[context] !== SyntaxKind.Identifier ||
-      table.kinds[field] !== SyntaxKind.Identifier ||
-      (!astTextEquals(table, context, "ctx") && !astTextEquals(table, context, "context")) ||
-      ctx.activeFunction < 0) return undefined;
-
-  const contextId = astNameId(table, context, ctx);
-  const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-  const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
-  let isContextParameter = false;
-  for (let parameter = 0; parameter < parameterCount; parameter++) {
-    if (ctx.funcParamNames[parameterStart + parameter] === contextId) {
-      isContextParameter = true;
-      break;
-    }
-  }
-  if (!isContextParameter) return undefined;
-
-  for (const name of CONTEXT_BYTE_SEQUENCE_FIELDS)
-    if (astTextEquals(table, field, name)) return 1;
-  for (const name of CONTEXT_WORD_SEQUENCE_FIELDS)
-    if (astTextEquals(table, field, name)) return 8;
-  return undefined;
-}
-
+export { contextSequenceElementSize } from "./context-sequences";
 function readSequenceLength(dest: number, base: number, ctx: CompilerContext): void {
   loadElem(dest, base, -16, 8, false, ctx);
 }
