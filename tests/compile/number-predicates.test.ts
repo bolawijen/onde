@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
+import { readIntern } from "../../src/name";
 
 test("Number predicates fold numeric literals", () => {
   const ctx = compile(`
@@ -51,3 +52,21 @@ test("Number predicates lower floating-point locals", () => {
 
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
+
+test("packed identifier updates invalidate nullish and boolean metadata", () => {
+  const ctx = compile(
+    "let absent = undefined; absent++; " +
+    "let nullable = null; nullable++; " +
+    "let flag = true; flag--;",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  for (const name of ["absent", "nullable", "flag"]) {
+    const id = readIntern(name, ctx);
+    expect(ctx.undefinedVars[id]).toBe(0);
+    expect(ctx.nullVars[id]).toBe(0);
+    expect(ctx.booleanVars[id]).toBe(0);
+    expect(ctx.integerVars[id]).toBe(1);
+  }
+});
+
