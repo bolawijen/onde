@@ -443,10 +443,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         typedArrayConstruction(dest, expr, ctx, index);
 
     case SyntaxKind.Identifier: {
-      const nameId = table
-        ? astNameId(table, index, ctx)
-        : readIntern(identifierText(expr as ts.Identifier), ctx);
-      if (table ? astTextEquals(table, index, "undefined") : nameId === readIntern("undefined", ctx)) {
+      const name = table ? undefined : identifierText(expr as ts.Identifier);
+      const nameId = table ? astNameId(table, index, ctx) : readIntern(name!, ctx);
+      if (table ? astTextEquals(table, index, "undefined") : name === "undefined") {
         movImm(dest, 0, ctx);
         return true;
       }
