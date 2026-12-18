@@ -234,3 +234,44 @@ test("parseSourceText preserves AstTable parameter metadata for indexed property
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("codegen visit AstTable fields lower from the real source declaration", async () => {
+  const moduleText = await Bun.file("src/codegen/codegen.ts").text();
+  const moduleAst = parseSourceText(moduleText);
+  const visitDeclaration = moduleAst.kinds.findIndex((kind, index) => {
+    if (kind !== SyntaxKind.FunctionDeclaration) return false;
+    const name = moduleAst.firstChildren[index];
+    return name >= 0 && moduleAst.kinds[name] === SyntaxKind.Identifier &&
+      readUtf8(moduleAst.source, moduleAst.starts[name], nodeLength(moduleAst, name)) === "visit";
+  });
+  expect(visitDeclaration).toBeGreaterThanOrEqual(0);
+
+  const snippet = readUtf8(
+    moduleAst.source,
+    moduleAst.starts[visitDeclaration],
+    nodeLength(moduleAst, visitDeclaration),
+  );
+  const source = nativeAst("codegen-visit.ts", snippet);
+  const ctx = generate(source, createContext());
+  const visitIndex = ctx.funcNames.findIndex(id => readInternText(id, ctx) === "visit");
+  expect(visitIndex).toBeGreaterThanOrEqual(0);
+  const parameterStart = ctx.funcParamStarts[visitIndex];
+  expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
+
+  const targetOffsets: number[] = [];
+  for (let index = 0; index < source.kinds.length; index++) {
+    if (source.kinds[index] !== SyntaxKind.PropertyAccessExpression) continue;
+    const receiver = source.firstChildren[index];
+    const property = receiver < 0 ? -1 : source.nextSiblings[receiver];
+    if (receiver < 0 || property < 0 || source.kinds[receiver] !== SyntaxKind.Identifier) continue;
+    const receiverName = readUtf8(source.source, source.starts[receiver], nodeLength(source, receiver));
+    const propertyName = readUtf8(source.source, source.starts[property], nodeLength(source, property));
+    if (receiverName === "table" && (propertyName === "kinds" || propertyName === "nextSiblings"))
+      targetOffsets.push(source.starts[index]);
+  }
+  expect(targetOffsets.length).toBeGreaterThan(0);
+  const warnings = Array.from(ctx.warnings);
+  for (const offset of targetOffsets)
+    expect(warnings.some(warning => warning.includes(`PropertyAccessExpression at byte ${offset}`))).toBe(false);
+});
