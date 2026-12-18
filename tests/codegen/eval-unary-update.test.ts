@@ -122,6 +122,26 @@ test("packed prefix and postfix identifier updates lower through interned symbol
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("packed identifier updates invalidate nullish and boolean metadata", () => {
+  const table = parse(
+    "let absent = undefined; absent++; " +
+    "let nullable = null; nullable++; " +
+    "let flag = true; flag--;",
+  );
+  const ctx = createContext();
+
+  generate(table, ctx);
+
+  expect(ctx.warnings.size).toBe(0);
+  for (const name of ["absent", "nullable", "flag"]) {
+    const id = readIntern(name, ctx);
+    expect(ctx.undefinedVars[id]).toBe(0);
+    expect(ctx.nullVars[id]).toBe(0);
+    expect(ctx.booleanVars[id]).toBe(0);
+    expect(ctx.integerVars[id]).toBe(1);
+  }
+});
+
 test("native lowering keeps postfix and prefix identifier results distinct", () => {
   const table = parse(
     "let value = 4; " +
