@@ -344,7 +344,7 @@ export function floatTableStep(
   movQXmmFromReg(XMM0, RAX, ctx);
   movFloatImm(RAX, 1, ctx);
   movQXmmFromReg(XMM1, RAX, ctx);
-  floatBinary(increment ? SyntaxKind.PlusToken : "sub", XMM0, XMM1, ctx);
+  floatBinary(increment ? SyntaxKind.PlusToken : SyntaxKind.MinusToken, XMM0, XMM1, ctx);
   movQRegFromXmm(dest, XMM0, ctx);
   return true;
 }
@@ -574,7 +574,7 @@ export function floatExpressionStep(
   movQXmmFromReg(XMM0, RAX, ctx);
   movFloatImm(RAX, 1, ctx);
   movQXmmFromReg(XMM1, RAX, ctx);
-  floatBinary(increment ? SyntaxKind.PlusToken : "sub", XMM0, XMM1, ctx);
+  floatBinary(increment ? SyntaxKind.PlusToken : SyntaxKind.MinusToken, XMM0, XMM1, ctx);
   movQRegFromXmm(dest, XMM0, ctx);
   return true;
 }
