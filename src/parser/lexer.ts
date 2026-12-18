@@ -5,69 +5,103 @@ import { SyntaxKind } from "./syntax";
 
 // Token kinds and starts are parallel columns; variable token lengths live in
 // a separate sparse list, so lexing does not build token objects or strings.
-const kindByText: Record<string, number> = {};
-Object.assign(kindByText, {
-  "(": SyntaxKind.OpenParenToken, ")": SyntaxKind.CloseParenToken,
-  "[": SyntaxKind.OpenBracketToken, "]": SyntaxKind.CloseBracketToken,
-  ".": SyntaxKind.DotToken, ";": SyntaxKind.SemicolonToken, ",": SyntaxKind.CommaToken,
-  "<": SyntaxKind.LessThanToken,
-  ">": SyntaxKind.GreaterThanToken, "<=": SyntaxKind.LessThanEqualsToken,
-  ">=": SyntaxKind.GreaterThanEqualsToken, "==": SyntaxKind.EqualsEqualsToken,
-  "!=": SyntaxKind.ExclamationEqualsToken, "===": SyntaxKind.EqualsEqualsEqualsToken,
-  "!==": SyntaxKind.ExclamationEqualsEqualsToken, "=>": SyntaxKind.EqualsGreaterThanToken,
-  "+": SyntaxKind.PlusToken, "-": SyntaxKind.MinusToken, "*": SyntaxKind.AsteriskToken,
-  "**": SyntaxKind.AsteriskAsteriskToken, "/": SyntaxKind.SlashToken,
-  "%": SyntaxKind.PercentToken, "++": SyntaxKind.PlusPlusToken,
-  "--": SyntaxKind.MinusMinusToken, "<<": SyntaxKind.LessThanLessThanToken,
-  ">>": SyntaxKind.GreaterThanGreaterThanToken,
-  ">>>": SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
-  "&": SyntaxKind.AmpersandToken, "|": SyntaxKind.BarToken, "^": SyntaxKind.CaretToken,
-  "!": SyntaxKind.ExclamationToken, "~": SyntaxKind.TildeToken,
-  "&&": SyntaxKind.AmpersandAmpersandToken, "||": SyntaxKind.BarBarToken,
-  "?": SyntaxKind.QuestionToken, ":": SyntaxKind.ColonToken,
-  "??": SyntaxKind.QuestionQuestionToken, "=": SyntaxKind.EqualsToken,
-  "+=": SyntaxKind.PlusEqualsToken, "-=": SyntaxKind.MinusEqualsToken,
-  "*=": SyntaxKind.AsteriskEqualsToken,
-  "**=": SyntaxKind.AsteriskAsteriskEqualsToken,
-  "/=": SyntaxKind.SlashEqualsToken, "%=": SyntaxKind.PercentEqualsToken,
-  "<<=": SyntaxKind.LessThanLessThanEqualsToken,
-  ">>=": SyntaxKind.GreaterThanGreaterThanEqualsToken,
-  ">>>=": SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken,
-  "&=": SyntaxKind.AmpersandEqualsToken, "|=": SyntaxKind.BarEqualsToken,
-  "||=": SyntaxKind.BarBarEqualsToken, "&&=": SyntaxKind.AmpersandAmpersandEqualsToken,
-  "??=": SyntaxKind.QuestionQuestionEqualsToken,
-  "{": SyntaxKind.OpenBraceToken, "}": SyntaxKind.CloseBraceToken,
-  "break": SyntaxKind.BreakKeyword, "case": SyntaxKind.CaseKeyword,
-  "default": SyntaxKind.DefaultKeyword, "export": SyntaxKind.ExportKeyword,
-  "enum": SyntaxKind.EnumKeyword,
-  "false": SyntaxKind.FalseKeyword, "null": SyntaxKind.NullKeyword,
-  "return": SyntaxKind.ReturnKeyword, "switch": SyntaxKind.SwitchKeyword,
-  "true": SyntaxKind.TrueKeyword, "catch": SyntaxKind.CatchKeyword, "class": SyntaxKind.ClassKeyword,
-  "const": SyntaxKind.ConstKeyword, "continue": SyntaxKind.ContinueKeyword, "delete": SyntaxKind.DeleteKeyword,
-  "else": SyntaxKind.ElseKeyword, "for": SyntaxKind.ForKeyword,
-  "finally": SyntaxKind.FinallyKeyword,
-  "function": SyntaxKind.FunctionKeyword, "if": SyntaxKind.IfKeyword,
-  "import": SyntaxKind.ImportKeyword, "in": SyntaxKind.InKeyword,
-  "instanceof": SyntaxKind.InstanceOfKeyword, "new": SyntaxKind.NewKeyword,
-  "throw": SyntaxKind.ThrowKeyword, "try": SyntaxKind.TryKeyword,
-  "typeof": SyntaxKind.TypeOfKeyword, "var": SyntaxKind.VarKeyword,
-  "while": SyntaxKind.WhileKeyword, "let": SyntaxKind.LetKeyword,
-  "as": SyntaxKind.AsKeyword, "await": SyntaxKind.AwaitKeyword,
-  "from": SyntaxKind.FromKeyword, "of": SyntaxKind.OfKeyword,
-  "async": SyntaxKind.AsyncKeyword, "type": SyntaxKind.TypeKeyword,
-  "interface": SyntaxKind.InterfaceKeyword, "satisfies": SyntaxKind.SatisfiesKeyword,
-});
-kindByText["?."] = SyntaxKind.QuestionDotToken;
-const keywordEntriesByLength = new Map<number, [string, number][]>();
-for (const [text, kind] of Object.entries(kindByText)) {
-  if (kind < SyntaxKind.BreakKeyword || kind > SyntaxKind.OfKeyword) continue;
-  const entries = keywordEntriesByLength.get(text.length) ?? [];
-  entries.push([text, kind]);
-  keywordEntriesByLength.set(text.length, entries);
-}
-
 export function syntaxKindForText(text: string): number {
-  return kindByText[text] ?? -1;
+  switch (text) {
+    case "(": return SyntaxKind.OpenParenToken;
+    case ")": return SyntaxKind.CloseParenToken;
+    case "[": return SyntaxKind.OpenBracketToken;
+    case "]": return SyntaxKind.CloseBracketToken;
+    case ".": return SyntaxKind.DotToken;
+    case ";": return SyntaxKind.SemicolonToken;
+    case ",": return SyntaxKind.CommaToken;
+    case "<": return SyntaxKind.LessThanToken;
+    case ">": return SyntaxKind.GreaterThanToken;
+    case "<=": return SyntaxKind.LessThanEqualsToken;
+    case ">=": return SyntaxKind.GreaterThanEqualsToken;
+    case "==": return SyntaxKind.EqualsEqualsToken;
+    case "!=": return SyntaxKind.ExclamationEqualsToken;
+    case "===": return SyntaxKind.EqualsEqualsEqualsToken;
+    case "!==": return SyntaxKind.ExclamationEqualsEqualsToken;
+    case "=>": return SyntaxKind.EqualsGreaterThanToken;
+    case "+": return SyntaxKind.PlusToken;
+    case "-": return SyntaxKind.MinusToken;
+    case "*": return SyntaxKind.AsteriskToken;
+    case "**": return SyntaxKind.AsteriskAsteriskToken;
+    case "/": return SyntaxKind.SlashToken;
+    case "%": return SyntaxKind.PercentToken;
+    case "++": return SyntaxKind.PlusPlusToken;
+    case "--": return SyntaxKind.MinusMinusToken;
+    case "<<": return SyntaxKind.LessThanLessThanToken;
+    case ">>": return SyntaxKind.GreaterThanGreaterThanToken;
+    case ">>>": return SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
+    case "&": return SyntaxKind.AmpersandToken;
+    case "|": return SyntaxKind.BarToken;
+    case "^": return SyntaxKind.CaretToken;
+    case "!": return SyntaxKind.ExclamationToken;
+    case "~": return SyntaxKind.TildeToken;
+    case "&&": return SyntaxKind.AmpersandAmpersandToken;
+    case "||": return SyntaxKind.BarBarToken;
+    case "?": return SyntaxKind.QuestionToken;
+    case ":": return SyntaxKind.ColonToken;
+    case "??": return SyntaxKind.QuestionQuestionToken;
+    case "=": return SyntaxKind.EqualsToken;
+    case "+=": return SyntaxKind.PlusEqualsToken;
+    case "-=": return SyntaxKind.MinusEqualsToken;
+    case "*=": return SyntaxKind.AsteriskEqualsToken;
+    case "**=": return SyntaxKind.AsteriskAsteriskEqualsToken;
+    case "/=": return SyntaxKind.SlashEqualsToken;
+    case "%=": return SyntaxKind.PercentEqualsToken;
+    case "<<=": return SyntaxKind.LessThanLessThanEqualsToken;
+    case ">>=": return SyntaxKind.GreaterThanGreaterThanEqualsToken;
+    case ">>>=": return SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken;
+    case "&=": return SyntaxKind.AmpersandEqualsToken;
+    case "|=": return SyntaxKind.BarEqualsToken;
+    case "||=": return SyntaxKind.BarBarEqualsToken;
+    case "&&=": return SyntaxKind.AmpersandAmpersandEqualsToken;
+    case "??=": return SyntaxKind.QuestionQuestionEqualsToken;
+    case "{": return SyntaxKind.OpenBraceToken;
+    case "}": return SyntaxKind.CloseBraceToken;
+    case "?.": return SyntaxKind.QuestionDotToken;
+    case "break": return SyntaxKind.BreakKeyword;
+    case "case": return SyntaxKind.CaseKeyword;
+    case "default": return SyntaxKind.DefaultKeyword;
+    case "export": return SyntaxKind.ExportKeyword;
+    case "enum": return SyntaxKind.EnumKeyword;
+    case "false": return SyntaxKind.FalseKeyword;
+    case "null": return SyntaxKind.NullKeyword;
+    case "return": return SyntaxKind.ReturnKeyword;
+    case "switch": return SyntaxKind.SwitchKeyword;
+    case "true": return SyntaxKind.TrueKeyword;
+    case "catch": return SyntaxKind.CatchKeyword;
+    case "class": return SyntaxKind.ClassKeyword;
+    case "const": return SyntaxKind.ConstKeyword;
+    case "continue": return SyntaxKind.ContinueKeyword;
+    case "delete": return SyntaxKind.DeleteKeyword;
+    case "else": return SyntaxKind.ElseKeyword;
+    case "for": return SyntaxKind.ForKeyword;
+    case "finally": return SyntaxKind.FinallyKeyword;
+    case "function": return SyntaxKind.FunctionKeyword;
+    case "if": return SyntaxKind.IfKeyword;
+    case "import": return SyntaxKind.ImportKeyword;
+    case "in": return SyntaxKind.InKeyword;
+    case "instanceof": return SyntaxKind.InstanceOfKeyword;
+    case "new": return SyntaxKind.NewKeyword;
+    case "throw": return SyntaxKind.ThrowKeyword;
+    case "try": return SyntaxKind.TryKeyword;
+    case "typeof": return SyntaxKind.TypeOfKeyword;
+    case "var": return SyntaxKind.VarKeyword;
+    case "while": return SyntaxKind.WhileKeyword;
+    case "let": return SyntaxKind.LetKeyword;
+    case "as": return SyntaxKind.AsKeyword;
+    case "await": return SyntaxKind.AwaitKeyword;
+    case "from": return SyntaxKind.FromKeyword;
+    case "of": return SyntaxKind.OfKeyword;
+    case "async": return SyntaxKind.AsyncKeyword;
+    case "type": return SyntaxKind.TypeKeyword;
+    case "interface": return SyntaxKind.InterfaceKeyword;
+    case "satisfies": return SyntaxKind.SatisfiesKeyword;
+    default: return -1;
+  }
 }
 
 export type TokenTable = {
@@ -81,9 +115,103 @@ export type LexResult = {
   tokenLengths: Uint32Array;
 };
 
-const fixedKindLengths = new Uint8Array(512);
-for (const [text, kind] of Object.entries(kindByText)) {
-  if (kind !== SyntaxKind.Identifier) fixedKindLengths[kind] = text.length;
+function fixedKindLength(kind: number): number {
+  switch (kind) {
+    case SyntaxKind.EndOfFileToken:
+    case SyntaxKind.Identifier:
+    case SyntaxKind.NumericLiteral:
+    case SyntaxKind.StringLiteral:
+    case SyntaxKind.RegularExpressionLiteral:
+    case SyntaxKind.TemplateHead:
+    case SyntaxKind.NoSubstitutionTemplateLiteral:
+      return 0;
+    case SyntaxKind.GreaterThanGreaterThanGreaterThanToken:
+    case SyntaxKind.EqualsEqualsEqualsToken:
+    case SyntaxKind.ExclamationEqualsEqualsToken:
+    case SyntaxKind.AsteriskAsteriskEqualsToken:
+    case SyntaxKind.LessThanLessThanEqualsToken:
+    case SyntaxKind.GreaterThanGreaterThanEqualsToken:
+    case SyntaxKind.BarBarEqualsToken:
+    case SyntaxKind.AmpersandAmpersandEqualsToken:
+    case SyntaxKind.QuestionQuestionEqualsToken:
+      return 3;
+    case SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken:
+      return 4;
+    case SyntaxKind.DotDotDotToken:
+      return 3;
+    case SyntaxKind.EqualsGreaterThanToken:
+    case SyntaxKind.LessThanEqualsToken:
+    case SyntaxKind.GreaterThanEqualsToken:
+    case SyntaxKind.EqualsEqualsToken:
+    case SyntaxKind.ExclamationEqualsToken:
+    case SyntaxKind.AsteriskAsteriskToken:
+    case SyntaxKind.PlusPlusToken:
+    case SyntaxKind.MinusMinusToken:
+    case SyntaxKind.LessThanLessThanToken:
+    case SyntaxKind.GreaterThanGreaterThanToken:
+    case SyntaxKind.AmpersandAmpersandToken:
+    case SyntaxKind.BarBarToken:
+    case SyntaxKind.QuestionQuestionToken:
+    case SyntaxKind.PlusEqualsToken:
+    case SyntaxKind.MinusEqualsToken:
+    case SyntaxKind.AsteriskEqualsToken:
+    case SyntaxKind.SlashEqualsToken:
+    case SyntaxKind.PercentEqualsToken:
+    case SyntaxKind.AmpersandEqualsToken:
+    case SyntaxKind.BarEqualsToken:
+    case SyntaxKind.QuestionDotToken:
+      return 2;
+    case SyntaxKind.BreakKeyword:
+    case SyntaxKind.FalseKeyword:
+    case SyntaxKind.CatchKeyword:
+    case SyntaxKind.ClassKeyword:
+    case SyntaxKind.ConstKeyword:
+      return 5;
+    case SyntaxKind.CaseKeyword:
+    case SyntaxKind.EnumKeyword:
+    case SyntaxKind.NullKeyword:
+    case SyntaxKind.TrueKeyword:
+    case SyntaxKind.ElseKeyword:
+    case SyntaxKind.LetKeyword:
+    case SyntaxKind.TypeKeyword:
+    case SyntaxKind.FromKeyword:
+      return 4;
+    case SyntaxKind.DefaultKeyword:
+    case SyntaxKind.FinallyKeyword:
+      return 7;
+    case SyntaxKind.ExportKeyword:
+    case SyntaxKind.ReturnKeyword:
+    case SyntaxKind.SwitchKeyword:
+    case SyntaxKind.DeleteKeyword:
+    case SyntaxKind.ImportKeyword:
+    case SyntaxKind.TypeofKeyword:
+      return 6;
+    case SyntaxKind.ContinueKeyword:
+    case SyntaxKind.FunctionKeyword:
+      return 8;
+    case SyntaxKind.ForKeyword:
+    case SyntaxKind.NewKeyword:
+    case SyntaxKind.TryKeyword:
+    case SyntaxKind.VarKeyword:
+      return 3;
+    case SyntaxKind.IfKeyword:
+    case SyntaxKind.InKeyword:
+    case SyntaxKind.AsKeyword:
+    case SyntaxKind.OfKeyword:
+      return 2;
+    case SyntaxKind.InstanceOfKeyword:
+      return 10;
+    case SyntaxKind.ThrowKeyword:
+    case SyntaxKind.WhileKeyword:
+    case SyntaxKind.AwaitKeyword:
+    case SyntaxKind.AsyncKeyword:
+      return 5;
+    case SyntaxKind.InterfaceKeyword:
+    case SyntaxKind.SatisfiesKeyword:
+      return 9;
+    default:
+      return 1;
+  }
 }
 
 function isSpace(byte: number): boolean {
@@ -107,27 +235,170 @@ const OPERATORS = [
   "*", "/", "%", "&=", "|=", "&", "|", "^", "~", "?",
 ];
 
+function operatorMatch(source: Bytes, start: number, text: string, kind: number): number {
+  if (start + text.length > source.length) return 0;
+  for (let index = 0; index < text.length; index++)
+    if (source.getUint8(start + index) !== text.charCodeAt(index)) return 0;
+  return (kind << 8) | text.length;
+}
+
 function regexCanFollow(kind: number): boolean {
-  return [SyntaxKind.EndOfFileToken, SyntaxKind.OpenParenToken, SyntaxKind.OpenBracketToken,
-    SyntaxKind.OpenBraceToken, SyntaxKind.CommaToken, SyntaxKind.ColonToken,
-    SyntaxKind.SemicolonToken, SyntaxKind.EqualsToken, SyntaxKind.PlusEqualsToken,
-    SyntaxKind.MinusEqualsToken, SyntaxKind.AsteriskEqualsToken, SyntaxKind.SlashEqualsToken,
-    SyntaxKind.PercentEqualsToken, SyntaxKind.QuestionToken, SyntaxKind.BarBarToken,
-    SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarToken, SyntaxKind.AmpersandToken,
-    SyntaxKind.CaretToken, SyntaxKind.ReturnKeyword, SyntaxKind.ThrowKeyword,
-    SyntaxKind.CaseKeyword, SyntaxKind.EqualsGreaterThanToken,
-    SyntaxKind.ExclamationToken, SyntaxKind.TildeToken].includes(kind);
+  switch (kind) {
+    case SyntaxKind.EndOfFileToken:
+    case SyntaxKind.OpenParenToken:
+    case SyntaxKind.OpenBracketToken:
+    case SyntaxKind.OpenBraceToken:
+    case SyntaxKind.CommaToken:
+    case SyntaxKind.ColonToken:
+    case SyntaxKind.SemicolonToken:
+    case SyntaxKind.EqualsToken:
+    case SyntaxKind.PlusEqualsToken:
+    case SyntaxKind.MinusEqualsToken:
+    case SyntaxKind.AsteriskEqualsToken:
+    case SyntaxKind.SlashEqualsToken:
+    case SyntaxKind.PercentEqualsToken:
+    case SyntaxKind.QuestionToken:
+    case SyntaxKind.BarBarToken:
+    case SyntaxKind.AmpersandAmpersandToken:
+    case SyntaxKind.BarToken:
+    case SyntaxKind.AmpersandToken:
+    case SyntaxKind.CaretToken:
+    case SyntaxKind.ReturnKeyword:
+    case SyntaxKind.ThrowKeyword:
+    case SyntaxKind.CaseKeyword:
+    case SyntaxKind.EqualsGreaterThanToken:
+    case SyntaxKind.ExclamationToken:
+    case SyntaxKind.TildeToken:
+      return true;
+    default:
+      return false;
+  }
 }
 
 function operatorToken(source: Bytes, start: number): number {
-  for (const operator of OPERATORS) {
-    if (start + operator.length > source.length) continue;
-    let matches = true;
-    for (let i = 0; i < operator.length; i++) {
-      if (source.getUint8(start + i) !== operator.charCodeAt(i)) { matches = false; break; }
-    }
-    // Keep kind and width in one integer: low byte is width, upper bits are kind.
-    if (matches) return (kindByText[operator] << 8) | operator.length;
+  const first = source.getUint8(start);
+  let encoded = 0;
+  switch (first) {
+    case 62:
+      encoded = operatorMatch(source, start, ">>>=", SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, ">>>", SyntaxKind.GreaterThanGreaterThanGreaterThanToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, ">>=", SyntaxKind.GreaterThanGreaterThanEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, ">=", SyntaxKind.GreaterThanEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, ">>", SyntaxKind.GreaterThanGreaterThanToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, ">", SyntaxKind.GreaterThanToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 61:
+      encoded = operatorMatch(source, start, "===", SyntaxKind.EqualsEqualsEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "=>", SyntaxKind.EqualsGreaterThanToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "==", SyntaxKind.EqualsEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "=", SyntaxKind.EqualsToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 33:
+      encoded = operatorMatch(source, start, "!==", SyntaxKind.ExclamationEqualsEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "!=", SyntaxKind.ExclamationEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "!", SyntaxKind.ExclamationToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 42:
+      encoded = operatorMatch(source, start, "**=", SyntaxKind.AsteriskAsteriskEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "*=", SyntaxKind.AsteriskEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "**", SyntaxKind.AsteriskAsteriskToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "*", SyntaxKind.AsteriskToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 60:
+      encoded = operatorMatch(source, start, "<<=", SyntaxKind.LessThanLessThanEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "<=", SyntaxKind.LessThanEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "<<", SyntaxKind.LessThanLessThanToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "<", SyntaxKind.LessThanToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 38:
+      encoded = operatorMatch(source, start, "&&=", SyntaxKind.AmpersandAmpersandEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "&&", SyntaxKind.AmpersandAmpersandToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "&=", SyntaxKind.AmpersandEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "&", SyntaxKind.AmpersandToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 124:
+      encoded = operatorMatch(source, start, "||=", SyntaxKind.BarBarEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "||", SyntaxKind.BarBarToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "|=", SyntaxKind.BarEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "|", SyntaxKind.BarToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 63:
+      encoded = operatorMatch(source, start, "??=", SyntaxKind.QuestionQuestionEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "??", SyntaxKind.QuestionQuestionToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "?.", SyntaxKind.QuestionDotToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "?", SyntaxKind.QuestionToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 43:
+      encoded = operatorMatch(source, start, "++", SyntaxKind.PlusPlusToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "+=", SyntaxKind.PlusEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "+", SyntaxKind.PlusToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 45:
+      encoded = operatorMatch(source, start, "--", SyntaxKind.MinusMinusToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "-=", SyntaxKind.MinusEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "-", SyntaxKind.MinusToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 47:
+      encoded = operatorMatch(source, start, "/=", SyntaxKind.SlashEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "/", SyntaxKind.SlashToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 37:
+      encoded = operatorMatch(source, start, "%=", SyntaxKind.PercentEqualsToken);
+      if (encoded !== 0) return encoded;
+      encoded = operatorMatch(source, start, "%", SyntaxKind.PercentToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 94:
+      encoded = operatorMatch(source, start, "^", SyntaxKind.CaretToken);
+      if (encoded !== 0) return encoded;
+      break;
+    case 126:
+      encoded = operatorMatch(source, start, "~", SyntaxKind.TildeToken);
+      if (encoded !== 0) return encoded;
+      break;
+    default:
+      return 0;
   }
   return 0;
 }
@@ -313,13 +584,72 @@ export function lex(source: Bytes): LexResult {
   };
 }
 
+function wordEquals(source: Bytes, start: number, text: string): boolean {
+  for (let index = 0; index < text.length; index++)
+    if (source.getUint8(start + index) !== text.charCodeAt(index)) return false;
+  return true;
+}
+
 function keywordKind(source: Bytes, start: number, end: number): number {
-  for (const [text, kind] of keywordEntriesByLength.get(end - start) ?? []) {
-    let same = true;
-    for (let i = 0; i < text.length; i++) {
-      if (source.getUint8(start + i) !== text.charCodeAt(i)) { same = false; break; }
-    }
-    if (same) return kind;
+  switch (end - start) {
+    case 2:
+      if (wordEquals(source, start, "if")) return SyntaxKind.IfKeyword;
+      if (wordEquals(source, start, "in")) return SyntaxKind.InKeyword;
+      if (wordEquals(source, start, "as")) return SyntaxKind.AsKeyword;
+      if (wordEquals(source, start, "of")) return SyntaxKind.OfKeyword;
+      break;
+    case 3:
+      if (wordEquals(source, start, "for")) return SyntaxKind.ForKeyword;
+      if (wordEquals(source, start, "new")) return SyntaxKind.NewKeyword;
+      if (wordEquals(source, start, "try")) return SyntaxKind.TryKeyword;
+      if (wordEquals(source, start, "var")) return SyntaxKind.VarKeyword;
+      if (wordEquals(source, start, "let")) return SyntaxKind.LetKeyword;
+      break;
+    case 4:
+      if (wordEquals(source, start, "case")) return SyntaxKind.CaseKeyword;
+      if (wordEquals(source, start, "enum")) return SyntaxKind.EnumKeyword;
+      if (wordEquals(source, start, "null")) return SyntaxKind.NullKeyword;
+      if (wordEquals(source, start, "true")) return SyntaxKind.TrueKeyword;
+      if (wordEquals(source, start, "else")) return SyntaxKind.ElseKeyword;
+      if (wordEquals(source, start, "from")) return SyntaxKind.FromKeyword;
+      if (wordEquals(source, start, "type")) return SyntaxKind.TypeKeyword;
+      break;
+    case 5:
+      if (wordEquals(source, start, "break")) return SyntaxKind.BreakKeyword;
+      if (wordEquals(source, start, "false")) return SyntaxKind.FalseKeyword;
+      if (wordEquals(source, start, "catch")) return SyntaxKind.CatchKeyword;
+      if (wordEquals(source, start, "class")) return SyntaxKind.ClassKeyword;
+      if (wordEquals(source, start, "const")) return SyntaxKind.ConstKeyword;
+      if (wordEquals(source, start, "throw")) return SyntaxKind.ThrowKeyword;
+      if (wordEquals(source, start, "while")) return SyntaxKind.WhileKeyword;
+      if (wordEquals(source, start, "await")) return SyntaxKind.AwaitKeyword;
+      if (wordEquals(source, start, "async")) return SyntaxKind.AsyncKeyword;
+      break;
+    case 6:
+      if (wordEquals(source, start, "export")) return SyntaxKind.ExportKeyword;
+      if (wordEquals(source, start, "return")) return SyntaxKind.ReturnKeyword;
+      if (wordEquals(source, start, "switch")) return SyntaxKind.SwitchKeyword;
+      if (wordEquals(source, start, "delete")) return SyntaxKind.DeleteKeyword;
+      if (wordEquals(source, start, "import")) return SyntaxKind.ImportKeyword;
+      if (wordEquals(source, start, "typeof")) return SyntaxKind.TypeOfKeyword;
+      break;
+    case 7:
+      if (wordEquals(source, start, "default")) return SyntaxKind.DefaultKeyword;
+      if (wordEquals(source, start, "finally")) return SyntaxKind.FinallyKeyword;
+      break;
+    case 8:
+      if (wordEquals(source, start, "continue")) return SyntaxKind.ContinueKeyword;
+      if (wordEquals(source, start, "function")) return SyntaxKind.FunctionKeyword;
+      break;
+    case 9:
+      if (wordEquals(source, start, "interface")) return SyntaxKind.InterfaceKeyword;
+      if (wordEquals(source, start, "satisfies")) return SyntaxKind.SatisfiesKeyword;
+      break;
+    case 10:
+      if (wordEquals(source, start, "instanceof")) return SyntaxKind.InstanceOfKeyword;
+      break;
+    default:
+      break;
   }
   return SyntaxKind.Identifier;
 }
@@ -335,7 +665,7 @@ function templateKind(source: Bytes, start: number, end: number): number {
 export function tokenLength(tokens: TokenTable, tokenLengths: Uint32Array, token: number): number {
   const kind = tokens.kinds[token];
   if (kind === SyntaxKind.EndOfFileToken) return 0;
-  const fixedLength = fixedKindLengths[kind];
+  const fixedLength = fixedKindLength(kind);
   if (fixedLength !== 0) return fixedLength;
 
   let low = 0;
