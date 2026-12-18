@@ -255,16 +255,15 @@ function registerLocalFunctionAliases(source: AstTable, ctx: CompilerContext): v
       if (name === -1 || initializer === -1 ||
           source.kinds[name] !== SyntaxKind.Identifier ||
           source.kinds[initializer] !== SyntaxKind.Identifier) continue;
-      const targetName = readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer));
-      const target = funcIndexInSource(targetName, source, ctx);
+      const target = funcIndexInSourceById(astNameId(source, initializer, ctx), source, ctx);
       if (target === -1) continue;
-      const aliasName = readUtf8(source.source, source.starts[name], nodeLength(source, name));
-      if (funcIndexInSource(aliasName, source, ctx) !== -1) continue;
+      const aliasId = astInternId(source, name, ctx);
+      if (funcIndexInSourceById(aliasId, source, ctx) !== -1) continue;
 
       // A const initialized with a local function is a static call alias, not
       // a runtime variable. Reuse the original declaration and parameter
       // layout so calls through the alias target the same function body.
-      ctx.funcNames.push(writeIntern(aliasName, ctx));
+      ctx.funcNames.push(aliasId);
       ctx.funcParamStarts.push(ctx.funcParamStarts[target] ?? 0);
       ctx.funcParamCounts.push(ctx.funcParamCounts[target] ?? 0);
       ctx.funcLocalCounts.push(ctx.funcLocalCounts[target] ?? 0);
