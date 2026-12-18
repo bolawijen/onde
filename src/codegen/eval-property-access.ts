@@ -500,7 +500,8 @@ function isLinkedSourceArrayElement(
 function isAstTableParameter(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
   const functionIndex = ctx.activeFunction;
   const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex] as AstTable | undefined;
-  if (functionSource === undefined || functionSource.source !== table.source) return false;
+  if (functionSource === undefined || functionSource.source.buffer !== table.source.buffer ||
+      functionSource.source.length !== table.source.length) return false;
 
   const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
   const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
@@ -526,7 +527,8 @@ function isAstTableParameter(table: AstTable, rootId: number, ctx: CompilerConte
 function isAstTableArrayElement(table: AstTable, localId: number, ctx: CompilerContext): boolean {
   const functionIndex = ctx.activeFunction;
   const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex] as AstTable | undefined;
-  if (functionSource === undefined || functionSource.source !== table.source) return false;
+  if (functionSource === undefined || functionSource.source.buffer !== table.source.buffer ||
+      functionSource.source.length !== table.source.length) return false;
 
   const declaration = ctx.funcStmts[functionIndex] ?? -1;
   if (declaration < 0) return false;

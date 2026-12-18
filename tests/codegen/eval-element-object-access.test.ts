@@ -8,6 +8,7 @@ import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
 import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse as parseNative } from "../../src/parser/parse";
+import { Bytes } from "../../src/bytes";
 
 test("AstTable property access falls back when a parameter has an incomplete inferred layout", () => {
   for (const [source, propertyName] of [
@@ -341,7 +342,8 @@ test("untyped objects named table keep their inferred property layout", () => {
 
 test("AstTable parameter metadata survives equivalent source-table wrappers", () => {
   const ast = parse("function read(sourceTable: AstTable) { return sourceTable.source; }");
-  const sourceWrapper = parseNative(ast.source);
+  const separateBytes = new Bytes(ast.source.buffer, ast.source.length);
+  const sourceWrapper = parseNative(separateBytes);
   const ctx = createContext();
   const rootId = writeIntern("sourceTable", ctx);
   const sourceId = writeIntern("source", ctx);
