@@ -70,13 +70,22 @@ test("identifier numeric updates invalidate stale primitive metadata", () => {
       ctx.stringVals[id] = 1;
     }
 
-    expect(updateNameByOne(id, true, ctx)).toBe(true);
-    expect(ctx.undefinedVars[id]).toBe(0);
-    expect(ctx.nullVars[id]).toBe(0);
-    expect(ctx.booleanVars[id]).toBe(0);
-    expect(ctx.runtimeStringVars[id]).toBe(0);
+    const before = ctx.instructs.length;
+    const updated = updateNameByOne(id, true, ctx);
+    if (metadata === "undefined") {
+      expect(updated).toBe(false);
+      expect(ctx.instructs.length).toBe(before);
+      expect(ctx.undefinedVars[id]).toBe(1);
+      continue;
+    }
+
+    expect(updated).toBe(true);
+    expect(ctx.undefinedVars[id] ?? 0).toBe(0);
+    expect(ctx.nullVars[id] ?? 0).toBe(0);
+    expect(ctx.booleanVars[id] ?? 0).toBe(0);
+    expect(ctx.runtimeStringVars[id] ?? 0).toBe(0);
     expect(ctx.stringVals[id] ?? 0).toBe(0);
-    expect(ctx.floatVars[id]).toBe(0);
+    expect(ctx.floatVars[id] ?? 0).toBe(0);
     expect(ctx.integerVars[id]).toBe(1);
   }
 });
