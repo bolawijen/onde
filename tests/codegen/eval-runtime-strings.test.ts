@@ -28,6 +28,20 @@ test("runtime string analysis recognizes conditional string values", () => {
   expect(isConditionalRuntimeString(mixed.ast, mixed.index)).toBe(false);
 });
 
+test("source string methods lower runtime argv receivers by AST shape and intern id", () => {
+  const ctx = createContext();
+  generate(parse(
+    'const message = Bun.argv[2]; ' +
+    'const starts = message.startsWith("run"); ' +
+    'const includes = message.includes("run"); ' +
+    'const directStarts = Bun.argv[2].startsWith("run"); ' +
+    'const directIncludes = Bun.argv[2].includes("run");',
+  ), ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("runtime string analysis recognizes argv values and comparisons", () => {
   const argv = node("const value = Bun.argv[2];", SyntaxKind.ElementAccessExpression);
   expect(isArgvRuntimeString(argv.ast, argv.index)).toBe(true);
