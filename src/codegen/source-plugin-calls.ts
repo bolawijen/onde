@@ -7,9 +7,9 @@ import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
-import { ARG_REG_COUNT, funcIndex, readNameArg } from "./functions";
+import { ARG_REG_COUNT, funcIndex } from "./functions";
 import { loadNameLocation } from "./local-storage";
-import { evalSourceString, getBuffer, bufferSize } from "./tables";
+import { evalSourceString, getBuffer, getBufferById, bufferSize } from "./tables";
 import { tableTypeof, typeofExpression } from "./call-types";
 import * as ts from "typescript";
 import { expandSourceCallArguments } from "./call-spread";
@@ -36,8 +36,8 @@ function writeIdentifierArrayArg(list: number, argIndex: number, id: number, ctx
   return true;
 }
 
-function writeIdentifierBufferArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
-  const buffer = getBuffer(text, ctx);
+function writeIdentifierBufferArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+  const buffer = getBufferById(id, ctx);
   if (buffer === -1) return false;
   const size = bufferSize(buffer, ctx);
   if (size === 1) {
@@ -51,10 +51,10 @@ function writeIdentifierBufferArg(list: number, argIndex: number, text: string, 
 }
 
 function writeIdentifierRuntimeStringArg(
-  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
+  list: number, argIndex: number, id: number, ctx: CompilerContext,
 ): boolean {
-  if (id === -1 || !ctx.runtimeStringVars[id]) return false;
-  const reg = readNameArg(text, ctx);
+  if (id < 0 || !ctx.runtimeStringVars[id]) return false;
+  const reg = ctx.localNames === null ? readNameId(id, ctx) : undefined;
   if (reg === undefined) return false;
   writeArg(list, argIndex, ARG_CSTRING_REGISTER, reg, ctx);
   return true;
@@ -68,10 +68,10 @@ function writeIdentifierStringArg(list: number, argIndex: number, id: number, ct
 }
 
 function writeIdentifierRegisterArg(
-  list: number, argIndex: number, text: string, id: number, ctx: CompilerContext,
+  list: number, argIndex: number, id: number, ctx: CompilerContext,
   savedRegisters: number[],
 ): boolean {
-  const reg = readNameArg(text, ctx);
+  const reg = ctx.localNames === null ? readNameId(id, ctx) : undefined;
   if (reg !== undefined) {
     writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
     return true;
@@ -90,17 +90,16 @@ function writeIdentifierRegisterArg(
   return true;
 }
 
-function writeIdentifierArg(
-  list: number, argIndex: number, text: string, ctx: CompilerContext, savedRegisters: number[],
+function writeIdentifierArgById(
+  list: number, argIndex: number, id: number, ctx: CompilerContext, savedRegisters: number[],
 ): boolean {
-  const id = readIntern(text, ctx);
   if (writeIdentifierConstantArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierArrayArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierObjectArg(list, argIndex, id, ctx)) return true;
-  if (writeIdentifierBufferArg(list, argIndex, text, ctx)) return true;
-  if (writeIdentifierRuntimeStringArg(list, argIndex, text, id, ctx)) return true;
+  if (writeIdentifierBufferArg(list, argIndex, id, ctx)) return true;
+  if (writeIdentifierRuntimeStringArg(list, argIndex, id, ctx)) return true;
   if (writeIdentifierStringArg(list, argIndex, id, ctx)) return true;
-  return writeIdentifierRegisterArg(list, argIndex, text, id, ctx, savedRegisters);
+  return writeIdentifierRegisterArg(list, argIndex, id, ctx, savedRegisters);
 }
 
 function writeNumberArg(list: number, argIndex: number, text: string, ctx: CompilerContext): boolean {
@@ -281,9 +280,8 @@ function writeSourceArg(
   }
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, astText(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    if (writeIdentifierArg(list, argIndex, name, ctx, savedRegisters)) return true;
-    const id = readIntern(name, ctx);
+    const id = astNameId(table, index, ctx);
+    if (writeIdentifierArgById(list, argIndex, id, ctx, savedRegisters)) return true;
     const location = readNameLocation(id, ctx);
     if (!location || savedRegisters.length >= ARG_REG_COUNT) return false;
     const register = nameVarRegister(savedRegisters.length);
