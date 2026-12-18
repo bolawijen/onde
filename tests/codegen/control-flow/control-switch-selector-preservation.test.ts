@@ -19,7 +19,7 @@ function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>
   return false;
 }
 
-function expectSwitchSelectorSpill(instructions: ArrayLike<number>): void {
+function expectSwitchSelectorSpill(instructions: Uint8Array): void {
   const spill = createContext();
   subImm(4, 16, spill);
   store(4, 0, 10, spill);
@@ -28,8 +28,8 @@ function expectSwitchSelectorSpill(instructions: ArrayLike<number>): void {
   load(10, 4, 0, restore);
   addImm(4, 16, restore);
 
-  expect(containsSequence(instructions, spill.instructs)).toBe(true);
-  expect(containsSequence(instructions, restore.instructs)).toBe(true);
+  expect(containsSequence(instructions, spill.instructs.buffer.subarray(0, spill.instructs.length))).toBe(true);
+  expect(containsSequence(instructions, restore.instructs.buffer.subarray(0, restore.instructs.length))).toBe(true);
 }
 
 test("native switch preserves its selector while lowering arithmetic and call case labels", () => {
@@ -47,7 +47,7 @@ test("native switch preserves its selector while lowering arithmetic and call ca
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs.length).toBe(1);
-  expectSwitchSelectorSpill(ctx.instructs);
+  expectSwitchSelectorSpill(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
 });
 
 test("TypeScript switch preserves its selector while lowering arithmetic and call case labels", () => {
