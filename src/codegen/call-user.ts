@@ -1,11 +1,10 @@
 import { SyntaxKind } from "../parser/syntax";
-import { readIntern } from "../name";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, stackArgumentAreaSize } from "./functions";
-import { argRegister, funcIndexInSource, recordCall } from "./functions";
+import { argRegister, funcIndexInSourceById, recordCall } from "./functions";
 import { addImm, call, load, movFloatImm, movImm, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { tableTypeof } from "./call-types";
@@ -48,17 +47,16 @@ function resolveUserFunction(table: AstTable, index: number, ctx: CompilerContex
   const callee = unwrapExpression(table, table.firstChildren[index]);
   if (callee === -1) return -1;
   if (table.kinds[callee] === SyntaxKind.Identifier) {
-    const name = astText(table, callee);
-    const resolved = funcIndexInSource(name, table, ctx);
+    const nameId = astNameId(table, callee, ctx);
+    const resolved = funcIndexInSourceById(nameId, table, ctx);
     if (resolved !== -1) return resolved;
 
     // Imported aliases can own a call site while sharing the original body.
     // Resolve recursive/sibling calls against that body source as a fallback;
     // owner-source lookup remains preferred to avoid cross-module name leaks.
-    const id = readIntern(name, ctx);
-    if (id !== -1) {
+    if (nameId !== -1) {
       for (let i = 0; i < ctx.funcNames.length; i++) {
-        if (ctx.funcNames[i] === id && ctx.funcSources[i] === table) return i;
+        if (ctx.funcNames[i] === nameId && ctx.funcSources[i] === table) return i;
       }
     }
     return -1;
