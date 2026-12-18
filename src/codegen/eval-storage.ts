@@ -84,6 +84,7 @@ export function updateNameByOne(nameId: number, increment: boolean, ctx: Compile
   // previous binding was boolean, null, or undefined. Clear stale primitive
   // tags before later typeof/property analysis observes the binding.
   writeU32(ctx.stringVals, nameId, 0);
+  (ctx.stringVals as unknown as Record<number, number>)[nameId] = 0;
   ctx.runtimeStringVars[nameId] = 0;
   ctx.booleanVars[nameId] = 0;
   ctx.undefinedVars[nameId] = 0;
