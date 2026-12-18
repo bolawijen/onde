@@ -71,9 +71,10 @@ export function generate(ast: AstTable, ctx) {
   ctx.localModuleImportTables.length = 0;
   ctx.localModuleImportSpecs.length = 0;
   ctx.localImportNames.length = 0;
+  internAstNames(ast, ctx);
   // console.debug('generate', {ast, ctx})
-  // visit() distinguishes packed source tables from the TypeScript
-  // compatibility AST. Do not branch on the optional kinds column here.
+  // visit() handles node lowering; source-name interning stays at this
+  // AstTable entry point so the native selfhost path needs no TS AST helpers.
   visit(0, ast, ctx);
 
   // console.debug('after codegen', ctx)
