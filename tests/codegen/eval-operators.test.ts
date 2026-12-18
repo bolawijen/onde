@@ -369,9 +369,9 @@ test("native in does not trust object layouts after possible mutating calls", ()
 
 test("bitwise emitters encode charcode operators with correct x86 opcodes", () => {
   const cases = [
-    [38, 0x21, 4],
-    [124, 0x09, 1],
-    [94, 0x31, 6],
+    [SyntaxKind.AmpersandToken, 0x21, 4],
+    [SyntaxKind.BarToken, 0x09, 1],
+    [SyntaxKind.CaretToken, 0x31, 6],
   ] as const;
 
   for (const [op, opcode, extension] of cases) {
@@ -389,12 +389,12 @@ test("bitwise emitters encode charcode operators with correct x86 opcodes", () =
 
 test("64-bit bitwise emitters preserve REX register extensions", () => {
   const regContext = createContext();
-  bitwiseReg(94, 9, 10, regContext);
+  bitwiseReg(SyntaxKind.CaretToken, 9, 10, regContext);
   expect(Array.from(regContext.instructs.buffer.slice(0, regContext.instructs.length)))
     .toEqual([0x4d, 0x31, 0xd1]);
 
   const immContext = createContext();
-  bitwiseImm(38, 9, -1, immContext);
+  bitwiseImm(SyntaxKind.AmpersandToken, 9, -1, immContext);
   expect(Array.from(immContext.instructs.buffer.slice(0, immContext.instructs.length)))
     .toEqual([0x49, 0x83, 0xe1, 0xff]);
 });
