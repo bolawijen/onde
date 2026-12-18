@@ -8,6 +8,7 @@ import { byteInstanceCapacity, ensureByteInstanceLayout } from "./bytes";
 import { createObjectLayout, evalSourceString, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_BOOLEAN, PROP_UNKNOWN, PROP_UNDEFINED, PROP_FLOAT, stringAddr } from "./tables";
 import { mmap } from "./syscall";
 import { movImm, movFloatImm, pushReg, popReg, storeElem, storeElemImm } from "./control-flow";
+import { astNameId, astText, astTextEquals } from "./ast-text";
 
 type LiteralProperty = { name: string; type: number; value: any };
 
@@ -56,15 +57,15 @@ function sourceValuePropertyType(
     if (callee >= 0 && table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
       const receiver = table.firstChildren[callee];
       const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-      if (receiver >= 0 && property >= 0 && astText(table, receiver) === "Math" &&
-          astText(table, property) === "max") return PROP_FLOAT;
+      if (receiver >= 0 && property >= 0 && astTextEquals(table, receiver, "Math") &&
+          astTextEquals(table, property, "max")) return PROP_FLOAT;
     }
     return PROP_UNKNOWN;
   }
   if (kind === SyntaxKind.Identifier) {
     const name = readUtf8(table.source, table.starts[node], nodeLength(table, node));
-    if (name === "undefined") return PROP_UNDEFINED;
-    const id = readIntern(name, ctx);
+    if (astTextEquals(table, node, "undefined")) return PROP_UNDEFINED;
+    const id = astNameId(table, node, ctx);
     if (id < 0) return PROP_UNKNOWN;
     if (ctx.runtimeStringVars[id] || evalSourceString(table, node, ctx) !== undefined)
       return PROP_STRING;
@@ -487,16 +488,12 @@ function materializeObjectLiteralState(args: any): number | undefined {
       if (state.valueType === PROP_STRING && state.staticString !== undefined)
         args.ctx.objectPropValues[state.slot] = writeIntern(state.staticString, args.ctx);
       if ((state.valueType === PROP_NUMBER || state.valueType === PROP_FLOAT) && args.table.kinds[state.value] === SyntaxKind.Identifier) {
-        state.valueId = readIntern(readUtf8(
-          args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value),
-        ), args.ctx);
+        state.valueId = astNameId(args.table, state.value, args.ctx);
         args.ctx.objectPropValues[state.slot] =
           state.valueId < 0 ? undefined : readNumericConstant(state.valueId, args.ctx);
       }
       if (state.valueType === PROP_OBJECT && args.table.kinds[state.value] === SyntaxKind.Identifier) {
-        state.valueId = readIntern(readUtf8(
-          args.table.source, args.table.starts[state.value], nodeLength(args.table, state.value),
-        ), args.ctx);
+        state.valueId = astNameId(args.table, state.value, args.ctx);
         args.ctx.objectPropObjectIds[state.slot] =
           state.valueId < 0 ? -1 : (args.ctx.objectLayouts[state.valueId] ?? -1);
       }
