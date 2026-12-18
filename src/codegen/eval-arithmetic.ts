@@ -16,6 +16,7 @@ import {
   bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, bitwiseNot32,
   shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm,
   shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
+  JS_SHIFT_COUNT_MASK,
 } from "./bitwise";
 import { astTextEquals, astNameId } from "./ast-text";
 import { numericLiteralValue } from "../parser/ast";
@@ -144,7 +145,7 @@ function constantShiftAmount(table: AstTable, right: number, ctx: CompilerContex
   const kind = table.kinds[right];
   if (kind === SyntaxKind.NumericLiteral) {
     const numeric = numericLiteralValue(table, right);
-    return Number.isFinite(numeric) ? Math.trunc(numeric) & 31 : 0;
+    return Number.isFinite(numeric) ? Math.trunc(numeric) & JS_SHIFT_COUNT_MASK : 0;
   }
   if (kind === SyntaxKind.TrueKeyword) return 1;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return 0;
@@ -155,11 +156,11 @@ function constantShiftAmount(table: AstTable, right: number, ctx: CompilerContex
   const stringValue = evalSourceString(table, right, ctx);
   if (stringValue !== undefined) {
     const numeric = Number(stringValue);
-    return Number.isFinite(numeric) ? Math.trunc(numeric) & 31 : 0;
+    return Number.isFinite(numeric) ? Math.trunc(numeric) & JS_SHIFT_COUNT_MASK : 0;
   }
   const constant = constantNumber(table, right, ctx);
   if (constant === undefined) return undefined;
-  return Number.isFinite(constant) ? Math.trunc(constant) & 31 : 0;
+  return Number.isFinite(constant) ? Math.trunc(constant) & JS_SHIFT_COUNT_MASK : 0;
 }
 
 function applyShiftOperation(
@@ -170,7 +171,7 @@ function applyShiftOperation(
   // value intact around that instruction; RCX cannot itself be the result.
   if (dest === 1) return false;
   if (value && "imm" in value) {
-    const amount = value.imm & 31;
+    const amount = value.imm & JS_SHIFT_COUNT_MASK;
     if (op === BIN_SHL) shiftLeft32Imm(dest, amount, ctx);
     else if (op === BIN_SHR) shiftRight32ArithmeticImm(dest, amount, ctx);
     else shiftRight32LogicalImm(dest, amount, ctx);
