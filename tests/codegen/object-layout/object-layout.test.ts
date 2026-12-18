@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
 import { ensureByteInstanceLayout } from "../../../src/codegen/bytes";
 import { collectFunctions } from "../../../src/codegen/functions";
-import { objectReturnLayout } from "../../../src/codegen/eval-object-layout";
-import { PROP_OBJECT, PROP_UNKNOWN } from "../../../src/codegen/tables";
+import { objectReturnLayout, objectValueLayout } from "../../../src/codegen/eval-object-layout";
+import { createObjectLayout, PROP_OBJECT, PROP_UNKNOWN } from "../../../src/codegen/tables";
+import { writeIntern } from "../../../src/name";
 import { SyntaxKind } from "../../../src/parser/syntax";
 import { parse } from "../../harness";
 
@@ -35,4 +36,35 @@ test("object return layouts retain runtime-valued property slots", () => {
   const callIndex = call.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
   expect(callIndex).toBeGreaterThanOrEqual(0);
   expect(objectReturnLayout(call, callIndex, ctx)).toBe(0);
+});
+
+
+test("nested property paths resolve from the root object toward the leaf", () => {
+  const ctx = createContext();
+  const stateId = writeIntern("state", ctx);
+  const outerId = writeIntern("outer", ctx);
+  const innerId = writeIntern("inner", ctx);
+  const valueId = writeIntern("value", ctx);
+  const rootLayout = createObjectLayout([outerId], ctx);
+  const outerLayout = createObjectLayout([innerId], ctx);
+  const innerLayout = createObjectLayout([valueId], ctx);
+  ctx.objectLayouts[stateId] = rootLayout;
+  const outerSlot = ctx.objectPropStarts[rootLayout];
+  ctx.objectPropValueTypes[outerSlot] = PROP_OBJECT;
+  ctx.objectPropObjectIds[outerSlot] = outerLayout;
+  const innerSlot = ctx.objectPropStarts[outerLayout];
+  ctx.objectPropValueTypes[innerSlot] = PROP_OBJECT;
+  ctx.objectPropObjectIds[innerSlot] = innerLayout;
+
+  const table = parse("state.outer.inner;");
+  let path = -1;
+  for (let node = 0; node < table.nodeCount; node++) {
+    if (table.kinds[node] !== SyntaxKind.PropertyAccessExpression) continue;
+    const receiver = table.firstChildren[node];
+    if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.PropertyAccessExpression)
+      path = node;
+  }
+
+  expect(path).toBeGreaterThanOrEqual(0);
+  expect(objectValueLayout(table, path, ctx)).toBe(innerLayout);
 });
