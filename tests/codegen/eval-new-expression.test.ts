@@ -4,7 +4,7 @@ import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { generateModules } from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { typeScriptAstTable } from "../../src/parser/typescript";
+import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
 
 function nativeNewExpression(source: string) {
