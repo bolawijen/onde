@@ -1,6 +1,7 @@
 import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
+import { PARAM_LAYOUT_LINKED_IMPORT_ARRAY, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
@@ -521,6 +522,26 @@ function forOfRuntimeLayout(table: AstTable, iterable: number, ctx: CompilerCont
   const kind = table.kinds[iterable];
   if (kind === SyntaxKind.Identifier) {
     const id = astNameId(table, iterable, ctx);
+    const functionIndex = ctx.activeFunction;
+    if (functionIndex >= 0) {
+      const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
+      const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
+      for (let parameter = 0; parameter < parameterCount; parameter++) {
+        const layoutIndex = parameterStart + parameter;
+        if (ctx.funcParamNames[layoutIndex] !== id) continue;
+        const layout = ctx.funcParamLayoutStates[layoutIndex];
+        if (layout === PARAM_LAYOUT_LINKED_SOURCE_ARRAY ||
+            layout === PARAM_LAYOUT_LINKED_IMPORT_ARRAY) {
+          return {
+            size: 8,
+            signed: false,
+            stringElements: false,
+            integerElements: false,
+            bytesRecord: false,
+          };
+        }
+      }
+    }
     const buffer = getBufferById(id, ctx);
     if (buffer !== -1) return {
       size: bufferSize(buffer, ctx), signed: bufferSigned(buffer, ctx),
