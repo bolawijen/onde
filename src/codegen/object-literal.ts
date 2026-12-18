@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { nodeLength } from "../parser/ast";
+import { nodeLength, operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readUtf8, readIntern, readNumericConstant } from "../name";
 import { writeIntern } from "../name";
