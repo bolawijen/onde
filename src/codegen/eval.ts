@@ -4,9 +4,9 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { readU32, writeU32 } from "./args";
-import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByteIndexed, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
+import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
@@ -31,7 +31,7 @@ import { applyBinaryOperation } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
-import { literalNullishness, isStringValue, isBooleanConditionSupported } from "./eval-predicates";
+import { literalNullishness, knownTruthiness, isStringValue, isBooleanConditionSupported } from "./eval-predicates";
 import { argvIndex } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 
@@ -65,6 +65,84 @@ const EVAL_R_R11 = 11;
 
 
 
+
+function tableLogicalExpression(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+): boolean {
+  const left = table.firstChildren[index];
+  const right = left < 0 ? -1 : table.nextSiblings[left];
+  if (left < 0 || right < 0) return false;
+  const operator = operatorText(table, index);
+  if (operator !== "&&" && operator !== "||") return false;
+
+  // Static literals have no side effects, so select their value arm directly.
+  const known = knownTruthiness(table, left, ctx);
+  if (known !== undefined) {
+    const selected = operator === "&&"
+      ? (known ? right : left)
+      : (known ? left : right);
+    return exprImpl(dest, table, ctx, selected);
+  }
+
+  // Floating point values use a distinct representation and need their own
+  // unordered/zero-aware truthiness lowering. Do not silently treat their
+  // bit pattern as an integer.
+  const hasFloatIdentifier = (node: number, depth = 0): boolean => {
+    if (node < 0 || depth > 64) return false;
+    if (table.kinds[node] === SyntaxKind.Identifier) {
+      const id = readIntern(astText(table, node), ctx);
+      return id >= 0 && ctx.floatVars[id] === 1;
+    }
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+      if (hasFloatIdentifier(child, depth + 1)) return true;
+    return false;
+  };
+  if (hasFloatIdentifier(left)) return false;
+
+  if (!exprImpl(dest, table, ctx, left)) return false;
+  const stringValue = isStringValue(table, left, ctx);
+  const scratch = dest === 10 ? 11 : 10;
+
+  if (stringValue) {
+    // Strings are C-string pointers: null pointers and empty strings are
+    // falsy, while any non-empty string is truthy.
+    cmp({ reg: dest }, { imm: 0 }, ctx);
+    const nullPointer = jccFalse(cmpJccFalse(CMP_NE), ctx);
+    loadByte(scratch, dest, 0, ctx);
+    cmp({ reg: scratch }, { imm: 0 }, ctx);
+    const emptyString = jccFalse(cmpJccFalse(CMP_NE), ctx);
+
+    if (operator === "&&") {
+      if (!exprImpl(dest, table, ctx, right)) return false;
+      const done = jmp(ctx);
+      const shortCircuit = ctx.instructs.length;
+      patchJump(nullPointer, shortCircuit, ctx);
+      patchJump(emptyString, shortCircuit, ctx);
+      patchJump(done, ctx.instructs.length, ctx);
+      return true;
+    }
+
+    const done = jmp(ctx);
+    const evaluateRight = ctx.instructs.length;
+    patchJump(nullPointer, evaluateRight, ctx);
+    patchJump(emptyString, evaluateRight, ctx);
+    if (!exprImpl(dest, table, ctx, right)) return false;
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
+
+  // Non-string values (numbers, booleans, object/array pointers and nullish
+  // zero) share the current native value ABI's zero/non-zero truthiness.
+  cmp({ reg: dest }, { imm: 0 }, ctx);
+  const shortCircuit = jccFalse(
+    operator === "&&" ? cmpJccFalse(CMP_NE) : cmpJccFalse(CMP_EQ), ctx,
+  );
+  if (!exprImpl(dest, table, ctx, right)) return false;
+  const done = jmp(ctx);
+  patchJump(shortCircuit, ctx.instructs.length, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
 
 function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
   const table = index >= 0 ? expr as AstTable : undefined;
@@ -135,10 +213,11 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (rightArgv !== undefined && table.kinds[left] === SyntaxKind.StringLiteral)
             return argvStringEquals(dest, table, rightArgv, left, ctx);
         }
+        if (operator === "&&" || operator === "||")
+          return tableLogicalExpression(dest, table, index, ctx);
         if (operator === "==" || operator === "===" || operator === "!=" ||
             operator === "!==" || operator === "<" || operator === "<=" ||
-            operator === ">" || operator === ">=" || operator === "&&" || operator === "||" ||
-            operator === "in") {
+            operator === ">" || operator === ">=" || operator === "in") {
           if (!isBooleanConditionSupported(table, index, ctx)) return false;
           const condition = resolveConditionAst(table, ctx, index);
           if (!condition) return false;
