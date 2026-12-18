@@ -1,17 +1,19 @@
 import type { CompilerContext } from "./context";
 
-const OP_AND = 38;
-const OP_OR = 124;
-const OP_XOR = 94;
+export type BitwiseOp = 38 | 124 | 94;
 
-function bitwiseOpcode(op: number): number {
+const OP_AND: BitwiseOp = 38;
+const OP_OR: BitwiseOp = 124;
+const OP_XOR: BitwiseOp = 94;
+
+function bitwiseOpcode(op: BitwiseOp): number {
   if (op === OP_AND) return 0x21;
   if (op === OP_OR) return 0x09;
   if (op === OP_XOR) return 0x31;
   throw new RangeError(`unknown bitwise operator character code: ${op}`);
 }
 
-function bitwiseExtension(op: number): number {
+function bitwiseExtension(op: BitwiseOp): number {
   if (op === OP_AND) return 4;
   if (op === OP_OR) return 1;
   if (op === OP_XOR) return 6;
@@ -31,13 +33,13 @@ function assertRegister(reg: number): void {
     throw new RangeError(`invalid bitwise register: ${reg}`);
 }
 
-export function bitwise32Reg(op: number, dest: number, src: number, ctx: CompilerContext): void {
+export function bitwise32Reg(op: BitwiseOp, dest: number, src: number, ctx: CompilerContext): void {
   assertRegister(dest);
   assertRegister(src);
   ctx.instructs.push(rex(false, src >= 8, dest >= 8), bitwiseOpcode(op), modrmRR(dest, src));
 }
 
-export function bitwise32Imm(op: number, reg: number, imm: number, ctx: CompilerContext): void {
+export function bitwise32Imm(op: BitwiseOp, reg: number, imm: number, ctx: CompilerContext): void {
   assertRegister(reg);
   if (!Number.isSafeInteger(imm) || imm < 0 || imm > 0xffffffff)
     throw new RangeError("invalid 32-bit bitwise immediate");
@@ -48,7 +50,7 @@ export function bitwise32Imm(op: number, reg: number, imm: number, ctx: Compiler
   );
 }
 
-export function bitwiseImm(op: number, reg: number, imm: number, ctx: CompilerContext): void {
+export function bitwiseImm(op: BitwiseOp, reg: number, imm: number, ctx: CompilerContext): void {
   assertRegister(reg);
   if (!Number.isInteger(imm) || imm < -0x80000000 || imm > 0x7fffffff)
     throw new RangeError("bitwise immediate must fit signed 32 bits");
@@ -63,7 +65,7 @@ export function bitwiseImm(op: number, reg: number, imm: number, ctx: CompilerCo
   );
 }
 
-export function bitwiseReg(op: number, dest: number, src: number, ctx: CompilerContext): void {
+export function bitwiseReg(op: BitwiseOp, dest: number, src: number, ctx: CompilerContext): void {
   assertRegister(dest);
   assertRegister(src);
   ctx.instructs.push(rex(true, src >= 8, dest >= 8), bitwiseOpcode(op), modrmRR(dest, src));
