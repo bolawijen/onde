@@ -80,7 +80,7 @@ function isSelfhostIgnoredSpecifier(specifier: string): boolean {
   return specifier === "./parser/typescript" || specifier === "./plugins/index" || specifier === "typescript";
 }
 
-export function moduleImportCount(source: AstTable, selfhost = false): number {
+export function moduleImportCount(source: AstTable): number {
   let count = 0;
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     if (source.kinds[node] !== SyntaxKind.ImportDeclaration &&
@@ -88,14 +88,14 @@ export function moduleImportCount(source: AstTable, selfhost = false): number {
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
       const specifier = decodeStringLiteral(source, child);
-      if (!selfhost || !isSelfhostIgnoredSpecifier(specifier)) count++;
+      if (!isSelfhostIgnoredSpecifier(specifier)) count++;
       break;
     }
   }
   return count;
 }
 
-export function moduleImportAt(source: AstTable, index: number, selfhost = false): string | undefined {
+export function moduleImportAt(source: AstTable, index: number): string | undefined {
   if (!Number.isSafeInteger(index) || index < 0) return undefined;
   let current = 0;
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
@@ -104,7 +104,7 @@ export function moduleImportAt(source: AstTable, index: number, selfhost = false
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
       const specifier = decodeStringLiteral(source, child);
-      if (!selfhost || !isSelfhostIgnoredSpecifier(specifier)) {
+      if (!isSelfhostIgnoredSpecifier(specifier)) {
         if (current === index) return specifier;
         current++;
       }
@@ -114,7 +114,7 @@ export function moduleImportAt(source: AstTable, index: number, selfhost = false
   return undefined;
 }
 
-export function moduleImports(source: AstTable, selfhost = false): string[] {
+export function moduleImports(source: AstTable): string[] {
   const specifiers: string[] = [];
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     if (source.kinds[node] !== SyntaxKind.ImportDeclaration &&
@@ -122,7 +122,7 @@ export function moduleImports(source: AstTable, selfhost = false): string[] {
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       if (source.kinds[child] !== SyntaxKind.StringLiteral) continue;
       const specifier = decodeStringLiteral(source, child);
-      if (selfhost && isSelfhostIgnoredSpecifier(specifier)) break;
+      if (isSelfhostIgnoredSpecifier(specifier)) break;
       specifiers.push(specifier);
       break;
     }
