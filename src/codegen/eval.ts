@@ -1144,7 +1144,13 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     ctx.floatVars[nameId] = isFloatTableExpression(list, nameNode, ctx) ? 1 : 0;
     ctx.booleanVars[nameId] = tableTypeof(list, nameNode, ctx) === "boolean" ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
+    const expressionCheckpoint = ctx.instructs.length;
     if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
+    else {
+      ctx.instructs.length = expressionCheckpoint;
+      if (isFloatTableExpression(list, nameNode, ctx))
+        addWarning(ctx, `float expression at byte ${list.starts[nameNode]} cannot be lowered`);
+    }
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
       const layout = objectReturnLayout(list, nameNode, ctx);
       if (layout >= 0) ctx.objectLayouts[nameId] = layout;
