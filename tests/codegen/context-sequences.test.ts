@@ -22,3 +22,15 @@ test("indexed CompilerContext exception jump sequence supports push", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("CompilerContext finally stack supports push and pop", () => {
+  const ctx = compile(`
+    function updateFinallyStack(ctx, frame) {
+      ctx.finallyStack.push(frame);
+      return ctx.finallyStack.pop();
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
