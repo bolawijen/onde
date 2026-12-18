@@ -13,6 +13,8 @@ import {
   movQXmmFromReg, movFloatImm, movReg, popReg, pushReg, subImm,
 } from "./control-flow";
 import type { FloatBinaryOp } from "./control-flow";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV } from "./ops";
+import type { BinOp } from "./ops";
 import { numericLiteral, objectPropertySlotById, PROP_FLOAT } from "./tables";
 import { objectAccess } from "./object";
 import { isIntegerExpression } from "./eval-integers";
@@ -582,12 +584,18 @@ export function floatExpressionStep(
 
 export function floatAssignment(
   dest: number,
-  op: FloatBinaryOp,
+  op: BinOp,
   left: ts.Expression,
   right: ts.Expression,
   ctx: CompilerContext,
   evalFloat: (expr: ts.Expression, ctx: CompilerContext) => boolean,
 ): boolean {
+  const floatOperator: FloatBinaryOp | undefined =
+    op === BIN_ADD ? SyntaxKind.PlusToken :
+    op === BIN_SUB ? SyntaxKind.MinusToken :
+    op === BIN_MUL ? SyntaxKind.AsteriskToken :
+    op === BIN_DIV ? SyntaxKind.SlashToken : undefined;
+  if (floatOperator === undefined) return false;
   if (!evalFloat(left, ctx)) return false;
   pushAlignedFloatTemporary(ctx);
   if (!evalFloat(right, ctx)) {
@@ -598,7 +606,7 @@ export function floatAssignment(
   popAlignedFloatTemporary(ctx);
   movReg(RAX, R10, ctx);
   movQXmmFromReg(XMM0, RAX, ctx);
-  floatBinary(op, XMM0, XMM1, ctx);
+  floatBinary(floatOperator, XMM0, XMM1, ctx);
   movQRegFromXmm(dest, XMM0, ctx);
   return true;
 }
