@@ -1,11 +1,47 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
-import { readIntern } from "../../src/name";
-import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
+import { compile, parse } from "../harness";
+import { astNameId, astTextEquals } from "../../src/codegen/ast-text";
+import createContext from "../../src/codegen/context";
+import { tablePropertyAccess } from "../../src/codegen/eval-property-access";
 import { typedArrayElementWidth } from "../../src/codegen/eval-element-access";
+import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
+import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { astTextEquals } from "../../src/codegen/ast-text";
-import { parse } from "../harness";
+
+test("AstTable property access falls back when a parameter has an incomplete inferred layout", () => {
+  for (const [source, propertyName] of [
+    ["function read(table) { return table.kinds; }", "kinds"],
+    ["function read(table) { return table.kinds.length; }", "length"],
+  ] as const) {
+    const ast = parse(source);
+    const ctx = createContext();
+    const tableId = writeIntern("table", ctx);
+    const unrelatedId = writeIntern("unrelated", ctx);
+    const tableNode = ast.identify("table");
+    const partialLayout = createObjectLayout([unrelatedId], ctx);
+    ctx.objectLayouts[tableId] = partialLayout;
+
+    ctx.activeFunction = 0;
+    ctx.funcParamStarts[0] = 0;
+    ctx.funcParamCounts[0] = 1;
+    ctx.funcParamNames[0] = tableId;
+    ctx.funcParamLayoutStates = new Uint8Array([1]);
+    ctx.funcParamLayoutIds[0] = partialLayout;
+    writeNameLocation(tableId, ctx);
+
+    const propertyId = writeIntern(propertyName, ctx);
+    const propertyAccess = ast.kinds.findIndex((kind, index) => {
+      if (kind !== SyntaxKind.PropertyAccessExpression) return false;
+      const receiver = ast.firstChildren[index];
+      const property = receiver < 0 ? -1 : ast.nextSiblings[receiver];
+      return property >= 0 && astNameId(ast, property, ctx) === propertyId;
+    });
+
+    expect(astNameId(ast, tableNode, ctx)).toBe(tableId);
+    expect(propertyAccess).toBeGreaterThanOrEqual(0);
+    expect(tablePropertyAccess(0, ast, propertyAccess, ctx, () => false)).toBe(true);
+  }
+});
 
 test("AstTable SoA columns and Bytes fields expose their runtime lengths", () => {
   const ctx = compile(

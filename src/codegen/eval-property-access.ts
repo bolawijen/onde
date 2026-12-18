@@ -458,29 +458,34 @@ export function tableObjectAccess(
     // AstTable is a fixed-layout compiler runtime record. Its parameters are
     // passed between parser/codegen helpers across module boundaries, where
     // ordinary call-site object-layout inference may not have propagated yet.
-    if (rootId >= 0 && layout === -1 &&
+    if (rootId >= 0 &&
         (astTextEquals(table, root, "table") === true || astTextEquals(table, root, "ast") === true ||
          astTextEquals(table, root, "source") === true || astTextEquals(table, root, "entry") === true)) {
       const fieldId = properties[0];
       const fieldIndex = astTableFieldIndex(fieldId, ctx);
-      const tableBase = nameValueRegister(rootId, 8, ctx);
-      if (tableBase === undefined) return undefined;
-      if (properties.length === 1 && fieldIndex >= 0)
-        return { base: tableBase, offset: fieldIndex * 8, slot: -1 };
+      if (fieldIndex >= 0) {
+        // A parameter may carry a partial inferred object layout from one
+        // call site. AstTable is a canonical runtime record, so a missing
+        // field in that partial layout must fall back to its fixed field slot.
+        const fieldSlot = layout < 0 ? -1 : objectPropertySlotById(layout, fieldId, ctx);
+        const tableBase = nameValueRegister(rootId, 8, ctx);
+        if (tableBase === undefined) return undefined;
+        if (properties.length === 1 && (layout < 0 || fieldSlot < 0))
+          return { base: tableBase, offset: fieldIndex * 8, slot: -1 };
 
-      if (properties.length === 2 && fieldIndex >= 0 &&
-          internTextEquals(properties[1], "length", ctx)) {
-        // AstTable's typed columns are SoA runtime arrays: their pointer is
-        // stored in the record and their logical length is at pointer - 16.
-        // source and literalBytes are Bytes records, whose length is +8.
-        if (internTextEquals(fieldId, "source", ctx) ||
-            internTextEquals(fieldId, "literalBytes", ctx)) {
-          loadElem(9, tableBase, fieldIndex * 8, 8, false, ctx);
-          return { base: 9, offset: 8, slot: -1 };
-        }
-        if (astTableArrayField(fieldId, ctx)) {
-          loadElem(9, tableBase, fieldIndex * 8, 8, false, ctx);
-          return { base: 9, offset: -16, slot: -1 };
+        if (properties.length === 2 && internTextEquals(properties[1], "length", ctx)) {
+          // AstTable's typed columns are SoA runtime arrays: their pointer is
+          // stored in the record and their logical length is at pointer - 16.
+          // source and literalBytes are Bytes records, whose length is +8.
+          if (internTextEquals(fieldId, "source", ctx) ||
+              internTextEquals(fieldId, "literalBytes", ctx)) {
+            loadElem(9, tableBase, fieldIndex * 8, 8, false, ctx);
+            return { base: 9, offset: 8, slot: -1 };
+          }
+          if (astTableArrayField(fieldId, ctx)) {
+            loadElem(9, tableBase, fieldIndex * 8, 8, false, ctx);
+            return { base: 9, offset: -16, slot: -1 };
+          }
         }
       }
     }
