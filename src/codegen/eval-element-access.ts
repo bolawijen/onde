@@ -10,7 +10,7 @@ import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { bitwiseConstant32, bitwiseNotConstant32, bitwiseReg, JS_SHIFT_COUNT_MASK, type BitwiseOp } from "./bitwise";
+import { bitwiseReg, JS_SHIFT_COUNT_MASK, type BitwiseOp } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
@@ -338,7 +338,7 @@ export function elementIndexConstant(expression: ts.Expression, ctx: CompilerCon
       if (value === undefined) return undefined;
       if (unary.operator === SyntaxKind.PlusToken) return value;
       if (unary.operator === SyntaxKind.MinusToken) return -value;
-      if (unary.operator === SyntaxKind.TildeToken) return bitwiseNotConstant32(value);
+      if (unary.operator === SyntaxKind.TildeToken) return safeIndexNot(value);
       return undefined;
     }
     case SyntaxKind.BinaryExpression: {
@@ -352,9 +352,9 @@ export function elementIndexConstant(expression: ts.Expression, ctx: CompilerCon
         case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, SyntaxKind.AsteriskToken);
         case SyntaxKind.SlashToken: return safeIndexDivision(left, right);
         case SyntaxKind.PercentToken: return right !== 0 && right !== -1 ? left % right : undefined;
-        case SyntaxKind.AmpersandToken: return bitwiseConstant32(SyntaxKind.AmpersandToken, left, right);
-        case SyntaxKind.BarToken: return bitwiseConstant32(SyntaxKind.BarToken, left, right);
-        case SyntaxKind.CaretToken: return bitwiseConstant32(SyntaxKind.CaretToken, left, right);
+        case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, SyntaxKind.AmpersandToken);
+        case SyntaxKind.BarToken: return safeIndexBitwise(left, right, SyntaxKind.BarToken);
+        case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, SyntaxKind.CaretToken);
         // Match JavaScript ToUint32 shift-count coercion explicitly.
         case SyntaxKind.LessThanLessThanToken: return left << (right & JS_SHIFT_COUNT_MASK);
         case SyntaxKind.GreaterThanGreaterThanToken: return left >> (right & JS_SHIFT_COUNT_MASK);
