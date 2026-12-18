@@ -231,6 +231,24 @@ function assignTableObjectElement(
   const staticString = operator === SyntaxKind.EqualsToken ? evalSourceString(table, right, ctx) : undefined;
   const numericValue = operator === SyntaxKind.EqualsToken ? constantNumber(table, right, ctx) : undefined;
   const rightType = tablePropertyValueType(table, right, ctx);
+  const floatCompoundOperator = operator === SyntaxKind.PlusEqualsToken ||
+    operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||
+    operator === SyntaxKind.SlashEqualsToken;
+  const numericPreviousType = previousType === PROP_NUMBER ||
+    previousType === PROP_BOOLEAN || previousType === PROP_FLOAT;
+  const stringAddition = operator === SyntaxKind.PlusEqualsToken &&
+    (previousType === PROP_STRING || rightType === PROP_STRING ||
+     isStringValue(table, right, ctx));
+  const useFloatCompound = floatCompoundOperator && numericPreviousType &&
+    (operator === SyntaxKind.SlashEqualsToken || previousType === PROP_FLOAT ||
+     callbacks.isFloat(table, right, ctx)) && !stringAddition;
+
+  // A static computed key has a precise slot type, so float lowering is safe
+  // here. Unknown/object slots remain on the conservative rejection path.
+  if (operator !== SyntaxKind.EqualsToken &&
+      ((previousType === PROP_FLOAT || callbacks.isFloat(table, right, ctx) ||
+        operator === SyntaxKind.SlashEqualsToken) && !useFloatCompound))
+    return false;
 
   pushReg(base, ctx);
   let lowered: boolean;
@@ -241,17 +259,36 @@ function assignTableObjectElement(
     } else {
       lowered = callbacks.evaluate(11, table, ctx, right);
     }
+    popReg(base, ctx);
+    if (!lowered) {
+      ctx.instructs.length = checkpoint;
+      return false;
+    }
+    storeElem(base, offset, 11, 8, ctx);
+  } else if (useFloatCompound) {
+    // Keep the stack aligned for nested RHS calls after saving the receiver.
+    subImm(4, 8, ctx);
+    loadElem(11, base, offset, 8, false, ctx);
+    lowered = floatTableCompoundFromValue(
+      11, previousType === PROP_FLOAT, table, right, operator, ctx, callbacks.evaluate,
+    );
+    addImm(4, 8, ctx);
+    popReg(base, ctx);
+    if (!lowered) {
+      ctx.instructs.length = checkpoint;
+      return false;
+    }
+    storeElem(base, offset, 11, 8, ctx);
   } else {
     loadElem(11, base, offset, 8, false, ctx);
     lowered = callbacks.applyCompound(11, operator, table, right, ctx);
+    popReg(base, ctx);
+    if (!lowered) {
+      ctx.instructs.length = checkpoint;
+      return false;
+    }
+    storeElem(base, offset, 11, 8, ctx);
   }
-  popReg(base, ctx);
-  if (!lowered) {
-    ctx.instructs.length = checkpoint;
-    return false;
-  }
-
-  storeElem(base, offset, 11, 8, ctx);
   ctx.objectPropValues[slot] = undefined;
   ctx.objectPropObjectIds[slot] = operator === SyntaxKind.EqualsToken ? assignedLayout : -1;
   if (operator === SyntaxKind.EqualsToken) {
@@ -263,6 +300,8 @@ function assignTableObjectElement(
     else if (rightType === PROP_BOOLEAN &&
         (table.kinds[right] === SyntaxKind.TrueKeyword || table.kinds[right] === SyntaxKind.FalseKeyword))
       ctx.objectPropValues[slot] = table.kinds[right] === SyntaxKind.TrueKeyword ? 1 : 0;
+  } else if (useFloatCompound) {
+    ctx.objectPropValueTypes[slot] = PROP_FLOAT;
   } else if (operator === SyntaxKind.PlusEqualsToken && (previousType === PROP_STRING || rightType === PROP_STRING)) {
     ctx.objectPropValueTypes[slot] = PROP_STRING;
   } else if (previousType === PROP_FLOAT || rightType === PROP_FLOAT) {
