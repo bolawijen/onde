@@ -35,6 +35,51 @@ const CONDITION_R_RAX = 0;
 const XMM0 = 0;
 const XMM1 = 1;
 
+function isTypeScriptIntegerExpression(
+  expression: ts.Expression, ctx: CompilerContext, depth = 0,
+): boolean {
+  if (depth > 64) return false;
+  if (expression.kind === SyntaxKind.ParenthesizedExpression)
+    return isTypeScriptIntegerExpression((expression as ts.ParenthesizedExpression).expression, ctx, depth + 1);
+  if (expression.kind === SyntaxKind.NumericLiteral)
+    return Number.isSafeInteger(Number((expression as ts.NumericLiteral).text.replace(/_/g, "")));
+  if (expression.kind === SyntaxKind.Identifier) {
+    const id = readIntern(identifierText(expression as ts.Identifier), ctx);
+    return id >= 0 && ctx.integerVars[id] === 1;
+  }
+  if (expression.kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = expression as ts.PrefixUnaryExpression;
+    return (unary.operator === SyntaxKind.PlusToken ||
+      unary.operator === SyntaxKind.MinusToken ||
+      unary.operator === SyntaxKind.TildeToken) &&
+      isTypeScriptIntegerExpression(unary.operand, ctx, depth + 1);
+  }
+  if (expression.kind === SyntaxKind.BinaryExpression) {
+    const binary = expression as ts.BinaryExpression;
+    const operator = binary.operatorToken.kind;
+    const integerOperators = [
+      SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken,
+      SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken,
+      SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken,
+      SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
+    ];
+    return integerOperators.includes(operator) &&
+      isTypeScriptIntegerExpression(binary.left, ctx, depth + 1) &&
+      isTypeScriptIntegerExpression(binary.right, ctx, depth + 1);
+  }
+  return false;
+}
+
+function isActiveTableParameter(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  if (ctx.activeFunction < 0 || table.kinds[index] !== SyntaxKind.Identifier) return false;
+  const nameId = readIntern(astText(table, index), ctx);
+  const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+  const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+  for (let parameter = 0; parameter < count; parameter++)
+    if (ctx.funcParamNames[start + parameter] === nameId) return true;
+  return false;
+}
+
 function emitFloatBooleanResult(
   destination: number, operator: string, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
@@ -140,9 +185,12 @@ function resolveTypeScriptFloatComparison(
 ): { left: Operand; right: Operand; jcc: number } | undefined {
   if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator))
     return undefined;
-  if (typeofExpression(left, ctx) !== "number" ||
+  if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator) ||
+      typeofExpression(left, ctx) !== "number" ||
       typeofExpression(right, ctx) !== "number" ||
-      !(isFloatExpression(left, ctx) || isFloatExpression(right, ctx))) return undefined;
+      !(isFloatExpression(left, ctx) || isFloatExpression(right, ctx)) ||
+      !(isFloatExpression(left, ctx) || isTypeScriptIntegerExpression(left, ctx)) ||
+      !(isFloatExpression(right, ctx) || isTypeScriptIntegerExpression(right, ctx))) return undefined;
 
   const checkpoint = ctx.instructs.length;
   const callOperandCheckpoint = ctx.callOperands.length;
@@ -608,6 +656,13 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
   if (isFloatTableExpression(table, leftNode, ctx) ||
       isFloatTableExpression(table, rightNode, ctx))
     return resolveTableFloatComparison(table, leftNode, rightNode, operator, ctx);
+  if (tableTypeof(table, leftNode, ctx) === "number" &&
+      tableTypeof(table, rightNode, ctx) === "number" &&
+      (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
+    return undefined;
+  if ((isActiveTableParameter(table, leftNode, ctx) || isActiveTableParameter(table, rightNode, ctx)) &&
+      (tableTypeof(table, leftNode, ctx) === undefined || tableTypeof(table, rightNode, ctx) === undefined))
+    return undefined;
   if (op === undefined) {
     if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
@@ -710,8 +765,16 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   }
   if (isFloatTableExpression(table, index, ctx))
     return resolveTableFloatTruthiness(table, index, ctx);
-  if (kind === SyntaxKind.BinaryExpression)
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, index);
+    if (operator !== "&&" && operator !== "||" &&
+        tableTypeof(table, index, ctx) === "number" &&
+        !isIntegerExpression(table, index, ctx)) return undefined;
     return resolveTableBinaryCondition(table, index, ctx);
+  }
+  if (tableTypeof(table, index, ctx) === "number" &&
+      !isIntegerExpression(table, index, ctx)) return undefined;
+  if (isActiveTableParameter(table, index, ctx)) return undefined;
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
   if (isStringValue(table, index, ctx))
     return resolveStringTruthiness(R_R10, ctx);
@@ -761,6 +824,8 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
   if (expr.kind !== SyntaxKind.BinaryExpression) {
     if (isFloatExpression(expr, ctx))
       return resolveTypeScriptFloatTruthiness(expr, ctx);
+    if (typeofExpression(expr, ctx) === "number" &&
+        !isTypeScriptIntegerExpression(expr, ctx)) return undefined;
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     if (typeofExpression(expr, ctx) === "string")
       return resolveStringTruthiness(R_R10, ctx);
@@ -772,6 +837,8 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
     // A non-comparison binary expression can still produce an IEEE-754 Number.
     if (isFloatExpression(expr, ctx))
       return resolveTypeScriptFloatTruthiness(expr, ctx);
+    if (typeofExpression(expr, ctx) === "number" &&
+        !isTypeScriptIntegerExpression(expr, ctx)) return undefined;
     // Materialise other values and use string-length truthiness when needed.
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     if (typeofExpression(expr, ctx) === "string")
@@ -780,6 +847,10 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
   }
   if (isFloatExpression(be.left, ctx) || isFloatExpression(be.right, ctx))
     return resolveTypeScriptFloatComparison(be.left, be.right, be.operatorToken.getText(), ctx);
+  if (typeofExpression(be.left, ctx) === "number" &&
+      typeofExpression(be.right, ctx) === "number" &&
+      (!isTypeScriptIntegerExpression(be.left, ctx) || !isTypeScriptIntegerExpression(be.right, ctx)))
+    return undefined;
   const missing = resolveMissingPropertyComparison(be, op, ctx);
   return missing ?? resolveTypeScriptBinaryOperands(be, op, ctx);
 }
