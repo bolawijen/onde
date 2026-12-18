@@ -16,12 +16,6 @@ import { sourceCallArguments } from "./call-spread";
 
 const CALL_CALL_R_RAX = 0;
 
-function siblingCount(table: AstTable, first: number): number {
-  let count = 0;
-  for (let sibling = first; sibling !== -1; sibling = table.nextSiblings[sibling]) count++;
-  return count;
-}
-
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
   const namespaceId = readIntern(astText(table, receiver), ctx);
   const memberId = readIntern(astText(table, property), ctx);
