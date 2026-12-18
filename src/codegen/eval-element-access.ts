@@ -10,7 +10,7 @@ import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { bitwiseReg, type BitwiseOp } from "./bitwise";
+import { bitwiseReg, JS_SHIFT_COUNT_MASK, type BitwiseOp } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
@@ -98,9 +98,9 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case SyntaxKind.BarToken: return safeIndexBitwise(leftValue, rightValue, SyntaxKind.BarToken);
       case SyntaxKind.CaretToken: return safeIndexBitwise(leftValue, rightValue, SyntaxKind.CaretToken);
       // JavaScript masks every shift count to the low five bits, including negatives.
-      case SyntaxKind.LessThanLessThanToken: return leftValue << (rightValue & 31);
-      case SyntaxKind.GreaterThanGreaterThanToken: return leftValue >> (rightValue & 31);
-      case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return leftValue >>> (rightValue & 31);
+      case SyntaxKind.LessThanLessThanToken: return leftValue << (rightValue & JS_SHIFT_COUNT_MASK);
+      case SyntaxKind.GreaterThanGreaterThanToken: return leftValue >> (rightValue & JS_SHIFT_COUNT_MASK);
+      case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return leftValue >>> (rightValue & JS_SHIFT_COUNT_MASK);
       default: return undefined;
     }
   }
@@ -356,9 +356,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.BarToken: return safeIndexBitwise(left, right, SyntaxKind.BarToken);
         case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, SyntaxKind.CaretToken);
         // Match JavaScript ToUint32 shift-count coercion explicitly.
-        case SyntaxKind.LessThanLessThanToken: return left << (right & 31);
-        case SyntaxKind.GreaterThanGreaterThanToken: return left >> (right & 31);
-        case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return left >>> (right & 31);
+        case SyntaxKind.LessThanLessThanToken: return left << (right & JS_SHIFT_COUNT_MASK);
+        case SyntaxKind.GreaterThanGreaterThanToken: return left >> (right & JS_SHIFT_COUNT_MASK);
+        case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return left >>> (right & JS_SHIFT_COUNT_MASK);
         default: return undefined;
       }
     }
