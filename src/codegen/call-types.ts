@@ -51,9 +51,8 @@ function literalNumberValue(table: AstTable, index: number): number | undefined 
   }
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return sign * numericLiteralValue(table, node);
-  const source = astText(table, node).replaceAll("_", "");
   if (kind === SyntaxKind.BigIntLiteral && !unaryPlus) {
-    const value = Number(source.slice(0, -1));
+    const value = numericLiteralValue(table, node);
     return Number.isSafeInteger(value) ? sign * value : undefined;
   }
   return undefined;
@@ -258,10 +257,8 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
       kind === SyntaxKind.VoidExpression) return false;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return astText(table, node).length > 2;
-  if (kind === SyntaxKind.BigIntLiteral) {
-    const digits = astText(table, node).replaceAll("_", "").slice(0, -1).replace(/^0[xbo]/i, "");
-    return /[1-9a-f]/i.test(digits);
-  }
+  if (kind === SyntaxKind.BigIntLiteral)
+    return numericLiteralValue(table, node) !== 0;
   if (kind === SyntaxKind.NumericLiteral)
     return numericLiteralValue(table, node) !== 0;
   if (kind === SyntaxKind.ConditionalExpression) {
@@ -383,7 +380,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
           valueNode = table.firstChildren[valueNode];
       }
       if (table.kinds[valueNode] === SyntaxKind.BigIntLiteral) {
-        const value = Number(astText(table, valueNode).replaceAll("_", "").slice(0, -1));
+        const value = numericLiteralValue(table, valueNode);
         if (!Number.isSafeInteger(value)) return undefined;
         return negative ? value !== 1 : value !== -1;
       }
