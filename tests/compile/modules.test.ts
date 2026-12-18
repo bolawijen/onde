@@ -316,9 +316,8 @@ test("linked dependency resolves a named plugin import", () => {
   ctx.modules = [{
     specifier: "probe",
     loader: "object",
-    members: {
-      ping: (_args, state) => { state.instructs.push(0x90); },
-    },
+    memberNames: ["ping"],
+    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
   }];
 
   generateModules(
@@ -339,9 +338,8 @@ test("linked dependency accepts a plugin side-effect import", () => {
   ctx.modules = [{
     specifier: "probe",
     loader: "object",
-    members: {
-      ping: (_args, state) => { state.instructs.push(0x90); },
-    },
+    memberNames: ["ping"],
+    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
   }];
 
   generateModules(
@@ -570,9 +568,8 @@ test("import binds an aliased plugin function to its local name", () => {
   ctx.modules = [{
     specifier: "probe",
     loader: "object",
-    members: {
-      ping: (_args, state) => { state.instructs.push(0x90); },
-    },
+    memberNames: ["ping"],
+    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
   }];
 
   generate(parse('import { ping as pong } from "probe"; pong();'), ctx);
@@ -586,9 +583,8 @@ test("import lowers a plugin namespace and member call", () => {
   ctx.modules = [{
     specifier: "probe",
     loader: "object",
-    members: {
-      ping: (_args, state) => { state.instructs.push(0x90); },
-    },
+    memberNames: ["ping"],
+    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
   }];
 
   generate(parse('import * as api from "probe"; api.ping();'), ctx);
@@ -734,9 +730,8 @@ test("linked dependency lowers a plugin namespace import", () => {
   ctx.modules = [{
     specifier: "probe",
     loader: "object",
-    members: {
-      ping: (_args, state) => { state.instructs.push(0x90); },
-    },
+    memberNames: ["ping"],
+    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
   }];
 
   generateModules(
@@ -757,9 +752,8 @@ test("side-effect import accepts a registered plugin module without bindings", (
   ctx.modules = [{
     specifier: "probe",
     loader: "object",
-    members: {
-      ping: (_args, state) => { state.instructs.push(0x90); },
-    },
+    memberNames: ["ping"],
+    memberFunctions: [(_args, state) => { state.instructs.push(0x90); }],
   }];
 
   generate(parse('import "probe";'), ctx);
