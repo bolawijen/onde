@@ -74,20 +74,20 @@ export function isFloatTableExpression(
     const functionId = astNameId(table, callee, ctx);
     const functionIndex = funcIndexById(functionId, ctx);
     if (functionIndex < 0) return false;
-    const functionSource = ctx.funcSources[functionIndex] as AstTable | undefined;
+    const source = ctx.funcSources[functionIndex] as AstTable | undefined;
     const declaration = ctx.funcStmts[functionIndex];
-    if (!functionSource?.kinds || declaration < 0 ||
-        functionSource.kinds[declaration] !== SyntaxKind.FunctionDeclaration) return false;
-    let body = functionSource.firstChildren[declaration];
-    while (body !== -1 && functionSource.kinds[body] !== SyntaxKind.Block)
-      body = functionSource.nextSiblings[body];
+    if (!source?.kinds || declaration < 0 ||
+        source.kinds[declaration] !== SyntaxKind.FunctionDeclaration) return false;
+    let body = source.firstChildren[declaration];
+    while (body !== -1 && source.kinds[body] !== SyntaxKind.Block)
+      body = source.nextSiblings[body];
     if (body === -1) return false;
-    const statement = functionSource.firstChildren[body];
-    if (statement === -1 || functionSource.kinds[statement] !== SyntaxKind.ReturnStatement ||
-        functionSource.nextSiblings[statement] !== -1) return false;
-    const returnValue = functionSource.firstChildren[statement];
+    const statement = source.firstChildren[body];
+    if (statement === -1 || source.kinds[statement] !== SyntaxKind.ReturnStatement ||
+        source.nextSiblings[statement] !== -1) return false;
+    const returnValue = source.firstChildren[statement];
     return returnValue !== -1 &&
-      isFloatTableExpression(functionSource, returnValue, ctx, depth + 1);
+      isFloatTableExpression(source, returnValue, ctx, depth + 1);
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[expression];
