@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
 import { expr } from "../../src/codegen/eval";
+import { elementIndexConstant } from "../../src/codegen/eval-element-access";
 import { compile } from "../harness";
 
 test("element index bitwise constants preserve native 64-bit semantics", () => {
@@ -33,3 +34,25 @@ test("TypeScript expression adapter folds bitwise element indexes with 32-bit co
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+
+test("elementIndexConstant preserves native 64-bit bitwise operands", () => {
+  const ctx = compile("");
+  const source = createSourceFile(
+    "element-index-bitwise.ts",
+    [
+      "const andValue = 4294967297 & 3;",
+      "const orValue = 4294967296 | 1;",
+      "const xorValue = 4294967296 ^ 4294967299;",
+      "const notValue = ~4294967294;",
+    ].join(" "),
+    ScriptTarget.Latest,
+    true,
+  );
+  const expressions = source.statements.map(statement =>
+    (statement as import("typescript").VariableStatement)
+      .declarationList.declarations[0].initializer!,
+  );
+
+  expect(expressions.map(expression => elementIndexConstant(expression, ctx)))
+    .toEqual([1, 4294967297, 3, -4294967295]);
+});
