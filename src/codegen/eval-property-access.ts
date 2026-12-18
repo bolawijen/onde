@@ -518,8 +518,10 @@ function finallyFrameObjectLayout(ctx: CompilerContext): number {
 }
 
 function isFinallyFrameIdentifier(table: AstTable, root: number, ctx: CompilerContext): boolean {
-  if (astTextEquals(table, root, "finallyFrame")) return true;
-  return astTextEquals(table, root, "frame") && ctx.activeFunction >= 0 &&
+  if (ctx.activeFunction < 0) return false;
+  if (astTextEquals(table, root, "finallyFrame"))
+    return internTextEquals(ctx.funcNames[ctx.activeFunction], "visitStatement", ctx);
+  return astTextEquals(table, root, "frame") &&
     internTextEquals(ctx.funcNames[ctx.activeFunction], "runPendingFinalizers", ctx);
 }
 
