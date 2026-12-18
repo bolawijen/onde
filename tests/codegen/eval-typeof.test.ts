@@ -8,6 +8,14 @@ function internedText(ctx: ReturnType<typeof createContext>): string {
   );
 }
 
+test("typeof built-in identifiers classifies packed AST names without string decoding", () => {
+  const ctx = createContext();
+  generate(parse("const kind = typeof Bun;"), ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(internedText(ctx)).toContain("object");
+});
+
 test("typeof boolean module bindings preserves the boolean primitive type", () => {
   const ctx = createContext();
   generate(parse("const flag = true; const kind = typeof flag;"), ctx);
