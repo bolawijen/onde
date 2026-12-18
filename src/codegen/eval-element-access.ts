@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { AST_FLAG_OPTIONAL_ACCESS, operatorText } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { readIntern, readNameId, readNameLocation, readNumericConstant } from "../name";
+import { readIntern, readNameId, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import {
@@ -13,12 +13,14 @@ import {
 import { bitwiseReg } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
-import { getBuffer, bufferSize, bufferSigned, evalString } from "./tables";
+import { getBuffer, bufferSize, bufferSigned, evalString, evalSourceString, objectPropertySlotById } from "./tables";
 import { stringChar } from "./string";
 import { nameValueRegister } from "./eval-storage";
 import { loadNameLocation } from "./local-storage";
 import { argvIndex } from "./eval-strings";
 import { elementDisplacement } from "./element-displacement";
+import { constantNumber } from "./eval-constants";
+import { objectValueLayout } from "./eval-object-layout";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
@@ -145,6 +147,59 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
   return false;
 }
 
+function staticObjectElementKey(
+  table: AstTable, argument: number, ctx: CompilerContext,
+): string | undefined {
+  const stringValue = evalSourceString(table, argument, ctx);
+  if (stringValue !== undefined) return stringValue;
+  const numberValue = constantNumber(table, argument, ctx);
+  if (numberValue !== undefined && Number.isFinite(numberValue)) return String(numberValue);
+  return undefined;
+}
+
+function tableObjectElementAccess(
+  dest: number,
+  table: AstTable,
+  object: number,
+  argument: number,
+  ctx: CompilerContext,
+  evaluate: TableEvaluator,
+): boolean | undefined {
+  const key = staticObjectElementKey(table, argument, ctx);
+  if (key === undefined) return undefined;
+  const layout = objectValueLayout(table, object, ctx);
+  if (layout < 0) return undefined;
+
+  const propertyId = writeIntern(key, ctx);
+  const slot = objectPropertySlotById(layout, propertyId, ctx);
+  if (slot < 0) {
+    // Ordinary object literals have no own property at this key. Avoid
+    // silently returning undefined for Object.prototype members.
+    if ([
+      "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+      "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
+      "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+    ].includes(key)) return false;
+    movImm(dest, 0, ctx);
+    return true;
+  }
+
+  const baseRegister = dest === 8 ? 9 : 8;
+  let base: number | undefined;
+  if (table.kinds[object] === SyntaxKind.Identifier) {
+    base = nameValueRegister(readIntern(astText(table, object), ctx), baseRegister, ctx);
+  } else if (evaluate(baseRegister, table, ctx, object)) {
+    base = baseRegister;
+  }
+  if (base === undefined || base === dest) return false;
+
+  const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+  if (!Number.isSafeInteger(offset) || offset < -0x80000000 || offset > 0x7fffffff)
+    return false;
+  loadElem(dest, base, offset, 8, false, ctx);
+  return true;
+}
+
 export function tableElementAccess(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
@@ -160,6 +215,9 @@ export function tableElementAccess(
   if (obj < 0) return false;
   const arg = table.nextSiblings[obj];
   if (arg < 0) return false;
+
+  const objectProperty = tableObjectElementAccess(dest, table, obj, arg, ctx, evaluate);
+  if (objectProperty !== undefined) return objectProperty;
 
   // Selfhost code indexes context-owned arrays and Bytes buffers through
   // receivers such as ctx.patchIndexes and ctx.instructs.buffer.
