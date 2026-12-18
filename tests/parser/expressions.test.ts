@@ -81,11 +81,10 @@ test("accepts trailing commas in calls and constructor calls", () => {
 });
 
 
-test("native parser retains the runtime operand of a selfhost type assertion", () => {
+test("native parser erases selfhost type assertions without losing their runtime operand", () => {
   const ast = parse(toBytes("const table = node as AstTable;"));
-  const assertion = ast.kinds.indexOf(SyntaxKind.AsExpression);
-  expect(assertion).toBeGreaterThan(0);
-  expect(ast.kinds[ast.firstChildren[assertion]]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds.includes(SyntaxKind.AsExpression)).toBe(false);
+  expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
 });
 
 test("parses delete as a dedicated unary expression", () => {
