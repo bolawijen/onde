@@ -80,7 +80,15 @@ export function updateNameByOne(nameId: number, increment: boolean, ctx: Compile
   if (increment) addImm(reg, 1, ctx);
   else subImm(reg, 1, ctx);
   storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
-  // A write invalidates any compile-time string cached for this mutable name.
+  // Numeric update expressions produce a number regardless of whether the
+  // previous binding was boolean, null, or undefined. Clear stale primitive
+  // tags before later typeof/property analysis observes the binding.
   writeU32(ctx.stringVals, nameId, 0);
+  ctx.runtimeStringVars[nameId] = 0;
+  ctx.booleanVars[nameId] = 0;
+  ctx.undefinedVars[nameId] = 0;
+  ctx.nullVars[nameId] = 0;
+  ctx.floatVars[nameId] = 0;
+  ctx.integerVars[nameId] = 1;
   return true;
 }
