@@ -1,4 +1,4 @@
-import { nodeLength, numericLiteralIsSafeInteger } from "../../src/parser/ast";
+import { nodeLength, numericLiteralIsSafeInteger, numericLiteralValue } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { lex } from "../../src/parser/lexer";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -39,24 +39,20 @@ test("keeps binary, octal, decimal, and hexadecimal literals as numeric tokens",
 test("parses numeric values in an array literal", () => {
   const ast = parse(toBytes("([0b101010, 0o755, 42, 0x2a]);"));
   const values = Array.from(ast.kinds).flatMap((kind, index) =>
-    kind === SyntaxKind.NumericLiteral
-      ? [readUtf8(ast.source, ast.starts[index], nodeLength(ast, index))]
-      : [],
+    kind === SyntaxKind.NumericLiteral ? [numericLiteralValue(ast, index)] : [],
   );
   expect(ast.kinds).toContain(SyntaxKind.ArrayLiteralExpression);
-  expect(values).toEqual(["0b101010", "0o755", "42", "0x2a"]);
+  expect(values).toEqual([42, 493, 42, 42]);
 });
 
 test("parses numeric values in an object literal", () => {
   const ast = parse(toBytes("({ binary: 0b101010, octal: 0o755, decimal: 42, hex: 0x2a });"));
   const values = Array.from(ast.kinds).flatMap((kind, index) =>
-    kind === SyntaxKind.NumericLiteral
-      ? [readUtf8(ast.source, ast.starts[index], nodeLength(ast, index))]
-      : [],
+    kind === SyntaxKind.NumericLiteral ? [numericLiteralValue(ast, index)] : [],
   );
   expect(ast.kinds).toContain(SyntaxKind.ObjectLiteralExpression);
   expect(ast.kinds.filter((kind) => kind === SyntaxKind.PropertyAssignment)).toHaveLength(4);
-  expect(values).toEqual(["0b101010", "0o755", "42", "0x2a"]);
+  expect(values).toEqual([42, 493, 42, 42]);
 });
 
 test("parses object spread properties", () => {
@@ -237,7 +233,7 @@ test("parses other scalar values in array and object literals", () => {
     for (const kind of scalarKinds) expect(ast.kinds).toContain(kind);
     const numericValues = Array.from(ast.kinds).flatMap((kind, index) =>
       kind === SyntaxKind.NumericLiteral
-        ? [readUtf8(ast.source, ast.starts[index], nodeLength(ast, index))]
+        ? [numericLiteralValue(ast, index)]
         : [],
     );
     const unaryOperators = Array.from(ast.kinds).flatMap((kind, index) =>
@@ -245,11 +241,27 @@ test("parses other scalar values in array and object literals", () => {
         ? [ast.operatorKinds[index]]
         : [],
     );
-    expect(numericValues).toEqual(["1244", "121", "1.5", "1_200"]);
+    expect(numericValues).toEqual([1244, 121, 1.5, 1200]);
     expect(unaryOperators).toEqual([SyntaxKind.MinusToken, SyntaxKind.PlusToken]);
   }
   expect(array.kinds).toContain(SyntaxKind.ArrayLiteralExpression);
   expect(object.kinds.filter((kind) => kind === SyntaxKind.PropertyAssignment)).toHaveLength(9);
+});
+
+test("parses decimal, exponent, radix, and BigInt literal values from bytes", () => {
+  const ast = parse(toBytes("[1_234, 1.25, 1e3, 0xff, 0b101, 0o17, 123n, 0xffn];"));
+  const values = Array.from(ast.kinds).flatMap((kind, index) =>
+    kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral
+      ? [numericLiteralValue(ast, index)]
+      : [],
+  );
+  expect(values).toEqual([1234, 1.25, 1000, 255, 5, 15, 123, 255]);
+});
+
+test("rejects misplaced numeric separators and incomplete exponents", () => {
+  for (const literal of ["1__2", "1_", "1_.2", "1._2", "1e", "1e+", "1e_2", "0x_FF", "0b1_"]) {
+    expect(() => parse(toBytes(`[${literal}];`))).toThrow();
+  }
 });
 
 test("checks safe integer numeric tokens directly from source bytes", () => {
