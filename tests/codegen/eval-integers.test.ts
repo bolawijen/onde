@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
 import { isIntegerExpression } from "../../src/codegen/eval-integers";
+import { collectFunctions } from "../../src/codegen/functions";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -25,4 +26,32 @@ test("integer analysis recognizes length properties", () => {
   const { ast, index } = expressionIndex("const value = input.length;", SyntaxKind.PropertyAccessExpression);
   expect(index).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, index, createContext())).toBe(true);
+});
+
+
+test("integer call analysis proves arithmetic return paths despite thrown error messages", () => {
+  const ast = parse(
+    'function align(value: number): number { ' +
+    'if (value < 0) throw new RangeError("invalid value"); ' +
+    'return value + (4096 - value % 4096) % 4096; ' +
+    '} align(2048);',
+  );
+  const ctx = createContext();
+  collectFunctions(ast, ctx, false);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+
+  expect(call).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, call, ctx)).toBe(true);
+});
+
+test("integer call analysis rejects a function with fractional return values", () => {
+  const ast = parse(
+    'function half(value: number): number { return value / 2; } half(8);',
+  );
+  const ctx = createContext();
+  collectFunctions(ast, ctx, false);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+
+  expect(call).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, call, ctx)).toBe(false);
 });
