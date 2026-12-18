@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
+import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";

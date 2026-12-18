@@ -1,9 +1,9 @@
-import * as ts from "../../lib/typescript.js";
-import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable } from "./ast";
-import type { AstTable } from "./ast";
-import { parse } from "./parse";
-import { Bytes } from "../bytes";
-import { SyntaxKind } from "./syntax";
+import * as ts from "../../../lib/typescript.js";
+import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable } from "../../../src/parser/ast";
+import type { AstTable } from "../../../src/parser/ast";
+import { parse } from "../../../src/parser/parse";
+import { Bytes } from "../../../src/bytes";
+import { SyntaxKind } from "../../../src/parser/syntax";
 
 type NormalizedChild = ts.Node | {
   kind: number;
