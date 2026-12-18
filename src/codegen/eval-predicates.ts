@@ -97,8 +97,8 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
   // every operand has a proven integer or float64 machine representation.
   if (tableTypeof(table, index, ctx) === "number") return true;
   if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
-      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.StringLiteral ||
-      kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
+      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
+      kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
   if (kind === SyntaxKind.ElementAccessExpression)
     return argvIndex(table, index) !== undefined || isIntegerExpression(table, index, ctx);
   if (kind === SyntaxKind.CallExpression) {
