@@ -2,6 +2,7 @@ import { readInternBytes, readUtf8, writeInternBytes } from "../name";
 import type { CompilerContext } from "./context";
 import { nodeLength } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
+import { SyntaxKind } from "../parser/syntax";
 
 const utf8Encoder = new TextEncoder();
 
@@ -30,7 +31,7 @@ export function internAstNames(table: AstTable, ctx: CompilerContext): void {
   }
   if (sources.has(table)) return;
   for (let index = 0; index < table.kinds.length; index++)
-    if (table.kinds[index] === 1) astInternId(table, index, ctx);
+    if (table.kinds[index] === SyntaxKind.Identifier) astInternId(table, index, ctx);
   sources.add(table);
 }
 
