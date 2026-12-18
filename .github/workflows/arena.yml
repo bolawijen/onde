@@ -2,20 +2,6 @@ name: Onde Arena
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/native-compiler
-    paths:
-      - .github/workflows/arena.yml
-      - arena/cases/**
-      - arena/cases/fs.ts
-      - arena/cases/fs-read.ts
-      - arena/run-all.ts
-      - arena/arena.ts
-      - src/codegen/**
-      - src/parser/**
-      - src/plugins/fs.ts
-
 permissions:
   contents: read
 
