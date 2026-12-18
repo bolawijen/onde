@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
 import { isIntegerExpression } from "../../src/codegen/eval-integers";
 import { collectFunctions } from "../../src/codegen/functions";
+import { writeIntern } from "../../src/name";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -20,6 +21,22 @@ test("integer analysis rejects fractional arithmetic", () => {
   const { ast, index } = expressionIndex("const value = 1.5 + 2;", SyntaxKind.BinaryExpression);
   expect(index).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, index, createContext())).toBe(false);
+});
+
+test("integer analysis recognizes AST integer columns through scoped table properties", () => {
+  const ast = parse(
+    "function inspect(scope) { return scope.table.kinds[0]; }",
+  );
+  const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  const ctx = createContext();
+  const scopeId = writeIntern("scope", ctx);
+  ctx.activeFunction = 0;
+  ctx.funcParamStarts[0] = 0;
+  ctx.funcParamCounts[0] = 1;
+  ctx.funcParamNames[0] = scopeId;
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, index, ctx)).toBe(true);
 });
 
 test("integer analysis recognizes length properties", () => {
