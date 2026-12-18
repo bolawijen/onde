@@ -8,7 +8,7 @@ import { readNameId, readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import { mmapPreservingRegisters } from "./syscall";
 import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, storeElemIndexed } from "./control-flow";
-import { CMP_NE, CMP_EQ, CMP_GE } from "./ops";
+import { CMP_NE, CMP_EQ, CMP_GE, CMP_LT } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
 
 const R10 = 10;
