@@ -265,7 +265,7 @@ export function popLocalNameScope(ctx: CompilerContext): void {
 export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
   const ctxField_localNames = ctx.localNames;
   if (id < 0) return undefined;
-  if (!ctx.localNames)
+  if (!ctxField_localNames)
     throw new Error("local stack slots can only be allocated while emitting a function");
   if (ctx.localNameScopes.length === 0) pushLocalNameScope(ctx);
   const scope = ctx.localNameScopes[ctx.localNameScopes.length - 1];
@@ -281,7 +281,7 @@ export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | u
 /** Resolve the nearest visible local binding without creating a new slot. */
 export function readLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
   const ctxField_localNames = ctx.localNames;
-  if (id < 0 || !ctx.localNames) return undefined;
+  if (id < 0 || !ctxField_localNames) return undefined;
   for (let i = ctx.localNameScopes.length - 1; i >= 0; i--) {
     const scope = ctx.localNameScopes[i];
     const binding = scope.nameIds.lastIndexOf(id);
