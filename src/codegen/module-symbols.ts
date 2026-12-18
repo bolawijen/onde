@@ -1,9 +1,18 @@
-import { readUtf8 } from "../name";
+import { identifierTextForId, astLiteralText } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
+import { AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED } from "../parser/ast";
 import { astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
+
+function moduleSymbolText(source: AstTable, node: number): string {
+  if (node < 0) return "";
+  if (source.kinds[node] === SyntaxKind.Identifier)
+    return identifierTextForId(source.nameIds[node]) ?? "";
+  if (source.kinds[node] === SyntaxKind.StringLiteral)
+    return astLiteralText(source, node);
+  return "";
+}
 
 function addVariableExportNames(source: AstTable, statement: number, names: Set<string>): void {
   for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
@@ -15,7 +24,7 @@ function addVariableExportNames(source: AstTable, statement: number, names: Set<
       if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
       const name = source.firstChildren[declaration];
       if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-        names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+        names.add(moduleSymbolText(source, name));
       if (!list) break;
     }
   }
@@ -42,7 +51,7 @@ function validateVariableExportNames(
       if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
       const name = source.firstChildren[declaration];
       if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
-          !addUniqueExport(readUtf8(source.source, source.starts[name], nodeLength(source, name)), seen, specifier, ctx))
+          !addUniqueExport(moduleSymbolText(source, name), seen, specifier, ctx))
         return false;
       if (!list) break;
     }
@@ -64,7 +73,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] === SyntaxKind.NamespaceExport) {
           const name = source.firstChildren[child];
-          if (name !== -1 && !addUniqueExport(readUtf8(source.source, source.starts[name], nodeLength(source, name)), seen, specifier, ctx)) return false;
+          if (name !== -1 && !addUniqueExport(moduleSymbolText(source, name), seen, specifier, ctx)) return false;
           continue;
         }
         if (source.kinds[child] !== SyntaxKind.NamedExports) continue;
@@ -73,7 +82,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
           const imported = source.firstChildren[item];
           if (imported === -1) continue;
           const exported = source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported];
-          if (!addUniqueExport(readUtf8(source.source, source.starts[exported], nodeLength(source, exported)), seen, specifier, ctx)) return false;
+          if (!addUniqueExport(moduleSymbolText(source, exported), seen, specifier, ctx)) return false;
         }
       }
       continue;
@@ -91,7 +100,7 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
     }
     const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier &&
-        !addUniqueExport(readUtf8(source.source, source.starts[name], nodeLength(source, name)), seen, specifier, ctx)) return false;
+        !addUniqueExport(moduleSymbolText(source, name), seen, specifier, ctx)) return false;
   }
   return true;
 }
@@ -101,11 +110,8 @@ function addExportSpecifiers(source: AstTable, child: number, names: Set<string>
     if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
     const imported = source.firstChildren[specifier];
     if (imported === -1) continue;
-    names.add(readUtf8(
-      source.source,
-      source.starts[source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported]],
-      nodeLength(source, source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported]),
-    ));
+    const exported = source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported];
+    names.add(moduleSymbolText(source, exported));
   }
 }
 
@@ -128,7 +134,7 @@ export function exportedNames(source: AstTable): Set<string> {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] !== SyntaxKind.NamespaceExport) continue;
         const name = source.firstChildren[child];
-        if (name !== -1) names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+        if (name !== -1) names.add(moduleSymbolText(source, name));
       }
       continue;
     }
@@ -144,7 +150,7 @@ export function exportedNames(source: AstTable): Set<string> {
     }
     const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-      names.add(readUtf8(source.source, source.starts[name], nodeLength(source, name)));
+      names.add(moduleSymbolText(source, name));
   }
   return names;
 }
@@ -159,7 +165,7 @@ export function exportedLocalName(source: AstTable, name: string): string | unde
     if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0 && name === "default") {
       const local = source.firstChildren[node];
       if (local !== -1 && source.kinds[local] === SyntaxKind.Identifier)
-        return readUtf8(source.source, source.starts[local], nodeLength(source, local));
+        return moduleSymbolText(source, local);
     }
     if (kind === SyntaxKind.ExportDeclaration) {
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
@@ -170,14 +176,14 @@ export function exportedLocalName(source: AstTable, name: string): string | unde
           if (local === -1) continue;
           const exported = source.nextSiblings[local] === -1 ? local : source.nextSiblings[local];
           if (!astTextEquals(source, exported, name)) continue;
-          return readUtf8(source.source, source.starts[local], nodeLength(source, local));
+          return moduleSymbolText(source, local);
         }
       }
     }
     if (name === "default" && kind === SyntaxKind.ExportAssignment) {
       const expression = source.firstChildren[node];
       if (expression !== -1 && source.kinds[expression] === SyntaxKind.Identifier) {
-        return readUtf8(source.source, source.starts[expression], nodeLength(source, expression));
+        return moduleSymbolText(source, expression);
       }
     }
   }
