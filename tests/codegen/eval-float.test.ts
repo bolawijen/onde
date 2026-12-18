@@ -133,3 +133,22 @@ test("native statically known float literal truthiness still folds", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("native Math.max accepts only known integer or float argument representations", () => {
+  const ctx = compile("let result = Math.max(1.5, 2, 3.25);");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(containsFloatOperation(ctx, 0x5f)).toBe(true);
+  expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
+});
+
+test("native Math.max rejects arguments with unknown numeric representation", () => {
+  const baseline = compile("let source = 1.5;");
+  const unsupported = compile(
+    "function getValue() { return 2; } " +
+    "let source = 1.5; let result = Math.max(source, getValue());",
+  );
+
+  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+  expect(unsupported.instructs.length).toBeGreaterThan(baseline.instructs.length);
+});
