@@ -62,6 +62,21 @@ test("table typeof reads primitive annotations from packed function parameter sp
   expect(tableTypeof(table, parameterNames[3], ctx)).toBe("undefined");
 });
 
+test("table typeof stops recursive return-type inference at a repeated AST node", () => {
+  const table = parse(
+    "function recurse(flag: boolean) { return flag && recurse(flag); } " +
+    "const result = recurse(true);",
+  );
+  const callIndex = Array.from(table.kinds).findIndex((kind, index) => {
+    if (kind !== SyntaxKind.CallExpression) return false;
+    const callee = table.firstChildren[index];
+    return callee !== -1 && astTextEquals(table, callee, "recurse");
+  });
+
+  expect(callIndex).toBeGreaterThanOrEqual(0);
+  expect(tableTypeof(table, callIndex, createContext())).toBeUndefined();
+});
+
 test("postfix updates reject undefined packed bindings without partial code", () => {
   const baseline = createContext();
   generate(parse("let absent;"), baseline);
