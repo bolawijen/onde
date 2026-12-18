@@ -187,23 +187,32 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   }
   const children: ts.Node[] = [];
   ts.forEachChild(node, (child) => { children.push(child); });
-  return children.filter((child) =>
-    !ts.isTypeNode(child) &&
-    child.kind !== ts.SyntaxKind.TypeReference &&
-    child.kind !== ts.SyntaxKind.TypeLiteral &&
-    child.kind !== ts.SyntaxKind.TypeParameter &&
-    child.kind !== ts.SyntaxKind.TypePredicate &&
-    child.kind !== ts.SyntaxKind.TypeQuery &&
-    child.kind !== ts.SyntaxKind.TypeOperator &&
-    child.kind !== ts.SyntaxKind.TypeAssertionExpression &&
-    child.kind !== ts.SyntaxKind.AsExpression &&
-    child.kind !== ts.SyntaxKind.SatisfiesExpression &&
-    child.kind !== ts.SyntaxKind.Decorator &&
-    child.kind !== ts.SyntaxKind.ExportKeyword &&
-    child.kind !== ts.SyntaxKind.DefaultKeyword &&
-    child.kind !== ts.SyntaxKind.ConstKeyword &&
-    child.kind !== ts.SyntaxKind.LetKeyword &&
-    child.kind !== ts.SyntaxKind.VarKeyword);
+  return children.flatMap((child): ts.Node[] => {
+    // Type assertions affect only static typing. Keep their runtime operand
+    // in the normalized AstTable instead of dropping the child with the
+    // wrapper; conditional expressions rely on all three ordered children.
+    let normalized = child;
+    while (normalized.kind === ts.SyntaxKind.AsExpression ||
+        normalized.kind === ts.SyntaxKind.SatisfiesExpression ||
+        normalized.kind === ts.SyntaxKind.TypeAssertionExpression)
+      normalized = (normalized as ts.AsExpression | ts.SatisfiesExpression |
+        ts.TypeAssertion).expression;
+
+    return !ts.isTypeNode(normalized) &&
+      normalized.kind !== ts.SyntaxKind.TypeReference &&
+      normalized.kind !== ts.SyntaxKind.TypeLiteral &&
+      normalized.kind !== ts.SyntaxKind.TypeParameter &&
+      normalized.kind !== ts.SyntaxKind.TypePredicate &&
+      normalized.kind !== ts.SyntaxKind.TypeQuery &&
+      normalized.kind !== ts.SyntaxKind.TypeOperator &&
+      normalized.kind !== ts.SyntaxKind.Decorator &&
+      normalized.kind !== ts.SyntaxKind.ExportKeyword &&
+      normalized.kind !== ts.SyntaxKind.DefaultKeyword &&
+      normalized.kind !== ts.SyntaxKind.ConstKeyword &&
+      normalized.kind !== ts.SyntaxKind.LetKeyword &&
+      normalized.kind !== ts.SyntaxKind.VarKeyword
+      ? [normalized] : [];
+  });
 }
 
 export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
