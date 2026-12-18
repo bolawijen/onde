@@ -286,6 +286,10 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
     if (!isSynthetic && node.kind === ts.SyntaxKind.Identifier)
       table.parameterTypes[index] = parameterTypes.get(rawStart) ?? 0;
+    if (!isSynthetic && ts.isFunctionLike(node))
+      table.returnTypes[index] = parameterTypeKind(
+        (node as ts.SignatureDeclaration).type,
+      );
     if (!isSynthetic) {
       // Preserve operator metadata from TypeScript AST nodes for the compatibility frontend.
       switch (node.kind) {
