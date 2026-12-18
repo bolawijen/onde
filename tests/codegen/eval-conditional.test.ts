@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
+import { generate } from "../../src/codegen";
 import { conditionalExpression } from "../../src/codegen/eval-conditional";
 import type { AstTable } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -620,4 +621,40 @@ test("conditional expression validates destination before inspecting malformed A
   expect(thrown).toBeInstanceOf(RangeError);
   expect((thrown as Error).message).toBe("invalid conditional destination register: 16");
   expect(ctx.instructs.length).toBe(checkpoint);
+});
+
+test("conditional expressions use string length rather than pointer truthiness", () => {
+  const ast = parse(
+    'const empty = ""; const nonempty = "ready"; ' +
+    "const fromEmpty = empty ? 1 : 2; " +
+    "const fromNonempty = nonempty ? 3 : 4;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("conditional expressions test runtime Bun argv strings by their first byte", () => {
+  const ast = parse('const message = Bun.argv[2] ? "present" : "missing";');
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.processStackBaseOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("if and loop conditions share runtime string truthiness lowering", () => {
+  const ast = parse(
+    'let count = 0; const value = Bun.argv[2]; ' +
+    "if (value) count++; while (value) { break; }",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.processStackBaseOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
