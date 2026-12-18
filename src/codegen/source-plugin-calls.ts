@@ -41,6 +41,7 @@ function writeIdentifierArrayArg(list: number, argIndex: number, id: number, ctx
 
 function writeIdentifierBufferArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
   if (ctx.arrayVars[id] === ARRAY_BUFFER_KIND || ctx.arrayVars[id] === DATA_VIEW_KIND) {
+    if (ctx.bufferSizes[id] !== 1 || ctx.bufferLengths[id] === undefined) return false;
     writeArg(list, argIndex, ARG_BYTE_BUFFER, id, ctx);
     return true;
   }
@@ -80,20 +81,23 @@ function writeIdentifierRegisterArg(
 ): boolean {
   const reg = ctx.localNames === null ? readNameId(id, ctx) : undefined;
   if (reg !== undefined) {
-    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
+    writeArg(list, argIndex, ctx.runtimeStringVars[id] === 1 ? ARG_CSTRING_REGISTER :
+      ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, reg, ctx);
     return true;
   }
   const location = readNameLocation(id, ctx);
   if (!location || savedRegisters.length >= NAME_VAR_COUNT - 1) return false;
   if (location.kind === "global" && location.register !== undefined) {
-    writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, location.register, ctx);
+    writeArg(list, argIndex, ctx.runtimeStringVars[id] === 1 ? ARG_CSTRING_REGISTER :
+      ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, location.register, ctx);
     return true;
   }
   const scratch = nameVarRegister(savedRegisters.length);
   pushReg(scratch, ctx);
   savedRegisters.push(scratch);
   loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
-  writeArg(list, argIndex, ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, scratch, ctx);
+  writeArg(list, argIndex, ctx.runtimeStringVars[id] === 1 ? ARG_CSTRING_REGISTER :
+    ctx.floatVars[id] ? ARG_FLOAT_REGISTER : ARG_REGISTER, scratch, ctx);
   return true;
 }
 
@@ -271,13 +275,14 @@ function buildSourceCallArguments(
 type SourceCallEmitter = (args: number, ctx: CompilerContext) => any;
 type SourceCallResolution = { name?: string; nameId: number; member: SourceCallEmitter | undefined; receiver?: number };
 
-function newExpressionModuleName(table: AstTable, index: number): string | undefined {
+function newExpressionModuleName(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
   if (index < 0 || table.kinds[index] !== SyntaxKind.NewExpression) return undefined;
   const first = table.firstChildren[index];
   const call = first >= 0 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
   const constructor = call >= 0 ? table.firstChildren[call] : first;
   if (constructor < 0 || table.kinds[constructor] !== SyntaxKind.Identifier) return undefined;
-  return identifierTextForId(table.nameIds[constructor]);
+  const nameId = astNameId(table, constructor, ctx);
+  return nameId < 0 ? undefined : readInternText(nameId, ctx);
 }
 
 function resolveSourceCall(
@@ -305,7 +310,7 @@ function resolveSourceCall(
           identifierTextForId(sourceTable.nameIds[receiver]) ?? String(receiverId);
       }
     } else if (sourceTable.kinds[receiver] === SyntaxKind.NewExpression) {
-      moduleName = newExpressionModuleName(sourceTable, receiver);
+      moduleName = newExpressionModuleName(sourceTable, receiver, ctx);
       if (moduleName === undefined) return undefined;
       receiverId = writeIntern(moduleName, ctx);
       receiverArgument = receiver;
@@ -418,7 +423,8 @@ export function pluginConstruct(
 ): boolean {
   const callee = newExpressionCallee(table, index);
   if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
-  const moduleName = identifierTextForId(table.nameIds[callee]);
+  const moduleNameId = astNameId(table, callee, ctx);
+  const moduleName = moduleNameId < 0 ? undefined : readInternText(moduleNameId, ctx);
   if (moduleName === undefined) return false;
   const emitter = resolveMember(moduleName, "constructor", ctx);
   if (emitter === undefined) return false;
@@ -456,7 +462,8 @@ export function pluginProperty(
   const id = astNameId(table, receiver, ctx);
   const moduleName = id < 0 ? undefined : apiModuleForKind(ctx.arrayVars[id] ?? 0);
   if (moduleName === undefined) return false;
-  const memberName = identifierTextForId(table.nameIds[property]);
+  const memberId = astNameId(table, property, ctx);
+  const memberName = memberId < 0 ? undefined : readInternText(memberId, ctx);
   if (memberName === undefined) return false;
   const emitter = resolveMember(moduleName, memberName, ctx);
   if (emitter === undefined) return false;
