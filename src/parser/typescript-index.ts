@@ -35,7 +35,7 @@ export function indexTypeScriptSource(fileName: string, text: string): AstTable 
   const visit = (node: ts.Node, parent: number): number => {
     const start = node.kind === ts.SyntaxKind.SourceFile ? 0 : node.getStart(sourceFile, false);
     const end = node.end;
-    const id = appendNode(ast, node.kind, parent, offsets[start], offsets[end] - offsets[start]);
+    const id = appendNode(ast, parserKind(node.kind), parent, offsets[start], offsets[end] - offsets[start]);
     switch (node.kind) {
       case ts.SyntaxKind.BinaryExpression: {
         const operator = parserKind((node as ts.BinaryExpression).operatorToken.kind);
