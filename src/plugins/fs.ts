@@ -1,7 +1,7 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
 import { emitRuntimeException } from "../codegen/call-exceptions";
-import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, SYS_MUNMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE } from "../codegen/syscall";
+import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, SYS_MUNMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE, checkSyscallResult } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, patchJump, popReg, pushReg, storeElemIndexed, subReg } from "../codegen/control-flow";
 import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "../codegen/ops";
@@ -152,7 +152,7 @@ export function openSync(args: number, ctx: CompilerContext): number | undefined
     0x0f, 0x05,
   );
   // Linux returns -errno in rax. Preserve that payload for catch(error).
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx);
+  checkSyscallResult(ctx);
 
   return REG_RAX;
 }
@@ -234,7 +234,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   const pathValue = readArgValue(args, 0, ctx);
   const path = readArgString(args, 0, ctx);
   if (pathKind === ARG_STRING) {
-    if (path === undefined || path.includes("\\0"))
+    if (path === undefined || path.includes("\0"))
       throw new TypeError("readFileSync path must be a valid string without null bytes");
   } else if ((pathKind !== ARG_CSTRING_REGISTER && pathKind !== ARG_REGISTER) ||
       pathValue === undefined || !isNameVarRegister(pathValue)) {
@@ -268,7 +268,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 0, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => restoreReadFileScratchRegisters(ctx));
+  checkSyscallResult(ctx, () => restoreReadFileScratchRegisters(ctx));
   movReg(REG_R12, REG_RAX, ctx);
 
   // lseek(fd, 0, SEEK_END) gives the exact regular-file size.
@@ -277,7 +277,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RSI, 0, ctx);
   movImm(REG_RDX, 2, ctx); // SEEK_END
   ctx.instructs.push(0x0f, 0x05);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => cleanupReadFileResources(ctx, false, true));
+  checkSyscallResult(ctx, () => cleanupReadFileResources(ctx, false, true));
   raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => cleanupReadFileResources(ctx, false, true));
   movReg(REG_R13, REG_RAX, ctx);
 
@@ -315,7 +315,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movReg(REG_RDX, REG_R13, ctx);
   subReg(REG_RDX, REG_R15, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => cleanupReadFileResources(ctx, true, true));
+  checkSyscallResult(ctx, () => cleanupReadFileResources(ctx, true, true));
   cmp({ reg: REG_RAX }, { imm: 0 }, ctx);
   const eof = jccFalse(cmpJccFalse(CMP_NE), ctx);
   addReg(REG_R15, REG_RAX, ctx);
@@ -333,7 +333,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0);
   movReg(REG_RDI, REG_R12, ctx);
   ctx.instructs.push(0x0f, 0x05);
-  raiseWhenComparisonFails(CMP_GE, REG_RAX, 0, ctx, () => cleanupReadFileResources(ctx, true, false));
+  checkSyscallResult(ctx, () => cleanupReadFileResources(ctx, true, false));
   movReg(REG_RAX, REG_R14, ctx);
 
   popReg(REG_R15, ctx);
