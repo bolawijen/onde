@@ -5,8 +5,6 @@ import { internIdentifierText, identifierTextForId, nodeLength } from "../parser
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 
-const utf8Encoder = new TextEncoder();
-
 export function astText(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
 }
@@ -70,11 +68,5 @@ export function astTextEquals(table: AstTable, index: number, value: string): bo
   if (table.kinds[index] === SyntaxKind.Identifier)
     return table.nameIds[index] === internIdentifierText(value);
 
-  const start = table.starts[index];
-  const length = nodeLength(table, index);
-  const encoded = utf8Encoder.encode(value);
-  if (length !== encoded.length) return false;
-  for (let offset = 0; offset < length; offset++)
-    if (table.source.getUint8(start + offset) !== encoded[offset]) return false;
-  return true;
+  return readUtf8(table.source, table.starts[index], nodeLength(table, index)) === value;
 }
