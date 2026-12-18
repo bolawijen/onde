@@ -738,7 +738,7 @@ export function tableObjectAccess(
     // Imported helpers can be compiled before their caller's parameter
     // layout has propagated. If the requested field identifies exactly one
     // registered object shape, use that shape as a structural fallback.
-    if (rootId >= 0 && layout === -1) {
+    if (rootId >= 0 && !objectLayoutMatchesAccess(layout, properties, ctx)) {
       let candidate = -1;
       for (let possible = 0; possible < ctx.objectPropStarts.length; possible++) {
         if (!objectLayoutMatchesAccess(possible, properties, ctx)) continue;
