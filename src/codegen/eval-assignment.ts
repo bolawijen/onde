@@ -19,6 +19,7 @@ import { writeU32 } from "./args";
 import { tableTypeof } from "./call-types";
 import { staticElementPropertyKey } from "./element-property-key";
 import { floatTableCompoundFromValue, isFloatTableExpression } from "./arith";
+import { isIntegerExpression } from "./eval-integers";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -338,7 +339,16 @@ export function assignTableAssignment(
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression) {
     const objectAssignment = assignTableObjectElement(table, left, right, operator, ctx, callbacks);
     if (objectAssignment !== undefined) return objectAssignment;
-    return assignTableElement(table, left, right, ctx, callbacks.evaluate);
+    const assigned = assignTableElement(table, left, right, ctx, callbacks.evaluate);
+    if (assigned && operator === SyntaxKind.EqualsToken) {
+      const receiver = table.firstChildren[left];
+      if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier) {
+        const id = astNameId(table, receiver, ctx);
+        if (id >= 0 && ctx.arrayVars[id] === 1)
+          ctx.integerArrayVars[id] = isIntegerExpression(table, right, ctx) ? 1 : 0;
+      }
+    }
+    return assigned;
   }
   if (table.kinds[left] === SyntaxKind.PropertyAccessExpression) {
     const access = tableObjectAccess(table, left, ctx, callbacks.evaluate);
