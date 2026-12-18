@@ -5,7 +5,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { readIntern, readInternText, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
-import { astText, astNameId } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
@@ -118,7 +118,7 @@ export function tablePropertyAccess(
       return true;
     }
   }
-  if (table.kinds[obj] === SyntaxKind.Identifier && astText(table, prop) === "length") {
+  if (table.kinds[obj] === SyntaxKind.Identifier && astTextEquals(table, prop, "length") === true) {
     const buf = getBuffer(astText(table, obj), ctx);
     if (buf !== -1) {
       if (ctx.arrayVars[buf] === 1) {
@@ -137,7 +137,7 @@ export function tablePropertyAccess(
     loadElem(dest, resolvedObject.base, resolvedObject.offset, 8, false, ctx);
     return true;
   }
-  if (astText(table, prop) === "size")
+  if (astTextEquals(table, prop, "size") === true)
     return mapTableSize(dest, table, obj, ctx, evaluate) || setTableSize(dest, table, obj, ctx, evaluate);
 
   return false;
@@ -244,7 +244,7 @@ export function tableObjectAccess(
   // The selfhost ELF writer receives the canonical compiler context as `ctx`.
   // These fields are represented by pointers to runtime arrays/Bytes buffers;
   // their length header lives 16 bytes before the first element.
-  if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "ctx" &&
+  if (table.kinds[root] === SyntaxKind.Identifier && astTextEquals(table, root, "ctx") === true &&
       ctx.activeFunction >= 0) {
     const rootId = astNameId(table, root, ctx);
     const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
@@ -291,7 +291,7 @@ export function tableObjectAccess(
   }
   let layout = -1;
   let base: number | undefined;
-  if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "location" &&
+  if (table.kinds[root] === SyntaxKind.Identifier && astTextEquals(table, root, "location") === true &&
       properties.length === 1 && ctx.activeFunction >= 0) {
     const rootId = astNameId(table, root, ctx);
     const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
@@ -311,7 +311,7 @@ export function tableObjectAccess(
       return { base: locationBase, offset: fieldIndex * 8, slot: -1 };
     }
   }
-  if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "frame" &&
+  if (table.kinds[root] === SyntaxKind.Identifier && astTextEquals(table, root, "frame") === true &&
       properties.length === 1 && ctx.activeFunction >= 0) {
     const rootId = astNameId(table, root, ctx);
     const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
@@ -349,7 +349,7 @@ export function tableObjectAccess(
     // Imported helper modules may not carry that module's inferred layout,
     // so resolve its direct fields against the canonical property order.
     if (rootId >= 0 && layout === -1 &&
-        (astText(table, root) === "ctx" || astText(table, root) === "context") &&
+        (astTextEquals(table, root, "ctx") === true || astTextEquals(table, root, "context") === true) &&
         ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
       const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
@@ -388,8 +388,8 @@ export function tableObjectAccess(
     // passed between parser/codegen helpers across module boundaries, where
     // ordinary call-site object-layout inference may not have propagated yet.
     if (rootId >= 0 && layout === -1 && properties.length === 1 &&
-        (astText(table, root) === "table" || astText(table, root) === "ast" ||
-         astText(table, root) === "source" || astText(table, root) === "entry")) {
+        (astTextEquals(table, root, "table") === true || astTextEquals(table, root, "ast") === true ||
+         astTextEquals(table, root, "source") === true || astTextEquals(table, root, "entry") === true)) {
       const field = readInternText(properties[0], ctx);
       const fieldIndex = astTableFieldIndex(field ?? "");
       if (fieldIndex >= 0) {
@@ -437,7 +437,7 @@ export function tableObjectAccess(
     const rootId = table.kinds[root] === SyntaxKind.Identifier
       ? astNameId(table, root, ctx) : -1;
     let isContextParameter = false;
-    if (rootId >= 0 && astText(table, root) === "ctx" && ctx.activeFunction >= 0) {
+    if (rootId >= 0 && astTextEquals(table, root, "ctx") === true && ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
       const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
       for (let parameter = 0; parameter < count; parameter++)
