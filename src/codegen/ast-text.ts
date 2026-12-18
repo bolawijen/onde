@@ -16,8 +16,8 @@ export function astNameId(table: AstTable, index: number, ctx: CompilerContext):
 export function astTextEquals(table: AstTable, index: number, value: string): boolean {
   const start = table.starts[index];
   const length = nodeLength(table, index);
-  if (length !== new TextEncoder().encode(value).length) return false;
   const encoded = new TextEncoder().encode(value);
+  if (length !== encoded.length) return false;
   for (let offset = 0; offset < length; offset++)
     if (table.source.getUint8(start + offset) !== encoded[offset]) return false;
   return true;
