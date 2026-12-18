@@ -264,15 +264,18 @@ function registerTableArrowFunction(
   }
   // This first implementation intentionally supports module-scope bindings.
   // There is no lexical closure environment in the current native ABI.
-  const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+  // Intern directly from the packed source span; decode only on the rare
+  // duplicate-binding diagnostic path.
+  const functionNameId = astNameId(table, nameNode, ctx);
   if (ctx.funcNames.some((id, index) =>
-      id === readIntern(functionName, ctx) && ctx.funcOwnerSources[index] === source)) {
+      id === functionNameId && ctx.funcOwnerSources[index] === source)) {
+    const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
     addArrowWarning(table, arrow, ctx, `duplicates function binding "${functionName}"`);
     return;
   }
 
   const params = info.params;
-  ctx.funcNames.push(writeIntern(functionName, ctx));
+  ctx.funcNames.push(functionNameId);
   ctx.funcParamStarts.push(ctx.funcParamNames.length);
   ctx.funcParamCounts.push(params.length);
   ctx.funcParamNames.push(...params);
