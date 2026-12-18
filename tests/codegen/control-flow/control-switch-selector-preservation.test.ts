@@ -4,6 +4,9 @@ import { createContext, generateModules } from "../../../src/codegen";
 import { visit } from "../../../src/codegen/codegen";
 import { addImm, load, store, subImm } from "../../../src/codegen/control-flow";
 import { parse } from "../../harness";
+import { functionReturnType } from "../../../src/codegen/functions";
+import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { SyntaxKind } from "../../../src/parser/syntax";
 
 function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>): boolean {
   for (let start = 0; start <= source.length - sequence.length; start++) {
@@ -42,6 +45,8 @@ test("native switch preserves its selector while lowering arithmetic and call ca
     }
   `);
   const ctx = createContext();
+  const declaration = table.kinds.findIndex((kind) => kind === SyntaxKind.FunctionDeclaration);
+  expect(functionReturnType(table, declaration)).toBe("number");
 
   generateModules(table, [], ctx);
 
@@ -66,6 +71,9 @@ test("TypeScript switch preserves its selector while lowering arithmetic and cal
     ts.ScriptKind.TS,
   );
   const ctx = createContext();
+  const packed = typeScriptAstTable(source);
+  const declaration = packed.kinds.findIndex((kind) => kind === SyntaxKind.FunctionDeclaration);
+  expect(functionReturnType(packed, declaration)).toBe("number");
 
   visit(0, source, ctx);
 
