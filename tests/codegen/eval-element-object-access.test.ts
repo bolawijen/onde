@@ -78,7 +78,6 @@ test("object return layouts retain arrays returned by helper functions", () => {
     "function readState() { const state = makeState(); return state.values.length; }",
   );
 
-  console.log("array-return-property-warnings", Array.from(ctx.warnings));
   expect(Array.from(ctx.warnings).some(warning => warning.includes("PropertyAccessExpression"))).toBe(false);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
