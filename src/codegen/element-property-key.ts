@@ -1,4 +1,5 @@
-import { AST_FLAG_CONST, type AstTable } from "../parser/ast";
+import { AST_FLAG_CONST } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import { astNameId } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -38,7 +39,7 @@ function isConstStringBinding(table: AstTable, nameId: number, ctx: CompilerCont
 }
 
 function isStaticStringKeyExpression(
-  table: AstTable, index: number, ctx: CompilerContext, depth = 0,
+  table: AstTable, index: number, ctx: CompilerContext, depth: number,
 ): boolean {
   if (index < 0 || depth > 64) return false;
   let node = index;
@@ -68,7 +69,7 @@ function isStaticStringKeyExpression(
 export function staticElementPropertyKey(
   table: AstTable, index: number, ctx: CompilerContext,
 ): string | undefined {
-  if (isStaticStringKeyExpression(table, index, ctx)) {
+  if (isStaticStringKeyExpression(table, index, ctx, 0)) {
     const stringValue = evalSourceString(table, index, ctx);
     if (stringValue !== undefined) return stringValue;
   }
