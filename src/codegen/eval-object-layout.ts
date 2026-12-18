@@ -7,6 +7,7 @@ import { namespaceFunction } from "./context";
 import { funcIndexById } from "./functions";
 import { astText, astNameId } from "./ast-text";
 import { objectPropertySlotById, PROP_OBJECT } from "./tables";
+import { registerObjectLiteral } from "./object-literal";
 
 /**
  * Resolve the statically-known layout of an object-valued argument.
@@ -44,6 +45,8 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   let layout = -1;
   if (table.kinds[root] === SyntaxKind.CallExpression) {
     layout = objectReturnLayout(table, root, ctx);
+  } else if (table.kinds[root] === SyntaxKind.ObjectLiteralExpression) {
+    layout = registerObjectLiteral(table, root, ctx) ?? -1;
   } else if (table.kinds[root] === SyntaxKind.Identifier) {
     const rootId = astNameId(table, root, ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
