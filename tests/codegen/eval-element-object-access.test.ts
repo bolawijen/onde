@@ -138,3 +138,17 @@ test("computed object reads do not fold a const declared inside a nested block",
 
   expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
 });
+
+test("fixed CompilerContext exposes exception and finalizer runtime arrays", () => {
+  const ctx = compile(
+    "function readExceptionState(ctx, index) { " +
+    "const handlerCount = ctx.exceptionJumps.length; " +
+    "const depthCount = ctx.exceptionFinallyDepths.length; " +
+    "const finalizerCount = ctx.finallyStack.length; " +
+    "const handler = ctx.exceptionJumps[index]; " +
+    "return handlerCount + depthCount + finalizerCount; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
