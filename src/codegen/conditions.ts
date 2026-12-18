@@ -772,7 +772,7 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   }
   if (tableTypeof(table, index, ctx) === "number" &&
       !isIntegerExpression(table, index, ctx)) return undefined;
-  if (isActiveTableParameter(table, index, ctx)) return undefined;
+  if (isActiveTableParameter(table, index, ctx) && !isIntegerExpression(table, index, ctx)) return undefined;
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
   if (isStringValue(table, index, ctx))
     return resolveStringTruthiness(R_R10, ctx);
