@@ -63,3 +63,23 @@ for (const [frontend, compile] of [
     expect(emittedStrings(ctx)).not.toContain("boolean");
   });
 }
+
+test("TypeScript function parameters retain exact boolean annotations", () => {
+  const ctx = compileTypeScript(
+    "function inspect(flag: boolean) { return typeof flag; } " +
+    "const kind = inspect(true);",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(emittedStrings(ctx)).toContain("boolean");
+});
+
+test("TypeScript boolean unions are not narrowed to boolean", () => {
+  const ctx = compileTypeScript(
+    "function inspect(flag: boolean | undefined) { return typeof flag; } " +
+    "const kind = inspect(true);",
+  );
+
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+  expect(emittedStrings(ctx)).not.toContain("boolean");
+});
