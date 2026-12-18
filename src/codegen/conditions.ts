@@ -720,7 +720,8 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   if (kind === SyntaxKind.BinaryExpression &&
       table.operatorKinds[index] === SyntaxKind.InKeyword)
     return resolveTableComparison(table, index, ctx);
-  if (isFloatTableExpression(table, index, ctx)) return undefined;
+  if (isFloatTableExpression(table, index, ctx))
+    return resolveTableFloatTruthiness(table, index, ctx);
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = table.operatorKinds[index];
     if (operator !== SyntaxKind.AmpersandAmpersandToken &&
