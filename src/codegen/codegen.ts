@@ -13,7 +13,7 @@ import {
   R_RAX, declareVariables, assignment, expr, step,
   evalCall,
 } from "./eval";
-import { compareCondition } from "./conditions";
+import { compareCondition, resolveCondition } from "./conditions";
 import { bindIteration } from "./iteration";
 import type { IterationValue } from "./iteration";
 import { switchStatementTable } from "./switch";
