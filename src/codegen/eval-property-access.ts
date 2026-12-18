@@ -6,11 +6,11 @@ import { SyntaxKind } from "../parser/syntax";
 import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
 import { namespaceConstant, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
-import { astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astText, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
-import { getBlob, getBuffer, getBufferById, blobLength, blobType, bufferLength, evalString, objectPropertySlotById, PROP_OBJECT } from "./tables";
+import { getBlob, getBuffer, getBufferById, blobLength, blobType, bufferLength, evalString, objectPropertySlotById, PROP_OBJECT, PROP_ARRAY } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
@@ -314,6 +314,14 @@ export function tablePropertyAccess(
   if ((table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
   const obj = table.firstChildren[index];
   const prop = table.nextSiblings[obj];
+  if (table.kinds[obj] === SyntaxKind.Identifier && astTextEquals(table, obj, "SyntaxKind")) {
+    const memberName = astText(table, prop);
+    const constant = (SyntaxKind as unknown as Record<string, unknown>)[memberName];
+    if (typeof constant === "number") {
+      movImm(dest, constant, ctx);
+      return true;
+    }
+  }
   if (table.kinds[obj] === SyntaxKind.Identifier) {
     const namespaceId = astNameId(table, obj, ctx);
     const memberId = astNameId(table, prop, ctx);
@@ -756,6 +764,12 @@ export function tableObjectAccess(
     if (slot < 0) return undefined;
     const offset = (slot - ctx.objectPropStarts[layout]) * 8;
     if (i === properties.length - 1) return { base, offset, slot };
+    if (i === properties.length - 2 && internTextEquals(properties[i + 1], "length", ctx) &&
+        ctx.objectPropValueTypes[slot] === PROP_ARRAY) {
+      const arrayBase = base === 10 ? 11 : 10;
+      loadElem(arrayBase, base, offset, 8, false, ctx);
+      return { base: arrayBase, offset: -16, slot: -1 };
+    }
     const childLayout = ctx.objectPropObjectIds[slot];
     if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT || childLayout === undefined || childLayout < 0)
       return undefined;
