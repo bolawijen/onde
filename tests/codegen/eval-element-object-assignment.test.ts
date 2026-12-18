@@ -5,18 +5,22 @@ import { objectPropertySlot, PROP_NUMBER } from "../../src/codegen/tables";
 
 test("computed object assignments update known own-property slots", () => {
   const ctx = compile(
-    'let state = { value: 1, nested: { inner: 2 } }; ' +
+    'let state = { value: 1, 16: 4, nested: { inner: 2 } }; ' +
     'state["value"] = 7; const key = "value"; state[key] = 9; ' +
-    'state.nested["inner"] = 11; const valueType = typeof state["value"];',
+    'state[0x10] = 12; state.nested["inner"] = 11; ' +
+    'const valueType = typeof state["value"];',
   );
   const stateLayout = ctx.objectLayouts[readIntern("state", ctx)];
   const valueSlot = objectPropertySlot(stateLayout, "value", ctx);
+  const numericSlot = objectPropertySlot(stateLayout, "16", ctx);
   const nestedSlot = objectPropertySlot(stateLayout, "nested", ctx);
   const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
   const innerSlot = objectPropertySlot(nestedLayout, "inner", ctx);
 
   expect(ctx.objectPropValues[valueSlot]).toBe(9);
   expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[numericSlot]).toBe(12);
+  expect(ctx.objectPropValueTypes[numericSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[innerSlot]).toBe(11);
   expect(ctx.objectPropValueTypes[innerSlot]).toBe(PROP_NUMBER);
   expect(Array.from(ctx.warnings)).toEqual([]);
