@@ -667,7 +667,7 @@ function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext):
       if (source.kinds[index] !== SyntaxKind.CallExpression) continue;
       const callee = source.firstChildren[index];
       if (callee === -1 || source.kinds[callee] !== SyntaxKind.Identifier ||
-          astText(source, callee) !== callName) continue;
+          !astTextEquals(source, callee, callName)) continue;
       if (knownCallReturnsTruthyString(source, index, ctx)) return true;
     }
   }
