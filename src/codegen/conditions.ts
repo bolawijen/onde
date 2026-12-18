@@ -24,7 +24,7 @@ import { loadNameLocation } from "./local-storage";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
 import { callExpression as lowerCallExpression } from "./calls";
-import { isIntegerExpression } from "./eval-integers";
+import { isIntegerExpression, isTypeScriptIntegerExpression } from "./eval-integers";
 import { tableTypeof, typeofExpression } from "./call-types";
 
 const R_R10 = 10;
