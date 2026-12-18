@@ -194,13 +194,13 @@ function pushContextBytes(
   movReg(11, 9, ctx);
   addImm(11, argumentsList.length, ctx);
   cmp({ reg: 10 }, { reg: 11 }, ctx);
-  const grow = jccFalse(cmpJccFalse(CMP_GE), ctx);
+  const grow = jccFalse(cmpJccFalse(CMP_LT), ctx);
 
   // Grow geometrically, preserving the old pointer, length, and context slot
   // across mmap. The mapping header remains compatible with Bytes.length.
   addReg(10, 10, ctx);
   cmp({ reg: 10 }, { reg: 11 }, ctx);
-  const useRequired = jccFalse(cmpJccFalse(CMP_GE), ctx);
+  const useRequired = jccFalse(cmpJccFalse(CMP_LT), ctx);
   movReg(10, 11, ctx);
   patchJump(useRequired, ctx.instructs.length, ctx);
   addImm(10, 16, ctx);
