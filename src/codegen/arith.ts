@@ -436,6 +436,10 @@ export function floatValue(
     floatNeg(RAX, ctx);
     return true;
   }
+  if (expr.kind === SyntaxKind.PropertyAccessExpression) {
+    if (!isFloatExpression(expr, ctx) || !evalExpr(RAX, expr, ctx)) return false;
+    return true;
+  }
   if (expr.kind === SyntaxKind.CallExpression) {
     const result = callExpression(expr as ts.CallExpression, ctx, evalExpr);
     if (result === undefined) return false;
@@ -473,6 +477,33 @@ export function floatValue(
   if (!evalExpr(RAX, expr, ctx)) return false;
   cvtsi2sd(XMM0, RAX, ctx);
   movQRegFromXmm(RAX, XMM0, ctx);
+  return true;
+}
+
+/** Update a TypeScript-AST float expression by exactly one and return float64 bits in dest. */
+export function floatExpressionStep(
+  dest: number,
+  expression: ts.Expression,
+  increment: boolean,
+  ctx: CompilerContext,
+  evaluate: ExprLowerer,
+  callExpression: CallExpressionLowerer,
+): boolean {
+  if (!isFloatExpression(expression, ctx)) return false;
+  const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
+  if (!floatValue(expression, ctx, evaluate, callExpression)) {
+    ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
+    return false;
+  }
+  movQXmmFromReg(XMM0, RAX, ctx);
+  movFloatImm(RAX, 1, ctx);
+  movQXmmFromReg(XMM1, RAX, ctx);
+  floatBinary(increment ? "add" : "sub", XMM0, XMM1, ctx);
+  movQRegFromXmm(dest, XMM0, ctx);
   return true;
 }
 
