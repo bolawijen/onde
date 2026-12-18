@@ -692,7 +692,11 @@ export function tableObjectAccess(
   }
   if (table.kinds[root] === SyntaxKind.Identifier) {
     const rootId = astNameId(table, root, ctx);
-    layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+    const functionLocalId = rootId < 0 || ctx.activeFunction < 0
+      ? -1 : writeIntern("$onde.local." + ctx.activeFunction + "." + rootId, ctx);
+    layout = functionLocalId >= 0 && (ctx.objectLayouts[functionLocalId] ?? -1) >= 0
+      ? ctx.objectLayouts[functionLocalId]
+      : rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
     if (rootId >= 0 && ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
       const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
@@ -790,6 +794,15 @@ export function tableObjectAccess(
     }
   }
   if (base === undefined) return undefined;
+  if (properties.length === 1 && internTextEquals(properties[0], "length", ctx) &&
+      table.kinds[root] === SyntaxKind.Identifier && ctx.activeFunction >= 0) {
+    const rootId = astNameId(table, root, ctx);
+    const localId = rootId < 0 ? -1 : writeIntern(
+      "$onde.local." + ctx.activeFunction + "." + rootId, ctx,
+    );
+    if (localId >= 0 && ctx.arrayVars[localId] === 1)
+      return { base, offset: -16, slot: -1 };
+  }
   if (layout < 0) {
     // CompilerContext's canonical createContext() object keeps argNumbers at
     // slot 13 (after argVals). Imported functions may not have the defining
