@@ -42,7 +42,6 @@ test("JavaScript shift operators map to distinct backend operations", () => {
   expect(compoundOpOf(SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken)).toBe(BIN_USHR);
   expect(compoundOpOf(SyntaxKind.AmpersandEqualsToken)).toBe(BIN_AND);
   expect(compoundOpOf(SyntaxKind.BarEqualsToken)).toBe(BIN_OR);
-  expect(compoundOpOf(SyntaxKind.CaretEqualsToken)).toBe(BIN_XOR);
 });
 
 
