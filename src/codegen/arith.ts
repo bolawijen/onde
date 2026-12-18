@@ -11,9 +11,11 @@ import {
   addImm, cvtsi2sd, floatBinary, floatNeg, movQRegFromXmm,
   movQXmmFromReg, movFloatImm, movReg, popReg, pushReg, subImm,
 } from "./control-flow";
-import { numericLiteral } from "./tables";
+import { numericLiteral, objectPropertySlotById, PROP_FLOAT } from "./tables";
+import { objectAccess } from "./object";
 import { isIntegerExpression } from "./eval-integers";
 import { tableTypeof } from "./call-types";
+import { objectValueLayout } from "./eval-object-layout";
 import { funcIndexById } from "./functions";
 
 const RAX = 0;
@@ -46,6 +48,14 @@ export function isFloatTableExpression(
     if (name === "NaN" || name === "Infinity") return true;
     const id = readIntern(name, ctx);
     return id >= 0 && ctx.floatVars[id] === 1;
+  }
+  if (kind === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[expression];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    if (receiver < 0 || property < 0) return false;
+    const layout = objectValueLayout(table, receiver, ctx);
+    const slot = objectPropertySlotById(layout, readIntern(astText(table, property), ctx), ctx);
+    return slot >= 0 && ctx.objectPropValueTypes[slot] === PROP_FLOAT;
   }
   if (kind === SyntaxKind.CallExpression) {
     const callee = table.firstChildren[expression];
@@ -135,6 +145,11 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
   if (expr.kind === SyntaxKind.Identifier) {
     const id = readIntern(identifierText(expr as ts.Identifier), ctx);
     return id !== -1 && ctx.floatVars[id] === 1;
+  }
+  if (expr.kind === SyntaxKind.PropertyAccessExpression) {
+    const access = objectAccess(expr, ctx);
+    return access !== undefined && access.slot >= 0 &&
+      ctx.objectPropValueTypes[access.slot] === PROP_FLOAT;
   }
   if (expr.kind === SyntaxKind.CallExpression) {
     const call = expr as ts.CallExpression;
@@ -286,7 +301,7 @@ function tableFloatValueToRax(
   if (kind === SyntaxKind.ConditionalExpression)
     return evaluate(RAX, table, ctx, index);
 
-  if (kind === SyntaxKind.CallExpression)
+  if (kind === SyntaxKind.CallExpression || kind === SyntaxKind.PropertyAccessExpression)
     return evaluate(RAX, table, ctx, index);
   return false;
 }
