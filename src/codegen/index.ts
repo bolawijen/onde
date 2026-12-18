@@ -522,7 +522,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
         const value = numericConstant(source, initializer, ctx);
         if (value === undefined) continue;
-        const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
+        const id = astNameId(source, name, ctx);
         const existing = ctx.constantIds.indexOf(id);
         if (existing === -1) {
           ctx.constantIds.push(id);
