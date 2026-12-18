@@ -235,7 +235,7 @@ function tableReturnBranchParamIndex(
 
 function markArrayReturnProperties(
   table: AstTable, object: number, layout: number, ctx: CompilerContext,
-  localArraySizes: Map<number, number>, localArrayFlags: Map<number, number>,
+  localArraySizes: Map<number, number>,
 ): void {
   for (let member = table.firstChildren[object]; member !== -1; member = table.nextSiblings[member]) {
     const kind = table.kinds[member];
@@ -249,6 +249,14 @@ function markArrayReturnProperties(
     if (!isArray && table.kinds[value] === SyntaxKind.Identifier) {
       const id = astInternId(table, value, ctx);
       isArray = localArraySizes.has(id) || (ctx.arrayVars[id] ?? 0) === 1;
+    }
+    if (!isArray && table.kinds[value] === SyntaxKind.CallExpression) {
+      const callee = table.firstChildren[value];
+      if (callee >= 0 && table.kinds[callee] === SyntaxKind.Identifier) {
+        const functionId = astInternId(table, callee, ctx);
+        const functionIndex = funcIndexInSourceById(functionId, table, ctx);
+        isArray = functionIndex >= 0 && (ctx.funcReturnArraySizes[functionIndex] ?? 0) > 0;
+      }
     }
     if (!isArray) continue;
     const propertyId = astInternId(table, name, ctx);
@@ -268,10 +276,23 @@ function scanTableReturns(
     if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression) {
       result.layout = registerObjectLiteral(table, value, ctx) ?? -1;
       if (result.layout >= 0)
-        markArrayReturnProperties(table, value, result.layout, ctx, localArraySizes, localArrayFlags);
+        markArrayReturnProperties(table, value, result.layout, ctx, localArraySizes);
     } else if (value !== -1 && table.kinds[value] === SyntaxKind.ArrayLiteralExpression) {
       result.arraySize = RETURN_ARRAY_WORD_SIZE;
       result.arrayFlags = tableArrayReturnFlags(table, value);
+    } else if (value !== -1 && table.kinds[value] === SyntaxKind.CallExpression) {
+      const callee = table.firstChildren[value];
+      const receiver = callee >= 0 && table.kinds[callee] === SyntaxKind.PropertyAccessExpression
+        ? table.firstChildren[callee] : -1;
+      const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+      if (receiver >= 0 && property >= 0 &&
+          astTextEquals(table, receiver, "Array") && astTextEquals(table, property, "from"))
+        result.arraySize = RETURN_ARRAY_WORD_SIZE;
+      else if (callee >= 0 && table.kinds[callee] === SyntaxKind.Identifier) {
+        const functionIndex = funcIndexInSourceById(astInternId(table, callee, ctx), table, ctx);
+        if (functionIndex >= 0)
+          result.arraySize = ctx.funcReturnArraySizes[functionIndex] ?? 0;
+      }
     } else if (value !== -1 && table.kinds[value] === SyntaxKind.ConditionalExpression) {
       const condition = table.firstChildren[value];
       const whenTrue = condition === -1 ? -1 : table.nextSiblings[condition];
