@@ -520,6 +520,21 @@ export function lex(source: Bytes): LexResult {
       if (kind === SyntaxKind.Identifier) recordTokenLengthEntry(tokenLengths, index, start, cursor);
       continue;
     }
+    if (byte === 0x2e && cursor + 1 < source.length && isDigit(source.getUint8(cursor + 1))) {
+      cursor++;
+      while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
+      if (cursor < source.length && (source.getUint8(cursor) === 0x65 || source.getUint8(cursor) === 0x45)) {
+        cursor++;
+        if (cursor < source.length && (source.getUint8(cursor) === 0x2b || source.getUint8(cursor) === 0x2d)) cursor++;
+        const exponentStart = cursor;
+        while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
+        if (cursor === exponentStart) throw new SyntaxError(`numeric exponent requires digits at byte ${start}`);
+      }
+      validateNumericSeparators(source, start + 1, cursor, 10);
+      recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, SyntaxKind.NumericLiteral, start), start, cursor);
+      continue;
+    }
+
     if (isDigit(byte)) {
       // Keep radix-prefixed integers as one token and validate separators in-place.
       if (byte === 0x30 && cursor + 1 < source.length) {
