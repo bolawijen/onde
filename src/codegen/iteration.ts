@@ -29,12 +29,12 @@ function resolveValue(expr: ts.Expression, ctx: CompilerContext): IterationValue
 
   switch (expr.kind) {
     case SyntaxKind.NumericLiteral:
-      return { imm: Number((expr as ts.NumericLiteral).text) };
+      return undefined;
 
     case SyntaxKind.PrefixUnaryExpression: {
       const ue = expr as ts.PrefixUnaryExpression;
       if (ue.operator === SyntaxKind.MinusToken && ue.operand.kind === SyntaxKind.NumericLiteral)
-        return { imm: -Number((ue.operand as ts.NumericLiteral).text) };
+        return undefined;
       return undefined;
     }
 
@@ -95,12 +95,10 @@ export function resolveKeys(expr: ts.Expression): string[] | undefined {
       const prop = properties[index];
       const name = (prop as ts.PropertyAssignment | ts.ShorthandPropertyAssignment).name;
       if (!name) return undefined;
-      if (name.kind === SyntaxKind.Identifier ||
-          name.kind === SyntaxKind.StringLiteral ||
-          name.kind === SyntaxKind.NumericLiteral)
-        keys.push((name as ts.Identifier | ts.StringLiteral | ts.NumericLiteral).text);
+      if (name.kind === SyntaxKind.Identifier)
+        keys.push(identifierText(name as ts.Identifier));
       else
-        return undefined; // computed key
+        return undefined; // literal/computed TS-AST key path is retired
     }
     return keys;
   }

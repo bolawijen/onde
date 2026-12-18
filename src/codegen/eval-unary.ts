@@ -241,8 +241,7 @@ export function unaryExpression(
       return false;
     }
     if (unary.operator === SyntaxKind.MinusToken) {
-      const literal = unary.operand.kind === SyntaxKind.NumericLiteral
-        ? Number((unary.operand as ts.NumericLiteral).text.replace(/_/g, "")) : undefined;
+      const literal: number | undefined = undefined;
       if (literal !== undefined && (!Number.isSafeInteger(literal) || Object.is(literal, 0))) {
         movFloatImm(dest, literal, ctx);
         floatNeg(dest, ctx);

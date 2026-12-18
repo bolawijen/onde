@@ -294,8 +294,7 @@ function compareNodeEnv(table: AstTable, literal: number, ctx: CompilerContext):
 export function resolveOperand(
   expr: ts.Expression, ctx: CompilerContext, scratch = R_R10,
 ): Operand | undefined {
-  if (expr.kind === SyntaxKind.NumericLiteral)
-    return { imm: Number((expr as ts.NumericLiteral).text) };
+  if (expr.kind === SyntaxKind.NumericLiteral) return undefined;
   if (expr.kind === SyntaxKind.Identifier) {
     const location = readNameLocation(readIntern(identifierText(expr as ts.Identifier), ctx), ctx);
     if (location?.kind === "global" && location.register !== undefined) return { reg: location.register };

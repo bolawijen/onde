@@ -381,7 +381,7 @@ function indexScratch(dest: number, reserved?: number): number {
 
 export function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): number | undefined {
   switch (expression.kind) {
-    case SyntaxKind.NumericLiteral: return numericIndexLiteral((expression as ts.NumericLiteral).text);
+    case SyntaxKind.NumericLiteral: return undefined;
     case SyntaxKind.Identifier:
       return readNumericConstant(readIntern(identifierText(expression as ts.Identifier), ctx), ctx);
     case SyntaxKind.ParenthesizedExpression:
@@ -429,7 +429,7 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
   if (!expression) return false;
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
-      return numericIndexLiteral((expression as ts.NumericLiteral).text) !== undefined;
+      return false;
     case SyntaxKind.Identifier: {
       const id = readIntern(identifierText(expression as ts.Identifier), ctx);
       const constant = readNumericConstant(id, ctx);
@@ -470,7 +470,6 @@ export function canLowerElementIndex(expression: ts.Expression | undefined, ctx:
 export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: CompilerContext, reserved?: number): void {
   switch (expression.kind) {
     case SyntaxKind.NumericLiteral:
-      movImm(dest, numericIndexLiteral((expression as ts.NumericLiteral).text)!, ctx);
       return;
     case SyntaxKind.Identifier: {
       const id = readIntern(identifierText(expression as ts.Identifier), ctx);

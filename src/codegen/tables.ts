@@ -16,10 +16,8 @@ import { loadNameLocation, storeNameLocation } from "./local-storage";
 export function evalString(expr: ts.Expression, ctx: CompilerContext): string | null {
   switch (expr.kind) {
     case SyntaxKind.StringLiteral:
-      return (expr as ts.StringLiteral).text;
-
     case SyntaxKind.NoSubstitutionTemplateLiteral:
-      return (expr as ts.NoSubstitutionTemplateLiteral).text;
+      return null;
 
     case SyntaxKind.Identifier: {
       const name = identifierText(expr as ts.Identifier);
@@ -40,16 +38,8 @@ export function evalString(expr: ts.Expression, ctx: CompilerContext): string | 
       return null;
     }
 
-    case SyntaxKind.TemplateExpression: {
-      const te = expr as ts.TemplateExpression;
-      let result = te.head.text;
-      for (const span of te.templateSpans) {
-        const val = evalString(span.expression, ctx);
-        if (val === null) return null;
-        result += val + span.literal.text;
-      }
-      return result;
-    }
+    case SyntaxKind.TemplateExpression:
+      return null;
 
     default:
       return null;
@@ -162,11 +152,11 @@ export function bufferLength(id: number, ctx: CompilerContext): number { return 
 // Fold a literal (or negated literal) to a number.
 export function numericLiteral(expr: ts.Expression | undefined): number | undefined {
   if (!expr) return undefined;
-  if (expr.kind === SyntaxKind.NumericLiteral) return Number((expr as ts.NumericLiteral).text.replaceAll("_", ""));
+  if (expr.kind === SyntaxKind.NumericLiteral) return undefined;
   if (expr.kind === SyntaxKind.PrefixUnaryExpression) {
     const ue = expr as ts.PrefixUnaryExpression;
     if (ue.operator === SyntaxKind.MinusToken && ue.operand.kind === SyntaxKind.NumericLiteral)
-      return -Number((ue.operand as ts.NumericLiteral).text.replaceAll("_", ""));
+      return undefined;
   }
   return undefined;
 }
@@ -393,7 +383,7 @@ function blobMimeType(newExpr: ts.NewExpression, ctx: CompilerContext): number {
       if (nameNode.kind === SyntaxKind.Identifier)
         name = identifierText(nameNode as ts.Identifier);
       else if (nameNode.kind === SyntaxKind.StringLiteral)
-        name = (nameNode as ts.StringLiteral).text;
+        name = undefined;
       if (name !== "type") continue;
       const value = evalString((property as ts.PropertyAssignment).initializer, ctx);
       if (value !== null) type = internBytes(value, ctx);

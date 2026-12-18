@@ -1019,7 +1019,7 @@ function deleteExpression(
     const length = buffer < 0 ? undefined : ctx.bufferLengths[buffer];
     const argument = element.argumentExpression;
     const elementIndex = argument.kind === SyntaxKind.NumericLiteral
-      ? Number((argument as ts.NumericLiteral).text.replaceAll("_", ""))
+      ? undefined
       : argument.kind === SyntaxKind.Identifier
         ? readNumericConstant(readIntern(identifierText(argument as ts.Identifier), ctx), ctx)
         : undefined;

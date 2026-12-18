@@ -154,8 +154,7 @@ export function isFloatTableExpression(
 export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): boolean {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
     return isFloatExpression((expr as ts.ParenthesizedExpression).expression, ctx);
-  if (expr.kind === SyntaxKind.NumericLiteral)
-    return !Number.isSafeInteger(Number((expr as ts.NumericLiteral).text));
+  if (expr.kind === SyntaxKind.NumericLiteral) return false;
   if (expr.kind === SyntaxKind.Identifier) {
     const id = readIntern(identifierText(expr as ts.Identifier), ctx);
     return id !== -1 && ctx.floatVars[id] === 1;
@@ -488,10 +487,7 @@ export function floatValue(
 ): boolean {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
     return floatValue((expr as ts.ParenthesizedExpression).expression, ctx, evalExpr, callExpression);
-  if (expr.kind === SyntaxKind.NumericLiteral) {
-    movFloatImm(RAX, Number((expr as ts.NumericLiteral).text), ctx);
-    return true;
-  }
+  if (expr.kind === SyntaxKind.NumericLiteral) return false;
   if (expr.kind === SyntaxKind.Identifier) {
     const constant = identifierText(expr as ts.Identifier);
     if (constant === "NaN") { movFloatImm(RAX, Number.NaN, ctx); return true; }

@@ -36,29 +36,14 @@ function bunArgFromExpression(reg: number, expression: ts.Expression, ctx: Compi
 
 function callArgument(reg: number, expression: ts.Expression, ctx: CompilerContext, expr: Exprter): boolean {
   const kind = expression.kind;
-  if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number((expression as ts.NumericLiteral).text.replaceAll("_", ""));
-    if (Number.isSafeInteger(value)) movImm(reg, value, ctx);
-    else movFloatImm(reg, value, ctx);
-    return true;
-  }
+  if (kind === SyntaxKind.NumericLiteral) return false;
   if (kind === SyntaxKind.Identifier)
     return identifierArg(reg, expression, ctx);
   if (kind === SyntaxKind.ElementAccessExpression)
     return bunArgFromExpression(reg, expression, ctx);
   if (kind === SyntaxKind.ParenthesizedExpression)
     return callArgument(reg, (expression).expression, ctx, expr);
-  if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = expression as ts.PrefixUnaryExpression;
-    if ((unary.operator !== SyntaxKind.PlusToken && unary.operator !== SyntaxKind.MinusToken) ||
-        unary.operand.kind !== SyntaxKind.NumericLiteral)
-      return false;
-    const value = Number((unary.operand as ts.NumericLiteral).text.replaceAll("_", ""));
-    const signed = unary.operator === SyntaxKind.MinusToken ? -value : value;
-    if (Number.isSafeInteger(signed)) movImm(reg, signed, ctx);
-    else movFloatImm(reg, signed, ctx);
-    return true;
-  }
+  if (kind === SyntaxKind.PrefixUnaryExpression) return false;
   return expr(reg, expression, ctx);
 }
 

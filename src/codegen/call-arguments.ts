@@ -23,8 +23,8 @@ export function bunArgIndex(expr: ts.Expression): number | undefined {
       identifierText(property.expression) !== "Bun" || property.name.kind !== SyntaxKind.Identifier ||
       identifierText(property.name) !== "argv")
     return undefined;
-  const n = Number((index).text);
-  return Number.isSafeInteger(n) && n >= 2 ? n : undefined;
+  // Native codegen receives an AstTable index; this TypeScript-AST adapter is retired.
+  return undefined;
 }
 
 export function bunArg(dest: number, index: number, ctx: CompilerContext): void {

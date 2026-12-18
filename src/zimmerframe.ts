@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName, syntaxKindNames } from "./parser/syntax";
+import { identifierText } from "./parser/identifier";
 import type { CompilerContext } from "./codegen/context";
 import { readIntern, writeIntern } from "./name";
 import { isModule } from "./plugin";
@@ -168,7 +169,11 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
       // Type-only imports disappear before runtime and must not require a
       // plugin module or become dependencies of the emitted program.
       if (imp.importClause?.isTypeOnly) return;
-      const spec = source?.spec ?? (imp.moduleSpecifier as ts.StringLiteral).text;
+      const spec = source?.spec;
+      if (spec === undefined) {
+        warnUnsupported(node, "TypeScript AST import specifiers are not supported by the native compiler", ctx);
+        return;
+      }
 
       const specModule = isModule(spec, ctx)
       if (!specModule) {
@@ -184,7 +189,7 @@ function walk(index: number, node: ts.Node | AstTable, ctx: CompilerContext): vo
         for (const name of source.names) ctx.imports.push(readIntern(name, ctx));
       } else if (bindings) {
         for (const elem of bindings) {
-          const namedImport = elem.name.text
+          const namedImport = identifierText(elem.name)
           ctx.imports.push(readIntern(namedImport, ctx))
         }
       }

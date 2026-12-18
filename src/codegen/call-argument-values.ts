@@ -102,12 +102,8 @@ function writeCallPrefixUnaryArg(list: number, index: number, arg: any, ctx: Com
     warnUnsupported(arg, "call argument only supports unary plus or minus on numeric literals", ctx);
     return;
   }
-  const value = Number((arg.operand).text.replaceAll("_", ""));
-  if (!Number.isFinite(value)) {
-    warnUnsupported(arg, "call argument must be a finite numeric literal", ctx);
-    return;
-  }
-  writeArg(list, index, ARG_NUMBER, arg.operator === SyntaxKind.MinusToken ? -value : value, ctx);
+  warnUnsupported(arg, "legacy TypeScript AST numeric arguments are not supported; use native AstTable metadata", ctx);
+  return;
 }
 
 function writeCallTypeOfArg(list: number, index: number, arg: any, ctx: CompilerContext): void {
@@ -117,16 +113,9 @@ function writeCallTypeOfArg(list: number, index: number, arg: any, ctx: Compiler
 
 export function writeExprArg(list: number, index: number, arg: any, ctx: CompilerContext, expr: Exprter): void {
   const kind = arg.kind;
-  if (kind === SyntaxKind.StringLiteral) {
-    writeArg(list, index, ARG_STRING, writeIntern((arg).text, ctx), ctx);
-    return;
-  }
-  if (kind === SyntaxKind.NumericLiteral) {
-    writeArg(list, index, ARG_NUMBER, Number((arg).text.replaceAll("_", "")), ctx);
-    return;
-  }
-  if (kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    writeArg(list, index, ARG_STRING, writeIntern((arg).text, ctx), ctx);
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NumericLiteral ||
+      kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    warnUnsupported(arg, "legacy TypeScript AST literal arguments are not supported; use native AstTable metadata", ctx);
     return;
   }
   if (kind === SyntaxKind.ElementAccessExpression) {

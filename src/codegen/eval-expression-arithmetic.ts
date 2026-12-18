@@ -29,7 +29,7 @@ function resolveRightOperand(
   if (expression.kind === SyntaxKind.PrefixUnaryExpression) {
     const unary = expression as ts.PrefixUnaryExpression;
     if (unary.operator === SyntaxKind.MinusToken && unary.operand.kind === SyntaxKind.NumericLiteral)
-      return { imm: -Number((unary.operand as ts.NumericLiteral).text) };
+      return undefined;
   }
 
   const scratch = dest === R_R10 ? R_R11 : R_R10;

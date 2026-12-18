@@ -1,3 +1,4 @@
+import { identifierText } from "../parser/identifier";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
@@ -40,7 +41,7 @@ export function mapConstruction(
   if (index < 0) {
     const constructor = expression as ts.NewExpression;
     if (constructor.expression.kind !== SyntaxKind.Identifier) return false;
-    const name = (constructor.expression as ts.Identifier).text;
+    const name = identifierText(constructor.expression as ts.Identifier);
     if (name !== "Map") return false;
     if (constructor.arguments && constructor.arguments.length > 0) return false;
     return allocateMap(dest, ctx);
@@ -213,7 +214,7 @@ export function mapExpressionCall(
 ): boolean | undefined {
   if (call.expression.kind !== SyntaxKind.PropertyAccessExpression) return undefined;
   const callee = call.expression as ts.PropertyAccessExpression;
-  const method = (callee.name as ts.Identifier).text;
+  const method = identifierText(callee.name as ts.Identifier);
   const expected = expectedArguments(method);
   if (expected === -1 || method === "add") return undefined;
   if ((call.arguments?.length ?? 0) !== expected) return false;
@@ -251,7 +252,7 @@ export function mapExpressionSize(
   dest: number, receiver: ts.Expression, ctx: CompilerContext,
 ): boolean {
   if (receiver.kind !== SyntaxKind.Identifier) return false;
-  const id = readIntern((receiver as ts.Identifier).text, ctx);
+  const id = readIntern(identifierText(receiver as ts.Identifier), ctx);
   const reg = nameValueRegister(id, R8, ctx);
   if (reg === undefined) return false;
   if (reg !== R8) movReg(R8, reg, ctx);

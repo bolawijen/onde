@@ -16,27 +16,12 @@ const CALL_R_R11 = 11;
 // Lower the self-host CLI's small `['build', 'compile'].includes(Bun.argv[n])`
 // check without allocating an array object. This intentionally accepts only
 // literal strings and one argv operand so all bytes and branches are known.
-function isSupportedArgvStringValues(values: any[]): boolean {
-  for (let index = 0; index < values.length; index++) {
-    const value = values[index];
-    if (value.kind !== SyntaxKind.StringLiteral && value.kind !== SyntaxKind.NoSubstitutionTemplateLiteral)
-      return false;
-    if (value.text.includes("\0")) return false;
-  }
-  return true;
+function isSupportedArgvStringValues(_values: any[]): boolean {
+  return false;
 }
 
-function emitArgvStringComparison(value: any, ctx: CompilerContext): number[] {
-  const id = writeIntern(value.text, ctx);
-  const missJumps: number[] = [];
-  for (let i = 0; i <= ctx.internLengths[id]; i++) {
-    loadByte(CALL_R_R11, CALL_R_R10, i, ctx);
-    cmp({ reg: CALL_R_R11 }, {
-      imm: i === ctx.internLengths[id] ? 0 : ctx.internPool.getUint8(ctx.internStarts[id] + i),
-    }, ctx);
-    missJumps.push(jccFalse(cmpJccFalse(CMP_EQ), ctx));
-  }
-  return missJumps;
+function emitArgvStringComparison(_value: any, _ctx: CompilerContext): number[] {
+  return [];
 }
 
 function patchArgvStringMisses(missJumps: number[], ctx: CompilerContext): void {

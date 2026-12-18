@@ -19,8 +19,7 @@ export function isTypeScriptIntegerExpression(
   if (depth > 64) return false;
   if (expression.kind === SyntaxKind.ParenthesizedExpression)
     return isTypeScriptIntegerExpression((expression as ts.ParenthesizedExpression).expression, ctx, depth + 1);
-  if (expression.kind === SyntaxKind.NumericLiteral)
-    return Number.isSafeInteger(Number((expression as ts.NumericLiteral).text.replace(/_/g, "")));
+  if (expression.kind === SyntaxKind.NumericLiteral) return false;
   if (expression.kind === SyntaxKind.Identifier) {
     const id = readIntern(identifierText(expression as ts.Identifier), ctx);
     return id >= 0 && ctx.integerVars[id] === 1;

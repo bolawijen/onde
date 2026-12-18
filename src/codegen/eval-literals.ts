@@ -45,23 +45,13 @@ export function stringLiteral(
     stringAddr(dest, astLiteralText(table, index), ctx);
     return true;
   }
-  if (expression.kind === SyntaxKind.StringLiteral) {
-    const text = (expression as ts.StringLiteral).text;
-    stringAddr(dest, decodeStringEscapes(text), ctx);
-    return true;
-  }
-  if (expression.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    stringAddr(dest, (expression as ts.NoSubstitutionTemplateLiteral).text, ctx);
-    return true;
-  }
   return false;
 }
 export function literalNumber(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
-  const value = index >= 0
-    ? numericLiteralValue(expression as AstTable, index)
-    : Number((expression as ts.NumericLiteral).text.replace(/_/g, ""));
+  if (index < 0) return false;
+  const value = numericLiteralValue(expression as AstTable, index);
   if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
   else movFloatImm(dest, value, ctx);
   return true;

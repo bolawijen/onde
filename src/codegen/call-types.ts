@@ -739,7 +739,7 @@ function tableTypeofImpl(
 
 function staticCallReturnsTruthy(expr: any, ctx: CompilerContext): boolean {
   if (!expr.expression?.kind === SyntaxKind.Identifier) return false;
-  const fi = funcIndex(expr.expression.text, ctx);
+  const fi = funcIndex(identifierText(expr.expression as import("typescript").Identifier), ctx);
   if (fi < 0) return false;
   const source = ctx.funcSources[fi];
   if (source && source.kind === SyntaxKind.SourceFile) {
@@ -752,7 +752,7 @@ function staticCallReturnsTruthy(expr: any, ctx: CompilerContext): boolean {
   // Native-compiler functions retain their source as an AstTable, not a
   // TypeScript SourceFile. Use the same conservative return analysis there.
   if (source && "kinds" in source) {
-    const callName = expr.expression.text;
+    const callName = identifierText(expr.expression as import("typescript").Identifier);
     for (let index = 0; index < source.kinds.length; index++) {
       if (source.kinds[index] !== SyntaxKind.CallExpression) continue;
       const callee = source.firstChildren[index];
@@ -776,10 +776,8 @@ function staticExpressionTruthiness(expr: any, ctx: CompilerContext): boolean | 
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
       kind === SyntaxKind.VoidExpression) return false;
   if (kind === SyntaxKind.TemplateExpression) return true;
-  if (kind === SyntaxKind.NumericLiteral)
-    return Number((expr as any).text.replaceAll("_", "")) !== 0;
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
-    return (expr as any).text.length !== 0;
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.StringLiteral ||
+      kind === SyntaxKind.NoSubstitutionTemplateLiteral) return undefined;
   if (kind === SyntaxKind.ArrayLiteralExpression || kind === SyntaxKind.ObjectLiteralExpression ||
       kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ArrowFunction)
     return true;
@@ -792,17 +790,8 @@ function staticExpressionTruthiness(expr: any, ctx: CompilerContext): boolean | 
         unary.operator === SyntaxKind.TildeToken) {
       let operand: any = unary.operand;
       while (isTransparentExpression(operand)) operand = operand.expression;
-      if (operand.kind === SyntaxKind.NumericLiteral) {
-        const number = Number(operand.text.replaceAll("_", ""));
-        const result = unary.operator === SyntaxKind.PlusToken ? +number
-          : unary.operator === SyntaxKind.MinusToken ? -number : ~number;
-        return result !== 0;
-      }
-      if (operand.kind === SyntaxKind.BigIntLiteral && unary.operator !== SyntaxKind.PlusToken) {
-        const number = Number(operand.text.replaceAll("_", "").slice(0, -1));
-        if (!Number.isSafeInteger(number)) return undefined;
-        return unary.operator === SyntaxKind.MinusToken ? number !== 0 : number !== -1;
-      }
+      if (operand.kind === SyntaxKind.NumericLiteral || operand.kind === SyntaxKind.BigIntLiteral)
+        return undefined;
     }
     return undefined;
   }
