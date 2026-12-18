@@ -74,16 +74,6 @@ for (const [frontend, compile] of [
     expect(emittedStrings(ctx)).not.toContain("boolean");
   });
 
-  test(`${frontend} floating compound arithmetic clears stale boolean metadata`, () => {
-    const ctx = compile(
-      "let flag = true; flag += 1.5; const kind = typeof flag;",
-    );
-
-    expect(Array.from(ctx.warnings)).toEqual([]);
-    expect(emittedStrings(ctx)).toContain("number");
-    expect(emittedStrings(ctx)).not.toContain("boolean");
-  });
-
   test(`${frontend} float metadata follows identifier assignments`, () => {
     const ctx = compile(
       "let source = 1.5; let target = 2; target = source;",
@@ -140,4 +130,22 @@ test("TypeScript float compound assignments retain float metadata", () => {
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.floatVars[valueId]).toBe(1);
+});
+
+test("native float binary expressions reject integer-only lowering atomically", () => {
+  const baseline = compileNative("let value = 1.5;");
+  const unsupported = compileNative("let value = 1.5; let result = value + 2;");
+
+  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+  expect(unsupported.instructs).toEqual(baseline.instructs);
+});
+
+test("TypeScript floating compound arithmetic clears stale boolean metadata", () => {
+  const ctx = compileTypeScript(
+    "let flag = true; flag += 1.5; const kind = typeof flag;",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(emittedStrings(ctx)).toContain("number");
+  expect(emittedStrings(ctx)).not.toContain("boolean");
 });
