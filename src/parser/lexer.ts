@@ -548,7 +548,7 @@ export function lex(source: Bytes): LexResult {
           if (digitCount === 0) throw new SyntaxError(`numeric base prefix requires digits at byte ${start}`);
           validateNumericSeparators(source, start + 2, cursor, radix);
           let kind = SyntaxKind.NumericLiteral;
-          if (source.getUint8(cursor) === 0x6e) {
+          if (cursor < source.length && source.getUint8(cursor) === 0x6e) {
             kind = SyntaxKind.BigIntLiteral;
             cursor++;
           }
@@ -578,7 +578,7 @@ export function lex(source: Bytes): LexResult {
       }
       validateNumericSeparators(source, start, cursor, 10);
       let kind = SyntaxKind.NumericLiteral;
-      if (!hasDecimalPoint && !hasExponent && source.getUint8(cursor) === 0x6e) {
+      if (!hasDecimalPoint && !hasExponent && cursor < source.length && source.getUint8(cursor) === 0x6e) {
         kind = SyntaxKind.BigIntLiteral;
         cursor++;
       }
