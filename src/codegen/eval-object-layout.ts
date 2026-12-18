@@ -16,6 +16,23 @@ import { registerObjectLiteral } from "./object-literal";
  * inherits the layout of the corresponding argument, including when the
  * argument is a nested property (for example identity(state.options)).
  */
+function objectLiteralArgumentLayout(
+  table: AstTable, literal: number, ctx: CompilerContext,
+): number {
+  const sourceIndex = ctx.moduleSources.indexOf(table);
+  if (sourceIndex >= 0) {
+    for (let index = 0; index + 2 < ctx.objectInitIndices.length; index += 3) {
+      if (ctx.objectInitIndices[index] === sourceIndex &&
+          ctx.objectInitIndices[index + 1] === literal)
+        return ctx.objectInitIndices[index + 2];
+    }
+  }
+  const layout = registerObjectLiteral(table, literal, ctx) ?? -1;
+  if (layout >= 0 && sourceIndex >= 0)
+    ctx.objectInitIndices.push(sourceIndex, literal, layout);
+  return layout;
+}
+
 export function objectValueLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
   const properties: number[] = [];
   let root = argument;
@@ -46,7 +63,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
   if (table.kinds[root] === SyntaxKind.CallExpression) {
     layout = objectReturnLayout(table, root, ctx);
   } else if (table.kinds[root] === SyntaxKind.ObjectLiteralExpression) {
-    layout = registerObjectLiteral(table, root, ctx) ?? -1;
+    layout = objectLiteralArgumentLayout(table, root, ctx);
   } else if (table.kinds[root] === SyntaxKind.Identifier) {
     const rootId = astNameId(table, root, ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
