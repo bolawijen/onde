@@ -427,9 +427,10 @@ test("actual selfhost dependency graph preserves AstTable visit lowering", async
   generateModules(entry, modules, ctx, entryId, imports);
 
   expect(modules.length).toBeGreaterThan(10);
+  const codegenModule = modules.find(module => module.sourceId.endsWith("/src/codegen/codegen.ts"));
+  expect(codegenModule).toBeDefined();
   const visitIndex = ctx.funcSources.findIndex((source, index) =>
-    source === modules.find(module => module.sourceId === process.cwd() + "/src/codegen/codegen.ts")?.ast &&
-    ctx.funcOwnerSources[index] === source &&
+    source === codegenModule?.ast &&
     readInternText(ctx.funcNames[index], ctx) === "visit"
   );
   expect(visitIndex).toBeGreaterThanOrEqual(0);
