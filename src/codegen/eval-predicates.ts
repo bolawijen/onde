@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, nodeLength, operatorText } from "../parser/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, operatorText } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
