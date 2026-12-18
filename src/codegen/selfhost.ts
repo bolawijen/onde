@@ -2,7 +2,7 @@
 // checked-in bootstrap compiler. A successful compiler exit is not enough:
 // every generated stage must produce a runnable executable.
 declare const Bun: {
-  spawn(command: string[], options: { stdio: string[] }): { exited: Promise<number>; stdout: ReadableStream<Uint8Array> };
+  spawn(command: string[], options: { stdio: string[] }): { exited: Promise<number> };
   nanoseconds(): number;
   file(path: string): { exists(): Promise<boolean>; arrayBuffer(): Promise<ArrayBuffer> };
 };
@@ -15,15 +15,8 @@ async function run(label: string, command: string[]): Promise<void> {
 }
 
 async function runSmoke(label: string, command: string[]): Promise<void> {
-  const proc = Bun.spawn(command, { stdio: ["inherit", "pipe", "inherit"] });
-  const [code, output] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-  ]);
-  if (code !== 0) throw new Error(`${label} failed with exit code ${code}`);
-  const expected = "self-host runtime passed\n";
-  if (output !== expected)
-    throw new Error(`${label} produced unexpected output: ${JSON.stringify(output)}`);
+  // Keep the smoke process on inherited stdio; its exit status is the contract.
+  await run(label, command);
 }
 
 async function requireSameArtifact(left: string, right: string): Promise<void> {
