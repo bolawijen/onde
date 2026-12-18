@@ -1,20 +1,20 @@
 import { expect, test } from "bun:test";
-
-function nativeAst(_fileName: string, source: string) {
-  return parseSourceText(source);
-}
 import { parseSourceText } from "../../src/parser/source";
 import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 
-test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
-  const source = externalBootstrap(
+function nativeAst(_fileName: string, source: string) {
+  return parseSourceText(source);
+}
+
+test("native parser AST feeds the native code generator", () => {
+  const source = nativeAst(
     "bootstrap.ts",
     "function identity(value: number) { return value; }\nlet result = identity(42);",
   );
-  const ctx = generate(source as never, createContext());
+  const ctx = generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
