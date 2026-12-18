@@ -90,10 +90,11 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
 }
 
 function classDeclarationEnd(table: AstTable, start: number): number {
+  const sourceLength = table.source.length;
   let depth = 0;
   let quote = 0;
   let opened = false;
-  for (let at = start; at < table.source.length; at++) {
+  for (let at = start; at < sourceLength; at++) {
     if (quote !== 0) {
       if (table.source.getUint8(at) === 0x5c) at++;
       else if (table.source.getUint8(at) === quote) quote = 0;
@@ -140,8 +141,9 @@ function scanTypeAliasByte(table: AstTable, at: number, state: TypeAliasScanStat
 }
 
 function typeAliasEnd(table: AstTable, start: number): number {
+  const sourceLength = table.source.length;
   const state: TypeAliasScanState = { angle: 0, square: 0, brace: 0, paren: 0, quote: 0 };
-  for (let at = start; at < table.source.length; at++) {
+  for (let at = start; at < sourceLength; at++) {
     const step = scanTypeAliasByte(table, at, state);
     if (step === 1) return at + 1;
     if (step === 2) at++;
@@ -189,7 +191,8 @@ function elementAccessOpening(table: AstTable, node: number, open: number): numb
   const base = table.firstChildren[node];
   if (base === -1) return -1;
   const index = table.nextSiblings[base];
-  const end = index === -1 ? table.source.length : table.starts[index];
+  let end = table.source.length;
+  if (index !== -1) end = table.starts[index];
   return findFirstByte(table.source, nodeEnd(table, base), end, open);
 }
 
@@ -230,12 +233,20 @@ function extendStatementEnd(table: AstTable, kind: number, end: number): number 
   if (kind === SyntaxKind.VariableStatement || kind === SyntaxKind.ExpressionStatement ||
       kind === SyntaxKind.ThrowStatement || kind === SyntaxKind.ImportDeclaration) {
     let at = end;
-    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
+    const sourceLength = table.source.length;
+    while (at < sourceLength) {
+      if (!isSpace(table.source.getUint8(at))) break;
+      at++;
+    }
     if (table.source.getUint8(at) === 0x3b) return at + 1;
   }
   if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.NonNullExpression) {
     let at = end;
-    while (at < table.source.length && isSpace(table.source.getUint8(at))) at++;
+    const sourceLength = table.source.length;
+    while (at < sourceLength) {
+      if (!isSpace(table.source.getUint8(at))) break;
+      at++;
+    }
     const byte = table.source.getUint8(at);
     if (byte === 0x21) return at + 1;
     if ((byte === 0x2b || byte === 0x2d) && table.source.getUint8(at + 1) === byte) return at + 2;
@@ -252,7 +263,8 @@ function variableDeclarationEnd(table: AstTable, node: number, end: number): num
   at++;
   let angle = 0, square = 0, brace = 0, paren = 0, quote = 0;
   let last = at;
-  for (; at < table.source.length; at++) {
+  const sourceLength = table.source.length;
+  for (; at < sourceLength; at++) {
     const byte = table.source.getUint8(at);
     if (quote !== 0) {
       if (byte === 0x5c) at++;
@@ -266,8 +278,11 @@ function variableDeclarationEnd(table: AstTable, node: number, end: number): num
       continue;
     }
     if (byte === 0x2f && table.source.getUint8(at + 1) === 0x2f) {
-      while (at < table.source.length && table.source.getUint8(at) !== 0x0a &&
-          table.source.getUint8(at) !== 0x0d) at++;
+      while (at < sourceLength) {
+        const commentByte = table.source.getUint8(at);
+        if (commentByte === 0x0a || commentByte === 0x0d) break;
+        at++;
+      }
       continue;
     }
     if (byte === 0x3c) angle++;
