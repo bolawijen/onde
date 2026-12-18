@@ -11,7 +11,7 @@ import { loadModules } from "./plugin.ts";
 import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
-import { assertNoUnsupported } from "./diagnostic";
+import { assertSelfhostNoUnsupported } from "./diagnostic";
 
 function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   const modules = [];
@@ -126,7 +126,7 @@ if (!selfhost) {
   const parsed = parseSelfhostText(sourceName, sourceText, useNative);
   codegen.generate(parsed, context);
 }
-if (selfhost) assertNoUnsupported(context, 700);
+if (selfhost) assertSelfhostNoUnsupported(context);
 // Warning-array iteration is intentionally omitted from this self-host entrypoint;
 // the native source backend does not yet lower dynamic for-of loops.
 
