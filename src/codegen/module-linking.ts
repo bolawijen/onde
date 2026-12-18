@@ -420,7 +420,7 @@ function unwrapNamespaceReceiver(source: AstTable, node: number): number {
   while (receiver !== -1) {
     const kind = source.kinds[receiver];
     if (kind !== SyntaxKind.ParenthesizedExpression && kind !== SyntaxKind.AsExpression &&
-        kind !== SyntaxKind.TypeAssertionExpression && kind !== SyntaxKind.NonNullExpression &&
+        kind !== SyntaxKind.NonNullExpression &&
         kind !== SyntaxKind.SatisfiesExpression) break;
     receiver = source.firstChildren[receiver];
   }
@@ -585,26 +585,6 @@ function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
     // Namespace imports used only in TypeScript type positions are erased by
     // the compiler. They are not runtime namespace-object escapes and must not
     // block lowering of the linked module.
-    let typeOwner = source.owners[node];
-    let typeOnly = false;
-    while (typeOwner !== -1) {
-      const typeKind = source.kinds[typeOwner];
-      if (typeKind === SyntaxKind.TypeReference || typeKind === SyntaxKind.TypeQuery ||
-          typeKind === SyntaxKind.TypeAliasDeclaration || typeKind === SyntaxKind.InterfaceDeclaration ||
-          typeKind === SyntaxKind.TypeLiteral || typeKind === SyntaxKind.FunctionType ||
-          typeKind === SyntaxKind.ConstructorType || typeKind === SyntaxKind.ArrayType ||
-          typeKind === SyntaxKind.TupleType || typeKind === SyntaxKind.UnionType ||
-          typeKind === SyntaxKind.IntersectionType || typeKind === SyntaxKind.ConditionalType ||
-          typeKind === SyntaxKind.IndexedAccessType || typeKind === SyntaxKind.MappedType ||
-          typeKind === SyntaxKind.TypeOperator || typeKind === SyntaxKind.LiteralType ||
-          typeKind === SyntaxKind.ParenthesizedType) {
-        typeOnly = true;
-        break;
-      }
-      typeOwner = source.owners[typeOwner];
-    }
-    if (typeOnly) continue;
-
     const name = identifierTextForId(source.nameIds[node]) ?? "";
     const namespace = ctx.namespaceImports.get(name);
     if (!namespace || isShadowedByLocalBinding(source, node, name)) continue;
@@ -615,8 +595,7 @@ function checkNamespaceValues(source: AstTable, ctx: CompilerContext): boolean {
       const kind = source.kinds[parent];
       if (kind === SyntaxKind.ImportDeclaration) break;
       if (kind === SyntaxKind.ParenthesizedExpression || kind === SyntaxKind.AsExpression ||
-          kind === SyntaxKind.TypeAssertionExpression || kind === SyntaxKind.NonNullExpression ||
-          kind === SyntaxKind.SatisfiesExpression) {
+          kind === SyntaxKind.NonNullExpression || kind === SyntaxKind.SatisfiesExpression) {
         current = parent;
         parent = source.owners[current];
         continue;
