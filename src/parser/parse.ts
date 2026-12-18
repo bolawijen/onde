@@ -822,7 +822,12 @@ export function parse(source: Bytes): AstTable {
     let end = ast.starts[body] + nodeLength(ast, body);
     if (tokens.kinds[token] === SyntaxKind.ElseKeyword) {
       token++;
-      body = tokens.kinds[token] === SyntaxKind.IfKeyword ? (parseIf(branch), lastChild(ast, branch)) : parseBranchBody();
+      if (tokens.kinds[token] === SyntaxKind.IfKeyword) {
+        parseIf(branch);
+        body = lastChild(ast, branch);
+      } else {
+        body = parseBranchBody();
+      }
       end = ast.starts[body] + nodeLength(ast, body);
     }
     setNodeLength(ast, branch, end - start);
