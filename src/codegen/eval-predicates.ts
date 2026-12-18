@@ -45,6 +45,16 @@ export function knownTruthiness(table: AstTable, index: number, ctx: CompilerCon
 export function isStringValue(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.ElementAccessExpression && argvIndex(table, index) !== undefined) return true;
+  if (kind === SyntaxKind.CallExpression) {
+    const callee = table.firstChildren[index];
+    if (callee >= 0 && table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+      const receiver = table.firstChildren[callee];
+      const property = receiver >= 0 ? table.nextSiblings[receiver] : -1;
+      if (receiver >= 0 && property >= 0 &&
+          (astTextEquals(table, property, "slice") || astTextEquals(table, property, "substring")) &&
+          isStringValue(table, receiver, ctx)) return true;
+    }
+  }
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.TypeOfExpression) return true;
   if (kind === SyntaxKind.ParenthesizedExpression)
