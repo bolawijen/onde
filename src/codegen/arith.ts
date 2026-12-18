@@ -79,10 +79,24 @@ export function isFloatTableExpression(
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[expression];
-    return operatorText(table, expression) === "-" && operand >= 0 &&
+    const operator = operatorText(table, expression);
+    if ((operator === "++" || operator === "--") && operand >= 0 &&
+        table.kinds[operand] === SyntaxKind.Identifier) {
+      const id = readIntern(astText(table, operand), ctx);
+      return id >= 0 && ctx.floatVars[id] === 1;
+    }
+    return operator === "-" && operand >= 0 &&
       (isFloatTableExpression(table, operand, ctx, depth + 1) ||
        table.kinds[operand] === SyntaxKind.NumericLiteral &&
        Number(astText(table, operand).replaceAll("_", "")) === 0);
+  }
+  if (kind === SyntaxKind.PostfixUnaryExpression) {
+    const operand = table.firstChildren[expression];
+    const operator = operatorText(table, expression);
+    if ((operator !== "++" && operator !== "--") || operand < 0 ||
+        table.kinds[operand] !== SyntaxKind.Identifier) return false;
+    const id = readIntern(astText(table, operand), ctx);
+    return id >= 0 && ctx.floatVars[id] === 1;
   }
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[expression];
@@ -275,6 +289,34 @@ function tableFloatValueToRax(
   if (kind === SyntaxKind.CallExpression)
     return evaluate(RAX, table, ctx, index);
   return false;
+}
+
+
+/** Emit one IEEE-754 Number increment/decrement and leave the updated bits in dest. */
+export function floatTableStep(
+  dest: number,
+  table: AstTable,
+  index: number,
+  increment: boolean,
+  ctx: CompilerContext,
+  evaluate: TableExpressionLowerer,
+): boolean {
+  if (!isFloatTableExpression(table, index, ctx)) return false;
+  const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
+  if (!tableFloatValueToRax(table, index, ctx, evaluate, 0)) {
+    ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
+    return false;
+  }
+  movQXmmFromReg(XMM0, RAX, ctx);
+  movFloatImm(RAX, 1, ctx);
+  movQXmmFromReg(XMM1, RAX, ctx);
+  floatBinary(increment ? "add" : "sub", XMM0, XMM1, ctx);
+  movQRegFromXmm(dest, XMM0, ctx);
+  return true;
 }
 
 /** Evaluate a source-table Number expression and leave its float64 bits in dest. */
