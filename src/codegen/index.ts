@@ -358,7 +358,7 @@ function isUnreferencedConst(source: AstTable, node: number, ctx: CompilerContex
     const initializer = source.nextSiblings[name];
     const specialConstant = text === "CmpOp" || text === "BinOp" || text === "syntaxKindNames";
     const functionAlias = initializer !== -1 && source.kinds[initializer] === SyntaxKind.Identifier &&
-      funcIndexInSource(readUtf8(source.source, source.starts[initializer], nodeLength(source, initializer)), source, ctx) !== -1;
+      funcIndexInSourceById(astNameId(source, initializer, ctx), source, ctx) !== -1;
     // These compiler metadata tables are deliberately erased, and imported
     // function aliases are compile-time names even when their alias is used.
     let skipCountCheck = false;
@@ -612,7 +612,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   }
 
   // Function names are scoped to their declaring source. Calls and imports
-  // resolve through funcIndexInSource, so equal private names in separate
+  // resolve through funcIndexInSourceById, so equal private names in separate
   // modules remain distinct symbols instead of colliding in a global name table.
 
 
