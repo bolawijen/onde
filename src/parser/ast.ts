@@ -125,25 +125,56 @@ function decodeLiteralSegment(value: string): string {
       result += current;
       continue;
     }
-    const escaped = value[index + 1];
-    if (escaped === "\\" || escaped === "'" || escaped === '"') {
-      result += escaped;
-      index++;
-    } else if (escaped === "n") {
-      result += "\n";
-      index++;
-    } else if (escaped === "r") {
-      result += "\r";
-      index++;
-    } else if (escaped === "t") {
-      result += "\t";
-      index++;
-    } else if (escaped === "0") {
-      result += "\0";
-      index++;
-    } else {
-      result += current;
+    const escaped = value[++index];
+    if (escaped === "\n") continue;
+    if (escaped === "\r") {
+      if (value[index + 1] === "\n") index++;
+      continue;
     }
+    if (escaped === "\u2028" || escaped === "\u2029") continue;
+
+    const simple: Record<string, string> = {
+      "\\": "\\", "'": "'", '"': '"', b: "\b", f: "\f",
+      n: "\n", r: "\r", t: "\t", v: "\v", "0": "\0",
+    };
+    if (simple[escaped] !== undefined) {
+      result += simple[escaped];
+      continue;
+    }
+    if (escaped === "x") {
+      const digits = value.slice(index + 1, index + 3);
+      if (!/^[\\da-fA-F]{2}$/.test(digits)) {
+        result += escaped;
+        continue;
+      }
+      result += String.fromCharCode(parseInt(digits, 16));
+      index += 2;
+      continue;
+    }
+    if (escaped === "u") {
+      if (value[index + 1] === "{") {
+        const close = value.indexOf("}", index + 2);
+        const digits = close < 0 ? "" : value.slice(index + 2, close);
+        const point = /^[\\da-fA-F]{1,6}$/.test(digits) ? parseInt(digits, 16) : -1;
+        if (point >= 0 && point <= 0x10ffff) {
+          result += String.fromCodePoint(point);
+          index = close;
+        } else {
+          result += escaped;
+        }
+        continue;
+      }
+      const digits = value.slice(index + 1, index + 5);
+      if (!/^[\\da-fA-F]{4}$/.test(digits)) {
+        result += escaped;
+        continue;
+      }
+      result += String.fromCharCode(parseInt(digits, 16));
+      index += 4;
+      continue;
+    }
+    // JavaScript identity escapes (including escaped template delimiters).
+    result += escaped;
   }
   return result;
 }
