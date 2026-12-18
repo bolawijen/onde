@@ -114,20 +114,37 @@ test("native float identifier updates are rejected instead of integer-incrementi
   expect(unsupported.instructs).toEqual(baseline.instructs);
 });
 
-test("native float conditions are rejected instead of using integer comparisons", () => {
-  const baseline = compile("let value = 1.5;");
-  const comparison = compile("let value = 1.5; if (value < 2) value = 3;");
-
-  expect(Array.from(comparison.warnings).length).toBeGreaterThan(0);
-  expect(comparison.instructs).toEqual(baseline.instructs);
+test("native float comparisons use ordered IEEE-754 SSE2 semantics", () => {
+  const operators = ["<", "<=", ">", ">=", "==", "!="];
+  for (const operator of operators) {
+    const ctx = compile(
+      `let left = 1.5; let right = 2; let result = left ${operator} right;`,
+    );
+    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+    expect(Array.from(ctx.warnings), operator).toEqual([]);
+    expect(containsBytes(bytes, [0x66, 0x40, 0x0f, 0x2e]), operator).toBe(true);
+  }
 });
 
-test("native float truthiness is rejected until unordered and signed-zero checks exist", () => {
-  const baseline = compile("let value = 1.5;");
-  const condition = compile("let value = 1.5; if (value) value = 3;");
+test("native float comparisons separate unordered NaN from ordered comparisons", () => {
+  const source = "let value = 1.5; let result = value == NaN; let notEqual = value != NaN;";
+  const ctx = compile(source);
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
 
-  expect(Array.from(condition.warnings).length).toBeGreaterThan(0);
-  expect(condition.instructs).toEqual(baseline.instructs);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(containsBytes(bytes, [0x0f, 0x8a])).toBe(true); // JP handles unordered comparisons.
+  expect(containsBytes(bytes, [0x0f, 0x85])).toBe(true); // JNE handles ordered inequality.
+});
+
+test("native float truthiness handles runtime values, NaN and both signed zeros", () => {
+  for (const assignment of ["1.5", "NaN", "-0", "0"]) {
+    const ctx = compile(`let value = 1.5; value = ${assignment}; if (value) value = 3;`);
+    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+
+    expect(Array.from(ctx.warnings), assignment).toEqual([]);
+    expect(containsBytes(bytes, [0x66, 0x40, 0x0f, 0x2e]), assignment).toBe(true);
+    expect(containsBytes(bytes, [0x0f, 0x85]), assignment).toBe(true);
+  }
 });
 
 test("native statically known float literal truthiness still folds", () => {
@@ -215,4 +232,23 @@ test("native float expression rollback removes partial nested-call relocations",
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual([0xcc]);
   expect(ctx.callFuncs).toEqual([7]);
   expect(ctx.callOperands).toEqual([11]);
+});
+
+test("native float logical values use IEEE-754 truthiness and preserve short-circuit values", () => {
+  const ctx = compile(
+    "let value = 1.5; " +
+    "let fromAnd = value && 4; " +
+    "let fromOr = value || 5;",
+  );
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(bytes.filter(byte => byte === 0x2e).length).toBeGreaterThanOrEqual(2);
+});
+
+test("native negated float truthiness reuses the IEEE-754 condition result", () => {
+  const ctx = compile("let value = 1.5; if (!value) value = 2;");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e])).toBe(true);
 });
