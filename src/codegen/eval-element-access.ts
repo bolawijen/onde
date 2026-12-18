@@ -10,7 +10,7 @@ import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { bitwiseConstant32, bitwiseNotConstant32, bitwiseReg } from "./bitwise";
+import { bitwiseReg } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
