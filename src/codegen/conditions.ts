@@ -760,6 +760,11 @@ function resolveTypeScriptBinaryOperands(be: ts.BinaryExpression, op: CmpOp, ctx
     [left, right] = [right, left];
     op = swapCmp(op);
   }
+  if ("imm" in left) {
+    // x86 CMP requires a register destination, including literal/literal tests.
+    movImm(R_R10, left.imm, ctx);
+    left = { reg: R_R10 };
+  }
   if (!("reg" in left)) return undefined;
   return { left, right, jcc: cmpJccFalse(op) };
 }
