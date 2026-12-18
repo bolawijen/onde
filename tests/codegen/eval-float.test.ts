@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../src/codegen";
 import { readIntern } from "../../src/name";
+import { floatTableValue } from "../../src/codegen/arith";
 import { tableTypeof } from "../../src/codegen/call-types";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
@@ -193,4 +194,25 @@ test("native Math.max calls retain the JavaScript number typeof result", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(calls.length).toBe(2);
   expect(calls.map(index => tableTypeof(table, index, ctx))).toEqual(["number", "number"]);
+});
+
+test("native float expression rollback removes partial nested-call relocations", () => {
+  const table = parse("const result = 1.5 + 2;");
+  const expression = table.kinds.findIndex(kind => kind === SyntaxKind.BinaryExpression);
+  const ctx = createContext();
+  ctx.instructs.push(0xcc);
+  ctx.callFuncs.push(7);
+  ctx.callOperands.push(11);
+
+  const lowered = floatTableValue(0, table, expression, ctx, (_dest, _table, context) => {
+    context.instructs.push(0xe8, 0, 0, 0, 0);
+    context.callFuncs.push(9);
+    context.callOperands.push(13);
+    return false;
+  });
+
+  expect(lowered).toBe(false);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual([0xcc]);
+  expect(ctx.callFuncs).toEqual([7]);
+  expect(ctx.callOperands).toEqual([11]);
 });
