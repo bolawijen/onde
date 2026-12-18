@@ -325,18 +325,56 @@ test("native float object properties use SSE2 for prefix and postfix updates", (
   expect(containsFloatOperation(ctx, 0x5c)).toBe(true);
 });
 
-test("native object float compound assignments are rejected before integer lowering", () => {
-  const cases = [
-    ["let counter = { value: 1.5 };", "counter.value += 1;"],
-    ["let counter = { value: 1 };", "counter.value += 1.5;"],
-    ["let counter = { value: 1.5 };", "counter.value -= 1;"],
-    ["let counter = { value: 1 };", "counter.value /= 4;"],
+test("native object float compound assignments use SSE2 and retain float slots", () => {
+  const cases: Array<[string, string, number]> = [
+    ["let counter = { value: 1.5 };", "counter.value += 1;", 0x58],
+    ["let counter = { value: 1 };", "counter.value += 1.5;", 0x58],
+    ["let counter = { value: 1.5 };", "counter.value -= 1;", 0x5c],
+    ["let counter = { value: 1.5 };", "counter.value *= 2;", 0x59],
+    ["let counter = { value: 1 };", "counter.value /= 4;", 0x5e],
   ];
 
-  for (const [setup, assignment] of cases) {
-    const baseline = compile(setup);
-    const unsupported = compile(setup + assignment);
-    expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
-    expect(unsupported.instructs).toEqual(baseline.instructs);
+  for (const [setup, assignment, opcode] of cases) {
+    const ctx = compile(setup + assignment);
+    const nameId = readIntern("counter", ctx);
+    const layout = ctx.objectLayouts[nameId];
+    const slot = ctx.objectPropStarts[layout];
+    expect(Array.from(ctx.warnings), assignment).toEqual([]);
+    expect(ctx.objectPropValueTypes[slot], assignment).toBe(PROP_FLOAT);
+    expect(containsFloatOperation(ctx, opcode), assignment).toBe(true);
   }
+});
+
+test("native float property compounds preserve aligned nested RHS calls", () => {
+  const ctx = compile(
+    "function nextValue() { return 1.25; } " +
+    "let counter = { value: 2 }; " +
+    "counter.value += nextValue();",
+  );
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const nameId = readIntern("counter", ctx);
+  const layout = ctx.objectLayouts[nameId];
+  const slot = ctx.objectPropStarts[layout];
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
+  expect(containsFloatOperation(ctx, 0x58)).toBe(true);
+  expect(containsBytes(bytes, [0x48, 0x83, 0xec, 0x08])).toBe(true);
+  expect(containsBytes(bytes, [0xe8])).toBe(true);
+});
+
+test("native float property compounds keep unsupported and string paths guarded", () => {
+  const unsupported = compile(
+    "let counter = { value: 1.5 }; counter.value %= 2;",
+  );
+  const string = compile(
+    "let record = { value: \"a\" }; record.value += \"b\";",
+  );
+  const stringName = readIntern("record", string);
+  const stringLayout = string.objectLayouts[stringName];
+  const stringSlot = string.objectPropStarts[stringLayout];
+
+  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+  expect(Array.from(string.warnings)).toEqual([]);
+  expect(string.objectPropValueTypes[stringSlot]).toBe(2);
 });
