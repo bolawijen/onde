@@ -152,8 +152,13 @@ export function assignTableIdentifierValue(
   } else if (usesFloat) {
     // Only the four IEEE-754 arithmetic compound operators have a native
     // lowering. Bitwise/modulo/exponentiation on float bit-patterns is invalid.
+    const checkpoint = ctx.instructs.length;
     if (!assignedFloat ||
-        !callbacks.floatAssignment(dest, table, left, right, operator, ctx)) return false;
+        !callbacks.floatAssignment(dest, table, left, right, operator, ctx)) {
+      ctx.instructs.length = checkpoint;
+      recordWarning(ctx, `float compound assignment at byte ${table.starts[left]} cannot be lowered`);
+      return false;
+    }
   } else {
     loadTableName(table, left, dest, ctx);
     if (leftWasBoolean && integerCompound) callbacks.setInteger(ctx, nameId, true);
