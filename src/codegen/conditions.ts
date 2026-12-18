@@ -368,6 +368,10 @@ function knownTableObjectHasProperty(
     return literalObjectHasProperty(table, object, property, ctx, depth + 1);
 
   if (table.kinds[object] !== SyntaxKind.Identifier) return undefined;
+  // Calls may mutate an object through an alias or imported/plugin function.
+  // Without escape analysis, a pre-call object layout is not proof of current
+  // own-property presence.
+  if (ctx.callOperands.length > 0 || ctx.importOffsets.length > 0) return undefined;
   const id = readIntern(astText(table, object), ctx);
   if (id < 0) return undefined;
   let layout = ctx.objectLayouts[id] ?? -1;
@@ -385,7 +389,15 @@ function knownTableObjectHasProperty(
   }
   if (layout < 0) return undefined;
   const slot = objectPropertySlotById(layout, readIntern(property, ctx), ctx);
-  return slot !== -1 && ctx.objectPropValueTypes[slot] !== PROP_UNDEFINED;
+  if (slot < 0) {
+    if ([
+      "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+      "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
+      "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+    ].includes(property)) return undefined;
+    return false;
+  }
+  return ctx.objectPropValueTypes[slot] !== PROP_UNDEFINED;
 }
 
 function resolveTableComparison(table: AstTable, index: number, ctx: CompilerContext)
