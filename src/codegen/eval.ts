@@ -11,7 +11,7 @@ import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
-import { floatAssignment, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
+import { floatAssignment, floatTableAssignment, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, arrayLiteralExpression } from "./array";
 import { objectLiteralExpression } from "./eval-object-expression";
@@ -251,6 +251,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return unaryExpression(dest, expr, ctx, index, {
         evaluate: evalExpression,
         isFloat: isFloatExpression,
+        isFloatTable: isFloatTableExpression,
+        evaluateFloat: (destination, sourceTable, context, childIndex) =>
+          floatTableValue(destination, sourceTable, childIndex, context, evalExpression),
         updateName: updateNameByOne,
         updateProperty: updateObjectPropertyByOne,
         updateTableProperty: updateTableObjectPropertyByOne,
@@ -301,6 +304,20 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             if (leftString || rightString)
               return ctx.deferPluginErrors && leftString && rightString &&
                 concatenateStrings(dest, table, left, right, ctx);
+          }
+          if (operator === "+" || operator === "-" || operator === "*" || operator === "/") {
+            const usesFloat = operator === "/" ||
+              isFloatTableExpression(table, left, ctx) ||
+              isFloatTableExpression(table, right, ctx);
+            if (usesFloat) {
+              if (tableTypeof(table, index, ctx) !== "number") return false;
+              return floatTableValue(dest, table, index, ctx, evalExpression);
+            }
+          } else if (isFloatTableExpression(table, left, ctx) ||
+              isFloatTableExpression(table, right, ctx)) {
+            // Float modulo, exponentiation and bitwise operators need their
+            // own exact semantics; never feed IEEE-754 bits to integer ops.
+            return false;
           }
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
@@ -839,6 +856,8 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     setInteger: setIntegerVariable,
     isInteger: isIntegerExpression,
     isFloat: isFloatTableExpression,
+    floatAssignment: (dest, table, left, right, operator, context) =>
+      floatTableAssignment(dest, table, left, right, operator, context, evalExpression),
   });
   be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression)
