@@ -763,7 +763,10 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
       patchJump(useDefault, ctx.instructs.length, ctx);
       let defaultValue: number | undefined;
       const kind = table.kinds[initializer];
-      if (kind === SyntaxKind.NumericLiteral) {
+      let defaultBoolean: number | undefined;
+      if (kind === SyntaxKind.TrueKeyword) defaultBoolean = 1;
+      else if (kind === SyntaxKind.FalseKeyword) defaultBoolean = 0;
+      else if (kind === SyntaxKind.NumericLiteral) {
         defaultValue = numericLiteralValue(table, initializer);
       } else if (kind === SyntaxKind.PrefixUnaryExpression) {
         const operand = table.firstChildren[initializer];
@@ -773,15 +776,20 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
             ? -magnitude : magnitude;
         }
       }
-      if (defaultValue === undefined || !Number.isFinite(defaultValue)) {
-        recordWarning(ctx, `default parameter at byte ${table.starts[initializer]} requires a numeric literal initializer`);
-        movImm(10, 0, ctx);
-      } else if (Number.isSafeInteger(defaultValue)) {
-        movImm(10, defaultValue, ctx);
-        if (id < ctx.integerVars.length) ctx.integerVars[id] = 1;
+      if (defaultBoolean !== undefined) {
+        movImm(10, defaultBoolean, ctx);
+        ctx.booleanVars[id] = 1;
+      } else if (defaultValue !== undefined && Number.isFinite(defaultValue)) {
+        if (Number.isSafeInteger(defaultValue)) {
+          movImm(10, defaultValue, ctx);
+          if (id < ctx.integerVars.length) ctx.integerVars[id] = 1;
+        } else {
+          movFloatImm(10, defaultValue, ctx);
+          ctx.floatVars[id] = 1;
+        }
       } else {
-        movFloatImm(10, defaultValue, ctx);
-        ctx.floatVars[id] = 1;
+        recordWarning(ctx, `default parameter at byte ${table.starts[initializer]} requires a numeric or boolean literal initializer`);
+        movImm(10, 0, ctx);
       }
       storeNameLocation(location, 10, frame, ctx);
       patchJump(supplied, ctx.instructs.length, ctx);
