@@ -101,18 +101,23 @@ test("shorthand values preserve primitive and nested object metadata", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("shorthand undefined metadata is invalidated after reassignment", () => {
+test("shorthand nullish metadata is invalidated after reassignment", () => {
   const ctx = compile(
-    "let absent = undefined; let before = { absent }; " +
-    "absent = 42; let after = { absent };",
+    "let absent = undefined; let nullable = null; " +
+    "let before = { absent, nullable }; " +
+    "absent = 42; nullable = {}; let after = { absent, nullable };",
   );
   const beforeLayout = ctx.objectLayouts[readIntern("before", ctx)];
   const afterLayout = ctx.objectLayouts[readIntern("after", ctx)];
-  const beforeSlot = objectPropertySlot(beforeLayout, "absent", ctx);
-  const afterSlot = objectPropertySlot(afterLayout, "absent", ctx);
+  const beforeAbsent = objectPropertySlot(beforeLayout, "absent", ctx);
+  const beforeNullable = objectPropertySlot(beforeLayout, "nullable", ctx);
+  const afterAbsent = objectPropertySlot(afterLayout, "absent", ctx);
+  const afterNullable = objectPropertySlot(afterLayout, "nullable", ctx);
 
-  expect(ctx.objectPropValueTypes[beforeSlot]).toBe(PROP_UNDEFINED);
-  expect(ctx.objectPropValueTypes[afterSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[beforeAbsent]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValueTypes[beforeNullable]).toBe(PROP_OBJECT);
+  expect(ctx.objectPropValueTypes[afterAbsent]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[afterNullable]).toBe(PROP_OBJECT);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
