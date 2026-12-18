@@ -1,19 +1,16 @@
-import type * as ts from "typescript";
-import { SyntaxKind as TypeScriptSyntaxKind } from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { identifierTextForId, nodeLength } from "../parser/ast";
-import { identifierText } from "../parser/identifier";
+import { identifierTextForId } from "../parser/ast";
 import { PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { visitStatement, arrowBodyValue } from "./codegen";
-import { readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
+import { readIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { writeU32 } from "./args";
 import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
 import { createFunctionFrameLayout } from "./frame-layout";
 import { jmp, ret, patchJump, load, movImm } from "./control-flow";
-import { addWarning, recordWarning, warnUnsupported } from "../diagnostic";
+import { recordWarning } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 import { astInternId } from "./ast-text";
 
@@ -377,7 +374,7 @@ function addArrowWarning(table: AstTable, arrow: number, ctx: CompilerContext, d
   recordWarning(ctx, `source ArrowFunction at byte ${table.starts[arrow]} ${detail}`);
 }
 
-export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append = false): void {
+export function collectFunctions(sf: AstTable, ctx: CompilerContext, append = false): void {
   if (!append) {
     ctx.funcNames.length = 0;
     ctx.funcParamStarts.length = 0;
@@ -398,7 +395,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     ctx.callFuncs.length = 0;
   }
 
-  const table = sf as unknown as AstTable;
+  const table = sf;
   if (table.source) {
     for (let si = table.firstChildren[0]; si !== -1; si = table.nextSiblings[si]) {
       if (table.kinds[si] === SyntaxKind.VariableStatement) {
@@ -499,52 +496,14 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
     return;
   }
 
-  for (let si = 0; si < sf.statements.length; si++) {
-    const stmt = sf.statements[si];
-    if (stmt.kind !== SyntaxKind.FunctionDeclaration) continue;
-    const fn = stmt as ts.FunctionDeclaration;
-    if (!fn.name || !fn.body) {
-      warnUnsupported(fn, "function declaration without a name or body is not supported", ctx);
-      continue;
-    }
 
-    const params: number[] = [];
-    let supported = fn.parameters.length <= MAX_FUNCTION_PARAM_COUNT;
-    if (!supported)
-      warnUnsupported(fn, `functions support at most ${MAX_FUNCTION_PARAM_COUNT} parameters`, ctx);
-    for (let paramIndex = 0; paramIndex < fn.parameters.length; paramIndex++) {
-      const param = fn.parameters[paramIndex];
-      if (param.name.kind !== SyntaxKind.Identifier || param.initializer || param.dotDotDotToken) {
-        supported = false;
-        warnUnsupported(param, "destructured, default, and rest parameters are not supported", ctx);
-        break;
-      }
-      params[params.length] = writeIntern(identifierText(param.name as ts.Identifier), ctx);
-    }
-    if (!supported) continue;
-
-    ctx.funcNames.push(writeIntern(identifierText(fn.name), ctx));
-    ctx.funcParamStarts.push(ctx.funcParamNames.length);
-    ctx.funcParamCounts.push(params.length);
-    ctx.funcParamNames.push(...params);
-    appendUnknownParameterLayouts(ctx, params.length);
-    ctx.funcLocalCounts.push(fn.body.end - fn.body.pos);
-    ctx.funcStmts.push(si);
-    ctx.funcSources.push(sf);
-    ctx.funcOwnerSources.push(sf);
-    ctx.funcOffsets.push(-1);
-    ctx.funcReturnLayouts.push(-1);
-    ctx.funcReturnParamIndices.push(-1);
-    ctx.funcReturnArraySizes.push(0);
-    ctx.funcReturnArrayFlags.push(0);
-  }
 }
 
 // Lay out the function blobs after the main body and patch the calls. The body
 // walker is injected so this module stays free of a walker dependency.
 export function functionBlobs(
   index: number,
-  sf: ts.SourceFile,
+  sf: AstTable,
   ctx: CompilerContext,
 ): void {
   if (ctx.funcNames.length === 0) return;
@@ -575,7 +534,7 @@ export function functionBlobs(
         }
       }
       if (ctx.funcOffsets[owner] === -1)
-        compileFunction(index, ctx.funcSources[owner] ?? sf, owner, ctx);
+        compileFunction(index, (ctx.funcSources[owner] as AstTable | undefined) ?? sf, owner, ctx);
 
       const offset = ctx.funcOffsets[owner];
       if (offset < 0)
@@ -598,7 +557,7 @@ export function functionBlobs(
         }
       }
       if (owner === -1) {
-        compileFunction(index, ctx.funcSources[i] ?? sf, i, ctx);
+        compileFunction(index, (ctx.funcSources[i] as AstTable | undefined) ?? sf, i, ctx);
       } else {
         ctx.funcOffsets[i] = ctx.funcOffsets[owner];
       }
@@ -721,7 +680,7 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
     if (id < ctx.integerVars.length) ctx.integerVars[id] = 0;
     ctx.objectLayouts[id] = undefined;
     writeU32(ctx.stringVals, id, 0);
-    if (table?.source && table.kinds[declaration] !== SyntaxKind.ArrowFunction) {
+    if (table.kinds[declaration] !== SyntaxKind.ArrowFunction) {
       const storage = functionParameterStorage(table, declaration, i);
       if (storage !== undefined) {
         if ((storage & PARAM_STORAGE_BYTES) !== 0) {
@@ -737,15 +696,6 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
         if ((storage & PARAM_STORAGE_BOOLEAN) !== 0)
           ctx.booleanVars[id] = 1;
       }
-    } else if (!table?.source) {
-      // The TypeScript compatibility frontend stores a SourceFile rather than
-      // a packed AST table. Retain exact primitive annotations for typeof,
-      // without narrowing unions such as boolean | undefined.
-      const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
-      const statement = source?.statements[declaration] as ts.FunctionDeclaration | undefined;
-      const parameter = statement?.parameters[i];
-      if (parameter?.type?.kind === TypeScriptSyntaxKind.BooleanKeyword)
-        ctx.booleanVars[id] = 1;
     }
   }
 }
@@ -775,19 +725,8 @@ function walkTableFunctionBody(table: AstTable, fi: number, ctx: CompilerContext
   if (child !== -1) visitStatement(child, table, ctx);
 }
 
-function walkTypeScriptFunctionBody(
-  index: number, sf: ts.SourceFile, fi: number, ctx: CompilerContext,
-): void {
-  const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
-  visitStatement(index, fn.body!, ctx);
-}
-
-function walkFunctionBody(
-  index: number, sf: ts.SourceFile, fi: number, ctx: CompilerContext,
-): void {
-  const table = sf as unknown as AstTable;
-  if (table.source) walkTableFunctionBody(table, fi, ctx);
-  else walkTypeScriptFunctionBody(index, sf, fi, ctx);
+function walkFunctionBody(index: number, table: AstTable, fi: number, ctx: CompilerContext): void {
+  walkTableFunctionBody(table, fi, ctx);
 }
 
 function finishFunction(ctx: CompilerContext): void {
@@ -813,16 +752,16 @@ function finishFunction(ctx: CompilerContext): void {
   }
 }
 
-function functionLocalSlotCapacity(_sf: ts.SourceFile, fi: number, ctx: CompilerContext): number {
+function functionLocalSlotCapacity(_sf: AstTable, fi: number, ctx: CompilerContext): number {
   return ctx.funcLocalCounts[fi] ?? 0;
 }
 
 function compileFunction(
   index: number,
-  sf: ts.SourceFile, fi: number, ctx: CompilerContext,
+  sf: AstTable, fi: number, ctx: CompilerContext,
 ): void {
   const previousSourceName = ctx.currentSourceFileName;
-  const functionSource = sf as unknown as AstTable;
+  const functionSource = sf;
   let sourceIndex = -1;
   for (let sourcePosition = 0; sourcePosition < ctx.moduleSources.length; sourcePosition++) {
     if (ctx.moduleSources[sourcePosition] === functionSource) {
