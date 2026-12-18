@@ -4,7 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
 import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
-import { namespaceConstant } from "./context";
+import { namespaceConstant, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
@@ -192,6 +192,68 @@ export function expressionPropertyAccess(
 }
 
 
+const LINKED_SOURCE_FIELD_SIZE = 8;
+const LINKED_SOURCE_SPECIFIER_INDEX = 0;
+const LINKED_SOURCE_AST_INDEX = 1;
+const LINKED_SOURCE_SOURCE_ID_INDEX = 2;
+const LINKED_SOURCE_IMPORTER_ID_INDEX = 3;
+
+function linkedSourceFieldIndex(fieldId: number, ctx: CompilerContext): number {
+  if (internTextEquals(fieldId, "specifier", ctx)) return LINKED_SOURCE_SPECIFIER_INDEX;
+  if (internTextEquals(fieldId, "ast", ctx)) return LINKED_SOURCE_AST_INDEX;
+  if (internTextEquals(fieldId, "sourceId", ctx)) return LINKED_SOURCE_SOURCE_ID_INDEX;
+  if (internTextEquals(fieldId, "importerId", ctx)) return LINKED_SOURCE_IMPORTER_ID_INDEX;
+  return -1;
+}
+
+/** A local loaded from a LinkedSource[] parameter uses the canonical record ABI. */
+function isLinkedSourceArrayElement(
+  table: AstTable, localId: number, ctx: CompilerContext,
+): boolean {
+  const functionIndex = ctx.activeFunction;
+  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
+
+  const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
+  const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
+  let sourceArrayId = -1;
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    const layoutIndex = parameterStart + parameter;
+    if (ctx.funcParamLayoutStates[layoutIndex] !== PARAM_LAYOUT_LINKED_SOURCE_ARRAY) continue;
+    sourceArrayId = ctx.funcParamNames[layoutIndex];
+    break;
+  }
+  if (sourceArrayId < 0) return false;
+
+  const declaration = ctx.funcStmts[functionIndex] ?? -1;
+  if (declaration < 0) return false;
+  let body = table.firstChildren[declaration];
+  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
+    body = table.nextSiblings[body];
+  if (body === -1) return false;
+
+  const visit = (node: number): boolean => {
+    if (node < 0) return false;
+    const kind = table.kinds[node];
+    if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
+      return false;
+    if (kind === SyntaxKind.VariableDeclaration) {
+      const name = table.firstChildren[node];
+      const initializer = name === -1 ? -1 : table.nextSiblings[name];
+      if (name !== -1 && astNameId(table, name, ctx) === localId &&
+          initializer !== -1 && table.kinds[initializer] === SyntaxKind.ElementAccessExpression) {
+        const array = table.firstChildren[initializer];
+        if (array !== -1 && table.kinds[array] === SyntaxKind.Identifier &&
+            astNameId(table, array, ctx) === sourceArrayId) return true;
+      }
+    }
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+      if (visit(child)) return true;
+    return false;
+  };
+
+  return visit(body);
+}
+
 /** Resolve an identifier-rooted table property chain to its runtime slot. */
 export function tableObjectAccess(
   table: AstTable, index: number, ctx: CompilerContext,
@@ -314,6 +376,21 @@ export function tableObjectAccess(
       const frameBase = nameValueRegister(rootId, 8, ctx);
       if (frameBase === undefined) return undefined;
       return { base: frameBase, offset: fieldIndex * 8, slot: -1 };
+    }
+  }
+  if (table.kinds[root] === SyntaxKind.Identifier && properties.length === 1) {
+    const rootId = astNameId(table, root, ctx);
+    if (rootId >= 0 && isLinkedSourceArrayElement(table, rootId, ctx)) {
+      const fieldIndex = linkedSourceFieldIndex(properties[0], ctx);
+      if (fieldIndex >= 0) {
+        const recordBase = nameValueRegister(rootId, 8, ctx);
+        if (recordBase === undefined) return undefined;
+        return {
+          base: recordBase,
+          offset: fieldIndex * LINKED_SOURCE_FIELD_SIZE,
+          slot: -1,
+        };
+      }
     }
   }
   if (table.kinds[root] === SyntaxKind.Identifier) {
