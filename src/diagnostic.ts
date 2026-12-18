@@ -47,7 +47,42 @@ function withoutByteOffsets(warning: string): string {
 // Source offsets identify occurrences, not distinct unsupported lowering rules.
 // Keep the first location while deduplicating the same rule within a source file.
 export function warningKey(warning: string): string {
-  return withoutByteOffsets(warning);
+  const normalized = withoutByteOffsets(warning);
+  const bytes = new TextEncoder().encode(normalized);
+  const byteLength = bytes.length;
+  let colon = 0;
+  while (colon < byteLength && bytes[colon] !== 58) colon++;
+  if (colon >= byteLength) return normalized;
+  let lineEnd = colon + 1;
+  while (lineEnd < byteLength && bytes[lineEnd] >= 48 && bytes[lineEnd] <= 57) lineEnd++;
+  if (lineEnd === colon + 1 || lineEnd >= byteLength || bytes[lineEnd] !== 58) return normalized;
+  let columnEnd = lineEnd + 1;
+  while (columnEnd < byteLength && bytes[columnEnd] >= 48 && bytes[columnEnd] <= 57) columnEnd++;
+  if (columnEnd === lineEnd + 1 || columnEnd + 9 >= byteLength ||
+      bytes[columnEnd] !== 58 || bytes[columnEnd + 1] !== 32 ||
+      bytes[columnEnd + 2] !== 119 || bytes[columnEnd + 3] !== 97 ||
+      bytes[columnEnd + 4] !== 114 || bytes[columnEnd + 5] !== 110 ||
+      bytes[columnEnd + 6] !== 105 || bytes[columnEnd + 7] !== 110 ||
+      bytes[columnEnd + 8] !== 103 || bytes[columnEnd + 9] !== 58) return normalized;
+  const suffixStart = columnEnd + 10;
+  const result = new Uint8Array(colon + 10 + byteLength - suffixStart);
+  for (let index = 0; index < colon; index++) result[index] = bytes[index];
+  result[colon] = 58;
+  result[colon + 1] = 32;
+  result[colon + 2] = 119;
+  result[colon + 3] = 97;
+  result[colon + 4] = 114;
+  result[colon + 5] = 110;
+  result[colon + 6] = 105;
+  result[colon + 7] = 110;
+  result[colon + 8] = 103;
+  result[colon + 9] = 58;
+  let target = colon + 10;
+  for (let index = suffixStart; index < byteLength; index++) {
+    result[target] = bytes[index];
+    target++;
+  }
+  return new TextDecoder().decode(result);
 }
 
 export function recordWarning(ctx: CompilerContext, warning: string): void {
