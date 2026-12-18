@@ -1,107 +1,12 @@
-import { readUtf8 } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { nodeLength } from "../parser/ast";
+import { astLiteralIsValid, astLiteralText } from "../parser/ast";
 
-/**
- * Decode the escape sequences in a JavaScript string literal. Import and
- * export specifiers use the literal's cooked value, not its source spelling.
- */
-function hexDigit(byte: number): number {
-  if (byte >= 48 && byte <= 57) return byte - 48;
-  if (byte >= 65 && byte <= 70) return byte - 55;
-  if (byte >= 97 && byte <= 102) return byte - 87;
-  return -1;
-}
-
-function hexValue(bytes: Uint8Array, start: number, length: number): number {
-  let value = 0;
-  for (let index = 0; index < length; index++) {
-    const byte = bytes[start + index];
-    let digit = -1;
-    if (byte >= 48 && byte <= 57) digit = byte - 48;
-    else if (byte >= 65 && byte <= 70) digit = byte - 55;
-    else if (byte >= 97 && byte <= 102) digit = byte - 87;
-    if (digit < 0) return -1;
-    value = value * 16 + digit;
-  }
-  return value;
-}
-
+/** Import/export specifiers use the cooked literal payload stored by the parser. */
 export function decodeStringLiteral(source: AstTable, node: number): string {
-  const byteSource = source.source;
-  const bytes = byteSource.buffer;
-  const literalStart = source.starts[node];
-  const literalLength = nodeLength(source, node);
-  const quote = bytes[literalStart];
-  if (literalLength < 2 || (quote !== 34 && quote !== 39) ||
-      bytes[literalStart + literalLength - 1] !== quote)
-    return readUtf8(byteSource, literalStart, literalLength);
-
-  const contentStart = literalStart + 1;
-  const contentEnd = literalStart + literalLength - 1;
-  let segmentStart = contentStart;
-  let value = "";
-  for (let at = contentStart; at < contentEnd; at++) {
-    if (bytes[at] !== 92) continue;
-    if (at > segmentStart)
-      value = value + readUtf8(byteSource, segmentStart, at - segmentStart);
-    at++;
-    if (at >= contentEnd) break;
-    const escaped = bytes[at];
-    if (escaped === 98) value = value + "\b";
-    else if (escaped === 102) value = value + "\f";
-    else if (escaped === 110) value = value + "\n";
-    else if (escaped === 114) value = value + "\r";
-    else if (escaped === 116) value = value + "\t";
-    else if (escaped === 118) value = value + "\v";
-    else if (escaped === 48) value = value + "\0";
-    else if (escaped === 10) {
-      segmentStart = at + 1;
-      continue;
-    } else if (escaped === 13) {
-      if (bytes[at + 1] === 10) at++;
-    } else if (escaped === 0xe2 && bytes[at + 1] === 0x80 &&
-        (bytes[at + 2] === 0xa8 || bytes[at + 2] === 0xa9)) {
-      at += 2;
-    } else if (escaped === 120) {
-      const point = hexValue(bytes, at + 1, 2);
-      if (point < 0) value = value + "x";
-      else {
-        value = value + String.fromCharCode(point);
-        at += 2;
-      }
-    } else if (escaped === 117) {
-      if (bytes[at + 1] === 123) {
-        let close = at + 2;
-        while (close < contentEnd && bytes[close] !== 125) close++;
-        const digits = close - at - 2;
-        const point = digits >= 1 && digits <= 6 ? hexValue(bytes, at + 2, digits) : -1;
-        if (point >= 0 && point <= 0x10ffff) {
-          if (point <= 0xffff) value = value + String.fromCharCode(point);
-          else {
-            const adjusted = point - 0x10000;
-            value = value + String.fromCharCode(0xd800 + (adjusted >> 10));
-            value = value + String.fromCharCode(0xdc00 + (adjusted & 0x3ff));
-          }
-          at = close;
-        } else value = value + "u";
-      } else {
-        const point = hexValue(bytes, at + 1, 4);
-        if (point < 0) value = value + "u";
-        else {
-          value = value + String.fromCharCode(point);
-          at += 4;
-        }
-      }
-    } else {
-      value = value + readUtf8(byteSource, at, 1);
-    }
-    segmentStart = at + 1;
-  }
-  if (segmentStart < contentEnd)
-    value = value + readUtf8(byteSource, segmentStart, contentEnd - segmentStart);
-  return value;
+  if (source.kinds[node] !== SyntaxKind.StringLiteral || !astLiteralIsValid(source, node))
+    return "";
+  return astLiteralText(source, node);
 }
 export type LinkedSource = {
   specifier: string;
