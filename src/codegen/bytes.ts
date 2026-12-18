@@ -10,6 +10,7 @@ import { identifierText } from "../parser/identifier";
 import { mmap, mmapPreservingRegisters, mmapRegister } from "./syscall";
 import { getBufferById, registerBufferById, numericLiteral } from "./tables";
 import { constantNumber } from "./eval-constants";
+import { floatTableValue } from "./arith";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { addImm, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
@@ -229,7 +230,7 @@ export function bytesTableCall(
     if (!location) return false;
     loadNameLocation(8, location, ctx.functionFrame ?? undefined, ctx);
     pushReg(8, ctx);
-    if (!evaluate(9, table, ctx, valueNode)) {
+    if (!floatTableValue(9, table, valueNode, ctx, evaluate)) {
       popReg(8, ctx);
       return false;
     }
