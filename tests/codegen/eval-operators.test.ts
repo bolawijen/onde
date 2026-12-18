@@ -6,6 +6,7 @@ import {
 import { binOpFromOperator } from "../../src/codegen/eval-operators";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
+import { generate } from "../../src/codegen";
 import { canLowerTableElementIndex } from "../../src/codegen/eval-element-access";
 import { registerBuffer } from "../../src/codegen/tables";
 import { writeIntern, writeNameLocation } from "../../src/name";
@@ -55,5 +56,49 @@ test("source unary logical-not expressions lower to boolean values", () => {
 
   expect(index).toBeGreaterThanOrEqual(0);
   expect(expr(0, ast, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+function containsInstruction(bytes: Uint8Array, sequence: number[]): boolean {
+  for (let start = 0; start <= bytes.length - sequence.length; start++) {
+    let matches = true;
+    for (let offset = 0; offset < sequence.length; offset++)
+      if (bytes[start + offset] !== sequence[offset]) { matches = false; break; }
+    if (matches) return true;
+  }
+  return false;
+}
+
+test("native codegen lowers signed, unsigned, and left shifts", () => {
+  const ast = parse(
+    "let value = -8; " +
+    "const arithmetic = value >> 1; " +
+    "const unsigned = value >>> 1; " +
+    "const left = value << 2;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
+  expect(ctx.warnings.size).toBe(0);
+  expect(containsInstruction(bytes, [0xc1])).toBe(true);
+  expect(containsInstruction(bytes, [0x48, 0x63])).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native codegen lowers variable shift counts through CL", () => {
+  const ast = parse(
+    "let value = -8; " +
+    "let count = 2; " +
+    "const arithmetic = value >> count; " +
+    "const unsigned = value >>> count; " +
+    "const left = value << count;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
+  expect(ctx.warnings.size).toBe(0);
+  expect(containsInstruction(bytes, [0xd3])).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
