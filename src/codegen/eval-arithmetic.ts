@@ -9,11 +9,10 @@ import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
-  addImm, addReg, bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
-  bitwiseNot32, leaScaleAdd, neg, popReg, pushReg,
-  shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
-  shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl, signExtend32To64, subImm, subReg,
+  addImm, addReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
+  leaScaleAdd, neg, popReg, pushReg, signExtend32To64, subImm, subReg,
 } from "./control-flow";
+import { bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, bitwiseNot32, shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl } from "./bitwise";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
@@ -86,9 +85,9 @@ function applyRegisterOperation(dest: number, op: BinOp, reg: number, ctx: Compi
     case BIN_ADD: addReg(dest, reg, ctx); return true;
     case BIN_SUB: subReg(dest, reg, ctx); return true;
     case BIN_MUL: imulReg(dest, reg, ctx); return true;
-    case BIN_AND: bitwise32Reg("and", dest, reg, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_OR: bitwise32Reg("or", dest, reg, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_XOR: bitwise32Reg("xor", dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_AND: bitwise32Reg(38, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_OR: bitwise32Reg(124, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_XOR: bitwise32Reg(94, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
   }
   return false;
 }
@@ -98,9 +97,9 @@ function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: Comp
     case BIN_ADD: addImm(dest, imm, ctx); return true;
     case BIN_SUB: subImm(dest, imm, ctx); return true;
     case BIN_MUL: imulImm(dest, imm, ctx); return true;
-    case BIN_AND: bitwise32Imm("and", dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_OR: bitwise32Imm("or", dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_XOR: bitwise32Imm("xor", dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_AND: bitwise32Imm(38, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_OR: bitwise32Imm(124, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_XOR: bitwise32Imm(94, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
   }
   return false;
 }
@@ -298,7 +297,7 @@ export function applyBinaryOperation(
       const scratch = dest === R10 ? R11 : R10;
       movReg(scratch, dest, ctx);
       shiftRightArithmeticImm(scratch, 63, ctx);
-      bitwiseImm("and", scratch, divisorMagnitude - 1, ctx);
+      bitwiseImm(38, scratch, divisorMagnitude - 1, ctx);
       addReg(dest, scratch, ctx);
       shiftRightArithmeticImm(dest, shift, ctx);
       if (value.imm < 0) neg(dest, ctx);
@@ -314,7 +313,7 @@ export function applyBinaryOperation(
       const divisorMagnitude = Math.abs(value.imm);
       const scratch = dest === R10 ? R11 : R10;
       movReg(scratch, dest, ctx);
-      bitwiseImm("and", scratch, divisorMagnitude - 1, ctx);
+      bitwiseImm(38, scratch, divisorMagnitude - 1, ctx);
       cmp({ reg: dest }, { imm: 0 }, ctx);
       const nonNegative = jccFalse(CMP_LT, ctx);
       cmp({ reg: scratch }, { imm: 0 }, ctx);
