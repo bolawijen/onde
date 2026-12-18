@@ -290,9 +290,6 @@ export function sourceUserCall(
     }
   }
   recordCall(call(ctx), fi, ctx);
-  // User code may mutate any object reachable through arguments or globals;
-  // retain layout/type facts but invalidate compile-time property values.
-  ctx.objectPropValues.fill(undefined);
   if (stackSize > 0) addImm(4, stackSize, ctx);
   checkCallException(ctx);
   if (dest !== CALL_CALL_R_RAX) movReg(dest, CALL_CALL_R_RAX, ctx);
