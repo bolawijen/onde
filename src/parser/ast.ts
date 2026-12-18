@@ -692,7 +692,7 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
 
     if (significantDigits <= 15) {
       highSignificand = highSignificand * 10 + digit;
-    } else if (significantDigits <= 30) {
+    } else if (significantDigits <= 17) {
       lowSignificand = lowSignificand * 10 + digit;
     } else {
       droppedDigits++;
@@ -730,30 +730,24 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
   const decimalScale = exponent - fractionalDigits + droppedDigits;
   const decimalOrder = significantDigits + exponent - fractionalDigits - 1;
 
-  const lowDigits = Math.min(15, Math.max(0, significantDigits - 15));
+  const lowDigits = Math.min(2, Math.max(0, significantDigits - 15));
+  let significand = highSignificand * (10 ** lowDigits) + lowSignificand;
   if (firstDroppedDigit > 5 ||
       (firstDroppedDigit === 5 && droppedNonZero) ||
-      (firstDroppedDigit === 5 && !droppedNonZero && lowSignificand % 2 !== 0)) {
-    lowSignificand++;
-    if (lowSignificand >= 10 ** lowDigits) {
-      lowSignificand = 0;
-      highSignificand++;
-    }
-  }
+      (firstDroppedDigit === 5 && !droppedNonZero && significand % 2 !== 0))
+    significand++;
 
   let value = 0;
   if (decimalOrder > 308) {
     value = Infinity;
   } else if (decimalOrder < -324) {
     value = 0;
-  } else if (lowDigits === 0) {
-    value = scaleDecimalValue(highSignificand, decimalScale);
   } else {
-    const highTerm = decimalScale >= 0
-      ? scaleDecimalValue(highSignificand, decimalScale) * (10 ** lowDigits)
-      : scaleDecimalValue(highSignificand, decimalScale + lowDigits);
-    const lowTerm = scaleDecimalValue(lowSignificand, decimalScale);
-    value = highTerm + lowTerm;
+    if (significand >= 1e17) {
+      significand /= 10;
+      decimalScale++;
+    }
+    value = scaleDecimalValue(significand, decimalScale);
   }
 
   const safeScale = exponent - fractionalDigits + pendingZeroes;
