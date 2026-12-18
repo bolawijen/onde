@@ -106,12 +106,20 @@ test("native float modulo is rejected before integer lowering", () => {
   expect(unsupported.instructs).toEqual(baseline.instructs);
 });
 
-test("native float identifier updates are rejected instead of integer-incrementing bit patterns", () => {
-  const baseline = compile("let value = 1.5;");
-  const unsupported = compile("let value = 1.5; value++;");
+test("native float prefix and postfix updates use SSE2 while preserving expression values", () => {
+  const ctx = compile(
+    "let value = 1.5; " +
+    "let previous = value++; " +
+    "let current = ++value; " +
+    "let beforeDecrement = value--; " +
+    "let afterDecrement = --value;",
+  );
 
-  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
-  expect(unsupported.instructs).toEqual(baseline.instructs);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  for (const name of ["value", "previous", "current", "beforeDecrement", "afterDecrement"])
+    expect(ctx.floatVars[readIntern(name, ctx)], name).toBe(1);
+  expect(containsFloatOperation(ctx, 0x58)).toBe(true); // ADDSD for ++.
+  expect(containsFloatOperation(ctx, 0x5c)).toBe(true); // SUBSD for --.
 });
 
 test("native float comparisons use ordered IEEE-754 SSE2 semantics", () => {
@@ -294,4 +302,13 @@ test("native float logical expressions retain float64 representation when both o
   expect(ctx.floatVars[readIntern("fromAnd", ctx)]).toBe(1);
   expect(ctx.floatVars[readIntern("fromOr", ctx)]).toBe(1);
   expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e])).toBe(true);
+});
+
+test("native float object properties are not integer-incremented", () => {
+  const source = "let counter = { value: 1.5 };";
+  const baseline = compile(source);
+  const unsupported = compile(source + " counter.value++;");
+
+  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+  expect(unsupported.instructs).toEqual(baseline.instructs);
 });
