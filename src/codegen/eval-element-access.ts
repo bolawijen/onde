@@ -41,15 +41,14 @@ function safeIndexDivision(left: number, right: number): number | undefined {
 }
 
 function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
-  const a = BigInt(left);
-  const b = BigInt(right);
-  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
-  const result = Number(value);
-  return Number.isSafeInteger(result) ? result : undefined;
+  // JavaScript Number bitwise operators apply ToInt32/ToUint32 to operands.
+  // BigInt bitwise operations are not equivalent for values outside 32 bits.
+  const value = operator === "&" ? left & right : operator === "|" ? left | right : left ^ right;
+  return Number.isSafeInteger(value) ? value : undefined;
 }
 
 function safeIndexNot(value: number): number | undefined {
-  const result = Number(~BigInt(value));
+  const result = ~value;
   return Number.isSafeInteger(result) ? result : undefined;
 }
 
