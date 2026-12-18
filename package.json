@@ -30,6 +30,7 @@
     },
     "files": [
         "bin",
+        "stage0",
         "lib",
         "!lib/enu",
         "LICENSE.txt",
@@ -53,8 +54,7 @@
         "arena": "bun arena/arena.ts",
         "arena:all": "bun arena/run-all.ts",
         "bench": "bun arena/arena.ts",
-        "stage0": "bun ./src/stage0.ts",
-        "stage0:build": "bun ./src/stage0.ts build"
+        "stage0": "bun ./bin/stage0"
     },
     "onde": {
         "plugins": [
