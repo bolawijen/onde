@@ -58,9 +58,11 @@ export function tableLoopStep(
       table.kinds[index] === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[index];
     const operator = table.operatorKinds[index];
+    const nameId = operand < 0 ? -1 : astNameId(table, operand, ctx);
     if (table.kinds[operand] !== SyntaxKind.Identifier ||
         (operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken) ||
-        !callbacks.updateName(astNameId(table, operand, ctx), operator === SyntaxKind.PlusPlusToken, ctx)) {
+        nameId < 0 || ctx.undefinedVars[nameId] === 1 ||
+        !callbacks.updateName(nameId, operator === SyntaxKind.PlusPlusToken, ctx)) {
       ctx.warnings.add(`source loop increment at byte ${table.starts[index]} is not lowered`);
       return;
     }
