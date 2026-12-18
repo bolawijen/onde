@@ -124,3 +124,11 @@ test("spread expansion validates final arity before emitting a user call", () =>
     warning.includes("expects 3 arguments but got 2"),
   )).toBe(true);
 });
+test("source calls reject sparse literal spreads until undefined arguments have an ABI tag", () => {
+  const ctx = compile(
+    "function accept(a, b, c) { return a; } " +
+    "const result = accept(...[1, , 3]);",
+  );
+
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+});
