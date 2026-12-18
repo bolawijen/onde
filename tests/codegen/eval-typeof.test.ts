@@ -62,17 +62,24 @@ test("table typeof reads primitive annotations from packed function parameter sp
   expect(tableTypeof(table, parameterNames[3], ctx)).toBe("undefined");
 });
 
-test("numeric updates reject undefined packed bindings without partial code", () => {
+test("postfix updates reject undefined packed bindings without partial code", () => {
   const baseline = createContext();
   generate(parse("let absent;"), baseline);
+  const ctx = createContext();
+  generate(parse("let absent; absent++;"), ctx);
 
-  for (const source of ["let absent; absent++;", "let absent; absent += 1;"]) {
-    const ctx = createContext();
-    generate(parse(source), ctx);
+  expect(ctx.instructs).toEqual(baseline.instructs);
+  expect(ctx.undefinedVars[0]).toBe(1);
+});
 
-    expect(ctx.instructs).toEqual(baseline.instructs);
-    expect(ctx.undefinedVars[0]).toBe(1);
-  }
+test("compound assignments reject undefined packed bindings without partial code", () => {
+  const baseline = createContext();
+  generate(parse("let absent;"), baseline);
+  const ctx = createContext();
+  generate(parse("let absent; absent += 1;"), ctx);
+
+  expect(ctx.instructs).toEqual(baseline.instructs);
+  expect(ctx.undefinedVars[0]).toBe(1);
 });
 
 test("module table reset clears derived undefined binding metadata", () => {
