@@ -17,7 +17,7 @@ import {
   shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm,
   shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
 } from "./bitwise";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
 import { needsRaxSave } from "./eval-analysis";
@@ -55,7 +55,7 @@ function resolveArithmeticOperand(
     if (Number.isSafeInteger(value)) return { imm: value };
   }
   if (table.kinds[right] === SyntaxKind.Identifier) {
-    const nameId = readIntern(astText(table, right), ctx);
+    const nameId = astNameId(table, right, ctx);
     const constant = readNumericConstant(nameId, ctx);
     if (constant !== undefined && Number.isSafeInteger(constant)) return { imm: constant };
     const location = readNameLocation(nameId, ctx);
