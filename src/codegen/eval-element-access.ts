@@ -42,13 +42,17 @@ function safeIndexDivision(left: number, right: number): number | undefined {
 
 function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
   if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
-  const opcode = operator === "&" ? 38 : operator === "|" ? 124 : 94;
-  return bitwiseConstant32(opcode, left, right);
+  // Integer index folding follows the native 64-bit value representation.
+  const a = BigInt(left);
+  const b = BigInt(right);
+  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
+  const result = Number(value);
+  return Number.isSafeInteger(result) ? result : undefined;
 }
 
 function safeIndexNot(value: number): number | undefined {
   if (!Number.isSafeInteger(value)) return undefined;
-  return bitwiseNotConstant32(value);
+  return Number(~BigInt(value));
 }
 
 function tableNumericIndexLiteral(table: AstTable, node: number): number | undefined {
@@ -275,7 +279,6 @@ export function tableElementAccess(
   const signed = bufferSigned(buf, ctx);
   const constantIndex = tableIndexConstant(table, arg, ctx);
   const displacement = constantIndex === undefined ? undefined : elementDisplacement(constantIndex, size);
-  if (constantIndex !== undefined && displacement === undefined) return false;
   const reg = nameValueRegister(buf, 8, ctx);
   if (reg === undefined) return false;
 
@@ -467,11 +470,14 @@ export function expressionElementAccess(dest: number, expression: ts.ElementAcce
       const constantIndex = elementIndexConstant(expression.argumentExpression!, ctx);
       if (constantIndex !== undefined) {
         const displacement = elementDisplacement(constantIndex, size);
-        if (displacement === undefined) return false;
-        const base = nameValueRegister(buffer, 8, ctx);
-        if (base === undefined) return false;
-        loadElem(dest, base, displacement, size, signed, ctx);
-        return true;
+        if (displacement !== undefined) {
+          const base = nameValueRegister(buffer, 8, ctx);
+          if (base === undefined) return false;
+          loadElem(dest, base, displacement, size, signed, ctx);
+          return true;
+        }
+        // A native 64-bit constant may exceed the fixed-displacement encoding.
+        // Keep its value and use the indexed addressing path below.
       }
       const base = nameValueRegister(buffer, 8, ctx);
       if (base === undefined) return false;
