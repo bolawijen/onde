@@ -755,9 +755,10 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
   const be = expr as ts.BinaryExpression;
   const op = cmpOpOf(be.operatorToken.kind);
   if (op === undefined) {
-    // A non-comparison binary expression is still a valid JavaScript
-    // condition. Materialise its value and use string-length truthiness when
-    // the frontend can identify its result as a string.
+    // A non-comparison binary expression can still produce an IEEE-754 Number.
+    if (isFloatExpression(expr, ctx))
+      return resolveTypeScriptFloatTruthiness(expr, ctx);
+    // Materialise other values and use string-length truthiness when needed.
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     if (typeofExpression(expr, ctx) === "string")
       return resolveStringTruthiness(R_R10, ctx);
