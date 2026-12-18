@@ -7,13 +7,14 @@ import { tableTypeof } from "../../../src/codegen/call-types";
 import { SyntaxKind } from "../../../src/parser/syntax";
 import { generateModules } from "../../../src/codegen";
 import { typeScriptAstTable } from "../../../src/parser/typescript";
-import { ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
+import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../src/codegen/control-flow";
 import { readIntern, writeIntern, writeNameLocation } from "../../../src/name";
 import { sourceUserCall } from "../../../src/codegen/call-user";
 import { tableElementAccess } from "../../../src/codegen/eval-element-access";
 import { sourceCall } from "../../../src/codegen/call-source-dispatch";
+import { parse } from "../../harness";
 
 test("source user calls forward Bun.argv as an indexed argument vector", () => {
   const callFile = createSourceFile("argv-forward.ts", "ns.run(Bun.argv, 1, 2, 3, 4, 5, 6);", ScriptTarget.Latest, true);
@@ -1492,4 +1493,25 @@ test("self-hosted namespace CallExpr balances saved ABI registers for failures a
     expect(contains(pushSequences[argumentCount - 2])).toBe(true);
     expect(contains(popSequences[argumentCount - 2])).toBe(true);
   }
+});
+
+
+test("packed plugin calls forward identifier arguments through their intern ids", () => {
+  const ctx = createContext();
+  let argumentKind = -1;
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    memberNames: ["accept"],
+    memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      argumentKind = readArgKind(args, 0, context);
+    }],
+  });
+
+  generateModules(parse(
+    'import { accept } from "test"; const values = [1, 2]; accept(values);',
+  ), [], ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(argumentKind).toBe(ARG_ARRAY);
 });
