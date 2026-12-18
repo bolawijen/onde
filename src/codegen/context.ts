@@ -162,6 +162,7 @@ export type CompilerContext = {
   // Modules registered by the enabled extensions. Module resolution
   // (`import ... from "<spec>"` and `<spec>.<member>(...)`) consults this list.
   modules: OndeModule[],
+  moduleEntryId: string | undefined,
 }
 
 export function namespaceFunction(namespaceId: number, memberId: number, ctx: CompilerContext): number | undefined {
@@ -339,6 +340,7 @@ export function createContext(): CompilerContext {
     moduleSourceNames: [],
     moduleIdentifierCounts,
     materializedConstants,
+    moduleEntryId: undefined,
   };
   return context;
 }
