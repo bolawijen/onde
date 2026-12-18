@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { nodeLength, operatorText } from "../../src/parser/ast";
+import { nodeLength } from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 
@@ -24,7 +24,7 @@ test("parses assignment in a for initializer", () => {
   expect(ast.kinds.filter((kind) => kind === SyntaxKind.ForStatement)).toHaveLength(1);
   const assignments = Array.from(ast.kinds).flatMap((kind, index) => kind === SyntaxKind.BinaryExpression ? [index] : []);
   expect(assignments).toHaveLength(2);
-  expect(operatorText(ast, assignments[0])).toBe("=");
+  expect(ast.operatorKinds[assignments[0]]).toBe(SyntaxKind.EqualsToken);
 });
 
 test("stores an empty loop body", () => {
