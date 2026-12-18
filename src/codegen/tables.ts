@@ -184,9 +184,14 @@ export function allocArrayValue(
   const capacity = Math.max(ARRAY_DEFAULT_CAPACITY, len + 16);
   // Allocation and SoA registry insertion both use volatile registers. Keep
   // values from earlier call arguments alive while constructing nested arrays.
-  const preserved = preserveRegisters
-    ? [0, 1, 2, 6, 7, 8, 9, 10, 11].filter(register => register !== reg)
-    : [];
+  const preserved: number[] = [];
+  if (preserveRegisters) {
+    const candidates = [0, 1, 2, 6, 7, 8, 9, 10, 11];
+    for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
+      const register = candidates[candidateIndex];
+      if (register !== reg) preserved.push(register);
+    }
+  }
   for (const register of preserved) pushReg(register, ctx);
   mmap((capacity + 2) * 8, reg, ctx);
   storeElemImm(reg, 0, len, 8, ctx);
@@ -201,7 +206,11 @@ export function allocArrayValue(
 export function allocArrayById(id: number, len: number, ctx: CompilerContext): number | undefined {
   if (id < 0) return undefined;
   const location = writeNameLocation(id, ctx);
-  const reg = location?.kind === "global" ? location.register ?? 8 : location ? 10 : undefined;
+  let reg: number | undefined;
+  if (location) {
+    if (location.kind === "global") reg = location.register ?? 8;
+    else reg = 10;
+  }
   if (reg === undefined) return undefined;
   allocArrayValue(reg, len, ctx);
   if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
@@ -229,6 +238,10 @@ export const MAX_OBJECT_SLOTS = 65536;
 // Layouts describe object shapes at compile time. Runtime values live in
 // separate mmap blocks; variable ids only map names to those shape ids.
 export function createObjectLayout(propertyNames: number[], ctx: CompilerContext): number {
+  const ctxField_objectPropNames = ctx.objectPropNames;
+  const ctxField_objectPropValues = ctx.objectPropValues;
+  const ctxField_objectPropValueTypes = ctx.objectPropValueTypes;
+  const ctxField_objectPropObjectIds = ctx.objectPropObjectIds;
   if (propertyNames.length > MAX_OBJECT_PROPERTIES)
     throw new RangeError(`object literal supports at most ${MAX_OBJECT_PROPERTIES} properties`);
   if (ctx.objectPropNames.length + propertyNames.length > MAX_OBJECT_SLOTS)
@@ -240,10 +253,10 @@ export function createObjectLayout(propertyNames: number[], ctx: CompilerContext
   ctx.objectPropStarts[layout] = start;
   ctx.objectPropCounts[layout] = propertyNames.length;
   for (const property of propertyNames) {
-    ctx.objectPropNames.push(property);
-    ctx.objectPropValues.push(undefined);
-    ctx.objectPropValueTypes.push(PROP_UNKNOWN);
-    ctx.objectPropObjectIds.push(-1);
+    ctxField_objectPropNames.push(property);
+    ctxField_objectPropValues.push(undefined);
+    ctxField_objectPropValueTypes.push(PROP_UNKNOWN);
+    ctxField_objectPropObjectIds.push(-1);
   }
   return layout;
 }
@@ -302,10 +315,11 @@ export function objectPropertyOffset(name: string, property: string, ctx: Compil
 
 // Append a byte string to the data segment and return its start offset.
 export function internBytes(bytes: string, ctx: CompilerContext): number {
+  const ctxField_internPool = ctx.internPool;
   const id = writeIntern(bytes, ctx);
   let offset = ctx.dataOffsets[id];
   if (offset === undefined) {
-    offset = ctx.internPool.length; ctx.internPool.writeUtf8(bytes); ctx.internPool.push(0);
+    offset = ctx.internPool.length; ctxField_internPool.writeUtf8(bytes); ctxField_internPool.push(0);
     ctx.dataOffsets[id] = offset;
   }
   return offset;
@@ -348,58 +362,66 @@ export function blobType(id: number, ctx: CompilerContext): number { return ctx.
 // `new Blob([...strings][, { type }])` -> intern the bytes; bind the pointer to
 // `name`. Parts must fold to compile-time strings.
 function blobParts(newExpr: ts.NewExpression, ctx: CompilerContext): string | null {
-  const state: any = { callee: newExpr.expression, args: newExpr.arguments, data: "" };
-  if (state.callee.kind !== SyntaxKind.Identifier ||
-      identifierText(state.callee as ts.Identifier) !== "Blob") return null;
-  state.parts = state.args?.[0];
-  if (state.parts) {
-    if (state.parts.kind !== SyntaxKind.ArrayLiteralExpression) return null;
-    for (const el of (state.parts as ts.ArrayLiteralExpression).elements) {
-      state.value = evalString(el, ctx);
-      if (state.value === null) return null;
-      state.data += state.value;
+  const callee = newExpr.expression;
+  if (callee.kind !== SyntaxKind.Identifier ||
+      identifierText(callee as ts.Identifier) !== "Blob") return null;
+  const args = newExpr.arguments;
+  const parts = args?.[0];
+  let data = "";
+  if (parts) {
+    if (parts.kind !== SyntaxKind.ArrayLiteralExpression) return null;
+    const elements = (parts as ts.ArrayLiteralExpression).elements;
+    for (const element of elements) {
+      const value = evalString(element, ctx);
+      if (value === null) return null;
+      data += value;
     }
   }
-  return state.data;
+  return data;
 }
 
 function blobMimeType(newExpr: ts.NewExpression, ctx: CompilerContext): number {
-  const state: any = { args: newExpr.arguments, type: -1 };
-  state.opts = state.args?.[1];
-  if (state.opts && state.opts.kind === SyntaxKind.ObjectLiteralExpression) {
-    for (state.prop of (state.opts as ts.ObjectLiteralExpression).properties) {
-      if (state.prop.kind !== SyntaxKind.PropertyAssignment) continue;
-      state.name = state.prop.name.kind === SyntaxKind.Identifier
-        ? identifierText(state.prop.name as ts.Identifier)
-        : state.prop.name.kind === SyntaxKind.StringLiteral
-          ? (state.prop.name as ts.StringLiteral).text : undefined;
-      if (state.name !== "type") continue;
-      state.value = evalString((state.prop as ts.PropertyAssignment).initializer, ctx);
-      if (state.value !== null) state.type = internBytes(state.value, ctx);
+  const args = newExpr.arguments;
+  const options = args?.[1];
+  let type = -1;
+  if (options && options.kind === SyntaxKind.ObjectLiteralExpression) {
+    const properties = (options as ts.ObjectLiteralExpression).properties;
+    for (const property of properties) {
+      if (property.kind !== SyntaxKind.PropertyAssignment) continue;
+      const nameNode = property.name;
+      let name: string | undefined;
+      if (nameNode.kind === SyntaxKind.Identifier)
+        name = identifierText(nameNode as ts.Identifier);
+      else if (nameNode.kind === SyntaxKind.StringLiteral)
+        name = (nameNode as ts.StringLiteral).text;
+      if (name !== "type") continue;
+      const value = evalString((property as ts.PropertyAssignment).initializer, ctx);
+      if (value !== null) type = internBytes(value, ctx);
       break;
     }
   }
-  return state.type;
+  return type;
 }
 
 export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
-  const state: any = {};
-  state.data = blobParts(newExpr, ctx);
-  if (state.data === null) return false;
-  state.type = blobMimeType(newExpr, ctx);
-  state.id = writeIntern(name, ctx);
-  state.location = writeNameLocation(state.id, ctx);
-  state.reg = state.location?.kind === "global" ? state.location.register ?? 8 : state.location ? 10 : undefined;
-  if (state.reg === undefined) return false;
-  state.offset = internBytes(state.data, ctx);
-  dataAddr(state.reg, state.offset, ctx);
-  if (state.location) storeNameLocation(state.location, state.reg, ctx.functionFrame ?? undefined, ctx);
-  setBlob(name, state.data.length, state.offset, state.type, ctx);
+  const data = blobParts(newExpr, ctx);
+  if (data === null) return false;
+  const type = blobMimeType(newExpr, ctx);
+  const id = writeIntern(name, ctx);
+  const location = writeNameLocation(id, ctx);
+  let reg: number | undefined;
+  if (location) {
+    if (location.kind === "global") reg = location.register ?? 8;
+    else reg = 10;
+  }
+  if (reg === undefined) return false;
+  const offset = internBytes(data, ctx);
+  dataAddr(reg, offset, ctx);
+  if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
+  setBlob(name, data.length, offset, type, ctx);
   return true;
 }
 
-// Blob member calls. `.text()` / `.bytes()` / `.Bytes()` hand back the data
-// pointer; members not accommodated yet (slice / stream / ...) emit nothing.
 export function blobCall(name: string, method: string, ctx: CompilerContext): number | undefined {
   switch (method) {
     case "text":

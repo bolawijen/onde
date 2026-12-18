@@ -56,13 +56,14 @@ export function readUtf8(bytes: ByteSource, start: number, length: number): stri
 
 // Find an interned name's id, or -1 when it was never interned.
 function findInternBytes(encoded: Uint8Array, ctx: CompilerContext): number {
+  const ctxField_internPool = ctx.internPool;
   const encodedLength = encoded.length;
   for (let id = 0; id < ctx.internStarts.length; id++) {
     const start = ctx.internStarts[id];
     if (ctx.internLengths[id] !== encodedLength) continue;
     let same = true;
     for (let index = 0; index < encodedLength; index++) {
-      if (ctx.internPool.getUint8(start + index) !== encoded[index]) {
+      if (ctxField_internPool.getUint8(start + index) !== encoded[index]) {
         same = false;
         break;
       }
@@ -83,12 +84,13 @@ export function readInternBytes(
   length: number,
   ctx: CompilerContext,
 ): number {
+  const ctxField_internPool = ctx.internPool;
   for (let id = 0; id < ctx.internStarts.length; id++) {
     if (ctx.internLengths[id] !== length) continue;
     const internStart = ctx.internStarts[id];
     let same = true;
     for (let offset = 0; offset < length; offset++) {
-      if (ctx.internPool.getUint8(internStart + offset) !== source.getUint8(start + offset)) {
+      if (ctxField_internPool.getUint8(internStart + offset) !== source.getUint8(start + offset)) {
         same = false;
         break;
       }
@@ -105,6 +107,9 @@ export function writeInternBytes(
   length: number,
   ctx: CompilerContext,
 ): number {
+  const ctxField_internStarts = ctx.internStarts;
+  const ctxField_internLengths = ctx.internLengths;
+  const ctxField_internPool = ctx.internPool;
   const existing = readInternBytes(source, start, length, ctx);
   if (existing !== -1) return existing;
 
@@ -112,29 +117,33 @@ export function writeInternBytes(
   for (let offset = 0; offset < length; offset++)
     encoded[offset] = source.getUint8(start + offset);
   const id = ctx.internStarts.length;
-  ctx.internStarts.push(ctx.internPool.length);
-  ctx.internLengths.push(length);
-  ctx.internPool.push(encoded);
+  ctxField_internStarts.push(ctx.internPool.length);
+  ctxField_internLengths.push(length);
+  ctxField_internPool.push(encoded);
   return id;
 }
 
 // Intern a name, returning its id. Idempotent: an already-interned name keeps
 // its id.
 export function writeIntern(name: string | Uint8Array, ctx: CompilerContext): number {
+  const ctxField_internStarts = ctx.internStarts;
+  const ctxField_internLengths = ctx.internLengths;
+  const ctxField_internPool = ctx.internPool;
   let encoded: Uint8Array;
   if (typeof name === "string") encoded = new TextEncoder().encode(name);
   else encoded = name;
   const existing = findInternBytes(encoded, ctx);
   if (existing !== -1) return existing;
   const id = ctx.internStarts.length;
-  ctx.internStarts.push(ctx.internPool.length);
-  ctx.internLengths.push(encoded.byteLength);
-  ctx.internPool.push(encoded);
+  ctxField_internStarts.push(ctx.internPool.length);
+  ctxField_internLengths.push(encoded.byteLength);
+  ctxField_internPool.push(encoded);
   return id;
 }
 
 /** Compare an interned UTF-8 name with a fixed string without decoding it. */
 export function internTextEquals(id: number, text: string, ctx: CompilerContext): boolean {
+  const ctxField_internPool = ctx.internPool;
   const start = ctx.internStarts[id];
   const length = ctx.internLengths[id];
   if (start === undefined || length === undefined) return false;
@@ -147,7 +156,7 @@ export function internTextEquals(id: number, text: string, ctx: CompilerContext)
         ascii = false;
         break;
       }
-      if (ctx.internPool.getUint8(start + offset) !== code) return false;
+      if (ctxField_internPool.getUint8(start + offset) !== code) return false;
     }
     if (ascii) return true;
   }
@@ -155,12 +164,13 @@ export function internTextEquals(id: number, text: string, ctx: CompilerContext)
   const encoded = new TextEncoder().encode(text);
   if (length !== encoded.length) return false;
   for (let offset = 0; offset < length; offset++)
-    if (ctx.internPool.getUint8(start + offset) !== encoded[offset]) return false;
+    if (ctxField_internPool.getUint8(start + offset) !== encoded[offset]) return false;
   return true;
 }
 
 /** Resolve an already-interned `left.right` symbol using the two component ids. */
 export function readQualifiedInternId(leftId: number, rightId: number, ctx: CompilerContext): number {
+  const ctxField_internPool = ctx.internPool;
   const leftStart = ctx.internStarts[leftId];
   const leftLength = ctx.internLengths[leftId];
   const rightStart = ctx.internStarts[rightId];
@@ -174,15 +184,15 @@ export function readQualifiedInternId(leftId: number, rightId: number, ctx: Comp
     const start = ctx.internStarts[id];
     let same = true;
     for (let offset = 0; offset < leftLength; offset++) {
-      if (ctx.internPool.getUint8(start + offset) !== ctx.internPool.getUint8(leftStart + offset)) {
+      if (ctxField_internPool.getUint8(start + offset) !== ctxField_internPool.getUint8(leftStart + offset)) {
         same = false;
         break;
       }
     }
-    if (!same || ctx.internPool.getUint8(start + leftLength) !== 0x2e) continue;
+    if (!same || ctxField_internPool.getUint8(start + leftLength) !== 0x2e) continue;
     for (let offset = 0; offset < rightLength; offset++) {
-      if (ctx.internPool.getUint8(start + leftLength + 1 + offset) !==
-          ctx.internPool.getUint8(rightStart + offset)) {
+      if (ctxField_internPool.getUint8(start + leftLength + 1 + offset) !==
+          ctxField_internPool.getUint8(rightStart + offset)) {
         same = false;
         break;
       }
@@ -235,22 +245,25 @@ export function writeName(name: string, ctx: CompilerContext): number | undefine
 export function pushLocalNameScope(
   ctx: CompilerContext,
 ): { nameIds: number[]; slots: number[] } {
+  const ctxField_localNameScopes = ctx.localNameScopes;
   if (!ctx.localNames)
     throw new Error("local name scopes can only be used while emitting a function");
   const scope = { nameIds: [], slots: [] };
-  ctx.localNameScopes.push(scope);
+  ctxField_localNameScopes.push(scope);
   return scope;
 }
 
 /** Leave the current lexical scope while keeping allocated frame slots stable. */
 export function popLocalNameScope(ctx: CompilerContext): void {
+  const ctxField_localNameScopes = ctx.localNameScopes;
   if (!ctx.localNames || ctx.localNameScopes.length === 0)
     throw new Error("no active local name scope");
-  ctx.localNameScopes.pop();
+  ctxField_localNameScopes.pop();
 }
 
 /** Allocate a stable stack slot for a binding in the current lexical scope. */
 export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
+  const ctxField_localNames = ctx.localNames;
   if (id < 0) return undefined;
   if (!ctx.localNames)
     throw new Error("local stack slots can only be allocated while emitting a function");
@@ -259,7 +272,7 @@ export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | u
   const existing = scope.nameIds.indexOf(id);
   if (existing !== -1) return scope.slots[existing];
   const slot = ctx.localNames.length;
-  ctx.localNames.push(id);
+  ctxField_localNames.push(id);
   scope.nameIds.push(id);
   scope.slots.push(slot);
   return slot;
@@ -267,6 +280,7 @@ export function writeLocalNameSlot(id: number, ctx: CompilerContext): number | u
 
 /** Resolve the nearest visible local binding without creating a new slot. */
 export function readLocalNameSlot(id: number, ctx: CompilerContext): number | undefined {
+  const ctxField_localNames = ctx.localNames;
   if (id < 0 || !ctx.localNames) return undefined;
   for (let i = ctx.localNameScopes.length - 1; i >= 0; i--) {
     const scope = ctx.localNameScopes[i];
@@ -275,7 +289,7 @@ export function readLocalNameSlot(id: number, ctx: CompilerContext): number | un
   }
   // Compatibility for direct API users that predate explicit scope setup.
   if (ctx.localNameScopes.length === 0) {
-    const slot = ctx.localNames.indexOf(id);
+    const slot = ctxField_localNames.indexOf(id);
     return slot === -1 ? undefined : slot;
   }
   return undefined;
@@ -310,42 +324,50 @@ export function readLocalNameRegister(id: number, ctx: CompilerContext): number 
 
 /** Global bindings retain their own table and never consume local stack slots. */
 export function writeGlobalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  const ctxField_vars = ctx.vars;
+  const ctxField_constantIds = ctx.constantIds;
+  const ctxField_identifiers = ctx.identifiers;
   if (id < 0) return undefined;
-  let index = ctx.vars.indexOf(id);
+  let index = ctxField_vars.indexOf(id);
   if (index === -1) {
     if (ctx.vars.length >= NAME_VAR_COUNT) {
       const name = readInternText(id, ctx) ?? String(id);
-      throw new RangeError(`cannot allocate global variable "${name}": legacy global registers exhausted; globals=[${formatInternNames(ctx.vars, ctx)}]; numericConstant=${ctx.constantIds.indexOf(id)}`);
+      throw new RangeError(`cannot allocate global variable "${name}": legacy global registers exhausted; globals=[${formatInternNames(ctx.vars, ctx)}]; numericConstant=${ctxField_constantIds.indexOf(id)}`);
     }
     index = ctx.vars.length;
-    ctx.vars.push(id);
-    ctx.identifiers.push(id);
+    ctxField_vars.push(id);
+    ctxField_identifiers.push(id);
   }
   return nameVarRegister(index);
 }
 
 export function readGlobalNameRegister(id: number, ctx: CompilerContext): number | undefined {
+  const ctxField_vars = ctx.vars;
   if (id < 0) return undefined;
-  const index = ctx.vars.indexOf(id);
+  const index = ctxField_vars.indexOf(id);
   return index === -1 ? undefined : nameVarRegister(index);
 }
 
 /** Allocate an addressable eight-byte data slot for a global binding. */
 export function writeGlobalNameOffset(id: number, ctx: CompilerContext): number | undefined {
+  const ctxField_globalNameIds = ctx.globalNameIds;
+  const ctxField_internPool = ctx.internPool;
+  const ctxField_globalOffsets = ctx.globalOffsets;
   if (id < 0) return undefined;
-  const existing = ctx.globalNameIds.indexOf(id);
+  const existing = ctxField_globalNameIds.indexOf(id);
   if (existing !== -1) return ctx.globalOffsets[existing];
   const offset = ctx.internPool.length;
-  ctx.internPool.push(new Uint8Array(8));
-  ctx.globalNameIds.push(id);
-  ctx.globalOffsets.push(offset);
+  ctxField_internPool.push(new Uint8Array(8));
+  ctxField_globalNameIds.push(id);
+  ctxField_globalOffsets.push(offset);
   return offset;
 }
 
 /** Resolve an existing addressable global slot without allocating it. */
 export function readGlobalNameOffset(id: number, ctx: CompilerContext): number | undefined {
+  const ctxField_globalNameIds = ctx.globalNameIds;
   if (id < 0) return undefined;
-  const index = ctx.globalNameIds.indexOf(id);
+  const index = ctxField_globalNameIds.indexOf(id);
   return index === -1 ? undefined : ctx.globalOffsets[index];
 }
 
@@ -406,15 +428,17 @@ export function readNameId(id: number, ctx: CompilerContext): number | undefined
 
 /** Resolve a legacy register-backed name argument without allocating a binding. */
 export function readNameArg(val: string, ctx: CompilerContext): number | undefined {
+  const ctxField_identifiers = ctx.identifiers;
   const id = readIntern(val, ctx);
   if (id === -1 || ctx.localNames) return undefined;
-  const index = ctx.identifiers.indexOf(id);
+  const index = ctxField_identifiers.indexOf(id);
   if (index < 0 || index >= NAME_VAR_COUNT) return undefined;
   return nameVarRegister(index);
 }
 
 
 export function readNumericConstant(id: number, ctx: CompilerContext): number | undefined {
-  const index = ctx.constantIds.indexOf(id);
+  const ctxField_constantIds = ctx.constantIds;
+  const index = ctxField_constantIds.indexOf(id);
   return index < 0 ? undefined : ctx.constantValues[index];
 }
