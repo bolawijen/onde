@@ -141,6 +141,10 @@ function applyBitwiseOperation(
 
 function constantShiftAmount(table: AstTable, right: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[right];
+  if (kind === SyntaxKind.NumericLiteral) {
+    const numeric = Number(astText(table, right).replaceAll("_", ""));
+    return Number.isFinite(numeric) ? Math.trunc(numeric) & 31 : 0;
+  }
   if (kind === SyntaxKind.TrueKeyword) return 1;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return 0;
   if (kind === SyntaxKind.Identifier) {
