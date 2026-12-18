@@ -13,6 +13,8 @@ import {
   movQXmmFromReg, movFloatImm, movReg, popReg, pushReg,
 } from "./control-flow";
 import { numericLiteral } from "./tables";
+import { isIntegerExpression } from "./eval-integers";
+import { tableTypeof } from "./call-types";
 
 const RAX = 0;
 const R10 = 10;
@@ -40,7 +42,9 @@ export function isFloatTableExpression(
     return !Number.isSafeInteger(value);
   }
   if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, expression), ctx);
+    const name = astText(table, expression);
+    if (name === "NaN" || name === "Infinity") return true;
+    const id = readIntern(name, ctx);
     return id >= 0 && ctx.floatVars[id] === 1;
   }
   if (kind === SyntaxKind.CallExpression) {
@@ -120,6 +124,11 @@ function tableFloatOperandValue(
 ): boolean {
   if (isFloatTableExpression(table, index, ctx, depth + 1))
     return tableFloatValueToRax(table, index, ctx, evaluate, depth + 1);
+  // Only convert values proven to be Int32/Int53-style integers or booleans.
+  // Object properties, array elements and unknown calls may already contain
+  // IEEE-754 bits; treating those bits as a signed integer would corrupt them.
+  if (!isIntegerExpression(table, index, ctx) && tableTypeof(table, index, ctx) !== "boolean")
+    return false;
   if (!evaluate(RAX, table, ctx, index)) return false;
   cvtsi2sd(XMM0, RAX, ctx);
   movQRegFromXmm(RAX, XMM0, ctx);
