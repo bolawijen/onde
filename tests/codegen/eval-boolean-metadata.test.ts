@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import * as ts from "typescript";
 import { createContext, generate } from "../../src/codegen";
-import { visit } from "../../src/codegen/codegen";
 import { readIntern } from "../../src/name";
 import { parse } from "../harness";
 
@@ -19,22 +17,8 @@ function compileNative(source: string): Context {
   return ctx;
 }
 
-function compileTypeScript(source: string): Context {
-  const file = ts.createSourceFile(
-    "boolean-metadata.ts",
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const ctx = createContext();
-  visit(0, file, ctx);
-  return ctx;
-}
-
 for (const [frontend, compile] of [
   ["native", compileNative],
-  ["TypeScript", compileTypeScript],
 ] as const) {
   test(`${frontend} boolean metadata follows identifier assignments`, () => {
     const ctx = compile(
@@ -97,26 +81,6 @@ for (const [frontend, compile] of [
 
 }
 
-test("TypeScript function parameters retain exact boolean annotations", () => {
-  const ctx = compileTypeScript(
-    "function inspect(flag: boolean) { return typeof flag; } " +
-    "const kind = inspect(true);",
-  );
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(emittedStrings(ctx)).toContain("boolean");
-});
-
-test("TypeScript boolean unions are not narrowed to boolean", () => {
-  const ctx = compileTypeScript(
-    "function inspect(flag: boolean | undefined) { return typeof flag; } " +
-    "const kind = inspect(true);",
-  );
-
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
-  expect(emittedStrings(ctx)).not.toContain("boolean");
-});
-
 test("native float compound assignments retain float metadata", () => {
   const ctx = compileNative("let value = 1.5; value += 2;");
   const valueId = readIntern("value", ctx);
@@ -124,14 +88,6 @@ test("native float compound assignments retain float metadata", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.floatVars[valueId]).toBe(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("TypeScript float compound assignments retain float metadata", () => {
-  const ctx = compileTypeScript("let value = 1.5; value += 2;");
-  const valueId = readIntern("value", ctx);
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.floatVars[valueId]).toBe(1);
 });
 
 test("native float binary expressions retain float result metadata", () => {
@@ -143,12 +99,3 @@ test("native float binary expressions retain float result metadata", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("TypeScript floating compound arithmetic clears stale boolean metadata", () => {
-  const ctx = compileTypeScript(
-    "let flag = true; flag += 1.5; const kind = typeof flag;",
-  );
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(emittedStrings(ctx)).toContain("number");
-  expect(emittedStrings(ctx)).not.toContain("boolean");
-});

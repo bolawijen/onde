@@ -1,11 +1,7 @@
 import { test, expect } from "bun:test";
 import { compile } from "../../harness";
-import * as ts from "../../../lib/typescript.js";
-import { typeScriptAstTable } from "../../support/parser/typescript";
 import { createContext } from "../../../src/codegen/context";
 import { leaScaleAdd } from "../../../src/codegen/control-flow";
-import { generateModules } from "../../../src/codegen";
-import { visit } from "../../../src/codegen/codegen";
 
 test("scaled LEA sets REX.X for extended arithmetic registers", () => {
   const ctx = createContext();
@@ -39,34 +35,8 @@ test("unsupported if conditions discard partial short-circuit code", () => {
   expect(unsupported.warnings.size).toBeGreaterThan(0);
 });
 
-test("TypeScript AST unsupported short-circuit conditions roll back partial code", () => {
-  function compileTypeScript(source: string) {
-    const file = ts.createSourceFile("condition.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-    const ctx = createContext();
-    generateModules(typeScriptAstTable(file), [], ctx);
-    return ctx;
-  }
-
-  const baseline = compileTypeScript("let a = 1;");
-  const unsupported = compileTypeScript("let a = 1; if ((a + 1) && missing()) a = 2;");
-
-  expect(unsupported.instructs).toEqual(baseline.instructs);
-  expect(unsupported.warnings.size).toBeGreaterThan(0);
-});
-
-test("TypeScript AST if conditions lower truthy binary values", () => {
-  const file = ts.createSourceFile(
-    "condition.ts",
-    "let value = 1; if (value + 1) { value = 2; }",
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const ctx = createContext();
-  visit(0, file, ctx);
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("native if conditions lower truthy binary values", () => {
+  expectLowered("let value = 1; if (value + 1) { value = 2; }");
 });
 
 test("conditional expressions lower", () => {
@@ -78,10 +48,5 @@ test("for loops lower", () => {
 });
 
 test("switch clauses lower", () => {
-  const source = "let result = 0; switch (2) { case 1: result = 10; break; case 2: result = 20; default: result += 1; }";
-  const file = ts.createSourceFile("switch.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const ctx = createContext();
-  generateModules(typeScriptAstTable(file), [], ctx);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expectLowered("let result = 0; switch (2) { case 1: result = 10; break; case 2: result = 20; default: result += 1; }");
 });

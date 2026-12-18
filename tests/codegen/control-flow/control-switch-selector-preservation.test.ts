@@ -1,13 +1,10 @@
 import { expect, test } from "bun:test";
-import * as ts from "../../../lib/typescript.js";
 import { createContext, generateModules } from "../../../src/codegen";
 import { expr } from "../../../src/codegen/eval";
 import { collectFunctions } from "../../../src/codegen/functions";
-import { visit } from "../../../src/codegen/codegen";
 import { addImm, load, store, subImm } from "../../../src/codegen/control-flow";
 import { parse } from "../../harness";
 import { functionReturnType } from "../../../src/codegen/functions";
-import { typeScriptAstTable } from "../../support/parser/typescript";
 import { SyntaxKind } from "../../../src/parser/syntax";
 
 function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>): boolean {
@@ -43,7 +40,7 @@ test("packed switch case call expressions remain direct runtime calls", () => {
     let selector = 21;
     switch (selector) { case nextCase(): break; }
   `);
-  const switchNode = table.kinds.findIndex((kind) => kind === ts.SyntaxKind.SwitchStatement);
+  const switchNode = table.kinds.findIndex((kind) => kind === SyntaxKind.SwitchStatement);
   const selector = table.firstChildren[switchNode];
   const clause = table.nextSiblings[selector];
   const caseExpression = table.firstChildren[clause];
@@ -75,29 +72,3 @@ test("native switch preserves its selector while lowering arithmetic and call ca
   expectSwitchSelectorSpill(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
 });
 
-test("TypeScript switch preserves its selector while lowering arithmetic and call case labels", () => {
-  const source = ts.createSourceFile(
-    "switch-selector.ts",
-    `
-      function nextCase(): number { return 22; }
-      let selector = 21;
-      switch (selector) {
-        case selector + 1: break;
-        case nextCase(): break;
-      }
-    `,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const ctx = createContext();
-  const packed = typeScriptAstTable(source);
-  const declaration = packed.kinds.findIndex((kind) => kind === SyntaxKind.FunctionDeclaration);
-  expect(functionReturnType(packed, declaration)).toBe("number");
-
-  visit(0, source, ctx);
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.callFuncs.length).toBe(1);
-  expectSwitchSelectorSpill(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
-});
