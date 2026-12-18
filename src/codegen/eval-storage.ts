@@ -4,6 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { astText, astNameId } from "./ast-text";
 import { addImm, movImm, subImm } from "./control-flow";
 import type { CompilerContext } from "./context";
+import { setIntegerVariable } from "./eval-integers";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 
 const R_R10 = 10;
@@ -90,6 +91,6 @@ export function updateNameByOne(nameId: number, increment: boolean, ctx: Compile
   ctx.undefinedVars[nameId] = 0;
   ctx.nullVars[nameId] = 0;
   ctx.floatVars[nameId] = 0;
-  ctx.integerVars[nameId] = 1;
+  setIntegerVariable(ctx, nameId, true);
   return true;
 }
