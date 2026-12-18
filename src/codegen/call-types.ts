@@ -7,7 +7,7 @@ import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
-import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "./tables";
+import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { funcIndex } from "./functions";
 import { funcIndexById } from "./functions";
@@ -451,6 +451,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
           if (propertyType === PROP_NUMBER) return "number";
           if (propertyType === PROP_STRING) return "string";
           if (propertyType === PROP_OBJECT) return "object";
+          if (propertyType === PROP_UNDEFINED) return "undefined";
         }
       }
     }
