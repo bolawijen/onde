@@ -7,6 +7,7 @@ import { addWarning, recordWarning } from "../diagnostic";
 import { exportedLocalName, exportedNames } from "./module-symbols";
 import { decodeStringLiteral, resolveLinkedSource } from "./module-resolution";
 import type { LinkedImport, LinkedSource } from "./module-resolution";
+import { astTextEquals } from "./ast-text";
 
 export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
   if (source === entry) return entryId;
@@ -172,7 +173,7 @@ export function resolveExportBinding(
         const kind = current.ast.kinds[node];
         if (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ClassDeclaration) {
           const id = current.ast.firstChildren[node];
-          if (id !== -1 && readUtf8(current.ast.source, current.ast.starts[id], nodeLength(current.ast, id)) === local) declared = true;
+          if (id !== -1 && astTextEquals(current.ast, id, local)) declared = true;
         } else if (kind === SyntaxKind.VariableStatement) {
           for (let child = current.ast.firstChildren[node]; child !== -1; child = current.ast.nextSiblings[child]) {
             const declarations = current.ast.kinds[child] === SyntaxKind.VariableDeclarationList
@@ -211,7 +212,7 @@ export function resolveExportBinding(
           const imported = current.ast.firstChildren[item];
           if (imported === -1) continue;
           const exported = current.ast.nextSiblings[imported] === -1 ? imported : current.ast.nextSiblings[imported];
-          if (readUtf8(current.ast.source, current.ast.starts[exported], nodeLength(current.ast, exported)) !== current.name) continue;
+          if (!astTextEquals(current.ast, exported, current.name)) continue;
           pending.push({
             ast: dependency.ast,
             sourceId: dependency.sourceId,
@@ -491,7 +492,7 @@ function isShadowedByLocalBinding(source: AstTable, node: number, name: string):
           sawFunctionName = true;
           continue;
         }
-        if (readUtf8(source.source, source.starts[child], nodeLength(source, child)) === name) return true;
+        if (astTextEquals(source, child, name)) return true;
       }
     }
 
