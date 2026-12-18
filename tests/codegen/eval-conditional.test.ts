@@ -632,7 +632,7 @@ test("strict equality lowers local optional-string aliases against string parame
   const ctx = createContext();
 
   generate(ast, ctx);
-  expect(ctx.warnings.size).toBe(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
