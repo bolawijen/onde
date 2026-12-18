@@ -2,6 +2,13 @@ name: Onde Arena
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/native-compiler
+    paths:
+      - .github/workflows/arena.yml
+      - arena/cases/hello.ts
+      - arena/run-all.ts
 
 permissions:
   contents: read
@@ -68,6 +75,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes hyperfine gdb binutils clang
+
+      - name: Verify scriptc hello build
+        run: |
+          "$SCRIPTC_BIN" build arena/cases/hello.ts -o /tmp/onde-scriptc-hello
+          test -x /tmp/onde-scriptc-hello
+          test "$(/tmp/onde-scriptc-hello)" = "hello, world"
 
       - name: Run all Arena benchmarks
         run: bun run arena:all
