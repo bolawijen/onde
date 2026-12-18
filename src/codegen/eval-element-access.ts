@@ -347,9 +347,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
       const right = elementIndexConstant(binary.right, ctx);
       if (left === undefined || right === undefined) return undefined;
       switch (binary.operatorToken.kind) {
-        case SyntaxKind.PlusToken: return safeIndexArithmetic(left, right, "+");
-        case SyntaxKind.MinusToken: return safeIndexArithmetic(left, right, "-");
-        case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
+        case SyntaxKind.PlusToken: return safeIndexArithmetic(left, right, SyntaxKind.PlusToken);
+        case SyntaxKind.MinusToken: return safeIndexArithmetic(left, right, SyntaxKind.MinusToken);
+        case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, SyntaxKind.AsteriskToken);
         case SyntaxKind.SlashToken: return safeIndexDivision(left, right);
         case SyntaxKind.PercentToken: return right !== 0 && right !== -1 ? left % right : undefined;
         case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, SyntaxKind.AmpersandToken);
