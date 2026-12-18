@@ -129,6 +129,8 @@ export function parse(source: Bytes): AstTable {
           expressionStart + sourceTable.starts[sourceNode],
           nodeLength(sourceTable, sourceNode),
         );
+        ast.operatorKinds[copy] = sourceTable.operatorKinds[sourceNode];
+        ast.flags[copy] = sourceTable.flags[sourceNode];
         for (let child = sourceTable.firstChildren[sourceNode]; child !== -1; child = sourceTable.nextSiblings[child])
           attachChild(ast, copy, copyExpression(sourceTable, child, copy));
         return copy;
