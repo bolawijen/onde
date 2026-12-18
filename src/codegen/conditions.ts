@@ -480,11 +480,12 @@ function staticObjectValue(table: AstTable, node: number, ctx: CompilerContext):
 }
 
 function inheritedObjectProperty(property: string): boolean {
-  return [
-    "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
-    "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
-    "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
-  ].includes(property);
+  return property === "__defineGetter__" || property === "__defineSetter__" ||
+    property === "__lookupGetter__" || property === "__lookupSetter__" ||
+    property === "__proto__" || property === "constructor" ||
+    property === "hasOwnProperty" || property === "isPrototypeOf" ||
+    property === "propertyIsEnumerable" || property === "toLocaleString" ||
+    property === "toString" || property === "valueOf";
 }
 
 function literalObjectHasProperty(
@@ -574,11 +575,7 @@ export function knownTableObjectHasProperty(
   if (layout < 0) return undefined;
   const slot = objectPropertySlotById(layout, readIntern(property, ctx), ctx);
   if (slot < 0) {
-    if ([
-      "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
-      "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
-      "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
-    ].includes(property)) return undefined;
+    if (inheritedObjectProperty(property)) return undefined;
     return false;
   }
   if (ctx.objectPropValueTypes[slot] !== PROP_UNDEFINED) return true;
