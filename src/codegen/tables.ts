@@ -427,6 +427,8 @@ export function resetTables(ctx: CompilerContext): void {
   // Runtime string classifications may be seeded by the caller before
   // module generation; keep them while resetting derived codegen tables.
   ctx.floatVars.length = 0;
+  // Undefined classifications are derived from the current module's bindings.
+  ctx.undefinedVars.length = 0;
   ctx.integerVars.fill(0);
   ctx.bufferSizes.length = 0;
   ctx.arrayVars.length = 0;
