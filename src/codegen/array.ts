@@ -100,7 +100,7 @@ export function arrayLiteralExpression(
   // Keep sizes bounded before emitting allocation or element stores.
   if (elements.length > 0x0ffff000) return false;
   const base = dest === 8 ? 9 : 8;
-  allocArrayValue(base, elements.length, ctx);
+  allocArrayValue(base, elements.length, ctx, true);
 
   for (let elementIndex = 0; elementIndex < elements.length; elementIndex++) {
     const item = elements[elementIndex];
