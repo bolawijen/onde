@@ -15,6 +15,7 @@ import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
 import { pluginProperty } from "./source-plugin-calls";
+import { MAP_KIND, setApiResult } from "../api/runtime";
 
 /**
  * Canonical createContext() slot order. Cross-module CompilerContext access
@@ -354,6 +355,12 @@ export function tablePropertyAccess(
   const resolvedObject = tableObjectAccess(table, index, ctx, evaluate);
   if (resolvedObject) {
     loadElem(dest, resolvedObject.base, resolvedObject.offset, 8, false, ctx);
+    // CompilerContext.finallyScopeCache stores the Map used by block-scope
+    // snapshots. Preserve its API kind when a local aliases this field.
+    if (table.kinds[obj] === SyntaxKind.Identifier &&
+        (astTextEquals(table, obj, "ctx") || astTextEquals(table, obj, "context")) &&
+        astTextEquals(table, prop, "finallyScopeCache"))
+      setApiResult(ctx, MAP_KIND);
     return true;
   }
   return pluginProperty(dest, table, index, ctx, evaluate);
