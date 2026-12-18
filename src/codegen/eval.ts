@@ -672,54 +672,30 @@ function evaluateMaterializedObjectValue(
 // Fill a source-table array using independent runtime allocations for children.
 // Metadata for every level is appended to the runtime registry's SoA lanes.
 function initializeSourceArrayElements(
-  base: number, table: AstTable, index: number, ctx: CompilerContext,
+  base: number,
+  table: AstTable,
+  index: number,
+  ctx: CompilerContext,
+  evaluate: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
 ): boolean {
   const elements = arrayLiteralElements(table, index);
   if (elements === undefined) return false;
 
-  for (let i = 0; i < elements.length; i++) {
-    const element = elements[i];
+  for (let elementIndex = 0; elementIndex < elements.length; elementIndex++) {
+    const element = elements[elementIndex];
     const kind = table.kinds[element];
-    const displacement = i * 8;
+    const displacement = elementIndex * 8;
     if (!Number.isSafeInteger(displacement) || displacement > 0x7fffffff) return false;
+    // The allocation is zero-filled, so a sparse slot already represents
+    // undefined. Every present element uses the common evaluator, which also
+    // handles booleans, null, arithmetic, object literals, calls, and nesting.
+    if (kind === SyntaxKind.OmittedExpression) continue;
 
-    if (kind === SyntaxKind.NumericLiteral) {
-      const value = Number(astText(table, element).replaceAll("_", ""));
-      if (!Number.isFinite(value)) return false;
-      storeElemImm(base, displacement, value, 8, ctx);
-      continue;
-    }
-
-    if (kind === SyntaxKind.ArrayLiteralExpression) {
-      const childElements = arrayLiteralElements(table, element);
-      if (childElements === undefined) return false;
-      // Alternate r10/r11 for child pointers. Save the parent because mmap
-      // and the registry use caller-scratch registers while allocating a child.
-      const childBase = base === 10 ? 11 : 10;
-      pushReg(base, ctx);
-      allocArrayValue(childBase, childElements.length, ctx);
-      const initialized = initializeSourceArrayElements(childBase, table, element, ctx);
-      popReg(base, ctx);
-      if (!initialized) return false;
-      storeElem(base, displacement, childBase, 8, ctx);
-      continue;
-    }
-
-    if (kind === SyntaxKind.StringLiteral) {
-      const text = astText(table, element).slice(1, -1);
-      const offset = internBytes(text, ctx);
-      dataAddr(R_RAX, offset, ctx);
-      storeElem(base, displacement, R_RAX, 8, ctx);
-      continue;
-    }
-
-    if (kind === SyntaxKind.Identifier) {
-      // A global identifier load may use r10 as its address scratch.
-      pushReg(base, ctx);
-      const valueReg = nameValueRegister(readIntern(astText(table, element), ctx), R_RAX, ctx);
-      popReg(base, ctx);
-      if (valueReg !== undefined) storeElem(base, displacement, valueReg, 8, ctx);
-    }
+    pushReg(base, ctx);
+    const lowered = evaluate(R_RAX, table, ctx, element);
+    popReg(base, ctx);
+    if (!lowered) return false;
+    storeElem(base, displacement, R_RAX, 8, ctx);
   }
   return true;
 }
@@ -871,7 +847,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       }
       reg = allocArray(astText(list, binding), elements.length, ctx);
       if (reg === undefined) return;
-      if (!initializeSourceArrayElements(reg, list, nameNode, ctx)) {
+      if (!initializeSourceArrayElements(reg, list, nameNode, ctx, evalExpression)) {
         addWarning(ctx, `array literal at byte ${list.starts[nameNode]} contains an element that is not lowered`);
         return;
       }
