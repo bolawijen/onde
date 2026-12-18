@@ -370,11 +370,13 @@ test("AstTable parameter metadata survives equivalent source-table wrappers", ()
 });
 
 
-test("compiled AstTable parameter uses canonical field and element access", () => {
-  const ctx = compile(
-    "function read(table: AstTable, index: number) { " +
-    "return index >= 0 && table.nextSiblings[index] === -1; }",
-  );
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("compiled AstTable parameters use canonical field and element access in any parameter position", () => {
+  for (const source of [
+    "function read(table: AstTable, index: number) { return index >= 0 && table.nextSiblings[index] === -1; }",
+    "function read(index: number, table: AstTable) { return index >= 0 && table.nextSiblings[index] === -1; }",
+  ]) {
+    const ctx = compile(source);
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+  }
 });
