@@ -428,6 +428,12 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   ctx.localImportNames.length = 0;
   registerPluginFunctions(ctx);
   resetTables(ctx);
+  // Function scanning registers object layouts and local bindings before the
+  // normal module lowering pass. Seed source identifiers before those scans.
+  for (const source of moduleSources(entry, dependencies)) {
+    for (let node = 0; node < source.kinds.length; node++)
+      if (source.kinds[node] === SyntaxKind.Identifier) astInternId(source, node, ctx);
+  }
   let needsProcessStackBase = hasBunArgvReference(entry);
   for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
     const dependency = dependencies[dependencyIndex];
