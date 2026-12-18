@@ -331,3 +331,38 @@ test("selfhost module chain preserves AstTable metadata through index re-export"
     warning.includes("PropertyAccessExpression at byte 38469")
   )).toBe(false);
 });
+
+
+test("actual onde -> codegen index -> codegen source chain lowers AstTable", async () => {
+  const [entryText, indexText, codegenText] = await Promise.all([
+    Bun.file("src/onde.ts").text(),
+    Bun.file("src/codegen/index.ts").text(),
+    Bun.file("src/codegen/codegen.ts").text(),
+  ]);
+  const entryId = "/src/onde.ts";
+  const indexId = "/src/codegen/index.ts";
+  const codegenId = "/src/codegen/codegen.ts";
+  const entry = nativeAst(entryId, entryText);
+  const index = nativeAst(indexId, indexText);
+  const codegen = nativeAst(codegenId, codegenText);
+  const ctx = createContext();
+  configureSelfhostContext(ctx);
+
+  generateModules(
+    entry,
+    [
+      { specifier: "./codegen", importerId: indexId, sourceId: codegenId, ast: codegen },
+      { specifier: "./codegen", importerId: entryId, sourceId: indexId, ast: index },
+    ],
+    ctx,
+    entryId,
+    [
+      { importerId: entryId, specifier: "./codegen", sourceId: indexId },
+      { importerId: indexId, specifier: "./codegen", sourceId: codegenId },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings).some(warning =>
+    warning.includes("PropertyAccessExpression at byte 38469")
+  )).toBe(false);
+});
