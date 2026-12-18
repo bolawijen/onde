@@ -92,25 +92,34 @@ export function generate(ast: AstTable, ctx) {
 
 function moduleSources(entry: AstTable, dependencies: LinkedSource[]): AstTable[] {
   const sources: AstTable[] = [entry];
-  for (const dependency of dependencies) sources.push(dependency.ast);
+  for (let index = 0; index < dependencies.length; index++) {
+    const dependency = dependencies[index];
+    sources[sources.length] = dependency.ast;
+  }
   return sources;
 }
 
 function dependencyImports(dependencies: LinkedSource[]): LinkedImport[] | undefined {
   const imports: LinkedImport[] = [];
   let hasLinkedIdentity = false;
-  for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
-    const dependency = dependencies[dependencyIndex];
-    if (dependency.importerId !== undefined || dependency.sourceId !== undefined)
-      hasLinkedIdentity = true;
-    if (dependency.importerId !== undefined && dependency.sourceId !== undefined)
-      imports.push({
-        importerId: dependency.importerId,
-        specifier: dependency.specifier,
-        sourceId: dependency.sourceId,
-      });
+  for (let index = 0; index < dependencies.length; index++) {
+    const dependency = dependencies[index];
+    const importerId = dependency.importerId;
+    const sourceId = dependency.sourceId;
+    if (importerId !== undefined) hasLinkedIdentity = true;
+    if (sourceId !== undefined) hasLinkedIdentity = true;
+    if (importerId !== undefined) {
+      if (sourceId !== undefined) {
+        imports[imports.length] = {
+          importerId,
+          specifier: dependency.specifier,
+          sourceId,
+        };
+      }
+    }
   }
-  return hasLinkedIdentity ? imports : undefined;
+  if (!hasLinkedIdentity) return undefined;
+  return imports;
 }
 
 function numericConstant(source: AstTable, index: number, ctx: CompilerContext): number | undefined {
