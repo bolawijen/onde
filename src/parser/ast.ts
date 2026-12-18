@@ -716,12 +716,6 @@ function operatorSpelling(kind: number): string | undefined {
   }
 }
 
-export function operatorText(table: AstTable, node: number): string {
-  const kind = table.operatorKinds[node];
-  if (kind === 0) return "";
-  return operatorSpelling(kind) ?? "";
-}
-
 function isSpace(byte: number): boolean {
   return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
 }
