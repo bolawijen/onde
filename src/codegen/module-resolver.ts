@@ -100,9 +100,10 @@ export function resolveModulePath(
 
 /** Resolve with the compiler's filesystem plugin without passing a function value. */
 export function resolveModulePathSync(importerPath: string, specifier: string): string | undefined {
-  const candidates = moduleCandidates(importerPath, specifier);
-  if (candidates === undefined) return undefined;
-  for (let index = 0; index < candidates.length; index++) {
+  const candidates: string[] = ["", "", "", "", "", "", "", "", ""];
+  const count = populateModuleCandidates(candidates, importerPath, specifier);
+  if (count < 0) return undefined;
+  for (let index = 0; index < count; index++) {
     const candidate = candidates[index];
     if (!candidate) continue;
     const canonical = pathResolve(candidate);
