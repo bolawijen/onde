@@ -544,6 +544,7 @@ plugin({
   modules: [{
     specifier: "fs",
     loader: "object",
-    members: { openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync },
+    memberNames: ["openSync", "closeSync", "readSync", "readFileSync", "existsSync", "chmodSync", "writeSync", "writevSync"],
+    memberFunctions: [openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync],
   }],
 });
