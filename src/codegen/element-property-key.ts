@@ -1,4 +1,4 @@
-import { AST_FLAG_CONST, operatorText } from "../parser/ast";
+import { AST_FLAG_CONST } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern } from "../name";
@@ -66,7 +66,7 @@ function isStaticStringKeyExpression(
     return true;
   if (kind === SyntaxKind.Identifier)
     return isConstStringBinding(table, readIntern(astText(table, node), ctx), ctx);
-  if (kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "+") {
+  if (kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === SyntaxKind.PlusToken) {
     const left = table.firstChildren[node];
     const right = left < 0 ? -1 : table.nextSiblings[left];
     return left >= 0 && right >= 0 &&
