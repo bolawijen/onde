@@ -1,7 +1,7 @@
 import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
 import { readIntern, writeIntern } from "../name";
 import { SyntaxKind } from "../parser/syntax";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { tableNameDestination, loadTableName, storeTableName, nameValueRegister } from "./eval-storage";
 import { compoundOpOf } from "./ops";
@@ -48,7 +48,7 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
   if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.FalseKeyword) return true;
   if (kind === SyntaxKind.Identifier) {
-    const nameId = readIntern(astText(table, index), ctx);
+    const nameId = astNameId(table, index, ctx);
     return nameId >= 0 && (ctx.integerVars[nameId] === 1 || ctx.floatVars[nameId] === 1 ||
       ctx.booleanVars[nameId] === 1);
   }
@@ -149,7 +149,7 @@ export function assignTableIdentifierValue(
     if (!callbacks.applyCompound(dest, operator, table, right, ctx)) return false;
   }
   storeTableName(table, left, dest, ctx);
-  const nameId = readIntern(astText(table, left), ctx);
+  const nameId = astNameId(table, left, ctx);
   // A mutable binding's previous string literal is no longer a compile-time
   // constant after any assignment. Invalidate it before later computed keys
   // or shorthand values consult evalSourceString().
@@ -218,7 +218,7 @@ function assignTableObjectElement(
   const checkpoint = ctx.instructs.length;
   let base: number | undefined;
   if (table.kinds[object] === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, object), ctx);
+    const id = astNameId(table, object, ctx);
     base = id < 0 ? undefined : nameValueRegister(id, 10, ctx);
   } else if (callbacks.evaluate(10, table, ctx, object)) {
     base = 10;
