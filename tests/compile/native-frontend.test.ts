@@ -7,6 +7,7 @@ import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { PARAM_LAYOUT_AST_TABLE } from "../../src/codegen/context";
 import { tableObjectAccess } from "../../src/codegen/eval-property-access";
+import { astTextEquals } from "../../src/codegen/ast-text";
 
 function nativeAst(_fileName: string, source: string) {
   return parseSourceText(source);
@@ -444,12 +445,6 @@ test("actual selfhost dependency graph preserves AstTable visit lowering", async
   );
   expect(aliasVisitIndex).toBeDefined();
 
-  const astTableFields = new Set([
-    "source", "nodeCount", "kinds", "firstChildren", "nextSiblings", "starts",
-    "operatorKinds", "numericValues", "nameIds", "literalStarts", "literalLengths",
-    "literalValid", "parameterTypes", "parameterInitializers", "returnTypes",
-    "literalBytes", "flags", "owners", "ends", "building",
-  ]);
   const visitIndicesToCheck = [codegenVisitIndex as number, aliasVisitIndex as number];
   for (const visitIndex of visitIndicesToCheck) {
     const parameterStart = ctx.funcParamStarts[visitIndex];
@@ -478,17 +473,12 @@ test("actual selfhost dependency graph preserves AstTable visit lowering", async
         const property = receiver < 0 ? -1 : codegenSource.nextSiblings[receiver];
         if (receiver >= 0 && property >= 0 &&
             codegenSource.kinds[receiver] === SyntaxKind.Identifier &&
-            readUtf8(codegenSource.source, codegenSource.starts[receiver], nodeLength(codegenSource, receiver)) === "table") {
-          const propertyName = readUtf8(
-            codegenSource.source,
-            codegenSource.starts[property],
-            nodeLength(codegenSource, property),
-          );
-          if (propertyName === "kinds" || propertyName === "nextSiblings") {
-            const access = tableObjectAccess(codegenSource, node, ctx);
-            expect(access, `visit ${visitIndex} must resolve table.${propertyName} through the AstTable ABI`).toBeDefined();
-            resolvedTableAccesses++;
-          }
+            astTextEquals(codegenSource, receiver, "table") &&
+            (astTextEquals(codegenSource, property, "kinds") ||
+             astTextEquals(codegenSource, property, "nextSiblings"))) {
+          const access = tableObjectAccess(codegenSource, node, ctx);
+          expect(access, `visit ${visitIndex} must resolve a table column through the AstTable ABI`).toBeDefined();
+          resolvedTableAccesses++;
         }
       }
 
