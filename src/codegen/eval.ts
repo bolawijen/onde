@@ -1114,6 +1114,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     const nameId = writeIntern(name, ctx);
     const reg = variableDestination(nameId, ctx);
     if (reg === undefined) continue;
+    ctx.booleanVars[nameId] = typeofExpression(decl.initializer, ctx) === "boolean" ? 1 : 0;
     if (isFloatExpression(decl.initializer, ctx)) ctx.floatVars[nameId] = 1;
 
 
