@@ -7,8 +7,8 @@ import { readU32, writeU32 } from "./args";
 import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, movQXmmFromReg, ucomisd, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, objectPropertySlot, objectPropertySlotById } from "./tables";
-import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
+import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
+import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatExpressionStep, floatTableAssignment, floatTableStep, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
@@ -1072,7 +1072,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         addWarning(ctx, `array literal spread at byte ${list.starts[nameNode]} requires a nested array literal source`);
         return;
       }
-      reg = allocArray(astText(list, binding), elements.length, ctx);
+      reg = allocArrayById(nameId, elements.length, ctx);
       if (reg === undefined) return;
       if (!initializeSourceArrayElements(reg, list, nameNode, ctx, evalExpression)) {
         addWarning(ctx, `array literal at byte ${list.starts[nameNode]} contains an element that is not lowered`);
@@ -1103,22 +1103,22 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         if (receiver !== -1 && property !== -1 &&
             list.kinds[receiver] === SyntaxKind.Identifier &&
             astTextEquals(list, property, "length") === true &&
-            allocBytesFromCString(astText(list, binding), astText(list, receiver), ctx))
+            allocBytesFromCStringById(nameId, astNameId(list, receiver, ctx), ctx))
           return;
       }
       const byteCapacity = byteInstanceCapacity(list, nameNode);
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier &&
           astTextEquals(list, callee, "Bytes") === true && byteCapacity !== undefined &&
-          allocDynamicBytes(astText(list, binding), byteCapacity, ctx))
+          allocDynamicBytesById(nameId, byteCapacity, ctx))
         return;
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier &&
           astTextEquals(list, callee, "Bytes") === true && argument === -1 &&
-          allocDynamicBytes(astText(list, binding), 8192, ctx))
+          allocDynamicBytesById(nameId, 8192, ctx))
         return;
       const capacity = argument === -1 ? undefined : constantNumber(list, argument, ctx);
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
           lastArgument === -1 && capacity !== undefined && Number.isSafeInteger(capacity) && capacity >= 0 &&
-          allocTypedArrayByName(astText(list, binding), astText(list, callee), capacity, ctx))
+          allocTypedArrayByIds(nameId, astNameId(list, callee, ctx), capacity, ctx))
         return;
     }
     reg = variableDestination(nameId, ctx);
