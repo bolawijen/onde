@@ -45,7 +45,8 @@ export function isFloatTableExpression(
 
   if (kind === SyntaxKind.NumericLiteral) {
     const value = numericLiteralValue(table, expression);
-    return !Number.isSafeInteger(value);
+    return value !== value || value % 1 !== 0 ||
+      value < -9007199254740991 || value > 9007199254740991;
   }
   if (kind === SyntaxKind.Identifier) {
     if (astTextEquals(table, expression, "NaN") || astTextEquals(table, expression, "Infinity")) return true;

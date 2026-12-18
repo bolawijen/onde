@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, numericLiteralValue } from "../parser/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, numericLiteralIsSafeInteger } from "../parser/ast";
 import { readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
@@ -135,7 +135,7 @@ function isDecimalNumericPropertyKey(table: AstTable, index: number): boolean {
     const byte = table.source[offset];
     if (byte < 0x30 || byte > 0x39) return false;
   }
-  return Number.isSafeInteger(numericLiteralValue(table, index));
+  return numericLiteralIsSafeInteger(table, index);
 }
 
 function staticInPropertyKey(table: AstTable, index: number, ctx: CompilerContext, depth = 0): boolean {

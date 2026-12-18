@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { astLiteralText, identifierTextForId, numericLiteralValue } from "../parser/ast";
+import { astLiteralText, identifierTextForId, numericLiteralIsSafeInteger, numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { readIntern, writeIntern } from "../name";
 import { readNameId, readNameLocation } from "../name";
@@ -401,7 +401,7 @@ function resolveTablePrefixCondition(table: AstTable, index: number, ctx: Compil
 
 function resolveNumericTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
   const value = numericLiteralValue(table, operand);
-  if (Number.isSafeInteger(value) && value >= -0x80000000 && value <= 0x7fffffff)
+  if (value === value && value % 1 === 0 && value >= -0x80000000 && value <= 0x7fffffff)
     return { imm: value };
   return evaluateExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
 }
@@ -461,7 +461,7 @@ function decimalNumericPropertyKey(table: AstTable, node: number): string | unde
     if (byte < 0x30 || byte > 0x39) return undefined;
   }
   const value = numericLiteralValue(table, node);
-  return Number.isSafeInteger(value) ? astText(table, node) : undefined;
+  return numericLiteralIsSafeInteger(table, node) ? astText(table, node) : undefined;
 }
 
 export function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {

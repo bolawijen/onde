@@ -62,7 +62,9 @@ export function literalNumber(
   const value = index >= 0
     ? numericLiteralValue(expression as AstTable, index)
     : Number((expression as ts.NumericLiteral).text.replace(/_/g, ""));
-  if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
+  if (value === value && value % 1 === 0 &&
+      value >= -9007199254740991 && value <= 9007199254740991)
+    movImm(dest, value, ctx);
   else movFloatImm(dest, value, ctx);
   return true;
 }
