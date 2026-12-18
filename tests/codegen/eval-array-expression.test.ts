@@ -93,6 +93,17 @@ test("packed identifier array length uses the registered buffer layout", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("packed typed-array expression interns its constructor from the AST span", () => {
+  const table = parse("new Uint16Array(4);");
+  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.NewExpression);
+  const ctx = createContext();
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("packed array and byte declarations allocate storage from intern ids", () => {
   const ctx = compile(
     "let values = [1, 2, 3]; " +
