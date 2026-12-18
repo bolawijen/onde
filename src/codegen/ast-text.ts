@@ -11,7 +11,10 @@ export function astText(table: AstTable, index: number): string {
 
 /** Resolve an identifier directly from its AST byte span, without string decoding. */
 export function astNameId(table: AstTable, index: number, ctx: CompilerContext): number {
-  return readInternBytes(table.source, table.starts[index], nodeLength(table, index), ctx);
+  const start = table.starts[index];
+  const length = nodeLength(table, index);
+  const existing = readInternBytes(table.source, start, length, ctx);
+  return existing !== -1 ? existing : writeInternBytes(table.source, start, length, ctx);
 }
 
 /** Insert an identifier into the intern pool directly from its AST byte span. */
