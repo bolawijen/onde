@@ -11,7 +11,7 @@ import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
-import { floatAssignment, floatTableAssignment, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
+import { floatAssignment, floatTableAssignment, floatTableStep, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, arrayLiteralExpression } from "./array";
 import { objectLiteralExpression } from "./eval-object-expression";
@@ -20,7 +20,7 @@ import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
 import { operatorText } from "../parser/ast";
-import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, updateNameByOne } from "./eval-storage";
+import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSource } from "./functions";
 import { literalNullish, tableTypeof, typeofExpression } from "./call-types";
@@ -274,6 +274,15 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         isFloatTable: isFloatTableExpression,
         evaluateFloat: (destination, sourceTable, context, childIndex) =>
           floatTableValue(destination, sourceTable, childIndex, context, evalExpression),
+        updateFloatName: (sourceTable, childIndex, increment, context) => {
+          const nameId = readIntern(astText(sourceTable, childIndex), context);
+          if (!floatTableStep(R_RAX, sourceTable, childIndex, increment, context, evalExpression))
+            return false;
+          storeTableName(sourceTable, childIndex, R_RAX, context);
+          if (nameId >= 0) writeU32(context.stringVals, nameId, 0);
+          return true;
+        },
+        isIntegerTable: isIntegerExpression,
         updateName: updateNameByOne,
         updateProperty: updateObjectPropertyByOne,
         updateTableProperty: updateTableObjectPropertyByOne,
