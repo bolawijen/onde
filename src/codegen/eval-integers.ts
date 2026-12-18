@@ -120,8 +120,7 @@ function isAstTableValue(table: AstTable, node: number, ctx: CompilerContext): b
       (astTextEquals(table, node, "table") || astTextEquals(table, node, "ast") ||
        astTextEquals(table, node, "source") || astTextEquals(table, node, "entry"));
   }
-  // IntegerFunctionScope carries its source AST in a `table` property.
-  // Recognize that typed path as well as direct AstTable parameters.
+    // Recognize that typed path as well as direct AstTable parameters.
   if (table.kinds[node] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[node];
     const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
@@ -184,13 +183,6 @@ function integerElementExpression(table: AstTable, index: number, ctx: CompilerC
 
 const MAX_INTEGER_ANALYSIS_DEPTH = 64;
 
-type IntegerFunctionScope = {
-  functionIndex: number;
-  table: AstTable;
-  body: number;
-  parameters: number[];
-};
-
 function integerReturnBinaryOperator(operator: number): boolean {
   return operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
     operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken ||
@@ -241,32 +233,32 @@ function integerFunctionBindingMutated(
 // ambiguous, uninitialized, or mutable. Only a single immutable initializer
 // can be used to prove a local numeric return value.
 function integerFunctionLocalInitializer(
-  scope: IntegerFunctionScope, nameId: number, ctx: CompilerContext,
+  table: AstTable, body: number, nameId: number, ctx: CompilerContext,
 ): number {
-  const pending = [scope.body];
+  const pending = [body];
   let initializer = -1;
   let declaration = -1;
   while (pending.length > 0) {
     const node = pending.pop()!;
-    const kind = scope.table.kinds[node];
-    if (node !== scope.body &&
+    const kind = table.kinds[node];
+    if (node !== body &&
         (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction)) continue;
     if (kind === SyntaxKind.VariableDeclaration) {
-      const name = scope.table.firstChildren[node];
-      if (isIdentifierNode(scope.table, name, nameId, ctx)) {
+      const name = table.firstChildren[node];
+      if (isIdentifierNode(table, name, nameId, ctx)) {
         if (declaration !== -1) return -2;
         declaration = node;
-        initializer = scope.table.nextSiblings[name];
+        initializer = table.nextSiblings[name];
         if (initializer < 0) return -2;
       }
     }
-    for (let child = scope.table.firstChildren[node]; child !== -1; child = scope.table.nextSiblings[child])
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
       pending.push(child);
   }
   if (initializer >= 0) {
-    const statement = scope.table.owners[declaration];
-    if (statement < 0 || (scope.table.flags[statement] & AST_FLAG_CONST) === 0 ||
-        integerFunctionBindingMutated(scope.table, scope.body, nameId, ctx)) return -2;
+    const statement = table.owners[declaration];
+    if (statement < 0 || (table.flags[statement] & AST_FLAG_CONST) === 0 ||
+        integerFunctionBindingMutated(table, body, nameId, ctx)) return -2;
   }
   return initializer;
 }
@@ -277,7 +269,7 @@ function integerFunctionIndexById(nameId: number, ctx: CompilerContext): number 
 
 function integerFunctionReturns(
   functionIndex: number, argumentValues: number[], callerTable: AstTable,
-  callerScope: IntegerFunctionScope | undefined, ctx: CompilerContext,
+  callerFunctionIndex: number, callerBody: number, ctx: CompilerContext,
   functionStack: number[], depth: number,
 ): boolean {
   if (depth > MAX_INTEGER_ANALYSIS_DEPTH) return false;
@@ -286,15 +278,16 @@ function integerFunctionReturns(
   const declaration = ctx.funcStmts[functionIndex];
   if (source === undefined || declaration < 0 ||
       functionReturnType(source, declaration) !== "number") return false;
-  const parameterStart = ctx.funcParamStarts[functionIndex];
   const parameterCount = ctx.funcParamCounts[functionIndex];
   if (argumentValues.length !== parameterCount) return false;
 
   for (let argument = 0; argument < argumentValues.length; argument++) {
     const value = argumentValues[argument];
-    const valid = callerScope === undefined
+    const valid = callerFunctionIndex < 0
       ? isIntegerExpression(callerTable, value, ctx)
-      : integerFunctionReturnExpression(callerScope, value, ctx, functionStack, depth + 1);
+      : integerFunctionReturnExpression(
+          callerTable, callerFunctionIndex, callerBody, value, ctx, functionStack, depth + 1,
+        );
     if (!valid) return false;
   }
 
@@ -308,10 +301,6 @@ function integerFunctionReturns(
     body = source.nextSiblings[body];
   if (body < 0) return false;
 
-  const parameters: number[] = [];
-  for (let parameter = 0; parameter < parameterCount; parameter++)
-    parameters[parameters.length] = ctx.funcParamNames[parameterStart + parameter];
-  const scope: IntegerFunctionScope = { functionIndex, table: source, body, parameters };
   const nextStack: number[] = [];
   for (let stackIndex = 0; stackIndex < functionStack.length; stackIndex++)
     nextStack[nextStack.length] = functionStack[stackIndex];
@@ -325,7 +314,9 @@ function integerFunctionReturns(
     if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction)) continue;
     if (kind === SyntaxKind.ReturnStatement) {
       const value = source.firstChildren[node];
-      if (value < 0 || !integerFunctionReturnExpression(scope, value, ctx, nextStack, depth + 1))
+      if (value < 0 || !integerFunctionReturnExpression(
+          source, functionIndex, body, value, ctx, nextStack, depth + 1,
+        ))
         return false;
       hasReturn = true;
       continue;
@@ -337,72 +328,90 @@ function integerFunctionReturns(
 }
 
 function integerFunctionReturnExpression(
-  scope: IntegerFunctionScope, index: number, ctx: CompilerContext,
+  table: AstTable, functionIndex: number, body: number, index: number, ctx: CompilerContext,
   functionStack: number[], depth: number,
 ): boolean {
   if (index < 0 || depth > MAX_INTEGER_ANALYSIS_DEPTH) return false;
   let node = index;
-  while (scope.table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
-      scope.table.kinds[node] === SyntaxKind.AsExpression ||
-      scope.table.kinds[node] === SyntaxKind.NonNullExpression ||
-      scope.table.kinds[node] === SyntaxKind.SatisfiesExpression)
-    node = scope.table.firstChildren[node];
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression)
+    node = table.firstChildren[node];
   if (node < 0) return false;
 
-  const kind = scope.table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return numericLiteralIsSafeInteger(scope.table, node);
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) return numericLiteralIsSafeInteger(table, node);
   if (kind === SyntaxKind.Identifier) {
-    const nameId = astNameId(scope.table, node, ctx);
-    const initializer = integerFunctionLocalInitializer(scope, nameId, ctx);
+    const nameId = astNameId(table, node, ctx);
+    const initializer = integerFunctionLocalInitializer(table, body, nameId, ctx);
     if (initializer === -2) return false;
     if (initializer >= 0)
-      return integerFunctionReturnExpression(scope, initializer, ctx, functionStack, depth + 1);
-    for (let parameter = 0; parameter < scope.parameters.length; parameter++)
-      if (scope.parameters[parameter] === nameId)
-        return !integerFunctionBindingMutated(scope.table, scope.body, nameId, ctx);
-    const constant = constantNumber(scope.table, node, ctx);
+      return integerFunctionReturnExpression(
+        table, functionIndex, body, initializer, ctx, functionStack, depth + 1,
+      );
+    const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
+    const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
+    for (let parameter = 0; parameter < parameterCount; parameter++)
+      if (ctx.funcParamNames[parameterStart + parameter] === nameId)
+        return !integerFunctionBindingMutated(table, body, nameId, ctx);
+    const constant = constantNumber(table, node, ctx);
     return constant !== undefined && Number.isSafeInteger(constant);
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = scope.table.operatorKinds[node];
+    const operator = table.operatorKinds[node];
     return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
       operator === SyntaxKind.TildeToken) &&
-      integerFunctionReturnExpression(scope, scope.table.firstChildren[node], ctx, functionStack, depth + 1);
+      integerFunctionReturnExpression(
+        table, functionIndex, body, table.firstChildren[node], ctx, functionStack, depth + 1,
+      );
   }
   if (kind === SyntaxKind.PostfixUnaryExpression) {
-    const operator = scope.table.operatorKinds[node];
+    const operator = table.operatorKinds[node];
     return (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) &&
-      integerFunctionReturnExpression(scope, scope.table.firstChildren[node], ctx, functionStack, depth + 1);
+      integerFunctionReturnExpression(
+        table, functionIndex, body, table.firstChildren[node], ctx, functionStack, depth + 1,
+      );
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const left = scope.table.firstChildren[node];
-    const right = left < 0 ? -1 : scope.table.nextSiblings[left];
-    return integerReturnBinaryOperator(scope.table.operatorKinds[node]) &&
-      integerFunctionReturnExpression(scope, left, ctx, functionStack, depth + 1) &&
-      integerFunctionReturnExpression(scope, right, ctx, functionStack, depth + 1);
+    const left = table.firstChildren[node];
+    const right = left < 0 ? -1 : table.nextSiblings[left];
+    return integerReturnBinaryOperator(table.operatorKinds[node]) &&
+      integerFunctionReturnExpression(
+        table, functionIndex, body, left, ctx, functionStack, depth + 1,
+      ) &&
+      integerFunctionReturnExpression(
+        table, functionIndex, body, right, ctx, functionStack, depth + 1,
+      );
   }
   if (kind === SyntaxKind.ConditionalExpression) {
-    const condition = scope.table.firstChildren[node];
-    const whenTrue = condition < 0 ? -1 : scope.table.nextSiblings[condition];
-    const whenFalse = whenTrue < 0 ? -1 : scope.table.nextSiblings[whenTrue];
-    return integerFunctionReturnExpression(scope, whenTrue, ctx, functionStack, depth + 1) &&
-      integerFunctionReturnExpression(scope, whenFalse, ctx, functionStack, depth + 1);
+    const condition = table.firstChildren[node];
+    const whenTrue = condition < 0 ? -1 : table.nextSiblings[condition];
+    const whenFalse = whenTrue < 0 ? -1 : table.nextSiblings[whenTrue];
+    return integerFunctionReturnExpression(
+      table, functionIndex, body, whenTrue, ctx, functionStack, depth + 1,
+    ) &&
+      integerFunctionReturnExpression(
+        table, functionIndex, body, whenFalse, ctx, functionStack, depth + 1,
+      );
   }
   if (kind === SyntaxKind.PropertyAccessExpression) {
-    const receiver = scope.table.firstChildren[node];
-    const property = receiver < 0 ? -1 : scope.table.nextSiblings[receiver];
-    return property >= 0 && astTextEquals(scope.table, property, "length");
+    const receiver = table.firstChildren[node];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    return property >= 0 && astTextEquals(table, property, "length");
   }
   if (kind === SyntaxKind.CallExpression) {
-    const callee = scope.table.firstChildren[node];
-    if (callee < 0 || scope.table.kinds[callee] !== SyntaxKind.Identifier) return false;
-    const target = integerFunctionIndexById(astNameId(scope.table, callee, ctx), ctx);
+    const callee = table.firstChildren[node];
+    if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
+    const target = integerFunctionIndexById(astNameId(table, callee, ctx), ctx);
     if (target < 0) return false;
     const argumentNodes: number[] = [];
-    for (let argument = scope.table.nextSiblings[callee]; argument !== -1;
-         argument = scope.table.nextSiblings[argument])
+    for (let argument = table.nextSiblings[callee]; argument !== -1;
+         argument = table.nextSiblings[argument])
       argumentNodes[argumentNodes.length] = argument;
-    return integerFunctionReturns(target, argumentNodes, scope.table, scope, ctx, functionStack, depth + 1);
+    return integerFunctionReturns(
+      target, argumentNodes, table, functionIndex, body, ctx, functionStack, depth + 1,
+    );
   }
   return false;
 }
@@ -416,7 +425,7 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
   for (let argument = table.nextSiblings[callee]; argument !== -1;
        argument = table.nextSiblings[argument])
     argumentNodes[argumentNodes.length] = argument;
-  return integerFunctionReturns(functionIndex, argumentNodes, table, undefined, ctx, [], 0);
+  return integerFunctionReturns(functionIndex, argumentNodes, table, -1, -1, ctx, [], 0);
 }
 
 export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {

@@ -40,6 +40,13 @@ test("boolean operand analysis accepts literals and rejects calls", () => {
   expect(isBooleanOperandSupported(call.ast, call.index, createContext())).toBe(false);
 });
 
+
+test("boolean operand analysis accepts proven integer property reads", () => {
+  const value = expression("const value = input.length;", SyntaxKind.PropertyAccessExpression);
+  expect(isIntegerExpression(value.ast, value.index, createContext())).toBe(true);
+  expect(isBooleanOperandSupported(value.ast, value.index, createContext())).toBe(true);
+});
+
 test("packed boolean operands resolve built-in constants from AST spans", () => {
   const undefinedValue = expression("const value = undefined === 0;", SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(undefinedValue.ast, undefinedValue.index, createContext())).toBe(true);

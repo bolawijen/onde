@@ -118,7 +118,7 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
       id >= 0 && (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
   }
   if (kind === SyntaxKind.PropertyAccessExpression)
-    return constantNumber(table, index, ctx) !== undefined;
+    return constantNumber(table, index, ctx) !== undefined || isIntegerExpression(table, index, ctx);
   if (kind === SyntaxKind.PrefixUnaryExpression &&
       (table.operatorKinds[index] === SyntaxKind.PlusToken ||
        table.operatorKinds[index] === SyntaxKind.MinusToken))
