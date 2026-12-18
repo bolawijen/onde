@@ -2,6 +2,7 @@ import { readUtf8 } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
+import { astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 
 function addVariableExportNames(source: AstTable, statement: number, names: Set<string>): void {
@@ -168,7 +169,7 @@ export function exportedLocalName(source: AstTable, name: string): string | unde
           const local = source.firstChildren[item];
           if (local === -1) continue;
           const exported = source.nextSiblings[local] === -1 ? local : source.nextSiblings[local];
-          if (readUtf8(source.source, source.starts[exported], nodeLength(source, exported)) !== name) continue;
+          if (!astTextEquals(source, exported, name)) continue;
           return readUtf8(source.source, source.starts[local], nodeLength(source, local));
         }
       }
