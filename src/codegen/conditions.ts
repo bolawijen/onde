@@ -612,13 +612,19 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
       tableTypeof(table, rightNode, ctx) === "number" &&
       (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
     return undefined;
-  const runtimeStringEquality = (op === CMP_EQ || op === CMP_NE) &&
+  const isEquality = op === CMP_EQ || op === CMP_NE;
+  const runtimeStringEquality = isEquality &&
     (isStringValue(table, leftNode, ctx) || isStringValue(table, rightNode, ctx) ||
      tableTypeof(table, leftNode, ctx) === "string" || tableTypeof(table, rightNode, ctx) === "string");
+  const nullishEquality = isEquality &&
+    (table.kinds[leftNode] === SyntaxKind.NullKeyword ||
+     table.kinds[rightNode] === SyntaxKind.NullKeyword ||
+     table.kinds[leftNode] === SyntaxKind.Identifier && astTextEquals(table, leftNode, "undefined") ||
+     table.kinds[rightNode] === SyntaxKind.Identifier && astTextEquals(table, rightNode, "undefined"));
   if ((isActiveTableParameter(table, leftNode, ctx) || isActiveTableParameter(table, rightNode, ctx)) &&
       (tableTypeof(table, leftNode, ctx) === undefined || tableTypeof(table, rightNode, ctx) === undefined) &&
       (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)) &&
-      !runtimeStringEquality)
+      !runtimeStringEquality && !nullishEquality)
     return undefined;
   if (op === undefined) {
     if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;

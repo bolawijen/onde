@@ -623,6 +623,18 @@ test("conditional expression validates destination before inspecting malformed A
   expect(ctx.instructs.length).toBe(checkpoint);
 });
 
+test("optional string parameters lower comparisons against undefined", () => {
+  const ast = parse(
+    "function hasEntryId(entryId?: string) { " +
+    "if (entryId !== undefined) return 1; return 0; }",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("strict equality lowers local optional-string aliases against string parameters", () => {
   const ast = parse(
     "function same(dependency, entryId?: string) { " +
