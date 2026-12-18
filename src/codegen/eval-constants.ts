@@ -5,7 +5,6 @@ import { readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
-import { numericLiteralValue } from "../parser/ast";
 
 function constantIdentifier(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
   if (astTextEquals(table, index, "undefined") || astTextEquals(table, index, "NaN")) return Number.NaN;
