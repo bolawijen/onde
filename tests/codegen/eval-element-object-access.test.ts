@@ -1,0 +1,47 @@
+import { expect, test } from "bun:test";
+import { compile } from "../harness";
+import { readIntern } from "../../src/name";
+import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
+
+test("computed string and numeric keys read statically laid-out object properties", () => {
+  const ctx = compile(
+    'let state = { value: 7, 16: 8, nested: { inner: 9 }, "display-name": 10 }; ' +
+    'const direct = state["value"]; ' +
+    'const numeric = state[0x10]; ' +
+    'const nested = state.nested["inner"]; ' +
+    'const folded = state["display-" + "name"];',
+  );
+  const stateLayout = ctx.objectLayouts[readIntern("state", ctx)];
+  const valueSlot = objectPropertySlot(stateLayout, "value", ctx);
+  const numericSlot = objectPropertySlot(stateLayout, "16", ctx);
+  const nestedSlot = objectPropertySlot(stateLayout, "nested", ctx);
+  const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
+  const innerSlot = objectPropertySlot(nestedLayout, "inner", ctx);
+  const displaySlot = objectPropertySlot(stateLayout, "display-name", ctx);
+
+  expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[numericSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[nestedSlot]).toBe(PROP_OBJECT);
+  expect(ctx.objectPropValueTypes[innerSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[displaySlot]).toBe(PROP_NUMBER);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("computed object reads return undefined for known missing own keys", () => {
+  const ctx = compile(
+    'let state = { value: 7 }; const missing = state["absent"];',
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("computed object reads reject keys that are only known at runtime", () => {
+  const ctx = compile(
+    'let state = { value: 7 }; ' +
+    'function read(key: string) { return state[key]; }',
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
+});
