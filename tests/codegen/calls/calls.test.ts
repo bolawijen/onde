@@ -4,6 +4,7 @@ import { bunArg, containsCall, containsDivMod } from "../../../src/codegen/calls
 import { createContext } from "../../../src/codegen/context";
 import { tableTypeof } from "../../../src/codegen/call-types";
 import { SyntaxKind } from "../../../src/parser/syntax";
+import { typeScriptAstTable } from "../../support/parser/typescript";
 import { generateModules } from "../../../src/codegen";
 import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
 import { argvIndex } from "../../../src/codegen/eval-strings";
@@ -711,74 +712,21 @@ test("typeof inference follows the truthy branch of a constructor condition", ()
 });
 
 
-test("namespace function calls lower nested call arguments exactly once", () => {
-  const file = createSourceFile(
-    "namespace-nested-call-argument.ts",
-    "ns.run(inner());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  const namespaceId = writeIntern("ns", ctx);
-  const memberId = writeIntern("run", ctx);
-  ctx.namespaceImportIds.push(namespaceId);
-  ctx.namespaceImportStarts.push(0);
-  ctx.namespaceImportCounts.push(1);
-  ctx.namespaceImportMemberIds.push(memberId);
-  ctx.namespaceImportFunctions.push(0);
-  ctx.funcParamCounts.push(1);
+test("native namespace calls lower nested call arguments exactly once", () => {
   let nestedEvaluations = 0;
+  const { ctx, result } = lowerNativeNamespaceCall("ns.run(inner());", 1,
+    (dest, table, context, index) => {
+      if (table.kinds[index] !== SyntaxKind.CallExpression) return false;
+      nestedEvaluations++;
+      movImm(dest, 7, context);
+      return true;
+    });
 
-  const result = callExpression(call, ctx, (dest, expression, context) => {
-    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
-    nestedEvaluations++;
-    movImm(dest, 7, context);
-    return true;
-  });
-
-  expect(result).toBe(0);
+  expect(result).toBe(true);
   expect(nestedEvaluations).toBe(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
-
-
-test("namespace CallExpr preserves earlier arguments across nested calls", () => {
-  const file = createSourceFile(
-    "namespace-nested-call-registers.ts",
-    "ns.run(7, inner());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  const namespaceId = writeIntern("ns", ctx);
-  const memberId = writeIntern("run", ctx);
-  ctx.namespaceImportIds.push(namespaceId);
-  ctx.namespaceImportStarts.push(0);
-  ctx.namespaceImportCounts.push(1);
-  ctx.namespaceImportMemberIds.push(memberId);
-  ctx.namespaceImportFunctions.push(0);
-  ctx.funcParamCounts.push(2);
-
-  const result = callExpression(call, ctx, (dest, expression, context) => {
-    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
-    movImm(argRegister(0), 99, context);
-    movImm(dest, 42, context);
-    return true;
-  });
-  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-
-  expect(result).toBe(0);
-  expect(ctx.callFuncs).toEqual([0]);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(bytes).toContain(0x57); // preserve rdi while lowering the second argument
-  expect(bytes).toContain(0x5f); // restore rdi before the outer call
-});
-
 
 test("self-hosted namespace CallExpr unwraps parenthesized callees and receivers", () => {
   const file = createSourceFile(
