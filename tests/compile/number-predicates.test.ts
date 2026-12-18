@@ -26,6 +26,21 @@ test("Number predicates lower integer parameters in function frames", () => {
   expect(ctx.funcLocalCounts[0]).toBeGreaterThan(0);
 });
 
+test("Number predicates and typeof retain exact primitive parameter annotations", () => {
+  const ctx = compile(`
+    function check(value: number, flag: boolean, label: string) {
+      let safe = Number.isSafeInteger(value);
+      let numberKind = typeof value;
+      let booleanKind = typeof flag;
+      let stringKind = typeof label;
+      return safe;
+    }
+    let result = check(42, true, "ready");
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("Number predicates lower floating-point locals", () => {
   const ctx = compile(`
     function check() {
