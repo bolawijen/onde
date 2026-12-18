@@ -23,7 +23,14 @@ export const BIN_AND = 5;
 export const BIN_OR = 6;
 export const BIN_XOR = 7;
 export const BIN_POW = 8;
-export const BinOp = { Add: BIN_ADD, Sub: BIN_SUB, Mul: BIN_MUL, Div: BIN_DIV, Mod: BIN_MOD, And: BIN_AND, Or: BIN_OR, Xor: BIN_XOR, Pow: BIN_POW };
+export const BIN_SHL = 9;
+export const BIN_SHR = 10;
+export const BIN_USHR = 11;
+export const BinOp = {
+  Add: BIN_ADD, Sub: BIN_SUB, Mul: BIN_MUL, Div: BIN_DIV, Mod: BIN_MOD,
+  And: BIN_AND, Or: BIN_OR, Xor: BIN_XOR, Pow: BIN_POW,
+  ShiftLeft: BIN_SHL, ShiftRight: BIN_SHR, UnsignedShiftRight: BIN_USHR,
+};
 
 // Comparison operators with their operands swapped: `a < b` ⇔ `b > a`.
 export function swapCmp(op: CmpOp): CmpOp {
@@ -58,6 +65,9 @@ export function binOpOf(kind: ts.SyntaxKind): BinOp | undefined {
   if (kind === SyntaxKind.AmpersandToken) return BIN_AND;
   if (kind === SyntaxKind.BarToken) return BIN_OR;
   if (kind === SyntaxKind.CaretToken) return BIN_XOR;
+  if (kind === SyntaxKind.LessThanLessThanToken) return BIN_SHL;
+  if (kind === SyntaxKind.GreaterThanGreaterThanToken) return BIN_SHR;
+  if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) return BIN_USHR;
   return undefined;
 }
 
