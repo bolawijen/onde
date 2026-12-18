@@ -261,6 +261,53 @@ export function shiftRightArithmeticImm(reg: number, amount: number, ctx: Compil
   ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xf8 | (reg & 7), amount);
 }
 
+// JavaScript bitwise shifts operate on signed/unsigned 32-bit values.
+function shift32Immediate(reg: number, extension: number, amount: number, ctx: CompilerContext): void {
+  if (!Number.isInteger(reg) || reg < 0 || reg > 15 ||
+      !Number.isInteger(amount) || amount < 0 || amount > 31)
+    throw new RangeError("invalid 32-bit shift operand");
+  if (amount === 0) return;
+  ctx.instructs.push(rex(false, false, reg >= 8), 0xc1, 0xc0 | (extension << 3) | (reg & 7), amount);
+}
+
+function shift32ByCl(reg: number, extension: number, ctx: CompilerContext): void {
+  if (!Number.isInteger(reg) || reg < 0 || reg > 15)
+    throw new RangeError("invalid 32-bit shift register");
+  ctx.instructs.push(rex(false, false, reg >= 8), 0xd3, 0xc0 | (extension << 3) | (reg & 7));
+}
+
+export function shiftLeft32Imm(reg: number, amount: number, ctx: CompilerContext): void {
+  shift32Immediate(reg, 4, amount, ctx);
+}
+
+export function shiftRight32ArithmeticImm(reg: number, amount: number, ctx: CompilerContext): void {
+  shift32Immediate(reg, 7, amount, ctx);
+}
+
+export function shiftRight32LogicalImm(reg: number, amount: number, ctx: CompilerContext): void {
+  shift32Immediate(reg, 5, amount, ctx);
+}
+
+export function shiftLeft32Cl(reg: number, ctx: CompilerContext): void {
+  shift32ByCl(reg, 4, ctx);
+}
+
+export function shiftRight32ArithmeticCl(reg: number, ctx: CompilerContext): void {
+  shift32ByCl(reg, 7, ctx);
+}
+
+export function shiftRight32LogicalCl(reg: number, ctx: CompilerContext): void {
+  shift32ByCl(reg, 5, ctx);
+}
+
+// MOVSXD r64, r/m32 converts signed JavaScript Int32 results back to the
+// compiler's 64-bit integer representation.
+export function signExtend32To64(reg: number, ctx: CompilerContext): void {
+  if (!Number.isInteger(reg) || reg < 0 || reg > 15)
+    throw new RangeError("invalid sign-extension register");
+  ctx.instructs.push(rex(true, reg >= 8, reg >= 8), 0x63, modrmRR(reg, reg));
+}
+
 // lea r64, [r64 + r64*scale] computes (scale + 1) * reg without changing flags.
 export function leaScaleAdd(reg: number, scale: 2 | 4 | 8, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15) {
