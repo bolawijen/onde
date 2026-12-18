@@ -411,6 +411,7 @@ plugin({
   modules: [{
     specifier: "path",
     loader: "object",
-    members: { basename, dirname, extname, join: resolve, resolve },
+    memberNames: ["basename", "dirname", "extname", "join", "resolve"],
+    memberFunctions: [basename, dirname, extname, resolve, resolve],
   }],
 });
