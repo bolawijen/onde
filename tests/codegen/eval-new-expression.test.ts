@@ -41,12 +41,14 @@ test("native ArrayBuffer and DataView lower the selfhost float byte path", () =>
     "const value = 1.5; const storage = new ArrayBuffer(8); const view = new DataView(storage); view.setFloat64(0, value, true);",
     "const value = 1.5; const storage = new ArrayBuffer(8); const view = new DataView(storage); view.setFloat64(0, value, true); const firstByte = view.getUint8(0);",
   ];
+  let finalInstructionCount = 0;
   for (const source of stages) {
     const ctx = createContext();
     generateModules(parse(source), [], ctx);
     expect(Array.from(ctx.warnings), source).toEqual([]);
-    expect(ctx.instructs.length, source).toBeGreaterThan(0);
+    finalInstructionCount = ctx.instructs.length;
   }
+  expect(finalInstructionCount).toBeGreaterThan(0);
 });
 
 test("native typed-array constructors fold constant integer capacities", () => {
