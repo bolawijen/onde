@@ -62,3 +62,11 @@ test("native expression lowering folds a static template expression", () => {
   expect(expr(0, table, ctx, index)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("runtime string concatenation lowers outside deferred plugin dispatch", () => {
+  const ctx = createContext();
+  generate(parse('const message = Bun.argv[2] + ".ts";'), ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});

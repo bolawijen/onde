@@ -90,6 +90,14 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
   // whether the particular receiver can be read.
   if (astTextEquals(table, property, "length") === true) return true;
 
+  // activeFunction is a numeric CompilerContext scalar. Recognize only a
+  // context parameter so unrelated objects with the same property name are
+  // not treated as machine integers.
+  if (table.kinds[receiver] === SyntaxKind.Identifier &&
+      (astTextEquals(table, receiver, "ctx") || astTextEquals(table, receiver, "context")) &&
+      astTextEquals(table, property, "activeFunction") &&
+      isActiveFunctionParameter(table, receiver, ctx)) return true;
+
   // Object slots retain their scalar representation after runtime writes.
   // PROP_FLOAT remains separate, so a PROP_NUMBER slot is still integer-safe
   // even after its compile-time literal value has been invalidated.

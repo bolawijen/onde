@@ -99,3 +99,17 @@ test("integer call analysis rejects a function with fractional return values", (
   expect(call).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, call, ctx)).toBe(false);
 });
+
+test("integer analysis recognizes activeFunction on a CompilerContext parameter", () => {
+  const ast = parse("function inspect(ctx) { return ctx.activeFunction; }");
+  const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.PropertyAccessExpression);
+  const ctx = createContext();
+  const nameId = writeIntern("ctx", ctx);
+  ctx.activeFunction = 0;
+  ctx.funcParamStarts[0] = 0;
+  ctx.funcParamCounts[0] = 1;
+  ctx.funcParamNames[0] = nameId;
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, index, ctx)).toBe(true);
+});
