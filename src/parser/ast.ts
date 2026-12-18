@@ -513,8 +513,9 @@ export function nodeEnd(table: AstTable, node: number): number {
   const start = table.starts[node];
   if (kind === SyntaxKind.OmittedExpression) return start;
   if (kind === SyntaxKind.SourceFile) return table.source.length;
-  if (kind === SyntaxKind.Identifier || kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral ||
-      kind === SyntaxKind.RegularExpressionLiteral ||
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral)
+    return table.ends[node];
+  if (kind === SyntaxKind.Identifier || kind === SyntaxKind.RegularExpressionLiteral ||
       kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TemplateHead || kind === SyntaxKind.TemplateMiddle || kind === SyntaxKind.TemplateTail ||
       (kind >= SyntaxKind.CaseKeyword && kind <= SyntaxKind.OfKeyword))
