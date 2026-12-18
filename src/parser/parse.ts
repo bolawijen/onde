@@ -202,8 +202,15 @@ export function parse(source: Bytes): AstTable {
           token++;
           continue;
         }
-        if (!isIdentifierName(tokens.kinds[token]))
-          throw new SyntaxError(`expected property name after '?.' at byte ${tokens.starts[token]}`);
+        if (!isIdentifierName(tokens.kinds[token])) {
+          const propertyStart = tokens.starts[token];
+          const operatorStart = tokens.starts[token - 1];
+          const propertyByte = propertyStart < source.length ? source.getUint8(propertyStart) : 0;
+          const operatorByte = operatorStart < source.length ? source.getUint8(operatorStart) : 0;
+          throw new SyntaxError(
+            `expected property name after '?.' at byte ${propertyStart} (operator byte ${operatorStart}: 0x${operatorByte.toString(16)}, next byte: 0x${propertyByte.toString(16)}, token kind: ${tokens.kinds[token]})`,
+          );
+        }
         const property = appendNode(ast, SyntaxKind.Identifier, -1, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
         const start = ast.starts[expression];
         const end = ast.starts[property] + nodeLength(ast, property);
