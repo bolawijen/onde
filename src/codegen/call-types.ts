@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
-import { readIntern, readNameLocation, writeIntern } from "../name";
+import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
@@ -587,6 +587,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (astTextEquals(table, index, "console") || astTextEquals(table, index, "process") ||
         astTextEquals(table, index, "Bun")) return "object";
     const id = astNameId(table, index, ctx);
+    if (id !== -1 && readNumericConstant(id, ctx) !== undefined) return "number";
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
