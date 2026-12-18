@@ -18,6 +18,7 @@ export enum AstColumn {
   literalLengths = 12,
   literalValid = 13,
   parameterTypes = 14,
+  returnTypes = 15,
 }
 
 export const AST_FLAG_EXPORTED = 1;
@@ -52,6 +53,7 @@ export type AstTable = {
   literalLengths: Uint32Array;
   literalValid: Uint8Array;
   parameterTypes: Uint8Array;
+  returnTypes: Uint8Array;
   literalBytes: Bytes;
   flags: Uint8Array;
   tails: Int32Array;
@@ -99,6 +101,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.literalLengths = grow(table.literalLengths, capacity);
   table.literalValid = grow(table.literalValid, capacity);
   table.parameterTypes = grow(table.parameterTypes, capacity);
+  table.returnTypes = grow(table.returnTypes, capacity);
   table.flags = grow(table.flags, capacity);
   table.tails = grow(table.tails, capacity);
   table.owners = grow(table.owners, capacity);
@@ -120,6 +123,7 @@ export function createAstTable(source: Bytes): AstTable {
     literalLengths: new Uint32Array(16),
     literalValid: new Uint8Array(16),
     parameterTypes: new Uint8Array(16),
+    returnTypes: new Uint8Array(16),
     literalBytes: new Bytes(0),
     flags: new Uint8Array(16),
     tails: new Int32Array(16).fill(-1),
@@ -836,6 +840,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.literalLengths = table.literalLengths.slice(0, table.nodeCount);
   table.literalValid = table.literalValid.slice(0, table.nodeCount);
   table.parameterTypes = table.parameterTypes.slice(0, table.nodeCount);
+  table.returnTypes = table.returnTypes.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
   table.tails = table.tails.slice(0, table.nodeCount);
   table.owners = table.owners.slice(0, table.nodeCount);
