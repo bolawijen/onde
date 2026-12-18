@@ -3,7 +3,7 @@ import { Bytes } from "../../src/bytes";
 import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild, nodeLength } from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { astNameId } from "../../src/codegen/ast-text";
+import { astInternId, astNameId } from "../../src/codegen/ast-text";
 import { readInternText } from "../../src/name";
 import type { CompilerContext } from "../../src/codegen/context";
 
@@ -89,7 +89,7 @@ test("AST identifier spans intern directly from UTF-8 bytes", () => {
     internPool: new Bytes(0),
   } as unknown as CompilerContext;
 
-  const first = astNameId(ast, identifiers[0], ctx);
+  const first = astInternId(ast, identifiers[0], ctx);
   const second = astNameId(ast, identifiers[1], ctx);
 
   expect(first).toBe(second);
