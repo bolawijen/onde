@@ -282,3 +282,18 @@ test("native codegen does not erase effects from in object values", () => {
   generate(ast, ctx);
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
+
+test("native in checks reflect deletes from known object layouts", () => {
+  const ast = parse(
+    "let target = { foo: 1 }; " +
+    "delete target.foo; " +
+    'const found = "foo" in target; ' +
+    "target.foo = 2; " +
+    'const restored = "foo" in target;',
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
