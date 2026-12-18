@@ -14,6 +14,16 @@ import { funcIndex } from "./functions";
 import { funcIndexById } from "./functions";
 import { staticElementPropertyKey } from "./element-property-key";
 
+function activeFunctionParameter(nameId: number, ctx: CompilerContext): boolean {
+  const functionIndex = ctx.activeFunction;
+  if (nameId < 0 || functionIndex < 0) return false;
+  const start = ctx.funcParamStarts[functionIndex] ?? 0;
+  const count = ctx.funcParamCounts[functionIndex] ?? 0;
+  for (let index = 0; index < count; index++)
+    if (ctx.funcParamNames[start + index] === nameId) return true;
+  return false;
+}
+
 function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerContext): boolean {
   if (nameId < 0) return false;
   for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
@@ -560,8 +570,20 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
-    // Source-table locals may not have a runtime string slot yet when call
-    // arguments are classified. Recover their declared initializer type.
+    if (id !== -1 && ctx.booleanVars[id] === 1) return "boolean";
+    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
+      return "object";
+    if (id !== -1 && (ctx.integerVars[id] === 1 || ctx.floatVars[id] === 1))
+      return "number";
+
+    // A parameter or function-local binding may shadow a same-named module
+    // variable. Never infer its type from an unrelated module declaration.
+    const location = id < 0 ? undefined : readNameLocation(id, ctx);
+    const isLocalBinding = location?.kind === "local";
+    if (activeFunctionParameter(id, ctx) || isLocalBinding) return undefined;
+
+    // Recover a module binding's initializer type only when no current
+    // function-local binding shadows that name.
     if (id !== -1) {
       const pending = [table.firstChildren[0]];
       while (pending.length) {
@@ -580,8 +602,6 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
                   (readU32(ctx.stringVals, initialId) !== undefined &&
                    readU32(ctx.stringVals, initialId) !== 0)))
                 return "string";
-              // Follow primitive-local aliases when the source call is
-              // classified before the aliased local has a runtime slot.
               if (initialId !== -1 && initialId !== id) {
                 const initialType = tableTypeof(table, initial, ctx);
                 if (initialType !== undefined) return initialType;
@@ -596,9 +616,6 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
           pending.push(child);
       }
     }
-    if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
-      return "object";
-    if (readNameLocation(id, ctx) !== undefined) return "number";
   }
   return undefined;
 }
@@ -757,9 +774,13 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
+    if (id !== -1 && ctx.booleanVars[id] === 1) return "boolean";
     if (funcIndex(identifierText(expr), ctx) !== -1) return "function";
     if (id !== -1 && (ctx.objectLayouts[id] !== undefined || ctx.bufferSizes[id] !== undefined))
       return "object";
+    if (id !== -1 && (ctx.integerVars[id] === 1 || ctx.floatVars[id] === 1))
+      return "number";
+    if (activeFunctionParameter(id, ctx)) return undefined;
     if (readNameLocation(id, ctx) !== undefined) return "number";
     return "undefined";
   }
