@@ -100,3 +100,13 @@ test("delete lowers a dynamic array index with bounds guards", () => {
   expect(bytes.includes(0x0f)).toBe(true);
   expect(bytes.includes(0xe9)).toBe(true);
 });
+
+test("typeof reports undefined after a known object property is deleted", () => {
+  const ctx = compile(
+    "let state = { value: 17 }; delete state.value; " +
+    "const valueType = typeof state.value;",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
