@@ -98,6 +98,8 @@ function emitFloatTruthiness(
 function resolveTableFloatComparison(
   table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
+  if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator))
+    return undefined;
   if (tableTypeof(table, left, ctx) !== "number" ||
       tableTypeof(table, right, ctx) !== "number" ||
       !(isFloatTableExpression(table, left, ctx) || isFloatTableExpression(table, right, ctx)))
@@ -136,13 +138,19 @@ function resolveTableFloatComparison(
 function resolveTypeScriptFloatComparison(
   left: ts.Expression, right: ts.Expression, operator: string, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
+  if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator))
+    return undefined;
   if (typeofExpression(left, ctx) !== "number" ||
       typeofExpression(right, ctx) !== "number" ||
       !(isFloatExpression(left, ctx) || isFloatExpression(right, ctx))) return undefined;
 
   const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
   if (!floatValue(left, ctx, evaluateExpression, lowerCallExpression)) {
     ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
     return undefined;
   }
   pushReg(CONDITION_R_RAX, ctx);
@@ -151,6 +159,8 @@ function resolveTypeScriptFloatComparison(
     addImm(4, 8, ctx);
     popReg(R_R10, ctx);
     ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
     return undefined;
   }
   movQXmmFromReg(XMM1, CONDITION_R_RAX, ctx);
@@ -181,8 +191,12 @@ function resolveTypeScriptFloatTruthiness(
 ): { left: Operand; right: Operand; jcc: number } | undefined {
   if (!isFloatExpression(expression, ctx)) return undefined;
   const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
   if (!floatValue(expression, ctx, evaluateExpression, lowerCallExpression)) {
     ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
     return undefined;
   }
   movQXmmFromReg(XMM0, CONDITION_R_RAX, ctx);
