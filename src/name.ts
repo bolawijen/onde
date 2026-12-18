@@ -76,6 +76,38 @@ export function readIntern(name: string, ctx: CompilerContext): number {
   return findInternBytes(new TextEncoder().encode(name), ctx);
 }
 
+/** Intern a UTF-8 source slice without decoding it into a JavaScript string. */
+export function writeInternBytes(
+  source: { getUint8(index: number): number },
+  start: number,
+  length: number,
+  ctx: CompilerContext,
+): number {
+  let existing = -1;
+  for (let id = 0; id < ctx.internStarts.length; id++) {
+    if (ctx.internLengths[id] !== length) continue;
+    const internStart = ctx.internStarts[id];
+    let same = true;
+    for (let offset = 0; offset < length; offset++) {
+      if (ctx.internPool.getUint8(internStart + offset) !== source.getUint8(start + offset)) {
+        same = false;
+        break;
+      }
+    }
+    if (same) { existing = id; break; }
+  }
+  if (existing !== -1) return existing;
+
+  const encoded = new Uint8Array(length);
+  for (let offset = 0; offset < length; offset++)
+    encoded[offset] = source.getUint8(start + offset);
+  const id = ctx.internStarts.length;
+  ctx.internStarts.push(ctx.internPool.length);
+  ctx.internLengths.push(length);
+  ctx.internPool.push(encoded);
+  return id;
+}
+
 // Intern a name, returning its id. Idempotent: an already-interned name keeps
 // its id.
 export function writeIntern(name: string | Uint8Array, ctx: CompilerContext): number {
