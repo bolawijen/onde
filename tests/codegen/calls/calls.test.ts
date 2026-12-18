@@ -10,7 +10,7 @@ import { typeScriptAstTable } from "../../../src/parser/typescript";
 import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../src/codegen/control-flow";
-import { readIntern, writeIntern, writeNameLocation } from "../../../src/name";
+import { readIntern, readInternText, writeIntern, writeNameLocation } from "../../../src/name";
 import { sourceUserCall } from "../../../src/codegen/call-user";
 import { tableElementAccess } from "../../../src/codegen/eval-element-access";
 import { sourceCall } from "../../../src/codegen/call-source-dispatch";
@@ -1495,6 +1495,31 @@ test("self-hosted namespace CallExpr balances saved ABI registers for failures a
   }
 });
 
+
+test("packed plugin typeof arguments classify directly from AstTable operands", () => {
+  const ctx = createContext();
+  const argumentTypes: string[] = [];
+  ctx.modules.push({
+    specifier: "test",
+    loader: "object",
+    memberNames: ["accept"],
+    memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      for (let index = 0; index < 4; index++) {
+        const typeId = readArgString(args, index, context);
+        argumentTypes.push(readInternText(typeId, context) ?? "");
+      }
+    }],
+  });
+
+  generateModules(parse(
+    'import { accept } from "test"; ' +
+    'const count = 42; const title = "hello"; ' +
+    'accept(typeof count, typeof title, typeof (1 < 2), typeof typeof 1);',
+  ), [], ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(argumentTypes).toEqual(["number", "string", "boolean", "string"]);
+});
 
 test("packed plugin calls forward identifier arguments through their intern ids", () => {
   const ctx = createContext();
