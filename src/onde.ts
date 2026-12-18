@@ -30,14 +30,14 @@ function loadSelfhostModuleGraph(entryId, entry, context) {
     const sourceId = stackSources[depth];
     const sourceAst = stackAsts[depth];
     const next = stackIndexes[depth];
-    if (next >= codegen.moduleImportCount(sourceAst, true)) {
+    if (next >= codegen.moduleImportCount(sourceAst)) {
       stackSources.pop();
       stackAsts.pop();
       stackIndexes.pop();
       continue;
     }
 
-    const specifier = codegen.moduleImportAt(sourceAst, next, true);
+    const specifier = codegen.moduleImportAt(sourceAst, next);
     stackIndexes[depth] = next + 1;
     if (specifier === undefined) continue;
 
