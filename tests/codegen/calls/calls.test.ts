@@ -1505,8 +1505,7 @@ test("packed plugin typeof arguments classify directly from AstTable operands", 
     memberNames: ["accept"],
     memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
       for (let index = 0; index < 4; index++) {
-        const typeId = readArgString(args, index, context);
-        argumentTypes.push(readInternText(typeId, context) ?? "");
+        argumentTypes.push(readArgString(args, index, context) ?? "");
       }
     }],
   });
