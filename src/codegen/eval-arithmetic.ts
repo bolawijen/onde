@@ -90,9 +90,9 @@ function applyRegisterOperation(dest: number, op: BinOp, reg: number, ctx: Compi
     case BIN_ADD: addReg(dest, reg, ctx); return true;
     case BIN_SUB: subReg(dest, reg, ctx); return true;
     case BIN_MUL: imulReg(dest, reg, ctx); return true;
-    case BIN_AND: bitwise32Reg(38, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_OR: bitwise32Reg(124, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_XOR: bitwise32Reg(94, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_AND: bitwise32Reg(SyntaxKind.AmpersandToken, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_OR: bitwise32Reg(SyntaxKind.BarToken, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_XOR: bitwise32Reg(SyntaxKind.CaretToken, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
   }
   return false;
 }
@@ -102,9 +102,9 @@ function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: Comp
     case BIN_ADD: addImm(dest, imm, ctx); return true;
     case BIN_SUB: subImm(dest, imm, ctx); return true;
     case BIN_MUL: imulImm(dest, imm, ctx); return true;
-    case BIN_AND: bitwise32Imm(38, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_OR: bitwise32Imm(124, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
-    case BIN_XOR: bitwise32Imm(94, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_AND: bitwise32Imm(SyntaxKind.AmpersandToken, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_OR: bitwise32Imm(SyntaxKind.BarToken, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_XOR: bitwise32Imm(SyntaxKind.CaretToken, dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
   }
   return false;
 }
@@ -306,7 +306,7 @@ export function applyBinaryOperation(
       const scratch = dest === R10 ? R11 : R10;
       movReg(scratch, dest, ctx);
       shiftRightArithmeticImm(scratch, 63, ctx);
-      bitwiseImm(38, scratch, divisorMagnitude - 1, ctx);
+      bitwiseImm(SyntaxKind.AmpersandToken, scratch, divisorMagnitude - 1, ctx);
       addReg(dest, scratch, ctx);
       shiftRightArithmeticImm(dest, shift, ctx);
       if (value.imm < 0) neg(dest, ctx);
@@ -322,7 +322,7 @@ export function applyBinaryOperation(
       const divisorMagnitude = Math.abs(value.imm);
       const scratch = dest === R10 ? R11 : R10;
       movReg(scratch, dest, ctx);
-      bitwiseImm(38, scratch, divisorMagnitude - 1, ctx);
+      bitwiseImm(SyntaxKind.AmpersandToken, scratch, divisorMagnitude - 1, ctx);
       cmp({ reg: dest }, { imm: 0 }, ctx);
       const nonNegative = jccFalse(CMP_LT, ctx);
       cmp({ reg: scratch }, { imm: 0 }, ctx);
