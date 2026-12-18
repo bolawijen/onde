@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { readU32, writeU32 } from "./args";
-import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, movQXmmFromReg, ucomisd, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
+import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, movQXmmFromReg, ucomisd, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump, subImm } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
@@ -512,6 +512,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
 
     case SyntaxKind.CallExpression: {
       if (table) {
+        if (argvPathWithoutLastThree(dest, table, index, ctx)) return true;
         const byteCall = bytesTableCall(dest, table, index, ctx, evalExpression);
         if (byteCall !== undefined) return byteCall;
         const mapCall = mapTableCall(dest, table, index, ctx, exprImpl);
@@ -569,6 +570,70 @@ export function expr(dest: number, expr: ts.Expression | AstTable, ctx: Compiler
 }
 
 const evalExpression = expr;
+
+function argvPathWithoutLastThree(
+  dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
+): boolean {
+  const callee = table.firstChildren[callIndex];
+  if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  if (receiver < 0) return false;
+  const property = table.nextSiblings[receiver];
+  if (property < 0 || !astTextEquals(table, property, "slice")) return false;
+
+  const argv = argvIndex(table, receiver);
+  if (argv === undefined) return false;
+  const firstArgument = table.nextSiblings[callee];
+  if (firstArgument < 0 || table.kinds[firstArgument] !== SyntaxKind.NumericLiteral) return false;
+  if (numericLiteralValue(table, firstArgument) !== 0) return false;
+  const secondArgument = table.nextSiblings[firstArgument];
+  if (secondArgument < 0 || table.nextSiblings[secondArgument] !== -1) return false;
+  if (table.kinds[secondArgument] !== SyntaxKind.PrefixUnaryExpression) return false;
+  if (table.operatorKinds[secondArgument] !== SyntaxKind.MinusToken) return false;
+  const amount = table.firstChildren[secondArgument];
+  if (amount < 0 || table.kinds[amount] !== SyntaxKind.NumericLiteral) return false;
+  if (numericLiteralValue(table, amount) !== 3) return false;
+
+  bunArg(8, argv, ctx);
+  movImm(10, 0, ctx);
+  const scan = ctx.instructs.length;
+  loadByteIndexed(11, 8, 10, ctx);
+  cmp({ reg: 11 }, { imm: 0 }, ctx);
+  const scanDone = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  addImm(10, 1, ctx);
+  patchJump(jmp(ctx), scan, ctx);
+  patchJump(scanDone, ctx.instructs.length, ctx);
+
+  cmp({ reg: 10 }, { imm: 3 }, ctx);
+  const tooShort = jccFalse(cmpJccFalse(CMP_GE), ctx);
+  subImm(10, 3, ctx);
+  const havePrefixLength = jmp(ctx);
+  patchJump(tooShort, ctx.instructs.length, ctx);
+  movImm(10, 0, ctx);
+  patchJump(havePrefixLength, ctx.instructs.length, ctx);
+
+  pushReg(8, ctx);
+  pushReg(10, ctx);
+  movReg(2, 10, ctx);
+  addImm(2, 4, ctx);
+  mmapRegister(2, 9, ctx);
+  popReg(10, ctx);
+  popReg(8, ctx);
+
+  movImm(11, 0, ctx);
+  const copy = ctx.instructs.length;
+  cmp({ reg: 11 }, { reg: 10 }, ctx);
+  const copyDone = jccFalse(cmpJccFalse(CMP_LT), ctx);
+  loadByteIndexed(1, 8, 11, ctx);
+  storeElemIndexed(9, 11, 1, 1, ctx);
+  addImm(11, 1, ctx);
+  patchJump(jmp(ctx), copy, ctx);
+  patchJump(copyDone, ctx.instructs.length, ctx);
+  movImm(1, 0, ctx);
+  storeElemIndexed(9, 10, 1, 1, ctx);
+  movReg(dest, 9, ctx);
+  return true;
+}
 
 function concatenateStrings(
   dest: number, table: AstTable, left: number, right: number, ctx: CompilerContext,
