@@ -10,7 +10,7 @@ import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { bitwiseConstant32, bitwiseNotConstant32, bitwiseReg, type BitwiseOp } from "./bitwise";
+import { bitwiseReg, type BitwiseOp } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
@@ -42,12 +42,20 @@ function safeIndexDivision(left: number, right: number): number | undefined {
 
 function safeIndexBitwise(left: number, right: number, operator: BitwiseOp): number | undefined {
   if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
-  return bitwiseConstant32(operator, left, right);
+  // Onde's native array indexes use signed 64-bit integer arithmetic. Do not
+  // apply JavaScript ToInt32 to these packed-index constant expressions.
+  const a = BigInt(left);
+  const b = BigInt(right);
+  const result = operator === SyntaxKind.AmpersandToken ? a & b :
+    operator === SyntaxKind.BarToken ? a | b : a ^ b;
+  const value = Number(result);
+  return Number.isSafeInteger(value) ? value : undefined;
 }
 
 function safeIndexNot(value: number): number | undefined {
   if (!Number.isSafeInteger(value)) return undefined;
-  return bitwiseNotConstant32(value);
+  const result = Number(~BigInt(value));
+  return Number.isSafeInteger(result) ? result : undefined;
 }
 
 function tableNumericIndexLiteral(table: AstTable, node: number): number | undefined {
