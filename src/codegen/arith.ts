@@ -44,9 +44,8 @@ export function isFloatTableExpression(
     return !Number.isSafeInteger(value);
   }
   if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, expression);
-    if (name === "NaN" || name === "Infinity") return true;
-    const id = readIntern(name, ctx);
+    if (astTextEquals(table, expression, "NaN") || astTextEquals(table, expression, "Infinity")) return true;
+    const id = astNameId(table, expression, ctx);
     return id >= 0 && ctx.floatVars[id] === 1;
   }
   if (kind === SyntaxKind.PropertyAccessExpression) {
@@ -65,7 +64,7 @@ export function isFloatTableExpression(
       const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
       return receiver >= 0 && property >= 0 &&
         table.kinds[receiver] === SyntaxKind.Identifier &&
-        astTextEquals(table, receiver, "Math") === true && astTextEquals(table, property, "max") === true;
+        astTextEquals(table, receiver, "Math") && astTextEquals(table, property, "max");
     }
     if (table.kinds[callee] !== SyntaxKind.Identifier) return false;
     const functionId = astNameId(table, callee, ctx);
