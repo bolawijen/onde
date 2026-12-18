@@ -96,46 +96,50 @@ export function mapConstruction(
 }
 
 function emitSearch(ctx: CompilerContext, stringKey = false): number {
-  loadElem(RDX, R8, 0, 8, false, ctx);
   // Remember the first deleted slot so inserts can reuse tombstones.
   movImm(R10, -1, ctx);
   movImm(R11, 0, ctx);
   const loop = ctx.instructs.length;
+  // Reload the high-water mark because string comparison uses RDX as a byte.
+  loadElem(RDX, R8, 0, 8, false, ctx);
   cmp({ reg: R11 }, { reg: RDX }, ctx);
   const exhausted = jccFalse(cmpJccFalse(CMP_LT), ctx);
-
   movReg(RCX, R8, ctx);
   addImm(RCX, MAP_STATES_OFFSET, ctx);
   loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
   cmp({ reg: RAX }, { imm: 1 }, ctx);
   const notActive = jccFalse(cmpJccFalse(CMP_EQ), ctx);
-
   movReg(RCX, R8, ctx);
   addImm(RCX, MAP_KEYS_OFFSET, ctx);
   loadElemIndexed(RAX, RCX, R11, 8, false, ctx);
   let differentKey: number;
   let found: number;
   if (stringKey) {
-    // String keys use value equality: compare UTF-8 bytes through the NUL.
+    // Preserve the slot state while RAX is used as the byte offset.
+    pushReg(RAX, ctx);
     movReg(RCX, RAX, ctx);
     movImm(RAX, 0, ctx);
     const compareString = ctx.instructs.length;
     loadByteIndexed(RDX, RCX, RAX, ctx);
     cmpByteIndexed(R9, RAX, RDX, ctx);
-    differentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+    const byteDiffers = jccFalse(cmpJccFalse(CMP_EQ), ctx);
     cmp({ reg: RDX }, { imm: 0 }, ctx);
     const stringEnd = jccFalse(cmpJccFalse(CMP_NE), ctx);
     addImm(RAX, 1, ctx);
     patchJump(jmp(ctx), compareString, ctx);
     const matched = ctx.instructs.length;
+    popReg(RAX, ctx);
     found = jmp(ctx);
+    const mismatch = ctx.instructs.length;
+    popReg(RAX, ctx);
+    differentKey = jmp(ctx);
+    patchJump(byteDiffers, mismatch, ctx);
     patchJump(stringEnd, matched, ctx);
   } else {
     cmp({ reg: RAX }, { reg: R9 }, ctx);
     differentKey = jccFalse(cmpJccFalse(CMP_EQ), ctx);
     found = jmp(ctx);
   }
-
   const inactive = ctx.instructs.length;
   patchJump(notActive, inactive, ctx);
   // State 2 is a deleted slot; keep the first one for a later insertion.
@@ -145,14 +149,11 @@ function emitSearch(ctx: CompilerContext, stringKey = false): number {
   const alreadyRemembered = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   movReg(R10, R11, ctx);
   patchJump(alreadyRemembered, ctx.instructs.length, ctx);
-
   const next = ctx.instructs.length;
   patchJump(differentKey, next, ctx);
   patchJump(notDeleted, next, ctx);
-  if (stringKey) loadElem(RDX, R8, 0, 8, false, ctx);
   addImm(R11, 1, ctx);
   patchJump(jmp(ctx), loop, ctx);
-
   const end = ctx.instructs.length;
   patchJump(exhausted, end, ctx);
   cmp({ reg: R10 }, { imm: -1 }, ctx);
@@ -213,10 +214,10 @@ function emitMapOperation(dest: number, method: string, ctx: CompilerContext, st
     return;
   }
 
-  if (method === "set" || method === "add") pushReg(R10, ctx);
+  if (method === "set") pushReg(R10, ctx);
   const found = emitSearch(ctx, stringKey);
-  if (method === "set" || method === "add") popReg(R10, ctx);
-  if (method === "set" || method === "add") {
+  if (method === "set") popReg(R10, ctx);
+  if (method === "set") {
     emitAppend(dest, ctx);
     patchJump(found, ctx.instructs.length, ctx);
     storeAt(MAP_VALUES_OFFSET, R10, ctx);
@@ -243,7 +244,7 @@ function emitMapOperation(dest: number, method: string, ctx: CompilerContext, st
 function expectedArguments(method: string): number {
   if (method === "clear") return 0;
   if (method === "set") return 2;
-  if (method === "get" || method === "has" || method === "delete" || method === "add") return 1;
+  if (method === "get" || method === "has" || method === "delete") return 1;
   return -1;
 }
 
@@ -257,7 +258,7 @@ export function mapTableCall(
   if (receiver === -1 || property === -1) return undefined;
   const method = astText(table, property);
   const expected = expectedArguments(method);
-  if (expected === -1 || method === "add") return undefined;
+  if (expected === -1) return undefined;
 
   const firstArg = table.nextSiblings[callee];
   const secondArg = firstArg === -1 ? -1 : table.nextSiblings[firstArg];
@@ -275,12 +276,9 @@ export function mapTableCall(
   if (method === "set") {
     if (!evaluate(R10, table, ctx, secondArg)) { popReg(R9, ctx); popReg(R8, ctx); return false; }
     pushReg(R10, ctx);
-  } else if (method === "add") {
-    movReg(R10, R9, ctx);
-    pushReg(R10, ctx);
   }
 
-  if (method === "set" || method === "add") popReg(R10, ctx);
+  if (method === "set") popReg(R10, ctx);
   if (firstArg !== -1) popReg(R9, ctx);
   popReg(R8, ctx);
   emitMapOperation(dest, method, ctx, stringKey);
@@ -294,7 +292,7 @@ export function mapExpressionCall(
   const callee = call.expression as ts.PropertyAccessExpression;
   const method = identifierText(callee.name as ts.Identifier);
   const expected = expectedArguments(method);
-  if (expected === -1 || method === "add") return undefined;
+  if (expected === -1) return undefined;
   if ((call.arguments?.length ?? 0) !== expected) return false;
 
   const stringKey = expected > 0 && isStringExpression(call.arguments[0], ctx);
@@ -307,12 +305,9 @@ export function mapExpressionCall(
   if (method === "set") {
     if (!evaluate(R10, call.arguments[1], ctx)) { popReg(R9, ctx); popReg(R8, ctx); return false; }
     pushReg(R10, ctx);
-  } else if (method === "add") {
-    movReg(R10, R9, ctx);
-    pushReg(R10, ctx);
   }
 
-  if (method === "set" || method === "add") popReg(R10, ctx);
+  if (method === "set") popReg(R10, ctx);
   if (expected > 0) popReg(R9, ctx);
   popReg(R8, ctx);
   emitMapOperation(dest, method, ctx, stringKey);
