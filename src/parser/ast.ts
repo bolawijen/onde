@@ -257,8 +257,9 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.operatorKinds[id] = 0;
   table.parameterTypes[id] = AST_PARAMETER_UNKNOWN;
   if (parseNumeric && (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral)) {
-    const numericEnd = kind === SyntaxKind.BigIntLiteral ? start + length - 1 : start + length;
-    const parsed = parseNumericLiteral(table.source, start, numericEnd);
+    const parsed = kind === SyntaxKind.BigIntLiteral
+      ? parseBigIntLiteralValue(table.source, start, start + length)
+      : parseNumericLiteral(table.source, start, start + length);
     table.numericValues[id] = parsed.value;
     table.numericLiteralSafeIntegers[id] = parsed.safeInteger ? 1 : 0;
   } else {
@@ -651,15 +652,16 @@ function parseBasePrefixedInteger(source: Bytes, start: number, end: number, rad
 }
 
 /** Parse a BigInt token directly from its UTF-8 bytes; the trailing n is syntax only. */
-function parseBigIntLiteralValue(source: Bytes, start: number, end: number): number {
-  if (start < 0 || end <= start || end > source.length) return 0;
+function parseBigIntLiteralValue(source: Bytes, start: number, end: number): ParsedNumericLiteral {
+  if (start < 0 || end <= start || end > source.length)
+    return { value: 0, safeInteger: false };
   if (source.getUint8(end - 1) === 0x6e) end--;
-  if (end <= start) return 0;
+  if (end <= start) return { value: 0, safeInteger: false };
 
   if (source.getUint8(start) === 0x30 && start + 1 < end) {
     const prefix = source.getUint8(start + 1) | 0x20;
     const radix = prefix === 0x78 ? 16 : prefix === 0x62 ? 2 : prefix === 0x6f ? 8 : 10;
-    if (radix !== 10) return parseBasePrefixedInteger(source, start, end, radix).value;
+    if (radix !== 10) return parseBasePrefixedInteger(source, start, end, radix);
   }
 
   let value = BIGINT_ZERO;
@@ -667,10 +669,10 @@ function parseBigIntLiteralValue(source: Bytes, start: number, end: number): num
     const byte = source.getUint8(at);
     if (byte === 0x5f) continue;
     const digit = numericDigitValue(byte);
-    if (digit < 0 || digit > 9) return NaN;
+    if (digit < 0 || digit > 9) return { value: NaN, safeInteger: false };
     value = value * BIGINT_TEN + BigInt(digit);
   }
-  return Number(value);
+  return { value: Number(value), safeInteger: value <= BIGINT_MAX_SAFE_INTEGER };
 }
 
 /**
