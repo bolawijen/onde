@@ -650,12 +650,6 @@ export function arrowBodyValue(expression: number, table: AstTable, context: Com
 export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
   let table: AstTable | undefined;
   if ((node as AstTable).kinds) table = node as AstTable;
-  // Direct native codegen entry points may bypass generateModulesInternal's
-  // source prepass. Native source tables are already the runtime frontend;
-  // TypeScript compatibility sources are converted to AstTable by the test
-  // adapter and are not part of the minimal selfhost dependency graph.
-  if (index === 0 && table && table.kinds[0] === SyntaxKind.SourceFile)
-    internAstNames(table, ctx);
   let kind: number;
   if (table) kind = table.kinds[index];
   else {
