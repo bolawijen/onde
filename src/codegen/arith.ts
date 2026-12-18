@@ -413,6 +413,52 @@ export function floatTableAssignment(
 }
 
 
+/** Apply a float compound operator to an already-loaded object-property value. */
+export function floatTableCompoundFromValue(
+  dest: number,
+  initialIsFloat: boolean,
+  table: AstTable,
+  right: number,
+  operator: number,
+  ctx: CompilerContext,
+  evaluate: TableExpressionLowerer,
+): boolean {
+  const floatOp = operator === SyntaxKind.PlusEqualsToken ? "add" :
+    operator === SyntaxKind.MinusEqualsToken ? "sub" :
+    operator === SyntaxKind.AsteriskEqualsToken ? "mul" :
+    operator === SyntaxKind.SlashEqualsToken ? "div" : undefined;
+  if (floatOp === undefined) return false;
+
+  const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
+
+  // The property was read before evaluating the RHS, as required by JS
+  // compound-assignment ordering. Convert only known integer/boolean slots.
+  if (!initialIsFloat) {
+    cvtsi2sd(XMM0, dest, ctx);
+    movQRegFromXmm(dest, XMM0, ctx);
+  }
+  movReg(RAX, dest, ctx);
+  pushAlignedFloatTemporary(ctx);
+  if (!tableFloatOperandValue(table, right, ctx, evaluate, 0)) {
+    popAlignedFloatTemporary(ctx);
+    ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
+    return false;
+  }
+
+  movQXmmFromReg(XMM1, RAX, ctx);
+  popAlignedFloatTemporary(ctx);
+  movReg(RAX, R10, ctx);
+  movQXmmFromReg(XMM0, RAX, ctx);
+  floatBinary(floatOp, XMM0, XMM1, ctx);
+  movQRegFromXmm(dest, XMM0, ctx);
+  return true;
+}
+
+
 type ExprLowerer = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type CallExpressionLowerer = (call: ts.CallExpression, ctx: CompilerContext, expr: ExprLowerer) => number | undefined;
 
