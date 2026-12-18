@@ -1,6 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
-import { numericLiteralValue } from "../parser/ast";
+import { astLiteralIsValid, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astLiteralText } from "./ast-text";
@@ -41,6 +41,7 @@ export function stringLiteral(
 ): boolean {
   const table = index >= 0 ? expression as AstTable : undefined;
   if (table) {
+    if (!astLiteralIsValid(table, index)) return false;
     stringAddr(dest, astLiteralText(table, index), ctx);
     return true;
   }
