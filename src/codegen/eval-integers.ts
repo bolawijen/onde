@@ -111,6 +111,69 @@ function integerElementExpression(table: AstTable, index: number, ctx: CompilerC
   return (ctx.bufferSizes[id] ?? 0) > 0 && ctx.runtimeStringVars[id] !== 1;
 }
 
+function integerReturnBinaryOperator(operator: number): boolean {
+  return operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+    operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken ||
+    operator === SyntaxKind.AmpersandToken || operator === SyntaxKind.BarToken ||
+    operator === SyntaxKind.CaretToken || operator === SyntaxKind.LessThanLessThanToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
+}
+
+function integerFunctionReturnExpression(
+  table: AstTable, index: number, parameters: number[], ctx: CompilerContext, depth = 0,
+): boolean {
+  if (index < 0 || depth > 64) return false;
+  let node = index;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[node] === SyntaxKind.AsExpression ||
+      table.kinds[node] === SyntaxKind.NonNullExpression ||
+      table.kinds[node] === SyntaxKind.SatisfiesExpression)
+    node = table.firstChildren[node];
+  if (node < 0) return false;
+
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) return numericLiteralIsSafeInteger(table, node);
+  if (kind === SyntaxKind.Identifier) {
+    const nameId = astNameId(table, node, ctx);
+    for (let parameter = 0; parameter < parameters.length; parameter++)
+      if (parameters[parameter] === nameId) return true;
+    const constant = constantNumber(table, node, ctx);
+    return constant !== undefined && Number.isSafeInteger(constant);
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operator = table.operatorKinds[node];
+    return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+      operator === SyntaxKind.TildeToken) &&
+      integerFunctionReturnExpression(table, table.firstChildren[node], parameters, ctx, depth + 1);
+  }
+  if (kind === SyntaxKind.PostfixUnaryExpression) {
+    const operator = table.operatorKinds[node];
+    return (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) &&
+      integerFunctionReturnExpression(table, table.firstChildren[node], parameters, ctx, depth + 1);
+  }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const left = table.firstChildren[node];
+    const right = left < 0 ? -1 : table.nextSiblings[left];
+    return integerReturnBinaryOperator(table.operatorKinds[node]) &&
+      integerFunctionReturnExpression(table, left, parameters, ctx, depth + 1) &&
+      integerFunctionReturnExpression(table, right, parameters, ctx, depth + 1);
+  }
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const condition = table.firstChildren[node];
+    const whenTrue = condition < 0 ? -1 : table.nextSiblings[condition];
+    const whenFalse = whenTrue < 0 ? -1 : table.nextSiblings[whenTrue];
+    return integerFunctionReturnExpression(table, whenTrue, parameters, ctx, depth + 1) &&
+      integerFunctionReturnExpression(table, whenFalse, parameters, ctx, depth + 1);
+  }
+  if (kind === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[node];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    return property >= 0 && astTextEquals(table, property, "length");
+  }
+  return false;
+}
+
 function integerCallExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const callee = table.firstChildren[index];
   if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
@@ -121,15 +184,24 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
   if (!source?.kinds || declaration < 0 ||
       functionReturnType(source, declaration) !== "number") return false;
 
-  // Admit integer kernels only when their arguments are proven integers and
-  // their body contains no fractional literal, division, string, or aggregate.
-  for (let argument = table.nextSiblings[callee]; argument !== -1; argument = table.nextSiblings[argument])
-    if (!isIntegerExpression(table, argument, ctx)) return false;
+  const parameters: number[] = [];
+  const parameterStart = ctx.funcParamStarts[functionIndex];
+  const parameterCount = ctx.funcParamCounts[functionIndex];
+  for (let parameter = 0; parameter < parameterCount; parameter++)
+    parameters[parameters.length] = ctx.funcParamNames[parameterStart + parameter];
+
+  let argument = table.nextSiblings[callee];
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    if (argument < 0 || !isIntegerExpression(table, argument, ctx)) return false;
+    argument = table.nextSiblings[argument];
+  }
+  if (argument !== -1) return false;
 
   let body = source.firstChildren[declaration];
   while (body !== -1 && source.kinds[body] !== SyntaxKind.Block)
     body = source.nextSiblings[body];
-  if (body === -1) return false;
+  if (body < 0) return false;
+
   const pending = [body];
   let hasReturn = false;
   while (pending.length > 0) {
@@ -137,16 +209,13 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
     const kind = source.kinds[node];
     if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction)) continue;
     if (kind === SyntaxKind.ReturnStatement) {
-      if (source.firstChildren[node] < 0) return false;
+      const value = source.firstChildren[node];
+      if (value < 0 || !integerFunctionReturnExpression(source, value, parameters, ctx)) return false;
       hasReturn = true;
+      continue;
     }
-    if (kind === SyntaxKind.NumericLiteral &&
-        !numericLiteralIsSafeInteger(source, node)) return false;
-    if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-        kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.ObjectLiteralExpression ||
-        kind === SyntaxKind.ArrayLiteralExpression) return false;
-    if (kind === SyntaxKind.BinaryExpression &&
-        source.operatorKinds[node] === SyntaxKind.SlashToken) return false;
+    // Values thrown on exceptional paths do not contribute to the function's
+    // numeric return representation. Only normal return expressions matter.
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
       pending.push(child);
   }
