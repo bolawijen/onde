@@ -105,6 +105,18 @@ test("arrow concise aggregate returns are rejected instead of returning placehol
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
 
+test("duplicate arrow bindings are diagnosed after byte-span interning", () => {
+  const ctx = compile(
+    "const mapper = value => value; " +
+    "const mapper = other => other;",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(Array.from(ctx.warnings).some(warning =>
+    warning.includes('duplicates function binding "mapper"'),
+  )).toBe(true);
+});
+
 test("nested arrow closures are rejected until lexical captures are supported", () => {
   const ctx = compile(
     "const makeAdder = (base) => { " +
