@@ -291,3 +291,16 @@ test("native codegen rejects mutable string variables as static in keys", () => 
   generate(ast, ctx);
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
+
+test("native in does not trust object layouts after possible mutating calls", () => {
+  const ast = parse(
+    "let target = { foo: 1 }; " +
+    "function remove(value) { delete value.foo; } " +
+    "remove(target); " +
+    'const found = "foo" in target;',
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBeGreaterThan(0);
+});
