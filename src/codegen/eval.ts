@@ -6,7 +6,7 @@ import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { readU32, writeU32 } from "./args";
 import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByteIndexed, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
+import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_SHL, BIN_SHR, BIN_USHR, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, decodeSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
@@ -758,6 +758,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   loadVariableDestination(nameId, dest, ctx);
   const plain = compoundOpOf(be.operatorToken.kind);
   if (plain !== undefined && plain !== BIN_MOD &&
+      plain !== BIN_SHL && plain !== BIN_SHR && plain !== BIN_USHR &&
       (ctx.floatVars[nameId] === 1 || isFloatExpression(be.right, ctx))) {
     const floatOp = plain === BIN_ADD ? "add" : plain === BIN_SUB ? "sub" : plain === BIN_MUL ? "mul" : "div";
     if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, evaluateFloatValue)) return false;
