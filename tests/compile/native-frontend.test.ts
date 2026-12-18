@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseSourceText } from "../../src/parser/source";
-import { generate, generateModules, createContext, moduleImports } from "../../src/codegen";
+import { generate, generateModules, createContext, configureSelfhostContext, moduleImports } from "../../src/codegen";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -288,6 +288,43 @@ test("imported codegen visit keeps AstTable lowering when call-site layout is pa
     entry,
     [{ specifier: "./codegen", ast: dependency }],
     createContext(),
+  );
+
+  expect(Array.from(ctx.warnings).some(warning =>
+    warning.includes("PropertyAccessExpression at byte 38469")
+  )).toBe(false);
+});
+
+
+test("selfhost module chain preserves AstTable metadata through index re-export", async () => {
+  const codegenText = await Bun.file("src/codegen/codegen.ts").text();
+  const entryId = "/src/onde.ts";
+  const indexId = "/src/codegen/index.ts";
+  const codegenId = "/src/codegen/codegen.ts";
+  const entry = nativeAst(
+    entryId,
+    'import { generate } from "./codegen"; generate({}, {});',
+  );
+  const index = nativeAst(
+    indexId,
+    'import { visit } from "./codegen"; export function generate(ast, ctx) { visit(0, ast, ctx); }',
+  );
+  const codegen = nativeAst(codegenId, codegenText);
+  const ctx = createContext();
+  configureSelfhostContext(ctx);
+
+  generateModules(
+    entry,
+    [
+      { specifier: "./codegen", importerId: indexId, sourceId: codegenId, ast: codegen },
+      { specifier: "./codegen", importerId: entryId, sourceId: indexId, ast: index },
+    ],
+    ctx,
+    entryId,
+    [
+      { importerId: entryId, specifier: "./codegen", sourceId: indexId },
+      { importerId: indexId, specifier: "./codegen", sourceId: codegenId },
+    ],
   );
 
   expect(Array.from(ctx.warnings).some(warning =>
