@@ -1,5 +1,6 @@
 import type { CompilerContext } from "./context";
 import type { CmpOp } from "./ops";
+export { bitwise32Reg, bitwise32Imm, bitwiseImm, bitwiseReg, shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl, bitwiseNot, bitwiseNot32 } from "./bitwise";
 import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "./ops";
 
 // ─── Operands ────────────────────────────────────────────────────────────
@@ -209,33 +210,6 @@ export function subImm(reg: number, imm: number, ctx: CompilerContext): void {
   immOp(5, reg, imm, ctx);
 }
 
-// JavaScript bitwise operators convert both operands to Int32 first.
-export function bitwise32Reg(op: "and" | "or" | "xor", dest: number, src: number, ctx: CompilerContext): void {
-  if (!Number.isInteger(dest) || dest < 0 || dest > 15 ||
-      !Number.isInteger(src) || src < 0 || src > 15)
-    throw new RangeError("invalid 32-bit bitwise register");
-  const opcode = op === "and" ? 0x21 : op === "or" ? 0x09 : 0x31;
-  ctx.instructs.push(rex(false, src >= 8, dest >= 8), opcode, modrmRR(dest, src));
-}
-
-export function bitwise32Imm(
-  op: "and" | "or" | "xor", reg: number, imm: number, ctx: CompilerContext,
-): void {
-  if (!Number.isInteger(reg) || reg < 0 || reg > 15 ||
-      !Number.isSafeInteger(imm) || imm < 0 || imm > 0xffffffff)
-    throw new RangeError("invalid 32-bit bitwise immediate");
-  const extension = op === "and" ? 4 : op === "or" ? 1 : 6;
-  ctx.instructs.push(
-    rex(false, false, reg >= 8), 0x81, 0xc0 | (extension << 3) | (reg & 7),
-    imm & 0xff, (imm >>> 8) & 0xff, (imm >>> 16) & 0xff, (imm >>> 24) & 0xff,
-  );
-}
-
-// and/or/xor r/m64, imm32 -> REX.W 81 /4,/1,/6
-export function bitwiseImm(op: "and" | "or" | "xor", reg: number, imm: number, ctx: CompilerContext): void {
-  immOp(op === "and" ? 4 : op === "or" ? 1 : 6, reg, imm, ctx);
-}
-
 // add/sub r/m64, r64 -> REX.W 01/29 /r
 export function addReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, src >= 8, dest >= 8), 0x01, modrmRR(dest, src));
@@ -250,12 +224,6 @@ export function imulReg(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, dest >= 8, src >= 8), 0x0f, 0xaf, modrmRR(src, dest));
 }
 
-// Integer bitwise operations used by computed array indexes.
-export function bitwiseReg(op: "and" | "or" | "xor", dest: number, src: number, ctx: CompilerContext): void {
-  const opcode = op === "and" ? 0x21 : op === "or" ? 0x09 : 0x31;
-  ctx.instructs.push(rex(true, src >= 8, dest >= 8), opcode, modrmRR(dest, src));
-}
-
 // imul r64, r/m64, imm32 -> REX.W 69 /r id
 export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
   assertSigned32(imm, "multiply immediate");
@@ -267,59 +235,6 @@ export function imulImm(reg: number, imm: number, ctx: CompilerContext): void {
     rex(true, reg >= 8, reg >= 8), 0x69, modrmRR(reg, reg),
     imm & 0xff, (imm >> 8) & 0xff, (imm >> 16) & 0xff, (imm >> 24) & 0xff,
   );
-}
-
-// shl r/m64, imm8 -> REX.W c1 /4 ib
-export function shiftLeftImm(reg: number, amount: number, ctx: CompilerContext): void {
-  if (!Number.isInteger(amount) || amount < 1 || amount > 63)
-    throw new RangeError(`invalid 64-bit shift amount: ${amount}`);
-  ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xe0 | (reg & 7), amount);
-}
-
-// sar r/m64, imm8 -> REX.W c1 /7 ib
-export function shiftRightArithmeticImm(reg: number, amount: number, ctx: CompilerContext): void {
-  if (!Number.isInteger(amount) || amount < 1 || amount > 63)
-    throw new RangeError(`invalid 64-bit arithmetic shift amount: ${amount}`);
-  ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xf8 | (reg & 7), amount);
-}
-
-// JavaScript bitwise shifts operate on signed/unsigned 32-bit values.
-function shift32Immediate(reg: number, extension: number, amount: number, ctx: CompilerContext): void {
-  if (!Number.isInteger(reg) || reg < 0 || reg > 15 ||
-      !Number.isInteger(amount) || amount < 0 || amount > 31)
-    throw new RangeError("invalid 32-bit shift operand");
-  if (amount === 0) return;
-  ctx.instructs.push(rex(false, false, reg >= 8), 0xc1, 0xc0 | (extension << 3) | (reg & 7), amount);
-}
-
-function shift32ByCl(reg: number, extension: number, ctx: CompilerContext): void {
-  if (!Number.isInteger(reg) || reg < 0 || reg > 15)
-    throw new RangeError("invalid 32-bit shift register");
-  ctx.instructs.push(rex(false, false, reg >= 8), 0xd3, 0xc0 | (extension << 3) | (reg & 7));
-}
-
-export function shiftLeft32Imm(reg: number, amount: number, ctx: CompilerContext): void {
-  shift32Immediate(reg, 4, amount, ctx);
-}
-
-export function shiftRight32ArithmeticImm(reg: number, amount: number, ctx: CompilerContext): void {
-  shift32Immediate(reg, 7, amount, ctx);
-}
-
-export function shiftRight32LogicalImm(reg: number, amount: number, ctx: CompilerContext): void {
-  shift32Immediate(reg, 5, amount, ctx);
-}
-
-export function shiftLeft32Cl(reg: number, ctx: CompilerContext): void {
-  shift32ByCl(reg, 4, ctx);
-}
-
-export function shiftRight32ArithmeticCl(reg: number, ctx: CompilerContext): void {
-  shift32ByCl(reg, 7, ctx);
-}
-
-export function shiftRight32LogicalCl(reg: number, ctx: CompilerContext): void {
-  shift32ByCl(reg, 5, ctx);
 }
 
 // MOVSXD r64, r/m32 converts signed JavaScript Int32 results back to the
@@ -356,17 +271,6 @@ export function leaScaleAdd(reg: number, scale: 2 | 4 | 8, ctx: CompilerContext)
 // neg r/m64 -> REX.W f7 /3
 export function neg(reg: number, ctx: CompilerContext): void {
   ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xc0 | (3 << 3) | (reg & 7));
-}
-
-// not r/m64 -> REX.W f7 /2
-export function bitwiseNot(reg: number, ctx: CompilerContext): void {
-  ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xc0 | (2 << 3) | (reg & 7));
-}
-
-// JavaScript bitwise NOT operates on signed 32-bit integers.
-export function bitwiseNot32(reg: number, ctx: CompilerContext): void {
-  ctx.instructs.push(rex(false, false, reg >= 8), 0xf7, 0xd0 | (reg & 7));
-  ctx.instructs.push(rex(true, reg >= 8, reg >= 8), 0x63, 0xc0 | ((reg & 7) << 3) | (reg & 7));
 }
 
 // Signed division: dest = lhs / divisor, or lhs % divisor when `mod`.
