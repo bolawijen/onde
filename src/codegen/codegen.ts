@@ -630,7 +630,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
   switch (kind) {
     case SyntaxKind.SourceFile: {
       const sf = table;
-      ctx.callExceptionHandler = () => handleCallException(ctx);
+      ctx.callExceptionHandler = handleCallException;
       collectFunctions(sf, ctx, false);
       visitTableChildren(index, sf, ctx);
       functionBlobs(index, sf, visitStatement, arrowBodyValue, ctx);

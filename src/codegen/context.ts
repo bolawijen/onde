@@ -129,7 +129,7 @@ export type CompilerContext = {
   // Returns that propagate an exception use a separate epilogue entry so the
   // normal-return status reset cannot erase the exceptional status.
   exceptionReturnJumps: number[] | null,
-  callExceptionHandler: (() => void) | null,
+  callExceptionHandler: ((context: CompilerContext) => void) | null,
   // Temporary stack saves owned by the currently emitted API plugin call.
   runtimeExceptionCleanup: (() => void) | null,
   entryStackBaseReady: boolean,
