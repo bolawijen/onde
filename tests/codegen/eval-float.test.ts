@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test";
+import { createContext, generate } from "../../src/codegen";
+import { readIntern } from "../../src/name";
+import { parse } from "../harness";
+
+type Context = ReturnType<typeof createContext>;
+
+function compile(source: string): Context {
+  const ctx = createContext();
+  generate(parse(source), ctx);
+  return ctx;
+}
+
+function containsFloatOperation(ctx: Context, opcode: number): boolean {
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  for (let index = 0; index <= bytes.length - 4; index++) {
+    if (bytes[index] === 0xf2 && bytes[index + 1] === 0x40 &&
+        bytes[index + 2] === 0x0f && bytes[index + 3] === opcode)
+      return true;
+  }
+  return false;
+}
+
+test("native float binary arithmetic uses SSE2 for mixed integer and float operands", () => {
+  const cases: Array<[string, number]> = [
+    ["1.5 + 2", 0x58],
+    ["1.5 - 2", 0x5c],
+    ["1.5 * 2", 0x59],
+    ["1.5 / 2", 0x5e],
+    ["1 / 2", 0x5e],
+  ];
+
+  for (const [expression, opcode] of cases) {
+    const ctx = compile(`let result = ${expression};`);
+    expect(Array.from(ctx.warnings), expression).toEqual([]);
+    expect(containsFloatOperation(ctx, opcode), expression).toBe(true);
+    expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
+  }
+});
+
+test("native float expression lowering handles aliases and nested operations", () => {
+  const ctx = compile(
+    "let source = 1.25; " +
+    "let alias = source; " +
+    "let result = (alias + 2) * 3;",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("alias", ctx)]).toBe(1);
+  expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
+  expect(containsFloatOperation(ctx, 0x58)).toBe(true);
+  expect(containsFloatOperation(ctx, 0x59)).toBe(true);
+});
+
+test("native float compound assignments use SSE2 and retain float metadata", () => {
+  const cases: Array<[string, number]> = [
+    ["+=", 0x58],
+    ["-=", 0x5c],
+    ["*=", 0x59],
+    ["/=", 0x5e],
+  ];
+
+  for (const [operator, opcode] of cases) {
+    const ctx = compile(`let value = 1.5; value ${operator} 2;`);
+    expect(Array.from(ctx.warnings), operator).toEqual([]);
+    expect(ctx.floatVars[readIntern("value", ctx)]).toBe(1);
+    expect(containsFloatOperation(ctx, opcode), operator).toBe(true);
+  }
+});
+
+test("native integer bindings promote to float for compound float assignment", () => {
+  const ctx = compile("let value = 2; value += 1.5;");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("value", ctx)]).toBe(1);
+  expect(containsFloatOperation(ctx, 0x58)).toBe(true);
+});
+
+test("native unary minus preserves the IEEE-754 float representation", () => {
+  const ctx = compile("let source = 1.5; let result = -source;");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
+  expect(containsFloatOperation(ctx, 0x58)).toBe(false);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xba);
+});
+
+test("native float modulo is rejected before integer lowering", () => {
+  const baseline = compile("let value = 1.5;");
+  const unsupported = compile("let value = 1.5; let result = value % 2;");
+
+  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+  expect(unsupported.instructs).toEqual(baseline.instructs);
+});
+
+test("native float identifier updates are rejected instead of integer-incrementing bit patterns", () => {
+  const baseline = compile("let value = 1.5;");
+  const unsupported = compile("let value = 1.5; value++;");
+
+  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+  expect(unsupported.instructs).toEqual(baseline.instructs);
+});
