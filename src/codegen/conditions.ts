@@ -254,14 +254,14 @@ function processNodeEnv(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[index];
   const property = table.nextSiblings[receiver];
-  if (property === -1 || readUtf8(table.source, table.starts[property], nodeLength(table, property)) !== "NODE_ENV" ||
+  if (property === -1 || !astTextEquals(table, property, "NODE_ENV") ||
       table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression) return false;
   const root = table.firstChildren[receiver];
   const member = table.nextSiblings[root];
   return root !== -1 && member !== -1 && table.kinds[root] === SyntaxKind.Identifier &&
     table.kinds[member] === SyntaxKind.Identifier &&
-    readUtf8(table.source, table.starts[root], nodeLength(table, root)) === "process" &&
-    readUtf8(table.source, table.starts[member], nodeLength(table, member)) === "env";
+    astTextEquals(table, root, "process") &&
+    astTextEquals(table, member, "env");
 }
 
 // Compare process.env.NODE_ENV with a literal at source process entry. Linux
@@ -434,13 +434,13 @@ function resolveNumericTableOperand(table: AstTable, operand: number, scratch: n
 }
 
 function resolveIdentifierTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
-  const location = readNameLocation(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
+  const location = readNameLocation(astNameId(table, operand, ctx), ctx);
   if (location?.kind === "global" && location.register !== undefined) return { reg: location.register };
   if (location) {
     loadNameLocation(scratch, location, ctx.functionFrame ?? undefined, ctx);
     return { reg: scratch };
   }
-  const reg = readNameId(readIntern(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)), ctx), ctx);
+  const reg = readNameId(astNameId(table, operand, ctx), ctx);
   return reg === undefined
     ? (evaluateExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined)
     : { reg };
