@@ -41,21 +41,16 @@ function safeIndexDivision(left: number, right: number): number | undefined {
 }
 
 function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
-  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
-  // Native array indexes retain the full safe-integer width; JavaScript's
-  // number bitwise operators would truncate both operands to signed 32-bit.
-  const a = BigInt(left);
-  const b = BigInt(right);
-  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
-  const result = Number(value);
-  return Number.isSafeInteger(result) ? result : undefined;
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return undefined;
+  // JavaScript number bitwise operators first apply ToInt32 to both operands.
+  const a = left | 0;
+  const b = right | 0;
+  return operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
 }
 
 function safeIndexNot(value: number): number | undefined {
-  if (!Number.isSafeInteger(value)) return undefined;
-  // Preserve the full signed integer width instead of JavaScript's ToInt32.
-  const result = Number(~BigInt(value));
-  return Number.isSafeInteger(result) ? result : undefined;
+  if (!Number.isFinite(value)) return undefined;
+  return ~(value | 0);
 }
 
 function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
