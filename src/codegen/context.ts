@@ -37,6 +37,7 @@ export type CompilerContext = {
   floatVars: number[];
   booleanVars: number[];
   undefinedVars: number[];
+  nullVars: number[];
   integerVars: Uint8Array;
   bufferSizes: number[];
   arrayVars: number[];
@@ -222,6 +223,7 @@ export function createContext(): CompilerContext {
     floatVars: [],
     booleanVars: [],
     undefinedVars: [],
+    nullVars: [],
     integerVars,
     bufferSizes: [],
     arrayVars: [],
