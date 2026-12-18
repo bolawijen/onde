@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Bytes } from "../../src/bytes";
 import {
   appendNode, astLiteralIsValid, astLiteralText, attachChild, createAstTable,
-  finalizeAstTable, lastChild, nodeLength,
+  finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger,
 } from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -21,6 +21,7 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
   expect(ast.operatorKinds).toBeInstanceOf(Uint16Array);
+  expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
   expect(ast.nodeCount).toBe(33);
   expect(ast.firstChildren[root]).toBe(1);
   expect(lastChild(ast, root)).toBe(32);
@@ -41,6 +42,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.starts.length).toBe(3);
   expect(ast.operatorKinds.length).toBe(3);
   expect(ast.parameterInitializers.length).toBe(3);
+  expect(ast.numericLiteralSafeIntegers.length).toBe(3);
   expect(ast.parameterInitializers[child]).toBe(initializer);
   expect(ast.tails).toBeUndefined();
   expect(ast.owners).toBeInstanceOf(Int32Array);
@@ -61,6 +63,26 @@ test("empty AST parent has no last child", () => {
   const root = appendNode(ast, SyntaxKind.SourceFile, -1, 0, 0);
 
   expect(lastChild(ast, root)).toBe(-1);
+});
+
+test("numeric literal safe-integer classification is stored in the AST column", () => {
+  const ast = parseSource(
+    "const safe = 9007199254740991; const tooLarge = 9007199254740992; " +
+    "const fraction = 1.25; const exponent = 1e3; const hex = 0x10;",
+  );
+  const numericNodes = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? index : -1).filter(index => index !== -1);
+
+  expect(numericNodes.map(node => numericLiteralIsSafeInteger(ast, node)))
+    .toEqual([true, false, false, true, true]);
+});
+
+test("binding aliases record the colon delimiter in AST metadata", () => {
+  const ast = parseSource("const { original: local, shorthand } = source;");
+  const alias = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.BindingElement && ast.operatorKinds[index] === SyntaxKind.ColonToken ? index : -1)
+    .find(index => index !== -1) ?? -1;
+  expect(alias).toBeGreaterThanOrEqual(0);
 });
 
 test("native AST retains runtime operands when erasing type wrappers", () => {
