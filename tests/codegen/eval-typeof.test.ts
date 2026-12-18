@@ -68,6 +68,7 @@ test("postfix updates reject undefined packed bindings without partial code", ()
   const ctx = createContext();
   generate(parse("let absent; absent++;"), ctx);
 
+  expect(ctx.warnings.size).toBeGreaterThan(0);
   expect(ctx.instructs).toEqual(baseline.instructs);
   expect(ctx.undefinedVars[0]).toBe(1);
 });
@@ -78,6 +79,7 @@ test("compound assignments reject undefined packed bindings without partial code
   const ctx = createContext();
   generate(parse("let absent; absent += 1;"), ctx);
 
+  expect(ctx.warnings.size).toBeGreaterThan(0);
   expect(ctx.instructs).toEqual(baseline.instructs);
   expect(ctx.undefinedVars[0]).toBe(1);
 });
