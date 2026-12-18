@@ -7,7 +7,7 @@ import { visit } from "../../../src/codegen/codegen";
 import { addImm, load, store, subImm } from "../../../src/codegen/control-flow";
 import { parse } from "../../harness";
 import { functionReturnType } from "../../../src/codegen/functions";
-import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { typeScriptAstTable } from "../../support/parser/typescript";
 import { SyntaxKind } from "../../../src/parser/syntax";
 
 function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>): boolean {
