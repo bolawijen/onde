@@ -49,6 +49,19 @@ test("single-parameter concise arrows are callable", () => {
   expect(ctx.callFuncs.length).toBe(1);
 });
 
+test("arrow parameter and return type annotations are erased before lowering", () => {
+  const ctx = compile(
+    "const add = (left: number, right: number): number => left + right; " +
+    "const result = add(20, 22);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([2]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("multiple arrow declarations in one variable statement register separately", () => {
   const ctx = compile(
     "const increment = value => value + 1, " +
