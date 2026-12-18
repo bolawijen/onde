@@ -87,13 +87,15 @@ export function warningKey(warning: string): string {
 
 export function recordWarning(ctx: CompilerContext, warning: string): void {
   if (ctx.deferPluginErrors) {
+    const sourceName = ctx.currentSourceFileName;
+    const located = sourceName === undefined ? warning : sourceName + ": " + warning;
     const keys = ctx.warningKeys;
-    if (keys.has(warning)) return;
-    keys.add(warning);
+    if (keys.has(located)) return;
+    keys.add(located);
     const warnings = ctx.warnings;
-    warnings.add(warning);
+    warnings.add(located);
     const messages = ctx.warningMessages;
-    messages.push(warning);
+    messages.push(located);
     return;
   }
   const key = warningKey(warning);
@@ -105,13 +107,15 @@ export function recordWarning(ctx: CompilerContext, warning: string): void {
 
 export function addWarning(ctx: CompilerContext, warning: string): void {
   if (ctx.deferPluginErrors) {
+    const sourceName = ctx.currentSourceFileName;
+    const located = sourceName === undefined ? warning : sourceName + ": " + warning;
     const keys = ctx.warningKeys;
-    if (keys.has(warning)) return;
-    keys.add(warning);
+    if (keys.has(located)) return;
+    keys.add(located);
     const warnings = ctx.warnings;
-    warnings.add(warning);
+    warnings.add(located);
     const messages = ctx.warningMessages;
-    messages.push(warning);
+    messages.push(located);
     return;
   }
   const normalized = withoutByteOffsets(warning);
