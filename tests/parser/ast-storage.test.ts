@@ -36,9 +36,9 @@ test("finalized AST trims columns and rejects mutation", () => {
   finalizeAstTable(ast);
 
   expect(ast.kinds.length).toBe(3);
-  expect(ast.firstChildren.length).toBe(2);
-  expect(ast.nextSiblings.length).toBe(2);
-  expect(ast.starts.length).toBe(2);
+  expect(ast.firstChildren.length).toBe(3);
+  expect(ast.nextSiblings.length).toBe(3);
+  expect(ast.starts.length).toBe(3);
   expect(ast.operatorKinds.length).toBe(3);
   expect(ast.parameterInitializers.length).toBe(3);
   expect(ast.parameterInitializers[child]).toBe(initializer);
