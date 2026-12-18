@@ -542,7 +542,7 @@ function functionParameterStorage(
         return PARAM_STORAGE_ARRAY |
           (/(^|[^\w$])string([^\w$]|$)/.test(annotation) ? PARAM_STORAGE_STRING_ELEMENTS : 0);
       if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_STRING;
-      if (/(^|[^\w$])boolean([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_BOOLEAN;
+      if (/^\s*:\s*boolean\s*$/.test(annotation)) return PARAM_STORAGE_BOOLEAN;
       return undefined;
     }
     current++;
