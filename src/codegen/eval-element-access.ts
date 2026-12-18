@@ -274,6 +274,11 @@ export function tableElementAccess(
   const signed = bufferSigned(buf, ctx);
   const constantIndex = tableIndexConstant(table, arg, ctx);
   const displacement = constantIndex === undefined ? undefined : elementDisplacement(constantIndex, size);
+  // Packed fixed-array literals use an immediate slot displacement. If a
+  // compile-time index cannot fit that encoding, reject it before loading
+  // the array base rather than silently changing to a runtime indexed load.
+  if (ctx.arrayVars[buf] === 1 && constantIndex !== undefined && displacement === undefined)
+    return false;
   const reg = nameValueRegister(buf, 8, ctx);
   if (reg === undefined) return false;
 
