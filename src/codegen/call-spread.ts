@@ -7,13 +7,11 @@ import { arrayLiteralElements } from "./eval-array";
  * Runtime array spreads need a length-aware copy/argument loop and are
  * rejected rather than being counted as one argument.
  */
-export function sourceCallArguments(table: AstTable, call: number): number[] | undefined {
-  if (call < 0 || table.kinds[call] !== SyntaxKind.CallExpression) return undefined;
-  const callee = table.firstChildren[call];
-  if (callee < 0) return undefined;
-
+export function expandSourceCallArguments(
+  table: AstTable, firstArgument: number,
+): number[] | undefined {
   const args: number[] = [];
-  for (let argument = table.nextSiblings[callee]; argument !== -1;
+  for (let argument = firstArgument; argument !== -1;
       argument = table.nextSiblings[argument]) {
     if (table.kinds[argument] !== SyntaxKind.SpreadElement) {
       args.push(argument);
@@ -27,4 +25,11 @@ export function sourceCallArguments(table: AstTable, call: number): number[] | u
     for (const element of expanded) args.push(element);
   }
   return args;
+}
+
+export function sourceCallArguments(table: AstTable, call: number): number[] | undefined {
+  if (call < 0 || table.kinds[call] !== SyntaxKind.CallExpression) return undefined;
+  const callee = table.firstChildren[call];
+  if (callee < 0) return undefined;
+  return expandSourceCallArguments(table, table.nextSiblings[callee]);
 }
