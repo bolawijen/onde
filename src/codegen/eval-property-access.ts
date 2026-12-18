@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
-import { readIntern, readInternText, readNumericConstant } from "../name";
+import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astText, astNameId, astTextEquals } from "./ast-text";
@@ -24,71 +24,52 @@ const AST_TABLE_FIELDS = [
   "starts", "operatorKinds", "flags", "tails", "owners", "ends", "building",
 ];
 
-function compilerContextFieldIndex(name: string): number {
-  for (let index = 0; index < COMPILER_CONTEXT_FIELDS.length; index++)
-    if (COMPILER_CONTEXT_FIELDS[index] === name) return index;
+const COMPILER_CONTEXT_ARRAY_FIELDS = [
+  "internStarts", "internLengths", "dataOffsets", "builtins", "namedImports",
+  "importOffsets", "callArgStarts", "callArgCounts", "argNumbers", "runtimeStringVars",
+  "floatVars", "booleanVars", "bufferSizes", "arrayVars", "bufferSigned", "bufferLengths",
+  "objectPropStarts", "objectPropCounts", "objectPropNames", "objectPropValues",
+  "objectLayouts", "objectPropRootNames", "objectPropRootLayouts", "objectPropValueTypes",
+  "objectPropObjectIds", "objectInitIndices", "blobLengths", "blobOffsets", "blobTypes",
+  "patchOffsets", "patchIndexes", "patchKinds", "identifiers", "identifierPaths", "imports",
+  "vars", "globalNameIds", "globalOffsets", "constantIds", "constantValues", "funcNames",
+  "funcParamStarts", "funcParamCounts", "funcParamNames", "funcLocalCounts", "funcStmts",
+  "funcSources", "funcOwnerSources", "funcOffsets", "funcReturnLayouts",
+  "funcReturnParamIndices", "funcParamLayoutIds", "callOperands", "callFuncs",
+  "loopBreakJumps", "loopContinueJumps", "loopBreakStarts", "loopContinueStarts",
+  "switchDispatchJumps", "switchClauseStarts", "switchDispatchStarts",
+  "switchClauseStartStarts", "switchDefaultNodes", "switchDefaultIndexes",
+  "switchCurrentClauses", "switchNodes", "localNames", "localNameScopes", "returnJumps",
+  "localModuleSpecs", "localModuleImportTables", "localModuleImportSpecs", "localImportNames",
+  "namespaceImportIds", "namespaceImportStarts", "namespaceImportCounts",
+  "namespaceImportMemberIds", "namespaceImportFunctions", "namespaceConstantIds",
+  "namespaceConstantStarts", "namespaceConstantCounts", "namespaceConstantMemberIds",
+  "namespaceConstantValueIds", "modules", "ignoredImports", "moduleImports", "moduleSources",
+] as const;
+
+function compilerContextFieldIndex(id: number, ctx: CompilerContext): number {
+  return internTextIndex(id, COMPILER_CONTEXT_FIELDS, ctx);
+}
+
+function astTableFieldIndex(id: number, ctx: CompilerContext): number {
+  return internTextIndex(id, AST_TABLE_FIELDS, ctx);
+}
+
+function compilerContextArrayField(id: number, ctx: CompilerContext): boolean {
+  return internTextIndex(id, COMPILER_CONTEXT_ARRAY_FIELDS, ctx) !== -1;
+}
+
+function frameLayoutFieldIndex(id: number, ctx: CompilerContext): number {
+  return internTextIndex(id, [
+    "localSlots", "spillSlots", "slotCount", "frameSize", "stackAllocationSize",
+  ], ctx);
+}
+
+function nameLocationFieldIndex(id: number, ctx: CompilerContext): number {
+  if (internTextEquals(id, "kind", ctx)) return 0;
+  if (internTextEquals(id, "offset", ctx) || internTextEquals(id, "slot", ctx)) return 1;
+  if (internTextEquals(id, "register", ctx)) return 2;
   return -1;
-}
-
-function astTableFieldIndex(name: string): number {
-  for (let index = 0; index < AST_TABLE_FIELDS.length; index++)
-    if (AST_TABLE_FIELDS[index] === name) return index;
-  return -1;
-}
-
-function compilerContextArrayField(name: string): boolean {
-  switch (name) {
-    case "internStarts": case "internLengths": case "dataOffsets":
-    case "builtins": case "namedImports": case "importOffsets":
-    case "callArgStarts": case "callArgCounts": case "argNumbers":
-    case "runtimeStringVars": case "floatVars": case "booleanVars":
-    case "bufferSizes": case "arrayVars": case "bufferSigned": case "bufferLengths":
-    case "objectPropStarts": case "objectPropCounts": case "objectPropNames":
-    case "objectPropValues": case "objectLayouts": case "objectPropRootNames":
-    case "objectPropRootLayouts": case "objectPropValueTypes": case "objectPropObjectIds":
-    case "objectInitIndices": case "blobLengths": case "blobOffsets": case "blobTypes":
-    case "patchOffsets": case "patchIndexes": case "patchKinds":
-    case "identifiers": case "identifierPaths": case "imports": case "vars":
-    case "globalNameIds": case "globalOffsets": case "constantIds": case "constantValues":
-    case "funcNames": case "funcParamStarts": case "funcParamCounts": case "funcParamNames":
-    case "funcLocalCounts": case "funcStmts": case "funcSources": case "funcOwnerSources":
-    case "funcOffsets": case "funcReturnLayouts": case "funcReturnParamIndices":
-    case "funcParamLayoutIds": case "callOperands": case "callFuncs":
-    case "loopBreakJumps": case "loopContinueJumps": case "loopBreakStarts":
-    case "loopContinueStarts": case "switchDispatchJumps": case "switchClauseStarts":
-    case "switchDispatchStarts": case "switchClauseStartStarts": case "switchDefaultNodes":
-    case "switchDefaultIndexes": case "switchCurrentClauses": case "switchNodes":
-    case "localNames": case "localNameScopes": case "returnJumps":
-    case "localModuleSpecs": case "localModuleImportTables": case "localModuleImportSpecs":
-    case "localImportNames": case "namespaceImportIds": case "namespaceImportStarts":
-    case "namespaceImportCounts": case "namespaceImportMemberIds": case "namespaceImportFunctions":
-    case "namespaceConstantIds": case "namespaceConstantStarts": case "namespaceConstantCounts":
-    case "namespaceConstantMemberIds": case "namespaceConstantValueIds": case "modules":
-    case "ignoredImports": case "moduleImports": case "moduleSources":
-      return true;
-    default:
-      return false;
-  }
-}
-
-function frameLayoutFieldIndex(name: string): number {
-  switch (name) {
-    case "localSlots": return 0;
-    case "spillSlots": return 1;
-    case "slotCount": return 2;
-    case "frameSize": return 3;
-    case "stackAllocationSize": return 4;
-    default: return -1;
-  }
-}
-
-function nameLocationFieldIndex(name: string): number {
-  switch (name) {
-    case "kind": return 0;
-    case "offset": case "slot": return 1;
-    case "register": return 2;
-    default: return -1;
-  }
 }
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -257,32 +238,36 @@ export function tableObjectAccess(
       }
     }
     if (isContextParameter && properties.length === 2) {
-      const field = readInternText(properties[0], ctx);
-      const member = readInternText(properties[1], ctx);
-      const fieldIndex = compilerContextFieldIndex(field ?? "");
+      const fieldId = properties[0];
+      const memberId = properties[1];
+      const fieldIndex = compilerContextFieldIndex(fieldId, ctx);
       if (fieldIndex >= 0) {
         const base = nameValueRegister(rootId, 8, ctx);
         if (base === undefined) return undefined;
         const pointer = base === 10 ? 11 : 10;
-        if (member === "length" && compilerContextArrayField(field ?? "")) {
+        const isLength = internTextEquals(memberId, "length", ctx);
+        if (isLength && compilerContextArrayField(fieldId, ctx)) {
           loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
           return { base: pointer, offset: -16, slot: -1 };
         }
-        if (field === "functionFrame") {
-          const frameField = frameLayoutFieldIndex(member ?? "");
+        if (internTextEquals(fieldId, "functionFrame", ctx)) {
+          const frameField = frameLayoutFieldIndex(memberId, ctx);
           if (frameField >= 0) {
             loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
             return { base: pointer, offset: frameField * 8, slot: -1 };
           }
         }
-        if (field === "instructs" || field === "internPool") {
-          if (member === "buffer") return { base, offset: fieldIndex * 8, slot: -1 };
-          if (member === "length") {
+        if (internTextEquals(fieldId, "instructs", ctx) ||
+            internTextEquals(fieldId, "internPool", ctx)) {
+          if (internTextEquals(memberId, "buffer", ctx))
+            return { base, offset: fieldIndex * 8, slot: -1 };
+          if (isLength) {
             loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
             return { base: pointer, offset: -16, slot: -1 };
           }
         }
-        if ((field === "patchOffsets" || field === "patchIndexes") && member === "length") {
+        if ((internTextEquals(fieldId, "patchOffsets", ctx) ||
+             internTextEquals(fieldId, "patchIndexes", ctx)) && isLength) {
           loadElem(pointer, base, fieldIndex * 8, 8, false, ctx);
           return { base: pointer, offset: -16, slot: -1 };
         }
@@ -303,8 +288,7 @@ export function tableObjectAccess(
         break;
       }
     }
-    const field = readInternText(properties[0], ctx);
-    const fieldIndex = nameLocationFieldIndex(field ?? "");
+    const fieldIndex = nameLocationFieldIndex(properties[0], ctx);
     if (isLocationParameter && fieldIndex >= 0) {
       const locationBase = nameValueRegister(rootId, 8, ctx);
       if (locationBase === undefined) return undefined;
@@ -323,8 +307,7 @@ export function tableObjectAccess(
         break;
       }
     }
-    const field = readInternText(properties[0], ctx);
-    const fieldIndex = frameLayoutFieldIndex(field ?? "");
+    const fieldIndex = frameLayoutFieldIndex(properties[0], ctx);
     if (isFrameParameter && fieldIndex >= 0) {
       const frameBase = nameValueRegister(rootId, 8, ctx);
       if (frameBase === undefined) return undefined;
@@ -361,8 +344,7 @@ export function tableObjectAccess(
         }
       }
       if (isContextParameter && properties.length === 1) {
-        const field = readInternText(properties[0], ctx);
-        const fieldIndex = COMPILER_CONTEXT_FIELDS.indexOf(field ?? "");
+        const fieldIndex = compilerContextFieldIndex(properties[0], ctx);
         if (fieldIndex >= 0) return {
           base: nameValueRegister(rootId, 8, ctx)!,
           offset: fieldIndex * 8,
@@ -373,14 +355,12 @@ export function tableObjectAccess(
       // their first two fields are the backing buffer and logical byte length.
       // Imported self-host helpers may not have a propagated nested object layout.
       if (isContextParameter && properties.length === 2 &&
-          (readInternText(properties[0], ctx) === "internPool" ||
-           readInternText(properties[0], ctx) === "instructs") &&
-          readInternText(properties[1], ctx) === "length") {
+          (internTextEquals(properties[0], "internPool", ctx) ||
+           internTextEquals(properties[0], "instructs", ctx)) &&
+          internTextEquals(properties[1], "length", ctx)) {
         const contextBase = nameValueRegister(rootId, 8, ctx);
         if (contextBase === undefined) return undefined;
-        loadElem(9, contextBase, compilerContextFieldIndex(
-          readInternText(properties[0], ctx) ?? ""
-        ) * 8, 8, false, ctx);
+        loadElem(9, contextBase, compilerContextFieldIndex(properties[0], ctx) * 8, 8, false, ctx);
         return { base: 9, offset: 8, slot: -1 };
       }
     }
@@ -390,8 +370,8 @@ export function tableObjectAccess(
     if (rootId >= 0 && layout === -1 && properties.length === 1 &&
         (astTextEquals(table, root, "table") === true || astTextEquals(table, root, "ast") === true ||
          astTextEquals(table, root, "source") === true || astTextEquals(table, root, "entry") === true)) {
-      const field = readInternText(properties[0], ctx);
-      const fieldIndex = astTableFieldIndex(field ?? "");
+      const fieldId = properties[0];
+      const fieldIndex = astTableFieldIndex(fieldId, ctx);
       if (fieldIndex >= 0) {
         const tableBase = nameValueRegister(rootId, 8, ctx);
         if (tableBase === undefined) return undefined;
@@ -400,8 +380,8 @@ export function tableObjectAccess(
       // The source column is a Bytes object. Its fixed layout is
       // { buffer, length }, matching the compiler's other Bytes fast paths.
       if (properties.length === 2 &&
-          readInternText(properties[0], ctx) === "source" &&
-          readInternText(properties[1], ctx) === "length") {
+          internTextEquals(fieldId, "source", ctx) &&
+          internTextEquals(properties[1], "length", ctx)) {
         const tableBase = nameValueRegister(rootId, 8, ctx);
         if (tableBase === undefined) return undefined;
         loadElem(9, tableBase, AST_TABLE_FIELDS.indexOf("source") * 8, 8, false, ctx);
@@ -447,7 +427,7 @@ export function tableObjectAccess(
         }
     }
     if (isContextParameter && properties.length === 1 &&
-        properties[0] === readIntern("argNumbers", ctx))
+        internTextEquals(properties[0], "argNumbers", ctx))
       return { base, offset: 13 * 8, slot: -1 };
     return undefined;
   }
