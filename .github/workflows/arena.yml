@@ -28,7 +28,7 @@ jobs:
         run: bun install
 
       - name: Build compiler namespace
-        run: bun build ./src/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js
+        run: bun run build:typescript-api
 
       - name: Install tsn v0.5.2
         run: |

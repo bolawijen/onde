@@ -54,7 +54,8 @@
         "arena": "bun arena/arena.ts",
         "arena:all": "bun arena/run-all.ts",
         "bench": "bun arena/arena.ts",
-        "stage0": "bun ./bin/stage0"
+        "stage0": "bun ./bin/stage0",
+        "build:typescript-api": "bun build ./stage0/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js"
     },
     "onde": {
         "plugins": [
