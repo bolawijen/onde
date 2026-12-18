@@ -247,7 +247,7 @@ function staticLiteralString(table: AstTable, node: number, ctx: CompilerContext
     for (let index = 1; index < raw.length - 1; index++) {
       if (raw[index] !== "\\") continue;
       const escaped = raw[++index];
-      if (escaped === undefined || !["\\", "'", String.fromCharCode(34), "n", "r", "t", "0"].includes(escaped)) return undefined;
+      if (escaped === undefined || !["\\", "'", "\"", "n", "r", "t", "0"].includes(escaped)) return undefined;
     }
     return evalSourceString(table, node, ctx);
   }
