@@ -168,8 +168,17 @@ export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number):
 
 export function assertSelfhostNoUnsupported(ctx: CompilerContext): void {
   const messages = ctx.warningMessages;
-  if (messages.length === 0) return;
-  throw messages[0];
+  const warningCount = messages.length;
+  if (warningCount === 0) return;
+
+  // Emit every unique diagnostic in deterministic discovery order. Reporting
+  // only the first item forced another bootstrap run for each subsequent issue.
+  let details = "";
+  for (let index = 0; index < warningCount; index++) {
+    if (index > 0) details += "\n";
+    details += `${index + 1}. ${withoutByteOffsets(messages[index])}`;
+  }
+  throw `selfhost lowering reached ${warningCount} unsupported construct(s)\n${details}`;
 }
 
 // pretty-error.ts
