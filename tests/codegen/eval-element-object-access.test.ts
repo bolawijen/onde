@@ -44,6 +44,23 @@ test("AstTable property access falls back when a parameter has an incomplete inf
   }
 });
 
+test("SyntaxKind members are compile-time numeric constants in native codegen", () => {
+  const ctx = compile("const propertyKind = SyntaxKind.PropertyAccessExpression;");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("array fields in returned object records expose their runtime length", () => {
+  const ctx = compile(
+    "function makeState() { const values: number[] = []; return { values }; } " +
+    "function readState() { const state = makeState(); return state.values.length; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("AstTable SoA columns and Bytes fields expose their runtime lengths", () => {
   const ctx = compile(
     "function countAstColumns(table) { " +
