@@ -49,7 +49,14 @@ test("Map and Set compare runtime string keys by contents", () => {
     const present = seen.has(duplicate);
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs).toContain(0x38);
+  let hasByteCompare = false;
+  for (let index = 0; index < ctx.instructs.length; index++) {
+    if (ctx.instructs.getUint8(index) === 0x38) {
+      hasByteCompare = true;
+      break;
+    }
+  }
+  expect(hasByteCompare).toBe(true);
 });
 
 test("Map and Set constructors initialize from array literal iterables", () => {

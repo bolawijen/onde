@@ -1,6 +1,6 @@
 import {
   ARG_ARGV_INDEX, ARG_ARRAY, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER,
-  ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_REGISTER, ARG_STRING, ARG_TYPED_BUFFER,
+  ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING, ARG_TYPED_BUFFER,
   readArgKind, readArgNumber, readArgString, readArgValue,
 } from "../codegen/args";
 import type { CompilerContext } from "../codegen/context";
