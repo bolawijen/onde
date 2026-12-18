@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/codegen";
+import { createContext } from "../../src/codegen";
 import { pluginCall } from "../../src/codegen/source-plugin-calls";
 import { ARG_NUMBER, readArgKind, readArgNumber } from "../../src/codegen/args";
 import { writeIntern } from "../../src/name";
