@@ -81,5 +81,8 @@ export function compoundOpOf(kind: ts.SyntaxKind): BinOp | undefined {
   if (kind === SyntaxKind.LessThanLessThanEqualsToken) return BIN_SHL;
   if (kind === SyntaxKind.GreaterThanGreaterThanEqualsToken) return BIN_SHR;
   if (kind === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken) return BIN_USHR;
+  if (kind === SyntaxKind.AmpersandEqualsToken) return BIN_AND;
+  if (kind === SyntaxKind.BarEqualsToken) return BIN_OR;
+  if (kind === SyntaxKind.CaretEqualsToken) return BIN_XOR;
   return undefined;
 }
