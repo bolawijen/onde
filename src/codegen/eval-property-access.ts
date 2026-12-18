@@ -157,13 +157,14 @@ const AST_TABLE_FIELDS = [
   "source", "nodeCount", "kinds", "firstChildren", "nextSiblings", "starts",
   "operatorKinds", "numericValues", "nameIds", "literalStarts", "literalLengths",
   "literalValid", "parameterTypes", "parameterInitializers", "returnTypes", "literalBytes", "flags",
-  "tails", "owners", "ends", "building",
+  "tails", "owners", "ends", "building", "numericLiteralSafeIntegers",
 ];
 
 const AST_TABLE_ARRAY_FIELDS = [
   "kinds", "firstChildren", "nextSiblings", "starts", "operatorKinds",
   "numericValues", "nameIds", "literalStarts", "literalLengths", "literalValid",
   "parameterTypes", "parameterInitializers", "returnTypes", "flags", "tails", "owners", "ends",
+  "numericLiteralSafeIntegers",
 ];
 
 /**
