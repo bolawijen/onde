@@ -413,7 +413,6 @@ function operatorSpelling(kind: number): string | undefined {
     case SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken: return ">>>=";
     case SyntaxKind.AmpersandEqualsToken: return "&=";
     case SyntaxKind.BarEqualsToken: return "|=";
-    case SyntaxKind.CaretEqualsToken: return "^=";
     case SyntaxKind.AmpersandAmpersandEqualsToken: return "&&=";
     case SyntaxKind.BarBarEqualsToken: return "||=";
     case SyntaxKind.QuestionQuestionEqualsToken: return "??=";
@@ -425,7 +424,6 @@ function operatorSpelling(kind: number): string | undefined {
     case SyntaxKind.ColonToken: return ":";
     case SyntaxKind.TypeOfKeyword: return "typeof";
     case SyntaxKind.DeleteKeyword: return "delete";
-    case SyntaxKind.VoidKeyword: return "void";
     case SyntaxKind.NewKeyword: return "new";
     case SyntaxKind.AwaitKeyword: return "await";
     default: return undefined;
