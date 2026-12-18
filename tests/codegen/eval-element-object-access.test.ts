@@ -57,3 +57,11 @@ test("computed object reads do not reuse a mutated let string key", () => {
 
   expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
 });
+
+test("computed object reads require const bindings for identifier string keys", () => {
+  const ctx = compile(
+    'let key = "value"; let state = { value: 1 }; const result = state[key];',
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
+});
