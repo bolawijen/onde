@@ -8,7 +8,7 @@ import { constantNumber } from "./eval-constants";
 
 function integerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-") &&
+  return (operator === "+" || operator === "-" || operator === "~") &&
     isIntegerExpression(table, table.firstChildren[index], ctx);
 }
 
@@ -16,7 +16,9 @@ function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerCo
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
   const operator = operatorText(table, index);
-  return (operator === "+" || operator === "-" || operator === "*" || operator === "%") &&
+  return (operator === "+" || operator === "-" || operator === "*" || operator === "%" ||
+    operator === "&" || operator === "|" || operator === "^" ||
+    operator === "<<" || operator === ">>" || operator === ">>>") &&
     isIntegerExpression(table, left, ctx) && isIntegerExpression(table, right, ctx);
 }
 
