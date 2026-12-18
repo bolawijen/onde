@@ -99,17 +99,17 @@ export function maxTableExpressions(
   const checkpoint = ctx.instructs.length;
   const callOperandCheckpoint = ctx.callOperands.length;
   const callFunctionCheckpoint = ctx.callFuncs.length;
+  // Reject unknown argument representations before any value is emitted.
   for (let i = 0; i < args.length; i++)
     if (!isInteger(table, args[i], ctx) && !isFloat(table, args[i], ctx))
       return undefined;
+
   const unordered: number[] = [];
   for (let i = 0; i < args.length; i++) {
     const integer = isInteger(table, args[i], ctx);
-    const floating = isFloat(table, args[i], ctx);
-    if (!integer && !floating) return undefined;
     if (i > 0) {
-      // Keep the accumulated XMM0 value safe across argument evaluation,
-      // which may itself lower nested calls and clobber caller-saved XMM regs.
+      // XMM registers are caller-saved. Preserve the accumulated maximum
+      // across nested argument evaluation, keeping the stack ABI-aligned.
       movQRegFromXmm(REG_R10, XMM0, ctx);
       pushReg(REG_R10, ctx);
       subImm(4, 8, ctx);
