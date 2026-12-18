@@ -299,6 +299,14 @@ function staticObjectValue(table: AstTable, node: number, ctx: CompilerContext):
   return false;
 }
 
+function inheritedObjectProperty(property: string): boolean {
+  return [
+    "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+    "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
+    "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+  ].includes(property);
+}
+
 function literalObjectHasProperty(
   table: AstTable, object: number, property: string, ctx: CompilerContext, depth = 0,
 ): boolean | undefined {
@@ -343,11 +351,7 @@ function literalObjectHasProperty(
   // Ordinary object literals inherit Object.prototype. Do not claim these
   // names are absent unless an own property was found above.
   if (found) return true;
-  if ([
-    "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
-    "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
-    "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
-  ].includes(property)) return undefined;
+  if (inheritedObjectProperty(property)) return undefined;
   return false;
 }
 
@@ -397,7 +401,8 @@ function knownTableObjectHasProperty(
     ].includes(property)) return undefined;
     return false;
   }
-  return ctx.objectPropValueTypes[slot] !== PROP_UNDEFINED;
+  if (ctx.objectPropValueTypes[slot] !== PROP_UNDEFINED) return true;
+  return inheritedObjectProperty(property) ? undefined : false;
 }
 
 function resolveTableComparison(table: AstTable, index: number, ctx: CompilerContext)
