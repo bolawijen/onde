@@ -104,15 +104,6 @@ for (const [frontend, compile] of [
     expect(ctx.floatVars[valueId]).toBe(0);
   });
 
-  test(`${frontend} float compound arithmetic retains float metadata`, () => {
-    const ctx = compile(
-      "let value = 1.5; value += 2;",
-    );
-    const valueId = readIntern("value", ctx);
-
-    expect(Array.from(ctx.warnings)).toEqual([]);
-    expect(ctx.floatVars[valueId]).toBe(1);
-  });
 }
 
 test("TypeScript function parameters retain exact boolean annotations", () => {
@@ -133,4 +124,20 @@ test("TypeScript boolean unions are not narrowed to boolean", () => {
 
   expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
   expect(emittedStrings(ctx)).not.toContain("boolean");
+});
+
+test("native float compound assignments reject integer-only lowering atomically", () => {
+  const baseline = compileNative("let value = 1.5;");
+  const unsupported = compileNative("let value = 1.5; value += 2;");
+
+  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+  expect(unsupported.instructs).toEqual(baseline.instructs);
+});
+
+test("TypeScript float compound assignments retain float metadata", () => {
+  const ctx = compileTypeScript("let value = 1.5; value += 2;");
+  const valueId = readIntern("value", ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[valueId]).toBe(1);
 });
