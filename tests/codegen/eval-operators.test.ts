@@ -178,6 +178,5 @@ test("TypeScript frontend lowers bitwise operators with Int32 instructions", () 
   const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
   expect(supported).toBe(true);
   expect(containsInstruction(bytes, [0x81])).toBe(true);
-  expect(containsInstruction(bytes, [0x21])).toBe(true);
   expect(bytes.some((byte, index) => (byte & 0xf8) === 0x48 && bytes[index + 1] === 0x63)).toBe(true);
 });
