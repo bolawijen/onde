@@ -126,3 +126,10 @@ test("native float truthiness is rejected until unordered and signed-zero checks
   expect(Array.from(condition.warnings).length).toBeGreaterThan(0);
   expect(condition.instructs).toEqual(baseline.instructs);
 });
+
+test("native statically known float literal truthiness still folds", () => {
+  const ctx = compile("if (1.5) { let result = 1; }");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
