@@ -1,5 +1,5 @@
 // Recursion: stresses call/ret, argument marshalling and frame save/restore.
-function fib(n) {
+function fib(n: number): number {
   if (n < 2) return n;
   const a = fib(n - 1);
   const b = fib(n - 2);

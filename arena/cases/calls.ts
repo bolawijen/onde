@@ -1,5 +1,5 @@
 // Function calls, positional argument binding, local variables and return values.
-function mix(a, b, c) {
+function mix(a: number, b: number, c: number): number {
   const value = a * 3 + b * 2 - c;
   return value;
 }
