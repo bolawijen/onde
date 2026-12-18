@@ -1,5 +1,6 @@
 import { addWarning, warningKey } from "../diagnostic";
 import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, writeIntern } from "../name";
+import { astNameId, astTextEquals } from "./ast-text";
 import { funcIndex, funcIndexInSource } from "./functions";
 import { arrowBodyValue, visit } from "./codegen";
 import type { CompilerContext } from "./context";
@@ -28,8 +29,7 @@ function hasBunArgvReference(source: AstTable): boolean {
       if (receiver === -1 || property === -1 ||
           table.kinds[receiver] !== SyntaxKind.Identifier ||
           table.kinds[property] !== SyntaxKind.Identifier) continue;
-      if (readUtf8(table.source, table.starts[receiver], nodeLength(table, receiver)) === "Bun" &&
-          readUtf8(table.source, table.starts[property], nodeLength(table, property)) === "argv")
+      if (astTextEquals(table, receiver, "Bun") && astTextEquals(table, property, "argv"))
         return true;
     }
     return false;
@@ -130,7 +130,7 @@ function numericConstant(source: AstTable, index: number, ctx: CompilerContext):
     return Number.isFinite(value) ? value : undefined;
   }
   if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(readUtf8(source.source, source.starts[index], nodeLength(source, index)), ctx);
+    const id = astNameId(source, index, ctx);
     return readNumericConstant(id, ctx);
   }
   if (kind === SyntaxKind.ParenthesizedExpression)
@@ -487,7 +487,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         const name = source.firstChildren[declaration];
         const initializer = name === -1 ? -1 : source.nextSiblings[name];
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
-        const id = writeIntern(readUtf8(source.source, source.starts[name], nodeLength(source, name)), ctx);
+        const id = astNameId(source, name, ctx);
         const numericValue = initializer === -1 ? undefined : numericConstant(source, initializer, ctx);
         const owner = constantOwners.get(id);
         if (owner && owner.source !== source) {
