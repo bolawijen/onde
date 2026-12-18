@@ -78,9 +78,6 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
 /** Resolve a function from an already interned packed-AST identifier. */
 export function funcIndexInSourceById(id: number, source: AstTable, ctx: CompilerContext): number {
   if (id < 0) return -1;
-  let sourceFallback = -1;
-  let sourceFallbackAmbiguous = false;
-
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames[i] !== id) continue;
     const owner = ctx.funcOwnerSources[i] as AstTable | undefined;
@@ -99,18 +96,11 @@ export function funcIndexInSourceById(id: number, source: AstTable, ctx: Compile
       }
       return i;
     }
-
-    const candidateSource = owner === undefined ? bodySource : owner;
-    if (candidateSource !== undefined && source.source !== undefined &&
-        candidateSource.source === source.source) {
-      if (sourceFallback !== -1) sourceFallbackAmbiguous = true;
-      else sourceFallback = i;
-    }
+    if (owner === undefined && bodySource === source) return i;
   }
-
-  // Never fall back by name alone: a private function in a different module
-  // must not shadow a namespace constant with the same exported member name.
-  return !sourceFallbackAmbiguous ? sourceFallback : -1;
+  // No name-only fallback: a private function in another module must not
+  // shadow a namespace constant or function with the same name.
+  return -1;
 }
 
 // Record a call site: the rel32 operand to patch, and the callee it targets.
