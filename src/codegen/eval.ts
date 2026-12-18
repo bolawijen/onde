@@ -18,7 +18,7 @@ import { objectLiteralExpression } from "./eval-object-expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astText, astInternId, astNameId, astTextEquals } from "./ast-text";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeNameValue, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSource } from "./functions";
@@ -295,7 +295,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const property = receiver < 0 ? -1 : sourceTable.nextSiblings[receiver];
           if (receiver < 0 || property < 0) return false;
           const layout = objectValueLayout(sourceTable, receiver, context);
-          const propertyId = astNameId(sourceTable, property, context);
+          const propertyId = astInternId(sourceTable, property, context);
           const slot = objectPropertySlotById(layout, propertyId, context);
           const value = slot < 0 ? undefined : context.objectPropValues[slot];
           return slot >= 0 && context.objectPropValueTypes[slot] === PROP_NUMBER &&
