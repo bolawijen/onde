@@ -7,6 +7,7 @@ import {
   isBooleanConditionSupported,
   isBooleanOperandSupported,
   isStringValue,
+  knownTruthiness,
   literalNullishness,
 } from "../../src/codegen/eval-predicates";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -55,6 +56,16 @@ test("boolean condition analysis accepts comparisons and short-circuit logic", (
   expect(isBooleanConditionSupported(comparison.ast, comparison.index, createContext())).toBe(true);
   const logical = expression("const value = (1 < 2) && (2 !== 0);", SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(logical.ast, logical.index, createContext())).toBe(true);
+});
+
+test("known truthiness handles NaN, infinities, and zero", () => {
+  const nan = expression("const value = NaN;", SyntaxKind.Identifier);
+  const infinity = expression("const value = Infinity;", SyntaxKind.Identifier);
+  const zero = expression("const value = 0;", SyntaxKind.NumericLiteral);
+
+  expect(knownTruthiness(nan.ast, nan.index, createContext())).toBe(false);
+  expect(knownTruthiness(infinity.ast, infinity.index, createContext())).toBe(true);
+  expect(knownTruthiness(zero.ast, zero.index, createContext())).toBe(false);
 });
 
 test("string value analysis recognizes literals", () => {
