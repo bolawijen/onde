@@ -10,7 +10,7 @@ import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
-import { funcIndexById, functionReturnType } from "./functions";
+import { funcIndexById } from "./functions";
 
 export function isTypeScriptIntegerExpression(
   expression: ts.Expression, ctx: CompilerContext, depth = 0,
@@ -118,8 +118,7 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
   if (functionIndex < 0) return false;
   const source = ctx.funcSources[functionIndex] as AstTable | undefined;
   const declaration = ctx.funcStmts[functionIndex];
-  if (!source?.kinds || declaration < 0 ||
-      functionReturnType(source, declaration) !== "number") return false;
+  if (!source?.kinds || declaration < 0) return false;
 
   // Admit integer kernels only when their arguments are proven integers and
   // their body contains no fractional literal, division, string, or aggregate.
