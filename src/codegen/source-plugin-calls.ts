@@ -48,13 +48,18 @@ function writeIdentifierBufferArg(list: number, argIndex: number, id: number, ct
   const buffer = getBufferById(id, ctx);
   if (buffer === -1) return false;
   const size = bufferSize(buffer, ctx);
+  if (ctx.bufferLengths[buffer] === undefined) return false;
   if (size === 1) {
     // A stack-backed local buffer has metadata but no permanent name register.
     // Let register-argument lowering load its address into a scratch register.
     const register = readNameId(buffer, ctx);
     if (!isNameVarRegister(register ?? -1)) return false;
     writeArg(list, argIndex, ARG_BYTE_BUFFER, buffer, ctx);
-  } else writeArg(list, argIndex, ARG_TYPED_BUFFER, buffer, ctx);
+  } else {
+    // Byte arrays travel through ARG_ARRAY, not the generic typed-buffer ABI.
+    if (size === 8 && ctx.arrayVars[buffer] === 1) return false;
+    writeArg(list, argIndex, ARG_TYPED_BUFFER, buffer, ctx);
+  }
   return true;
 }
 

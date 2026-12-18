@@ -137,3 +137,12 @@ test("parses multiple template interpolations through the native parser helpers"
   expect(ast.starts[firstExpression]).toBe(sourceText.indexOf("value"));
   expect(ast.starts[secondExpression]).toBe(sourceText.indexOf("other"));
 });
+
+
+test("new constructor suffixes are parsed outside NewExpression", () => {
+  const ast = parse("const encoded = new TextEncoder().encode(\"hello\");");
+  const newExpression = ast.kinds.findIndex((kind) => kind === SyntaxKind.NewExpression);
+  expect(newExpression).toBeGreaterThanOrEqual(0);
+  const parent = parentIndices(ast)[newExpression];
+  expect(ast.kinds[parent]).toBe(SyntaxKind.PropertyAccessExpression);
+});

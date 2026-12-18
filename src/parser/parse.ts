@@ -1286,7 +1286,7 @@ function parseBinary(state: ParserState, minimum: number, allowIn: boolean) : nu
     }
   }
 
-function parseAtom(state: ParserState) : number {
+function parseAtom(state: ParserState, allowSuffix = true) : number {
     if (state.tokens.kinds[state.token] === SyntaxKind.OpenBracketToken) {
       const start = state.tokens.starts[state.token++];
       const literal = appendNode(state.ast, SyntaxKind.ArrayLiteralExpression, -1, start, 0);
@@ -1548,7 +1548,7 @@ function parseAtom(state: ParserState) : number {
       state.tokens.kinds[state.token] === SyntaxKind.MinusMinusToken || state.tokens.kinds[state.token] === SyntaxKind.TildeToken;
     if (isNew) {
       const start = state.tokens.starts[state.token++];
-      const callee = parseAtom(state);
+      const callee = parseAtom(state, false);
       let target = callee;
       if (state.tokens.kinds[state.token] === SyntaxKind.LessThanToken) {
         let angle = 0;
@@ -1591,7 +1591,7 @@ function parseAtom(state: ParserState) : number {
       const expression = appendNode(state.ast, SyntaxKind.NewExpression, -1, start, end - start);
       setNodeOperatorKind(state.ast, expression, SyntaxKind.NewKeyword);
       attachChild(state.ast, expression, target);
-      return expression;
+      return parseSuffix(state, expression);
     }
     if (isAwait || isTypeOf || isPrefix || isDelete) {
       const operatorKind = state.tokens.kinds[state.token];
@@ -1642,7 +1642,7 @@ function parseAtom(state: ParserState) : number {
       setNodeLength(state.ast, arrow, state.ast.starts[body] + nodeLength(state.ast, body) - start);
       return arrow;
     }
-    return parseSuffix(state, node);
+    return allowSuffix ? parseSuffix(state, node) : node;
   }
 
 function parseBindingPattern(state: ParserState, parent: number) : number {
