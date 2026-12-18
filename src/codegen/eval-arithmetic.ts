@@ -10,7 +10,7 @@ import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
   addImm, addReg, bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
-  bitwiseNot, bitwiseNot32, leaScaleAdd, neg, popReg, pushReg,
+  bitwiseNot32, leaScaleAdd, neg, popReg, pushReg,
   shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl, signExtend32To64, subImm, subReg,
 } from "./control-flow";
@@ -207,19 +207,7 @@ export function applyBinaryOperation(
     return true;
   }
   if (value && "imm" in value) {
-    if ((op === BIN_ADD || op === BIN_SUB || op === BIN_OR || op === BIN_XOR) && value.imm === 0) return true;
-    if (op === BIN_AND && (value.imm === 0 || value.imm === -1)) {
-      if (value.imm === 0) movImm(dest, 0, ctx);
-      return true;
-    }
-    if (op === BIN_OR && value.imm === -1) {
-      movImm(dest, -1, ctx);
-      return true;
-    }
-    if (op === BIN_XOR && value.imm === -1) {
-      bitwiseNot(dest, ctx);
-      return true;
-    }
+    if ((op === BIN_ADD || op === BIN_SUB) && value.imm === 0) return true;
     if (op === BIN_MUL && value.imm === 0) {
       movImm(dest, 0, ctx);
       return true;
