@@ -18,7 +18,7 @@ import { objectLiteralExpression } from "./eval-object-expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeNameValue, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSource } from "./functions";
@@ -118,7 +118,7 @@ function tableLogicalExpressionImpl(
   const hasFloatIdentifier = (node: number, depth = 0): boolean => {
     if (node < 0 || depth > 64) return false;
     if (table.kinds[node] === SyntaxKind.Identifier) {
-      const id = readIntern(astText(table, node), ctx);
+      const id = astNameId(table, node, ctx);
       return id >= 0 && ctx.floatVars[id] === 1;
     }
     for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
@@ -191,7 +191,7 @@ function tableNullishCoalesceExpressionImpl(
   // Null and undefined are represented by zero in the current value ABI.
   if (table.kinds[left] === SyntaxKind.NullKeyword ||
       table.kinds[left] === SyntaxKind.VoidExpression ||
-      table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
+      table.kinds[left] === SyntaxKind.Identifier && astTextEquals(table, left, "undefined") === true)
     return exprImpl(dest, table, ctx, right);
 
   const staticString = evalSourceString(table, left, ctx);
@@ -615,7 +615,7 @@ function constantTemplateString(
   if (kind === SyntaxKind.TrueKeyword) return "true";
   if (kind === SyntaxKind.FalseKeyword) return "false";
   if (kind === SyntaxKind.NullKeyword) return "null";
-  if (kind === SyntaxKind.Identifier && astText(table, node) === "undefined")
+  if (kind === SyntaxKind.Identifier && astTextEquals(table, node, "undefined") === true)
     return "undefined";
 
   if (kind === SyntaxKind.TemplateExpression) {
@@ -758,7 +758,7 @@ function deleteExpression(
       if (table.kinds[object] === SyntaxKind.Identifier) {
         const property = evalSourceString(table, argument, ctx);
         if (property !== undefined) {
-          const objectId = readIntern(astText(table, object), ctx);
+          const objectId = astNameId(table, object, ctx);
           const layout = objectId < 0 ? -1 : (ctx.objectLayouts[objectId] ?? -1);
           const slot = layout < 0 ? -1 : objectPropertySlot(layout, property, ctx);
           if (slot < 0) return false;
@@ -1060,7 +1060,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     // bindings live in stringVals rather than a machine register, so the
     // generic identifier evaluator cannot materialize them.
     if (list.kinds[nameNode] === SyntaxKind.Identifier) {
-      const sourceId = readIntern(astText(list, nameNode), ctx);
+      const sourceId = astNameId(list, nameNode, ctx);
       const sourceString = sourceId === -1 ? undefined : readU32(ctx.stringVals, sourceId);
       if (sourceString !== undefined && sourceString !== 0) {
         writeU32(ctx.stringVals, nameId, sourceString);
@@ -1097,23 +1097,23 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
            list.kinds[argument] === SyntaxKind.TypeArgument)) argument = list.nextSiblings[argument];
       const lastArgument = argument === -1 ? -1 : list.nextSiblings[argument];
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
-          lastArgument === -1 && astText(list, callee) === "Bytes" &&
+          lastArgument === -1 && astTextEquals(list, callee, "Bytes") === true &&
           list.kinds[argument] === SyntaxKind.PropertyAccessExpression) {
         const receiver = list.firstChildren[argument];
         const property = receiver === -1 ? -1 : list.nextSiblings[receiver];
         if (receiver !== -1 && property !== -1 &&
             list.kinds[receiver] === SyntaxKind.Identifier &&
-            astText(list, property) === "length" &&
+            astTextEquals(list, property, "length") === true &&
             allocBytesFromCString(astText(list, binding), astText(list, receiver), ctx))
           return;
       }
       const byteCapacity = byteInstanceCapacity(list, nameNode);
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier &&
-          astText(list, callee) === "Bytes" && byteCapacity !== undefined &&
+          astTextEquals(list, callee, "Bytes") === true && byteCapacity !== undefined &&
           allocDynamicBytes(astText(list, binding), byteCapacity, ctx))
         return;
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier &&
-          astText(list, callee) === "Bytes" && argument === -1 &&
+          astTextEquals(list, callee, "Bytes") === true && argument === -1 &&
           allocDynamicBytes(astText(list, binding), 8192, ctx))
         return;
       const capacity = argument === -1 ? undefined : constantNumber(list, argument, ctx);
