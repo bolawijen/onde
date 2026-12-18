@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../src/codegen/context";
-import { collectFunctions } from "../../../src/codegen/functions";
+import { collectFunctions, functionBlobs } from "../../../src/codegen/functions";
 import { sourceUserCall } from "../../../src/codegen/calls";
 import { SyntaxKind } from "../../../src/parser/syntax";
 import { readIntern, writeNameId } from "../../../src/name";
@@ -59,4 +59,38 @@ test("source function calls reject extra arguments before evaluating them", () =
   expect(Array.from(ctx.warnings)).toEqual([
     `source function call at byte ${ast.starts[call]} expects 2 arguments but got 3`,
   ]);
+});
+
+test("defaulted source parameter uses its initializer when the caller omits it", () => {
+  const ast = parse("function withDefault(value = 7) { return value; } withDefault();");
+  const ctx = createContext();
+  collectFunctions(ast, ctx);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+
+  expect(sourceUserCall(0, ast, call, ctx, () => true)).toBe(true);
+  expect(ctx.callFuncs).toEqual([0]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+
+  functionBlobs(0, ast, ctx);
+
+  expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  const code = Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length));
+  const defaultSeven = [0x49, 0xba, 7, 0, 0, 0, 0, 0, 0, 0];
+  expect(code.some((_, index) =>
+    defaultSeven.every((byte, offset) => code[index + offset] === byte),
+  )).toBe(true);
+});
+
+test("defaulted source parameter keeps the caller's supplied argument", () => {
+  const ast = parse("function withDefault(value = 7) { return value; } withDefault(3);");
+  const ctx = createContext();
+  collectFunctions(ast, ctx);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+
+  expect(sourceUserCall(0, ast, call, ctx, () => true)).toBe(true);
+  functionBlobs(0, ast, ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
 });
