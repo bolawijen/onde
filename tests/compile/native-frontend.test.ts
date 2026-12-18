@@ -6,6 +6,7 @@ import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { PARAM_LAYOUT_AST_TABLE } from "../../src/codegen/context";
+import { tableObjectAccess } from "../../src/codegen/eval-property-access";
 
 function nativeAst(_fileName: string, source: string) {
   return parseSourceText(source);
@@ -426,6 +427,28 @@ test("actual selfhost dependency graph preserves AstTable visit lowering", async
   generateModules(entry, modules, ctx, entryId, imports);
 
   expect(modules.length).toBeGreaterThan(10);
+  const visitIndex = ctx.funcSources.findIndex((source, index) =>
+    source === modules.find(module => module.sourceId === process.cwd() + "/src/codegen/codegen.ts")?.ast &&
+    ctx.funcOwnerSources[index] === source &&
+    readInternText(ctx.funcNames[index], ctx) === "visit"
+  );
+  expect(visitIndex).toBeGreaterThanOrEqual(0);
+  const parameterStart = ctx.funcParamStarts[visitIndex];
+  expect(readInternText(ctx.funcParamNames[parameterStart + 1], ctx)).toBe("table");
+  expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
+
+  ctx.activeFunction = visitIndex;
+  const codegenSource = ctx.funcSources[visitIndex];
+  const target = codegenSource.kinds.findIndex((kind, index) => {
+    if (kind !== SyntaxKind.PropertyAccessExpression || codegenSource.starts[index] !== 38469) return false;
+    const receiver = codegenSource.firstChildren[index];
+    const property = receiver < 0 ? -1 : codegenSource.nextSiblings[receiver];
+    return receiver >= 0 && property >= 0 &&
+      readUtf8(codegenSource.source, codegenSource.starts[receiver], nodeLength(codegenSource, receiver)) === "table" &&
+      readUtf8(codegenSource.source, codegenSource.starts[property], nodeLength(codegenSource, property)) === "kinds";
+  });
+  expect(target).toBeGreaterThanOrEqual(0);
+  expect(tableObjectAccess(codegenSource, target, ctx, () => false)).toBeDefined();
   expect(Array.from(ctx.warnings).some(warning =>
     warning.includes("PropertyAccessExpression at byte 38469")
   )).toBe(false);
