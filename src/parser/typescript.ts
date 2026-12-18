@@ -249,49 +249,49 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       // Preserve operator metadata from TypeScript AST nodes for the compatibility frontend.
       switch (node.kind) {
         case ts.SyntaxKind.BinaryExpression: {
-          const operator = (node as ts.BinaryExpression).operatorToken.kind;
+          const operator = parserKind((node as ts.BinaryExpression).operatorToken.kind);
           table.operatorKinds[index] = operator;
-          if (operator === ts.SyntaxKind.AmpersandAmpersandToken)
+          if (operator === SyntaxKind.AmpersandAmpersandToken)
             table.flags[index] |= AST_FLAG_LOGICAL_AND;
-          else if (operator === ts.SyntaxKind.BarBarToken)
+          else if (operator === SyntaxKind.BarBarToken)
             table.flags[index] |= AST_FLAG_LOGICAL_OR;
           break;
         }
         case ts.SyntaxKind.PrefixUnaryExpression:
         case ts.SyntaxKind.PostfixUnaryExpression:
-          table.operatorKinds[index] = (node as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression).operator;
+          table.operatorKinds[index] = parserKind((node as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression).operator);
           break;
         case ts.SyntaxKind.PropertyAccessExpression: {
           const optional = (node as ts.PropertyAccessExpression).questionDotToken;
-          table.operatorKinds[index] = optional?.kind ?? ts.SyntaxKind.DotToken;
+          table.operatorKinds[index] = optional ? parserKind(optional.kind) : SyntaxKind.DotToken;
           if (optional) table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
           break;
         }
         case ts.SyntaxKind.ElementAccessExpression: {
           const optional = (node as ts.ElementAccessExpression).questionDotToken;
           if (optional) {
-            table.operatorKinds[index] = optional.kind;
+            table.operatorKinds[index] = parserKind(optional.kind);
             table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
           }
           break;
         }
         case ts.SyntaxKind.NonNullExpression:
-          table.operatorKinds[index] = ts.SyntaxKind.ExclamationToken;
+          table.operatorKinds[index] = SyntaxKind.ExclamationToken;
           break;
         case ts.SyntaxKind.ConditionalExpression:
-          table.operatorKinds[index] = ts.SyntaxKind.QuestionToken;
+          table.operatorKinds[index] = SyntaxKind.QuestionToken;
           break;
         case ts.SyntaxKind.NewExpression:
-          table.operatorKinds[index] = ts.SyntaxKind.NewKeyword;
+          table.operatorKinds[index] = SyntaxKind.NewKeyword;
           break;
         case ts.SyntaxKind.AwaitExpression:
-          table.operatorKinds[index] = ts.SyntaxKind.AwaitKeyword;
+          table.operatorKinds[index] = SyntaxKind.AwaitKeyword;
           break;
         case ts.SyntaxKind.TypeOfExpression:
-          table.operatorKinds[index] = ts.SyntaxKind.TypeOfKeyword;
+          table.operatorKinds[index] = SyntaxKind.TypeOfKeyword;
           break;
         case ts.SyntaxKind.DeleteExpression:
-          table.operatorKinds[index] = ts.SyntaxKind.DeleteKeyword;
+          table.operatorKinds[index] = SyntaxKind.DeleteKeyword;
           break;
       }
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
