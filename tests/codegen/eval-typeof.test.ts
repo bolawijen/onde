@@ -54,3 +54,17 @@ test("typeof module lookup ignores locals declared inside other functions", () =
   )).toBe(true);
   expect(internedText(ctx).split(String.fromCharCode(0))).not.toContain("string");
 });
+
+test("typeof does not classify a shadowing parameter as a global function", () => {
+  const ctx = createContext();
+  generate(parse(
+    "function helper() { return 1; } " +
+    "function inspect(helper) { return typeof helper; } " +
+    "const kind = inspect(42);",
+  ), ctx);
+
+  expect(Array.from(ctx.warnings).some(message =>
+    message.includes("TypeOfExpression") || message.includes("typeof")
+  )).toBe(true);
+  expect(internedText(ctx).split(String.fromCharCode(0))).not.toContain("function");
+});
