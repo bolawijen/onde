@@ -5,7 +5,7 @@ import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, stackArgumentAreaSize } from "./functions";
-import { argRegister, funcIndexInSourceById, recordCall } from "./functions";
+import { argRegister, funcIndexInSourceById, functionParameterInitializer, requiredFunctionParameterCount, recordCall } from "./functions";
 import { addImm, call, load, movFloatImm, movImm, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { tableTypeof } from "./call-types";
@@ -253,9 +253,15 @@ export function sourceUserCall(
     return false;
   }
   const parameterCount = ctx.funcParamCounts[fi] ?? 0;
-  if (argumentCount !== parameterCount) {
+  const functionSource = ctx.funcSources[fi] as AstTable;
+  const declaration = ctx.funcStmts[fi];
+  const requiredCount = requiredFunctionParameterCount(functionSource, declaration, parameterCount);
+  if (argumentCount < requiredCount || argumentCount > parameterCount) {
+    const expected = requiredCount === parameterCount
+      ? `expects ${parameterCount} arguments`
+      : `expects ${requiredCount} to ${parameterCount} arguments`;
     ctx.warnings.add(
-      `source function call at byte ${table.starts[index]} expects ${parameterCount} arguments but got ${argumentCount}`,
+      `source function call at byte ${table.starts[index]} ${expected} but got ${argumentCount}`,
     );
     return false;
   }
@@ -263,7 +269,7 @@ export function sourceUserCall(
   // shape. Infer each parameter's layout from the object arguments at call
   // sites, then use that shape while lowering property access in the body.
   const layoutStart = ctx.funcParamStarts[fi] ?? 0;
-  for (let parameter = 0; parameter < parameterCount; parameter++) {
+  for (let parameter = 0; parameter < argumentCount; parameter++) {
     const inferred = objectValueLayout(table, argumentsList[parameter], ctx);
     if (inferred >= 0) {
       const layoutIndex = layoutStart + parameter;
@@ -285,12 +291,14 @@ export function sourceUserCall(
     return false;
   }
   // Tag the target parameter so its indexed reads use the forwarded argv vector.
-  for (let parameter = 0; parameter < parameterCount; parameter++) {
+  for (let parameter = 0; parameter < argumentCount; parameter++) {
     if (isBunArgv(table, argumentsList[parameter])) {
       const parameterId = ctx.funcParamNames[layoutStart + parameter];
       if (parameterId !== undefined) ctx.arrayVars[parameterId] = 2;
     }
   }
+  // Pass the actual arity in a reserved caller-saved register for defaulted prologue slots.
+  movImm(11, argumentCount, ctx);
   recordCall(call(ctx), fi, ctx);
   if (ctx.activeFunction === undefined || ctx.activeFunction < 0) {
     const returnParam = ctx.funcReturnParamIndices[fi] ?? -1;
