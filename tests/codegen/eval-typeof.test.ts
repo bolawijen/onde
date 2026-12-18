@@ -59,6 +59,24 @@ test("table typeof reads primitive annotations from packed function parameter sp
   expect(tableTypeof(table, parameterNames[2], ctx)).toBe("string");
 });
 
+test("recursive fib keeps packed parameter annotations safe during native lowering", () => {
+  const ctx = createContext();
+  generate(parse(
+    "function fib(n: number): number { " +
+    "if (n < 2) return n; " +
+    "const a = fib(n - 1); " +
+    "const b = fib(n - 2); " +
+    "return a + b; " +
+    "} " +
+    "const r = fib(30); " +
+    "if (r == 832040) process.exit(0); " +
+    "process.exit(1);",
+  ), ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("typeof uses a boolean parameter annotation inside a function", () => {
   const ctx = createContext();
   generate(parse(
