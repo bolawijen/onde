@@ -1,5 +1,5 @@
 import type { AstTable } from "../parser/ast";
-import { readIntern } from "../name";
+import { readIntern, writeIntern } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
@@ -10,8 +10,8 @@ import { applyBinaryOperation } from "./eval-arithmetic";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tableObjectAccess } from "./eval-property-access";
 import { objectValueLayout } from "./eval-object-layout";
-import { loadElem, popReg, pushReg, storeElem } from "./control-flow";
-import { PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN } from "./tables";
+import { loadElem, movImm, popReg, pushReg, storeElem } from "./control-flow";
+import { evalSourceString, stringAddr, PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN, PROP_UNDEFINED, objectPropertySlotById } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, operatorText } from "../parser/ast";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
@@ -127,14 +127,133 @@ export function assignTableIdentifierValue(
   return true;
 }
 
+function staticElementPropertyKey(
+  table: AstTable, argument: number, ctx: CompilerContext,
+): string | undefined {
+  const stringValue = evalSourceString(table, argument, ctx);
+  if (stringValue !== undefined) return stringValue;
+  const numericValue = constantNumber(table, argument, ctx);
+  return numericValue !== undefined && Number.isFinite(numericValue)
+    ? String(numericValue)
+    : undefined;
+}
+
+function tablePropertyValueType(table: AstTable, value: number, ctx: CompilerContext): number {
+  const kind = table.kinds[value];
+  if (kind === SyntaxKind.NullKeyword) return PROP_OBJECT;
+  const type = tableTypeof(table, value, ctx);
+  switch (type) {
+    case "string": return PROP_STRING;
+    case "number":
+    case "bigint": return PROP_NUMBER;
+    case "boolean": return PROP_BOOLEAN;
+    case "object": return PROP_OBJECT;
+    case "undefined": return PROP_UNDEFINED;
+    default: return PROP_UNKNOWN;
+  }
+}
+
+function assignTableObjectElement(
+  table: AstTable,
+  left: number,
+  right: number,
+  operator: string,
+  ctx: CompilerContext,
+  callbacks: AssignmentCallbacks,
+): boolean | undefined {
+  if ((table.flags[left] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
+  const object = table.firstChildren[left];
+  const argument = object < 0 ? -1 : table.nextSiblings[object];
+  if (object < 0 || argument < 0) return false;
+  const key = staticElementPropertyKey(table, argument, ctx);
+  if (key === undefined) return undefined;
+
+  const layout = objectValueLayout(table, object, ctx);
+  if (layout < 0) return undefined;
+  const slot = objectPropertySlotById(layout, writeIntern(key, ctx), ctx);
+  // Fixed object layouts cannot grow at runtime. Do not pretend that a new
+  // property was added when no slot was reserved by the literal layout.
+  if (slot < 0) return false;
+
+  const offset = (slot - ctx.objectPropStarts[layout]) * 8;
+  if (!Number.isSafeInteger(offset) || offset < -0x80000000 || offset > 0x7fffffff)
+    return false;
+
+  let assignedLayout = -1;
+  if (operator === "=" && table.kinds[right] === SyntaxKind.ObjectLiteralExpression) {
+    const registered = registerObjectLiteral(table, right, ctx);
+    if (registered === undefined) return false;
+    assignedLayout = registered;
+  } else if (operator === "=" &&
+      (table.kinds[right] === SyntaxKind.Identifier ||
+       table.kinds[right] === SyntaxKind.PropertyAccessExpression ||
+       table.kinds[right] === SyntaxKind.CallExpression)) {
+    assignedLayout = objectValueLayout(table, right, ctx);
+  }
+
+  const base = 10;
+  if (table.kinds[object] === SyntaxKind.Identifier) {
+    const id = readIntern(astText(table, object), ctx);
+    if (id < 0 || nameValueRegister(id, base, ctx) === undefined) return false;
+  } else if (!callbacks.evaluate(base, table, ctx, object)) {
+    return false;
+  }
+
+  const checkpoint = ctx.instructs.length;
+  const previousType = ctx.objectPropValueTypes[slot] ?? PROP_UNKNOWN;
+  const staticString = operator === "=" ? evalSourceString(table, right, ctx) : undefined;
+  const numericValue = operator === "=" ? constantNumber(table, right, ctx) : undefined;
+  const rightType = operator === "=" ? tablePropertyValueType(table, right, ctx) : PROP_UNKNOWN;
+
+  pushReg(base, ctx);
+  let lowered: boolean;
+  if (operator === "=") {
+    if (staticString !== undefined) {
+      stringAddr(11, staticString, ctx);
+      lowered = true;
+    } else {
+      lowered = callbacks.evaluate(11, table, ctx, right);
+    }
+  } else {
+    loadElem(11, base, offset, 8, false, ctx);
+    lowered = callbacks.applyCompound(11, operator, table, right, ctx);
+  }
+  popReg(base, ctx);
+  if (!lowered) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
+
+  storeElem(base, offset, 11, 8, ctx);
+  ctx.objectPropValues[slot] = undefined;
+  ctx.objectPropObjectIds[slot] = operator === "=" ? assignedLayout : -1;
+  if (operator === "=") {
+    ctx.objectPropValueTypes[slot] = rightType;
+    if (rightType === PROP_STRING && staticString !== undefined)
+      ctx.objectPropValues[slot] = writeIntern(staticString, ctx);
+    else if (rightType === PROP_NUMBER && numericValue !== undefined)
+      ctx.objectPropValues[slot] = numericValue;
+  } else if (operator === "+=" && (previousType === PROP_STRING || rightType === PROP_STRING)) {
+    ctx.objectPropValueTypes[slot] = PROP_STRING;
+  } else if (operator === "+=" && previousType === PROP_NUMBER) {
+    ctx.objectPropValueTypes[slot] = PROP_NUMBER;
+  } else {
+    ctx.objectPropValueTypes[slot] = operator === "+=" ? PROP_UNKNOWN : PROP_NUMBER;
+  }
+  return true;
+}
+
 export function assignTableAssignment(
   table: AstTable, index: number, ctx: CompilerContext, callbacks: AssignmentCallbacks,
 ): boolean {
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
   const operator = operatorText(table, index);
-  if (table.kinds[left] === SyntaxKind.ElementAccessExpression)
+  if (table.kinds[left] === SyntaxKind.ElementAccessExpression) {
+    const objectAssignment = assignTableObjectElement(table, left, right, operator, ctx, callbacks);
+    if (objectAssignment !== undefined) return objectAssignment;
     return assignTableElement(table, left, right, ctx, callbacks.evaluate);
+  }
   if (table.kinds[left] === SyntaxKind.PropertyAccessExpression) {
     const access = tableObjectAccess(table, left, ctx, callbacks.evaluate);
     if (!access) return false;
