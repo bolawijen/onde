@@ -58,12 +58,4 @@ export function isArray(args: number, ctx: CompilerContext): number {
   throw new TypeError(`Array.isArray cannot classify an unknown runtime value yet${detail}`);
 }
 
-plugin({
-  name: "array",
-  modules: [{
-    specifier: "Array",
-    loader: "object",
-    memberNames: ["isArray"],
-    memberFunctions: [isArray],
-  }],
-});
+plugin([["Array", "object", ["isArray"], [isArray]]]);
