@@ -82,3 +82,21 @@ test("computed object reads do not fold an unchanged let string alias", () => {
 
   expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
 });
+
+test("computed object reads do not fold a module const shadowed by a function parameter", () => {
+  const ctx = compile(
+    'const key = "value"; let state = { value: 1 }; ' +
+    'function read(key: string) { return state[key]; }',
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
+});
+
+test("computed object reads do not fold a const declared inside a nested block", () => {
+  const ctx = compile(
+    'let state = { value: 1 }; if (true) { const key = "value"; } ' +
+    'const result = state[key];',
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
+});
