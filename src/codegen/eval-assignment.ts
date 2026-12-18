@@ -451,9 +451,10 @@ export function assignTableAssignment(
       }
       storeElem(10, access.offset, 11, 8, ctx);
     }
-    // Runtime property writes invalidate the literal value even when the RHS
-    // is a compile-time constant; keep the declared value type separately.
-    ctx.objectPropValues[access.slot] = undefined;
+    const assignedNumber = operator === SyntaxKind.EqualsToken
+      ? constantNumber(table, right, ctx) : undefined;
+    ctx.objectPropValues[access.slot] = assignedNumber !== undefined &&
+      Number.isSafeInteger(assignedNumber) ? assignedNumber : undefined;
     ctx.objectPropObjectIds[access.slot] = assignedLayout;
     // Compound assignment updates the existing value; its result type is
     // not necessarily the RHS type. In particular, string += identifier is
