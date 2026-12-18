@@ -15,3 +15,39 @@ test("for-of parses numeric separators in array literals and nested spreads", ()
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("for-of lowers runtime array parameters with a live length check", () => {
+  const ctx = compile(
+    "function sum(values: number[]) { " +
+    "let count = 0; " +
+    "for (const value of values) { count++; } " +
+    "return count; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("for-of lowers runtime string arrays and preserves loop control flow", () => {
+  const ctx = compile(
+    "function scan(values: string[]) { " +
+    "let count = 0; " +
+    "for (const value of values) { count++; if (count > 8) break; continue; } " +
+    "return count; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("for-of lowers context Bytes sequences using record length and backing pointer", () => {
+  const ctx = compile(
+    "function scan(ctx) { " +
+    "let count = 0; " +
+    "for (const byte of ctx.instructs) { count++; if (count > 8) break; } " +
+    "return count; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});

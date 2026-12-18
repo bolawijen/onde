@@ -4,11 +4,11 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameId, writeIntern, writeNameLocation, pushLocalNameScope, popLocalNameScope } from "../name";
 import { isModule } from "../plugin";
-import { addImm, cmp, cmpByteIndexedImm, cmpJccFalse, jccFalse, jmp, load, patchJump, movImm, movReg, store, subImm } from "./control-flow";
+import { addImm, cmp, cmpByteIndexedImm, cmpJccFalse, jccFalse, jmp, load, loadElem, loadElemIndexed, patchJump, movImm, movReg, store, subImm } from "./control-flow";
 import { movPatch, patchImm32 } from "./patch";
 import { exitProcess, SYS_WRITE } from "./syscall";
-import { collectFunctions, functionBlobs, inFunction, recordReturn, recordExceptionReturn } from "./functions";
-import { evalSourceString, resetTables } from "./tables";
+import { collectFunctions, functionBlobs, inFunction, recordReturn, recordExceptionReturn, functionReturnArrayInfo } from "./functions";
+import { evalSourceString, resetTables, getBufferById, bufferSize, bufferSigned } from "./tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
   evalCall,
@@ -24,10 +24,11 @@ import { astNameId, astTextEquals, internAstNames } from "./ast-text";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { arrayLiteralElements } from "./eval-array";
+import { contextSequenceElementSize } from "./context-sequences";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { tableTypeof } from "./call-types";
-import { CMP_NE } from "./ops";
-import { storeNameLocation } from "./local-storage";
+import { CMP_LT, CMP_NE } from "./ops";
+import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
 
 type CodegenCheckpoint = Record<string, unknown> & {
@@ -431,6 +432,33 @@ function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContex
 function forOfStringValues(table: AstTable, iterable: number): IterationValue[] {
   return Array.from(astLiteralText(table, iterable), (value) => ({ str: value }));
 }
+function forOfConstArrayInitializer(table: AstTable, iterable: number, ctx: CompilerContext): number {
+  if (table.kinds[iterable] !== SyntaxKind.Identifier ||
+      (!astTextEquals(table, iterable, "CONTEXT_BYTE_SEQUENCE_FIELDS") &&
+       !astTextEquals(table, iterable, "CONTEXT_WORD_SEQUENCE_FIELDS"))) return -1;
+  const nameId = astNameId(table, iterable, ctx);
+  if (nameId < 0) return -1;
+  for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
+    if (table.kinds[statement] !== SyntaxKind.VariableStatement ||
+        (table.flags[statement] & AST_FLAG_CONST) === 0) continue;
+    for (let group = table.firstChildren[statement]; group !== -1; group = table.nextSiblings[group]) {
+      let declaration = group;
+      const list = table.kinds[group] === SyntaxKind.VariableDeclarationList;
+      if (list) declaration = table.firstChildren[group];
+      else if (table.kinds[group] !== SyntaxKind.VariableDeclaration) continue;
+      for (; declaration !== -1; declaration = table.nextSiblings[declaration]) {
+        if (table.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
+        const name = table.firstChildren[declaration];
+        const value = name === -1 ? -1 : table.nextSiblings[name];
+        if (name !== -1 && astNameId(table, name, ctx) === nameId &&
+            value !== -1 && table.kinds[value] === SyntaxKind.ArrayLiteralExpression) return value;
+        if (!list) break;
+      }
+    }
+  }
+  return -1;
+}
+
 function forOfArrayResult(
   table: AstTable, nameNode: number, iterable: number, ctx: CompilerContext,
 ): { name: string; values: IterationValue[]; body: number } | undefined {
@@ -450,8 +478,138 @@ function forOfValues(table: AstTable, index: number, ctx: CompilerContext): { na
 
   if (table.kinds[iterable] === SyntaxKind.StringLiteral || table.kinds[iterable] === SyntaxKind.NoSubstitutionTemplateLiteral)
     return { name: forOfName(table, nameNode), body: table.nextSiblings[iterable], values: forOfStringValues(table, iterable) };
-  if (table.kinds[iterable] !== SyntaxKind.ArrayLiteralExpression) return undefined;
-  return forOfArrayResult(table, nameNode, iterable, ctx);
+  if (table.kinds[iterable] === SyntaxKind.ArrayLiteralExpression)
+    return forOfArrayResult(table, nameNode, iterable, ctx);
+  const constantArray = forOfConstArrayInitializer(table, iterable, ctx);
+  if (constantArray !== -1) {
+    const values = forOfArrayValues(table, constantArray, ctx);
+    if (values === undefined) return undefined;
+    return { name: forOfName(table, nameNode), body: table.nextSiblings[iterable], values };
+  }
+  return undefined;
+}
+
+type ForOfRuntimeLayout = {
+  size: number;
+  signed: boolean;
+  stringElements: boolean;
+  integerElements: boolean;
+  bytesRecord: boolean;
+};
+
+function forOfRuntimeLayout(table: AstTable, iterable: number, ctx: CompilerContext): ForOfRuntimeLayout | undefined {
+  const contextSize = contextSequenceElementSize(table, iterable, ctx);
+  if (contextSize !== undefined) {
+    let stringElements = false;
+    if (table.kinds[iterable] === SyntaxKind.PropertyAccessExpression) {
+      const receiver = table.firstChildren[iterable];
+      const field = receiver === -1 ? -1 : table.nextSiblings[receiver];
+      if (field !== -1) {
+        stringElements = astTextEquals(table, field, "localModuleSpecs") ||
+          astTextEquals(table, field, "localModuleImportSpecs") ||
+          astTextEquals(table, field, "moduleSourceNames") ||
+          astTextEquals(table, field, "warningMessages") ||
+          astTextEquals(table, field, "pluginErrors") ||
+          astTextEquals(table, field, "ignoredImports");
+      }
+    }
+    return {
+      size: contextSize, signed: false, stringElements,
+      integerElements: contextSize < 8, bytesRecord: contextSize === 1,
+    };
+  }
+  const kind = table.kinds[iterable];
+  if (kind === SyntaxKind.Identifier) {
+    const id = astNameId(table, iterable, ctx);
+    const buffer = getBufferById(id, ctx);
+    if (buffer !== -1) return {
+      size: bufferSize(buffer, ctx), signed: bufferSigned(buffer, ctx),
+      stringElements: ctx.arrayVars[id] === 1 && bufferSigned(buffer, ctx),
+      integerElements: ctx.integerArrayVars[id] === 1 || bufferSize(buffer, ctx) < 8,
+      bytesRecord: false,
+    };
+  }
+  if (kind === SyntaxKind.CallExpression) {
+    const result = functionReturnArrayInfo(table, iterable, ctx);
+    if (result !== undefined) return {
+      size: result.size, signed: result.stringElements,
+      stringElements: result.stringElements, integerElements: result.integerElements,
+      bytesRecord: false,
+    };
+  }
+  if (kind === SyntaxKind.BinaryExpression &&
+      table.operatorKinds[iterable] === SyntaxKind.QuestionQuestionToken) {
+    const left = table.firstChildren[iterable];
+    const right = left === -1 ? -1 : table.nextSiblings[left];
+    if (left !== -1) {
+      const leftLayout = forOfRuntimeLayout(table, left, ctx);
+      if (leftLayout !== undefined) return leftLayout;
+    }
+    if (right !== -1) return forOfRuntimeLayout(table, right, ctx);
+  }
+  return undefined;
+}
+
+function forOfRuntimeArray(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const initializer = table.firstChildren[index];
+  if (initializer === -1 || table.kinds[initializer] !== SyntaxKind.VariableStatement) return false;
+  const group = table.firstChildren[initializer];
+  const declaration = group === -1 ? -1 :
+    table.kinds[group] === SyntaxKind.VariableDeclarationList ? table.firstChildren[group] : group;
+  const nameNode = declaration === -1 ? -1 : table.firstChildren[declaration];
+  const iterable = table.nextSiblings[initializer];
+  const body = iterable === -1 ? -1 : table.nextSiblings[iterable];
+  if (nameNode === -1 || table.kinds[nameNode] !== SyntaxKind.Identifier ||
+      iterable === -1 || body === -1) return false;
+  const layout = forOfRuntimeLayout(table, iterable, ctx);
+  if (layout === undefined || layout.size <= 0 || layout.size > 8) return false;
+
+  const hiddenBaseId = ctx.localNames
+    ? 0x70000000 - index * 2
+    : 0x70000000 - ctx.globalNameIds.length;
+  const baseLocation = writeNameLocation(hiddenBaseId, ctx);
+  const indexLocation = writeNameLocation(hiddenBaseId - 1, ctx);
+  const valueLocation = writeNameLocation(astNameId(table, nameNode, ctx), ctx);
+  if (baseLocation === undefined || indexLocation === undefined || valueLocation === undefined) return false;
+  const frame = ctx.functionFrame ?? undefined;
+
+  if (!expr(8, table, ctx, iterable)) return false;
+  storeNameLocation(baseLocation, 8, frame, ctx);
+  movImm(10, 0, ctx);
+  storeNameLocation(indexLocation, 10, frame, ctx);
+
+  const head = ctx.instructs.length;
+  loadNameLocation(8, baseLocation, frame, ctx);
+  if (layout.bytesRecord) {
+    loadElem(9, 8, 0, 8, false, ctx);
+    loadElem(10, 8, 8, 8, false, ctx);
+  } else {
+    loadElem(10, 8, -16, 8, false, ctx);
+    movReg(9, 8, ctx);
+  }
+  loadNameLocation(11, indexLocation, frame, ctx);
+  cmp({ reg: 11 }, { reg: 10 }, ctx);
+  const done = jccFalse(cmpJccFalse(CMP_LT), ctx);
+  if (layout.bytesRecord) loadElemIndexed(R_RAX, 9, 11, 1, false, ctx);
+  else loadElemIndexed(R_RAX, 9, 11, layout.size, layout.signed, ctx);
+  storeNameLocation(valueLocation, R_RAX, frame, ctx);
+  const valueId = astNameId(table, nameNode, ctx);
+  ctx.runtimeStringVars[valueId] = layout.stringElements ? 1 : 0;
+  ctx.integerVars[valueId] = layout.integerElements ? 1 : 0;
+  ctx.floatVars[valueId] = 0;
+  ctx.booleanVars[valueId] = 0;
+
+  beginLoop(ctx);
+  visit(body, table, ctx);
+  patchContinues(ctx.loopContinueStarts[ctx.loopContinueStarts.length - 1], ctx.instructs.length, ctx);
+  loadNameLocation(10, indexLocation, frame, ctx);
+  addImm(10, 1, ctx);
+  storeNameLocation(indexLocation, 10, frame, ctx);
+  const back = jmp(ctx);
+  patchJump(back, head, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  endLoop(ctx.instructs.length, ctx);
+  return true;
 }
 
 function appendForInObjectKeys(
@@ -838,6 +996,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
     case SyntaxKind.ForOfStatement: {
       const loop = forOfValues(table, index, ctx);
       if (!loop) {
+        if (forOfRuntimeArray(table, index, ctx)) return;
         addWarning(ctx, `source ForOfStatement at byte ${table.starts[index]} is not lowered`);
         return;
       }

@@ -14,7 +14,16 @@ function moduleSymbolText(source: AstTable, node: number): string {
   return "";
 }
 
-function addVariableExportNames(source: AstTable, statement: number, names: Set<string>): void {
+function addExportName(names: Set<string>, values: string[], name: string): void {
+  if (!names.has(name)) {
+    names.add(name);
+    values.push(name);
+  }
+}
+
+function addVariableExportNames(
+  source: AstTable, statement: number, names: Set<string>, values: string[],
+): void {
   for (let child = source.firstChildren[statement]; child !== -1; child = source.nextSiblings[child]) {
     let declaration = child;
     const list = source.kinds[child] === SyntaxKind.VariableDeclarationList;
@@ -24,7 +33,7 @@ function addVariableExportNames(source: AstTable, statement: number, names: Set<
       if (source.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
       const name = source.firstChildren[declaration];
       if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-        names.add(moduleSymbolText(source, name));
+        addExportName(names, values, moduleSymbolText(source, name));
       if (!list) break;
     }
   }
@@ -105,52 +114,53 @@ export function validateUniqueExports(source: AstTable, specifier: string, ctx: 
   return true;
 }
 
-function addExportSpecifiers(source: AstTable, child: number, names: Set<string>): void {
+function addExportSpecifiers(source: AstTable, child: number, names: Set<string>, values: string[]): void {
   for (let specifier = source.firstChildren[child]; specifier !== -1; specifier = source.nextSiblings[specifier]) {
     if (source.kinds[specifier] !== SyntaxKind.ExportSpecifier) continue;
     const imported = source.firstChildren[specifier];
     if (imported === -1) continue;
     const exported = source.nextSiblings[imported] === -1 ? imported : source.nextSiblings[imported];
-    names.add(moduleSymbolText(source, exported));
+    addExportName(names, values, moduleSymbolText(source, exported));
   }
 }
 
-function addNamedExports(source: AstTable, node: number, names: Set<string>): void {
+function addNamedExports(source: AstTable, node: number, names: Set<string>, values: string[]): void {
   for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
-    if (source.kinds[child] === SyntaxKind.NamedExports) addExportSpecifiers(source, child, names);
+    if (source.kinds[child] === SyntaxKind.NamedExports) addExportSpecifiers(source, child, names, values);
   }
 }
 
-export function exportedNames(source: AstTable): Set<string> {
+export function exportedNames(source: AstTable, output?: string[]): Set<string> {
   const names = new Set<string>();
+  const values = output === undefined ? [] : output;
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     const kind = source.kinds[node];
     if (kind === SyntaxKind.ExportAssignment) {
-      names.add("default");
+      addExportName(names, values, "default");
       continue;
     }
     if (kind === SyntaxKind.ExportDeclaration) {
-      addNamedExports(source, node, names);
+      addNamedExports(source, node, names, values);
       for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
         if (source.kinds[child] !== SyntaxKind.NamespaceExport) continue;
         const name = source.firstChildren[child];
-        if (name !== -1) names.add(moduleSymbolText(source, name));
+        if (name !== -1) addExportName(names, values, moduleSymbolText(source, name));
       }
       continue;
     }
     if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.VariableStatement && kind !== SyntaxKind.ClassDeclaration) continue;
     if ((source.flags[node] & AST_FLAG_DEFAULT_EXPORT) !== 0) {
-      names.add("default");
+      addExportName(names, values, "default");
       continue;
     }
     if ((source.flags[node] & AST_FLAG_EXPORTED) === 0) continue;
     if (kind === SyntaxKind.VariableStatement) {
-      addVariableExportNames(source, node, names);
+      addVariableExportNames(source, node, names, values);
       continue;
     }
     const name = source.firstChildren[node];
     if (name !== -1 && source.kinds[name] === SyntaxKind.Identifier)
-      names.add(moduleSymbolText(source, name));
+      addExportName(names, values, moduleSymbolText(source, name));
   }
   return names;
 }

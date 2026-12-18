@@ -604,11 +604,13 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       const dependency = linkedDependency(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
       if (!dependency) continue;
       if (info.namespace) {
-        const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) ?? new Set<string>();
+        const exportNames: string[] = [];
+        exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports, exportNames);
         ctx.namespaceImportIds.push(writeIntern(info.namespace, ctx));
         ctx.namespaceImportStarts.push(ctx.namespaceImportMemberIds.length);
         let count = 0;
-        for (const member of exports) {
+        for (let memberIndex = 0; memberIndex < exportNames.length; memberIndex++) {
+          const member = exportNames[memberIndex];
           const resolved = resolveExportBinding(dependency.ast, member, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
           if (resolved === undefined) continue;
           const target = funcIndexInSource(resolved.localName, resolved.source, ctx);
@@ -688,11 +690,13 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
       const dependency = linkedDependency(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
       if (!dependency) continue;
       if (info.namespace) {
-        const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) ?? new Set<string>();
+        const exportNames: string[] = [];
+        exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports, exportNames);
         ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
         ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
         let count = 0;
-        for (const member of exports) {
+        for (let memberIndex = 0; memberIndex < exportNames.length; memberIndex++) {
+          const member = exportNames[memberIndex];
           const resolved = resolveExportBinding(dependency.ast, member, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
           if (resolved === undefined || funcIndexInSource(resolved.localName, resolved.source, ctx) !== -1) continue;
           const id = readIntern(resolved.localName, ctx);

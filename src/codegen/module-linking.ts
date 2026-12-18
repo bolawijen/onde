@@ -59,6 +59,7 @@ function collectExportedNames(
   sourceId: string | undefined,
   dependencies: LinkedSource[],
   imports: LinkedImport[] | undefined,
+  values?: string[],
 ): Set<string> {
   const names = new Set<string>();
   const visited = new Set<AstTable>();
@@ -93,11 +94,15 @@ function collectExportedNames(
     const current = pending.pop()!;
     if (visited.has(current.ast)) continue;
     visited.add(current.ast);
-    for (const name of exportedNames(current.ast)) {
-      // ECMAScript star exports never forward a module default export.
-      // The root dependency still exposes default to explicit named imports.
+    const currentNames: string[] = [];
+    exportedNames(current.ast, currentNames);
+    for (let nameIndex = 0; nameIndex < currentNames.length; nameIndex++) {
+      const name = currentNames[nameIndex];
       if (current.ast !== source && name === "default") continue;
-      names.add(name);
+      if (!names.has(name)) {
+        names.add(name);
+        if (values !== undefined) values.push(name);
+      }
     }
 
     for (let node = current.ast.firstChildren[0]; node !== -1; node = current.ast.nextSiblings[node]) {
@@ -228,11 +233,14 @@ export function resolveExportBinding(
   return undefined;
 }
 
-export function exportsFor(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): Set<string> | undefined {
+export function exportsFor(
+  source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined,
+  dependencies: LinkedSource[], imports: LinkedImport[] | undefined, values?: string[],
+): Set<string> | undefined {
   const dependency = linkedDependency(source, specifier, entry, entryId, dependencies, imports);
   return dependency === undefined
     ? undefined
-    : collectExportedNames(dependency.ast, dependency.sourceId, dependencies, imports);
+    : collectExportedNames(dependency.ast, dependency.sourceId, dependencies, imports, values);
 }
 
 // Import names are stored in parallel columns rather than an array of

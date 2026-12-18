@@ -477,6 +477,17 @@ function isLinkedSourceArrayElement(
             astNameId(table, array, ctx) === sourceArrayId) return true;
       }
     }
+    if (kind === SyntaxKind.ForOfStatement) {
+      const initializer = table.firstChildren[node];
+      const group = initializer === -1 ? -1 : table.firstChildren[initializer];
+      const declaration = group === -1 ? -1 :
+        table.kinds[group] === SyntaxKind.VariableDeclarationList ? table.firstChildren[group] : group;
+      const name = declaration === -1 ? -1 : table.firstChildren[declaration];
+      const iterable = initializer === -1 ? -1 : table.nextSiblings[initializer];
+      if (name !== -1 && astNameId(table, name, ctx) === localId &&
+          iterable !== -1 && table.kinds[iterable] === SyntaxKind.Identifier &&
+          astNameId(table, iterable, ctx) === sourceArrayId) return true;
+    }
     for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
       if (visit(child)) return true;
     return false;
@@ -554,6 +565,73 @@ function isAstTableArrayElement(table: AstTable, localId: number, ctx: CompilerC
 
 function isAstTableValue(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
   return isAstTableParameter(table, rootId, ctx) || isAstTableArrayElement(table, rootId, ctx);
+}
+
+function containsLinkedImportType(table: AstTable, node: number): boolean {
+  if (node < 0) return false;
+  if (table.kinds[node] === SyntaxKind.Identifier && astTextEquals(table, node, "LinkedImport"))
+    return true;
+  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+    if (containsLinkedImportType(table, child)) return true;
+  return false;
+}
+
+function containsLinkedImportForOf(
+  table: AstTable, node: number, body: number, localId: number, importsId: number,
+  ctx: CompilerContext,
+): boolean {
+  if (node < 0) return false;
+  const kind = table.kinds[node];
+  if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
+    return false;
+  if (kind === SyntaxKind.ForOfStatement) {
+    const initializer = table.firstChildren[node];
+    const group = initializer === -1 ? -1 : table.firstChildren[initializer];
+    const declaration = group === -1 ? -1 :
+      table.kinds[group] === SyntaxKind.VariableDeclarationList ? table.firstChildren[group] : group;
+    const name = declaration === -1 ? -1 : table.firstChildren[declaration];
+    let iterable = initializer === -1 ? -1 : table.nextSiblings[initializer];
+    if (iterable !== -1 && table.kinds[iterable] === SyntaxKind.BinaryExpression &&
+        table.operatorKinds[iterable] === SyntaxKind.QuestionQuestionToken)
+      iterable = table.firstChildren[iterable];
+    if (name !== -1 && astNameId(table, name, ctx) === localId &&
+        iterable !== -1 && table.kinds[iterable] === SyntaxKind.Identifier &&
+        astNameId(table, iterable, ctx) === importsId) return true;
+  }
+  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+    if (containsLinkedImportForOf(table, child, body, localId, importsId, ctx)) return true;
+  return false;
+}
+
+function isLinkedImportArrayElement(table: AstTable, localId: number, ctx: CompilerContext): boolean {
+  const functionIndex = ctx.activeFunction;
+  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
+  const declaration = ctx.funcStmts[functionIndex] ?? -1;
+  if (declaration < 0) return false;
+  const functionName = table.firstChildren[declaration];
+  if (functionName < 0) return false;
+  let importsId = -1;
+  for (let parameter = table.nextSiblings[functionName]; parameter !== -1 &&
+      table.kinds[parameter] !== SyntaxKind.Block; parameter = table.nextSiblings[parameter]) {
+    if (table.kinds[parameter] !== SyntaxKind.Parameter) continue;
+    const name = table.firstChildren[parameter];
+    if (name !== -1 && astTextEquals(table, name, "imports") &&
+        containsLinkedImportType(table, parameter)) {
+      importsId = astNameId(table, name, ctx);
+      break;
+    }
+  }
+  if (importsId < 0) return false;
+  let body = table.firstChildren[declaration];
+  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
+  return body !== -1 && containsLinkedImportForOf(table, body, body, localId, importsId, ctx);
+}
+
+function linkedImportFieldIndex(field: number, ctx: CompilerContext): number {
+  if (internTextEquals(field, "importerId", ctx)) return 0;
+  if (internTextEquals(field, "specifier", ctx)) return 1;
+  if (internTextEquals(field, "sourceId", ctx)) return 2;
+  return -1;
 }
 
 /** Resolve an identifier-rooted table property chain to its runtime slot. */
@@ -692,6 +770,14 @@ export function tableObjectAccess(
           offset: fieldIndex * LINKED_SOURCE_FIELD_SIZE,
           slot: -1,
         };
+      }
+    }
+    if (rootId >= 0 && isLinkedImportArrayElement(table, rootId, ctx)) {
+      const fieldIndex = linkedImportFieldIndex(properties[0], ctx);
+      if (fieldIndex >= 0) {
+        const recordBase = nameValueRegister(rootId, 8, ctx);
+        if (recordBase === undefined) return undefined;
+        return { base: recordBase, offset: fieldIndex * 8, slot: -1 };
       }
     }
   }
