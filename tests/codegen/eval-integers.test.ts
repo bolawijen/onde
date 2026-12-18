@@ -50,6 +50,27 @@ test("integer call analysis proves arithmetic return paths despite thrown error 
   expect(isIntegerExpression(ast, call, ctx)).toBe(true);
 });
 
+test("integer call analysis handles recursive integer returns", () => {
+  const ast = parse(
+    "function countDown(value: number): number { " +
+    "if (value <= 0) return 0; " +
+    "return 1 + countDown(value - 1); " +
+    "} countDown(3);",
+  );
+  const ctx = createContext();
+  collectFunctions(ast, ctx, false);
+  let call = -1;
+  for (let node = ast.kinds.length - 1; node >= 0; node--) {
+    if (ast.kinds[node] === SyntaxKind.CallExpression) {
+      call = node;
+      break;
+    }
+  }
+
+  expect(call).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, call, ctx)).toBe(true);
+});
+
 test("integer call analysis rejects a function with fractional return values", () => {
   const ast = parse(
     'function half(value: number): number { return value / 2; } half(8);',
