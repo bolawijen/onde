@@ -10,9 +10,9 @@ import { SyntaxKind } from "../../src/parser/syntax";
 
 test("AstTable property access falls back when a parameter has an incomplete inferred layout", () => {
   for (const [source, propertyName] of [
-    ["function read(table) { return table.kinds; }", "kinds"],
-    ["function read(table) { return table.kinds.length; }", "length"],
-    ["function read(table) { return table.nextSiblings; }", "nextSiblings"],
+    ["function read(table: AstTable) { return table.kinds; }", "kinds"],
+    ["function read(table: AstTable) { return table.kinds.length; }", "length"],
+    ["function read(table: AstTable) { return table.nextSiblings; }", "nextSiblings"],
   ] as const) {
     const ast = parse(source);
     const ctx = createContext();
@@ -27,6 +27,8 @@ test("AstTable property access falls back when a parameter has an incomplete inf
     ctx.objectLayouts[tableId] = partialLayout;
 
     ctx.activeFunction = 0;
+    ctx.funcSources[0] = ast;
+    ctx.funcStmts[0] = ast.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
     ctx.funcParamStarts[0] = 0;
     ctx.funcParamCounts[0] = 1;
     ctx.funcParamNames[0] = tableId;
@@ -261,4 +263,76 @@ test("ordinary property-backed arrays retain eight-byte loads and Bytes buffers 
   const bytesAccess = bytesAst.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
   const bytesObject = bytesAst.firstChildren[bytesAccess];
   expect(tableElementLoadWidth(bytesAst, bytesObject)).toBe(1);
+});
+
+
+test("AstTable parameter aliases use canonical slots without relying on local names", () => {
+  for (const name of ["sourceTable", "list"]) {
+    const ast = parse(`function read(${name}: AstTable) { return ${name}.nextSiblings; }`);
+    const ctx = createContext();
+    const rootId = writeIntern(name, ctx);
+    const fieldId = writeIntern("nextSiblings", ctx);
+    const unrelatedId = writeIntern("unrelated", ctx);
+    const partialLayout = createObjectLayout([unrelatedId, fieldId], ctx);
+    const declaration = ast.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
+
+    ctx.activeFunction = 0;
+    ctx.funcSources[0] = ast;
+    ctx.funcStmts[0] = declaration;
+    ctx.funcParamStarts[0] = 0;
+    ctx.funcParamCounts[0] = 1;
+    ctx.funcParamNames[0] = rootId;
+    ctx.funcParamLayoutStates = new Uint8Array([1]);
+    ctx.funcParamLayoutIds[0] = partialLayout;
+    writeNameLocation(rootId, ctx);
+
+    const propertyAccess = ast.kinds.findIndex((kind, index) => {
+      if (kind !== SyntaxKind.PropertyAccessExpression) return false;
+      const receiver = ast.firstChildren[index];
+      const property = receiver < 0 ? -1 : ast.nextSiblings[receiver];
+      return receiver >= 0 && astNameId(ast, receiver, ctx) === rootId && property >= 0 &&
+        astNameId(ast, property, ctx) === fieldId;
+    });
+    const resolved = tableObjectAccess(ast, propertyAccess, ctx, () => false);
+    expect(resolved?.offset).toBe(4 * 8);
+  }
+});
+
+test("AstTable values loaded from CompilerContext AstTable arrays keep canonical slots", () => {
+  const ast = parse(
+    "function read(ctx, index) { " +
+    "const candidate = ctx.localModuleImportTables[index]; return candidate.source; }",
+  );
+  const ctx = createContext();
+  const candidateId = writeIntern("candidate", ctx);
+  const sourceId = writeIntern("source", ctx);
+  const declaration = ast.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
+  writeNameLocation(candidateId, ctx);
+  const propertyAccess = ast.kinds.findIndex((kind, index) => {
+    if (kind !== SyntaxKind.PropertyAccessExpression) return false;
+    const receiver = ast.firstChildren[index];
+    const property = receiver < 0 ? -1 : ast.nextSiblings[receiver];
+    return receiver >= 0 && astNameId(ast, receiver, ctx) === candidateId && property >= 0 &&
+      astNameId(ast, property, ctx) === sourceId;
+  });
+
+  ctx.activeFunction = 0;
+  ctx.funcSources[0] = ast;
+  ctx.funcStmts[0] = declaration;
+  const resolved = tableObjectAccess(ast, propertyAccess, ctx, () => false);
+  expect(resolved?.offset).toBe(0);
+});
+
+test("untyped objects named table keep their inferred property layout", () => {
+  const ast = parse("function read(table) { return table.kinds; }");
+  const ctx = createContext();
+  const tableId = writeIntern("table", ctx);
+  const unrelatedId = writeIntern("unrelated", ctx);
+  const kindsId = writeIntern("kinds", ctx);
+  const layout = createObjectLayout([unrelatedId, kindsId], ctx);
+  ctx.objectLayouts[tableId] = layout;
+  writeNameLocation(tableId, ctx);
+  const propertyAccess = ast.kinds.findIndex(kind => kind === SyntaxKind.PropertyAccessExpression);
+  const resolved = tableObjectAccess(ast, propertyAccess, ctx, () => false);
+  expect(resolved?.offset).toBe(8);
 });

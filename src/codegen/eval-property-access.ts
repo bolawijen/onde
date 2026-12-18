@@ -1,5 +1,5 @@
 import type * as ts from "typescript";
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, AST_PARAMETER_AST_TABLE } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
@@ -485,6 +485,77 @@ function isLinkedSourceArrayElement(
   return visit(body);
 }
 
+/** Whether a current function parameter is explicitly declared as AstTable. */
+function isAstTableParameter(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
+  const functionIndex = ctx.activeFunction;
+  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
+
+  const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
+  const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
+  let isParameter = false;
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    if (ctx.funcParamNames[parameterStart + parameter] === rootId) {
+      isParameter = true;
+      break;
+    }
+  }
+  if (!isParameter) return false;
+
+  const declaration = ctx.funcStmts[functionIndex] ?? -1;
+  if (declaration < 0) return false;
+  for (let parameter = table.firstChildren[declaration]; parameter !== -1; parameter = table.nextSiblings[parameter]) {
+    if (table.kinds[parameter] === SyntaxKind.Identifier && astNameId(table, parameter, ctx) === rootId &&
+        table.parameterTypes[parameter] === AST_PARAMETER_AST_TABLE) return true;
+  }
+  return false;
+}
+
+/** A local initialized from a CompilerContext AstTable[] column retains the canonical record ABI. */
+function isAstTableArrayElement(table: AstTable, localId: number, ctx: CompilerContext): boolean {
+  const functionIndex = ctx.activeFunction;
+  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
+
+  const declaration = ctx.funcStmts[functionIndex] ?? -1;
+  if (declaration < 0) return false;
+  let body = table.firstChildren[declaration];
+  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
+    body = table.nextSiblings[body];
+  if (body === -1) return false;
+
+  const visit = (node: number): boolean => {
+    if (node < 0) return false;
+    const kind = table.kinds[node];
+    if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
+      return false;
+    if (kind === SyntaxKind.VariableDeclaration) {
+      const name = table.firstChildren[node];
+      const initializer = name === -1 ? -1 : table.nextSiblings[name];
+      if (name !== -1 && astNameId(table, name, ctx) === localId && initializer !== -1 &&
+          table.kinds[initializer] === SyntaxKind.ElementAccessExpression) {
+        const array = table.firstChildren[initializer];
+        if (array !== -1 && table.kinds[array] === SyntaxKind.PropertyAccessExpression) {
+          const receiver = table.firstChildren[array];
+          const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+          if (receiver !== -1 && property !== -1 && table.kinds[receiver] === SyntaxKind.Identifier &&
+              (astTextEquals(table, receiver, "ctx") || astTextEquals(table, receiver, "context")) &&
+              (astTextEquals(table, property, "localModuleImportTables") ||
+               astTextEquals(table, property, "moduleSources") ||
+               astTextEquals(table, property, "funcSources") ||
+               astTextEquals(table, property, "funcOwnerSources"))) return true;
+        }
+      }
+    }
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+      if (visit(child)) return true;
+    return false;
+  };
+  return visit(body);
+}
+
+function isAstTableValue(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
+  return isAstTableParameter(table, rootId, ctx) || isAstTableArrayElement(table, rootId, ctx);
+}
+
 /** Resolve an identifier-rooted table property chain to its runtime slot. */
 export function tableObjectAccess(
   table: AstTable, index: number, ctx: CompilerContext,
@@ -677,9 +748,7 @@ export function tableObjectAccess(
     // AstTable is a fixed-layout compiler runtime record. Its parameters are
     // passed between parser/codegen helpers across module boundaries, where
     // ordinary call-site object-layout inference may not have propagated yet.
-    if (rootId >= 0 &&
-        (astTextEquals(table, root, "table") === true || astTextEquals(table, root, "ast") === true ||
-         astTextEquals(table, root, "source") === true || astTextEquals(table, root, "entry") === true)) {
+    if (rootId >= 0 && isAstTableValue(table, rootId, ctx)) {
       const fieldId = properties[0];
       const fieldIndex = astTableFieldIndex(fieldId, ctx);
       if (fieldIndex >= 0) {
