@@ -73,8 +73,9 @@ async function diagnoseElf(cmd: string[], details: string): Promise<string> {
   const sections = await Promise.all([
     captureDiagnostic(["file", executable]),
     captureDiagnostic(["readelf", "-h", "-l", "-S", executable]),
-    captureDiagnostic(["objdump", "-d", "-Mintel", executable]),
-    captureDiagnostic(["gdb", "--batch", "-ex", "set pagination off", "-ex", "run", "-ex", "bt full", "--args", executable]),
+    captureDiagnostic(["objdump", "-D", "-Mintel", executable]),
+    captureDiagnostic(["strace", "-f", "-yy", "-s", "256", "-e", "trace=%file,read,write,close,mmap,munmap", "--", executable]),
+    captureDiagnostic(["gdb", "--batch", "-ex", "set pagination off", "-ex", "run", "-ex", "info registers", "-ex", "x/80i $rip-64", "-ex", "bt full", "--args", executable]),
   ]);
   const diagnostic = [
     "=== ELF CRASH DIAGNOSTICS ===",
