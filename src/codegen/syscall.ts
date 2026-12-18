@@ -51,14 +51,13 @@ export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerCo
   if (!Number.isInteger(sizeRegister) || sizeRegister < 0 || sizeRegister > 15 ||
       !Number.isInteger(dest) || dest < 0 || dest > 15) return;
 
-  const instructions = ctx.instructs;
-  instructions.push(0xb8, SYS_MMAP, 0, 0, 0, 0x31, 0xff);
+  ctx.instructs.push(0xb8, SYS_MMAP, 0, 0, 0, 0x31, 0xff);
   movReg(6, sizeRegister, ctx);
   movImm(2, PROT_RW, ctx);
   movImm(10, MAP_ANON_PRIVATE, ctx);
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
-  instructions.push(0x0f, 0x05, 0x48, 0x85, 0xc0); // syscall; test rax, rax
+  ctx.instructs.push(0x0f, 0x05, 0x48, 0x85, 0xc0); // syscall; test rax, rax
   const success = jccFalse(0x89, ctx); // jns success
   emitRuntimeException(ctx);
   patchJump(success, ctx.instructs.length, ctx);
@@ -78,10 +77,9 @@ export function exitProcess(ctx: CompilerContext, code = 0): void {
 
 export function exitProcessReg(reg: number, ctx: CompilerContext): void {
   if (!Number.isInteger(reg) || !isNameVarRegister(reg)) return;
-  const instructions = ctx.instructs;
-  instructions.push(0xb8, SYS_EXIT, 0, 0, 0);
+  ctx.instructs.push(0xb8, SYS_EXIT, 0, 0, 0);
   movReg(7, reg, ctx);
-  instructions.push(0x0f, 0x05);
+  ctx.instructs.push(0x0f, 0x05);
 }
 
 // Anonymous mmap of `size` zero-filled bytes; the base address comes back in
@@ -105,8 +103,7 @@ export function mmapPreservingRegisters(size: number, dest: number, ctx: Compile
 
 export function mmap(size: number, dest: number, ctx: CompilerContext): void {
   if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MMAP_SIZE) return;
-  const instructions = ctx.instructs;
-  instructions.push(
+  ctx.instructs.push(
     0xb8, SYS_MMAP, 0x00, 0x00, 0x00,                       // mov eax, SYS_mmap
     0x31, 0xff,                                              // xor edi, edi
     0xbe, size & 0xff, (size >> 8) & 0xff, (size >> 16) & 0xff, (size >> 24) & 0xff,
@@ -119,11 +116,11 @@ export function mmap(size: number, dest: number, ctx: CompilerContext): void {
 
   // mmap returns -errno on failure. Route it through the same active
   // catch/finally stack as exceptions raised by user functions and plugins.
-  instructions.push(0x48, 0x85, 0xc0); // test rax, rax
+  ctx.instructs.push(0x48, 0x85, 0xc0); // test rax, rax
   const success = jccFalse(0x89, ctx); // jns success
   emitRuntimeException(ctx);
   patchJump(success, ctx.instructs.length, ctx);
 
-  if (dest === REG_R12) instructions.push(0x49, 0x89, 0xc4); // mov r12, rax
+  if (dest === REG_R12) ctx.instructs.push(0x49, 0x89, 0xc4); // mov r12, rax
   if (dest !== REG_R12) movReg(dest, 0, ctx);               // mov dest, rax
 }
