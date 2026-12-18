@@ -173,12 +173,4 @@ export function maxExpressions(
   return REG_RAX;
 }
 
-plugin({
-  name: "math",
-  modules: [{
-    specifier: "Math",
-    loader: "object",
-    memberNames: ["max"],
-    memberFunctions: [max],
-  }],
-});
+plugin([["Math", "object", ["max"], [max]]]);
