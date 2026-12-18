@@ -54,6 +54,7 @@ export type AstTable = {
   literalLengths: Uint32Array;
   literalValid: Uint8Array;
   parameterTypes: Uint8Array;
+  parameterInitializers: Int32Array;
   returnTypes: Uint8Array;
   literalBytes: Bytes;
   flags: Uint8Array;
@@ -102,6 +103,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.literalLengths = grow(table.literalLengths, capacity);
   table.literalValid = grow(table.literalValid, capacity);
   table.parameterTypes = grow(table.parameterTypes, capacity);
+  table.parameterInitializers = grow(table.parameterInitializers, capacity);
   table.returnTypes = grow(table.returnTypes, capacity);
   table.flags = grow(table.flags, capacity);
   table.tails = grow(table.tails, capacity);
@@ -124,6 +126,7 @@ export function createAstTable(source: Bytes): AstTable {
     literalLengths: new Uint32Array(16),
     literalValid: new Uint8Array(16),
     parameterTypes: new Uint8Array(16),
+    parameterInitializers: new Int32Array(16).fill(-1),
     returnTypes: new Uint8Array(16),
     literalBytes: new Bytes(0),
     flags: new Uint8Array(16),
