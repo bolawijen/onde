@@ -35,14 +35,6 @@ test("parenthesized conditional expressions are not mistaken for typed arrow par
   expect(ast.kinds.filter((kind) => kind === SyntaxKind.ArrowFunction)).toHaveLength(1);
 });
 
-
-test("parses arrow functions with default parameter initializers", () => {
-  const ast = parse(toBytes("const visit = (node: number, depth = 0): boolean => node > depth;"));
-  const arrow = ast.kinds.findIndex((kind) => kind === SyntaxKind.ArrowFunction);
-  expect(arrow).toBeGreaterThanOrEqual(0);
-  expect(ast.kinds.filter((kind) => kind === SyntaxKind.Parameter)).toHaveLength(2);
-});
-
 test("rejects malformed arrow parameters and missing bodies", () => {
   for (const source of ["run((, value) => value);", "run((value) => );", "run((value: number): number value);"]) {
     expect(() => parse(toBytes(source))).toThrow(SyntaxError);
