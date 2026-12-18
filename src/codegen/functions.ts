@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, numericLiteralValue } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierTextForId } from "../parser/ast";
 import { PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
@@ -190,7 +190,7 @@ function tableLocalPropertyValue(
   while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[root];
     const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-    if (receiver < 0 || property < 0 || (table.flags[root] & 1) !== 0)
+    if (receiver < 0 || property < 0 || (table.flags[root] & AST_FLAG_OPTIONAL_ACCESS) !== 0)
       return undefined;
     properties.unshift(astInternId(table, property, ctx));
     root = receiver;
