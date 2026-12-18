@@ -134,10 +134,11 @@ export function isFloatTableExpression(
     const operator = table.operatorKinds[expression];
     const left = table.firstChildren[expression];
     const right = left < 0 ? -1 : table.nextSiblings[left];
-    if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
+    if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken) {
       if (left < 0 || right < 0) return false;
       if (!isFloatTableExpression(table, left, ctx, depth + 1)) return false;
       return isFloatTableExpression(table, right, ctx, depth + 1);
+    }
     if (operator !== SyntaxKind.PlusToken && operator !== SyntaxKind.MinusToken &&
         operator !== SyntaxKind.AsteriskToken && operator !== SyntaxKind.SlashToken)
       return false;
