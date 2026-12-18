@@ -89,18 +89,18 @@ export function objectAssignments(expr: ts.ObjectLiteralExpression): ts.Property
 }
 
 function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): boolean | undefined {
-  const source = expr.getText().trim();
-  if (source === "true") return true;
-  if (source === "false" || source === "null" || source === "undefined") return false;
   if (expr.kind === ts.SyntaxKind.ParenthesizedExpression)
     return staticExpressionTruthiness((expr as ts.ParenthesizedExpression).expression, ctx);
   if (expr.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (expr.kind === ts.SyntaxKind.FalseKeyword || expr.kind === ts.SyntaxKind.NullKeyword) return false;
+  if (expr.kind === ts.SyntaxKind.FalseKeyword || expr.kind === ts.SyntaxKind.NullKeyword ||
+      expr.kind === ts.SyntaxKind.Identifier &&
+        identifierText(expr as ts.Identifier) === "undefined") return false;
   if (expr.kind === ts.SyntaxKind.NumericLiteral) {
     const value = numericLiteral(expr);
     return value === undefined ? undefined : value !== 0;
   }
-  if (expr.kind === ts.SyntaxKind.StringLiteral || expr.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) {
+  if (expr.kind === ts.SyntaxKind.StringLiteral || expr.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral ||
+      expr.kind === ts.SyntaxKind.TemplateExpression) {
     const value = evalString(expr, ctx);
     return value === null ? undefined : value.length !== 0;
   }
@@ -113,16 +113,17 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
   // identifiers whose value types are not statically tracked.
   if (expr.kind === ts.SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
-    const operator = binary.operatorToken.getText();
-    if (operator === "**") return isFloat?.(expr, ctx) ? PROP_FLOAT : PROP_NUMBER;
-    if (operator === "&&" || operator === "||") {
+    const operator = binary.operatorToken.kind;
+    if (operator === SyntaxKind.AsteriskAsteriskToken) return isFloat?.(expr, ctx) ? PROP_FLOAT : PROP_NUMBER;
+    if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken) {
       const known = staticExpressionTruthiness(binary.left, ctx);
       if (known !== undefined) {
-        const selected = operator === "&&"
+        const selected = operator === SyntaxKind.AmpersandAmpersandToken
           ? (known ? binary.right : binary.left)
           : (known ? binary.left : binary.right);
-        const selectedText = selected.getText().trim();
-        if (selectedText.startsWith('"') || selectedText.startsWith("`")) return PROP_STRING;
+        if (selected.kind === SyntaxKind.StringLiteral ||
+            selected.kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+            selected.kind === SyntaxKind.TemplateExpression) return PROP_STRING;
         return objectPropType(selected, ctx, typeofExpression, isFloat);
       }
       // A runtime logical expression may return either operand. Without
