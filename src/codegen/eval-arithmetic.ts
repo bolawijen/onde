@@ -9,7 +9,7 @@ import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
-  addImm, addReg, bitwiseImm, bitwiseReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
+  addImm, addReg, bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
   bitwiseNot, leaScaleAdd, neg, popReg, pushReg,
   shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl, signExtend32To64, subImm, subReg,
@@ -85,9 +85,9 @@ function applyRegisterOperation(dest: number, op: BinOp, reg: number, ctx: Compi
     case BIN_ADD: addReg(dest, reg, ctx); return true;
     case BIN_SUB: subReg(dest, reg, ctx); return true;
     case BIN_MUL: imulReg(dest, reg, ctx); return true;
-    case BIN_AND: bitwiseReg("and", dest, reg, ctx); return true;
-    case BIN_OR: bitwiseReg("or", dest, reg, ctx); return true;
-    case BIN_XOR: bitwiseReg("xor", dest, reg, ctx); return true;
+    case BIN_AND: bitwise32Reg("and", dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_OR: bitwise32Reg("or", dest, reg, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_XOR: bitwise32Reg("xor", dest, reg, ctx); signExtend32To64(dest, ctx); return true;
   }
   return false;
 }
@@ -97,11 +97,42 @@ function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: Comp
     case BIN_ADD: addImm(dest, imm, ctx); return true;
     case BIN_SUB: subImm(dest, imm, ctx); return true;
     case BIN_MUL: imulImm(dest, imm, ctx); return true;
-    case BIN_AND: bitwiseImm("and", dest, imm, ctx); return true;
-    case BIN_OR: bitwiseImm("or", dest, imm, ctx); return true;
-    case BIN_XOR: bitwiseImm("xor", dest, imm, ctx); return true;
+    case BIN_AND: bitwise32Imm("and", dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_OR: bitwise32Imm("or", dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
+    case BIN_XOR: bitwise32Imm("xor", dest, imm >>> 0, ctx); signExtend32To64(dest, ctx); return true;
   }
   return false;
+}
+
+function applyBitwiseOperation(
+  dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext,
+  value: Operand | undefined, evaluate: ExpressionEvaluator,
+): boolean {
+  if (value && "imm" in value) {
+    const imm = value.imm >>> 0;
+    if (op === BIN_AND && imm === 0) {
+      movImm(dest, 0, ctx);
+      return true;
+    }
+    if (op === BIN_OR && imm === 0xffffffff) {
+      movImm(dest, -1, ctx);
+      return true;
+    }
+    if ((op === BIN_OR || op === BIN_XOR) && imm === 0 ||
+        op === BIN_AND && imm === 0xffffffff) {
+      signExtend32To64(dest, ctx);
+      return true;
+    }
+    if (op === BIN_XOR && imm === 0xffffffff) {
+      bitwiseNot32(dest, ctx);
+      return true;
+    }
+    return applyImmediateOperation(dest, op, imm, ctx);
+  }
+  if (value && "reg" in value) return applyRegisterOperation(dest, op, value.reg, ctx);
+  if (!evaluateRightOperand(dest, table, right, ctx, value, evaluate)) return false;
+  const scratch = dest === R10 ? R11 : R10;
+  return applyRegisterOperation(dest, op, scratch, ctx);
 }
 
 function applyShiftOperation(
@@ -145,6 +176,8 @@ export function applyBinaryOperation(
     }
     return applyShiftOperation(dest, op, table, right, ctx, value, evaluate);
   }
+  if (op === BIN_AND || op === BIN_OR || op === BIN_XOR)
+    return applyBitwiseOperation(dest, op, table, right, ctx, value, evaluate);
   if (op === BIN_POW) {
     // Integer exponentiation by repeated multiplication. Keep the exponent in
     // the non-aliasing scratch register and preserve RAX, which is the
