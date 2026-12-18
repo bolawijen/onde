@@ -5,7 +5,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { readIntern, readInternText, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
@@ -101,8 +101,8 @@ export function tablePropertyAccess(
   const obj = table.firstChildren[index];
   const prop = table.nextSiblings[obj];
   if (table.kinds[obj] === SyntaxKind.Identifier) {
-    const namespaceId = readIntern(astText(table, obj), ctx);
-    const memberId = readIntern(astText(table, prop), ctx);
+    const namespaceId = astNameId(table, obj, ctx);
+    const memberId = astNameId(table, prop, ctx);
     const constantId = namespaceId === -1 || memberId === -1
       ? undefined
       : namespaceConstant(namespaceId, memberId, ctx);
@@ -230,7 +230,7 @@ export function tableObjectAccess(
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return undefined;
-    properties.unshift(readIntern(astText(table, property), ctx));
+    properties.unshift(astNameId(table, property, ctx));
     root = receiver;
     while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
            table.kinds[root] === SyntaxKind.AsExpression ||
@@ -246,7 +246,7 @@ export function tableObjectAccess(
   // their length header lives 16 bytes before the first element.
   if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "ctx" &&
       ctx.activeFunction >= 0) {
-    const rootId = readIntern(astText(table, root), ctx);
+    const rootId = astNameId(table, root, ctx);
     const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
     const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
     let isContextParameter = false;
@@ -293,7 +293,7 @@ export function tableObjectAccess(
   let base: number | undefined;
   if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "location" &&
       properties.length === 1 && ctx.activeFunction >= 0) {
-    const rootId = readIntern(astText(table, root), ctx);
+    const rootId = astNameId(table, root, ctx);
     const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
     const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
     let isLocationParameter = false;
@@ -313,7 +313,7 @@ export function tableObjectAccess(
   }
   if (table.kinds[root] === SyntaxKind.Identifier && astText(table, root) === "frame" &&
       properties.length === 1 && ctx.activeFunction >= 0) {
-    const rootId = readIntern(astText(table, root), ctx);
+    const rootId = astNameId(table, root, ctx);
     const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
     const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
     let isFrameParameter = false;
@@ -332,7 +332,7 @@ export function tableObjectAccess(
     }
   }
   if (table.kinds[root] === SyntaxKind.Identifier) {
-    const rootId = readIntern(astText(table, root), ctx);
+    const rootId = astNameId(table, root, ctx);
     layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
     if (rootId >= 0 && ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
@@ -435,7 +435,7 @@ export function tableObjectAccess(
     // slot 13 (after argVals). Imported functions may not have the defining
     // module's object layout in their local compile table.
     const rootId = table.kinds[root] === SyntaxKind.Identifier
-      ? readIntern(astText(table, root), ctx) : -1;
+      ? astNameId(table, root, ctx) : -1;
     let isContextParameter = false;
     if (rootId >= 0 && astText(table, root) === "ctx" && ctx.activeFunction >= 0) {
       const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
