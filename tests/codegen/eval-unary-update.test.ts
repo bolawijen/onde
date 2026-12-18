@@ -169,12 +169,14 @@ test("TypeScript AST float property prefix and postfix updates use the float64 s
 
   const updateSource = ts.createSourceFile(
     "update.ts",
-    "counter.value++; ++counter.value;",
+    "counter.value++; ++counter.value; counter.value--; --counter.value;",
     ts.ScriptTarget.Latest,
     true,
   );
   const postfix = (updateSource.statements[0] as ts.ExpressionStatement).expression;
   const prefix = (updateSource.statements[1] as ts.ExpressionStatement).expression;
+  const postfixDecrement = (updateSource.statements[2] as ts.ExpressionStatement).expression;
+  const prefixDecrement = (updateSource.statements[3] as ts.ExpressionStatement).expression;
   const callbacks = {
     evaluate() { return false; },
     isFloat: isFloatExpression,
@@ -188,12 +190,20 @@ test("TypeScript AST float property prefix and postfix updates use the float64 s
     updateTableProperty() { return false; },
   };
 
+  expect(typeofExpression(postfix, ctx)).toBe("number");
+  expect(typeofExpression(prefix, ctx)).toBe("number");
   expect(unaryExpression(0, postfix, ctx, -1, callbacks)).toBe(true);
   expect(ctx.objectPropValues[slot]).toBe(2.5);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
 
   expect(unaryExpression(0, prefix, ctx, -1, callbacks)).toBe(true);
   expect(ctx.objectPropValues[slot]).toBe(3.5);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
+
+  expect(unaryExpression(0, postfixDecrement, ctx, -1, callbacks)).toBe(true);
+  expect(ctx.objectPropValues[slot]).toBe(2.5);
+  expect(unaryExpression(0, prefixDecrement, ctx, -1, callbacks)).toBe(true);
+  expect(ctx.objectPropValues[slot]).toBe(1.5);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
   expect(ctx.objectLayouts[nameId]).toBe(allocated!.layout);
 });
