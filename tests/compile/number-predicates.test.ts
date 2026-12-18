@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { createContext } from "../../src/codegen/context";
 import { updateNameByOne } from "../../src/codegen/eval-storage";
+import { setIntegerVariable } from "../../src/codegen/eval-integers";
 import { writeIntern, writeNameLocation } from "../../src/name";
 
 test("Number predicates fold numeric literals", () => {
@@ -60,6 +61,7 @@ test("identifier numeric updates invalidate stale primitive metadata", () => {
     const ctx = createContext();
     const id = writeIntern("value", ctx);
     writeNameLocation(id, ctx);
+    setIntegerVariable(ctx, id, false);
     if (metadata === "undefined") ctx.undefinedVars[id] = 1;
     if (metadata === "null") ctx.nullVars[id] = 1;
     if (metadata === "boolean") ctx.booleanVars[id] = 1;
