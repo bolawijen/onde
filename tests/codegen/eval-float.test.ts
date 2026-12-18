@@ -142,13 +142,39 @@ test("native Math.max accepts only known integer or float argument representatio
   expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
 });
 
-test("native Math.max rejects arguments with unknown numeric representation", () => {
-  const baseline = compile("let source = 1.5;");
-  const unsupported = compile(
-    "function getValue() { return 2; } " +
-    "let source = 1.5; let result = Math.max(source, getValue());",
-  );
+test("native Math.max rejects arguments with unknown numeric representation atomically", () => {
+  const source = "function getValue() { return 2; } let source = 1.5;";
+  const baseline = compile(source);
+  const unsupported = compile(source + " let result = Math.max(source, getValue());");
 
   expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
-  expect(unsupported.instructs.length).toBeGreaterThan(baseline.instructs.length);
+  expect(unsupported.instructs).toEqual(baseline.instructs);
+});
+
+test("native float expressions lower known float-returning function calls with aligned stack", () => {
+  const ctx = compile(
+    "function getFloat() { return 2.5; } " +
+    "let result = 1.5 + getFloat();",
+  );
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
+  expect(containsFloatOperation(ctx, 0x58)).toBe(true);
+  expect(containsBytes(bytes, [0x50, 0x48, 0x83, 0xec, 0x08])).toBe(true);
+  expect(containsBytes(bytes, [0xe8])).toBe(true);
+});
+
+test("native Math.max preserves its accumulated XMM value across nested float-returning calls", () => {
+  const ctx = compile(
+    "function getFloat() { return 4.5; } " +
+    "let result = Math.max(1.5, getFloat(), 3.25);",
+  );
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
+  expect(containsBytes(bytes, [0x66, 0x49, 0x0f, 0x7e])).toBe(false);
+  expect(containsBytes(bytes, [0x50, 0x48, 0x83, 0xec, 0x08])).toBe(true);
+  expect(containsBytes(bytes, [0xe8])).toBe(true);
 });
