@@ -53,11 +53,6 @@ function thrownValuesAreIntegers(table: AstTable, body: number, ctx: CompilerCon
   return found;
 }
 
-function isCheckpointArray(value: unknown): value is unknown[] {
-  if (value === null || typeof value !== "object") return false;
-  return Object.getPrototypeOf(value) === Array.prototype;
-}
-
 function cloneCheckpointValue(
   value: unknown, seenObjects: object[], seenCopies: unknown[],
 ): unknown {
@@ -65,24 +60,29 @@ function cloneCheckpointValue(
   const object = value as object;
   const previous = seenObjects.indexOf(object);
   if (previous !== -1) return seenCopies[previous];
-  if (value instanceof Uint8Array) return value.slice();
-  if (value instanceof Bytes) {
+
+  // CompilerContext uses these exact built-in prototypes for its mutable
+  // storage lanes. Prototype identity avoids requiring instanceof lowering.
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype === Uint8Array.prototype) return (value as Uint8Array).slice();
+  if (prototype === Bytes.prototype) {
+    const bytes = value as Bytes;
     const copy = Object.create(Bytes.prototype) as Bytes;
-    copy.buffer = value.buffer.slice();
-    copy.length = value.length;
+    copy.buffer = bytes.buffer.slice();
+    copy.length = bytes.length;
     seenObjects[seenObjects.length] = object;
     seenCopies[seenCopies.length] = copy;
     return copy;
   }
-  if (isCheckpointArray(value)) {
+  if (prototype === Array.prototype) {
+    const array = value as unknown[];
     const copy: unknown[] = [];
     seenObjects[seenObjects.length] = object;
     seenCopies[seenCopies.length] = copy;
-    for (let index = 0; index < value.length; index++)
-      copy[index] = cloneCheckpointValue(value[index], seenObjects, seenCopies);
+    for (let index = 0; index < array.length; index++)
+      copy[index] = cloneCheckpointValue(array[index], seenObjects, seenCopies);
     return copy;
   }
-  const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) return value;
   const copy = Object.create(prototype) as Record<string, unknown>;
   seenObjects[seenObjects.length] = object;
