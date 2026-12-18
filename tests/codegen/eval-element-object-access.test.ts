@@ -61,6 +61,37 @@ test("array fields in returned object records expose their runtime length", () =
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("nested property paths match the complete structural object layout", () => {
+  const ctx = compile(
+    "function makeRecord() { return { outer: { value: 7 } }; } " +
+    "function readRecord() { const record = makeRecord(); return record.outer.value; }",
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("PropertyAccessExpression"))).toBe(false);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("object return layouts retain arrays returned by helper functions", () => {
+  const ctx = compile(
+    "function makeValues() { return []; } " +
+    "function makeState() { return { values: makeValues() }; } " +
+    "function readState() { const state = makeState(); return state.values.length; }",
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("PropertyAccessExpression"))).toBe(false);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native enum constants lower inside typed-array comparisons", () => {
+  const ctx = compile(
+    "function isTypeReference(table, argument) { " +
+    "return table.kinds[argument] === SyntaxKind.TypeReference; }",
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("PropertyAccessExpression"))).toBe(false);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("AstTable SoA columns and Bytes fields expose their runtime lengths", () => {
   const ctx = compile(
     "function countAstColumns(table) { " +
