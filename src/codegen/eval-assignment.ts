@@ -174,6 +174,8 @@ export function assignTableIdentifierValue(
   if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
   ctx.floatVars[nameId] = assignedFloat ? 1 : 0;
   ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
+  ctx.undefinedVars[nameId] = operator === SyntaxKind.EqualsToken &&
+    tableTypeof(table, right, ctx) === "undefined" ? 1 : 0;
   const integerRight = callbacks.isInteger(table, right, ctx) ||
     tableTypeof(table, right, ctx) === "boolean" ||
     tableTypeof(table, right, ctx) === "number" && !callbacks.isFloat(table, right, ctx);
