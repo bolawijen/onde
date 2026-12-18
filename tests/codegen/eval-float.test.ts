@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../src/codegen";
 import { readIntern } from "../../src/name";
+import { tableTypeof } from "../../src/codegen/call-types";
+import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
 type Context = ReturnType<typeof createContext>;
@@ -176,4 +178,19 @@ test("native Math.max preserves its accumulated XMM value across nested float-re
   expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
   expect(containsBytes(bytes, [0x41, 0x52, 0x48, 0x83, 0xec, 0x08])).toBe(true);
   expect(containsBytes(bytes, [0xe8])).toBe(true);
+});
+
+test("native Math.max calls retain the JavaScript number typeof result", () => {
+  const table = parse(
+    "const value = Math.max(1.5, 2); const kind = typeof Math.max(3, 4.5);",
+  );
+  const ctx = createContext();
+  generate(table, ctx);
+  const calls: number[] = [];
+  for (let index = 0; index < table.nodeCount; index++)
+    if (table.kinds[index] === SyntaxKind.CallExpression) calls.push(index);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(calls.length).toBe(2);
+  expect(calls.map(index => tableTypeof(table, index, ctx))).toEqual(["number", "number"]);
 });
