@@ -631,14 +631,10 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
     }
 
     case SyntaxKind.FunctionDeclaration: {
-      let topLevel = false;
-      for (let child = table.firstChildren[0]; child !== -1; child = table.nextSiblings[child]) {
-        if (child === index) {
-          topLevel = true;
-          break;
-        }
-      }
-      if (!topLevel)
+      let child = table.firstChildren[0];
+      while (child !== -1 && child !== index)
+        child = table.nextSiblings[child];
+      if (child !== index)
         warnUnsupported(node, "nested function declarations are not supported", ctx);
       return;
     }
