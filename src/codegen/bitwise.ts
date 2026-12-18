@@ -137,3 +137,21 @@ export function bitwiseNot32(reg: number, ctx: CompilerContext): void {
   pushRex(ctx, true, reg >= 8, reg >= 8);
   ctx.instructs.push(0x63, 0xc0 | ((reg & 7) << 3) | (reg & 7));
 }
+
+/** JavaScript Number bitwise operators coerce operands with ToInt32. */
+export function bitwiseConstant32(
+  op: BitwiseOp,
+  left: number,
+  right: number,
+): number {
+  const a = left | 0;
+  const b = right | 0;
+  if (op === OP_AND) return a & b;
+  if (op === OP_OR) return a | b;
+  return a ^ b;
+}
+
+/** JavaScript unary bitwise NOT also applies ToInt32 first. */
+export function bitwiseNotConstant32(value: number): number {
+  return ~(value | 0);
+}
