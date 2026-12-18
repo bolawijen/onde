@@ -24,7 +24,8 @@ test("TypeScript expression adapter folds bitwise element indexes with 32-bit co
     ScriptTarget.Latest,
     true,
   );
-  const declaration = (source.statements[0] as any).declarationList.declarations[0];
+  const declaration = (source.statements[0] as import("typescript").VariableStatement)
+    .declarationList.declarations[0];
   const expression = declaration.initializer;
 
   expect(expression.kind).toBe(TsSyntaxKind.ElementAccessExpression);
