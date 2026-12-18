@@ -181,9 +181,11 @@ test("source openSync syscall failures enter a function catch block", () => {
     byte === 0xb8 && code[index + 1] === 2 &&
     code[index + 2] === 0 && code[index + 3] === 0 && code[index + 4] === 0,
   )).toBe(true);
-  // The syscall error edge branches through the current exception handler.
-  expect(code.some((byte, index) =>
-    byte === 0x0f && code[index + 1] === 0x8c,
+  // The Linux errno edge branches through the current exception handler.
+  const syscallErrorCheck = [0x48, 0x81, 0xf8, 0x01, 0xf0, 0xff, 0xff, 0x0f, 0x82];
+  expect(code.some((_, index) =>
+    index + syscallErrorCheck.length <= code.length &&
+    syscallErrorCheck.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
 });
 
@@ -252,7 +254,11 @@ test("source writeSync and chmodSync failures enter caller catch blocks", () => 
       sequence.every((byte, offset) => code[index + offset] === byte),
     )).toBe(true);
   }
-  expect(code.some((byte, index) => byte === 0x0f && code[index + 1] === 0x8c)).toBe(true);
+  const syscallErrorCheck = [0x48, 0x81, 0xf8, 0x01, 0xf0, 0xff, 0xff, 0x0f, 0x82];
+  expect(code.some((_, index) =>
+    index + syscallErrorCheck.length <= code.length &&
+    syscallErrorCheck.every((byte, offset) => code[index + offset] === byte),
+  )).toBe(true);
 });
 
 
@@ -278,10 +284,11 @@ test("array allocation mmap failures use the active catch and finally handlers",
     index + mmap.length <= code.length &&
     mmap.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
-  // mmap's negative errno path now uses the near JNS edge around the shared
-  // exception dispatcher instead of issuing SYS_exit directly.
-  expect(code.some((byte, index) =>
-    byte === 0x48 && code[index + 1] === 0x85 && code[index + 2] === 0xc0 &&
-    code[index + 3] === 0x0f && code[index + 4] === 0x89,
+  // mmap checks the Linux errno interval and routes failures through the
+  // active exception dispatcher instead of issuing SYS_exit directly.
+  const syscallErrorCheck = [0x48, 0x81, 0xf8, 0x01, 0xf0, 0xff, 0xff, 0x0f, 0x82];
+  expect(code.some((_, index) =>
+    index + syscallErrorCheck.length <= code.length &&
+    syscallErrorCheck.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
 });
