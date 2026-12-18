@@ -34,9 +34,10 @@ test("Bun.nanoseconds restores its stack allocation before catch on syscall fail
     byte === 0x48 && code[index + 1] === 0x83 &&
     code[index + 2] === 0xc4 && code[index + 3] === 0x10,
   )).toBe(true);
-  expect(code.some((byte, index) =>
-    byte === 0x48 && code[index + 1] === 0x85 && code[index + 2] === 0xc0 &&
-    code[index + 3] === 0x0f && code[index + 4] === 0x89,
+  const syscallErrorCheck = [0x48, 0x81, 0xf8, 0x01, 0xf0, 0xff, 0xff, 0x0f, 0x82];
+  expect(code.some((_, index) =>
+    index + syscallErrorCheck.length <= code.length &&
+    syscallErrorCheck.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
 });
 
@@ -62,9 +63,10 @@ test("runtime-sized Bytes allocation propagates mmapRegister failures", () => {
     index + mmap.length <= code.length &&
     mmap.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
-  // Register-sized mmap uses the same negative-errno dispatcher as fixed mmap.
-  expect(code.some((byte, index) =>
-    byte === 0x48 && code[index + 1] === 0x85 && code[index + 2] === 0xc0 &&
-    code[index + 3] === 0x0f && code[index + 4] === 0x89,
+  // Register-sized mmap uses the same Linux syscall errno-range check as fixed mmap.
+  const syscallErrorCheck = [0x48, 0x81, 0xf8, 0x01, 0xf0, 0xff, 0xff, 0x0f, 0x82];
+  expect(code.some((_, index) =>
+    index + syscallErrorCheck.length <= code.length &&
+    syscallErrorCheck.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
 });
