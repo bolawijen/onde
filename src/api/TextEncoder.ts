@@ -1,11 +1,9 @@
-import type * as ts from "typescript";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
-import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "../codegen/context";
 import { astTextEquals } from "../codegen/ast-text";
-import { evalSourceString, evalString, registerBufferById, stringAddr } from "../codegen/tables";
+import { evalSourceString, registerBufferById, stringAddr } from "../codegen/tables";
 import {
   addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, movImm, movReg,
   patchJump, popReg, pushReg, storeElem, storeElemIndexed,
@@ -15,9 +13,6 @@ import { mmapRegister } from "../codegen/syscall";
 
 type TableEvaluator = (
   dest: number, table: AstTable, ctx: CompilerContext, index: number,
-) => boolean;
-type ExpressionEvaluator = (
-  dest: number, expression: ts.Expression, ctx: CompilerContext,
 ) => boolean;
 
 const RAX = 0;
@@ -55,21 +50,6 @@ function tableEncodeArgument(table: AstTable, callIndex: number): number | undef
   const argument = table.nextSiblings[callee];
   if (argument < 0 || table.nextSiblings[argument] >= 0) return -1;
   return argument;
-}
-
-function expressionEncodeArgument(call: ts.CallExpression): ts.Expression | null | undefined {
-  if (call.expression.kind !== SyntaxKind.PropertyAccessExpression) return undefined;
-  const access = call.expression as ts.PropertyAccessExpression;
-  if (access.questionDotToken || access.name.kind !== SyntaxKind.Identifier ||
-      identifierText(access.name) !== "encode" ||
-      access.expression.kind !== SyntaxKind.NewExpression) return undefined;
-
-  const constructor = access.expression as ts.NewExpression;
-  if (constructor.expression.kind !== SyntaxKind.Identifier ||
-      identifierText(constructor.expression as ts.Identifier) !== "TextEncoder") return undefined;
-  if ((constructor.arguments?.length ?? 0) !== 0) return null;
-  if ((call.arguments?.length ?? 0) !== 1) return null;
-  return call.arguments[0];
 }
 
 function encodeCString(dest: number, source: number, ctx: CompilerContext): boolean {
@@ -124,17 +104,6 @@ function evaluateTableInput(
   return evaluate(dest, table, ctx, index);
 }
 
-function evaluateExpressionInput(
-  dest: number, expression: ts.Expression, ctx: CompilerContext, evaluate: ExpressionEvaluator,
-): boolean {
-  const constant = evalString(expression, ctx);
-  if (constant !== null) {
-    stringAddr(dest, constant, ctx);
-    return true;
-  }
-  return evaluate(dest, expression, ctx);
-}
-
 export function textEncoderTableCall(
   dest: number, table: AstTable, callIndex: number, ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean | undefined {
@@ -144,18 +113,6 @@ export function textEncoderTableCall(
 
   const source = dest === R8 ? R9 : R8;
   if (!evaluateTableInput(source, table, argument, ctx, evaluate)) return false;
-  return encodeCString(dest, source, ctx);
-}
-
-export function textEncoderExpressionCall(
-  dest: number, call: ts.CallExpression, ctx: CompilerContext, evaluate: ExpressionEvaluator,
-): boolean | undefined {
-  const argument = expressionEncodeArgument(call);
-  if (argument === undefined) return undefined;
-  if (argument === null) return false;
-
-  const source = dest === R8 ? R9 : R8;
-  if (!evaluateExpressionInput(source, argument, ctx, evaluate)) return false;
   return encodeCString(dest, source, ctx);
 }
 

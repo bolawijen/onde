@@ -34,7 +34,6 @@ import { mathMaxCall } from "./call-math";
 import { resolveMember } from "../plugin";
 import { mapExpressionCall } from "../api/Map";
 import { setExpressionCall } from "../api/Set";
-import { textEncoderExpressionCall } from "../api/TextEncoder";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 const CALL_CALL_R_RAX = 0;
@@ -53,8 +52,6 @@ import { evalUserCall } from "./call-user-arguments";
 export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext, expr: Exprter): number | undefined {
   const arrayResult = arrayMethodCall(callExpr, ctx, expr);
   if (arrayResult !== undefined) return arrayResult;
-  const textEncoderResult = textEncoderExpressionCall(CALL_CALL_R_RAX, callExpr, ctx, expr);
-  if (textEncoderResult !== undefined) return textEncoderResult ? CALL_CALL_R_RAX : undefined;
   const callee = callExpr.expression;
   const mapCall = mapExpressionCall(CALL_CALL_R_RAX, callExpr, ctx, expr);
   if (mapCall !== undefined) return mapCall ? CALL_CALL_R_RAX : undefined;
