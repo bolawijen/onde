@@ -76,7 +76,7 @@ test("defaulted source parameter uses its initializer when the caller omits it",
   expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
   expect(Array.from(ctx.warnings)).toEqual([]);
   const code = Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length));
-  const defaultSeven = [0x49, 0xba, 7, 0, 0, 0, 0, 0, 0, 0];
+  const defaultSeven = [0x41, 0xba, 7, 0, 0, 0];
   expect(code.some((_, index) =>
     defaultSeven.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
