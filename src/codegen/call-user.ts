@@ -290,16 +290,18 @@ export function sourceUserCall(
     }
   }
   recordCall(call(ctx), fi, ctx);
-  const returnParam = ctx.funcReturnParamIndices[fi] ?? -1;
-  const returnedLayout = returnParam >= 0 && returnParam < argumentsList.length
-    ? objectValueLayout(table, argumentsList[returnParam], ctx)
-    : (ctx.funcReturnLayouts[fi] ?? -1);
-  for (let layout = 0; layout < ctx.objectPropStarts.length; layout++) {
-    if (layout === returnedLayout) continue;
-    const start = ctx.objectPropStarts[layout] ?? 0;
-    const count = ctx.objectPropCounts[layout] ?? 0;
-    for (let slot = start; slot < start + count; slot++)
-      ctx.objectPropValues[slot] = undefined;
+  if (ctx.activeFunction === undefined || ctx.activeFunction < 0) {
+    const returnParam = ctx.funcReturnParamIndices[fi] ?? -1;
+    const returnedLayout = returnParam >= 0 && returnParam < argumentsList.length
+      ? objectValueLayout(table, argumentsList[returnParam], ctx)
+      : (ctx.funcReturnLayouts[fi] ?? -1);
+    for (let layout = 0; layout < ctx.objectPropStarts.length; layout++) {
+      if (layout === returnedLayout) continue;
+      const start = ctx.objectPropStarts[layout] ?? 0;
+      const count = ctx.objectPropCounts[layout] ?? 0;
+      for (let slot = start; slot < start + count; slot++)
+        ctx.objectPropValues[slot] = undefined;
+    }
   }
   if (stackSize > 0) addImm(4, stackSize, ctx);
   checkCallException(ctx);
