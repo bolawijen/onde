@@ -11,6 +11,7 @@ import { evalSourceString } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
 import { funcIndexById, functionReturnType } from "./functions";
+import { contextSequenceElementSize } from "./context-sequences";
 
 export function isTypeScriptIntegerExpression(
   expression: ts.Expression, ctx: CompilerContext, depth = 0,
@@ -102,7 +103,18 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
 
 function integerElementExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const object = table.firstChildren[index];
-  if (object < 0 || table.kinds[object] !== SyntaxKind.Identifier) return false;
+  if (object < 0) return false;
+  if (table.kinds[object] === SyntaxKind.PropertyAccessExpression) {
+    // Compiler-owned sequence slots are numeric: bytes for Bytes buffers and
+    // machine words for context vectors such as patchOffsets and patchIndexes.
+    if (contextSequenceElementSize(table, object, ctx) !== undefined) return true;
+    const receiver = table.firstChildren[object];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (property !== -1 && astTextEquals(table, property, "buffer") &&
+        contextSequenceElementSize(table, receiver, ctx) !== undefined) return true;
+    return false;
+  }
+  if (table.kinds[object] !== SyntaxKind.Identifier) return false;
   const id = astNameId(table, object, ctx);
   if (id < 0) return false;
   if (ctx.arrayVars[id] === 1) return ctx.integerArrayVars[id] === 1;
