@@ -68,3 +68,16 @@ test("typeof does not classify a shadowing parameter as a global function", () =
   )).toBe(true);
   expect(internedText(ctx).split(String.fromCharCode(0))).not.toContain("function");
 });
+
+test("typeof rejects a boolean union parameter instead of erasing undefined", () => {
+  const ctx = createContext();
+  generate(parse(
+    "function inspect(flag: boolean | undefined) { return typeof flag; } " +
+    "const kind = inspect(true);",
+  ), ctx);
+
+  expect(Array.from(ctx.warnings).some(message =>
+    message.includes("TypeOfExpression") || message.includes("typeof")
+  )).toBe(true);
+  expect(internedText(ctx).split(String.fromCharCode(0))).not.toContain("boolean");
+});
