@@ -5,7 +5,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
 import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
