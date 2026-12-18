@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
 import { generate } from "../../src/codegen";
 import { movImm } from "../../src/codegen/control-flow";
+import { unaryExpression } from "../../src/codegen/eval-unary";
 import { PROP_FLOAT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { writeIntern, writeNameLocation } from "../../src/name";
