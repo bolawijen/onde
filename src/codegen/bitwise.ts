@@ -1,22 +1,22 @@
 import type { CompilerContext } from "./context";
+import { SyntaxKind } from "../parser/syntax";
 
-export const OP_AND = 38;
-export const OP_OR = 124;
-export const OP_XOR = 94;
-
-export type BitwiseOp = typeof OP_AND | typeof OP_OR | typeof OP_XOR;
+export type BitwiseOp =
+  | typeof SyntaxKind.AmpersandToken
+  | typeof SyntaxKind.BarToken
+  | typeof SyntaxKind.CaretToken;
 
 function bitwiseOpcode(op: BitwiseOp): number {
-  if (op === OP_AND) return 0x21;
-  if (op === OP_OR) return 0x09;
-  if (op === OP_XOR) return 0x31;
+  if (op === SyntaxKind.AmpersandToken) return 0x21;
+  if (op === SyntaxKind.BarToken) return 0x09;
+  if (op === SyntaxKind.CaretToken) return 0x31;
   throw new RangeError(`unknown bitwise operator character code: ${op}`);
 }
 
 function bitwiseExtension(op: BitwiseOp): number {
-  if (op === OP_AND) return 4;
-  if (op === OP_OR) return 1;
-  if (op === OP_XOR) return 6;
+  if (op === SyntaxKind.AmpersandToken) return 4;
+  if (op === SyntaxKind.BarToken) return 1;
+  if (op === SyntaxKind.CaretToken) return 6;
   throw new RangeError(`unknown bitwise operator character code: ${op}`);
 }
 
@@ -146,8 +146,8 @@ export function bitwiseConstant32(
 ): number {
   const a = left | 0;
   const b = right | 0;
-  if (op === OP_AND) return a & b;
-  if (op === OP_OR) return a | b;
+  if (op === SyntaxKind.AmpersandToken) return a & b;
+  if (op === SyntaxKind.BarToken) return a | b;
   return a ^ b;
 }
 
