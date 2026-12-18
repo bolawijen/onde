@@ -3,6 +3,7 @@ import { createContext, generate } from "../../src/codegen";
 import { readIntern } from "../../src/name";
 import { floatTableValue } from "../../src/codegen/arith";
 import { tableTypeof } from "../../src/codegen/call-types";
+import { PROP_FLOAT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -304,11 +305,22 @@ test("native float logical expressions retain float64 representation when both o
   expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e])).toBe(true);
 });
 
-test("native float object properties are not integer-incremented", () => {
-  const source = "let counter = { value: 1.5 };";
-  const baseline = compile(source);
-  const unsupported = compile(source + " counter.value++;");
+test("native float object properties use SSE2 for prefix and postfix updates", () => {
+  const ctx = compile(
+    "let counter = { value: 1.5 }; " +
+    "let previous = counter.value++; " +
+    "let current = ++counter.value; " +
+    "let beforeDecrement = counter.value--; " +
+    "let afterDecrement = --counter.value;",
+  );
+  const nameId = readIntern("counter", ctx);
+  const layout = ctx.objectLayouts[nameId];
+  const slot = ctx.objectPropStarts[layout];
 
-  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
-  expect(unsupported.instructs).toEqual(baseline.instructs);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
+  for (const name of ["previous", "current", "beforeDecrement", "afterDecrement"])
+    expect(ctx.floatVars[readIntern(name, ctx)], name).toBe(1);
+  expect(containsFloatOperation(ctx, 0x58)).toBe(true);
+  expect(containsFloatOperation(ctx, 0x5c)).toBe(true);
 });
