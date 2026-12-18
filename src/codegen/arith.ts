@@ -1,4 +1,7 @@
 import type * as ts from "typescript";
+import type { AstTable } from "../parser/ast";
+import { operatorText } from "../parser/ast";
+import { astText } from "./ast-text";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -15,6 +18,58 @@ const RAX = 0;
 const R10 = 10;
 const XMM0 = 0;
 const XMM1 = 1;
+
+
+/** Source-table counterpart of isFloatExpression for the native parser frontend. */
+export function isFloatTableExpression(
+  table: AstTable,
+  expression: number,
+  ctx: CompilerContext,
+  depth = 0,
+): boolean {
+  if (expression < 0 || depth > 64) return false;
+  const kind = table.kinds[expression];
+  if (kind === SyntaxKind.ParenthesizedExpression ||
+      kind === SyntaxKind.AsExpression ||
+      kind === SyntaxKind.NonNullExpression ||
+      kind === SyntaxKind.SatisfiesExpression)
+    return isFloatTableExpression(table, table.firstChildren[expression], ctx, depth + 1);
+
+  if (kind === SyntaxKind.NumericLiteral) {
+    const value = Number(astText(table, expression).replaceAll("_", ""));
+    return Number.isFinite(value) && !Number.isSafeInteger(value);
+  }
+  if (kind === SyntaxKind.Identifier) {
+    const id = readIntern(astText(table, expression), ctx);
+    return id >= 0 && ctx.floatVars[id] === 1;
+  }
+  if (kind === SyntaxKind.CallExpression) {
+    const callee = table.firstChildren[expression];
+    if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+    const receiver = table.firstChildren[callee];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    return receiver >= 0 && property >= 0 &&
+      table.kinds[receiver] === SyntaxKind.Identifier &&
+      astText(table, receiver) === "Math" && astText(table, property) === "max";
+  }
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    const operand = table.firstChildren[expression];
+    return operatorText(table, expression) === "-" && operand >= 0 &&
+      (isFloatTableExpression(table, operand, ctx, depth + 1) ||
+       table.kinds[operand] === SyntaxKind.NumericLiteral &&
+       Number(astText(table, operand).replaceAll("_", "")) === 0);
+  }
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, expression);
+    if (operator !== "+" && operator !== "-" && operator !== "*" && operator !== "/")
+      return false;
+    const left = table.firstChildren[expression];
+    const right = left < 0 ? -1 : table.nextSiblings[left];
+    return isFloatTableExpression(table, left, ctx, depth + 1) ||
+      isFloatTableExpression(table, right, ctx, depth + 1);
+  }
+  return false;
+}
 
 export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): boolean {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
