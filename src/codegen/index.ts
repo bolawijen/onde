@@ -1,5 +1,5 @@
 import { addWarning, warningKey } from "../diagnostic";
-import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, writeIntern } from "../name";
+import { readIntern, readInternText, readNameId, readNumericConstant, writeIntern } from "../name";
 import { astInternId, astNameId, astTextEquals, internAstNames } from "./ast-text";
 import { funcIndex, funcIndexInSource, funcIndexInSourceById } from "./functions";
 import { arrowBodyValue, visit } from "./codegen";
@@ -15,7 +15,7 @@ export { moduleImportAt, moduleImportCount, moduleImports, resolveLinkedSource }
 export type { LinkedImport, LinkedSource } from "./module-resolution";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, nodeLength } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import { store } from "./control-flow";
 import { movPatch } from "./patch";
 
@@ -126,7 +126,7 @@ function dependencyImports(dependencies: LinkedSource[]): LinkedImport[] | undef
 function numericConstant(source: AstTable, index: number, ctx: CompilerContext): number | undefined {
   const kind = source.kinds[index];
   if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number(readUtf8(source.source, source.starts[index], nodeLength(source, index)).replace(/_/g, ""));
+    const value = numericLiteralValue(source, index);
     return Number.isFinite(value) ? value : undefined;
   }
   if (kind === SyntaxKind.Identifier) {
@@ -499,7 +499,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           // already represented by the shared constant table. Keep rejecting
           // different values and non-numeric state, which need module storage.
           if (numericValue !== undefined && owner.numericValue === numericValue) continue;
-          const symbol = readUtf8(source.source, source.starts[name], nodeLength(source, name));
+          const symbol = identifierTextForId(source.nameIds[name]) ?? String(id);
           const firstOwner = sourceIdFor(owner.source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
           const secondOwner = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<unknown>";
           addWarning(ctx, 
