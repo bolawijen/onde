@@ -155,6 +155,17 @@ test("context warning-message arrays lower nested-receiver push", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("compiler context word elements participate in integer binary expressions", () => {
+  const ctx = compile(
+    "function address(ctx, patchIndex, dataOffset) { " +
+    "const result = 0x400000 + dataOffset + ctx.patchIndexes[patchIndex]; " +
+    "return result; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
   const ctx = compile(
     'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',
