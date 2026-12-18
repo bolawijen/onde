@@ -49,7 +49,8 @@ function registerPluginFunctions(ctx: CompilerContext): void {
   const names = ctx.modules[4];
   const functions = ctx.modules[5];
   for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
-    const id = writeIntern(names[memberIndex], ctx);
+    const member = names[memberIndex];
+    const id = writeIntern(member, ctx);
     ctx.builtins[id] = functions[memberIndex];
   }
 }
