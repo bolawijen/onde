@@ -39,9 +39,11 @@ test("native filesystem syscalls open, write, read, close, exists, and propagate
       import { openSync, writeSync, closeSync, readFileSync, existsSync } from "fs";
 
       const fd = openSync(${JSON.stringify(target)}, "w");
+      writeSync(1, "after-open\\n");
       writeSync(fd, "payload\\n");
+      writeSync(1, "after-write\\n");
       closeSync(fd);
-      writeSync(1, "written\\n");
+      writeSync(1, "after-close\\n");
 
       if (existsSync(${JSON.stringify(target)})) writeSync(1, "exists\\n");
 
@@ -57,9 +59,10 @@ test("native filesystem syscalls open, write, read, close, exists, and propagate
     `;
 
     const result = await compileAndRun(source, directory);
+    if (result.exitCode !== 0) throw new Error("native filesystem program failed (" + result.exitCode + ")\nstdout:\n" + result.stdout + "\nstderr:\n" + result.stderr);
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("written\\nexists\\nread\\ncaught\\n");
+    expect(result.stdout).toBe("after-open\\nafter-write\\nafter-close\\nexists\\nread\\ncaught\\n");
     expect(readFileSync(target, "utf8")).toBe("payload\\n");
   } finally {
     rmSync(directory, { recursive: true, force: true });
