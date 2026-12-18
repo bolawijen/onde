@@ -15,6 +15,7 @@ import {
 import { numericLiteral } from "./tables";
 import { isIntegerExpression } from "./eval-integers";
 import { tableTypeof } from "./call-types";
+import { funcIndexById } from "./functions";
 
 const RAX = 0;
 const R10 = 10;
@@ -49,12 +50,32 @@ export function isFloatTableExpression(
   }
   if (kind === SyntaxKind.CallExpression) {
     const callee = table.firstChildren[expression];
-    if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
-    const receiver = table.firstChildren[callee];
-    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-    return receiver >= 0 && property >= 0 &&
-      table.kinds[receiver] === SyntaxKind.Identifier &&
-      astText(table, receiver) === "Math" && astText(table, property) === "max";
+    if (callee < 0) return false;
+    if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+      const receiver = table.firstChildren[callee];
+      const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+      return receiver >= 0 && property >= 0 &&
+        table.kinds[receiver] === SyntaxKind.Identifier &&
+        astText(table, receiver) === "Math" && astText(table, property) === "max";
+    }
+    if (table.kinds[callee] !== SyntaxKind.Identifier) return false;
+    const functionId = readIntern(astText(table, callee), ctx);
+    const functionIndex = funcIndexById(functionId, ctx);
+    if (functionIndex < 0) return false;
+    const functionSource = ctx.funcSources[functionIndex] as AstTable | undefined;
+    const declaration = ctx.funcStmts[functionIndex];
+    if (!functionSource?.kinds || declaration < 0 ||
+        functionSource.kinds[declaration] !== SyntaxKind.FunctionDeclaration) return false;
+    let body = functionSource.firstChildren[declaration];
+    while (body !== -1 && functionSource.kinds[body] !== SyntaxKind.Block)
+      body = functionSource.nextSiblings[body];
+    if (body === -1) return false;
+    const statement = functionSource.firstChildren[body];
+    if (statement === -1 || functionSource.kinds[statement] !== SyntaxKind.ReturnStatement ||
+        functionSource.nextSiblings[statement] !== -1) return false;
+    const returnValue = functionSource.firstChildren[statement];
+    return returnValue !== -1 &&
+      isFloatTableExpression(functionSource, returnValue, ctx, depth + 1);
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[expression];
