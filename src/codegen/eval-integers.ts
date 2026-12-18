@@ -75,7 +75,23 @@ function integerKindExpression(table: AstTable, index: number, ctx: CompilerCont
 
 function integerIdentifierExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const id = readIntern(astText(table, index), ctx);
-  return id >= 0 && ctx.integerVars[id] === 1;
+  if (id < 0) return false;
+  if (ctx.integerVars[id] === 1) return true;
+  if (ctx.activeFunction < 0 || ctx.floatVars[id] === 1 ||
+      ctx.runtimeStringVars[id] === 1 || ctx.arrayVars[id] === 1 ||
+      (ctx.bufferSizes[id] ?? 0) > 0 || (ctx.objectLayouts[id] ?? -1) >= 0)
+    return false;
+
+  // Unannotated function parameters use the native integer ABI unless call-site
+  // analysis has established an object layout or another runtime representation.
+  const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+  const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+  for (let parameter = 0; parameter < count; parameter++) {
+    if (ctx.funcParamNames[start + parameter] !== id) continue;
+    const layoutState = ctx.funcParamLayoutStates[start + parameter] ?? 0;
+    return layoutState === 0;
+  }
+  return false;
 }
 
 export function setIntegerVariable(ctx: CompilerContext, nameId: number, isInteger: boolean | undefined): void {
