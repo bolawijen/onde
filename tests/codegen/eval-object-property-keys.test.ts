@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { readIntern } from "../../src/name";
 import {
-  objectPropertySlot, PROP_NUMBER, PROP_UNKNOWN,
+  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNKNOWN,
 } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 
@@ -63,7 +63,7 @@ test("object shorthand properties are lowered as runtime values", () => {
   const slot = objectPropertySlot(layout, "value", ctx);
 
   expect(slot).toBeGreaterThanOrEqual(0);
-  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNKNOWN);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
   expect(ctx.instructs.length).toBeGreaterThan(0);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
@@ -76,6 +76,27 @@ test("object spreads preserve shorthand values and normalize equivalent keys", (
   const slot = objectPropertySlot(layout, "value", ctx);
 
   expect(ctx.objectPropCounts[layout]).toBe(1);
-  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNKNOWN);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("shorthand values preserve primitive and nested object metadata", () => {
+  const ctx = compile(
+    'let count = 7; let label = "ready"; let enabled = true; ' +
+    'let nested = { value: 9 }; let state = { count, label, enabled, nested }; ' +
+    'const countType = typeof state.count; const labelType = typeof state.label; ' +
+    'const enabledType = typeof state.enabled; const nestedValue = state.nested.value;',
+  );
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const countSlot = objectPropertySlot(layout, "count", ctx);
+  const labelSlot = objectPropertySlot(layout, "label", ctx);
+  const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
+  const nestedSlot = objectPropertySlot(layout, "nested", ctx);
+
+  expect(ctx.objectPropValueTypes[countSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
+  expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_BOOLEAN);
+  expect(ctx.objectPropValueTypes[nestedSlot]).toBe(PROP_OBJECT);
+  expect(ctx.objectPropObjectIds[nestedSlot]).toBe(ctx.objectLayouts[readIntern("nested", ctx)]);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
