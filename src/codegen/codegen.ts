@@ -29,7 +29,7 @@ import { isRuntimeStringExpression } from "./eval-runtime-strings";
 import { tableTypeof } from "./call-types";
 import { CMP_NE } from "./ops";
 import { storeNameLocation } from "./local-storage";
-import { isIntegerExpression } from "./eval-integers";
+import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
 
 type CodegenCheckpoint = Record<string, unknown> & {
   pluginErrors: string[];
@@ -1244,14 +1244,14 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           const previousInteger = ctx.integerVars[bindingId] ?? 0;
           const previousFloat = ctx.floatVars[bindingId] ?? 0;
           if (thrownValuesAreIntegers(table, tryBody, ctx)) {
-            ctx.integerVars[bindingId] = 1;
-            ctx.floatVars[bindingId] = 0;
+            setIntegerVariable(ctx, bindingId, true);
+            if (bindingId < ctx.floatVars.length) ctx.floatVars[bindingId] = 0;
           }
           storeNameLocation(bindingLocation, R_RAX, ctx.functionFrame ?? undefined, ctx);
           visit(catchBody, table, ctx);
           popLocalNameScope(ctx);
-          ctx.integerVars[bindingId] = previousInteger;
-          ctx.floatVars[bindingId] = previousFloat;
+          setIntegerVariable(ctx, bindingId, previousInteger === 1);
+          if (bindingId < ctx.floatVars.length) ctx.floatVars[bindingId] = previousFloat;
         } else {
           visit(catchBody, table, ctx);
         }
