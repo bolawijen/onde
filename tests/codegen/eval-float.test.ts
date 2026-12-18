@@ -3,7 +3,7 @@ import { createContext, generate } from "../../src/codegen";
 import { readIntern } from "../../src/name";
 import { floatTableValue } from "../../src/codegen/arith";
 import { tableTypeof } from "../../src/codegen/call-types";
-import { PROP_FLOAT } from "../../src/codegen/tables";
+import { PROP_FLOAT, PROP_STRING } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -376,5 +376,5 @@ test("native float property compounds keep unsupported and string paths guarded"
 
   expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
   expect(Array.from(string.warnings)).toEqual([]);
-  expect(string.objectPropValueTypes[stringSlot]).toBe(2);
+  expect(string.objectPropValueTypes[stringSlot]).toBe(PROP_STRING);
 });
