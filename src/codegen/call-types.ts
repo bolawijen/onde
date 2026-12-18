@@ -3,7 +3,7 @@ import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import { readIntern, readNameLocation, writeIntern } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
@@ -28,7 +28,7 @@ function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerCont
   for (let statement = table.firstChildren[0]; statement !== -1; statement = table.nextSiblings[statement]) {
     if (table.kinds[statement] !== SyntaxKind.FunctionDeclaration) continue;
     const nameNode = table.firstChildren[statement];
-    if (nameNode !== -1 && readIntern(astText(table, nameNode), ctx) === nameId) return true;
+    if (nameNode !== -1 && astNameId(table, nameNode, ctx) === nameId) return true;
   }
   return false;
 }
@@ -206,7 +206,7 @@ function knownCallReturnsTruthyString(table: AstTable, callIndex: number, ctx: C
   for (let declaration = table.firstChildren[0]; declaration !== -1; declaration = table.nextSiblings[declaration]) {
     if (table.kinds[declaration] !== SyntaxKind.FunctionDeclaration) continue;
     const name = table.firstChildren[declaration];
-    if (name === -1 || readIntern(astText(table, name), ctx) !== nameId) continue;
+    if (name === -1 || astNameId(table, name, ctx) !== nameId) continue;
     let body = name;
     while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
     if (body === -1) return false;
@@ -441,12 +441,12 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       return undefined;
     }
     if (table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
-    const functionId = readIntern(astText(table, callee), ctx);
+    const functionId = astNameId(table, callee, ctx);
     if (functionId < 0) return undefined;
     for (let declaration = table.firstChildren[0]; declaration !== -1; declaration = table.nextSiblings[declaration]) {
       if (table.kinds[declaration] !== SyntaxKind.FunctionDeclaration) continue;
       const name = table.firstChildren[declaration];
-      if (name === -1 || readIntern(astText(table, name), ctx) !== functionId) continue;
+      if (name === -1 || astNameId(table, name, ctx) !== functionId) continue;
       let body = name;
       while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
         body = table.nextSiblings[body];
@@ -484,7 +484,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver !== -1 && property !== -1) {
       const layout = objectValueLayout(table, receiver, ctx);
-      const propertyId = readIntern(astText(table, property), ctx);
+      const propertyId = astNameId(table, property, ctx);
       const propertyType = tableObjectPropertyType(layout, propertyId, ctx);
       if (propertyType !== undefined) return propertyType;
     }
@@ -618,12 +618,12 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
         if (currentKind === SyntaxKind.VariableDeclaration) {
           const nameNode = table.firstChildren[current];
           const initializer = nameNode === -1 ? -1 : table.nextSiblings[nameNode];
-          if (nameNode !== -1 && readIntern(astText(table, nameNode), ctx) === id &&
+          if (nameNode !== -1 && astNameId(table, nameNode, ctx) === id &&
               initializer !== -1) {
             const initial = unwrapTableExpression(table, initializer);
             const initialKind = table.kinds[initial];
             if (initialKind === SyntaxKind.Identifier) {
-              const initialId = readIntern(astText(table, initial), ctx);
+              const initialId = astNameId(table, initial, ctx);
               if (initialId !== -1 && (ctx.runtimeStringVars[initialId] ||
                   (readU32(ctx.stringVals, initialId) !== undefined &&
                    readU32(ctx.stringVals, initialId) !== 0)))
