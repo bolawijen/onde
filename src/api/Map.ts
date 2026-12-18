@@ -1,7 +1,7 @@
 import type { CompilerContext } from "../codegen/context";
 import type { OndeModule } from "../plugin";
-import { collectionCall, collectionSize, constructCollection } from "../api-internal/Collection";
-import { MAP_KIND } from "../api-internal/runtime";
+import { collectionCall, collectionSize, constructCollection } from "../codegen/collection";
+import { MAP_KIND } from "../codegen/api-runtime";
 
 export function construct(args: number, ctx: CompilerContext): number {
   return constructCollection(args, ctx, MAP_KIND);

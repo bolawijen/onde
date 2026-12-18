@@ -5,8 +5,8 @@ import type { CompilerContext } from "../codegen/context";
 import { movImm } from "../codegen/control-flow";
 import { mmapPreservingRegisters } from "../codegen/syscall";
 import type { OndeModule } from "../plugin";
-import { apiBufferId } from "../api-internal/arguments";
-import { ARRAY_BUFFER_KIND, clearApiResult, setApiResult } from "../api-internal/runtime";
+import { apiBufferId } from "../codegen/api-arguments";
+import { ARRAY_BUFFER_KIND, clearApiResult, setApiResult } from "../codegen/api-runtime";
 
 const RAX = 0;
 

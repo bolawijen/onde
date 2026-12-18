@@ -12,7 +12,7 @@ import { bunArg } from "../codegen/calls";
 import { CMP_LT, CMP_NE } from "../codegen/ops";
 import { mmapRegister } from "../codegen/syscall";
 import type { OndeModule } from "../plugin";
-import { setApiResult, TEXT_ENCODER_KIND, BYTE_ARRAY_KIND } from "../api-internal/runtime";
+import { setApiResult, TEXT_ENCODER_KIND, BYTE_ARRAY_KIND } from "../codegen/api-runtime";
 
 const RAX = 0;
 const R8 = 8;

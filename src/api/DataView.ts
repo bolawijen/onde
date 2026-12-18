@@ -11,8 +11,8 @@ import { exitProcess } from "../codegen/syscall";
 import type { OndeModule } from "../plugin";
 import {
   apiBufferId, apiBufferLength, loadApiFloat64, loadApiInteger, loadApiValue, readApiNumber,
-} from "../api-internal/arguments";
-import { ARRAY_BUFFER_KIND, DATA_VIEW_KIND, clearApiResult, setApiResult } from "../api-internal/runtime";
+} from "../codegen/api-arguments";
+import { ARRAY_BUFFER_KIND, DATA_VIEW_KIND, clearApiResult, setApiResult } from "../codegen/api-runtime";
 
 const RAX = 0;
 const R8 = 8;
