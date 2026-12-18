@@ -76,14 +76,13 @@ export function readIntern(name: string, ctx: CompilerContext): number {
   return findInternBytes(new TextEncoder().encode(name), ctx);
 }
 
-/** Intern a UTF-8 source slice without decoding it into a JavaScript string. */
-export function writeInternBytes(
+/** Look up a UTF-8 source slice in the intern pool without decoding it. */
+export function readInternBytes(
   source: { getUint8(index: number): number },
   start: number,
   length: number,
   ctx: CompilerContext,
 ): number {
-  let existing = -1;
   for (let id = 0; id < ctx.internStarts.length; id++) {
     if (ctx.internLengths[id] !== length) continue;
     const internStart = ctx.internStarts[id];
@@ -94,8 +93,19 @@ export function writeInternBytes(
         break;
       }
     }
-    if (same) { existing = id; break; }
+    if (same) return id;
   }
+  return -1;
+}
+
+/** Intern a UTF-8 source slice without decoding it into a JavaScript string. */
+export function writeInternBytes(
+  source: { getUint8(index: number): number },
+  start: number,
+  length: number,
+  ctx: CompilerContext,
+): number {
+  const existing = readInternBytes(source, start, length, ctx);
   if (existing !== -1) return existing;
 
   const encoded = new Uint8Array(length);
