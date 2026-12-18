@@ -240,28 +240,12 @@ test("native codegen lowers bitwise compound assignments as Int32", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native codegen materializes in expressions for literal and known objects", () => {
+test("native codegen lowers in across literal objects and safe literal spreads", () => {
   const ast = parse(
     'const target = { foo: 1 }; '+
     'const direct = "foo" in { foo: 1 }; ' +
     'const missing = "bar" in { foo: 1 }; ' +
-    'const fromVariable = "foo" in target; ' +
-    'const numericKey = 2 in { 2: 1 };',
-  );
-  const ctx = createContext();
-
-  generate(ast, ctx);
-  expect(ctx.warnings.size).toBe(0);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("native codegen lowers in across literal objects and safe literal spreads", () => {
-  const ast = parse(
-    'const key = "foo"; ' +
-    'const target = { foo: 1 }; ' +
-    'const direct = "foo" in { foo: 1 }; ' +
-    'const missing = "bar" in { foo: 1 }; ' +
-    'const constantKey = key in { foo: 1 }; ' +
+    'const constantExpression = ("fo" + "o") in { foo: 1 }; ' +
     'const fromVariable = "foo" in target; ' +
     'const numericKey = 2 in { 2: 1 }; ' +
     'const spreadKey = "foo" in { ...{ foo: 1 } };',
