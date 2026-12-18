@@ -121,7 +121,7 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
         !canLowerTableElementIndex(table, argument, ctx)) return false;
     const objectKind = table.kinds[object];
     if (objectKind === SyntaxKind.Identifier)
-      return getBuffer(astText(table, object), ctx) !== -1 || argvIndex(table, node) !== undefined;
+      return getBufferById(astNameId(table, object, ctx), ctx) !== -1 || argvIndex(table, node) !== undefined;
     return objectKind === SyntaxKind.PropertyAccessExpression ||
       objectKind === SyntaxKind.ElementAccessExpression;
   }
@@ -268,7 +268,7 @@ export function tableElementAccess(
     return true;
   }
 
-  const buf = getBuffer(astText(table, obj), ctx);
+  const buf = getBufferById(astNameId(table, obj, ctx), ctx);
   if (buf === -1) return false;
 
   if (!canLowerTableElementIndex(table, arg, ctx)) return false;
