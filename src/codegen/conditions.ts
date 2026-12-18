@@ -18,7 +18,7 @@ import {
   evalSourceString, PROP_UNDEFINED,
 } from "./tables";
 import { constantNumber } from "./eval-constants";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
@@ -72,7 +72,7 @@ function isTypeScriptIntegerExpression(
 
 function isActiveTableParameter(table: AstTable, index: number, ctx: CompilerContext): boolean {
   if (ctx.activeFunction < 0 || table.kinds[index] !== SyntaxKind.Identifier) return false;
-  const nameId = readIntern(astText(table, index), ctx);
+  const nameId = astNameId(table, index, ctx);
   const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
   const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
   for (let parameter = 0; parameter < count; parameter++)
@@ -600,7 +600,7 @@ function knownTableObjectHasProperty(
   // Without escape analysis, a pre-call object layout is not proof of current
   // own-property presence.
   if (ctx.callOperands.length > 0 || ctx.importOffsets.length > 0) return undefined;
-  const id = readIntern(astText(table, object), ctx);
+  const id = astNameId(table, object, ctx);
   if (id < 0) return undefined;
   let layout = ctx.objectLayouts[id] ?? -1;
   if (ctx.activeFunction >= 0) {
