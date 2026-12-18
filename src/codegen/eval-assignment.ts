@@ -452,10 +452,11 @@ export function assignTableAssignment(
       }
       storeElem(10, access.offset, 11, 8, ctx);
     }
-    const assignedNumber = operator === SyntaxKind.EqualsToken
-      ? constantNumber(table, right, ctx) : undefined;
-    ctx.objectPropValues[access.slot] = assignedNumber !== undefined &&
-      Number.isSafeInteger(assignedNumber) ? assignedNumber : undefined;
+    // Runtime property writes are not path-sensitive: a branch or a
+    // function may execute the assignment conditionally. Keep the slot type,
+    // but invalidate any compile-time value rather than leaking the RHS
+    // literal into later code generation as an unconditional constant.
+    ctx.objectPropValues[access.slot] = undefined;
     ctx.objectPropObjectIds[access.slot] = assignedLayout;
     // Compound assignment updates the existing value; its result type is
     // not necessarily the RHS type. In particular, string += identifier is
