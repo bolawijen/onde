@@ -159,6 +159,39 @@ export function internTextEquals(id: number, text: string, ctx: CompilerContext)
   return true;
 }
 
+/** Resolve an already-interned `left.right` symbol using the two component ids. */
+export function readQualifiedInternId(leftId: number, rightId: number, ctx: CompilerContext): number {
+  const leftStart = ctx.internStarts[leftId];
+  const leftLength = ctx.internLengths[leftId];
+  const rightStart = ctx.internStarts[rightId];
+  const rightLength = ctx.internLengths[rightId];
+  if (leftStart === undefined || leftLength === undefined ||
+      rightStart === undefined || rightLength === undefined) return -1;
+
+  const qualifiedLength = leftLength + 1 + rightLength;
+  for (let id = 0; id < ctx.internStarts.length; id++) {
+    if (ctx.internLengths[id] !== qualifiedLength) continue;
+    const start = ctx.internStarts[id];
+    let same = true;
+    for (let offset = 0; offset < leftLength; offset++) {
+      if (ctx.internPool.getUint8(start + offset) !== ctx.internPool.getUint8(leftStart + offset)) {
+        same = false;
+        break;
+      }
+    }
+    if (!same || ctx.internPool.getUint8(start + leftLength) !== 0x2e) continue;
+    for (let offset = 0; offset < rightLength; offset++) {
+      if (ctx.internPool.getUint8(start + leftLength + 1 + offset) !==
+          ctx.internPool.getUint8(rightStart + offset)) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return id;
+  }
+  return -1;
+}
+
 /** Find a fixed compiler field name by its intern id, without string decoding. */
 export function internTextIndex(
   id: number, values: readonly string[], ctx: CompilerContext,
