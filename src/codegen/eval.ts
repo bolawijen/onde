@@ -57,6 +57,78 @@ export const R_RAX = 0;
 const R_R10 = 10;
 const EVAL_R_R11 = 11;
 
+// Keep selfhost lowering independent of local arrow closures and Array.find
+// callbacks. These helpers are ordinary source functions in the bootstrap graph.
+function hasFloatIdentifier(table: AstTable, node: number, depth: number, ctx: CompilerContext): boolean {
+  if (node < 0 || depth > 64) return false;
+  if (table.kinds[node] === SyntaxKind.Identifier) {
+    const id = astNameId(table, node, ctx);
+    return id >= 0 && ctx.floatVars[id] === 1;
+  }
+  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) {
+    if (hasFloatIdentifier(table, child, depth + 1, ctx)) return true;
+  }
+  return false;
+}
+
+function isSupportedNumericOperand(table: AstTable, operand: number, ctx: CompilerContext): boolean {
+  return isIntegerExpression(table, operand, ctx) ||
+    isFloatTableExpression(table, operand, ctx) ||
+    tableTypeof(table, operand, ctx) === "boolean";
+}
+
+function isNumericOperandType(type: string | undefined): boolean {
+  return type === "number" || type === "boolean";
+}
+
+function evaluateUnaryFloat(
+  destination: number, sourceTable: AstTable, context: CompilerContext, childIndex: number,
+): boolean {
+  return floatTableValue(destination, sourceTable, childIndex, context, evalExpression);
+}
+
+function updateUnaryFloatName(
+  sourceTable: AstTable, childIndex: number, increment: boolean, context: CompilerContext,
+): boolean {
+  const nameId = astNameId(sourceTable, childIndex, context);
+  if (!floatTableStep(R_RAX, sourceTable, childIndex, increment, context, evalExpression))
+    return false;
+  storeTableName(sourceTable, childIndex, R_RAX, context);
+  if (nameId >= 0) writeU32(context.stringVals, nameId, 0);
+  return true;
+}
+
+function updateUnaryFloatExpression(
+  sourceExpression: ts.Expression, increment: boolean, context: CompilerContext,
+): boolean {
+  if (sourceExpression.kind !== SyntaxKind.Identifier) return false;
+  const nameId = readIntern(identifierText(sourceExpression as ts.Identifier), context);
+  if (!floatExpressionStep(R_RAX, sourceExpression, increment, context, evalExpression, callExpression))
+    return false;
+  return storeNameValue(nameId, R_RAX, context);
+}
+
+function isUnaryIntegerTable(sourceTable: AstTable, childIndex: number, context: CompilerContext): boolean {
+  if (isIntegerExpression(sourceTable, childIndex, context)) return true;
+  if (sourceTable.kinds[childIndex] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = sourceTable.firstChildren[childIndex];
+  const property = receiver < 0 ? -1 : sourceTable.nextSiblings[receiver];
+  if (receiver < 0 || property < 0) return false;
+  const layout = objectValueLayout(sourceTable, receiver, context);
+  const propertyId = astInternId(sourceTable, property, context);
+  const slot = objectPropertySlotById(layout, propertyId, context);
+  const value = slot < 0 ? undefined : context.objectPropValues[slot];
+  return slot >= 0 && context.objectPropValueTypes[slot] === PROP_NUMBER &&
+    typeof value === "number" && Number.isSafeInteger(value);
+}
+
+function applyFloatTableAssignment(
+  dest: number, sourceTable: AstTable, left: number, right: number,
+  operator: number, context: CompilerContext,
+): boolean {
+  return floatTableAssignment(dest, sourceTable, left, right, operator, context, evalExpression);
+}
+
 // Evaluate `expr` and leave its value in register `dest`.
 
 
@@ -115,17 +187,7 @@ function tableLogicalExpressionImpl(
 
   // Nested logical expressions that contain a float but are not themselves
   // known float values still need a dedicated composed truthiness path.
-  const hasFloatIdentifier = (node: number, depth: number): boolean => {
-    if (node < 0 || depth > 64) return false;
-    if (table.kinds[node] === SyntaxKind.Identifier) {
-      const id = astNameId(table, node, ctx);
-      return id >= 0 && ctx.floatVars[id] === 1;
-    }
-    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
-      if (hasFloatIdentifier(child, depth + 1)) return true;
-    return false;
-  };
-  if (hasFloatIdentifier(left, 0)) return false;
+  if (hasFloatIdentifier(table, left, 0, ctx)) return false;
 
   if (!exprImpl(dest, table, ctx, left)) return false;
   const stringValue = isStringValue(table, left, ctx);
@@ -280,36 +342,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         evaluate: evalExpression,
         isFloat: isFloatExpression,
         isFloatTable: isFloatTableExpression,
-        evaluateFloat: (destination, sourceTable, context, childIndex) =>
-          floatTableValue(destination, sourceTable, childIndex, context, evalExpression),
-        updateFloatName: (sourceTable, childIndex, increment, context) => {
-          const nameId = astNameId(sourceTable, childIndex, context);
-          if (!floatTableStep(R_RAX, sourceTable, childIndex, increment, context, evalExpression))
-            return false;
-          storeTableName(sourceTable, childIndex, R_RAX, context);
-          if (nameId >= 0) writeU32(context.stringVals, nameId, 0);
-          return true;
-        },
-        updateFloatExpression: (sourceExpression, increment, context) => {
-          if (sourceExpression.kind !== SyntaxKind.Identifier) return false;
-          const nameId = readIntern(identifierText(sourceExpression as ts.Identifier), context);
-          if (!floatExpressionStep(R_RAX, sourceExpression, increment, context, evalExpression, callExpression))
-            return false;
-          return storeNameValue(nameId, R_RAX, context);
-        },
-        isIntegerTable: (sourceTable, childIndex, context) => {
-          if (isIntegerExpression(sourceTable, childIndex, context)) return true;
-          if (sourceTable.kinds[childIndex] !== SyntaxKind.PropertyAccessExpression) return false;
-          const receiver = sourceTable.firstChildren[childIndex];
-          const property = receiver < 0 ? -1 : sourceTable.nextSiblings[receiver];
-          if (receiver < 0 || property < 0) return false;
-          const layout = objectValueLayout(sourceTable, receiver, context);
-          const propertyId = astInternId(sourceTable, property, context);
-          const slot = objectPropertySlotById(layout, propertyId, context);
-          const value = slot < 0 ? undefined : context.objectPropValues[slot];
-          return slot >= 0 && context.objectPropValueTypes[slot] === PROP_NUMBER &&
-            typeof value === "number" && Number.isSafeInteger(value);
-        },
+        evaluateFloat: evaluateUnaryFloat,
+        updateFloatName: updateUnaryFloatName,
+        updateFloatExpression: updateUnaryFloatExpression,
+        isIntegerTable: isUnaryIntegerTable,
         updateName: updateNameByOne,
         updateProperty: updateObjectPropertyByOne,
         updateTableProperty: updateTableObjectPropertyByOne,
@@ -366,12 +402,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const shiftOperator = operator === SyntaxKind.LessThanLessThanToken ||
             operator === SyntaxKind.GreaterThanGreaterThanToken ||
             operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
-          const supportedNumericOperand = (operand: number) =>
-            isIntegerExpression(table, operand, ctx) ||
-            isFloatTableExpression(table, operand, ctx) ||
-            tableTypeof(table, operand, ctx) === "boolean";
-          if (!supportedNumericOperand(left) ||
-              !supportedNumericOperand(right) &&
+          if (!isSupportedNumericOperand(table, left, ctx) ||
+              !isSupportedNumericOperand(table, right, ctx) &&
                 !(shiftOperator && constantShiftAmount(table, right, ctx) !== undefined))
             return false;
           if (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
@@ -383,12 +415,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               if (tableTypeof(table, index, ctx) !== "number") return false;
               const leftType = tableTypeof(table, left, ctx);
               const rightType = tableTypeof(table, right, ctx);
-              const numericOperand = (type: string | undefined) =>
-                type === "number" || type === "boolean";
               // Runtime strings, BigInts, objects and unknown values need
               // explicit JS ToNumber/BigInt semantics; converting their raw
               // machine representation with CVTSI2SD would be incorrect.
-              if (!numericOperand(leftType) || !numericOperand(rightType)) return false;
+              if (!isNumericOperandType(leftType) || !isNumericOperandType(rightType)) return false;
               return floatTableValue(dest, table, index, ctx, evalExpression);
             }
           } else if (
@@ -825,9 +855,24 @@ function deleteExpression(
         return true;
       }
       if (!canLowerTableElementIndex(table, argument, ctx)) return false;
-      const indexReg = [10, 11, 8, 9, 0].find(reg => reg !== dest && reg !== base);
-      const lengthReg = [11, 10, 9, 8, 0].find(reg =>
-        reg !== dest && reg !== base && reg !== indexReg);
+      const indexRegisters = [10, 11, 8, 9, 0];
+      let indexReg: number | undefined;
+      for (let candidate = 0; candidate < indexRegisters.length; candidate++) {
+        const register = indexRegisters[candidate];
+        if (register !== dest && register !== base) {
+          indexReg = register;
+          break;
+        }
+      }
+      const lengthRegisters = [11, 10, 9, 8, 0];
+      let lengthReg: number | undefined;
+      for (let candidate = 0; candidate < lengthRegisters.length; candidate++) {
+        const register = lengthRegisters[candidate];
+        if (register !== dest && register !== base && register !== indexReg) {
+          lengthReg = register;
+          break;
+        }
+      }
       if (indexReg === undefined || lengthReg === undefined) return false;
       // Preserve the receiver while evaluating a computed index: index
       // arithmetic is allowed to use the normal scratch registers.
@@ -959,8 +1004,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     setInteger: setIntegerVariable,
     isInteger: isIntegerExpression,
     isFloat: isFloatTableExpression,
-    floatAssignment: (dest, table, left, right, operator, context) =>
-      floatTableAssignment(dest, table, left, right, operator, context, evalExpression),
+    floatAssignment: applyFloatTableAssignment,
   });
   be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression)

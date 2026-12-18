@@ -160,7 +160,15 @@ function lowerSourceCallArgument(
   if (isBunArgv(table, index)) {
     const dataOffset = ctx.processStackBaseOffset;
     if (!Number.isSafeInteger(dataOffset) || dataOffset < 0) return false;
-    const baseRegister = [10, 11, 8, 9, 0].find(register => register !== dest);
+    const scratchRegisters = [10, 11, 8, 9, 0];
+    let baseRegister: number | undefined;
+    for (let candidate = 0; candidate < scratchRegisters.length; candidate++) {
+      const register = scratchRegisters[candidate];
+      if (register !== dest) {
+        baseRegister = register;
+        break;
+      }
+    }
     if (baseRegister === undefined) return false;
     // Forward the original process argc/argv vector, independent of temporary
     // pushes, stack arguments, and the current function's local frame.

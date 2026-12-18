@@ -454,6 +454,41 @@ function forOfValues(table: AstTable, index: number, ctx: CompilerContext): { na
   return forOfArrayResult(table, nameNode, iterable, ctx);
 }
 
+function appendForInObjectKeys(
+  table: AstTable, object: number, depth: number, keys: string[], seen: Set<string>,
+): boolean {
+  if (depth > 64) return false;
+  for (let property = table.firstChildren[object]; property !== -1; property = table.nextSiblings[property]) {
+    if (table.kinds[property] === SyntaxKind.SpreadAssignment) {
+      const source = table.firstChildren[property];
+      if (source === -1 || table.kinds[source] !== SyntaxKind.ObjectLiteralExpression ||
+          !appendForInObjectKeys(table, source, depth + 1, keys, seen)) return false;
+      continue;
+    }
+    if (table.kinds[property] !== SyntaxKind.PropertyAssignment &&
+        table.kinds[property] !== SyntaxKind.ShorthandPropertyAssignment) return false;
+    const name = table.firstChildren[property];
+    if (name === -1) return false;
+    let key: string;
+    if (table.kinds[name] === SyntaxKind.StringLiteral) {
+      key = astLiteralText(table, name);
+    } else if (table.kinds[name] === SyntaxKind.NumericLiteral) {
+      const numeric = numericLiteralValue(table, name);
+      if (!Number.isFinite(numeric)) return false;
+      key = String(numeric);
+    } else if (table.kinds[name] === SyntaxKind.Identifier) {
+      key = identifierTextForId(table.nameIds[name]) ?? "";
+    } else return false;
+
+    // Repeated own keys retain the first insertion position.
+    if (!seen.has(key)) {
+      seen.add(key);
+      keys.push(key);
+    }
+  }
+  return true;
+}
+
 function forInTableKeys(table: AstTable, iterable: number): string[] | undefined {
   const kind = table.kinds[iterable];
   if (kind === SyntaxKind.ArrayLiteralExpression) {
@@ -467,40 +502,7 @@ function forInTableKeys(table: AstTable, iterable: number): string[] | undefined
 
   const keys: string[] = [];
   const seen = new Set<string>();
-  const appendObjectKeys = (object: number, depth: number): boolean => {
-    if (depth > 64) return false;
-    for (let property = table.firstChildren[object]; property !== -1; property = table.nextSiblings[property]) {
-      if (table.kinds[property] === SyntaxKind.SpreadAssignment) {
-        const source = table.firstChildren[property];
-        if (source === -1 || table.kinds[source] !== SyntaxKind.ObjectLiteralExpression ||
-            !appendObjectKeys(source, depth + 1)) return false;
-        continue;
-      }
-      if (table.kinds[property] !== SyntaxKind.PropertyAssignment &&
-          table.kinds[property] !== SyntaxKind.ShorthandPropertyAssignment) return false;
-      const name = table.firstChildren[property];
-      if (name === -1) return false;
-      let key: string;
-      if (table.kinds[name] === SyntaxKind.StringLiteral) {
-        key = astLiteralText(table, name);
-      } else if (table.kinds[name] === SyntaxKind.NumericLiteral) {
-        const numeric = numericLiteralValue(table, name);
-        if (!Number.isFinite(numeric)) return false;
-        key = String(numeric);
-      } else if (table.kinds[name] === SyntaxKind.Identifier) {
-        key = identifierTextForId(table.nameIds[name]) ?? "";
-      } else return false;
-
-      // Repeated own keys do not create another for-in iteration. Keep the
-      // first insertion position, including when a later spread overwrites it.
-      if (!seen.has(key)) {
-        seen.add(key);
-        keys.push(key);
-      }
-    }
-    return true;
-  };
-  if (!appendObjectKeys(iterable, 0)) return undefined;
+  if (!appendForInObjectKeys(table, iterable, 0, keys, seen)) return undefined;
 
   // ECMAScript enumerates integer-index keys in ascending order before
   // the remaining string keys, whose insertion order is preserved.
@@ -517,8 +519,20 @@ function forInTableKeys(table: AstTable, iterable: number): string[] | undefined
     }
     strings.push(key);
   }
-  indices.sort((left, right) => left - right);
-  return indices.map(String).concat(strings);
+  // Insertion-sort numeric keys without allocating an arrow callback.
+  for (let index = 1; index < indices.length; index++) {
+    const value = indices[index];
+    let position = index - 1;
+    while (position >= 0 && indices[position] > value) {
+      indices[position + 1] = indices[position];
+      position--;
+    }
+    indices[position + 1] = value;
+  }
+  const ordered: string[] = [];
+  for (let index = 0; index < indices.length; index++) ordered.push(String(indices[index]));
+  for (let index = 0; index < strings.length; index++) ordered.push(strings[index]);
+  return ordered;
 }
 
 
