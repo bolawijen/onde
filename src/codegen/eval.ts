@@ -115,7 +115,7 @@ function tableLogicalExpressionImpl(
 
   // Nested logical expressions that contain a float but are not themselves
   // known float values still need a dedicated composed truthiness path.
-  const hasFloatIdentifier = (node: number, depth = 0): boolean => {
+  const hasFloatIdentifier = (node: number, depth: number): boolean => {
     if (node < 0 || depth > 64) return false;
     if (table.kinds[node] === SyntaxKind.Identifier) {
       const id = astNameId(table, node, ctx);
@@ -125,7 +125,7 @@ function tableLogicalExpressionImpl(
       if (hasFloatIdentifier(child, depth + 1)) return true;
     return false;
   };
-  if (hasFloatIdentifier(left)) return false;
+  if (hasFloatIdentifier(left, 0)) return false;
 
   if (!exprImpl(dest, table, ctx, left)) return false;
   const stringValue = isStringValue(table, left, ctx);
