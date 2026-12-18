@@ -5,7 +5,7 @@ import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFE
 import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astText, astLiteralText, astNameId, astTextEquals } from "./ast-text";
 import { numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndexById } from "./functions";
@@ -189,7 +189,7 @@ function writeSourceArg(
   }
   if (kind === SyntaxKind.TypeOfExpression) return writeTypeofArg(list, argIndex, table, index, ctx);
   if (kind === SyntaxKind.StringLiteral) {
-    writeArg(list, argIndex, ARG_STRING, writeIntern(astText(table, index).slice(1, -1), ctx), ctx);
+    writeArg(list, argIndex, ARG_STRING, writeIntern(astLiteralText(table, index), ctx), ctx);
     return true;
   }
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, numericLiteralValue(table, index), ctx);
