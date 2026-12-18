@@ -137,8 +137,14 @@ export function applyBinaryOperation(
   evaluate: ExpressionEvaluator,
 ): boolean {
   const value = resolveArithmeticOperand(table, right, dest, ctx);
-  if (op === BIN_SHL || op === BIN_SHR || op === BIN_USHR)
+  if (op === BIN_SHL || op === BIN_SHR || op === BIN_USHR) {
+    const constant = constantNumber(table, right, ctx);
+    if (constant !== undefined && !Number.isNaN(constant)) {
+      const amount = Number.isFinite(constant) ? Math.trunc(constant) & 31 : 0;
+      return applyShiftOperation(dest, op, table, right, ctx, { imm: amount }, evaluate);
+    }
     return applyShiftOperation(dest, op, table, right, ctx, value, evaluate);
+  }
   if (op === BIN_POW) {
     // Integer exponentiation by repeated multiplication. Keep the exponent in
     // the non-aliasing scratch register and preserve RAX, which is the
