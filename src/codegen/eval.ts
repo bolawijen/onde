@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNumericConstant, writeIntern } from "../name";
 import { readU32, writeU32 } from "./args";
-import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
+import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, movQXmmFromReg, ucomisd, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
@@ -93,9 +93,29 @@ function tableLogicalExpressionImpl(
     return exprImpl(dest, table, ctx, selected);
   }
 
-  // Floating point values use a distinct representation and need their own
-  // unordered/zero-aware truthiness lowering. Do not silently treat their
-  // bit pattern as an integer.
+  // A double is truthy exactly when it is not equal to +0/-0. UCOMISD
+  // also sets ZF for unordered NaN, which is correctly falsy in JavaScript.
+  if (isFloatTableExpression(table, left, ctx)) {
+    if (!exprImpl(dest, table, ctx, left)) return false;
+    movQXmmFromReg(0, dest, ctx);
+    ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
+    ucomisd(0, 1, ctx);
+    if (operator === "&&") {
+      const shortCircuit = jccFalse(0x84, ctx); // JE: +0, -0, or NaN.
+      if (!exprImpl(dest, table, ctx, right)) return false;
+      patchJump(shortCircuit, ctx.instructs.length, ctx);
+      return true;
+    }
+    const evaluateRight = jccFalse(0x84, ctx);
+    const done = jmp(ctx);
+    patchJump(evaluateRight, ctx.instructs.length, ctx);
+    if (!exprImpl(dest, table, ctx, right)) return false;
+    patchJump(done, ctx.instructs.length, ctx);
+    return true;
+  }
+
+  // Nested logical expressions that contain a float but are not themselves
+  // known float values still need a dedicated composed truthiness path.
   const hasFloatIdentifier = (node: number, depth = 0): boolean => {
     if (node < 0 || depth > 64) return false;
     if (table.kinds[node] === SyntaxKind.Identifier) {
