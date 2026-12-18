@@ -5,12 +5,14 @@ import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
 import type { FunctionFrameLayout } from "./frame-layout";
 
-export type OndeModule = {
-  specifier: string,
-  loader: string,
+export type PluginModuleTable = [
+  specifiers: string[],
+  loaders: string[],
+  memberStarts: number[],
+  memberCounts: number[],
   memberNames: string[],
   memberFunctions: ((argList: number, ctx: CompilerContext) => any)[],
-};
+];
 
 export const PARAM_LAYOUT_LINKED_SOURCE_ARRAY = 3;
 
@@ -163,7 +165,7 @@ export type CompilerContext = {
 
   // Modules registered by the enabled extensions. Module resolution
   // (`import ... from "<spec>"` and `<spec>.<member>(...)`) consults this list.
-  modules: OndeModule[],
+  modules: PluginModuleTable,
   moduleEntryId: string | undefined,
 }
 
@@ -334,7 +336,7 @@ export function createContext(): CompilerContext {
     namespaceConstantMemberIds: [],
     namespaceConstantValueIds: [],
 
-    modules: [],
+    modules: [[], [], [], [], [], []],
     ignoredImports: [],
     moduleImports: [],
     namespaceImports,
