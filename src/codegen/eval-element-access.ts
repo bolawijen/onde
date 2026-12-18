@@ -1,10 +1,10 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant, writeIntern } from "../name";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
@@ -58,9 +58,14 @@ function safeIndexNot(value: number): number | undefined {
   return Number.isSafeInteger(result) ? result : undefined;
 }
 
+function tableNumericIndexLiteral(table: AstTable, node: number): number | undefined {
+  const value = numericLiteralValue(table, node);
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
 function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return numericIndexLiteral(astText(table, node));
+  if (kind === SyntaxKind.NumericLiteral) return tableNumericIndexLiteral(table, node);
   if (kind === SyntaxKind.Identifier) return readNumericConstant(astNameId(table, node, ctx), ctx);
   const child = table.firstChildren[node];
   if (child === -1) return undefined;
@@ -105,7 +110,7 @@ function isSafeTableModuloDivisor(table: AstTable, node: number, ctx: CompilerCo
 
 export function canLowerTableElementIndex(table: AstTable, node: number, ctx: CompilerContext): boolean {
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) return numericIndexLiteral(astText(table, node)) !== undefined;
+  if (kind === SyntaxKind.NumericLiteral) return tableNumericIndexLiteral(table, node) !== undefined;
   if (kind === SyntaxKind.Identifier) {
     const id = astNameId(table, node, ctx);
     const constant = readNumericConstant(id, ctx);
