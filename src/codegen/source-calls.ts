@@ -12,7 +12,7 @@ import { isIntegerExpression } from "./eval-integers";
 import { isFloatTableExpression } from "./arith";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith } from "./string";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { loadNameLocation } from "./local-storage";
 import { bunArg } from "./call-arguments";
@@ -33,7 +33,7 @@ function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx:
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || astText(table, property) !== "startsWith") return false;
+  if (receiver === -1 || property === -1 || astTextEquals(table, property, "startsWith") !== true) return false;
   const argument = table.nextSiblings[callee];
   if (argument === -1 || table.nextSiblings[argument] !== -1 ||
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
@@ -88,7 +88,7 @@ function stringEndsWith(dest: number, table: AstTable, callIndex: number, ctx: C
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || astText(table, property) !== "endsWith") return false;
+  if (receiver === -1 || property === -1 || astTextEquals(table, property, "endsWith") !== true) return false;
   const argument = table.nextSiblings[callee];
   if (argument === -1 || table.nextSiblings[argument] !== -1 ||
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
@@ -102,7 +102,7 @@ function stringEndsWith(dest: number, table: AstTable, callIndex: number, ctx: C
   }
   if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
 
-  const id = readIntern(astText(table, receiver), ctx);
+  const id = astNameId(table, receiver, ctx);
   if (id === -1) return false;
   const stored = readU32(ctx.stringVals, id);
   if (stored !== undefined && stored !== 0) {
@@ -126,7 +126,7 @@ function stringIncludes(dest: number, table: AstTable, callIndex: number, ctx: C
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || astText(table, property) !== "includes") return false;
+  if (receiver === -1 || property === -1 || astTextEquals(table, property, "includes") !== true) return false;
   const argument = table.nextSiblings[callee];
   if (argument === -1 || table.nextSiblings[argument] !== -1 ||
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
@@ -196,7 +196,7 @@ function numberPredicate(
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-  if (receiver === -1 || property === -1 || astText(table, receiver) !== "Number") return false;
+  if (receiver === -1 || property === -1 || astTextEquals(table, receiver, "Number") !== true) return false;
   const method = astText(table, property);
   if (method !== "isSafeInteger" && method !== "isInteger" && method !== "isFinite") return false;
   const argument = table.nextSiblings[callee];
@@ -341,7 +341,7 @@ function sourceMathMax(
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (receiver === -1 || property === -1 ||
       table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astText(table, receiver) !== "Math" || astText(table, property) !== "max") return undefined;
+      astTextEquals(table, receiver, "Math") !== true || astTextEquals(table, property, "max") !== true) return undefined;
   const args: number[] = [];
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg])
     args.push(arg);
