@@ -3,9 +3,9 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR } from "../parser/ast";
-import { readIntern, readNameId, readNameLocation } from "../name";
+import { readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
 import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
@@ -109,9 +109,9 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
       table.kinds[argument] === SyntaxKind.StringLiteral && table.nextSiblings[argument] === -1;
   }
   if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    const id = readIntern(name, ctx);
-    return name === "undefined" || constantNumber(table, index, ctx) !== undefined ||
+    const id = astNameId(table, index, ctx);
+    return astTextEquals(table, index, "undefined") ||
+      constantNumber(table, index, ctx) !== undefined ||
       id >= 0 && (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
   }
   if (kind === SyntaxKind.PrefixUnaryExpression &&
@@ -129,11 +129,11 @@ function staticInPropertyKey(table: AstTable, index: number, ctx: CompilerContex
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return true;
-  if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    return name === "undefined" || name === "NaN" || name === "Infinity" ||
+  if (kind === SyntaxKind.Identifier)
+    return astTextEquals(table, index, "undefined") ||
+      astTextEquals(table, index, "NaN") ||
+      astTextEquals(table, index, "Infinity") ||
       constantNumber(table, index, ctx) !== undefined;
-  }
   if (kind === SyntaxKind.PrefixUnaryExpression)
     return constantNumber(table, index, ctx) !== undefined;
   if (kind === SyntaxKind.BinaryExpression) {
