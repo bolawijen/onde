@@ -841,7 +841,7 @@ function isMissingObjectProperty(expr: ts.Expression, ctx: CompilerContext): boo
 
 // Materialize a condition as 0 or 1. Logical operators branch around the
 // right operand so calls and other side effects obey JavaScript short-circuiting.
-function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): boolean {
+export function booleanValue(dest: number, expr: ts.Expression, ctx: CompilerContext): boolean {
   const checkpoint = ctx.instructs.length;
   if (expr.kind === SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
