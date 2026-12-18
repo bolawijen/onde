@@ -131,7 +131,7 @@ export type CompilerContext = {
   exceptionReturnJumps: number[] | null,
   callExceptionHandlerEnabled: boolean,
   // Temporary stack saves owned by the currently emitted API plugin call.
-  runtimeExceptionCleanup: (() => void) | null,
+  runtimeExceptionSavedRegisters: number[] | null,
   entryStackBaseReady: boolean,
   entryStackBaseOffset: number,
   // Data offset containing the process-entry rsp, initialized at code start.
@@ -309,7 +309,7 @@ export function createContext(): CompilerContext {
     returnJumps: null,
     exceptionReturnJumps: null,
     callExceptionHandlerEnabled: false,
-    runtimeExceptionCleanup: null,
+    runtimeExceptionSavedRegisters: null,
     entryStackBaseReady: false,
     entryStackBaseOffset: -1,
     processStackBaseOffset: -1,

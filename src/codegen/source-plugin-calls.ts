@@ -304,15 +304,12 @@ function invokeSourceMember(
 ): boolean {
   const built = buildSourceCallArguments(table, callee, ctx, evaluate);
   if (built === undefined) return false;
-  const previousCleanup = ctx.runtimeExceptionCleanup;
-  ctx.runtimeExceptionCleanup = () => {
-    for (let i = built.savedRegisters.length - 1; i >= 0; i--)
-      popReg(built.savedRegisters[i], ctx);
-  };
+  const previousSavedRegisters = ctx.runtimeExceptionSavedRegisters;
+  ctx.runtimeExceptionSavedRegisters = built.savedRegisters;
   try {
     ctx.sourceCallResult = resolved.member!(built.list, ctx);
   } finally {
-    ctx.runtimeExceptionCleanup = previousCleanup;
+    ctx.runtimeExceptionSavedRegisters = previousSavedRegisters;
   }
   for (let i = built.savedRegisters.length - 1; i >= 0; i--)
     popReg(built.savedRegisters[i], ctx);
