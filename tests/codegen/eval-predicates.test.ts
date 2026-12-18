@@ -58,3 +58,8 @@ test("boolean condition analysis recognizes statically resolvable in expressions
   const unknownKey = expression('const value = key in { name: 1 };', SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(unknownKey.ast, unknownKey.index, createContext())).toBe(false);
 });
+
+test("in condition support rejects dynamic object property keys", () => {
+  const dynamicKey = expression('const value = getKey() in { name: 1 };', SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(dynamicKey.ast, dynamicKey.index, createContext())).toBe(false);
+});
