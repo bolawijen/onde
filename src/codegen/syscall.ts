@@ -58,60 +58,39 @@ export const MAX_MMAP_SIZE = 0x7ffff000;
 
 /** Anonymous mmap whose byte length is held in a runtime register. */
 export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerContext): void {
+  const ins = ctx.instructs;
   if (!Number.isInteger(sizeRegister) || sizeRegister < 0 || sizeRegister > 15 ||
       !Number.isInteger(dest) || dest < 0 || dest > 15) return;
 
-  ctx.instructs[ctx.instructs.length] = 0xb8;
-  ctx.instructs[ctx.instructs.length] = SYS_MMAP;
-  ctx.instructs[ctx.instructs.length] = 0;
-  ctx.instructs[ctx.instructs.length] = 0;
-  ctx.instructs[ctx.instructs.length] = 0;
-  ctx.instructs[ctx.instructs.length] = 0x31;
-  ctx.instructs[ctx.instructs.length] = 0xff;
+  ins.push(0xb8, SYS_MMAP, 0, 0, 0, 0x31, 0xff);
   movReg(6, sizeRegister, ctx);
   movImm(2, PROT_RW, ctx);
   movImm(10, MAP_ANON_PRIVATE, ctx);
   movImm(8, -1, ctx);
   movImm(9, 0, ctx);
-  ctx.instructs[ctx.instructs.length] = 0x0f;
-  ctx.instructs[ctx.instructs.length] = 0x05;
+  ins.push(0x0f, 0x05); // syscall
   checkSyscallResult(ctx);
   if (dest !== 0) movReg(dest, 0, ctx);
 }
 
 // exit(code): mov eax, SYS_exit ; mov edi, code ; syscall
 export function exitProcess(ctx: CompilerContext, code = 0): void {
+  const ins = ctx.instructs;
   if (!Number.isSafeInteger(code)) return;
-  ctx.instructs[ctx.instructs.length] = 0xb8;
-  ctx.instructs[ctx.instructs.length] = SYS_EXIT;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  if ((code & 0xff) === 0) {
-    ctx.instructs[ctx.instructs.length] = 0x31;
-    ctx.instructs[ctx.instructs.length] = 0xff;
-  }
-  if ((code & 0xff) !== 0) {
-    ctx.instructs[ctx.instructs.length] = 0xbf;
-    ctx.instructs[ctx.instructs.length] = code & 0xff;
-    ctx.instructs[ctx.instructs.length] = 0;
-    ctx.instructs[ctx.instructs.length] = 0;
-    ctx.instructs[ctx.instructs.length] = 0;
-  }
-  ctx.instructs[ctx.instructs.length] = 0x0f;
-  ctx.instructs[ctx.instructs.length] = 0x05;
+  ins.push(
+    0xb8, SYS_EXIT, 0x00, 0x00, 0x00,
+  );
+  if ((code & 0xff) === 0) ins.push(0x31, 0xff); // xor edi, edi
+  if ((code & 0xff) !== 0) ins.push(0xbf, code & 0xff, 0, 0, 0); // mov edi, code & 0xff
+  ins.push(0x0f, 0x05);
 }
 
 export function exitProcessReg(reg: number, ctx: CompilerContext): void {
+  const ins = ctx.instructs;
   if (!Number.isInteger(reg) || !isNameVarRegister(reg)) return;
-  ctx.instructs[ctx.instructs.length] = 0xb8;
-  ctx.instructs[ctx.instructs.length] = SYS_EXIT;
-  ctx.instructs[ctx.instructs.length] = 0;
-  ctx.instructs[ctx.instructs.length] = 0;
-  ctx.instructs[ctx.instructs.length] = 0;
+  ins.push(0xb8, SYS_EXIT, 0, 0, 0);
   movReg(7, reg, ctx);
-  ctx.instructs[ctx.instructs.length] = 0x0f;
-  ctx.instructs[ctx.instructs.length] = 0x05;
+  ins.push(0x0f, 0x05);
 }
 
 // Anonymous mmap of `size` zero-filled bytes; the base address comes back in
@@ -134,50 +113,22 @@ export function mmapPreservingRegisters(size: number, dest: number, ctx: Compile
 }
 
 export function mmap(size: number, dest: number, ctx: CompilerContext): void {
+  const ins = ctx.instructs;
   if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_MMAP_SIZE) return;
-  ctx.instructs[ctx.instructs.length] = 0xb8;
-  ctx.instructs[ctx.instructs.length] = SYS_MMAP;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x31;
-  ctx.instructs[ctx.instructs.length] = 0xff;
-  ctx.instructs[ctx.instructs.length] = 0xbe;
-  ctx.instructs[ctx.instructs.length] = size & 0xff;
-  ctx.instructs[ctx.instructs.length] = (size >> 8) & 0xff;
-  ctx.instructs[ctx.instructs.length] = (size >> 16) & 0xff;
-  ctx.instructs[ctx.instructs.length] = (size >> 24) & 0xff;
-  ctx.instructs[ctx.instructs.length] = 0xba;
-  ctx.instructs[ctx.instructs.length] = PROT_RW;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x41;
-  ctx.instructs[ctx.instructs.length] = 0xba;
-  ctx.instructs[ctx.instructs.length] = MAP_ANON_PRIVATE;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x00;
-  ctx.instructs[ctx.instructs.length] = 0x49;
-  ctx.instructs[ctx.instructs.length] = 0xc7;
-  ctx.instructs[ctx.instructs.length] = 0xc0;
-  ctx.instructs[ctx.instructs.length] = 0xff;
-  ctx.instructs[ctx.instructs.length] = 0xff;
-  ctx.instructs[ctx.instructs.length] = 0xff;
-  ctx.instructs[ctx.instructs.length] = 0xff;
-  ctx.instructs[ctx.instructs.length] = 0x45;
-  ctx.instructs[ctx.instructs.length] = 0x31;
-  ctx.instructs[ctx.instructs.length] = 0xc9;
-  ctx.instructs[ctx.instructs.length] = 0x0f;
-  ctx.instructs[ctx.instructs.length] = 0x05;
+  ins.push(
+    0xb8, SYS_MMAP, 0x00, 0x00, 0x00,                       // mov eax, SYS_mmap
+    0x31, 0xff,                                              // xor edi, edi
+    0xbe, size & 0xff, (size >> 8) & 0xff, (size >> 16) & 0xff, (size >> 24) & 0xff,
+    0xba, PROT_RW, 0x00, 0x00, 0x00,                         // mov edx, PROT_READ | PROT_WRITE
+    0x41, 0xba, MAP_ANON_PRIVATE, 0x00, 0x00, 0x00,          // mov r10d, MAP_PRIVATE | MAP_ANONYMOUS
+    0x49, 0xc7, 0xc0, 0xff, 0xff, 0xff, 0xff,                // mov r8, -1
+    0x45, 0x31, 0xc9,                                        // xor r9d, r9d
+    0x0f, 0x05,                                              // syscall
+  );
 
   // Route Linux syscall errors through the active catch/finally stack.
   checkSyscallResult(ctx);
 
-  if (dest === REG_R12) {
-    ctx.instructs[ctx.instructs.length] = 0x49;
-    ctx.instructs[ctx.instructs.length] = 0x89;
-    ctx.instructs[ctx.instructs.length] = 0xc4;
-  }
+  if (dest === REG_R12) ins.push(0x49, 0x89, 0xc4); // mov r12, rax
   if (dest !== REG_R12) movReg(dest, 0, ctx);               // mov dest, rax
 }
