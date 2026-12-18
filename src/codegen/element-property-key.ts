@@ -11,21 +11,44 @@ function isConstStringBinding(
   table: AstTable, nameId: number, ctx: CompilerContext,
 ): boolean {
   if (nameId < 0) return false;
+  let declarationCount = 0;
+  let moduleConstFound = false;
+
   for (let node = 0; node < table.nodeCount; node++) {
-    if (table.kinds[node] !== SyntaxKind.VariableDeclarationList ||
-        (table.flags[node] & AST_FLAG_CONST) === 0) continue;
-    for (let declaration = table.firstChildren[node]; declaration !== -1;
-        declaration = table.nextSiblings[declaration]) {
-      if (table.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
-      const name = table.firstChildren[declaration];
-      if (name !== -1 && table.kinds[name] === SyntaxKind.Identifier &&
+    const kind = table.kinds[node];
+
+    if (kind === SyntaxKind.VariableDeclaration) {
+      const name = table.firstChildren[node];
+      if (name < 0 || table.kinds[name] !== SyntaxKind.Identifier ||
+          readIntern(astText(table, name), ctx) !== nameId) continue;
+
+      declarationCount++;
+      const declarationList = table.owners[node];
+      const statement = declarationList < 0 ? -1 : table.owners[declarationList];
+      if (declarationList < 0 || table.kinds[declarationList] !== SyntaxKind.VariableDeclarationList ||
+          (table.flags[declarationList] & AST_FLAG_CONST) === 0 ||
+          statement < 0 || table.kinds[statement] !== SyntaxKind.VariableStatement ||
+          table.owners[statement] !== 0)
+        return false;
+      moduleConstFound = true;
+      continue;
+    }
+
+    // A parameter or named function/class binding can shadow a module-level
+    // const inside a function or nested scope. Until binding resolution is
+    // scope-aware, any same-name binding makes constant folding unsafe.
+    if (kind === SyntaxKind.Parameter || kind === SyntaxKind.FunctionDeclaration ||
+        kind === SyntaxKind.FunctionExpression || kind === SyntaxKind.ClassDeclaration ||
+        kind === SyntaxKind.ClassExpression) {
+      const name = table.firstChildren[node];
+      if (name >= 0 && table.kinds[name] === SyntaxKind.Identifier &&
           readIntern(astText(table, name), ctx) === nameId)
-        return true;
+        return false;
     }
   }
-  return false;
-}
 
+  return moduleConstFound && declarationCount === 1;
+}
 function isStaticStringKeyExpression(
   table: AstTable, index: number, ctx: CompilerContext, depth = 0,
 ): boolean {
