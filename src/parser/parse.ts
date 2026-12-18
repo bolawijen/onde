@@ -578,6 +578,12 @@ export function parse(source: Bytes): AstTable {
             }
             ast.parameterTypes[identifier] = parameterTypeKind(source, tokens, tokenLengths, typeStart, token);
           }
+          if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
+            token++;
+            // Defaults are syntax-only in the current function ABI, but must
+            // be consumed so the following arrow parameter remains aligned.
+            parseBinary(1);
+          }
           if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
           else break;
         }
