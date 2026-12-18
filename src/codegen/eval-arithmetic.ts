@@ -12,7 +12,11 @@ import {
   addImm, addReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
   leaScaleAdd, neg, popReg, pushReg, signExtend32To64, subImm, subReg,
 } from "./control-flow";
-import { bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, bitwiseNot32, shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl } from "./bitwise";
+import {
+  bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, bitwiseNot32,
+  shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm,
+  shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
+} from "./bitwise";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
