@@ -308,6 +308,11 @@ export function assignTableAssignment(
     // itself touch object-layout metadata, so compound-assignment inference must
     // use the type that was present before the operation.
     const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
+    // Property compound operations still use the integer/object path. Until
+    // the float64 compound store is selected here, reject either float input
+    // before loading or mutating the slot so IEEE-754 bits cannot be corrupted.
+    if (operator !== SyntaxKind.EqualsToken &&
+        (previousType === PROP_FLOAT || callbacks.isFloat(table, right, ctx))) return false;
     const numericAdditionOperand = operator === SyntaxKind.PlusEqualsToken &&
       (isNumericPropertyAdditionOperand(table, right, ctx) ||
         // A binary arithmetic expression always produces a Number under JS
