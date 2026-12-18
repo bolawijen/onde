@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { readIntern } from "../../src/name";
 import {
-  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING,
+  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED,
 } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 
@@ -98,5 +98,20 @@ test("shorthand values preserve primitive and nested object metadata", () => {
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_BOOLEAN);
   expect(ctx.objectPropValueTypes[nestedSlot]).toBe(PROP_OBJECT);
   expect(ctx.objectPropObjectIds[nestedSlot]).toBe(ctx.objectLayouts[readIntern("nested", ctx)]);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("shorthand null and undefined values retain their JavaScript typeof metadata", () => {
+  const ctx = compile(
+    "let absent = undefined; let nullable = null; " +
+    "let state = { absent, nullable }; " +
+    "const absentType = typeof state.absent; const nullableType = typeof state.nullable;",
+  );
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const absentSlot = objectPropertySlot(layout, "absent", ctx);
+  const nullableSlot = objectPropertySlot(layout, "nullable", ctx);
+
+  expect(ctx.objectPropValueTypes[absentSlot]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValueTypes[nullableSlot]).toBe(PROP_OBJECT);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
