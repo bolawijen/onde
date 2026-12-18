@@ -2,13 +2,12 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNumericConstant } from "../name";
 import type { CompilerContext } from "./context";
-import { astText } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 
 function constantIdentifier(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const name = astText(table, index);
-  if (name === "undefined" || name === "NaN") return Number.NaN;
-  if (name === "Infinity") return Number.POSITIVE_INFINITY;
-  return readNumericConstant(readIntern(name, ctx), ctx);
+  if (astTextEquals(table, index, "undefined") || astTextEquals(table, index, "NaN")) return Number.NaN;
+  if (astTextEquals(table, index, "Infinity")) return Number.POSITIVE_INFINITY;
+  return readNumericConstant(astNameId(table, index, ctx), ctx);
 }
 
 function constantPrefix(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
