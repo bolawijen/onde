@@ -12,7 +12,7 @@ import { isIntegerExpression } from "./eval-integers";
 import { isFloatTableExpression } from "./arith";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith } from "./string";
 import type { AstTable } from "../parser/ast";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astText, astLiteralText, astNameId, astTextEquals } from "./ast-text";
 import { numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { loadNameLocation } from "./local-storage";
@@ -41,12 +41,11 @@ function stringStartsWith(dest: number, table: AstTable, callIndex: number, ctx:
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
        table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
 
-  const argumentText = astText(table, argument);
-  const prefix = argumentText.slice(1, -1);
+  const prefix = astLiteralText(table, argument);
   if (table.kinds[receiver] === SyntaxKind.StringLiteral ||
       table.kinds[receiver] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const valueText = astText(table, receiver);
-    movImm(dest, valueText.slice(1, -1).startsWith(prefix) ? 1 : 0, ctx);
+    const valueText = astLiteralText(table, receiver);
+    movImm(dest, valueText.startsWith(prefix) ? 1 : 0, ctx);
     return true;
   }
 
@@ -92,10 +91,10 @@ function stringEndsWith(dest: number, table: AstTable, callIndex: number, ctx: C
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
        table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
 
-  const suffix = astText(table, argument).slice(1, -1);
+  const suffix = astLiteralText(table, argument);
   if (table.kinds[receiver] === SyntaxKind.StringLiteral ||
       table.kinds[receiver] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    movImm(dest, astText(table, receiver).slice(1, -1).endsWith(suffix) ? 1 : 0, ctx);
+    movImm(dest, astLiteralText(table, receiver).endsWith(suffix) ? 1 : 0, ctx);
     return true;
   }
   if (table.kinds[receiver] !== SyntaxKind.Identifier) return false;
@@ -130,10 +129,10 @@ function stringIncludes(dest: number, table: AstTable, callIndex: number, ctx: C
       (table.kinds[argument] !== SyntaxKind.StringLiteral &&
        table.kinds[argument] !== SyntaxKind.NoSubstitutionTemplateLiteral)) return false;
 
-  const needle = astText(table, argument).slice(1, -1);
+  const needle = astLiteralText(table, argument);
   if (table.kinds[receiver] === SyntaxKind.StringLiteral ||
       table.kinds[receiver] === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    movImm(dest, astText(table, receiver).slice(1, -1).includes(needle) ? 1 : 0, ctx);
+    movImm(dest, astLiteralText(table, receiver).includes(needle) ? 1 : 0, ctx);
     return true;
   }
 
