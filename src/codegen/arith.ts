@@ -9,8 +9,8 @@ import { readIntern } from "../name";
 import { readNameId, readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
 import {
-  cvtsi2sd, floatBinary, floatNeg, movQRegFromXmm,
-  movQXmmFromReg, movFloatImm, movReg, popReg, pushReg,
+  addImm, cvtsi2sd, floatBinary, floatNeg, movQRegFromXmm,
+  movQXmmFromReg, movFloatImm, movReg, popReg, pushReg, subImm,
 } from "./control-flow";
 import { numericLiteral } from "./tables";
 import { isIntegerExpression } from "./eval-integers";
@@ -111,6 +111,20 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
 }
 
 
+
+function pushAlignedFloatTemporary(ctx: CompilerContext): void {
+  // Function frames keep RSP 16-byte aligned before a call. Save the left
+  // operand, then add one word of padding so a nested call in the right
+  // operand still sees that alignment.
+  pushReg(RAX, ctx);
+  subImm(4, 8, ctx);
+}
+
+function popAlignedFloatTemporary(ctx: CompilerContext): void {
+  addImm(4, 8, ctx);
+  popReg(R10, ctx);
+}
+
 type TableExpressionLowerer = (
   dest: number, table: AstTable, ctx: CompilerContext, index: number,
 ) => boolean;
@@ -202,13 +216,13 @@ function tableFloatValueToRax(
     const right = left < 0 ? -1 : table.nextSiblings[left];
     if (left < 0 || right < 0 ||
         !tableFloatOperandValue(table, left, ctx, evaluate, depth + 1)) return false;
-    pushReg(RAX, ctx);
+    pushAlignedFloatTemporary(ctx);
     if (!tableFloatOperandValue(table, right, ctx, evaluate, depth + 1)) {
-      popReg(RAX, ctx);
+      popAlignedFloatTemporary(ctx);
       return false;
     }
     movQXmmFromReg(XMM1, RAX, ctx);
-    popReg(R10, ctx);
+    popAlignedFloatTemporary(ctx);
     movReg(RAX, R10, ctx);
     movQXmmFromReg(XMM0, RAX, ctx);
     floatBinary(floatOp, XMM0, XMM1, ctx);
@@ -260,14 +274,14 @@ export function floatTableAssignment(
     ctx.instructs.length = checkpoint;
     return false;
   }
-  pushReg(RAX, ctx);
+  pushAlignedFloatTemporary(ctx);
   if (!tableFloatOperandValue(table, right, ctx, evaluate, 0)) {
-    popReg(RAX, ctx);
+    popAlignedFloatTemporary(ctx);
     ctx.instructs.length = checkpoint;
     return false;
   }
   movQXmmFromReg(XMM1, RAX, ctx);
-  popReg(R10, ctx);
+  popAlignedFloatTemporary(ctx);
   movReg(RAX, R10, ctx);
   movQXmmFromReg(XMM0, RAX, ctx);
   floatBinary(floatOp, XMM0, XMM1, ctx);
@@ -334,10 +348,13 @@ export function floatValue(
       op === SyntaxKind.AsteriskToken ? "mul" :
       op === SyntaxKind.SlashToken ? "div" : undefined;
     if (!floatOp || !floatValue(binary.left, ctx, evalExpr, callExpression)) return false;
-    pushReg(RAX, ctx);
-    if (!floatValue(binary.right, ctx, evalExpr, callExpression)) { popReg(RAX, ctx); return false; }
+    pushAlignedFloatTemporary(ctx);
+    if (!floatValue(binary.right, ctx, evalExpr, callExpression)) {
+      popAlignedFloatTemporary(ctx);
+      return false;
+    }
     movQXmmFromReg(XMM1, RAX, ctx);
-    popReg(R10, ctx);
+    popAlignedFloatTemporary(ctx);
     movReg(RAX, R10, ctx);
     movQXmmFromReg(XMM0, RAX, ctx);
     floatBinary(floatOp, XMM0, XMM1, ctx);
@@ -361,10 +378,13 @@ export function floatAssignment(
   evalFloat: (expr: ts.Expression, ctx: CompilerContext) => boolean,
 ): boolean {
   if (!evalFloat(left, ctx)) return false;
-  pushReg(RAX, ctx);
-  if (!evalFloat(right, ctx)) { popReg(RAX, ctx); return false; }
+  pushAlignedFloatTemporary(ctx);
+  if (!evalFloat(right, ctx)) {
+    popAlignedFloatTemporary(ctx);
+    return false;
+  }
   movQXmmFromReg(XMM1, RAX, ctx);
-  popReg(R10, ctx);
+  popAlignedFloatTemporary(ctx);
   movReg(RAX, R10, ctx);
   movQXmmFromReg(XMM0, RAX, ctx);
   floatBinary(op, XMM0, XMM1, ctx);
