@@ -137,37 +137,6 @@ test("array indexed write: computed index and value use the scaled slot address"
   expect(findBytes(ctx.instructs, [0x4b, 0x89])).toBeGreaterThanOrEqual(0);
   expect(Array.from(ctx.warnings).some((warning) => warning.includes("ElementAccessExpression"))).toBe(false);
 });
-test("array indexed write: unresolved identifier index does not lower the value", () => {
-  const ctx = compile(`let values = [1];`);
-  const unresolvedIndex = { kind: SyntaxKind.Identifier, escapedText: "missing" } as any;
-  const value = { kind: SyntaxKind.ParenthesizedExpression } as any;
-  let evaluated = false;
-  const before = ctx.instructs.length;
-
-  expect(bufferStore("values", unresolvedIndex, value, 8, ctx, () => {
-    evaluated = true;
-    return true;
-  })).toBe(false);
-  expect(evaluated).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-});
-
-test("array indexed write: unsupported index does not lower the value", () => {
-  const ctx = compile(`let values = [1];`);
-  const unsupportedIndex = { kind: SyntaxKind.ParenthesizedExpression } as any;
-  const unsupportedValue = { kind: SyntaxKind.ParenthesizedExpression } as any;
-  let evaluated = false;
-  const before = ctx.instructs.length;
-
-  expect(bufferStore("values", unsupportedIndex, unsupportedValue, 8, ctx, () => {
-    evaluated = true;
-    return true;
-  })).toBe(false);
-  expect(evaluated).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-});
-
-
 test("source-table array assignment: rejects runtime modulo divisors before evaluating operands", () => {
   const ctx = compile(`let values = [1, 2]; let index = 1; let divisor = 2; let value = 9;`);
   const table = parse(`values[index % divisor] = value;`);
@@ -264,27 +233,6 @@ test("source-table ElementAccessExpression: lowers binary indexes with numeric s
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("ElementAccessExpression: rejects optional access before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
-  const source = ts.createSourceFile("index.ts", "values?.[index];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-});
-
-test("ElementAccessExpression: rejects unsupported index before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
-  const source = ts.createSourceFile("index.ts", "values[index ** 2];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-});
-
-
 test("source-table ElementAccessExpression: lowers modulo by a folded constant divisor", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const table = parse(`values[index % (1 + 1)];`);
@@ -292,16 +240,6 @@ test("source-table ElementAccessExpression: lowers modulo by a folded constant d
   expect(access).toBeGreaterThanOrEqual(0);
   expect(expr(0, table, ctx, access)).toBe(true);
   expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("ElementAccessExpression: rejects modulo by a runtime divisor before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; let divisor = 2;`);
-  const source = ts.createSourceFile("index.ts", "values[index % divisor];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -316,17 +254,6 @@ test("source-table ElementAccessExpression: rejects modulo by a runtime divisor 
   expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression cannot be lowered`]);
 });
 
-test("ElementAccessExpression: rejects modulo by negative one before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[index % (-1)];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
 test("source-table ElementAccessExpression: rejects modulo by negative one before loading the base", () => {
   const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
   const table = parse(`values[index % (-1)];`);
@@ -337,28 +264,6 @@ test("source-table ElementAccessExpression: rejects modulo by negative one befor
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
   expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression cannot be lowered`]);
-});
-
-test("ElementAccessExpression: rejects modulo by a constant zero before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[index % ( -0 )];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("ElementAccessExpression: rejects modulo by a zero numeric constant before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7; const zero = 0;`);
-  const source = ts.createSourceFile("index.ts", "values[index % zero];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo by a zero numeric constant before loading the base", () => {
@@ -383,50 +288,6 @@ test("source-table ElementAccessExpression: rejects modulo by a constant zero be
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
   expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression cannot be lowered`]);
-});
-
-test("ElementAccessExpression: rejects fractional division indexes before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[3 / 2];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("ElementAccessExpression assignment: rejects fractional division indexes before emitting instructions", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[3 / 2] = 9;", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-
-  expect(assignElementExpression(statement.expression as ts.BinaryExpression, ctx,
-    (dest, expression, context) => expr(dest, expression, context))).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("ElementAccessExpression: lowers bitwise-not computed indexes", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[~index];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(true);
-  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("bufferStore: rejects fixed indexes outside signed displacement range before loading a local base", () => {
-  const ctx = compile(`let values = [1];`);
-  const id = getBuffer("values", ctx);
-  expect(id).toBeGreaterThanOrEqual(0);
-  const index = ts.factory.createNumericLiteral("0x40000000");
-  const before = ctx.instructs.length;
-
-  expect(bufferStore("values", index, ts.factory.createNumericLiteral(9), id, ctx,
-    (dest, expression, context) => expr(dest, expression, context))).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
 });
 
 test("source-table ElementAccessExpression lowers computed indexes through the self-host evaluator", () => {
@@ -549,15 +410,6 @@ test("source-table ElementAccessExpression: rejects optional access before emitt
 });
 
 
-test("ElementAccessExpression: rejects fractional constant division indexes", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6];`);
-  const source = ts.createSourceFile("index.ts", "values[3 / 2];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-});
-
 test("source-table ElementAccessExpression: rejects fractional constant division indexes", () => {
   const ctx = compile(`let values = [3, 4, 5, 6];`);
   const table = parse(`values[3 / 2];`);
@@ -566,16 +418,6 @@ test("source-table ElementAccessExpression: rejects fractional constant division
   const before = ctx.instructs.length;
   expect(expr(0, table, ctx, access)).toBe(false);
   expect(ctx.instructs.length).toBe(before);
-});
-
-test("ElementAccessExpression: rejects modulo divisors with unsafe intermediate constant arithmetic", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const source = ts.createSourceFile("index.ts", "values[index % ((9007199254740991 * 2) - 9007199254740991)];", ts.ScriptTarget.Latest, true);
-  const statement = source.statements[0] as ts.ExpressionStatement;
-  const before = ctx.instructs.length;
-  expect(expressionElementAccess(0, statement.expression as ts.ElementAccessExpression, ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("source-table ElementAccessExpression: rejects modulo divisors with unsafe intermediate constant arithmetic", () => {
@@ -589,25 +431,6 @@ test("source-table ElementAccessExpression: rejects modulo divisors with unsafe 
   expect(Array.from(ctx.warnings)).toEqual([`expression ElementAccessExpression cannot be lowered`]);
 });
 
-
-test("bufferStore: rejects modulo indexes with unsafe intermediate divisor arithmetic before emitting", () => {
-  const ctx = compile(`let values = [3, 4, 5, 6]; let index = 7;`);
-  const id = getBuffer("values", ctx);
-  const source = ts.createSourceFile(
-    "index.ts",
-    "values[index % ((9007199254740991 * 2) - 9007199254740991)] = 9;",
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const assignment = (source.statements[0] as ts.ExpressionStatement).expression as ts.BinaryExpression;
-  const access = assignment.left as ts.ElementAccessExpression;
-  const before = ctx.instructs.length;
-
-  expect(bufferStore("values", access.argumentExpression, assignment.right, id, ctx,
-    (dest, expression, context) => expr(dest, expression, context))).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
 
 test("source-table array assignment: rejects modulo divisors with unsafe intermediate arithmetic before emitting", () => {
   const ctx = compile(`let values = [1, 2, 3, 4]; let index = 7;`);
@@ -936,5 +759,30 @@ test("source-table array assignment lowers safe modulo indexes", () => {
     (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(before);
   expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("source-table ElementAccessExpression lowers bitwise-not computed indexes", () => {
+  const ctx = compile("let values = [3, 4, 5, 6]; let index = 7;");
+  const table = parse("values[~index];");
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  expect(access).toBeGreaterThanOrEqual(0);
+  expect(expr(0, table, ctx, access)).toBe(true);
+  expect(hasScaledArrayLoad(ctx.instructs)).toBe(true);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("source-table array assignment rejects a literal index outside signed displacement range", () => {
+  const ctx = compile("let values = [1, 2, 3, 4];");
+  const table = parse("values[0x40000000] = 9;");
+  const assignment = table.kinds.findIndex((kind, index) =>
+    kind === SyntaxKind.BinaryExpression &&
+    table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
+  expect(assignment).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[assignment];
+  const right = table.nextSiblings[left];
+  const before = ctx.instructs.length;
+  expect(assignTableElement(table, left, right, ctx,
+    (dest, ast, context, index) => expr(dest, ast, context, index))).toBe(false);
+  expect(ctx.instructs.length).toBe(before);
 });
 
