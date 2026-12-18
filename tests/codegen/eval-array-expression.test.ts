@@ -166,6 +166,20 @@ test("compiler context word elements participate in integer binary expressions",
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("function return arrays preserve element layout for caller indexing", () => {
+  const ctx = compile(
+    'function makeCandidates() { const candidates = ["first", "second"]; return candidates; } ' +
+    'function selectCandidate(index) { const candidates = makeCandidates(); return candidates[index]; }',
+  );
+  const candidatesId = readIntern("candidates", ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.arrayVars[candidatesId]).toBe(1);
+  expect(ctx.bufferSizes[candidatesId]).toBe(8);
+  expect(ctx.bufferSigned[candidatesId]).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
   const ctx = compile(
     'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',
