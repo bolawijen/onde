@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseSourceText } from "../../src/parser/source";
-import { generate, generateModules, createContext, configureSelfhostContext, moduleImports } from "../../src/codegen";
+import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../src/codegen";
+import { loadModules } from "../../src/plugin";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -362,6 +363,69 @@ test("actual onde -> codegen index -> codegen source chain lowers AstTable", asy
     ],
   );
 
+  expect(Array.from(ctx.warnings).some(warning =>
+    warning.includes("PropertyAccessExpression at byte 38469")
+  )).toBe(false);
+});
+
+
+test("actual selfhost dependency graph preserves AstTable visit lowering", async () => {
+  const entryId = process.cwd() + "/src/onde.ts";
+  const entryText = await Bun.file(entryId).text();
+  const entry = nativeAst(entryId, entryText);
+  const modules = [];
+  const imports = [];
+  const loadedIds = [entryId];
+  const stackSources = [entryId];
+  const stackAsts = [entry];
+  const stackIndexes = [0];
+
+  while (stackSources.length > 0) {
+    const depth = stackSources.length - 1;
+    const sourceId = stackSources[depth];
+    const sourceAst = stackAsts[depth];
+    const next = stackIndexes[depth];
+    if (next >= moduleImportCount(sourceAst)) {
+      stackSources.pop();
+      stackAsts.pop();
+      stackIndexes.pop();
+      continue;
+    }
+    const specifier = moduleImportAt(sourceAst, next);
+    stackIndexes[depth] = next + 1;
+    if (specifier === undefined) continue;
+    const targetId = resolveModulePathSync(sourceId, specifier);
+    let edgeIndex = -1;
+    for (let i = 0; i < imports.length; i++) {
+      if (imports[i].importerId === sourceId && imports[i].specifier === specifier) {
+        edgeIndex = i;
+        break;
+      }
+    }
+    if (edgeIndex !== -1) continue;
+    if (targetId === undefined) continue;
+    imports.push({ importerId: sourceId, specifier, sourceId: targetId });
+    let isLoaded = false;
+    for (let i = 0; i < loadedIds.length; i++) {
+      if (loadedIds[i] === targetId) { isLoaded = true; break; }
+    }
+    if (isLoaded) continue;
+
+    const text = await Bun.file(targetId).text();
+    const ast = nativeAst(targetId, text);
+    loadedIds.push(targetId);
+    modules.push({ specifier, sourceId: targetId, ast });
+    stackSources.push(targetId);
+    stackAsts.push(ast);
+    stackIndexes.push(0);
+  }
+
+  const ctx = createContext();
+  ctx.modules = loadModules();
+  configureSelfhostContext(ctx);
+  generateModules(entry, modules, ctx, entryId, imports);
+
+  expect(modules.length).toBeGreaterThan(10);
   expect(Array.from(ctx.warnings).some(warning =>
     warning.includes("PropertyAccessExpression at byte 38469")
   )).toBe(false);
