@@ -713,7 +713,7 @@ function parseFunctionDeclaration(state: ParserState, parent: number, isAsync: b
         state.token++;
         // Keep the default expression out of the runtime child chain while
         // retaining its AST node for the callee's parameter prologue.
-        ast.parameterInitializers[parameter] = parseBinary(state, 1, true);
+        state.ast.parameterInitializers[parameter] = parseBinary(state, 1, true);
       }
       if (state.tokens.kinds[state.token] === SyntaxKind.CommaToken) state.token++;
       else break;
