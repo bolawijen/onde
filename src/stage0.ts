@@ -13,16 +13,6 @@ import * as internals from "./stage0/internals";
 import { validatePatches } from "./stage0/internals/patch";
 
 
-// ─── Commands ────────────────────────────────────────────────────────────
-// self compile. using bun bundler for now
-if (["build", "compile"].includes(Bun.argv[2])) {
-  const proc = Bun.spawn(["./bin/stage0", "./src/stage0.ts", "-o", "./bin/stage0"], {
-  // The Bun launcher is only the first-stage driver; Stage0 emits the native ELF.
-    stdio: ["inherit", "inherit", "inherit"],
-  });
-  process.exit(await proc.exited);
-}
-
 const inputPath = path.resolve(Bun.argv[2]);
 const src = await Bun.file(inputPath).text();
 const oIdx = Bun.argv.indexOf("-o");
