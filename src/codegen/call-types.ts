@@ -561,6 +561,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       return "string";
     return "number";
   }
+  if (kind === SyntaxKind.PostfixUnaryExpression) return "number";
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operator = operatorText(table, index);
     if (operator === "!") return "boolean";
