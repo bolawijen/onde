@@ -22,6 +22,7 @@ import { astText } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
+import { isFloatExpression, isFloatTableExpression } from "./arith";
 import { typeofExpression } from "./call-types";
 
 const R_R10 = 10;
@@ -421,6 +422,11 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
     movImm(R_R10, present ? 1 : 0, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
+  const leftNode = table.firstChildren[index];
+  const rightNode = leftNode < 0 ? -1 : table.nextSiblings[leftNode];
+  if (leftNode < 0 || rightNode < 0 ||
+      isFloatTableExpression(table, leftNode, ctx) ||
+      isFloatTableExpression(table, rightNode, ctx)) return undefined;
   const op = ({
     "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
     "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE,
@@ -520,6 +526,7 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   const kind = table.kinds[index];
   if (kind === SyntaxKind.PrefixUnaryExpression && operatorText(table, index) === "!")
     return resolveTablePrefixCondition(table, index, ctx);
+  if (isFloatTableExpression(table, index, ctx)) return undefined;
   if (kind === SyntaxKind.BinaryExpression)
     return resolveTableBinaryCondition(table, index, ctx);
   const known = knownTruthiness(table, index, ctx);
@@ -569,6 +576,7 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   if (expr.kind !== SyntaxKind.BinaryExpression) {
+    if (isFloatExpression(expr, ctx)) return undefined;
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     if (typeofExpression(expr, ctx) === "string")
       return resolveStringTruthiness(R_R10, ctx);
@@ -585,6 +593,8 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
       return resolveStringTruthiness(R_R10, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
+  if (isFloatExpression(be.left, ctx) || isFloatExpression(be.right, ctx))
+    return undefined;
   const missing = resolveMissingPropertyComparison(be, op, ctx);
   return missing ?? resolveTypeScriptBinaryOperands(be, op, ctx);
 }
