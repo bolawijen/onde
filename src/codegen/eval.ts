@@ -205,10 +205,19 @@ function tableNullishCoalesceExpressionImpl(
   if (nullish === false || knownTruthiness(table, left, ctx) === true)
     return exprImpl(dest, table, ctx, left);
 
-  // A runtime string is represented by either a valid C-string pointer or
-  // zero for an absent argv value. Its empty-string pointer remains nonzero,
-  // so pointer comparison exactly implements nullishness here.
-  if (!isStringValue(table, left, ctx)) return false;
+  // String, array, byte-buffer, and object parameters are pointer-valued
+  // in the native ABI. Their zero value represents an absent argument; a
+  // nonzero pointer remains non-null even when the referenced value is empty.
+  let pointerValue = isStringValue(table, left, ctx);
+  if (!pointerValue && table.kinds[left] === SyntaxKind.Identifier) {
+    const id = astNameId(table, left, ctx);
+    pointerValue = id >= 0 && (
+      (ctx.arrayVars[id] ?? 0) !== 0 ||
+      ctx.bufferSizes[id] !== undefined ||
+      (ctx.objectLayouts[id] ?? -1) >= 0
+    );
+  }
+  if (!pointerValue) return false;
   if (!exprImpl(dest, table, ctx, left)) return false;
   cmp({ reg: dest }, { imm: 0 }, ctx);
   const fallback = jccFalse(cmpJccFalse(CMP_NE), ctx);
