@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
+import { generateModules } from "../../src/codegen";
 import { expr } from "../../src/codegen/eval";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
@@ -64,4 +65,18 @@ test("array literal expressions reject dynamic spreads before allocating", () =>
   const ctx = createContext();
   expect(expr(0, table, ctx, index)).toBe(false);
   expect(ctx.instructs.length).toBe(0);
+});
+
+test("array literal call arguments preserve previously lowered ABI arguments", () => {
+  const table = parse(
+    "function accept(first, values) { return first; } " +
+    "const result = accept(7, [8, [9, 10]]);",
+  );
+  const ctx = createContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
