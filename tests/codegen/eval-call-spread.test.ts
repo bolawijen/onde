@@ -132,3 +132,20 @@ test("source calls reject sparse literal spreads until undefined arguments have 
 
   expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
 });
+
+test("native array.push expands nested static literal spread arguments", () => {
+  const ctx = compile(
+    "let values = [1]; values.push(2, ...[3, ...[4]]);",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native array.push rejects runtime spreads before evaluating the call", () => {
+  const ctx = compile(
+    "let values = [1]; let more = [2, 3]; values.push(...more);",
+  );
+
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+});
