@@ -4,7 +4,7 @@ import type { AstTable } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { SyntaxKind } from "../parser/syntax";
 import { internTextEquals, internTextIndex, readIntern, readNumericConstant } from "../name";
-import { namespaceConstant, PARAM_LAYOUT_AST_TABLE, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
+import { namespaceConstant, PARAM_LAYOUT_AST_TABLE, PARAM_LAYOUT_LINKED_IMPORT_ARRAY, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
@@ -566,64 +566,56 @@ function isAstTableValue(table: AstTable, rootId: number, ctx: CompilerContext):
   return isAstTableParameter(rootId, ctx) || isAstTableArrayElement(table, rootId, ctx);
 }
 
-function containsLinkedImportType(table: AstTable, node: number): boolean {
-  if (node < 0) return false;
-  if (table.kinds[node] === SyntaxKind.Identifier && astTextEquals(table, node, "LinkedImport"))
-    return true;
-  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
-    if (containsLinkedImportType(table, child)) return true;
-  return false;
-}
-
-function containsLinkedImportForOf(
-  table: AstTable, node: number, body: number, localId: number, importsId: number,
-  ctx: CompilerContext,
+function isLinkedImportArrayElement(
+  table: AstTable, localId: number, ctx: CompilerContext,
 ): boolean {
-  if (node < 0) return false;
-  const kind = table.kinds[node];
-  if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
-    return false;
-  if (kind === SyntaxKind.ForOfStatement) {
-    const initializer = table.firstChildren[node];
-    const group = initializer === -1 ? -1 : table.firstChildren[initializer];
-    const declaration = group === -1 ? -1 :
-      table.kinds[group] === SyntaxKind.VariableDeclarationList ? table.firstChildren[group] : group;
-    const name = declaration === -1 ? -1 : table.firstChildren[declaration];
-    let iterable = initializer === -1 ? -1 : table.nextSiblings[initializer];
-    if (iterable !== -1 && table.kinds[iterable] === SyntaxKind.BinaryExpression &&
-        table.operatorKinds[iterable] === SyntaxKind.QuestionQuestionToken)
-      iterable = table.firstChildren[iterable];
-    if (name !== -1 && astNameId(table, name, ctx) === localId &&
-        iterable !== -1 && table.kinds[iterable] === SyntaxKind.Identifier &&
-        astNameId(table, iterable, ctx) === importsId) return true;
-  }
-  for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
-    if (containsLinkedImportForOf(table, child, body, localId, importsId, ctx)) return true;
-  return false;
-}
-
-function isLinkedImportArrayElement(table: AstTable, localId: number, ctx: CompilerContext): boolean {
   const functionIndex = ctx.activeFunction;
-  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
-  const declaration = ctx.funcStmts[functionIndex] ?? -1;
-  if (declaration < 0) return false;
-  const functionName = table.firstChildren[declaration];
-  if (functionName < 0) return false;
+  const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex] as AstTable | undefined;
+  if (functionSource === undefined || functionSource.source.buffer !== table.source.buffer ||
+      functionSource.source.length !== table.source.length) return false;
+
+  const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
+  const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
   let importsId = -1;
-  for (let parameter = table.nextSiblings[functionName]; parameter !== -1 &&
-      table.kinds[parameter] !== SyntaxKind.Block; parameter = table.nextSiblings[parameter]) {
-    if (table.kinds[parameter] !== SyntaxKind.Parameter) continue;
-    const name = table.firstChildren[parameter];
-    if (name !== -1 && astTextEquals(table, name, "imports") &&
-        containsLinkedImportType(table, parameter)) {
-      importsId = astNameId(table, name, ctx);
-      break;
-    }
+  for (let parameter = 0; parameter < parameterCount; parameter++) {
+    const layoutIndex = parameterStart + parameter;
+    if (ctx.funcParamLayoutStates[layoutIndex] !== PARAM_LAYOUT_LINKED_IMPORT_ARRAY) continue;
+    importsId = ctx.funcParamNames[layoutIndex];
+    break;
   }
   if (importsId < 0) return false;
+
+  const declaration = ctx.funcStmts[functionIndex] ?? -1;
+  if (declaration < 0) return false;
   let body = table.firstChildren[declaration];
-  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
-  return body !== -1 && containsLinkedImportForOf(table, body, body, localId, importsId, ctx);
+  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
+    body = table.nextSiblings[body];
+  if (body < 0) return false;
+
+  const visit = (node: number): boolean => {
+    if (node < 0) return false;
+    const kind = table.kinds[node];
+    if (node !== body && (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
+      return false;
+    if (kind === SyntaxKind.ForOfStatement) {
+      const initializer = table.firstChildren[node];
+      const group = initializer < 0 ? -1 : table.firstChildren[initializer];
+      const declarationNode = group < 0 ? -1 :
+        table.kinds[group] === SyntaxKind.VariableDeclarationList ? table.firstChildren[group] : group;
+      const name = declarationNode < 0 ? -1 : table.firstChildren[declarationNode];
+      let iterable = initializer < 0 ? -1 : table.nextSiblings[initializer];
+      if (iterable >= 0 && table.kinds[iterable] === SyntaxKind.BinaryExpression &&
+          table.operatorKinds[iterable] === SyntaxKind.QuestionQuestionToken)
+        iterable = table.firstChildren[iterable];
+      if (name >= 0 && astNameId(table, name, ctx) === localId &&
+          iterable >= 0 && table.kinds[iterable] === SyntaxKind.Identifier &&
+          astNameId(table, iterable, ctx) === importsId) return true;
+    }
+    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
+      if (visit(child)) return true;
+    return false;
+  };
+  return visit(body);
 }
 
 function linkedImportFieldIndex(field: number, ctx: CompilerContext): number {

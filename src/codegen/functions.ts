@@ -1,8 +1,8 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AST_PARAMETER_ARRAY, AST_PARAMETER_AST_TABLE, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, numericLiteralValue } from "../parser/ast";
+import { AST_PARAMETER_ARRAY, AST_PARAMETER_AST_TABLE, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_IMPORT_ARRAY, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierTextForId } from "../parser/ast";
-import { PARAM_LAYOUT_AST_TABLE, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
+import { PARAM_LAYOUT_AST_TABLE, PARAM_LAYOUT_LINKED_IMPORT_ARRAY, PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { visitStatement, arrowBodyValue } from "./codegen";
 import { readIntern, pushLocalNameScope, writeNameLocation } from "../name";
@@ -463,6 +463,8 @@ export function collectFunctions(sf: AstTable, ctx: CompilerContext, append = fa
           ctx.funcParamLayoutStates[layoutStart + parameter] = PARAM_LAYOUT_AST_TABLE;
         else if (type === AST_PARAMETER_LINKED_SOURCE_ARRAY)
           ctx.funcParamLayoutStates[layoutStart + parameter] = PARAM_LAYOUT_LINKED_SOURCE_ARRAY;
+        else if (type === AST_PARAMETER_LINKED_IMPORT_ARRAY)
+          ctx.funcParamLayoutStates[layoutStart + parameter] = PARAM_LAYOUT_LINKED_IMPORT_ARRAY;
       }
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
@@ -702,7 +704,8 @@ function functionParameterStorage(
 ): number | undefined {
   const kind = functionParameterTypeTag(table, declaration, parameterIndex);
   if (kind === AST_PARAMETER_BYTES) return PARAM_STORAGE_BYTES;
-  if (kind === AST_PARAMETER_ARRAY || kind === AST_PARAMETER_LINKED_SOURCE_ARRAY) return PARAM_STORAGE_ARRAY;
+  if (kind === AST_PARAMETER_ARRAY || kind === AST_PARAMETER_LINKED_SOURCE_ARRAY ||
+      kind === AST_PARAMETER_LINKED_IMPORT_ARRAY) return PARAM_STORAGE_ARRAY;
   if (kind === AST_PARAMETER_STRING_ARRAY)
     return PARAM_STORAGE_ARRAY | PARAM_STORAGE_STRING_ELEMENTS;
   if (kind === AST_PARAMETER_STRING) return PARAM_STORAGE_STRING;

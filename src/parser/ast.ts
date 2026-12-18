@@ -40,6 +40,7 @@ export const AST_PARAMETER_ARRAY = 6;
 export const AST_PARAMETER_STRING_ARRAY = 7;
 export const AST_PARAMETER_LINKED_SOURCE_ARRAY = 8;
 export const AST_PARAMETER_AST_TABLE = 9;
+export const AST_PARAMETER_LINKED_IMPORT_ARRAY = 10;
 
 export type AstTable = {
   source: Bytes;

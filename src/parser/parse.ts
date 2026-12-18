@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { addAstFlags, appendNode, attachChild, setNodeOperatorKind, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_AST_TABLE, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, setNodeOperatorKind, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_AST_TABLE, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_LINKED_IMPORT_ARRAY, AST_PARAMETER_LINKED_SOURCE_ARRAY, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
 import type { AstTable } from "./ast";
 import { lex, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
@@ -43,13 +43,15 @@ function parameterTypeKind(source: Bytes, tokens: TokenTable, lengths: Uint32Arr
       tokens.kinds[end - 1] === SyntaxKind.CloseBracketToken) {
     if (tokenTextEquals(source, tokens, lengths, start, "string")) return AST_PARAMETER_STRING_ARRAY;
     if (tokenTextEquals(source, tokens, lengths, start, "LinkedSource")) return AST_PARAMETER_LINKED_SOURCE_ARRAY;
+    if (tokenTextEquals(source, tokens, lengths, start, "LinkedImport")) return AST_PARAMETER_LINKED_IMPORT_ARRAY;
     return AST_PARAMETER_ARRAY;
   }
   if (count >= 4 && (tokenTextEquals(source, tokens, lengths, start, "Array") ||
       tokenTextEquals(source, tokens, lengths, start, "ReadonlyArray")) &&
       tokens.kinds[start + 1] === SyntaxKind.LessThanToken)
     return tokenTextEquals(source, tokens, lengths, start + 2, "string")
-      ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+      ? AST_PARAMETER_STRING_ARRAY : tokenTextEquals(source, tokens, lengths, start + 2, "LinkedImport")
+        ? AST_PARAMETER_LINKED_IMPORT_ARRAY : AST_PARAMETER_ARRAY;
   return 0;
 }
 
