@@ -36,7 +36,7 @@ import { argvIndex } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
 
 import { mmapRegister } from "./syscall";
-import { objectReturnLayout } from "./eval-object-layout";
+import { objectReturnLayout, objectValueLayout } from "./eval-object-layout";
 import { updateObjectPropertyByOne, updateTableObjectPropertyByOne } from "./eval-update";
 import { assignTableAssignment, applyTableCompound } from "./eval-assignment";
 import { tablePropertyAccess, expressionPropertyAccess, tableObjectAccess } from "./eval-property-access";
