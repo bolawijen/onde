@@ -1,5 +1,6 @@
 import { Bytes } from "../bytes";
 import { SyntaxKind } from "./syntax";
+import { readUtf8 } from "../name";
 
 // AST node kinds. Node IDs are row indexes shared by every column; relations
 // are integer indexes rather than per-node objects.
@@ -11,6 +12,7 @@ export enum AstColumn {
   nextSiblings = 6,
   starts = 7,
   operatorKinds = 8,
+  numericValues = 9,
 }
 
 export const AST_FLAG_EXPORTED = 1;
@@ -30,6 +32,7 @@ export type AstTable = {
   nextSiblings: Int32Array;
   starts: Uint32Array;
   operatorKinds: Uint16Array;
+  numericValues: Float64Array;
   flags: Uint8Array;
   tails: Int32Array;
   owners: Int32Array;
@@ -37,7 +40,7 @@ export type AstTable = {
   building: boolean;
 }
 
-function grow<T extends Uint8Array | Uint16Array | Int32Array | Uint32Array>(column: T, capacity: number): T {
+function grow<T extends Uint8Array | Uint16Array | Int32Array | Uint32Array | Float64Array>(column: T, capacity: number): T {
   if (column.length >= capacity) return column;
   const nextCapacity = Math.max(capacity, Math.max(16, capacity * 2));
   const next = new (column.constructor as { new(length: number): T })(nextCapacity);
@@ -52,6 +55,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.nextSiblings = grow(table.nextSiblings, capacity);
   table.starts = grow(table.starts, capacity);
   table.operatorKinds = grow(table.operatorKinds, capacity);
+  table.numericValues = grow(table.numericValues, capacity);
   table.flags = grow(table.flags, capacity);
   table.tails = grow(table.tails, capacity);
   table.owners = grow(table.owners, capacity);
@@ -67,6 +71,7 @@ export function createAstTable(source: Bytes): AstTable {
     nextSiblings: new Int32Array(16).fill(-1),
     starts: new Uint32Array(16),
     operatorKinds: new Uint16Array(16),
+    numericValues: new Float64Array(16),
     flags: new Uint8Array(16),
     tails: new Int32Array(16).fill(-1),
     owners: new Int32Array(16).fill(-1),
@@ -88,6 +93,8 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.nextSiblings[id] = -1;
   table.starts[id] = start;
   table.operatorKinds[id] = 0;
+  table.numericValues[id] = kind === SyntaxKind.NumericLiteral
+    ? Number(readUtf8(table.source, start, length).replaceAll("_", "")) : 0;
   table.flags[id] = 0;
   table.ends[id] = start + length;
   if (parent >= 0) attachChild(table, parent, id);
@@ -355,6 +362,11 @@ export function nodeEnd(table: AstTable, node: number): number {
 
 export function nodeLength(table: AstTable, node: number): number {
   return nodeEnd(table, node) - table.starts[node];
+}
+
+/** Numeric literal value parsed once while the AST is built. */
+export function numericLiteralValue(table: AstTable, node: number): number {
+  return table.numericValues[node];
 }
 
 /** Check a numeric token's mathematical value against the safe-integer range without decoding it. */
@@ -659,6 +671,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.nextSiblings = table.nextSiblings.slice(0, table.nodeCount);
   table.starts = table.starts.slice(0, table.nodeCount);
   table.operatorKinds = table.operatorKinds.slice(0, table.nodeCount);
+  table.numericValues = table.numericValues.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
   table.tails = table.tails.slice(0, table.nodeCount);
   table.owners = table.owners.slice(0, table.nodeCount);
