@@ -993,6 +993,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     let reg: number | undefined;
     if (nameNode === -1) {
       reg = variableDestination(nameId, ctx);
+      ctx.undefinedVars[nameId] = 1;
       if (reg !== undefined) {
         movImm(reg, 0, ctx);
         commitVariableDestination(nameId, reg, ctx);
