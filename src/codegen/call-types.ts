@@ -788,6 +788,7 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
   }
   if (kind === ts.SyntaxKind.PrefixUnaryExpression)
     return (expr as ts.PrefixUnaryExpression).operator === ts.SyntaxKind.ExclamationToken ? "boolean" : "number";
+  if (kind === ts.SyntaxKind.PostfixUnaryExpression) return "number";
   if (kind === ts.SyntaxKind.Identifier) {
     const id = readIntern(identifierText(expr), ctx);
     if (identifierText(expr) === "undefined") return "undefined";
