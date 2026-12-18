@@ -105,8 +105,9 @@ export function funcIndexInSourceById(id: number, source: AstTable, ctx: Compile
       return i;
     }
 
-    const candidateSource = owner ?? bodySource;
-    if (candidateSource?.source === source.source && source.source !== undefined) {
+    const candidateSource = owner === undefined ? bodySource : owner;
+    if (candidateSource !== undefined && source.source !== undefined &&
+        candidateSource.source === source.source) {
       if (sourceFallback !== -1) sourceFallbackAmbiguous = true;
       else sourceFallback = i;
     }
