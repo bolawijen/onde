@@ -116,6 +116,7 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
       return undefined;
     }
     const args = resolveArgList(callExpr, ctx, expr);
+    if (args === undefined) return undefined;
     return member(args, ctx);
   }
   if (callee.kind === SyntaxKind.Identifier) {
@@ -125,6 +126,7 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
       const builtin = ctx.builtins[id];
       if (builtin) {
         const args = resolveArgList(callExpr, ctx, expr);
+        if (args === undefined) return undefined;
         return builtin(args, ctx);
       }
     }
