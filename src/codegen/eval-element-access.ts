@@ -53,7 +53,8 @@ function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"
 
 function safeIndexNot(value: number): number | undefined {
   if (!Number.isSafeInteger(value)) return undefined;
-  const result = ~value;
+  // Preserve the full signed integer width instead of JavaScript's ToInt32.
+  const result = Number(~BigInt(value));
   return Number.isSafeInteger(result) ? result : undefined;
 }
 
