@@ -237,6 +237,29 @@ function resolveTableOperand(table: AstTable, operand: number, scratch: number, 
 
 // Resolve statically-known own-property membership for object literals and
 // function parameters whose layout was inferred from their call sites.
+function staticLiteralString(table: AstTable, node: number, ctx: CompilerContext, depth = 0): string | undefined {
+  if (node < 0 || depth > 32) return undefined;
+  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+    const raw = readUtf8(table.source, table.starts[node], nodeLength(table, node));
+    for (let index = 1; index < raw.length - 1; index++) {
+      if (raw[index] !== "\\") continue;
+      const escaped = raw[++index];
+      if (escaped === undefined || !["\\", "'", "\\\"","n","r","t","0"].includes(escaped)) return undefined;
+    }
+    return evalSourceString(table, node, ctx);
+  }
+  if (kind !== SyntaxKind.BinaryExpression || operatorText(table, node) !== "+")
+    return undefined;
+  const left = table.firstChildren[node];
+  const right = left < 0 ? -1 : table.nextSiblings[left];
+  const a = staticLiteralString(table, left, ctx, depth + 1);
+  const b = a === undefined ? undefined : staticLiteralString(table, right, ctx, depth + 1);
+  return a === undefined || b === undefined ? undefined : a + b;
+}
+
 function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
   while (node >= 0 && (
     table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
@@ -245,18 +268,8 @@ function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext):
     table.kinds[node] === SyntaxKind.SatisfiesExpression
   )) node = table.firstChildren[node];
   if (node < 0) return undefined;
-  const stringValue = evalSourceString(table, node, ctx);
-  if (stringValue !== undefined) {
-    if (table.kinds[node] === SyntaxKind.StringLiteral) {
-      const raw = readUtf8(table.source, table.starts[node], nodeLength(table, node));
-      for (let index = 1; index < raw.length - 1; index++) {
-        if (raw[index] !== "\\") continue;
-        const escaped = raw[++index];
-        if (escaped === undefined || !["\\", "'", "\"", "n", "r", "t", "0"].includes(escaped)) return undefined;
-      }
-    }
-    return stringValue;
-  }
+  const stringValue = staticLiteralString(table, node, ctx);
+  if (stringValue !== undefined) return stringValue;
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) {
     const value = Number(readUtf8(table.source, table.starts[node], nodeLength(table, node)).replace(/_/g, ""));
@@ -281,11 +294,8 @@ function staticObjectValue(table: AstTable, node: number, ctx: CompilerContext):
   if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.StringLiteral ||
       kind === SyntaxKind.NoSubstitutionTemplateLiteral || kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return true;
-  if (kind === SyntaxKind.TemplateExpression)
-    return evalSourceString(table, node, ctx) !== undefined;
   if (kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.BinaryExpression)
-    return constantNumber(table, node, ctx) !== undefined ||
-      evalSourceString(table, node, ctx) !== undefined;
+    return constantNumber(table, node, ctx) !== undefined;
   return false;
 }
 
