@@ -25,6 +25,16 @@ test("parses arrow functions with return type annotations", () => {
   expect(ast.kinds).toContain(SyntaxKind.ArrowFunction);
 });
 
+
+test("parenthesized conditional expressions are not mistaken for typed arrow parameters", () => {
+  const source =
+    "const selected = operator ? (known ? right : left) : (known ? left : right); " +
+    "const callback = (value: number): number => value;";
+  const ast = parse(toBytes(source));
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.ConditionalExpression)).toHaveLength(3);
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.ArrowFunction)).toHaveLength(1);
+});
+
 test("rejects malformed arrow parameters and missing bodies", () => {
   for (const source of ["run((, value) => value);", "run((value) => );", "run((value: number): number value);"]) {
     expect(() => parse(toBytes(source))).toThrow(SyntaxError);
