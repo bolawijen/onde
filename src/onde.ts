@@ -5,13 +5,13 @@ import { Bytes } from "./bytes";
 import { openSync, closeSync, chmodSync, writeSync, readFileSync } from "fs";
 import "./plugins/index";
 import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } from "./codegen/elf.ts";
-
-const ELF_PADDING = new Uint8Array(0x1000);
 import { loadModules } from "./plugin.ts";
 import { exitProcess } from "./codegen/syscall.ts";
 import * as codegen from "./codegen";
 import { validatePatches } from "./codegen/patch";
 import { assertSelfhostNoUnsupported } from "./diagnostic";
+
+const ELF_PADDING = new Uint8Array(0x1000);
 
 function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   const modules = [];
