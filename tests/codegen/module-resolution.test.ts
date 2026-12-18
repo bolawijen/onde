@@ -15,7 +15,7 @@ function sourceTable(source: string) {
   return parse(bytes);
 }
 
-test("selfhost module graph import enumeration excludes bootstrap-only imports", () => {
+test("module import enumeration excludes bootstrap-only imports", () => {
   const table = sourceTable(`
     import { parseTypeScriptSource } from "./parser/typescript";
     import "./plugins/index";
@@ -25,28 +25,21 @@ test("selfhost module graph import enumeration excludes bootstrap-only imports",
   `);
 
   expect(moduleImports(table)).toEqual([
-    "./parser/typescript",
-    "./plugins/index",
-    "typescript",
     "./codegen/module-resolver",
     "./codegen/module-linking",
   ]);
-  expect(moduleImports(table, true)).toEqual([
-    "./codegen/module-resolver",
-    "./codegen/module-linking",
-  ]);
-  expect(moduleImportCount(table, true)).toBe(2);
-  expect(moduleImportAt(table, 0, true)).toBe("./codegen/module-resolver");
-  expect(moduleImportAt(table, 1, true)).toBe("./codegen/module-linking");
-  expect(moduleImportAt(table, 2, true)).toBeUndefined();
+  expect(moduleImportCount(table)).toBe(2);
+  expect(moduleImportAt(table, 0)).toBe("./codegen/module-resolver");
+  expect(moduleImportAt(table, 1)).toBe("./codegen/module-linking");
+  expect(moduleImportAt(table, 2)).toBeUndefined();
 });
 
 test("module import enumeration rejects invalid indexes", () => {
   const table = sourceTable('import "./dep";');
-  expect(moduleImportAt(table, -1, true)).toBeUndefined();
-  expect(moduleImportAt(table, 0.5, true)).toBeUndefined();
-  expect(moduleImportAt(table, Number.NaN, true)).toBeUndefined();
-  expect(moduleImportAt(table, Number.POSITIVE_INFINITY, true)).toBeUndefined();
+  expect(moduleImportAt(table, -1)).toBeUndefined();
+  expect(moduleImportAt(table, 0.5)).toBeUndefined();
+  expect(moduleImportAt(table, Number.NaN)).toBeUndefined();
+  expect(moduleImportAt(table, Number.POSITIVE_INFINITY)).toBeUndefined();
 });
 
 test("filesystem resolver reads candidate strings from caller-owned arrays", () => {
