@@ -574,7 +574,8 @@ export function parse(source: Bytes): AstTable {
             while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
               const kind = tokens.kinds[token];
               if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
-                  (kind === SyntaxKind.CommaToken || kind === SyntaxKind.CloseParenToken)) break;
+                  (kind === SyntaxKind.CommaToken || kind === SyntaxKind.CloseParenToken ||
+                    kind === SyntaxKind.EqualsToken)) break;
               if (kind === SyntaxKind.LessThanToken) angle++;
               else if (kind === SyntaxKind.GreaterThanToken && angle > 0) angle--;
           else if (kind === SyntaxKind.GreaterThanGreaterThanToken && angle >= 2) angle -= 2;
@@ -588,6 +589,10 @@ export function parse(source: Bytes): AstTable {
               token++;
             }
             ast.parameterTypes[identifier] = parameterTypeKind(source, tokens, tokenLengths, typeStart, token);
+          }
+          if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
+            token++;
+            parseBinary(1);
           }
           if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
           else break;
