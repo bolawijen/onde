@@ -1,9 +1,9 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { astText, astTextEquals } from "./ast-text";
+import { astNameId, astText, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
-import { getBuffer, bufferSize } from "./tables";
+import { getBufferById, bufferSize } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { elementDisplacement } from "./element-displacement";
 import { canLowerTableElementIndex } from "./eval-element-access";
@@ -108,7 +108,7 @@ export function assignTableElement(
     storeElemIndexed(baseReg, indexReg, valueReg, size, ctx);
     return true;
   }
-  const buf = getBuffer(astText(table, obj), ctx);
+  const buf = getBufferById(astNameId(table, obj, ctx), ctx);
   if (buf === -1) return false;
   // Array slots are 64-bit integer values. Reject literals that cannot be
   // represented exactly before resolving the base (which may emit a load).
