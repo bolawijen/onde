@@ -431,78 +431,9 @@ function operatorSpelling(kind: number): string | undefined {
 }
 
 export function operatorText(table: AstTable, node: number): string {
-  const storedKind = table.operatorKinds[node];
-  if (storedKind !== 0) {
-    const spelling = operatorSpelling(storedKind);
-    if (spelling !== undefined) return spelling;
-  }
-
-  // Compatibility path for the TypeScript AST adapter, which has not yet
-  // populated operatorKinds. Native parser nodes take the token-kind path.
-  const kind = table.kinds[node];
-  const first = table.firstChildren[node];
-  if (first === -1) return "";
-  let from = table.starts[node], to = from;
-  if (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.PropertyAccessExpression) {
-    const second = table.nextSiblings[first];
-    if (second === -1) return "";
-    from = nodeEnd(table, first);
-    to = table.starts[second];
-  } else if (kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.AwaitExpression ||
-      kind === SyntaxKind.TypeOfExpression || kind === SyntaxKind.NewExpression) {
-    from = table.starts[node];
-    to = table.starts[first];
-  } else if (kind === SyntaxKind.PostfixUnaryExpression || kind === SyntaxKind.NonNullExpression) {
-    from = nodeEnd(table, first);
-    to = nodeEnd(table, node);
-  } else if (kind === SyntaxKind.ConditionalExpression) {
-    from = nodeEnd(table, first);
-    to = table.starts[table.nextSiblings[first]];
-  } else return "";
-  return tokenBetween(table.source, from, to);
-}
-
-function tokenBetween(source: Bytes, from: number, to: number): string {
-  let at = from;
-  while (at < to) {
-    const byte = source.getUint8(at);
-    if (isSpace(byte)) { at++; continue; }
-    if (byte === 0x2f && source.getUint8(at + 1) === 0x2f) {
-      at += 2;
-      while (at < to && source.getUint8(at) !== 0x0a && source.getUint8(at) !== 0x0d) at++;
-      continue;
-    }
-    if (byte === 0x2f && source.getUint8(at + 1) === 0x2a) {
-      at += 2;
-      while (at + 1 < to && !(source.getUint8(at) === 0x2a && source.getUint8(at + 1) === 0x2f)) at++;
-      at += 2;
-      continue;
-    }
-    break;
-  }
-  if (at >= to) return "";
-  const start = at;
-  const first = source.getUint8(at);
-  if (isWordByte(first)) {
-    while (at < to && isWordByte(source.getUint8(at))) at++;
-  } else {
-    while (at < to && isOperatorByte(source.getUint8(at))) at++;
-  }
-  let text = "";
-  for (let index = start; index < at; index++)
-    text += String.fromCharCode(source.getUint8(index));
-  return text;
-}
-
-function isWordByte(byte: number): boolean {
-  return byte === 0x24 || byte === 0x5f || byte >= 0x80 ||
-    byte >= 0x30 && byte <= 0x39 || byte >= 0x41 && byte <= 0x5a || byte >= 0x61 && byte <= 0x7a;
-}
-
-function isOperatorByte(byte: number): boolean {
-  return byte === 0x21 || byte === 0x25 || byte === 0x26 || byte === 0x2a || byte === 0x2b ||
-    byte === 0x2d || byte === 0x2e || byte === 0x2f || byte === 0x3a || byte === 0x3c ||
-    byte === 0x3d || byte === 0x3e || byte === 0x3f || byte === 0x5e || byte === 0x7c || byte === 0x7e;
+  const kind = table.operatorKinds[node];
+  if (kind === 0) return "";
+  return operatorSpelling(kind) ?? "";
 }
 
 function isSpace(byte: number): boolean {
