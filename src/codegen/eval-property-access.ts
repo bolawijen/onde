@@ -686,10 +686,12 @@ export function tableObjectAccess(
         // A parameter may carry a partial inferred object layout from one
         // call site. AstTable is a canonical runtime record, so a missing
         // field in that partial layout must fall back to its fixed field slot.
-        const fieldSlot = layout < 0 ? -1 : objectPropertySlotById(layout, fieldId, ctx);
         const tableBase = nameValueRegister(rootId, 8, ctx);
         if (tableBase === undefined) return undefined;
-        if (properties.length === 1 && (layout < 0 || fieldSlot < 0))
+        // AstTable has one canonical record layout. A partial inferred object
+        // shape may contain the same field at a different slot, so never use
+        // that shape's offset for a registered AstTable field.
+        if (properties.length === 1)
           return { base: tableBase, offset: fieldIndex * 8, slot: -1 };
 
         if (properties.length === 2 && internTextEquals(properties[1], "length", ctx)) {

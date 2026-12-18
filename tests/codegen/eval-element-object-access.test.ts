@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { astNameId, astTextEquals } from "../../src/codegen/ast-text";
 import createContext from "../../src/codegen/context";
-import { tablePropertyAccess } from "../../src/codegen/eval-property-access";
+import { tableObjectAccess, tablePropertyAccess } from "../../src/codegen/eval-property-access";
 import { tableElementLoadWidth, typedArrayElementWidth } from "../../src/codegen/eval-element-access";
 import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
 import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
@@ -12,14 +12,18 @@ test("AstTable property access falls back when a parameter has an incomplete inf
   for (const [source, propertyName] of [
     ["function read(table) { return table.kinds; }", "kinds"],
     ["function read(table) { return table.kinds.length; }", "length"],
+    ["function read(table) { return table.nextSiblings; }", "nextSiblings"],
   ] as const) {
     const ast = parse(source);
     const ctx = createContext();
     const tableId = writeIntern("table", ctx);
     writeIntern("kinds", ctx);
+    const nextSiblingsId = writeIntern("nextSiblings", ctx);
     const unrelatedId = writeIntern("unrelated", ctx);
     const tableNode = ast.identify("table");
-    const partialLayout = createObjectLayout([unrelatedId], ctx);
+    const partialLayout = createObjectLayout(
+      propertyName === "nextSiblings" ? [unrelatedId, nextSiblingsId] : [unrelatedId], ctx,
+    );
     ctx.objectLayouts[tableId] = partialLayout;
 
     ctx.activeFunction = 0;
@@ -40,6 +44,11 @@ test("AstTable property access falls back when a parameter has an incomplete inf
 
     expect(astNameId(ast, tableNode, ctx)).toBe(tableId);
     expect(propertyAccess).toBeGreaterThanOrEqual(0);
+    const resolved = tableObjectAccess(ast, propertyAccess, ctx, () => false);
+    expect(resolved).toBeDefined();
+    if (propertyName === "nextSiblings") expect(resolved?.offset).toBe(4 * 8);
+    if (propertyName === "kinds") expect(resolved?.offset).toBe(2 * 8);
+    if (propertyName === "length") expect(resolved?.offset).toBe(-16);
     expect(tablePropertyAccess(0, ast, propertyAccess, ctx, () => false)).toBe(true);
   }
 });
