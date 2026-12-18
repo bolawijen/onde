@@ -27,6 +27,9 @@ type IntegerAnalysis = (table: AstTable, index: number, ctx: CompilerContext) =>
 type AssignmentCallbacks = {
   evaluate: TableEvaluator;
   applyCompound: CompoundAssignment;
+  floatAssignment: (
+    dest: number, table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
+  ) => boolean;
   setInteger: (ctx: CompilerContext, nameId: number, value: boolean | undefined) => void;
   isInteger: IntegerAnalysis;
   isFloat: (table: AstTable, index: number, ctx: CompilerContext) => boolean;
@@ -121,17 +124,23 @@ export function assignTableIdentifierValue(
     : (operator === "&&=" || operator === "||=" || operator === "??=") &&
       tableTypeof(table, left, ctx) === "boolean" &&
       tableTypeof(table, right, ctx) === "boolean";
-  const assignedFloat = operator === "=" && callbacks.isFloat(table, right, ctx);
+  const leftIsFloat = callbacks.isFloat(table, left, ctx);
+  const rightIsFloat = callbacks.isFloat(table, right, ctx);
+  const usesFloat = leftIsFloat || rightIsFloat;
   const floatCompound = operator === "+=" || operator === "-=" ||
     operator === "*=" || operator === "/=";
-  // The native-table arithmetic backend is integer-only today. Reject a
-  // floating compound operation atomically rather than emitting integer ops
-  // over IEEE-754 bit patterns.
-  if (operator !== "=" && floatCompound &&
-      (callbacks.isFloat(table, left, ctx) || callbacks.isFloat(table, right, ctx)))
-    return false;
+  const assignedFloat = operator === "="
+    ? rightIsFloat
+    : usesFloat && floatCompound &&
+      tableTypeof(table, right, ctx) !== "bigint" &&
+      !(operator === "+=" && tableTypeof(table, right, ctx) === "string");
   if (operator === "=") {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
+  } else if (usesFloat) {
+    // Only the four IEEE-754 arithmetic compound operators have a native
+    // lowering. Bitwise/modulo/exponentiation on float bit-patterns is invalid.
+    if (!assignedFloat ||
+        !callbacks.floatAssignment(dest, table, left, right, operator, ctx)) return false;
   } else {
     loadTableName(table, left, dest, ctx);
     if (!callbacks.applyCompound(dest, operator, table, right, ctx)) return false;
@@ -144,7 +153,7 @@ export function assignTableIdentifierValue(
   if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
   ctx.floatVars[nameId] = assignedFloat ? 1 : 0;
   ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
-  callbacks.setInteger(ctx, nameId, operator === "=" ? callbacks.isInteger(table, right, ctx) : undefined);
+  callbacks.setInteger(ctx, nameId, assignedFloat ? false : operator === "=" ? callbacks.isInteger(table, right, ctx) : undefined);
   return true;
 }
 
