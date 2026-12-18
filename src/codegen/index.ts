@@ -1,7 +1,7 @@
 import { addWarning, warningKey } from "../diagnostic";
 import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, writeIntern } from "../name";
 import { astInternId, astNameId, astTextEquals } from "./ast-text";
-import { funcIndex, funcIndexInSource } from "./functions";
+import { funcIndex, funcIndexInSource, funcIndexInSourceById } from "./functions";
 import { arrowBodyValue, visit } from "./codegen";
 import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
