@@ -44,8 +44,7 @@ import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayLiteralElements } from "./eval-array";
 import { loopStep } from "./eval-step";
-import { binOpFromOperator } from "./eval-operators";
-import { BIN_POW } from "./ops";
+import { binOpFromTokenKind } from "./eval-operators";
 import { unaryExpression } from "./eval-unary";
 import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
@@ -337,10 +336,10 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           patchJump(done, ctx.instructs.length, ctx);
           return true;
         }
-        if (operator !== "??") {
-          const op = operator === "**" ? BIN_POW : binOpFromOperator(operator);
+        if (operator !== SyntaxKind.QuestionQuestionToken) {
+          const op = binOpFromTokenKind(operator);
           if (op === undefined) return false;
-          if (operator === "+") {
+          if (operator === SyntaxKind.PlusToken) {
             const leftString = isStringValue(table, left, ctx);
             const rightString = isStringValue(table, right, ctx);
             if (leftString || rightString)
