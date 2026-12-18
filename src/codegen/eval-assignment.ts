@@ -18,6 +18,7 @@ import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
 import { writeU32 } from "./args";
 import { tableTypeof } from "./call-types";
+import { staticElementPropertyKey } from "./element-property-key";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -133,16 +134,6 @@ export function assignTableIdentifierValue(
   return true;
 }
 
-function staticElementPropertyKey(
-  table: AstTable, argument: number, ctx: CompilerContext,
-): string | undefined {
-  const stringValue = evalSourceString(table, argument, ctx);
-  if (stringValue !== undefined) return stringValue;
-  const numericValue = constantNumber(table, argument, ctx);
-  return numericValue !== undefined && Number.isFinite(numericValue)
-    ? String(numericValue)
-    : undefined;
-}
 
 function tablePropertyValueType(table: AstTable, value: number, ctx: CompilerContext): number {
   const kind = table.kinds[value];
