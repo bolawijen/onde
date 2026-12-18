@@ -1142,7 +1142,9 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     if (reg === undefined) return;
     setIntegerVariable(ctx, nameId, isIntegerExpression(list, nameNode, ctx));
     ctx.floatVars[nameId] = isFloatTableExpression(list, nameNode, ctx) ? 1 : 0;
-    ctx.booleanVars[nameId] = tableTypeof(list, nameNode, ctx) === "boolean" ? 1 : 0;
+    const assignedType = tableTypeof(list, nameNode, ctx);
+    ctx.booleanVars[nameId] = assignedType === "boolean" ? 1 : 0;
+    ctx.undefinedVars[nameId] = assignedType === "undefined" ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     const expressionCheckpoint = ctx.instructs.length;
     if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
