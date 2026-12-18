@@ -16,7 +16,7 @@ import { objectAccess, objectAssignments, initializeObject, allocateObject, stor
 import { initializeArray, arrayLiteralExpression } from "./array";
 import { objectLiteralExpression } from "./eval-object-expression";
 import { materializeObjectLiteral } from "./object-literal";
-import { AST_FLAG_CONST, AST_FLAG_EXPORTED } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_EXPORTED, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText, astInternId, astNameId, astTextEquals } from "./ast-text";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeNameValue, storeTableName, updateNameByOne } from "./eval-storage";
@@ -1046,7 +1046,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     }
     if ((flags & AST_FLAG_CONST) !== 0 && (flags & AST_FLAG_EXPORTED) === 0 &&
         list.kinds[nameNode] === SyntaxKind.NumericLiteral) {
-      const value = Number(astText(list, nameNode));
+      const value = numericLiteralValue(list, nameNode);
       const constantIndex = ctx.constantIds.indexOf(nameId);
       if (constantIndex === -1) {
         ctx.constantIds.push(nameId);
