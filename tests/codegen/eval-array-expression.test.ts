@@ -1,0 +1,67 @@
+import { expect, test } from "bun:test";
+import { createContext } from "../../src/codegen/context";
+import { expr } from "../../src/codegen/eval";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../harness";
+
+function arrayNode(source: string): { table: ReturnType<typeof parse>; index: number } {
+  const table = parse(source);
+  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.ArrayLiteralExpression);
+  expect(index).toBeGreaterThanOrEqual(0);
+  return { table, index };
+}
+
+test("array literal expressions allocate a runtime array value", () => {
+  const { table, index } = arrayNode("consume([1, 2, 3]);");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("array literal expressions materialize nested arrays recursively", () => {
+  const { table, index } = arrayNode("consume([1, [2, [3]], 4]);");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(80);
+});
+
+test("array literal expressions expand nested literal spreads", () => {
+  const { table, index } = arrayNode("consume([1, ...[2, ...[3]], 4]);");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("array literal expressions preserve omitted elements as zero-initialized slots", () => {
+  const { table, index } = arrayNode("consume([1, , 3]);");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("array literal expressions reject dynamic spreads before allocating", () => {
+  const table = parse("let source = [1, 2]; consume([...source]);");
+  let index = -1;
+  for (let node = 0; node < table.nodeCount; node++) {
+    if (table.kinds[node] !== SyntaxKind.ArrayLiteralExpression) continue;
+    const spread = table.firstChildren[node];
+    if (spread === -1 || table.kinds[spread] !== SyntaxKind.SpreadElement) continue;
+    const source = table.firstChildren[spread];
+    if (source !== -1 && table.kinds[source] === SyntaxKind.Identifier) {
+      index = node;
+      break;
+    }
+  }
+  expect(index).toBeGreaterThanOrEqual(0);
+
+  const ctx = createContext();
+  expect(expr(0, table, ctx, index)).toBe(false);
+  expect(ctx.instructs.length).toBe(0);
+});
