@@ -9,7 +9,7 @@ import { bufferLoad, bufferStore } from "../../src/codegen/array";
 import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
 import { sourceCall } from "../../src/codegen/calls";
 import { expr } from "../../src/codegen/eval";
-import { expressionElementAccess } from "../../src/codegen/eval-element-access";
+import { elementIndexConstant, expressionElementAccess } from "../../src/codegen/eval-element-access";
 import { assignElementExpression } from "../../src/codegen/eval-element-assignment";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
@@ -1253,4 +1253,25 @@ test("source string-array parameters concatenate and push runtime strings", () =
   `, { deferPluginErrors: true });
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("ElementAccessExpression constant folding preserves native 64-bit bitwise semantics", () => {
+  const ctx = compile("");
+  const source = ts.createSourceFile(
+    "element-index-bitwise.ts",
+    [
+      "const andValue = 4294967297 & 3;",
+      "const orValue = 4294967296 | 1;",
+      "const xorValue = 4294967296 ^ 4294967299;",
+      "const notValue = ~4294967294;",
+    ].join(" "),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const expressions = source.statements.map(statement =>
+    (statement as ts.VariableStatement).declarationList.declarations[0].initializer!,
+  );
+
+  expect(expressions.map(expression => elementIndexConstant(expression, ctx)))
+    .toEqual([1, 4294967297, 3, -4294967295]);
 });
