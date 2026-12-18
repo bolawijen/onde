@@ -78,13 +78,25 @@ jobs:
       - name: Install Hyperfine
         run: |
           sudo apt-get update
-          sudo apt-get install --yes hyperfine gdb binutils clang
+          sudo apt-get install --yes hyperfine gdb binutils clang strace
 
       - name: Verify scriptc hello build
         run: |
           "$SCRIPTC_BIN" build arena/cases/hello.ts -o /tmp/onde-scriptc-hello
           test -x /tmp/onde-scriptc-hello
           test "$(/tmp/onde-scriptc-hello)" = "hello, world"
+
+      - name: Verify native filesystem syscalls
+        run: |
+          rm -f /tmp/onde-bench.txt /tmp/onde-fs-smoke.elf
+          bun src/onde.ts arena/cases/fs.ts -o /tmp/onde-fs-smoke.elf
+          strace -f -o /tmp/onde-fs.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap /tmp/onde-fs-smoke.elf || {
+            cat /tmp/onde-fs.trace
+            exit 1
+          }
+          test -x /tmp/onde-fs-smoke.elf
+          test "$(cat /tmp/onde-bench.txt)" = "hello from onde"
+          cat /tmp/onde-fs.trace
 
       - name: Run all Arena benchmarks
         run: bun run arena:all
