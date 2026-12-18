@@ -1,4 +1,4 @@
-import { readUtf8, writeInternBytes } from "../name";
+import { readInternBytes, readUtf8, writeInternBytes } from "../name";
 import type { CompilerContext } from "./context";
 import { nodeLength } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
@@ -11,6 +11,11 @@ export function astText(table: AstTable, index: number): string {
 
 /** Resolve an identifier directly from its AST byte span, without string decoding. */
 export function astNameId(table: AstTable, index: number, ctx: CompilerContext): number {
+  return readInternBytes(table.source, table.starts[index], nodeLength(table, index), ctx);
+}
+
+/** Insert an identifier into the intern pool directly from its AST byte span. */
+export function astInternId(table: AstTable, index: number, ctx: CompilerContext): number {
   return writeInternBytes(table.source, table.starts[index], nodeLength(table, index), ctx);
 }
 
