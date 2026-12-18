@@ -8,6 +8,7 @@ import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
+import { evalSourceString } from "./tables";
 
 export function literalNullishness(expr: ts.Expression): boolean | undefined {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
@@ -119,6 +120,16 @@ export function isBooleanConditionSupported(table: AstTable, index: number, ctx:
   if (operator === "&&" || operator === "||")
     return isBooleanConditionSupported(table, left, ctx) &&
       isBooleanConditionSupported(table, right, ctx);
+  if (operator === "in") {
+    const leftKind = table.kinds[left];
+    const staticKey = evalSourceString(table, left, ctx) !== undefined ||
+      leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.TrueKeyword ||
+      leftKind === SyntaxKind.FalseKeyword || leftKind === SyntaxKind.NullKeyword ||
+      leftKind === SyntaxKind.Identifier && constantNumber(table, left, ctx) !== undefined;
+    const rightKind = table.kinds[right];
+    return staticKey && (rightKind === SyntaxKind.ObjectLiteralExpression ||
+      rightKind === SyntaxKind.Identifier || rightKind === SyntaxKind.ParenthesizedExpression);
+  }
   if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
       operator === "<" || operator === "<=" || operator === ">" || operator === ">=")
     return isBooleanOperandSupported(table, left, ctx) &&
