@@ -48,31 +48,30 @@ function isActiveTableParameter(table: AstTable, index: number, ctx: CompilerCon
 function emitFloatBooleanResult(
   destination: number, operator: CmpOp, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
-  let firstTrueJump = -1;
-  let secondTrueJump = -1;
+  const trueJumps: number[] = [];
   let unorderedFalse = -1;
   switch (operator) {
     case CMP_LT:
       unorderedFalse = jccFalse(0x8a, ctx);
-      firstTrueJump = jccFalse(0x82, ctx); // JB
+      trueJumps.push(jccFalse(0x82, ctx)); // JB
       break;
     case CMP_LE:
       unorderedFalse = jccFalse(0x8a, ctx);
-      firstTrueJump = jccFalse(0x86, ctx); // JBE
+      trueJumps.push(jccFalse(0x86, ctx)); // JBE
       break;
     case CMP_EQ:
       unorderedFalse = jccFalse(0x8a, ctx);
-      firstTrueJump = jccFalse(0x84, ctx); // JE
+      trueJumps.push(jccFalse(0x84, ctx)); // JE
       break;
     case CMP_NE:
-      firstTrueJump = jccFalse(0x8a, ctx); // JP
-      secondTrueJump = jccFalse(0x85, ctx); // JNE
+      trueJumps.push(jccFalse(0x8a, ctx)); // JP
+      trueJumps.push(jccFalse(0x85, ctx)); // JNE
       break;
     case CMP_GT:
-      firstTrueJump = jccFalse(0x87, ctx); // JA rejects unordered operands.
+      trueJumps.push(jccFalse(0x87, ctx)); // JA rejects unordered operands.
       break;
     case CMP_GE:
-      firstTrueJump = jccFalse(0x83, ctx); // JAE rejects unordered operands.
+      trueJumps.push(jccFalse(0x83, ctx)); // JAE rejects unordered operands.
       break;
     default:
       return undefined;
@@ -85,8 +84,7 @@ function emitFloatBooleanResult(
   movImm(destination, 1, ctx);
   const end = ctx.instructs.length;
   if (unorderedFalse !== -1) patchJump(unorderedFalse, falseTarget, ctx);
-  if (firstTrueJump !== -1) patchJump(firstTrueJump, trueTarget, ctx);
-  if (secondTrueJump !== -1) patchJump(secondTrueJump, trueTarget, ctx);
+  for (const jump of trueJumps) patchJump(jump, trueTarget, ctx);
   patchJump(done, end, ctx);
   return { left: { reg: destination }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
 }
@@ -312,60 +310,85 @@ export function resolveOperand(
 }
 
 // Materialize an AST-table logical condition as 0 or 1 while preserving
-// short-circuit evaluation. Fixed jump slots avoid dynamic array dispatch.
+// short-circuit evaluation. Keep jump lists as local arrays so native lowering
+// does not need to resolve array methods through an object property.
+function appendConditionFalseJump(
+  table: AstTable, index: number, falseJumps: number[], ctx: CompilerContext,
+): boolean {
+  const condition = resolveCondition(table, ctx, index);
+  if (!condition) return false;
+  cmp(condition.left, condition.right, ctx);
+  falseJumps.push(jccFalse(condition.jcc, ctx));
+  return true;
+}
+
+function emitAndBranches(
+  dest: number, table: AstTable, rightIndex: number, leftJcc: number,
+  falseJumps: number[], doneJumps: number[], ctx: CompilerContext,
+): boolean {
+  falseJumps.push(jccFalse(leftJcc, ctx));
+  if (!appendConditionFalseJump(table, rightIndex, falseJumps, ctx)) return false;
+  movImm(dest, 1, ctx);
+  doneJumps.push(jmp(ctx));
+  return true;
+}
+
+function emitOrLeftTrueBranch(dest: number, leftJcc: number, doneJumps: number[], ctx: CompilerContext): void {
+  const testRight = jccFalse(leftJcc, ctx);
+  movImm(dest, 1, ctx);
+  doneJumps.push(jmp(ctx));
+  patchJump(testRight, ctx.instructs.length, ctx);
+}
+
+function emitOrBranches(
+  dest: number, table: AstTable, rightIndex: number, leftJcc: number,
+  falseJumps: number[], doneJumps: number[], ctx: CompilerContext,
+): boolean {
+  emitOrLeftTrueBranch(dest, leftJcc, doneJumps, ctx);
+  if (!appendConditionFalseJump(table, rightIndex, falseJumps, ctx)) return false;
+  movImm(dest, 1, ctx);
+  doneJumps.push(jmp(ctx));
+  return true;
+}
+
+function patchBooleanJumps(jumps: number[], target: number, ctx: CompilerContext): void {
+  for (let index = 0; index < jumps.length; index++)
+    patchJump(jumps[index], target, ctx);
+}
+
+function emitBooleanResult(dest: number, falseJumps: number[], doneJumps: number[], ctx: CompilerContext): void {
+  const falseTarget = ctx.instructs.length;
+  movImm(dest, 0, ctx);
+  const end = ctx.instructs.length;
+  patchBooleanJumps(falseJumps, falseTarget, ctx);
+  patchBooleanJumps(doneJumps, end, ctx);
+}
+
 function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const checkpoint = ctx.instructs.length;
-  const leftIndex = table.firstChildren[index];
-  const rightIndex = leftIndex < 0 ? -1 : table.nextSiblings[leftIndex];
-  if (leftIndex < 0 || rightIndex < 0) return false;
-  const left = resolveCondition(table, ctx, leftIndex);
-  if (!left) return false;
+  const left = resolveCondition(table, ctx, table.firstChildren[index]);
+  if (!left) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
   cmp(left.left, left.right, ctx);
-
+  const falseJumps: number[] = [];
+  const doneJumps: number[] = [];
   if (table.operatorKinds[index] === SyntaxKind.AmpersandAmpersandToken) {
-    const leftFalse = jccFalse(left.jcc, ctx);
-    const right = resolveCondition(table, ctx, rightIndex);
-    if (!right) {
+    if (!emitAndBranches(
+      dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, falseJumps, doneJumps, ctx,
+    )) {
       ctx.instructs.length = checkpoint;
       return false;
     }
-    cmp(right.left, right.right, ctx);
-    const rightFalse = jccFalse(right.jcc, ctx);
-    movImm(dest, 1, ctx);
-    const done = jmp(ctx);
-    const falseTarget = ctx.instructs.length;
-    movImm(dest, 0, ctx);
-    const end = ctx.instructs.length;
-    patchJump(leftFalse, falseTarget, ctx);
-    patchJump(rightFalse, falseTarget, ctx);
-    patchJump(done, end, ctx);
-    return true;
+  } else if (!emitOrBranches(
+    dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, falseJumps, doneJumps, ctx,
+  )) {
+    ctx.instructs.length = checkpoint;
+    return false;
   }
-
-  if (table.operatorKinds[index] === SyntaxKind.BarBarToken) {
-    const testRight = jccFalse(left.jcc, ctx);
-    movImm(dest, 1, ctx);
-    const leftDone = jmp(ctx);
-    patchJump(testRight, ctx.instructs.length, ctx);
-    const right = resolveCondition(table, ctx, rightIndex);
-    if (!right) {
-      ctx.instructs.length = checkpoint;
-      return false;
-    }
-    cmp(right.left, right.right, ctx);
-    const rightFalse = jccFalse(right.jcc, ctx);
-    movImm(dest, 1, ctx);
-    const rightDone = jmp(ctx);
-    patchJump(rightFalse, ctx.instructs.length, ctx);
-    movImm(dest, 0, ctx);
-    const end = ctx.instructs.length;
-    patchJump(leftDone, end, ctx);
-    patchJump(rightDone, end, ctx);
-    return true;
-  }
-
-  ctx.instructs.length = checkpoint;
-  return false;
+  emitBooleanResult(dest, falseJumps, doneJumps, ctx);
+  return true;
 }
 
 function resolveTablePrefixCondition(table: AstTable, index: number, ctx: CompilerContext)
