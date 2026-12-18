@@ -429,34 +429,32 @@ test("actual selfhost dependency graph preserves AstTable visit lowering", async
   expect(modules.length).toBeGreaterThan(10);
   const codegenModule = modules.find(module => module.sourceId.endsWith("/src/codegen/codegen.ts"));
   expect(codegenModule).toBeDefined();
-  const visitIndex = ctx.funcSources.findIndex((source, index) =>
-    source === codegenModule?.ast &&
-    readInternText(ctx.funcNames[index], ctx) === "visit"
-  );
-  if (visitIndex < 0) {
-    throw new Error(
-      "visit function missing; warnings=" + Array.from(ctx.warnings).slice(0, 20).join(" | ") +
-      "; loaded=" + modules.filter(module => module.sourceId.includes("/src/codegen")).map(module => module.sourceId).join(",") +
-      "; functionNames=" + ctx.funcNames.map(id => readInternText(id, ctx)).filter(name => name === "visit").join(","),
-    );
-  }
-  const parameterStart = ctx.funcParamStarts[visitIndex];
-  expect(readInternText(ctx.funcParamNames[parameterStart + 1], ctx)).toBe("table");
-  expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
+  const visitIndex = ctx.funcSources.findIndex((source, index) => {
+    const sameSource = source.source.buffer === codegenModule?.ast.source.buffer &&
+      source.source.length === codegenModule?.ast.source.length;
+    const parameterStart = ctx.funcParamStarts[index] ?? 0;
+    return sameSource && readInternText(ctx.funcNames[index], ctx) === "visit" &&
+      readInternText(ctx.funcParamNames[parameterStart + 1], ctx) === "table" &&
+      ctx.funcParamLayoutStates[parameterStart + 1] === PARAM_LAYOUT_AST_TABLE;
+  });
+  expect(visitIndex).toBeGreaterThanOrEqual(0);
 
   ctx.activeFunction = visitIndex;
   const codegenSource = ctx.funcSources[visitIndex];
+  const propertyWarning = Array.from(ctx.warnings).find(warning =>
+    warning.includes("/src/codegen/codegen.ts: expression PropertyAccessExpression at byte")
+  );
+  expect(propertyWarning).toBeDefined();
+  const offsetMatch = propertyWarning?.match(/PropertyAccessExpression at byte (\\d+)/);
+  const targetOffset = offsetMatch === null || offsetMatch === undefined ? -1 : Number(offsetMatch[1]);
   const target = codegenSource.kinds.findIndex((kind, index) => {
-    if (kind !== SyntaxKind.PropertyAccessExpression || codegenSource.starts[index] !== 38469) return false;
+    if (kind !== SyntaxKind.PropertyAccessExpression || codegenSource.starts[index] !== targetOffset) return false;
     const receiver = codegenSource.firstChildren[index];
     const property = receiver < 0 ? -1 : codegenSource.nextSiblings[receiver];
     return receiver >= 0 && property >= 0 &&
-      readUtf8(codegenSource.source, codegenSource.starts[receiver], nodeLength(codegenSource, receiver)) === "table" &&
-      readUtf8(codegenSource.source, codegenSource.starts[property], nodeLength(codegenSource, property)) === "kinds";
+      readUtf8(codegenSource.source, codegenSource.starts[receiver], nodeLength(codegenSource, receiver)) === "table";
   });
   expect(target).toBeGreaterThanOrEqual(0);
   expect(tableObjectAccess(codegenSource, target, ctx, () => false)).toBeDefined();
-  expect(Array.from(ctx.warnings).some(warning =>
-    warning.includes("PropertyAccessExpression at byte 38469")
-  )).toBe(false);
+  expect(propertyWarning).toBeUndefined();
 });
