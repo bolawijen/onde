@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
 import {
+  bitwise32Reg, bitwise32Imm,
   shiftLeftImm, shiftRightArithmeticImm,
   shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
@@ -80,4 +81,31 @@ test("shift and NOT emitters reject out-of-range registers", () => {
 
   for (const emit of emitters)
     expect(() => emit(createContext())).toThrow(RangeError);
+});
+
+
+test("32-bit emitters omit redundant bare REX prefixes for low registers", () => {
+  const reg = createContext();
+  bitwise32Reg(38, 0, 1, reg);
+  expect(Array.from(reg.instructs.buffer.slice(0, reg.instructs.length))).toEqual([0x21, 0xc8]);
+
+  const imm = createContext();
+  bitwise32Imm(38, 0, 0xff, imm);
+  expect(Array.from(imm.instructs.buffer.slice(0, imm.instructs.length)))
+    .toEqual([0x81, 0xe0, 0xff, 0x00, 0x00, 0x00]);
+
+  const shift = createContext();
+  shiftLeft32Imm(0, 1, shift);
+  expect(Array.from(shift.instructs.buffer.slice(0, shift.instructs.length)))
+    .toEqual([0xc1, 0xe0, 0x01]);
+
+  const cl = createContext();
+  shiftRight32LogicalCl(0, cl);
+  expect(Array.from(cl.instructs.buffer.slice(0, cl.instructs.length)))
+    .toEqual([0xd3, 0xe8]);
+
+  const not = createContext();
+  bitwiseNot32(0, not);
+  expect(Array.from(not.instructs.buffer.slice(0, not.instructs.length)))
+    .toEqual([0xf7, 0xd0, 0x48, 0x63, 0xc0]);
 });
