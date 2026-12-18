@@ -320,6 +320,14 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
           }
           break;
         }
+        case ts.SyntaxKind.BindingElement: {
+          const binding = node as ts.BindingElement;
+          if (binding.propertyName !== undefined)
+            table.operatorKinds[index] = SyntaxKind.ColonToken;
+          else if (binding.initializer !== undefined)
+            table.operatorKinds[index] = SyntaxKind.EqualsToken;
+          break;
+        }
         case ts.SyntaxKind.NonNullExpression:
           table.operatorKinds[index] = SyntaxKind.ExclamationToken;
           break;
