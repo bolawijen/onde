@@ -8,7 +8,11 @@ on:
     paths:
       - .github/workflows/arena.yml
       - arena/cases/hello.ts
+      - arena/cases/fs.ts
       - arena/run-all.ts
+      - arena/arena.ts
+      - src/codegen/syscall.ts
+      - src/plugins/fs.ts
 
 permissions:
   contents: read
@@ -100,4 +104,5 @@ jobs:
           path: |
             arena/bin/arena-report.md
             arena/bin/*.diagnostics.txt
+            arena/bin/*.elf
           if-no-files-found: warn
