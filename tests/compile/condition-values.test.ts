@@ -122,3 +122,46 @@ test("nested comparison values can be used as conditions", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("if comparisons keep branches after integer compound assignment", () => {
+  const ctx = compile(`
+    let acc = 0;
+    for (let i = 0; i < 1000; i++) acc += i % 10;
+    if (acc === 4500) { let matched = 1; }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("if comparisons accept numeric results from recursive calls", () => {
+  const ctx = compile(`
+    function fib(n: number): number {
+      if (n < 2) return n;
+      const a = fib(n - 1);
+      const b = fib(n - 2);
+      return a + b;
+    }
+    const result = fib(10);
+    if (result === 55) { let matched = 1; }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("if comparisons accept typed-array element accumulation", () => {
+  const ctx = compile(`
+    const values = new Uint8Array(16);
+    let sum = 0;
+    for (let i = 0; i < 16; i++) values[i] = i;
+    for (let i = 0; i < 16; i++) sum += values[i];
+    if (sum === 120) { let matched = 1; }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("if comparisons accept reassigned numeric object properties", () => {
+  const ctx = compile(`
+    const point = { x: 3, y: 4 };
+    point.x = 9;
+    if (point.x === 9) { let matched = 1; }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
