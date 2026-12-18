@@ -10,130 +10,155 @@ import { validateUniqueExports } from "./module-symbols";
 
 export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: CompilerContext): boolean {
   ctx.localModuleSpecs.length = 0;
-  const sourceIds = new Set<string>();
-  const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
+  const sourceIds: string[] = [];
+  const stateNames: string[] = [];
+  const stateSpecifiers: string[] = [];
+  const stateNumericValues: number[] = [];
+  const stateHasNumeric: boolean[] = [];
+  const stateExported: boolean[] = [];
+
   for (const dependency of dependencies) {
-    if (!validateUniqueExports(dependency.ast, dependency.specifier, ctx)) return false;
+    const ast = dependency.ast;
+    if (!validateUniqueExports(ast, dependency.specifier, ctx)) return false;
+
     if (dependency.sourceId !== undefined) {
-      if (sourceIds.has(dependency.sourceId)) {
-        recordWarning(ctx, `duplicate linked module identity "${dependency.sourceId}"`);
+      let duplicateSourceId = false;
+      for (let index = 0; index < sourceIds.length; index++) {
+        if (sourceIds[index] === dependency.sourceId) {
+          duplicateSourceId = true;
+          break;
+        }
+      }
+      if (duplicateSourceId) {
+        recordWarning(ctx, "duplicate linked module identity");
         return false;
       }
-      sourceIds.add(dependency.sourceId);
-    } else if (ctx.localModuleSpecs.includes(dependency.specifier)) {
-      recordWarning(ctx, `duplicate linked module specifier "${dependency.specifier}"`);
-      return false;
+      sourceIds[sourceIds.length] = dependency.sourceId;
+    } else {
+      let duplicateSpecifier = false;
+      for (let index = 0; index < ctx.localModuleSpecs.length; index++) {
+        if (ctx.localModuleSpecs[index] === dependency.specifier) {
+          duplicateSpecifier = true;
+          break;
+        }
+      }
+      if (duplicateSpecifier) {
+        recordWarning(ctx, "duplicate linked module specifier");
+        return false;
+      }
     }
-    ctx.localModuleSpecs.push(dependency.specifier);
-    for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node]) {
-      const kind = dependency.ast.kinds[node];
+    ctx.localModuleSpecs[ctx.localModuleSpecs.length] = dependency.specifier;
+
+    for (let node = ast.firstChildren[0]; node !== -1; node = ast.nextSiblings[node]) {
+      const kind = ast.kinds[node];
       if (kind === SyntaxKind.VariableStatement) {
-        const flags = dependency.ast.flags[node];
+        const flags = ast.flags[node];
         const isConst = (flags & AST_FLAG_CONST) !== 0;
         if ((flags & (AST_FLAG_LET | AST_FLAG_VAR)) !== 0) {
-          recordWarning(ctx, `linked module "${dependency.specifier}" has mutable top-level state at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, "linked module has mutable top-level state");
           return false;
         }
         if (!isConst) {
-          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, "linked module has unsupported top-level state");
           return false;
         }
 
-        // A TypeScript VariableStatement contains a VariableDeclarationList,
-        // which can hold multiple declarations. Validate every binding rather
-        // than mistaking the list node for a single declaration.
         const declarations: number[] = [];
-        for (let child = dependency.ast.firstChildren[node]; child !== -1; child = dependency.ast.nextSiblings[child]) {
-          if (dependency.ast.kinds[child] === SyntaxKind.VariableDeclaration) {
-            declarations.push(child);
-          } else if (dependency.ast.kinds[child] === SyntaxKind.VariableDeclarationList) {
-            for (let declaration = dependency.ast.firstChildren[child]; declaration !== -1; declaration = dependency.ast.nextSiblings[declaration]) {
-              if (dependency.ast.kinds[declaration] === SyntaxKind.VariableDeclaration) declarations.push(declaration);
+        for (let child = ast.firstChildren[node]; child !== -1; child = ast.nextSiblings[child]) {
+          if (ast.kinds[child] === SyntaxKind.VariableDeclaration) {
+            declarations[declarations.length] = child;
+          } else if (ast.kinds[child] === SyntaxKind.VariableDeclarationList) {
+            for (let declaration = ast.firstChildren[child]; declaration !== -1; declaration = ast.nextSiblings[declaration]) {
+              if (ast.kinds[declaration] === SyntaxKind.VariableDeclaration)
+                declarations[declarations.length] = declaration;
             }
           }
         }
         if (declarations.length === 0) {
-          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, "linked module has unsupported top-level state");
           return false;
         }
-        for (const declaration of declarations) {
-          const name = dependency.ast.firstChildren[declaration];
-          const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
-          if (name === -1 || dependency.ast.kinds[name] !== SyntaxKind.Identifier ||
-              initializer === -1 || dependency.ast.nextSiblings[initializer] !== -1) {
-            recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+
+        for (let declarationIndex = 0; declarationIndex < declarations.length; declarationIndex++) {
+          const declaration = declarations[declarationIndex];
+          const name = ast.firstChildren[declaration];
+          const initializer = name === -1 ? -1 : ast.nextSiblings[name];
+          if (name === -1 || ast.kinds[name] !== SyntaxKind.Identifier ||
+              initializer === -1 || ast.nextSiblings[initializer] !== -1) {
+            recordWarning(ctx, "linked module has unsupported top-level state");
             return false;
           }
-          const stateName = identifierTextForId(dependency.ast.nameIds[name]) ?? "";
-          const numericValue = dependency.ast.kinds[initializer] === SyntaxKind.NumericLiteral
-            ? String(numericLiteralValue(dependency.ast, initializer))
-            : undefined;
+
+          const stateName = identifierTextForId(ast.nameIds[name]) ?? "";
+          const hasNumeric = ast.kinds[initializer] === SyntaxKind.NumericLiteral;
+          const numericValue = hasNumeric ? numericLiteralValue(ast, initializer) : 0;
           const exported = (flags & AST_FLAG_EXPORTED) !== 0;
-          const previousState = stateNames.get(stateName);
-          if (previousState !== undefined) {
-            if (!exported && !previousState.exported &&
-                numericValue !== undefined && previousState.numericValue === numericValue) continue;
-            if (!exported && !previousState.exported &&
-                stateName.toUpperCase() === stateName &&
-                numericValue !== undefined && previousState.numericValue !== undefined) {
-              addWarning(ctx, 
-                `linked modules "${previousState.specifier}" and "${dependency.specifier}" declare duplicate constant "${stateName}"; module-scoped constant storage is required`,
-              );
-            } else {
-              addWarning(ctx, 
-                `linked modules declare top-level state "${stateName}" in both "${previousState.specifier}" and "${dependency.specifier}"`,
-              );
+          let previousState = -1;
+          for (let stateIndex = 0; stateIndex < stateNames.length; stateIndex++) {
+            if (stateNames[stateIndex] === stateName) {
+              previousState = stateIndex;
+              break;
             }
+          }
+
+          if (previousState !== -1) {
+            if (!exported && !stateExported[previousState] &&
+                hasNumeric && stateHasNumeric[previousState] &&
+                numericValue === stateNumericValues[previousState]) continue;
+            addWarning(ctx, "linked modules declare duplicate top-level state");
             return false;
           }
-          stateNames.set(stateName, { specifier: dependency.specifier, numericValue, exported });
+
+          const nextState = stateNames.length;
+          stateNames[nextState] = stateName;
+          stateSpecifiers[nextState] = dependency.specifier;
+          stateNumericValues[nextState] = numericValue;
+          stateHasNumeric[nextState] = hasNumeric;
+          stateExported[nextState] = exported;
         }
       } else if (kind === SyntaxKind.ExpressionStatement) {
-        const expression = dependency.ast.firstChildren[node];
-        const callee = expression === -1 ? -1 : dependency.ast.firstChildren[expression];
+        const expression = ast.firstChildren[node];
+        const callee = expression === -1 ? -1 : ast.firstChildren[expression];
         const calleeName = callee === -1 ? "" :
-          identifierTextForId(dependency.ast.nameIds[callee]) ?? "";
-        if (expression === -1 || dependency.ast.kinds[expression] !== SyntaxKind.CallExpression ||
-            callee === -1 || dependency.ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
-          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+          identifierTextForId(ast.nameIds[callee]) ?? "";
+        if (expression === -1 || ast.kinds[expression] !== SyntaxKind.CallExpression ||
+            callee === -1 || ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
+          recordWarning(ctx, "linked module has unsupported top-level state");
           return false;
         }
       } else if (kind === SyntaxKind.EnumDeclaration) {
-        const name = dependency.ast.firstChildren[node];
+        const name = ast.firstChildren[node];
         const enumName = name === -1 ? "" :
-          identifierTextForId(dependency.ast.nameIds[name]) ?? "";
+          identifierTextForId(ast.nameIds[name]) ?? "";
         if (enumName !== "AstColumn") {
-          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, "linked module has unsupported top-level enum");
           return false;
         }
       } else if (kind === SyntaxKind.ClassDeclaration) {
-        const name = dependency.ast.firstChildren[node];
+        const name = ast.firstChildren[node];
         const className = name === -1 ? "" :
-          identifierTextForId(dependency.ast.nameIds[name]) ?? "";
+          identifierTextForId(ast.nameIds[name]) ?? "";
         if (className !== "Bytes") {
-          recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
+          recordWarning(ctx, "linked module has unsupported top-level class");
           return false;
         }
       } else if (kind === SyntaxKind.ExportDeclaration) {
         let namespaceExport = false;
-        let specifier = "";
-        for (let child = dependency.ast.firstChildren[node]; child !== -1; child = dependency.ast.nextSiblings[child]) {
-          if (dependency.ast.kinds[child] === SyntaxKind.NamespaceExport) {
-            const exportedName = dependency.ast.firstChildren[child];
+        for (let child = ast.firstChildren[node]; child !== -1; child = ast.nextSiblings[child]) {
+          if (ast.kinds[child] === SyntaxKind.NamespaceExport) {
+            const exportedName = ast.firstChildren[child];
             namespaceExport = exportedName !== -1 &&
-              dependency.ast.kinds[exportedName] === SyntaxKind.Identifier;
-          } else if (dependency.ast.kinds[child] === SyntaxKind.StringLiteral) {
-            specifier = decodeStringLiteral(dependency.ast, child);
+              ast.kinds[exportedName] === SyntaxKind.Identifier;
           }
         }
         if (namespaceExport) {
-          recordWarning(ctx, `linked module "${dependency.specifier}" uses unsupported re-export from "${specifier}"`);
+          recordWarning(ctx, "linked module uses unsupported namespace re-export");
           return false;
         }
       } else if (kind !== SyntaxKind.FunctionDeclaration && kind !== SyntaxKind.ImportDeclaration &&
           kind !== SyntaxKind.ExportAssignment && kind !== SyntaxKind.InterfaceDeclaration &&
           kind !== SyntaxKind.TypeAliasDeclaration) {
-        recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
+        recordWarning(ctx, "linked module has unsupported top-level state");
         return false;
       }
     }

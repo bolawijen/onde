@@ -533,6 +533,14 @@ function isAstTableArrayElement(table: AstTable, localId: number, ctx: CompilerC
       const name = table.firstChildren[node];
       const initializer = name === -1 ? -1 : table.nextSiblings[name];
       if (name !== -1 && astNameId(table, name, ctx) === localId && initializer !== -1 &&
+          table.kinds[initializer] === SyntaxKind.PropertyAccessExpression) {
+        const receiver = table.firstChildren[initializer];
+        const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+        if (receiver !== -1 && property !== -1 && table.kinds[receiver] === SyntaxKind.Identifier &&
+            astTextEquals(table, property, "ast") &&
+            isLinkedSourceArrayElement(table, astNameId(table, receiver, ctx), ctx)) return true;
+      }
+      if (name !== -1 && astNameId(table, name, ctx) === localId && initializer !== -1 &&
           table.kinds[initializer] === SyntaxKind.ElementAccessExpression) {
         const array = table.firstChildren[initializer];
         if (array !== -1 && table.kinds[array] === SyntaxKind.PropertyAccessExpression) {
