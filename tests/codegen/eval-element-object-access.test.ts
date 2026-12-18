@@ -14,12 +14,12 @@ test("property reads from typed LinkedSource array elements use the record layou
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("property reads from compiler context plugin columns use the SoA layout", () => {
+test("local aliases of compiler context plugin columns retain indexed element access", () => {
   const ctx = compile(
     "function registerPluginFunctions(ctx, memberIndex) { " +
     "const names = ctx.modules[4]; " +
     "const functions = ctx.modules[5]; " +
-    "return memberIndex; }",
+    "return functions[memberIndex]; }",
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
