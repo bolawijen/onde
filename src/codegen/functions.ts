@@ -616,6 +616,7 @@ export function functionReturnType(table: AstTable, declaration: number): string
 export function functionParameterInitializer(
   table: AstTable, declaration: number, parameterIndex: number,
 ): number {
+  if (!table.firstChildren || !table.parameterInitializers || declaration < 0) return -1;
   let parameter = table.firstChildren[declaration];
   // Function declarations store their name before their positional parameters.
   if (parameter !== -1 && table.kinds[parameter] === SyntaxKind.Identifier)
@@ -635,6 +636,15 @@ export function functionParameterInitializer(
     parameter = table.nextSiblings[parameter];
   }
   return -1;
+}
+
+/** Whether a source function has any runtime default initializer. */
+export function functionHasDefaultParameter(
+  table: AstTable, declaration: number, parameterCount: number,
+): boolean {
+  for (let parameter = 0; parameter < parameterCount; parameter++)
+    if (functionParameterInitializer(table, declaration, parameter) !== -1) return true;
+  return false;
 }
 
 /** Count required leading parameters; defaulted parameters form the optional tail. */
@@ -706,8 +716,9 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
 
   // r11 carries the caller's actual argument count. Preserve it in a hidden
   // frame slot before any default initializer can make a nested call.
+  const hasDefaultParameters = functionHasDefaultParameter(table, declaration, parameterCount);
   const argumentCountSlot = parameterCount + functionLocalSlotCapacity(table, fi, ctx);
-  storeLocalSlot(argumentCountSlot, 11, frame, ctx);
+  if (hasDefaultParameters) storeLocalSlot(argumentCountSlot, 11, frame, ctx);
 
   for (let i = 0; i < parameterCount; i++) {
     const id = ctx.funcParamNames[ctx.funcParamStarts[fi] + i];
@@ -871,10 +882,12 @@ function compileFunction(
   ctx.localNames = [];
   ctx.localNameScopes = [];
   ctx.activeFunction = fi;
-  // One hidden local stores the caller's actual argument count so each
-  // default parameter can choose its ABI value or initializer at runtime.
+  const parameterCount = ctx.funcParamCounts[fi] ?? 0;
+  const hasDefaultParameters = functionHasDefaultParameter(sf, ctx.funcStmts[fi], parameterCount);
+  // Reserve the hidden actual-argument-count local only for functions that
+  // have defaulted parameters. Ordinary function frames remain unchanged.
   ctx.functionFrame = createFunctionFrameLayout(
-    ctx.funcParamCounts[fi] + functionLocalSlotCapacity(sf, fi, ctx) + 1,
+    parameterCount + functionLocalSlotCapacity(sf, fi, ctx) + (hasDefaultParameters ? 1 : 0),
     0,
   );
   compileFunctionFramePrologue(ctx.functionFrame, ctx);
