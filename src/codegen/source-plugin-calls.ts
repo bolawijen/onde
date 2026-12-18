@@ -6,6 +6,7 @@ import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
 import { astLiteralText, astNameId, astTextEquals } from "./ast-text";
+import { identifierTextForId } from "../parser/ast";
 import { numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndexById } from "./functions";
@@ -270,8 +271,8 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
       : undefined;
     if (importedMember !== undefined) return { nameId, member: importedMember };
 
-    const moduleName = readInternText(receiverId, ctx) ?? String(receiverId);
-    const memberName = readInternText(memberId, ctx) ?? String(memberId);
+    const moduleName = readInternText(receiverId, ctx) ?? identifierTextForId(sourceTable.nameIds[receiver]) ?? String(receiverId);
+    const memberName = readInternText(memberId, ctx) ?? identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId);
     const name = `${moduleName}.${memberName}`;
     const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
     const fallbackMember = fallbackId >= 0 && ctx.imports.includes(fallbackId)
@@ -287,7 +288,7 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
     const id = astNameId(sourceTable, callee, ctx);
     if (funcIndexById(id, ctx) !== -1) return undefined;
     if (id < 0 || !ctx.imports.includes(id)) {
-      const name = readInternText(id, ctx) ?? String(id);
+      const name = readInternText(id, ctx) ?? identifierTextForId(sourceTable.nameIds[callee]) ?? String(id);
       addWarning(ctx, `plugin function "${name}" is not registered as an import`);
       return undefined;
     }
