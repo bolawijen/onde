@@ -1,10 +1,10 @@
 import type { CompilerContext } from "./context";
 
-export type BitwiseOp = 38 | 124 | 94;
+export const OP_AND = 38;
+export const OP_OR = 124;
+export const OP_XOR = 94;
 
-const OP_AND: BitwiseOp = 38;
-const OP_OR: BitwiseOp = 124;
-const OP_XOR: BitwiseOp = 94;
+export type BitwiseOp = typeof OP_AND | typeof OP_OR | typeof OP_XOR;
 
 function bitwiseOpcode(op: BitwiseOp): number {
   if (op === OP_AND) return 0x21;
