@@ -17,7 +17,7 @@ const CONTEXT_WORD_SEQUENCE_FIELDS = [
   "funcParamStarts", "funcParamCounts", "funcParamNames", "funcLocalCounts", "funcStmts",
   "funcSources", "funcOwnerSources", "funcOffsets", "funcReturnLayouts",
   "funcReturnParamIndices", "funcReturnArraySizes", "funcReturnArrayFlags", "funcParamLayoutIds", "callOperands", "callFuncs",
-  "loopBreakJumps", "loopContinueJumps", "exceptionJumps", "loopBreakStarts", "loopContinueStarts",
+  "loopBreakJumps", "loopContinueJumps", "exceptionJumps", "finallyStack", "loopBreakStarts", "loopContinueStarts",
   "switchDispatchJumps", "switchClauseStarts", "switchDispatchStarts",
   "switchClauseStartStarts", "switchDefaultNodes", "switchDefaultIndexes",
   "switchCurrentClauses", "switchNodes", "localNames", "localNameScopes", "returnJumps",
