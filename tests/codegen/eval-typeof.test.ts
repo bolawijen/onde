@@ -110,7 +110,7 @@ test("module table reset clears derived undefined binding metadata", () => {
 
 test("recursive fib keeps packed parameter annotations safe during native lowering", () => {
   const ctx = createContext();
-  ctx.modules.push(...loadModules());
+  ctx.modules = loadModules();
   generate(parse(
     "function fib(n: number): number { " +
     "if (n < 2) return n; " +
