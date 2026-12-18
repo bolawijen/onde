@@ -258,6 +258,48 @@ test("native codegen lowers in across literal objects and safe literal spreads",
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("packed in resolves a direct own property on an object literal", () => {
+  const ctx = createContext();
+  generate(parse('const found = "foo" in { foo: 1 };'), ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("packed in resolves an absent own property on an object literal", () => {
+  const ctx = createContext();
+  generate(parse('const found = "bar" in { foo: 1 };'), ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("packed in resolves a concatenated static string key", () => {
+  const ctx = createContext();
+  generate(parse('const found = ("fo" + "o") in { foo: 1 };'), ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("packed in coerces numeric property keys before lookup", () => {
+  const ctx = createContext();
+  generate(parse('const found = 2 in { 2: 1 };'), ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("packed in resolves own properties through literal object spreads", () => {
+  const ctx = createContext();
+  generate(parse('const found = "foo" in { ...{ foo: 1 } };'), ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("packed in resolves own properties from known object bindings", () => {
+  const ctx = createContext();
+  generate(parse('const target = { foo: 1 }; const found = "foo" in target;'), ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("packed in observes property deletion before checking own-property presence", () => {
+  const ctx = createContext();
+  generate(parse('let target = { foo: 1 }; delete target.foo; const found = "foo" in target;'), ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("native codegen does not erase effects from in object values", () => {
   const ast = parse('const found = "foo" in { foo: sideEffect() };');
   const ctx = createContext();
