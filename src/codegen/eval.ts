@@ -11,7 +11,7 @@ import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
-import { floatAssignment, floatValue, isFloatExpression } from "./arith";
+import { floatAssignment, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
 import { initializeArray, arrayLiteralExpression } from "./array";
 import { objectLiteralExpression } from "./eval-object-expression";
@@ -832,6 +832,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     applyCompound: applyTableCompoundWithExpr,
     setInteger: setIntegerVariable,
     isInteger: isIntegerExpression,
+    isFloat: isFloatTableExpression,
   });
   be = be as ts.BinaryExpression;
   if (be.left.kind === SyntaxKind.ElementAccessExpression)
@@ -1031,8 +1032,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     if (reg === undefined) return;
     setIntegerVariable(ctx, nameId, isIntegerExpression(list, nameNode, ctx));
     const numericValue = constantNumber(list, nameNode, ctx);
-    ctx.floatVars[nameId] = numericValue !== undefined && Number.isFinite(numericValue) &&
-      !Number.isInteger(numericValue) ? 1 : 0;
+    ctx.floatVars[nameId] = isFloatTableExpression(list, nameNode, ctx) ? 1 : 0;
     ctx.booleanVars[nameId] = tableTypeof(list, nameNode, ctx) === "boolean" ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
