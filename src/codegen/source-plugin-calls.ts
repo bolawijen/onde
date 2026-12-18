@@ -111,8 +111,7 @@ function writeNumberArg(list: number, argIndex: number, value: number, ctx: Comp
 
 function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   // TypeOfExpression is represented by a keyword child followed by the
-  // operand. Keep classification on the packed tree; do not reparse source
-  // text with the TypeScript frontend in the self-hosted compiler.
+  // operand. Classify directly from the native AST without reparsing source.
   let operand = table.firstChildren[index];
   if (operand !== -1 && (table.kinds[operand] === SyntaxKind.TypeOfKeyword ||
       astTextEquals(table, operand, "typeof")))
@@ -324,16 +323,6 @@ export function pluginCall(
   dest: number, table: AstTable, callee: number, ctx: CompilerContext, statement: boolean,
   evaluate: TableExpressionEvaluator, resolveNamespaceFunction: NamespaceFunctionResolver,
 ): boolean {
-  // The Bun bootstrap can use TypeScript's parser, but that parser module is
-  // intentionally absent from the generated selfhost dependency graph. Native
-  // selfhost binaries always take the other parseSelfhostText branch, so erase
-  // these bootstrap-only calls instead of treating them as missing plugins.
-  if (ctx.deferPluginErrors && table.kinds[callee] === SyntaxKind.Identifier &&
-      (astTextEquals(table, callee, "parseTypeScriptSource") ||
-       astTextEquals(table, callee, "typeScriptAstTable"))) {
-    movImm(dest, 0, ctx);
-    return true;
-  }
   const resolved = resolveSourceCall(table, callee, ctx, resolveNamespaceFunction);
   if (!resolved) return false;
   if (!resolved.member) {
@@ -354,5 +343,5 @@ export function pluginCall(
   return typeof ctx.sourceCallResult === "number" || statement;
 }
 
-// Lower a source AST call through the same registered plugin emitters as the
-// TypeScript frontend. The call's callee and arguments stay as row indexes.
+// Lower a source AST call through a registered plugin emitter. The callee and
+// arguments remain indexes into the native AST table.
