@@ -6,7 +6,7 @@ import {
   addImm, addReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg,
   patchJump, popReg, pushReg, subImm, subReg, signExtend32To64,
 } from "./control-flow";
-import { bitwise32Imm, bitwise32Reg, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl } from "./bitwise";
+import { bitwise32Imm, bitwise32Reg, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl, JS_SHIFT_COUNT_MASK } from "./bitwise";
 import type { BinOp } from "./ops";
 import {
   BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_POW,
@@ -69,7 +69,7 @@ function applyExpressionShift(
 ): boolean {
   if (dest === 1) return false;
   if ("imm" in rhs) {
-    const amount = rhs.imm & 31;
+    const amount = rhs.imm & JS_SHIFT_COUNT_MASK;
     if (op === BIN_SHL) shiftLeft32Imm(dest, amount, ctx);
     else if (op === BIN_SHR) shiftRight32ArithmeticImm(dest, amount, ctx);
     else shiftRight32LogicalImm(dest, amount, ctx);
