@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { bunArg, bunArgIndex, callExpression, containsCall, containsDivMod } from "../../../src/codegen/calls";
-import { evalUserCall } from "../../../src/codegen/call-user-arguments";
+import { bunArg, containsCall, containsDivMod } from "../../../src/codegen/calls";
 import { createContext } from "../../../src/codegen/context";
 import { tableTypeof } from "../../../src/codegen/call-types";
 import { SyntaxKind } from "../../../src/parser/syntax";
 import { generateModules } from "../../../src/codegen";
-import { typeScriptAstTable } from "../../support/parser/typescript";
 import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
+import { argvIndex } from "../../../src/codegen/eval-strings";
 import { argRegister } from "../../../src/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../src/codegen/control-flow";
 import { readIntern, readInternText, writeIntern, writeNameLocation } from "../../../src/name";
@@ -93,18 +92,19 @@ test("source call lowering supports runtime string endsWith arguments", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("Bun argument access exports and recognizes supported argv indexes", () => {
-  const valid = createSourceFile("valid.ts", "Bun.argv[2];", ScriptTarget.Latest, true)
-    .statements[0] as import("typescript").ExpressionStatement;
-  expect(bunArgIndex(valid.expression)).toBe(2);
+test("native Bun argument access recognizes supported argv indexes", () => {
+  const table = parse("Bun.argv[2];");
+  const index = table.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  expect(argvIndex(table, index)).toBe(2);
   expect(typeof bunArg).toBe("function");
 });
 
-test("Bun argument access rejects unsupported bases and indexes", () => {
+test("native Bun argument access rejects unsupported bases and indexes", () => {
   for (const source of ["Bun.argv[1];", "Bun.argv[2.5];", "process.argv[2];", "Bun.env[2];"]) {
-    const statement = createSourceFile(source, source, ScriptTarget.Latest, true)
-      .statements[0] as import("typescript").ExpressionStatement;
-    expect(bunArgIndex(statement.expression)).toBeUndefined();
+    const table = parse(source);
+    const index = table.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(argvIndex(table, index)).toBeUndefined();
   }
 });
 
@@ -247,613 +247,189 @@ test("source call argument counting handles long sibling lists without recursion
 });
 
 
-test("TypeScript function calls preserve earlier arguments across nested calls", () => {
-  const file = createSourceFile(
-    "nested-function-argument.ts",
-    "target(7, inner());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const statement = file.statements[0] as import("typescript").ExpressionStatement;
-  const call = statement.expression as import("typescript").CallExpression;
+function lowerNativeNamespaceCall(
+  source: string,
+  parameterCount: number,
+  evaluate: (
+    dest: number,
+    table: ReturnType<typeof parse>,
+    context: ReturnType<typeof createContext>,
+    index: number,
+  ) => boolean = () => false,
+) {
+  const table = parse(source);
+  const callIndex = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
+  expect(callIndex).toBeGreaterThanOrEqual(0);
   const ctx = createContext();
-  ctx.funcParamCounts.push(2);
-  let nestedCalls = 0;
+  const namespaceId = writeIntern("ns", ctx);
+  const memberId = writeIntern("run", ctx);
+  ctx.namespaceImportIds.push(namespaceId);
+  ctx.namespaceImportStarts.push(0);
+  ctx.namespaceImportCounts.push(1);
+  ctx.namespaceImportMemberIds.push(memberId);
+  ctx.namespaceImportFunctions.push(0);
+  ctx.funcParamCounts.push(parameterCount);
+  const result = sourceUserCall(0, table, callIndex, ctx, evaluate);
+  return { table, callIndex, ctx, result };
+}
 
-  const result = evalUserCall(call, 0, ctx, (dest, expression, context) => {
-    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
-    nestedCalls++;
-    // Model the nested call's use of the first ABI argument register.
-    movImm(argRegister(0), 99, context);
-    movImm(dest, 42, context);
-    return true;
-  });
+test("native namespace calls preserve earlier arguments across nested calls", () => {
+  const { ctx, result } = lowerNativeNamespaceCall("ns.run(7, inner());", 2,
+    (dest, table, context, index) => {
+      if (table.kinds[index] !== SyntaxKind.CallExpression) return false;
+      movImm(argRegister(0), 99, context);
+      movImm(dest, 42, context);
+      return true;
+    });
+  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
 
-  expect(result).toBe(0);
-  expect(nestedCalls).toBe(1);
+  expect(result).toBe(true);
   expect(ctx.callFuncs).toEqual([0]);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x57); // push rdi
-  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toContain(0x5f); // pop rdi
+  expect(bytes).toContain(0x57);
+  expect(bytes).toContain(0x5f);
 });
 
-
-test("function calls preserve floating-point argument bits across a nested call", () => {
-  const file = createSourceFile(
-    "nested-float-function-argument.ts",
-    "target(1.5, inner());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(2);
-
-  expect(evalUserCall(call, 0, ctx, (dest, expression, context) => {
-    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
-    movImm(dest, 42, context);
-    return true;
-  })).toBe(0);
-
-  const expected = createContext();
-  movFloatImm(argRegister(0), 1.5, expected);
-  subImm(4, 8, expected); // align the nested call while preserving one register argument
-  expected.instructs.push(0x57); // preserve the raw floating-point bits in rdi
-  movImm(argRegister(1), 42, expected);
-  expected.instructs.push(0x5f); // restore rdi before the outer call
-  addImm(4, 8, expected);
-
-  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
-  expect(actualBytes.slice(0, expectedBytes.length)).toEqual(expectedBytes);
-  expect(ctx.callFuncs).toEqual([0]);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("function calls preserve mixed integer and float arguments across a nested call", () => {
-  const file = createSourceFile(
-    "nested-mixed-function-arguments.ts",
-    "target(11, 1.25, inner());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(3);
-
-  expect(evalUserCall(call, 0, ctx, (dest, expression, context) => {
-    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
-    // Nested lowering may overwrite both previously populated ABI registers.
-    movImm(argRegister(0), 91, context);
-    movImm(argRegister(1), 92, context);
-    movImm(dest, 42, context);
-    return true;
-  })).toBe(0);
-
+test("native namespace calls preserve mixed integer and float arguments across nested calls", () => {
+  const { ctx, result } = lowerNativeNamespaceCall("ns.run(11, 1.25, inner());", 3,
+    (dest, table, context, index) => {
+      if (table.kinds[index] !== SyntaxKind.CallExpression) return false;
+      movImm(argRegister(0), 91, context);
+      movImm(argRegister(1), 92, context);
+      movImm(dest, 42, context);
+      return true;
+    });
   const expected = createContext();
   movImm(argRegister(0), 11, expected);
   movFloatImm(argRegister(1), 1.25, expected);
-  expected.instructs.push(0x57, 0x56); // preserve rdi and rsi
+  expected.instructs.push(0x57, 0x56);
   movImm(argRegister(0), 91, expected);
   movImm(argRegister(1), 92, expected);
   movImm(argRegister(2), 42, expected);
-  expected.instructs.push(0x5e, 0x5f); // restore rsi and rdi
-  expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
+  expected.instructs.push(0x5e, 0x5f);
+  expected.instructs.push(0xe8, 0, 0, 0, 0);
 
-  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
-  expect(actualBytes).toEqual(expectedBytes);
+  expect(result).toBe(true);
+  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)])
+    .toEqual([...expected.instructs.buffer.subarray(0, expected.instructs.length)]);
   expect(ctx.callFuncs).toEqual([0]);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("TypeScript function calls preserve multiple earlier arguments across nested calls", () => {
-  const file = createSourceFile(
-    "nested-multiple-function-arguments.ts",
-    "target(7, 8, inner());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(3);
-
-  const result = evalUserCall(call, 0, ctx, (dest, expression, context) => {
-    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
-    // A nested call may overwrite every earlier ABI argument register.
-    movImm(argRegister(0), 91, context);
-    movImm(argRegister(1), 92, context);
-    movImm(dest, 42, context);
-    return true;
-  });
-
+test("native namespace calls restore mixed ABI registers when a nested argument fails", () => {
+  const { ctx, result } = lowerNativeNamespaceCall("ns.run(11, 1.25, unsupported());", 3,
+    (dest, table, context, index) => {
+      if (table.kinds[index] !== SyntaxKind.CallExpression) return false;
+      movImm(argRegister(0), 91, context);
+      movImm(argRegister(1), 92, context);
+      movImm(dest, 42, context);
+      return false;
+    });
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  expect(result).toBe(0);
-  expect(ctx.callFuncs).toEqual([0]);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(bytes).toContain(0x57); // push rdi
-  expect(bytes).toContain(0x5f); // pop rdi
-  expect(bytes).toContain(0x56); // push rsi
-  expect(bytes).toContain(0x5e); // pop rsi
+  const restore = bytes.findIndex((byte, index) =>
+    byte === 0x5e && bytes[index + 1] === 0x5f);
+
+  expect(result).toBe(false);
+  expect(ctx.callFuncs).toEqual([]);
+  expect(ctx.callOperands).toEqual([]);
+  expect(restore).toBeGreaterThanOrEqual(2);
+  expect(bytes.slice(restore - 2, restore)).toEqual([0x57, 0x56]);
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("cannot be lowered"))).toBe(true);
 });
 
-test("function calls preserve five ABI arguments across a nested sixth argument", () => {
-  const file = createSourceFile(
-    "nested-sixth-function-argument.ts",
-    "target(1, 2, 3, 4, 5, inner());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(6);
-
-  const result = evalUserCall(call, 0, ctx, (dest, expression, context) => {
-    if (expression.kind !== TsSyntaxKind.CallExpression) return false;
-    for (let i = 0; i < 5; i++) movImm(argRegister(i), 90 + i, context);
-    movImm(dest, 42, context);
-    return true;
-  });
-
+test("native namespace calls preserve five ABI arguments across a nested sixth argument", () => {
+  const { ctx, result } = lowerNativeNamespaceCall("ns.run(1, 2, 3, 4, 5, inner());", 6,
+    (dest, table, context, index) => {
+      if (table.kinds[index] !== SyntaxKind.CallExpression) return false;
+      for (let argument = 0; argument < 5; argument++)
+        movImm(argRegister(argument), 90 + argument, context);
+      movImm(dest, 42, context);
+      return true;
+    });
   const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
   const contains = (sequence: number[]) =>
     bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
 
-  expect(result).toBe(0);
+  expect(result).toBe(true);
   expect(ctx.callFuncs).toEqual([0]);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(contains([0x57, 0x56, 0x52, 0x51, 0x41, 0x50])).toBe(true);
   expect(contains([0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f])).toBe(true);
 });
 
-
-
-test("function calls restore earlier argument registers when a later argument fails", () => {
-  const file = createSourceFile(
-    "failed-nested-function-argument.ts",
-    "target(7, unsupported());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(2);
-
-  const result = evalUserCall(call, 0, ctx, () => false);
-  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-
-  expect(result).toBeUndefined();
-  expect(ctx.callFuncs).toEqual([]);
-  expect(Array.from(ctx.warnings)).toHaveLength(1);
-  expect(bytes).toContain(0x57); // push rdi before lowering the second argument
-  expect(bytes).toContain(0x5f); // pop rdi even when the second argument fails
-});
-
-
-test("function calls restore all five earlier ABI arguments when the sixth fails", () => {
-  const file = createSourceFile(
-    "failed-sixth-function-argument.ts",
-    "target(1, 2, 3, 4, 5, unsupported());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(6);
-
-  const result = evalUserCall(call, 0, ctx, () => false);
-  const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  const contains = (sequence: number[]) =>
-    bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
-
-  expect(result).toBeUndefined();
-  expect(ctx.callFuncs).toEqual([]);
-  expect(Array.from(ctx.warnings)).toHaveLength(1);
-  expect(contains([0x57, 0x56, 0x52, 0x51, 0x41, 0x50])).toBe(true);
-  expect(contains([0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f])).toBe(true);
-});
-
-
-test("function calls balance saved ABI registers for failures at every later argument position", () => {
-  const pushSequences = [
-    [],
-    [0x57],
-    [0x57, 0x56],
-    [0x57, 0x56, 0x52],
-    [0x57, 0x56, 0x52, 0x51],
-    [0x57, 0x56, 0x52, 0x51, 0x41, 0x50],
-  ];
-  const popSequences = [
-    [],
-    [0x5f],
-    [0x5e, 0x5f],
-    [0x5a, 0x5e, 0x5f],
-    [0x59, 0x5a, 0x5e, 0x5f],
-    [0x41, 0x58, 0x59, 0x5a, 0x5e, 0x5f],
-  ];
-
-  for (let argumentCount = 2; argumentCount <= 6; argumentCount++) {
-    const argumentsList = Array.from({ length: argumentCount - 1 }, (_, index) => String(index + 1));
-    argumentsList.push("unsupported()");
-    const file = createSourceFile(
-      "failed-function-argument-position.ts",
-      `target(${argumentsList.join(", ")});`,
-      ScriptTarget.Latest,
-      true,
-    );
-    const call = (file.statements[0] as import("typescript").ExpressionStatement)
-      .expression as import("typescript").CallExpression;
-    const ctx = createContext();
-    ctx.funcParamCounts.push(argumentCount);
-
-    expect(evalUserCall(call, 0, ctx, () => false)).toBeUndefined();
-    const bytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-    const contains = (sequence: number[]) =>
-      bytes.some((_, index) => sequence.every((value, offset) => bytes[index + offset] === value));
-
-    expect(ctx.callFuncs).toEqual([]);
-    expect(Array.from(ctx.warnings)).toHaveLength(1);
-    expect(contains(pushSequences[argumentCount - 1])).toBe(true);
-    expect(contains(popSequences[argumentCount - 1])).toBe(true);
-  }
-});
-
-
-test("function calls place six integer arguments in their corresponding ABI registers", () => {
-  const values = [11, 22, 33, 44, 55, 66];
-  const file = createSourceFile(
-    "six-function-arguments.ts",
-    `target(${values.join(", ")});`,
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(values.length);
-
-  expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-  expect(ctx.callFuncs).toEqual([0]);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-
-  const expected = createContext();
-  values.forEach((value, index) => movImm(argRegister(index), value, expected));
-  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
-  expect(actualBytes.slice(0, expectedBytes.length)).toEqual(expectedBytes);
-});
-
-test("function calls place floating-point arguments in every ABI register", () => {
-  const values = [1.25, -2.5, 3.75, -4.125, 5.5, -6.25];
-  const file = createSourceFile(
-    "six-float-function-arguments.ts",
-    `target(${values.join(", ")});`,
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(values.length);
-
-  expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-  expect(ctx.callFuncs).toEqual([0]);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-
-  const expected = createContext();
-  values.forEach((value, index) => movFloatImm(argRegister(index), value, expected));
-  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
-  expect(actualBytes.slice(0, expectedBytes.length)).toEqual(expectedBytes);
-});
-
-test("function calls interleave integer and floating-point values across all ABI registers", () => {
-  const values = [11, 1.25, 33, -2.5, 55, 6.75] as const;
-  const file = createSourceFile(
-    "mixed-six-function-arguments.ts",
-    `target(${values.join(", ")});`,
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(values.length);
-
-  expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-  expect(ctx.callFuncs).toEqual([0]);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-
-  const expected = createContext();
-  values.forEach((value, index) => {
-    if (Number.isInteger(value)) movImm(argRegister(index), value, expected);
-    else movFloatImm(argRegister(index), value, expected);
-  });
-  expected.instructs.push(0xe8, 0, 0, 0, 0); // outer call rel32
-  const actualBytes = [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  const expectedBytes = [...expected.instructs.buffer.subarray(0, expected.instructs.length)];
-  expect(actualBytes).toEqual(expectedBytes);
-});
-
-test("zero-argument function calls record the call without touching ABI argument registers", () => {
-  const file = createSourceFile(
-    "zero-argument-function-call.ts",
-    "target();",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(0);
-
-  const result = evalUserCall(call, 0, ctx, () => {
-    throw new Error("zero-argument calls must not lower any arguments");
-  });
-
-  expect(result).toBe(0);
-  expect(ctx.callFuncs).toEqual([0]);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("function calls reject invalid argument counts before lowering any argument", () => {
+test("native calls place integer, float and mixed values in all six ABI registers", () => {
   const cases = [
-    { source: "target(1, 2);", parameterCount: 1 },
-    { source: "target(1, 2, 3, 4, 5, 6, 7, 8);", parameterCount: 7 },
+    { source: "ns.run(11, 22, 33, 44, 55, 66);", values: [11, 22, 33, 44, 55, 66] },
+    { source: "ns.run(1.25, -2.5, 3.75, -4.125, 5.5, -6.25);", values: [1.25, -2.5, 3.75, -4.125, 5.5, -6.25] },
+    { source: "ns.run(11, 1.25, 33, -2.5, 55, 6.75);", values: [11, 1.25, 33, -2.5, 55, 6.75] },
   ] as const;
 
-  for (const { source, parameterCount } of cases) {
-    const file = createSourceFile("invalid-function-argument-count.ts", source, ScriptTarget.Latest, true);
-    const call = (file.statements[0] as import("typescript").ExpressionStatement)
-      .expression as import("typescript").CallExpression;
-    const ctx = createContext();
-    ctx.funcParamCounts.push(parameterCount);
-
-    expect(evalUserCall(call, 0, ctx, () => {
-      throw new Error("invalid argument counts must be rejected before lowering");
-    })).toBeUndefined();
-    expect(ctx.callFuncs).toEqual([]);
-    expect(Array.from(ctx.warnings)).toHaveLength(1);
-    expect(ctx.instructs.length).toBe(0);
-  }
-});
-
-test("function call arguments preserve floating-point literals", () => {
-  const compile = (literal: string) => {
-    const file = createSourceFile("float-function-call.ts", `target(${literal});`, ScriptTarget.Latest, true);
-    const call = (file.statements[0] as import("typescript").ExpressionStatement)
-      .expression as import("typescript").CallExpression;
-    const ctx = createContext();
-    ctx.funcParamCounts.push(1);
-    expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-    expect(Array.from(ctx.warnings)).toEqual([]);
-    return [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  };
-
-  for (const [literal, value] of [["1.5", 1.5], ["-1.5", -1.5], ["+1.5", 1.5]] as const) {
-    const actual = compile(literal);
+  for (const { source, values } of cases) {
+    const { ctx, result } = lowerNativeNamespaceCall(source, 6);
     const expected = createContext();
-    movFloatImm(argRegister(0), value, expected);
-    expect(actual.slice(0, expected.instructs.length)).toEqual(
-      [...expected.instructs.buffer.subarray(0, expected.instructs.length)],
-    );
+    values.forEach((value, index) => {
+      if (Number.isInteger(value)) movImm(argRegister(index), value, expected);
+      else movFloatImm(argRegister(index), value, expected);
+    });
+    expected.instructs.push(0xe8, 0, 0, 0, 0);
+
+    expect(result).toBe(true);
+    expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)])
+      .toEqual([...expected.instructs.buffer.subarray(0, expected.instructs.length)]);
+    expect(Array.from(ctx.warnings)).toEqual([]);
   }
 });
 
-test("function call arguments lower unary plus numeric literals", () => {
-  const file = createSourceFile("positive-unary-function-call.ts", "target(+1_000);", ScriptTarget.Latest, true);
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  ctx.funcParamCounts.push(1);
+test("native namespace calls handle zero arguments and reject mismatched arity", () => {
+  const zero = lowerNativeNamespaceCall("ns.run();", 0);
+  expect(zero.result).toBe(true);
+  expect(zero.ctx.callFuncs).toEqual([0]);
+  expect(Array.from(zero.ctx.warnings)).toEqual([]);
 
-  expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
+  const invalid = lowerNativeNamespaceCall("ns.run(1, 2);", 1);
+  expect(invalid.result).toBe(false);
+  expect(invalid.ctx.callFuncs).toEqual([]);
+  expect(invalid.ctx.instructs.length).toBe(0);
+  expect(Array.from(invalid.ctx.warnings)).toHaveLength(1);
+});
+
+test("native call arguments preserve float literals, unary signs and numeric separators", () => {
+  const { ctx, result } = lowerNativeNamespaceCall("ns.run(+1_000, -1_000, 1.5, -1.5);", 4);
+  const expected = createContext();
+  movImm(argRegister(0), 1000, expected);
+  movImm(argRegister(1), -1000, expected);
+  movFloatImm(argRegister(2), 1.5, expected);
+  movFloatImm(argRegister(3), -1.5, expected);
+  expected.instructs.push(0xe8, 0, 0, 0, 0);
+
+  expect(result).toBe(true);
+  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)])
+    .toEqual([...expected.instructs.buffer.subarray(0, expected.instructs.length)]);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect([...ctx.instructs.buffer.subarray(0, ctx.instructs.length)]).toEqual(
-    [...(() => {
-      const plain = createContext();
-      plain.funcParamCounts.push(1);
-      const plainFile = createSourceFile("plain-function-call.ts", "target(1_000);", ScriptTarget.Latest, true);
-      const plainCall = (plainFile.statements[0] as import("typescript").ExpressionStatement)
-        .expression as import("typescript").CallExpression;
-      evalUserCall(plainCall, 0, plain, () => false);
-      return plain.instructs.buffer.subarray(0, plain.instructs.length);
-    })()],
-  );
 });
 
-test("function call arguments parse numeric separators in positive and negative literals", () => {
-  const compile = (source: string) => {
-    const file = createSourceFile("numeric-call.ts", source, ScriptTarget.Latest, true);
-    const call = (file.statements[0] as import("typescript").ExpressionStatement)
-      .expression as import("typescript").CallExpression;
-    const ctx = createContext();
-    ctx.funcParamCounts.push(1);
-    expect(evalUserCall(call, 0, ctx, () => false)).toBe(0);
-    return [...ctx.instructs.buffer.subarray(0, ctx.instructs.length)];
-  };
-
-  expect(compile("target(1_000);")).toEqual(compile("target(1000);"));
-  expect(compile("target(-1_000);")).toEqual(compile("target(-1000);"));
-});
-
-
-test("source plugin call arguments parse numeric separators", () => {
+test("native plugin call arguments parse numeric separators and unary signs", () => {
   const compile = (literal: string) => {
-    const file = createSourceFile(
-      "numeric-source-call.ts",
-      `import { accept } from 'test'; accept(${literal});`,
-      ScriptTarget.Latest,
-      true,
-    );
     const ctx = createContext();
-    let argumentValue: number | undefined;
+    let value: number | undefined;
     registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
-          argumentValue = readArgNumber(args, 0, context);
-        }],
+      memberFunctions: [function accept(args: number, context: ReturnType<typeof createContext>) {
+        value = readArgNumber(args, 0, context);
+      }],
     });
-    generateModules(typeScriptAstTable(file), [], ctx);
+    generateModules(parse(`import { accept } from 'test'; accept(${literal});`), [], ctx);
     expect(Array.from(ctx.warnings)).toEqual([]);
-    return argumentValue;
+    return value;
   };
 
   expect(compile("1_000")).toBe(1000);
-  expect(compile("1_000")).toBe(compile("1000"));
+  expect(compile("-1_000")).toBe(-1000);
+  expect(compile("+1_000")).toBe(1000);
 });
-
-
-test("imported TypeScript call arguments parse numeric separators", () => {
-  const compile = (literal: string) => {
-    const file = createSourceFile(
-      "numeric-import-call.ts",
-      `accept(${literal});`,
-      ScriptTarget.Latest,
-      true,
-    );
-    const call = (file.statements[0] as import("typescript").ExpressionStatement)
-      .expression as import("typescript").CallExpression;
-    const ctx = createContext();
-    const id = writeIntern("accept", ctx);
-    ctx.imports.push(id);
-    let argumentValue: number | undefined;
-    ctx.builtins[id] = (args: number, context: import("../../../src/codegen/context").CompilerContext) => {
-      argumentValue = readArgNumber(args, 0, context);
-      return undefined;
-    };
-    expect(callExpression(call, ctx, () => false)).toBeUndefined();
-    expect(Array.from(ctx.warnings)).toEqual([]);
-    return argumentValue;
-  };
-
-  expect(compile("1_000")).toBe(1000);
-  expect(compile("1_000")).toBe(compile("1000"));
-});
-
-
-test("imported TypeScript call arguments parse negative numeric separators", () => {
-  const file = createSourceFile("negative-numeric-import-call.ts", "accept(-1_000);", ScriptTarget.Latest, true);
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  const id = writeIntern("accept", ctx);
-  ctx.imports.push(id);
-  let argumentValue: number | undefined;
-  ctx.builtins[id] = (args: number, context: import("../../../src/codegen/context").CompilerContext) => {
-    argumentValue = readArgNumber(args, 0, context);
-    return undefined;
-  };
-  callExpression(call, ctx, () => false);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(argumentValue).toBe(-1000);
-});
-
-
-test("imported TypeScript call arguments warn on unsupported unary expressions", () => {
-  for (const source of ["accept(-value);", "accept(~1);"]) {
-    const file = createSourceFile("unsupported-unary-import-call.ts", source, ScriptTarget.Latest, true);
-    const call = (file.statements[0] as import("typescript").ExpressionStatement)
-      .expression as import("typescript").CallExpression;
-    const ctx = createContext();
-    const id = writeIntern("accept", ctx);
-    ctx.imports.push(id);
-    ctx.builtins[id] = () => undefined;
-    callExpression(call, ctx, () => false);
-    expect(Array.from(ctx.warnings)).toHaveLength(1);
-    expect(Array.from(ctx.warnings)[0]).toContain("call argument only supports unary plus or minus on numeric literals");
-  }
-});
-
-test("imported call arguments warn on unresolved identifiers", () => {
-  const file = createSourceFile(
-    "unknown-identifier-import-call.ts",
-    "accept(missingValue);",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  const id = writeIntern("accept", ctx);
-  ctx.imports.push(id);
-  ctx.builtins[id] = () => undefined;
-
-  callExpression(call, ctx, () => false);
-
-  expect(Array.from(ctx.warnings)).toHaveLength(1);
-  expect(Array.from(ctx.warnings)[0]).toContain('call argument identifier "missingValue" is not a known value');
-});
-
-test("imported call arguments warn when string expressions are not statically evaluable", () => {
-  const file = createSourceFile(
-    "dynamic-string-import-call.ts",
-    "accept(value + dynamic());",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  const id = writeIntern("accept", ctx);
-  ctx.imports.push(id);
-  ctx.builtins[id] = () => undefined;
-
-  callExpression(call, ctx, () => false);
-
-  expect(Array.from(ctx.warnings)).toHaveLength(1);
-  expect(Array.from(ctx.warnings)[0]).toContain("call argument string expressions must be statically evaluable");
-});
-
-test("imported call typeof arguments classify nested typeof expressions as strings", () => {
-  const file = createSourceFile(
-    "nested-typeof-import-call.ts",
-    "accept(typeof typeof 1);",
-    ScriptTarget.Latest,
-    true,
-  );
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  const id = writeIntern("accept", ctx);
-  ctx.imports.push(id);
-  let argumentValue: string | undefined;
-  ctx.builtins[id] = (args: number, context: import("../../../src/codegen/context").CompilerContext) => {
-    argumentValue = readArgString(args, 0, context);
-    return undefined;
-  };
-  callExpression(call, ctx, () => false);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(argumentValue).toBe("string");
-});
-
-test("imported TypeScript call arguments lower unary plus numeric literals", () => {
-  const file = createSourceFile("positive-unary-import-call.ts", "accept(+1_000);", ScriptTarget.Latest, true);
-  const call = (file.statements[0] as import("typescript").ExpressionStatement)
-    .expression as import("typescript").CallExpression;
-  const ctx = createContext();
-  const id = writeIntern("accept", ctx);
-  ctx.imports.push(id);
-  let argumentValue: number | undefined;
-  ctx.builtins[id] = (args: number, context: import("../../../src/codegen/context").CompilerContext) => {
-    argumentValue = readArgNumber(args, 0, context);
-    return undefined;
-  };
-  callExpression(call, ctx, () => false);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(argumentValue).toBe(1000);
-});
-
-
+ 
 test("source call typeof arguments classify void, function, delete, and nested typeof expressions", () => {
   const cases = [
     ["typeof void 0", "undefined"],
