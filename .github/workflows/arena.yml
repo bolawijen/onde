@@ -12,7 +12,7 @@ on:
       - arena/cases/fs-read.ts
       - arena/run-all.ts
       - arena/arena.ts
-      - src/codegen/syscall.ts
+      - src/codegen/**
       - src/plugins/fs.ts
 
 permissions:

@@ -29,7 +29,6 @@ import { warnUnsupported } from "../diagnostic";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { cStringStartsWith } from "./string";
-import { operatorText } from "../parser/ast";
 import { tableTypeof, typeofExpression } from "./call-types";
 import { mathMaxCall } from "./call-math";
 import { resolveMember } from "../plugin";
