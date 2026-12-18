@@ -13,6 +13,7 @@ import { isFloatTableExpression } from "./arith";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
+import { numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { loadNameLocation } from "./local-storage";
 import { bunArg } from "./call-arguments";
@@ -203,7 +204,7 @@ function numberPredicate(
   let valueRegister = dest === 10 ? 11 : 10;
   let isFloat = false;
   if (table.kinds[argument] === SyntaxKind.NumericLiteral) {
-    constant = Number(astText(table, argument));
+    constant = numericLiteralValue(table, argument);
   } else if (table.kinds[argument] === SyntaxKind.Identifier) {
     valueId = astNameId(table, argument, ctx);
     constant = astTextEquals(table, argument, "Infinity") ? Infinity :
