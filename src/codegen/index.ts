@@ -192,14 +192,18 @@ function visitModuleTopLevel(
       if (materialized || unreferenced) continue;
     }
     if (importsOnly && kind !== SyntaxKind.ImportDeclaration) continue;
-    const warningsBefore = new Set(ctx.warnings);
-    visit(node, source, ctx);
-    const sourceId = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-    for (const warning of Array.from(ctx.warnings)) {
-      if (warningsBefore.has(warning)) continue;
-      ctx.warnings.delete(warning);
-      ctx.warningKeys.delete(warningKey(warning));
-      addWarning(ctx, `${sourceId}: ${warning}`);
+    if (ctx.deferPluginErrors) {
+      visit(node, source, ctx);
+    } else {
+      const warningsBefore = new Set(ctx.warnings);
+      visit(node, source, ctx);
+      const sourceId = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
+      for (const warning of Array.from(ctx.warnings)) {
+        if (warningsBefore.has(warning)) continue;
+        ctx.warnings.delete(warning);
+        ctx.warningKeys.delete(warningKey(warning));
+        addWarning(ctx, `${sourceId}: ${warning}`);
+      }
     }
   }
   ctx.currentSourceFileName = previousSourceName;
