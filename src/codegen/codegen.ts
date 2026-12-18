@@ -659,7 +659,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
 
     case SyntaxKind.ThrowStatement: {
       const handlerIndex = ctx.exceptionJumps.length - 1;
-      const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
+      const handler = ctx.exceptionJumps[handlerIndex];
       if (handler !== undefined || inFunction(ctx)) {
         const expression = table.firstChildren[index];
         let errorMessage = -1;
