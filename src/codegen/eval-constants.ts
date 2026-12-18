@@ -2,7 +2,8 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { readNumericConstant } from "../name";
 import type { CompilerContext } from "./context";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
+import { numericLiteralValue } from "../parser/ast";
 
 function constantIdentifier(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
   if (astTextEquals(table, index, "undefined") || astTextEquals(table, index, "NaN")) return Number.NaN;
@@ -45,7 +46,7 @@ function constantBinary(table: AstTable, index: number, ctx: CompilerContext): n
 export function constantNumber(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral)
-    return Number(astText(table, index).replace(/_/g, ""));
+    return numericLiteralValue(table, index);
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
       kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword)
     return Number.NaN;
