@@ -868,6 +868,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     if (!floatAssignment(dest, floatOp, be.left, be.right, ctx, evaluateFloatValue)) return false;
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = 1;
+    ctx.booleanVars[nameId] = 0;
     return true;
   }
   if (plain === undefined || !applyExpressionOperation(dest, plain, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod })) return false;
