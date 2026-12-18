@@ -237,6 +237,12 @@ function resolveTableOperand(table: AstTable, operand: number, scratch: number, 
 // Resolve statically-known own-property membership for object literals and
 // function parameters whose layout was inferred from their call sites.
 function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
+  while (node >= 0 && (
+    table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+    table.kinds[node] === SyntaxKind.AsExpression ||
+    table.kinds[node] === SyntaxKind.NonNullExpression ||
+    table.kinds[node] === SyntaxKind.SatisfiesExpression
+  )) node = table.firstChildren[node];
   if (node < 0) return undefined;
   const stringValue = evalSourceString(table, node, ctx);
   if (stringValue !== undefined) {
@@ -245,7 +251,7 @@ function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext):
       for (let index = 1; index < raw.length - 1; index++) {
         if (raw[index] !== "\\") continue;
         const escaped = raw[++index];
-        if (escaped === undefined || !("\\\\'\\"\"nrt0".includes(escaped))) return undefined;
+        if (escaped === undefined || !["\\", "'", "\"", "n", "r", "t", "0"].includes(escaped)) return undefined;
       }
     }
     return stringValue;
@@ -294,7 +300,15 @@ function literalObjectHasProperty(
     if (key === undefined) { incomplete = true; continue; }
     if (key === property) return true;
   }
-  return incomplete ? undefined : false;
+  if (incomplete) return undefined;
+  // Ordinary object literals inherit Object.prototype. Do not claim these
+  // names are absent unless an own property was found above.
+  if ([
+    "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+    "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
+    "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+  ].includes(property)) return undefined;
+  return false;
 }
 
 function knownTableObjectHasProperty(
