@@ -12,7 +12,6 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
   ctx.localModuleSpecs.length = 0;
   const sourceIds: string[] = [];
   const stateNames: string[] = [];
-  const stateSpecifiers: string[] = [];
   const stateNumericValues: number[] = [];
   const stateHasNumeric: boolean[] = [];
   const stateExported: boolean[] = [];
@@ -111,7 +110,6 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
 
           const nextState = stateNames.length;
           stateNames.push(stateName);
-          stateSpecifiers.push(dependency.specifier);
           stateNumericValues.push(numericValue);
           stateHasNumeric.push(hasNumeric);
           stateExported.push(exported);
