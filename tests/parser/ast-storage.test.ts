@@ -3,6 +3,9 @@ import { Bytes } from "../../src/bytes";
 import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild, nodeLength } from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { astNameId } from "../../src/codegen/ast-text";
+import { readInternText } from "../../src/name";
+import type { CompilerContext } from "../../src/codegen/context";
 
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
   const ast = createAstTable(new Bytes(0));
@@ -74,6 +77,24 @@ test("computed token spans use UTF-8 byte offsets", () => {
   expect(nodeLength(ast, literal)).toBe(new TextEncoder().encode('"λ"').length);
   expect(new TextDecoder().decode(ast.source.buffer.subarray(ast.starts[literal], ast.starts[literal] + nodeLength(ast, literal)))).toBe('"λ"');
   expect(bytes.length).toBe(ast.source.length);
+});
+
+test("AST identifier spans intern directly from UTF-8 bytes", () => {
+  const ast = parseSource("const λ = λ + 1;");
+  const identifiers = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.Identifier ? index : -1).filter((index) => index !== -1);
+  const ctx = {
+    internStarts: [],
+    internLengths: [],
+    internPool: new Bytes(0),
+  } as unknown as CompilerContext;
+
+  const first = astNameId(ast, identifiers[0], ctx);
+  const second = astNameId(ast, identifiers[1], ctx);
+
+  expect(first).toBe(second);
+  expect(readInternText(first, ctx)).toBe("λ");
+  expect(ctx.internLengths[first]).toBe(2);
 });
 
 test("malformed source still fails before exposing a finalized AST", () => {
