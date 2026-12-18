@@ -36,14 +36,11 @@ const CONTEXT_SEQUENCE_WORD_SIZE = 8;
 export function contextSequenceElementSize(
   table: AstTable, receiver: number, ctx: CompilerContext,
 ): number | undefined {
-  if (receiver < 0 || ctx.activeFunction < 0) return undefined;
-  const functionSource = ctx.funcSources[ctx.activeFunction] as AstTable | undefined;
-  if (functionSource === undefined ||
-      functionSource.source.buffer !== table.source.buffer ||
-      functionSource.source.length !== table.source.length) return undefined;
+  if (receiver < 0 || ctx.activeFunction < 0 ||
+      ctx.funcSources[ctx.activeFunction] !== table) return undefined;
 
-  const parameterStart = ctx.funcParamStarts[ctx.activeFunction];
-  const parameterCount = ctx.funcParamCounts[ctx.activeFunction];
+  const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+  const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
 
   // exceptionJumps is a nested context sequence: indexing the outer
   // CompilerContext field returns an inner number[] whose elements are

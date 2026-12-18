@@ -401,7 +401,7 @@ function resolveTablePrefixCondition(table: AstTable, index: number, ctx: Compil
 
 function resolveNumericTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
   const value = numericLiteralValue(table, operand);
-  if (value === value && value % 1 === 0 && value >= -0x80000000 && value <= 0x7fffffff)
+  if (Number.isSafeInteger(value) && value >= -0x80000000 && value <= 0x7fffffff)
     return { imm: value };
   return evaluateExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
 }

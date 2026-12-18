@@ -84,8 +84,7 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (property === -1) return false;
   const constant = constantNumber(table, index, ctx);
-  if (constant !== undefined) return constant === constant && constant % 1 === 0 &&
-    constant >= -9007199254740991 && constant <= 9007199254740991;
+  if (constant !== undefined) return Number.isSafeInteger(constant);
   // A property named length is numeric; expression lowering still decides
   // whether the particular receiver can be read.
   if (astTextEquals(table, property, "length") === true) return true;
@@ -365,8 +364,7 @@ function integerFunctionReturnExpression(
       if (ctx.funcParamNames[parameterStart + parameter] === nameId)
         return !integerFunctionBindingMutated(table, body, nameId, ctx);
     const constant = constantNumber(table, node, ctx);
-    return constant !== undefined && constant === constant && constant % 1 === 0 &&
-    constant >= -9007199254740991 && constant <= 9007199254740991;
+    return constant !== undefined && Number.isSafeInteger(constant);
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operator = table.operatorKinds[node];
