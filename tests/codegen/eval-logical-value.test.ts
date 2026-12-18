@@ -56,11 +56,11 @@ test("logical expressions short-circuit numeric operands while returning values"
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("logical expressions reject dynamic floating-point truthiness", () => {
+test("logical expressions use floating-point truthiness at runtime", () => {
   const { ctx } = compileLogical(
     "let value = 1.5; const result = value && 42;",
   );
 
-  expect(Array.from(ctx.warnings).some(warning => warning.includes("BinaryExpression")) ||
-    ctx.warnings.size > 0).toBe(true);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
