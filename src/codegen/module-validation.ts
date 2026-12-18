@@ -1,8 +1,8 @@
-import { readUtf8 } from "../name";
+import { identifierTextForId, numericLiteralValue } from "../parser/ast";
 import { decodeStringLiteral } from "./module-resolution";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_EXPORTED, nodeLength } from "../parser/ast";
+import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_EXPORTED } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { addWarning, recordWarning } from "../diagnostic";
 import type { LinkedSource } from "./module-resolution";
@@ -64,9 +64,9 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
             recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
             return false;
           }
-          const stateName = readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
+          const stateName = identifierTextForId(dependency.ast.nameIds[name]) ?? "";
           const numericValue = dependency.ast.kinds[initializer] === SyntaxKind.NumericLiteral
-            ? readUtf8(dependency.ast.source, dependency.ast.starts[initializer], nodeLength(dependency.ast, initializer))
+            ? String(numericLiteralValue(dependency.ast, initializer))
             : undefined;
           const exported = (flags & AST_FLAG_EXPORTED) !== 0;
           const previousState = stateNames.get(stateName);
@@ -92,7 +92,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
         const expression = dependency.ast.firstChildren[node];
         const callee = expression === -1 ? -1 : dependency.ast.firstChildren[expression];
         const calleeName = callee === -1 ? "" :
-          readUtf8(dependency.ast.source, dependency.ast.starts[callee], nodeLength(dependency.ast, callee));
+          identifierTextForId(dependency.ast.nameIds[callee]) ?? "";
         if (expression === -1 || dependency.ast.kinds[expression] !== SyntaxKind.CallExpression ||
             callee === -1 || dependency.ast.kinds[callee] !== SyntaxKind.Identifier || calleeName !== "plugin") {
           recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
@@ -101,7 +101,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
       } else if (kind === SyntaxKind.EnumDeclaration) {
         const name = dependency.ast.firstChildren[node];
         const enumName = name === -1 ? "" :
-          readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
+          identifierTextForId(dependency.ast.nameIds[name]) ?? "";
         if (enumName !== "AstColumn") {
           recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level enum "${enumName}" at byte ${dependency.ast.starts[node]}`);
           return false;
@@ -109,7 +109,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
       } else if (kind === SyntaxKind.ClassDeclaration) {
         const name = dependency.ast.firstChildren[node];
         const className = name === -1 ? "" :
-          readUtf8(dependency.ast.source, dependency.ast.starts[name], nodeLength(dependency.ast, name));
+          identifierTextForId(dependency.ast.nameIds[name]) ?? "";
         if (className !== "Bytes") {
           recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level class "${className}" at byte ${dependency.ast.starts[node]}`);
           return false;
