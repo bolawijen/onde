@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant, writeIntern } from "../name";
-import { astText, astNameId } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
@@ -240,7 +240,7 @@ export function tableElementAccess(
     const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
       ? table.firstChildren[obj] : -1;
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    const size = property !== -1 && astText(table, property) === "buffer" ? 1 : 8;
+    const size = property !== -1 && astTextEquals(table, property, "buffer") === true ? 1 : 8;
     loadElemIndexed(dest, baseReg, indexReg, size, false, ctx);
     return true;
   }
