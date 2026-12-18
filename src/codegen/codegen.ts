@@ -18,7 +18,7 @@ import { bindIteration } from "./iteration";
 import type { IterationValue } from "./iteration";
 import { switchStatementTable } from "./switch";
 import { addWarning, warnUnsupported } from "../diagnostic";
-import { astLiteralText, astLiteralIsValid, identifierTextForId, numericLiteralValue } from "../parser/ast";
+import { AST_FLAG_CONST, astLiteralText, astLiteralIsValid, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astNameId, astTextEquals, internAstNames } from "./ast-text";
 import { visitExpressionStatement } from "./expression";
