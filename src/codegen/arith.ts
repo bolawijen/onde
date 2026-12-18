@@ -12,6 +12,7 @@ import {
   addImm, cvtsi2sd, floatBinary, floatNeg, movQRegFromXmm,
   movQXmmFromReg, movFloatImm, movReg, popReg, pushReg, subImm,
 } from "./control-flow";
+import type { FloatBinaryOp } from "./control-flow";
 import { numericLiteral, objectPropertySlotById, PROP_FLOAT } from "./tables";
 import { objectAccess } from "./object";
 import { isIntegerExpression } from "./eval-integers";
@@ -581,7 +582,7 @@ export function floatExpressionStep(
 
 export function floatAssignment(
   dest: number,
-  op: number,
+  op: FloatBinaryOp,
   left: ts.Expression,
   right: ts.Expression,
   ctx: CompilerContext,
