@@ -834,12 +834,13 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           addWarning(ctx, `source namespace import from "${spec}" is not a registered plugin module`);
           return;
         }
-        const memberNames = Object.keys(module.members);
+        const memberNames = module.memberNames;
+        const memberFunctions = module.memberFunctions;
         for (let memberIndex = 0; memberIndex < memberNames.length; memberIndex++) {
           const member = memberNames[memberIndex];
           const id = writeIntern(`${source.namespace}.${member}`, ctx);
           ctx.imports.push(id);
-          ctx.builtins[id] = module.members[member];
+          ctx.builtins[id] = memberFunctions[memberIndex];
         }
       }
       if (source) {
