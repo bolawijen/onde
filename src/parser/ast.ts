@@ -19,6 +19,7 @@ export enum AstColumn {
   literalValid = 13,
   parameterTypes = 14,
   returnTypes = 15,
+  numericLiteralSafeIntegers = 16,
 }
 
 export const AST_FLAG_EXPORTED = 1;
@@ -64,6 +65,7 @@ export type AstTable = {
   owners: Int32Array;
   ends: Uint32Array;
   building: boolean;
+  numericLiteralSafeIntegers: Uint8Array;
 }
 
 const identifierTexts: string[] = [];
@@ -100,6 +102,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.starts = grow(table.starts, capacity);
   table.operatorKinds = grow(table.operatorKinds, capacity);
   table.numericValues = grow(table.numericValues, capacity);
+  table.numericLiteralSafeIntegers = grow(table.numericLiteralSafeIntegers, capacity);
   table.nameIds = grow(table.nameIds, capacity);
   table.literalStarts = grow(table.literalStarts, capacity);
   table.literalLengths = grow(table.literalLengths, capacity);
@@ -137,6 +140,7 @@ export function createAstTable(source: Bytes): AstTable {
     owners: new Int32Array(16).fill(-1),
     ends: new Uint32Array(16),
     building: true,
+    numericLiteralSafeIntegers: new Uint8Array(16),
   };
   return table;
 }
@@ -254,6 +258,7 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.parameterTypes[id] = AST_PARAMETER_UNKNOWN;
   if (kind === SyntaxKind.NumericLiteral) {
     table.numericValues[id] = Number(readUtf8(table.source, start, length).replaceAll("_", ""));
+    table.numericLiteralSafeIntegers[id] = numericLiteralSafeIntegerFromSource(table.source, start, start + length) ? 1 : 0;
   } else if (kind === SyntaxKind.BigIntLiteral) {
     const digits = readUtf8(table.source, start, length).replaceAll("_", "");
     table.numericValues[id] = Number(BigInt(digits.slice(0, -1)));
@@ -540,11 +545,7 @@ export function numericLiteralValue(table: AstTable, node: number): number {
 }
 
 /** Check a numeric token's mathematical value against the safe-integer range without decoding it. */
-export function numericLiteralIsSafeInteger(table: AstTable, node: number): boolean {
-  if (table.kinds[node] !== SyntaxKind.NumericLiteral) return false;
-  const source = table.source;
-  const start = table.starts[node];
-  const end = nodeEnd(table, node);
+function numericLiteralSafeIntegerFromSource(source: Bytes, start: number, end: number): boolean {
   const first = source.getUint8(start);
 
   // Base-prefixed integer literals can be accumulated directly with overflow checks.
@@ -650,6 +651,10 @@ export function numericLiteralIsSafeInteger(table: AstTable, node: number): bool
   return true;
 }
 
+/** Return the parse-time safe-integer classification without rereading source bytes. */
+export function numericLiteralIsSafeInteger(table: AstTable, node: number): boolean {
+  return table.kinds[node] === SyntaxKind.NumericLiteral && table.numericLiteralSafeIntegers[node] === 1;
+}
 export function setNodeLength(table: AstTable, node: number, length: number): void {
   if (!table.building) throw new Error("cannot modify a finalized AST");
   table.ends[node] = table.starts[node] + length;
@@ -840,6 +845,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.starts = table.starts.slice(0, table.nodeCount);
   table.operatorKinds = table.operatorKinds.slice(0, table.nodeCount);
   table.numericValues = table.numericValues.slice(0, table.nodeCount);
+  table.numericLiteralSafeIntegers = table.numericLiteralSafeIntegers.slice(0, table.nodeCount);
   table.nameIds = table.nameIds.slice(0, table.nodeCount);
   table.literalStarts = table.literalStarts.slice(0, table.nodeCount);
   table.literalLengths = table.literalLengths.slice(0, table.nodeCount);
