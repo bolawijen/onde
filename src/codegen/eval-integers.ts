@@ -2,7 +2,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
 import { constantNumber } from "./eval-constants";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
@@ -86,7 +86,7 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
       hasReturn = true;
     }
     if (kind === SyntaxKind.NumericLiteral &&
-        !Number.isSafeInteger(Number(astText(source, node).replace(/_/g, "")))) return false;
+        !Number.isSafeInteger(constantNumber(source, node, ctx))) return false;
     if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
         kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.ObjectLiteralExpression ||
         kind === SyntaxKind.ArrayLiteralExpression) return false;
