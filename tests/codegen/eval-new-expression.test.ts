@@ -65,6 +65,18 @@ test("Map, Set, and typed-array constructors preserve earlier call arguments", (
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("native module declarations allocate Uint8Array constants used later", () => {
+  const table = parse(
+    "const ELF_PADDING = new Uint8Array(0x1000); " +
+    "function writePadding() { return ELF_PADDING.length; } writePadding();",
+  );
+  const ctx = createContext();
+  ctx.deferPluginErrors = true;
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("selfhost throw lowers built-in error constructors to their message payload", () => {
   const table = parse(
     'function fail() { throw new RangeError("invalid size"); } fail();',
