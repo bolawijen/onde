@@ -13,13 +13,13 @@ import {
 import { bitwiseReg } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
-import { getBuffer, bufferSize, bufferSigned, evalString, evalSourceString, objectPropertySlotById } from "./tables";
+import { getBuffer, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
 import { stringChar } from "./string";
 import { nameValueRegister } from "./eval-storage";
 import { loadNameLocation } from "./local-storage";
 import { argvIndex } from "./eval-strings";
 import { elementDisplacement } from "./element-displacement";
-import { constantNumber } from "./eval-constants";
+import { staticElementPropertyKey } from "./element-property-key";
 import { objectValueLayout } from "./eval-object-layout";
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -148,15 +148,6 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
   return false;
 }
 
-function staticObjectElementKey(
-  table: AstTable, argument: number, ctx: CompilerContext,
-): string | undefined {
-  const stringValue = evalSourceString(table, argument, ctx);
-  if (stringValue !== undefined) return stringValue;
-  const numberValue = constantNumber(table, argument, ctx);
-  if (numberValue !== undefined && Number.isFinite(numberValue)) return String(numberValue);
-  return undefined;
-}
 
 function tableObjectElementAccess(
   dest: number,
@@ -166,7 +157,7 @@ function tableObjectElementAccess(
   ctx: CompilerContext,
   evaluate: TableEvaluator,
 ): boolean | undefined {
-  const key = staticObjectElementKey(table, argument, ctx);
+  const key = staticElementPropertyKey(table, argument, ctx);
   if (key === undefined) return undefined;
   const layout = objectValueLayout(table, object, ctx);
   if (layout < 0) return undefined;
