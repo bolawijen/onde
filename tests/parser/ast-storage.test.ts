@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../src/bytes";
-import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild, nodeLength } from "../../src/parser/ast";
+import {
+  appendNode, astLiteralIsValid, astLiteralText, attachChild, createAstTable,
+  finalizeAstTable, lastChild, nodeLength,
+} from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
 import { createSourceFile, ScriptTarget } from "typescript";
 import { typeScriptAstTable } from "../../src/parser/typescript";
@@ -166,6 +169,29 @@ test("qualified intern lookup resolves namespace-member symbols without decoding
   expect(readInternText(maxQualified, ctx)).toBe("Math.max");
   expect(readInternText(minQualified, ctx)).toBe("Math.min");
   expect(maxQualified).not.toBe(minQualified);
+});
+
+test("packed string literals decode hexadecimal, Unicode, and identity escapes", () => {
+  const ast = parseSource('const message = "\\x41\\u0042\\u{1F600}\\q";');
+  const literal = ast.kinds.findIndex((kind) => kind === SyntaxKind.StringLiteral);
+
+  expect(literal).toBeGreaterThanOrEqual(0);
+  expect(astLiteralIsValid(ast, literal)).toBe(true);
+  expect(astLiteralText(ast, literal)).toBe("AB😀q");
+});
+
+test("packed string literals reject malformed hexadecimal and Unicode escapes", () => {
+  for (const source of [
+    'const message = "\\x4";',
+    'const message = "\\u12ZZ";',
+    'const message = "\\u{110000}";',
+    'const message = "\\01";',
+  ]) {
+    const ast = parseSource(source);
+    const literal = ast.kinds.findIndex((kind) => kind === SyntaxKind.StringLiteral);
+    expect(literal).toBeGreaterThanOrEqual(0);
+    expect(astLiteralIsValid(ast, literal)).toBe(false);
+  }
 });
 
 test("malformed source still fails before exposing a finalized AST", () => {
