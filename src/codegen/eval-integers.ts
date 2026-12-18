@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { AST_FLAG_CONST, numericLiteralIsSafeInteger, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { internTextEquals, readIntern } from "../name";
+import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 import { constantNumber } from "./eval-constants";
@@ -132,10 +132,10 @@ function isAstTableIntegerArrayElement(table: AstTable, index: number, ctx: Comp
 
   const receiverId = astNameId(table, receiver, ctx);
   if (receiverId < 0 ||
-      (internTextEquals(receiverId, "table", ctx) === false &&
-       internTextEquals(receiverId, "ast", ctx) === false &&
-       internTextEquals(receiverId, "source", ctx) === false &&
-       internTextEquals(receiverId, "entry", ctx) === false)) return false;
+      (astTextEquals(table, receiver, "table") !== true &&
+       astTextEquals(table, receiver, "ast") !== true &&
+       astTextEquals(table, receiver, "source") !== true &&
+       astTextEquals(table, receiver, "entry") !== true)) return false;
   const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
   const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
   for (let parameter = 0; parameter < count; parameter++)

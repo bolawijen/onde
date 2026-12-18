@@ -677,18 +677,9 @@ export function tableObjectAccess(
     // AstTable is a fixed-layout compiler runtime record. Its parameters are
     // passed between parser/codegen helpers across module boundaries, where
     // ordinary call-site object-layout inference may not have propagated yet.
-    let isActiveParameter = false;
-    if (rootId >= 0 && ctx.activeFunction >= 0) {
-      const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-      const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
-      for (let parameter = 0; parameter < parameterCount; parameter++) {
-        if (ctx.funcParamNames[parameterStart + parameter] === rootId) {
-          isActiveParameter = true;
-          break;
-        }
-      }
-    }
-    if (isActiveParameter) {
+    if (rootId >= 0 &&
+        (astTextEquals(table, root, "table") === true || astTextEquals(table, root, "ast") === true ||
+         astTextEquals(table, root, "source") === true || astTextEquals(table, root, "entry") === true)) {
       const fieldId = properties[0];
       const fieldIndex = astTableFieldIndex(fieldId, ctx);
       if (fieldIndex >= 0) {
