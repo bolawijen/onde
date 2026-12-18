@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { createContext } from "../../src/codegen/context";
 import { updateNameByOne } from "../../src/codegen/eval-storage";
-import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
+import { writeIntern, writeNameLocation } from "../../src/name";
 
 test("Number predicates fold numeric literals", () => {
   const ctx = compile(`
