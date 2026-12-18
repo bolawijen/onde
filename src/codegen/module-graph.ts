@@ -55,7 +55,6 @@ function loadModuleTarget(
 function visitModuleGraph(state: ModuleGraphState, sourceId: string, source: AstTable): void {
   // Keep traversal frames in parallel columns so the runtime graph stays SoA.
   const frameSourceIds: string[] = [sourceId];
-  const frameSources: AstTable[] = [source];
   const frameImports: string[][] = [state.getImports(source)];
   const frameNext: number[] = [0];
 
@@ -66,7 +65,6 @@ function visitModuleGraph(state: ModuleGraphState, sourceId: string, source: Ast
     const next = frameNext[frame];
     if (next >= imports.length) {
       frameSourceIds.pop();
-      frameSources.pop();
       frameImports.pop();
       frameNext.pop();
       continue;
@@ -80,7 +78,6 @@ function visitModuleGraph(state: ModuleGraphState, sourceId: string, source: Ast
     const target = loadModuleTarget(state, currentSourceId, specifier, targetId);
     if (target === undefined) continue;
     frameSourceIds.push(targetId);
-    frameSources.push(target);
     frameImports.push(state.getImports(target));
     frameNext.push(0);
   }
