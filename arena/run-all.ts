@@ -12,6 +12,7 @@ interface CaseResult {
   name: string;
   timings?: Timing[];
   missingTargets?: string[];
+  requiredTargetFailures?: string[];
   buildDiagnostics?: string[];
   failure?: string;
 }
@@ -88,7 +89,7 @@ function extractBuildDiagnostics(output: string): string[] {
 }
 
 function renderReport(results: CaseResult[], generatedAt: Date): string {
-  const passed = results.filter((result) => result.timings !== undefined).length;
+  const passed = results.filter((result) => result.timings !== undefined && result.failure === undefined).length;
   const lines = [
     "# Onde Arena Benchmark Report",
     "",
@@ -110,8 +111,12 @@ function renderReport(results: CaseResult[], generatedAt: Date): string {
     if (result.buildDiagnostics?.length) {
       lines.push("**Build diagnostics:**", "", "```text", result.buildDiagnostics.join("\n\n"), "```", "");
     }
+    if (result.failure) {
+      lines.push("**Status: failed**", "", "```text", result.failure, "```", "");
+    }
     if (!result.timings) {
-      lines.push("**Status: failed**", "", "```text", result.failure ?? "No failure details were captured.", "```", "");
+      if (!result.failure)
+        lines.push("**Status: failed**", "", "```text", "No failure details were captured.", "```", "");
       continue;
     }
 
@@ -163,14 +168,29 @@ for (let index = 0; index < caseFiles.length; index++) {
     .filter((line) => line.startsWith("  ✗ "))
     .map((line) => line.slice(4));
   const buildDiagnostics = extractBuildDiagnostics(output);
+  // Arena CI installs scriptc explicitly; a failed scriptc build must fail the
+  // case instead of silently benchmarking a reduced target set.
+  const requiredTargetFailures = process.env.SCRIPTC_BIN
+    ? missingTargets.filter((target) => target.toLowerCase().startsWith("scriptc:"))
+    : [];
+  const requiredTargetFailure = requiredTargetFailures.length > 0
+    ? `Required target build failed: ${requiredTargetFailures.join(", ")}`
+    : undefined;
+  const scriptcDiagnostics = buildDiagnostics.filter((diagnostic) =>
+    diagnostic.toLowerCase().includes("✗ scriptc"),
+  );
 
   if (exitCode !== 0) {
     console.error(`  FAIL ${name} (exit code ${exitCode})`);
     results.push({
       name,
       missingTargets,
+      requiredTargetFailures,
       buildDiagnostics,
-      failure: formatFailure(output, `Arena exited with code ${exitCode}`),
+      failure: [
+        formatFailure(output, `Arena exited with code ${exitCode}`),
+        ...scriptcDiagnostics,
+      ].filter(Boolean).join("\n\n"),
     });
     continue;
   }
@@ -179,12 +199,32 @@ for (let index = 0; index < caseFiles.length; index++) {
     const timings = parseTimings(await Bun.file(resultsPath).json());
     if (!timings.some((timing) => timing.command.startsWith("onde")))
       throw new Error("Hyperfine results do not include the Onde native target");
-    results.push({ name, timings, missingTargets, buildDiagnostics });
-    console.log(`  PASS ${name}`);
+    results.push({
+      name,
+      timings,
+      missingTargets,
+      requiredTargetFailures,
+      buildDiagnostics,
+      ...(requiredTargetFailure ? {
+        failure: [requiredTargetFailure, ...scriptcDiagnostics].join("\n\n"),
+      } : {}),
+    });
+    if (requiredTargetFailure) {
+      console.error(`  FAIL ${name}: ${requiredTargetFailure}`);
+      for (const diagnostic of scriptcDiagnostics) console.error(diagnostic);
+    } else {
+      console.log(`  PASS ${name}`);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`  FAIL ${name}: ${message}`);
-    results.push({ name, missingTargets, buildDiagnostics, failure: formatFailure(output, message) });
+    results.push({
+      name,
+      missingTargets,
+      requiredTargetFailures,
+      buildDiagnostics,
+      failure: [formatFailure(output, message), ...scriptcDiagnostics].filter(Boolean).join("\n\n"),
+    });
   }
 }
 
@@ -192,6 +232,6 @@ const report = renderReport(results, new Date());
 await Bun.write(reportPath, report);
 console.log(`\nMarkdown report written to ${reportPath}`);
 
-const failed = results.filter((result) => result.timings === undefined);
-console.log(`${results.length - failed.length}/${results.length} Arena cases passed`);
+const failed = results.filter((result) => result.timings === undefined || result.failure !== undefined);
+console.log(`${results.length - failed.length}/${results.length} Arena cases passed; ${failed.length} failed`);
 if (failed.length > 0) process.exitCode = 1;
