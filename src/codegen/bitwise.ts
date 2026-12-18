@@ -6,19 +6,22 @@ export const JS_SHIFT_COUNT_MASK = 0b1_1111;
 export type BitwiseOp =
   | typeof SyntaxKind.AmpersandToken
   | typeof SyntaxKind.BarToken
-  | typeof SyntaxKind.CaretToken;
+  | typeof SyntaxKind.CaretToken
+  | 0x26 // '&' character code, used by the compact operator API
+  | 0x7c // '|' character code
+  | 0x5e; // '^' character code
 
 function bitwiseOpcode(op: BitwiseOp): number {
-  if (op === SyntaxKind.AmpersandToken) return 0x21;
-  if (op === SyntaxKind.BarToken) return 0x09;
-  if (op === SyntaxKind.CaretToken) return 0x31;
+  if (op === SyntaxKind.AmpersandToken || op === 0x26) return 0x21;
+  if (op === SyntaxKind.BarToken || op === 0x7c) return 0x09;
+  if (op === SyntaxKind.CaretToken || op === 0x5e) return 0x31;
   throw new RangeError(`unknown bitwise operator token: ${op}`);
 }
 
 function bitwiseExtension(op: BitwiseOp): number {
-  if (op === SyntaxKind.AmpersandToken) return 4;
-  if (op === SyntaxKind.BarToken) return 1;
-  if (op === SyntaxKind.CaretToken) return 6;
+  if (op === SyntaxKind.AmpersandToken || op === 0x26) return 4;
+  if (op === SyntaxKind.BarToken || op === 0x7c) return 1;
+  if (op === SyntaxKind.CaretToken || op === 0x5e) return 6;
   throw new RangeError(`unknown bitwise operator token: ${op}`);
 }
 
@@ -148,8 +151,8 @@ export function bitwiseConstant32(
 ): number {
   const a = left | 0;
   const b = right | 0;
-  if (op === SyntaxKind.AmpersandToken) return a & b;
-  if (op === SyntaxKind.BarToken) return a | b;
+  if (op === SyntaxKind.AmpersandToken || op === 0x26) return a & b;
+  if (op === SyntaxKind.BarToken || op === 0x7c) return a | b;
   return a ^ b;
 }
 
