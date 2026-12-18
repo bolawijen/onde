@@ -11,6 +11,16 @@ function compile(source: string): Context {
   return ctx;
 }
 
+function containsBytes(bytes: Uint8Array, sequence: number[]): boolean {
+  for (let start = 0; start <= bytes.length - sequence.length; start++) {
+    let matches = true;
+    for (let offset = 0; offset < sequence.length; offset++)
+      if (bytes[start + offset] !== sequence[offset]) { matches = false; break; }
+    if (matches) return true;
+  }
+  return false;
+}
+
 function containsFloatOperation(ctx: Context, opcode: number): boolean {
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   for (let index = 0; index <= bytes.length - 4; index++) {
@@ -82,7 +92,7 @@ test("native unary minus preserves the IEEE-754 float representation", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
   expect(containsFloatOperation(ctx, 0x58)).toBe(false);
-  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xba);
+  expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x0f, 0xba])).toBe(true);
 });
 
 test("native float modulo is rejected before integer lowering", () => {
@@ -99,4 +109,20 @@ test("native float identifier updates are rejected instead of integer-incrementi
 
   expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
   expect(unsupported.instructs).toEqual(baseline.instructs);
+});
+
+test("native float conditions are rejected instead of using integer comparisons", () => {
+  const baseline = compile("let value = 1.5;");
+  const comparison = compile("let value = 1.5; if (value < 2) value = 3;");
+
+  expect(Array.from(comparison.warnings).length).toBeGreaterThan(0);
+  expect(comparison.instructs).toEqual(baseline.instructs);
+});
+
+test("native float truthiness is rejected until unordered and signed-zero checks exist", () => {
+  const baseline = compile("let value = 1.5;");
+  const condition = compile("let value = 1.5; if (value) value = 3;");
+
+  expect(Array.from(condition.warnings).length).toBeGreaterThan(0);
+  expect(condition.instructs).toEqual(baseline.instructs);
 });
