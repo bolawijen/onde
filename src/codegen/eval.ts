@@ -1078,6 +1078,8 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         addWarning(ctx, `array literal at byte ${list.starts[nameNode]} contains an element that is not lowered`);
         return;
       }
+      ctx.integerArrayVars[nameId] = elements.length > 0 &&
+        elements.every(element => isIntegerExpression(list, element, ctx)) ? 1 : 0;
       if (elements.length > 0 && elements.every(element => isStringValue(list, element, ctx)))
         ctx.bufferSigned[nameId] = 1;
       return;
