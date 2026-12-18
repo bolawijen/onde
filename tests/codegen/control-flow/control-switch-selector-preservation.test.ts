@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import * as ts from "../../../lib/typescript.js";
 import { createContext, generateModules } from "../../../src/codegen";
+import { expr } from "../../../src/codegen/eval";
+import { collectFunctions } from "../../../src/codegen/functions";
 import { visit } from "../../../src/codegen/codegen";
 import { addImm, load, store, subImm } from "../../../src/codegen/control-flow";
 import { parse } from "../../harness";
@@ -34,6 +36,25 @@ function expectSwitchSelectorSpill(instructions: Uint8Array): void {
   expect(containsSequence(instructions, spill.instructs.buffer.subarray(0, spill.instructs.length))).toBe(true);
   expect(containsSequence(instructions, restore.instructs.buffer.subarray(0, restore.instructs.length))).toBe(true);
 }
+
+test("packed switch case call expressions remain direct runtime calls", () => {
+  const table = parse(`
+    function nextCase(): number { return 22; }
+    let selector = 21;
+    switch (selector) { case nextCase(): break; }
+  `);
+  const switchNode = table.kinds.findIndex((kind) => kind === ts.SyntaxKind.SwitchStatement);
+  const selector = table.firstChildren[switchNode];
+  const caseBlock = table.nextSiblings[selector];
+  const clause = table.firstChildren[caseBlock];
+  const caseExpression = table.firstChildren[clause];
+  const ctx = createContext();
+
+  expect(table.kinds[caseExpression]).toBe(ts.SyntaxKind.CallExpression);
+  collectFunctions(table, ctx);
+  expect(expr(11, table, ctx, caseExpression)).toBe(true);
+  expect(ctx.callFuncs).toHaveLength(1);
+});
 
 test("native switch preserves its selector while lowering arithmetic and call case labels", () => {
   const table = parse(`
