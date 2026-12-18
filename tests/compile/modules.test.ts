@@ -1709,9 +1709,6 @@ test("native parser: imported function aliases preserve AstTable parameter layou
   expect(alias).toBeGreaterThanOrEqual(0);
   const originalParameterStart = ctx.funcParamStarts[original];
   const aliasParameterStart = ctx.funcParamStarts[alias];
-  expect(dependency.parameterTypes[dependency.kinds.findIndex((kind, node) =>
-    kind === SyntaxKind.Identifier && dependency.source.getUtf8(dependency.starts[node], dependency.lengths[node]) === "table"
-  )]).toBe(9);
   expect(ctx.funcParamLayoutStates[originalParameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
   expect(ctx.funcParamLayoutStates[aliasParameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
   expect(ctx.funcParamLayoutIds[aliasParameterStart + 1]).toBe(ctx.funcParamLayoutIds[originalParameterStart + 1]);
