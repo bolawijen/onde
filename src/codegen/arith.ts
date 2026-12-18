@@ -37,7 +37,7 @@ export function isFloatTableExpression(
 
   if (kind === SyntaxKind.NumericLiteral) {
     const value = Number(astText(table, expression).replaceAll("_", ""));
-    return Number.isFinite(value) && !Number.isSafeInteger(value);
+    return !Number.isSafeInteger(value);
   }
   if (kind === SyntaxKind.Identifier) {
     const id = readIntern(astText(table, expression), ctx);
@@ -65,7 +65,10 @@ export function isFloatTableExpression(
       return false;
     const left = table.firstChildren[expression];
     const right = left < 0 ? -1 : table.nextSiblings[left];
-    return isFloatTableExpression(table, left, ctx, depth + 1) ||
+    // JavaScript division always produces a Number and may produce a
+    // fractional result even when both operands are integer-valued.
+    return operator === "/" ||
+      isFloatTableExpression(table, left, ctx, depth + 1) ||
       isFloatTableExpression(table, right, ctx, depth + 1);
   }
   return false;
@@ -97,10 +100,172 @@ export function isFloatExpression(expr: ts.Expression, ctx: CompilerContext): bo
     const op = binary.operatorToken.kind;
     if (op === SyntaxKind.PlusToken || op === SyntaxKind.MinusToken ||
         op === SyntaxKind.AsteriskToken || op === SyntaxKind.SlashToken)
-      return isFloatExpression(binary.left, ctx) || isFloatExpression(binary.right, ctx);
+      return op === SyntaxKind.SlashToken ||
+        isFloatExpression(binary.left, ctx) || isFloatExpression(binary.right, ctx);
   }
   return false;
 }
+
+
+type TableExpressionLowerer = (
+  dest: number, table: AstTable, ctx: CompilerContext, index: number,
+) => boolean;
+
+function tableFloatOperandValue(
+  table: AstTable,
+  index: number,
+  ctx: CompilerContext,
+  evaluate: TableExpressionLowerer,
+  depth: number,
+): boolean {
+  if (isFloatTableExpression(table, index, ctx, depth + 1))
+    return tableFloatValueToRax(table, index, ctx, evaluate, depth + 1);
+  if (!evaluate(RAX, table, ctx, index)) return false;
+  cvtsi2sd(XMM0, RAX, ctx);
+  movQRegFromXmm(RAX, XMM0, ctx);
+  return true;
+}
+
+function tableFloatValueToRax(
+  table: AstTable,
+  index: number,
+  ctx: CompilerContext,
+  evaluate: TableExpressionLowerer,
+  depth: number,
+): boolean {
+  if (index < 0 || depth > 64) return false;
+  const kind = table.kinds[index];
+  if (kind === SyntaxKind.ParenthesizedExpression ||
+      kind === SyntaxKind.AsExpression ||
+      kind === SyntaxKind.NonNullExpression ||
+      kind === SyntaxKind.SatisfiesExpression)
+    return tableFloatValueToRax(table, table.firstChildren[index], ctx, evaluate, depth + 1);
+
+  if (kind === SyntaxKind.NumericLiteral) {
+    const value = Number(astText(table, index).replaceAll("_", ""));
+    movFloatImm(RAX, value, ctx);
+    return true;
+  }
+
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, index);
+    if (name === "NaN") {
+      movFloatImm(RAX, Number.NaN, ctx);
+      return true;
+    }
+    if (name === "Infinity") {
+      movFloatImm(RAX, Number.POSITIVE_INFINITY, ctx);
+      return true;
+    }
+    const nameId = readIntern(name, ctx);
+    const location = readNameLocation(nameId, ctx);
+    const register = location?.kind === "global" && location.register !== undefined
+      ? location.register
+      : location ? R10 : readNameId(nameId, ctx);
+    if (register === undefined) return false;
+    if (location && !(location.kind === "global" && location.register !== undefined))
+      loadNameLocation(R10, location, ctx.functionFrame ?? undefined, ctx);
+    if (nameId >= 0 && ctx.floatVars[nameId] === 1) {
+      if (register !== RAX) movReg(RAX, register, ctx);
+    } else {
+      cvtsi2sd(XMM0, register, ctx);
+      movQRegFromXmm(RAX, XMM0, ctx);
+    }
+    return true;
+  }
+
+  if (kind === SyntaxKind.PrefixUnaryExpression) {
+    if (operatorText(table, index) !== "-") return false;
+    const operand = table.firstChildren[index];
+    if (!tableFloatOperandValue(table, operand, ctx, evaluate, depth + 1)) return false;
+    floatNeg(RAX, ctx);
+    return true;
+  }
+
+  if (kind === SyntaxKind.BinaryExpression) {
+    const operator = operatorText(table, index);
+    const floatOp = operator === "+" ? "add" :
+      operator === "-" ? "sub" :
+      operator === "*" ? "mul" :
+      operator === "/" ? "div" : undefined;
+    if (floatOp === undefined) return false;
+    const left = table.firstChildren[index];
+    const right = left < 0 ? -1 : table.nextSiblings[left];
+    if (left < 0 || right < 0 ||
+        !tableFloatOperandValue(table, left, ctx, evaluate, depth + 1)) return false;
+    pushReg(RAX, ctx);
+    if (!tableFloatOperandValue(table, right, ctx, evaluate, depth + 1)) {
+      popReg(RAX, ctx);
+      return false;
+    }
+    movQXmmFromReg(XMM1, RAX, ctx);
+    popReg(R10, ctx);
+    movReg(RAX, R10, ctx);
+    movQXmmFromReg(XMM0, RAX, ctx);
+    floatBinary(floatOp, XMM0, XMM1, ctx);
+    movQRegFromXmm(RAX, XMM0, ctx);
+    return true;
+  }
+
+  // Math.max is currently the only native table call classified as a float.
+  // Its call ABI already returns the float64 bit-pattern in a GPR.
+  if (kind === SyntaxKind.CallExpression)
+    return evaluate(RAX, table, ctx, index);
+  return false;
+}
+
+/** Evaluate a source-table Number expression and leave its float64 bits in dest. */
+export function floatTableValue(
+  dest: number,
+  table: AstTable,
+  index: number,
+  ctx: CompilerContext,
+  evaluate: TableExpressionLowerer,
+): boolean {
+  const checkpoint = ctx.instructs.length;
+  if (!tableFloatValueToRax(table, index, ctx, evaluate, 0)) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
+  if (dest !== RAX) movReg(dest, RAX, ctx);
+  return true;
+}
+
+/** IEEE-754 compound assignment for native source-table identifiers. */
+export function floatTableAssignment(
+  dest: number,
+  table: AstTable,
+  left: number,
+  right: number,
+  operator: string,
+  ctx: CompilerContext,
+  evaluate: TableExpressionLowerer,
+): boolean {
+  const floatOp = operator === "+=" ? "add" :
+    operator === "-=" ? "sub" :
+    operator === "*=" ? "mul" :
+    operator === "/=" ? "div" : undefined;
+  if (floatOp === undefined) return false;
+  const checkpoint = ctx.instructs.length;
+  if (!tableFloatOperandValue(table, left, ctx, evaluate, 0)) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
+  pushReg(RAX, ctx);
+  if (!tableFloatOperandValue(table, right, ctx, evaluate, 0)) {
+    popReg(RAX, ctx);
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
+  movQXmmFromReg(XMM1, RAX, ctx);
+  popReg(R10, ctx);
+  movReg(RAX, R10, ctx);
+  movQXmmFromReg(XMM0, RAX, ctx);
+  floatBinary(floatOp, XMM0, XMM1, ctx);
+  movQRegFromXmm(dest, XMM0, ctx);
+  return true;
+}
+
 
 type ExprLowerer = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type CallExpressionLowerer = (call: ts.CallExpression, ctx: CompilerContext, expr: ExprLowerer) => number | undefined;
