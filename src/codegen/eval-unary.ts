@@ -5,6 +5,7 @@ import { readIntern, readNameLocation } from "../name";
 import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astNameId, astText } from "./ast-text";
+import { numericLiteralValue } from "../parser/ast";
 import { addImm, subImm, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, movQXmmFromReg, movQRegFromXmm, floatBinary, loadElem, storeElem, movFloatImm, neg, floatNeg, patchJump, pushReg, popReg } from "./control-flow";
 import { bitwiseNot32 } from "./bitwise";
 import { CMP_NE } from "./ops";
@@ -193,7 +194,7 @@ export function unaryExpression(
       }
       if (operator !== SyntaxKind.MinusToken) return false;
       if (table.kinds[operand] === SyntaxKind.NumericLiteral) {
-        const value = -Number(astText(table, operand).replace(/_/g, ""));
+        const value = -numericLiteralValue(table, operand);
         if (Number.isSafeInteger(value) && !Object.is(value, -0)) {
           movImm(dest, value, ctx);
           return true;
