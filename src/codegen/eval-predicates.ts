@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, operatorText } from "../parser/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
@@ -61,7 +61,7 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     if (left < 0 || right < 0) return false;
-    if (operatorText(table, index) === "+")
+    if (table.operatorKinds[index] === SyntaxKind.PlusToken)
       return isStringValue(table, left, ctx) && isStringValue(table, right, ctx);
     const flags = table.flags?.[index] ?? 0;
     if (flags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) {
@@ -114,7 +114,9 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
     return name === "undefined" || constantNumber(table, index, ctx) !== undefined ||
       id >= 0 && (readNameLocation(id, ctx) !== undefined || readNameId(id, ctx) !== undefined);
   }
-  if (kind === SyntaxKind.PrefixUnaryExpression && (operatorText(table, index) === "+" || operatorText(table, index) === "-"))
+  if (kind === SyntaxKind.PrefixUnaryExpression &&
+      (table.operatorKinds[index] === SyntaxKind.PlusToken ||
+       table.operatorKinds[index] === SyntaxKind.MinusToken))
     return isBooleanOperandSupported(table, table.firstChildren[index], ctx);
   return false;
 }
@@ -136,7 +138,7 @@ function staticInPropertyKey(table: AstTable, index: number, ctx: CompilerContex
     return constantNumber(table, index, ctx) !== undefined;
   if (kind === SyntaxKind.BinaryExpression) {
     if (constantNumber(table, index, ctx) !== undefined) return true;
-    if (operatorText(table, index) !== "+") return false;
+    if (table.operatorKinds[index] !== SyntaxKind.PlusToken) return false;
     const left = table.firstChildren[index];
     const right = left < 0 ? -1 : table.nextSiblings[left];
     return staticInPropertyKey(table, left, ctx, depth + 1) &&
@@ -151,11 +153,12 @@ export function isBooleanConditionSupported(table: AstTable, index: number, ctx:
   if (table.kinds[index] !== SyntaxKind.BinaryExpression) return isBooleanOperandSupported(table, index, ctx);
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
-  const operator = operatorText(table, index);
-  if (operator === "&&" || operator === "||")
+  const operator = table.operatorKinds[index];
+  if (operator === SyntaxKind.AmpersandAmpersandToken ||
+      operator === SyntaxKind.BarBarToken)
     return isBooleanConditionSupported(table, left, ctx) &&
       isBooleanConditionSupported(table, right, ctx);
-  if (operator === "in") {
+  if (operator === SyntaxKind.InKeyword) {
     const staticKey = staticInPropertyKey(table, left, ctx);
     let object = right;
     while (object >= 0 && (
@@ -168,8 +171,12 @@ export function isBooleanConditionSupported(table: AstTable, index: number, ctx:
     return staticKey && (objectKind === SyntaxKind.ObjectLiteralExpression ||
       objectKind === SyntaxKind.Identifier);
   }
-  if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
-      operator === "<" || operator === "<=" || operator === ">" || operator === ">=")
+  if (operator === SyntaxKind.EqualsEqualsToken ||
+      operator === SyntaxKind.EqualsEqualsEqualsToken ||
+      operator === SyntaxKind.ExclamationEqualsToken ||
+      operator === SyntaxKind.ExclamationEqualsEqualsToken ||
+      operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
+      operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken)
     return isBooleanOperandSupported(table, left, ctx) &&
       isBooleanOperandSupported(table, right, ctx);
   return false;

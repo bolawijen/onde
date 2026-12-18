@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { nodeLength, operatorText } from "../parser/ast";
+import { nodeLength } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readUtf8, readIntern, readNumericConstant } from "../name";
 import { writeIntern } from "../name";
@@ -29,7 +29,7 @@ function sourceValuePropertyType(
     return PROP_STRING;
   if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.PrefixUnaryExpression)
     return kind === SyntaxKind.PrefixUnaryExpression &&
-      operatorText(table, node) === "!" ? PROP_BOOLEAN : PROP_NUMBER;
+      table.operatorKinds[node] === SyntaxKind.ExclamationToken ? PROP_BOOLEAN : PROP_NUMBER;
   if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ||
       kind === SyntaxKind.DeleteExpression) return PROP_BOOLEAN;
   if (kind === SyntaxKind.NullKeyword || kind === SyntaxKind.ArrayLiteralExpression ||
@@ -51,17 +51,21 @@ function sourceValuePropertyType(
     return PROP_UNKNOWN;
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, node);
+    const operator = table.operatorKinds[node];
     const left = table.firstChildren[node];
     const right = left < 0 ? -1 : table.nextSiblings[left];
     if (left < 0 || right < 0) return PROP_UNKNOWN;
-    if (["==", "===", "!=", "!==", "<", "<=", ">", ">=", "in"].includes(operator))
+    if ([SyntaxKind.EqualsEqualsToken, SyntaxKind.EqualsEqualsEqualsToken,
+      SyntaxKind.ExclamationEqualsToken, SyntaxKind.ExclamationEqualsEqualsToken,
+      SyntaxKind.LessThanToken, SyntaxKind.LessThanEqualsToken, SyntaxKind.GreaterThanToken,
+      SyntaxKind.GreaterThanEqualsToken, SyntaxKind.InKeyword].includes(operator))
       return PROP_BOOLEAN;
     const leftType = sourceValuePropertyType(table, left, ctx, depth + 1);
     const rightType = sourceValuePropertyType(table, right, ctx, depth + 1);
-    if (operator === "+")
+    if (operator === SyntaxKind.PlusToken)
       return leftType === PROP_STRING || rightType === PROP_STRING ? PROP_STRING : PROP_NUMBER;
-    if (operator === "&&" || operator === "||" || operator === "??")
+    if (operator === SyntaxKind.AmpersandAmpersandToken ||
+        operator === SyntaxKind.BarBarToken || operator === SyntaxKind.QuestionQuestionToken)
       return leftType === rightType ? leftType : PROP_UNKNOWN;
     return PROP_NUMBER;
   }

@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { AST_FLAG_OPTIONAL_ACCESS, operatorText } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { astText } from "./ast-text";
@@ -67,11 +67,11 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
   if (kind === SyntaxKind.ParenthesizedExpression) return tableIndexConstant(table, child, ctx);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const value = tableIndexConstant(table, child, ctx);
-    const operator = operatorText(table, node);
+    const operator = table.operatorKinds[node];
     if (value === undefined) return undefined;
-    if (operator === "+") return value;
-    if (operator === "-") return -value;
-    if (operator === "~") return safeIndexNot(value);
+    if (operator === SyntaxKind.PlusToken) return value;
+    if (operator === SyntaxKind.MinusToken) return -value;
+    if (operator === SyntaxKind.TildeToken) return safeIndexNot(value);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const right = table.nextSiblings[child];
@@ -79,19 +79,19 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
     const leftValue = tableIndexConstant(table, child, ctx);
     const rightValue = tableIndexConstant(table, right, ctx);
     if (leftValue === undefined || rightValue === undefined) return undefined;
-    switch (operatorText(table, node)) {
-      case "+": return safeIndexArithmetic(leftValue, rightValue, "+");
-      case "-": return safeIndexArithmetic(leftValue, rightValue, "-");
-      case "*": return safeIndexArithmetic(leftValue, rightValue, "*");
-      case "/": return safeIndexDivision(leftValue, rightValue);
-      case "%": return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
-      case "&": return safeIndexBitwise(leftValue, rightValue, "&");
-      case "|": return safeIndexBitwise(leftValue, rightValue, "|");
-      case "^": return safeIndexBitwise(leftValue, rightValue, "^");
+    switch (table.operatorKinds[node]) {
+      case SyntaxKind.PlusToken: return safeIndexArithmetic(leftValue, rightValue, "+");
+      case SyntaxKind.MinusToken: return safeIndexArithmetic(leftValue, rightValue, "-");
+      case SyntaxKind.AsteriskToken: return safeIndexArithmetic(leftValue, rightValue, "*");
+      case SyntaxKind.SlashToken: return safeIndexDivision(leftValue, rightValue);
+      case SyntaxKind.PercentToken: return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
+      case SyntaxKind.AmpersandToken: return safeIndexBitwise(leftValue, rightValue, "&");
+      case SyntaxKind.BarToken: return safeIndexBitwise(leftValue, rightValue, "|");
+      case SyntaxKind.CaretToken: return safeIndexBitwise(leftValue, rightValue, "^");
       // JavaScript masks every shift count to the low five bits, including negatives.
-      case "<<": return leftValue << (rightValue & 31);
-      case ">>": return leftValue >> (rightValue & 31);
-      case ">>>": return leftValue >>> (rightValue & 31);
+      case SyntaxKind.LessThanLessThanToken: return leftValue << (rightValue & 31);
+      case SyntaxKind.GreaterThanGreaterThanToken: return leftValue >> (rightValue & 31);
+      case SyntaxKind.GreaterThanGreaterThanGreaterThanToken: return leftValue >>> (rightValue & 31);
       default: return undefined;
     }
   }
@@ -129,23 +129,32 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
   if (child === -1) return false;
   if (kind === SyntaxKind.ParenthesizedExpression) return canLowerTableElementIndex(table, child, ctx);
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    const operator = operatorText(table, node);
-    return (operator === "+" || operator === "-" || operator === "~") &&
+    const operator = table.operatorKinds[node];
+    return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+      operator === SyntaxKind.TildeToken) &&
       canLowerTableElementIndex(table, child, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const right = table.nextSiblings[child];
-    const operator = operatorText(table, node);
-    const shiftConstant = ["<<", ">>", ">>>"].includes(operator)
+    const operator = table.operatorKinds[node];
+    const shiftConstant = operator === SyntaxKind.LessThanLessThanToken ||
+      operator === SyntaxKind.GreaterThanGreaterThanToken ||
+      operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken
       ? tableIndexConstant(table, node, ctx) !== undefined
       : true;
-    return right !== -1 && (["+", "-", "*", "/", "%", "&", "|", "^"].includes(operator) ||
-      ["<<", ">>", ">>>"].includes(operator) && shiftConstant) &&
-      !(operator === "/" && tableIndexConstant(table, right, ctx) === 0) &&
-      !(operator === "/" && tableIndexConstant(table, child, ctx) !== undefined &&
+    return right !== -1 && (
+      operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
+      operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken ||
+      operator === SyntaxKind.PercentToken || operator === SyntaxKind.AmpersandToken ||
+      operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken ||
+      (operator === SyntaxKind.LessThanLessThanToken ||
+       operator === SyntaxKind.GreaterThanGreaterThanToken ||
+       operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) && shiftConstant) &&
+      !(operator === SyntaxKind.SlashToken && tableIndexConstant(table, right, ctx) === 0) &&
+      !(operator === SyntaxKind.SlashToken && tableIndexConstant(table, child, ctx) !== undefined &&
         tableIndexConstant(table, right, ctx) !== undefined &&
         safeIndexDivision(tableIndexConstant(table, child, ctx)!, tableIndexConstant(table, right, ctx)!) === undefined) &&
-      !(operator === "%" && !isSafeTableModuloDivisor(table, right, ctx)) &&
+      !(operator === SyntaxKind.PercentToken && !isSafeTableModuloDivisor(table, right, ctx)) &&
       canLowerTableElementIndex(table, child, ctx) &&
       canLowerTableElementIndex(table, right, ctx);
   }

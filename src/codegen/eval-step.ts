@@ -3,7 +3,6 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
-import { operatorText } from "../parser/ast";
 import { readIntern } from "../name";
 import { warnUnsupported } from "../diagnostic";
 import type { CompilerContext } from "./context";
@@ -58,10 +57,10 @@ export function tableLoopStep(
   if (table.kinds[index] === SyntaxKind.PostfixUnaryExpression ||
       table.kinds[index] === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[index];
-    const operator = operatorText(table, index);
+    const operator = table.operatorKinds[index];
     if (table.kinds[operand] !== SyntaxKind.Identifier ||
-        (operator !== "++" && operator !== "--") ||
-        !callbacks.updateName(readIntern(astText(table, operand), ctx), operator === "++", ctx)) {
+        (operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken) ||
+        !callbacks.updateName(readIntern(astText(table, operand), ctx), operator === SyntaxKind.PlusPlusToken, ctx)) {
       ctx.warnings.add(`source loop increment at byte ${table.starts[index]} is not lowered`);
       return;
     }
