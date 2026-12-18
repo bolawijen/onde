@@ -33,18 +33,20 @@ test("native ArrayBuffer NewExpression allocates its fixed backing bytes", () =>
 });
 
 test("native ArrayBuffer and DataView lower the selfhost float byte path", () => {
-  const table = parse(
-    "const value = 1.5; " +
-    "const storage = new ArrayBuffer(8); " +
-    "const view = new DataView(storage); " +
-    "view.setFloat64(0, value, true); " +
-    "const firstByte = view.getUint8(0);",
-  );
-  const ctx = createContext();
-
-  generateModules(table, [], ctx);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+  const stages = [
+    "const value = 1.5;",
+    "const storage = new ArrayBuffer(8);",
+    "const value = 1.5; const storage = new ArrayBuffer(8);",
+    "const value = 1.5; const storage = new ArrayBuffer(8); const view = new DataView(storage);",
+    "const value = 1.5; const storage = new ArrayBuffer(8); const view = new DataView(storage); view.setFloat64(0, value, true);",
+    "const value = 1.5; const storage = new ArrayBuffer(8); const view = new DataView(storage); view.setFloat64(0, value, true); const firstByte = view.getUint8(0);",
+  ];
+  for (const source of stages) {
+    const ctx = createContext();
+    generateModules(parse(source), [], ctx);
+    expect(Array.from(ctx.warnings), source).toEqual([]);
+    expect(ctx.instructs.length, source).toBeGreaterThan(0);
+  }
 });
 
 test("native typed-array constructors fold constant integer capacities", () => {
