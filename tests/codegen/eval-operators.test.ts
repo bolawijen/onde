@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 import {
-  BIN_ADD, BIN_AND, BIN_DIV, BIN_MOD, BIN_MUL, BIN_OR, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR,
+  BIN_ADD, BIN_AND, BIN_DIV, BIN_MOD, BIN_MUL, BIN_OR, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR, BIN_POW,
   binOpOf, compoundOpOf,
 } from "../../src/codegen/ops";
-import { binOpFromOperator } from "../../src/codegen/eval-operators";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { generate } from "../../src/codegen";
@@ -21,24 +20,25 @@ import { writeIntern, writeNameLocation } from "../../src/name";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
-test("operator mapping preserves arithmetic operator identities", () => {
-  expect(binOpFromOperator("+")).toBe(BIN_ADD);
-  expect(binOpFromOperator("-")).toBe(BIN_SUB);
-  expect(binOpFromOperator("*")).toBe(BIN_MUL);
-  expect(binOpFromOperator("/")).toBe(BIN_DIV);
-  expect(binOpFromOperator("%")).toBe(BIN_MOD);
+test("operator mapping preserves arithmetic token identities", () => {
+  expect(binOpOf(SyntaxKind.PlusToken)).toBe(BIN_ADD);
+  expect(binOpOf(SyntaxKind.MinusToken)).toBe(BIN_SUB);
+  expect(binOpOf(SyntaxKind.AsteriskToken)).toBe(BIN_MUL);
+  expect(binOpOf(SyntaxKind.SlashToken)).toBe(BIN_DIV);
+  expect(binOpOf(SyntaxKind.PercentToken)).toBe(BIN_MOD);
+  expect(binOpOf(SyntaxKind.AsteriskAsteriskToken)).toBe(BIN_POW);
 });
 
-test("operator mapping rejects unsupported operators", () => {
-  expect(binOpFromOperator("**")).toBeUndefined();
-  expect(binOpFromOperator("===")).toBeUndefined();
-  expect(binOpFromOperator("")).toBeUndefined();
+test("operator mapping rejects unsupported syntax tokens", () => {
+  expect(binOpOf(SyntaxKind.EqualsToken)).toBeUndefined();
+  expect(binOpOf(SyntaxKind.InKeyword)).toBeUndefined();
+  expect(binOpOf(SyntaxKind.QuestionQuestionToken)).toBeUndefined();
 });
 
 test("JavaScript shift operators map to distinct backend operations", () => {
-  expect(binOpFromOperator("<<")).toBe(BIN_SHL);
-  expect(binOpFromOperator(">>")).toBe(BIN_SHR);
-  expect(binOpFromOperator(">>>")).toBe(BIN_USHR);
+  expect(binOpOf(SyntaxKind.LessThanLessThanToken)).toBe(BIN_SHL);
+  expect(binOpOf(SyntaxKind.GreaterThanGreaterThanToken)).toBe(BIN_SHR);
+  expect(binOpOf(SyntaxKind.GreaterThanGreaterThanGreaterThanToken)).toBe(BIN_USHR);
   expect(binOpOf(SyntaxKind.LessThanLessThanToken)).toBe(BIN_SHL);
   expect(binOpOf(SyntaxKind.GreaterThanGreaterThanToken)).toBe(BIN_SHR);
   expect(binOpOf(SyntaxKind.GreaterThanGreaterThanGreaterThanToken)).toBe(BIN_USHR);
