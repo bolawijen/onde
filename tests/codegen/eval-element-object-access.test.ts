@@ -9,7 +9,7 @@ test("AstTable SoA columns and Bytes fields expose their runtime lengths", () =>
     "return table.kinds.length + table.firstChildren.length + table.nextSiblings.length + " +
     "table.starts.length + table.operatorKinds.length + table.numericValues.length + " +
     "table.nameIds.length + table.literalStarts.length + table.literalLengths.length + " +
-    "table.literalValid.length + table.parameterTypes.length + table.returnTypes.length + " +
+    "table.literalValid.length + table.parameterTypes.length + table.parameterInitializers.length + table.returnTypes.length + " +
     "table.flags.length + table.tails.length + table.owners.length + table.ends.length + " +
     "table.source.length + table.literalBytes.length; }",
   );

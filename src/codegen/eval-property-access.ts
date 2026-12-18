@@ -23,14 +23,14 @@ const COMPILER_CONTEXT_FIELDS = ["instructLength","instructs","internPool","inte
 const AST_TABLE_FIELDS = [
   "source", "nodeCount", "kinds", "firstChildren", "nextSiblings", "starts",
   "operatorKinds", "numericValues", "nameIds", "literalStarts", "literalLengths",
-  "literalValid", "parameterTypes", "returnTypes", "literalBytes", "flags",
+  "literalValid", "parameterTypes", "parameterInitializers", "returnTypes", "literalBytes", "flags",
   "tails", "owners", "ends", "building",
 ];
 
 const AST_TABLE_ARRAY_FIELDS = [
   "kinds", "firstChildren", "nextSiblings", "starts", "operatorKinds",
   "numericValues", "nameIds", "literalStarts", "literalLengths", "literalValid",
-  "parameterTypes", "returnTypes", "flags", "tails", "owners", "ends",
+  "parameterTypes", "parameterInitializers", "returnTypes", "flags", "tails", "owners", "ends",
 ];
 
 const COMPILER_CONTEXT_ARRAY_FIELDS = [
