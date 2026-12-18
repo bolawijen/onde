@@ -293,17 +293,7 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
       nameId: fallbackId,
       member: fallbackMember ?? resolveMember(moduleName, readInternText(memberId, ctx) ?? identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId), ctx),
     };
-    const memberName = readInternText(memberId, ctx) ?? identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId);
-    const name = `${moduleName}.${memberName}`;
-    const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
-    const fallbackMember = fallbackId >= 0 && ctx.imports.includes(fallbackId)
-      ? ctx.builtins[fallbackId] as SourceCallEmitter | undefined
-      : undefined;
-    return {
-      name,
-      nameId: fallbackId,
-      member: fallbackMember ?? resolveMember(moduleName, memberName, ctx),
-    };
+
   }
   if (sourceTable.kinds[callee] === SyntaxKind.Identifier) {
     const id = astNameId(sourceTable, callee, ctx);
