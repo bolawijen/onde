@@ -13,7 +13,7 @@ import { jmp, ret, patchJump, load, movImm, movFloatImm, cmp, cmpJccFalse, jccFa
 import { CMP_GT } from "./ops";
 import { recordWarning } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
-import { astInternId, astTextEquals, internTextEquals } from "./ast-text";
+import { astInternId, astTextEquals } from "./ast-text";
 import { objectPropertySlotById, PROP_ARRAY, PROP_OBJECT } from "./tables";
 
 // ─── functions ───────────────────────────────────────────────────────────
@@ -216,7 +216,7 @@ function tableLocalPropertyValue(
   }
   if (layout < 0) {
     if (properties.length === 1 && astTextEquals(table, root, "ctx") &&
-        internTextEquals(properties[0], "finallyStack", ctx))
+        readIntern(properties[0], ctx) === "finallyStack")
       return { layout: -1, array: true };
     return undefined;
   }
