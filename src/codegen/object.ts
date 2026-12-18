@@ -3,13 +3,13 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readNameLocation, writeIntern } from "../name";
-import { loadElem, movReg, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
+import { loadElem, movReg, movFloatImm, popReg, pushReg, storeElem, storeElemImm } from "./control-flow";
 import { mmap } from "./syscall";
 import { loadNameLocation } from "./local-storage";
 import {
   allocObject, stringAddr, evalString, numericLiteral, objectLayoutForName,
   objectPropertySlot, createObjectLayout, PROP_OBJECT, PROP_NUMBER, PROP_STRING,
-  PROP_BOOLEAN, PROP_FUNCTION, PROP_UNDEFINED, PROP_UNKNOWN,
+  PROP_BOOLEAN, PROP_FLOAT, PROP_FUNCTION, PROP_UNDEFINED, PROP_UNKNOWN,
 } from "./tables";
 
 const RAX = 0;
@@ -21,6 +21,7 @@ const MAX_NESTING_DEPTH = 64;
 export type ObjectAccess = { base: number; offset: number; slot: number };
 type expr = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 type ValueType = (expr: ts.Expression, ctx: CompilerContext) => string | undefined;
+type FloatType = (expr: ts.Expression, ctx: CompilerContext) => boolean;
 
 function unwrapObjectAccessExpression(expression: ts.Expression): ts.Expression {
   let node = expression;
@@ -106,13 +107,14 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
   return undefined;
 }
 
-function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpression: ValueType): number {
+function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpression: ValueType, isFloat?: FloatType): number {
+  if (isFloat?.(expr, ctx)) return PROP_FLOAT;
   // Exponentiation is a numeric operation even when its operands are
   // identifiers whose value types are not statically tracked.
   if (expr.kind === ts.SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
     const operator = binary.operatorToken.getText();
-    if (operator === "**") return PROP_NUMBER;
+    if (operator === "**") return isFloat?.(expr, ctx) ? PROP_FLOAT : PROP_NUMBER;
     if (operator === "&&" || operator === "||") {
       const known = staticExpressionTruthiness(binary.left, ctx);
       if (known !== undefined) {
@@ -121,7 +123,7 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
           : (known ? binary.left : binary.right);
         const selectedText = selected.getText().trim();
         if (selectedText.startsWith('"') || selectedText.startsWith("`")) return PROP_STRING;
-        return objectPropType(selected, ctx, typeofExpression);
+        return objectPropType(selected, ctx, typeofExpression, isFloat);
       }
       // A runtime logical expression may return either operand. Without
       // a statically selected branch, do not claim a definite property type.
@@ -141,7 +143,7 @@ function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpress
 
 export function initializeObject(
   base: number, layout: number, assignments: ts.PropertyAssignment[], ctx: CompilerContext,
-  expr: expr, typeofExpression: ValueType,
+  expr: expr, typeofExpression: ValueType, isFloat?: FloatType,
 ): boolean {
   if (ctx.objectDepth > MAX_NESTING_DEPTH)
     throw new RangeError(`object literal nesting exceeds maximum depth ${MAX_NESTING_DEPTH}`);
@@ -153,9 +155,14 @@ export function initializeObject(
     const imm = numericLiteral(value);
     const string = evalString(value, ctx);
     if (imm !== undefined) {
-      ctx.objectPropValueTypes[slot] = PROP_NUMBER;
+      const isInteger = Number.isSafeInteger(imm) && !Object.is(imm, -0);
+      ctx.objectPropValueTypes[slot] = isInteger ? PROP_NUMBER : PROP_FLOAT;
       ctx.objectPropValues[slot] = imm;
-      storeElemImm(base, offset, imm, 8, ctx);
+      if (isInteger) storeElemImm(base, offset, imm, 8, ctx);
+      else {
+        movFloatImm(RAX, imm, ctx);
+        storeElem(base, offset, RAX, 8, ctx);
+      }
     } else if (string !== null) {
       ctx.objectPropValueTypes[slot] = PROP_STRING;
       stringAddr(RAX, string, ctx);
@@ -176,7 +183,7 @@ export function initializeObject(
       storeElem(base, offset, childBase, 8, ctx);
       pushReg(base, ctx);
       ctx.objectDepth++;
-      const ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression);
+      const ok = initializeObject(childBase, childLayout, children, ctx, expr, typeofExpression, isFloat);
       ctx.objectDepth--;
       popReg(base, ctx);
       if (!ok) { ctx.objectInitIndices.pop(); return false; }
@@ -184,7 +191,7 @@ export function initializeObject(
       pushReg(base, ctx);
       if (expr(RAX, value, ctx)) {
         popReg(base, ctx);
-        ctx.objectPropValueTypes[slot] = objectPropType(value, ctx, typeofExpression);
+        ctx.objectPropValueTypes[slot] = objectPropType(value, ctx, typeofExpression, isFloat);
         storeElem(base, offset, RAX, 8, ctx);
       } else popReg(base, ctx);
     }
@@ -206,11 +213,16 @@ export function allocateObject(name: string, properties: ts.PropertyAssignment[]
   return { base, layout };
 }
 
-export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, ctx: CompilerContext, evalExpr: expr, typeofExpression: ValueType): boolean {
+export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, ctx: CompilerContext, evalExpr: expr, typeofExpression: ValueType, isFloat?: FloatType): boolean {
   const imm = numericLiteral(expr);
   if (imm !== undefined) {
     ctx.objectPropValues[access.slot] = imm;
-    storeElemImm(access.base, access.offset, imm, 8, ctx);
+    if (Number.isSafeInteger(imm) && !Object.is(imm, -0))
+      storeElemImm(access.base, access.offset, imm, 8, ctx);
+    else {
+      movFloatImm(R11, imm, ctx);
+      storeElem(access.base, access.offset, R11, 8, ctx);
+    }
   }
   else {
     ctx.objectPropValues[access.slot] = undefined;
@@ -220,7 +232,7 @@ export function storeObjectProperty(access: ObjectAccess, expr: ts.Expression, c
     storeElem(R10, access.offset, R11, 8, ctx);
   }
   ctx.objectPropObjectIds[access.slot] = -1;
-  ctx.objectPropValueTypes[access.slot] = objectPropType(expr, ctx, typeofExpression);
+  ctx.objectPropValueTypes[access.slot] = objectPropType(expr, ctx, typeofExpression, isFloat);
   return true;
 }
 
