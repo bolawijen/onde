@@ -21,7 +21,7 @@ import { switchStatement, switchStatementTable } from "./switch";
 import { addWarning, notLowered, warnUnsupported } from "../diagnostic";
 import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
-import { astInternId, astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals, internAstNames } from "./ast-text";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { arrayLiteralElements } from "./eval-array";
@@ -673,8 +673,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
   // generateModulesInternal's source prepass. Intern every source identifier
   // before lowering so byte-backed lookups have the same complete name set.
   if (index === 0 && table && table.kinds[0] === SyntaxKind.SourceFile) {
-    for (let identifier = 0; identifier < table.kinds.length; identifier++)
-      if (table.kinds[identifier] === SyntaxKind.Identifier) astInternId(table, identifier, ctx);
+    internAstNames(table, ctx);
   } else if (index === 0 && !table && isSourceFile(node)) {
     const pending: ts.Node[] = [node];
     while (pending.length > 0) {
