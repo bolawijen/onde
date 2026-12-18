@@ -13,14 +13,16 @@ export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string |
   if (source === entry) return entryId;
   for (const dependency of dependencies)
     if (dependency.ast === source) return dependency.sourceId;
-  let match: LinkedSource | undefined;
+  let matched = false;
+  let matchedSourceId: string | undefined;
   for (const dependency of dependencies) {
     if (dependency.ast.source !== undefined && dependency.ast.source === source.source) {
-      if (match) return undefined;
-      match = dependency;
+      if (matched) return undefined;
+      matched = true;
+      matchedSourceId = dependency.sourceId;
     }
   }
-  return match === undefined ? undefined : match.sourceId;
+  return matchedSourceId;
 }
 
 export function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
