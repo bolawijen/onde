@@ -8,4 +8,3 @@ test("compiler source detection accepts repository-relative and absolute paths",
   expect(isCompilerSource("src/other.ts")).toBe(false);
   expect(isCompilerSource("foosrc/onde.ts")).toBe(false);
 });
-\n
