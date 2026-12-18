@@ -1,7 +1,7 @@
 import type { CompilerContext } from "./context";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_OPTIONAL_ACCESS, nodeLength } from "../parser/ast";
-import { internTextEquals, readIntern, readNameLocation, readUtf8, writeIntern, writeNameLocation } from "../name";
+import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../parser/ast";
+import { internTextEquals, readIntern, readNameLocation, writeIntern, writeNameLocation } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
 import { astInternId, astNameId, astTextEquals } from "./ast-text";
 import type * as ts from "typescript";
@@ -26,7 +26,7 @@ export function byteInstanceCapacity(table: AstTable, index: number): number | u
       table.kinds[callee] !== SyntaxKind.Identifier ||
       !astTextEquals(table, callee, "Bytes") && !astTextEquals(table, callee, "Uint8Array") ||
       argument === -1 || table.kinds[argument] !== SyntaxKind.NumericLiteral || table.nextSiblings[argument] !== -1) return undefined;
-  const capacity = Number(readUtf8(table.source, table.starts[argument], nodeLength(table, argument)));
+  const capacity = numericLiteralValue(table, argument);
   return Number.isSafeInteger(capacity) && capacity >= 0 ? capacity : undefined;
 }
 
