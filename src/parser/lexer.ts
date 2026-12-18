@@ -396,25 +396,40 @@ function operatorToken(source: Bytes, start: number): number {
   return 0;
 }
 
+type LexerState = { previousKind: number };
+
+function pushToken(state: LexerState, kinds: Bytes, starts: Bytes, kind: number, start: number): number {
+  const index = kinds.length;
+  kinds.push(kind);
+  state.previousKind = kind;
+  starts.setUint32(start);
+  return index;
+}
+
+function recordTokenLengthEntry(tokenLengths: Bytes, index: number, start: number, end: number): void {
+  tokenLengths.setUint32(index);
+  tokenLengths.setUint32(end - start);
+}
+
 export function lex(source: Bytes): LexResult {
   const kinds = new Bytes(16);
   const starts = new Bytes(64);
   const tokenLengths = new Bytes(64);
   let cursor = 0;
-  let previousKind = SyntaxKind.EndOfFileToken;
+  const state: LexerState = { previousKind: SyntaxKind.EndOfFileToken };
 
-  const push = (kind: number, start: number): number => {
-    const index = kinds.length;
-    kinds.push(kind);
-    previousKind = kind;
-    starts.setUint32(start);
-    return index;
-  };
+                                                         
+                               
+                     
+                        
+                            
+                 
+    
 
-  const recordTokenLength = (index: number, start: number, end: number): void => {
-    tokenLengths.setUint32(index);
-    tokenLengths.setUint32(end - start);
-  };
+                                                                                  
+                                  
+                                        
+    
 
   while (cursor < source.length) {
     const byte = source.getUint8(cursor);
@@ -440,7 +455,7 @@ export function lex(source: Bytes): LexResult {
     }
 
     const start = cursor;
-    if (byte === 0x2f && regexCanFollow(previousKind)) {
+    if (byte === 0x2f && regexCanFollow(state.previousKind)) {
       let at = cursor + 1;
       let inClass = false;
       let closed = false;
@@ -461,15 +476,15 @@ export function lex(source: Bytes): LexResult {
       if (!closed) throw new SyntaxError(`unterminated regular expression at byte ${start}`);
       while (at < source.length && isIdentPart(source.getUint8(at))) at++;
       cursor = at;
-      recordTokenLength(push(SyntaxKind.RegularExpressionLiteral, start), start, cursor);
+      recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, SyntaxKind.RegularExpressionLiteral, start), start, cursor);
       continue;
     }
     if (isIdentStart(byte)) {
       cursor++;
       while (cursor < source.length && isIdentPart(source.getUint8(cursor))) cursor++;
       const kind = keywordKind(source, start, cursor);
-      const index = push(kind, start);
-      if (kind === SyntaxKind.Identifier) recordTokenLength(index, start, cursor);
+      const index = pushToken(state, kinds, starts, kind, start);
+      if (kind === SyntaxKind.Identifier) recordTokenLengthEntry(tokenLengths, index, start, cursor);
       continue;
     }
     if (isDigit(byte)) {
@@ -492,7 +507,7 @@ export function lex(source: Bytes): LexResult {
             else break;
           }
           if (cursor === start + 2) throw new SyntaxError(`numeric base prefix requires digits at byte ${start}`);
-          recordTokenLength(push(SyntaxKind.NumericLiteral, start), start, cursor);
+          recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, SyntaxKind.NumericLiteral, start), start, cursor);
           continue;
         }
       }
@@ -510,7 +525,7 @@ export function lex(source: Bytes): LexResult {
         if (cursor < source.length && (source.getUint8(cursor) === 0x2b || source.getUint8(cursor) === 0x2d)) cursor++;
         while (cursor < source.length && (isDigit(source.getUint8(cursor)) || source.getUint8(cursor) === 0x5f)) cursor++;
       }
-      recordTokenLength(push(SyntaxKind.NumericLiteral, start), start, cursor);
+      recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, SyntaxKind.NumericLiteral, start), start, cursor);
       continue;
     }
     // Dispatch from the first byte; operatorToken consumes the longest match.
@@ -527,7 +542,7 @@ export function lex(source: Bytes): LexResult {
         if (source.getUint8(cursor - 1) !== quote)
           throw new SyntaxError(`unterminated string at byte ${start}`);
         const kind = quote === 0x60 ? templateKind(source, start, cursor) : SyntaxKind.StringLiteral;
-        recordTokenLength(push(kind, start), start, cursor);
+        recordTokenLengthEntry(tokenLengths, pushToken(state, kinds, starts, kind, start), start, cursor);
         continue;
       }
       case 0x3d: case 0x21: case 0x3c: case 0x3e:
@@ -537,33 +552,33 @@ export function lex(source: Bytes): LexResult {
         if (operator === 0) throw new SyntaxError(`unknown operator at byte ${cursor}`);
         const length = operator & 0xff;
         cursor += length;
-        push(operator >>> 8, start);
+        pushToken(state, kinds, starts, operator >>> 8, start);
         continue;
       }
-      case 0x28: push(SyntaxKind.OpenParenToken, start); break;
-      case 0x29: push(SyntaxKind.CloseParenToken, start); break;
-      case 0x7b: push(SyntaxKind.OpenBraceToken, start); break;
-      case 0x7d: push(SyntaxKind.CloseBraceToken, start); break;
-      case 0x5b: push(SyntaxKind.OpenBracketToken, start); break;
-      case 0x5d: push(SyntaxKind.CloseBracketToken, start); break;
+      case 0x28: pushToken(state, kinds, starts, SyntaxKind.OpenParenToken, start); break;
+      case 0x29: pushToken(state, kinds, starts, SyntaxKind.CloseParenToken, start); break;
+      case 0x7b: pushToken(state, kinds, starts, SyntaxKind.OpenBraceToken, start); break;
+      case 0x7d: pushToken(state, kinds, starts, SyntaxKind.CloseBraceToken, start); break;
+      case 0x5b: pushToken(state, kinds, starts, SyntaxKind.OpenBracketToken, start); break;
+      case 0x5d: pushToken(state, kinds, starts, SyntaxKind.CloseBracketToken, start); break;
       case 0x2e:
         if (cursor + 2 < source.length && source.getUint8(cursor + 1) === 0x2e &&
             source.getUint8(cursor + 2) === 0x2e) {
           cursor += 3;
-          push(SyntaxKind.DotDotDotToken, start);
+          pushToken(state, kinds, starts, SyntaxKind.DotDotDotToken, start);
           continue;
         }
-        push(SyntaxKind.DotToken, start);
+        pushToken(state, kinds, starts, SyntaxKind.DotToken, start);
         break;
-      case 0x2c: push(SyntaxKind.CommaToken, start); break;
-      case 0x3b: push(SyntaxKind.SemicolonToken, start); break;
-      case 0x3a: push(SyntaxKind.ColonToken, start); break;
+      case 0x2c: pushToken(state, kinds, starts, SyntaxKind.CommaToken, start); break;
+      case 0x3b: pushToken(state, kinds, starts, SyntaxKind.SemicolonToken, start); break;
+      case 0x3a: pushToken(state, kinds, starts, SyntaxKind.ColonToken, start); break;
       default: throw new SyntaxError(`unexpected byte 0x${byte.toString(16)} at ${cursor}`);
     }
     cursor++;
   }
 
-  push(SyntaxKind.EndOfFileToken, source.length);
+  pushToken(state, kinds, starts, SyntaxKind.EndOfFileToken, source.length);
   return {
     tokens: {
       kinds: kinds.buffer.subarray(0, kinds.length),
