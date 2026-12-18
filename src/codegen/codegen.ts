@@ -658,7 +658,8 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       if (expression === -1) {
         movImm(R_RAX, 0, ctx);
       } else {
-        const returnLayout = ctx.funcReturnLayouts[ctx.activeFunction];
+        const activeFunction = ctx.activeFunction;
+        const returnLayout = ctx.funcReturnLayouts[activeFunction];
         if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ObjectLiteralExpression) {
           if (!materializeReturnObject(R_RAX, table, expression, ctx, returnLayout)) return;
         } else if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ConditionalExpression) {
