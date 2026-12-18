@@ -25,25 +25,34 @@ function appendIndexCandidates(candidates: string[], start: number, base: string
 }
 
 function populateModuleCandidates(candidates: string[], importerPath: string, specifier: string): number {
-  if (!specifier.startsWith("./") && !specifier.startsWith("../")) return -1;
+  let isRelativeSpecifier = false;
+  if (specifier.startsWith("./")) isRelativeSpecifier = true;
+  else if (specifier.startsWith("../")) isRelativeSpecifier = true;
+  if (!isRelativeSpecifier) return -1;
 
   const directoryOnly = specifier.endsWith("/");
   const base = pathResolve(importerPath, "..", specifier);
   const extension = pathExtname(base);
   const importerExtension = pathExtname(importerPath);
-  const preferredNodeExtension = importerExtension === ".mts" || importerExtension === ".mjs"
-    ? ".mts"
-    : importerExtension === ".cts" || importerExtension === ".cjs"
-      ? ".cts"
-      : undefined;
+  let preferredNodeExtension: string | undefined;
+  if (importerExtension === ".mts") preferredNodeExtension = ".mts";
+  else if (importerExtension === ".mjs") preferredNodeExtension = ".mts";
+  else if (importerExtension === ".cts") preferredNodeExtension = ".cts";
+  else if (importerExtension === ".cjs") preferredNodeExtension = ".cts";
   const sourceExtensions = preferredNodeExtension === ".mts"
     ? [".mts", ".ts", ".tsx", ".cts"]
     : preferredNodeExtension === ".cts"
       ? [".cts", ".ts", ".tsx", ".mts"]
       : [".ts", ".tsx", ".mts", ".cts"];
-  const sourceExtension = extension === ".ts" || extension === ".tsx" || extension === ".mts" ||
-    extension === ".cts" || extension === ".js" || extension === ".jsx" ||
-    extension === ".mjs" || extension === ".cjs";
+  let sourceExtension = false;
+  if (extension === ".ts") sourceExtension = true;
+  else if (extension === ".tsx") sourceExtension = true;
+  else if (extension === ".mts") sourceExtension = true;
+  else if (extension === ".cts") sourceExtension = true;
+  else if (extension === ".js") sourceExtension = true;
+  else if (extension === ".jsx") sourceExtension = true;
+  else if (extension === ".mjs") sourceExtension = true;
+  else if (extension === ".cjs") sourceExtension = true;
   // A resolver path can produce at most nine alternatives. Keep the backing
   // array fixed-size so the self-host runtime does not need a growable push.
   let count = 0;
