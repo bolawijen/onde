@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { readU32, writeU32 } from "./args";
 import { readNameId, readNameLocation, readIntern, readInternText, writeIntern, writeNameLocation } from "../name";
 import { mmap } from "./syscall";
@@ -99,7 +99,7 @@ export function evalSourceString(
     return decodeSourceString(astText(table, node).slice(1, -1));
 
   if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, node), ctx);
+    const id = astNameId(table, node, ctx);
     const stored = id === -1 ? undefined : readU32(ctx.stringVals, id);
     return stored === undefined || stored === 0 ? undefined : readInternText(stored - 1, ctx);
   }
@@ -138,9 +138,12 @@ export function evalSourceString(
 }
 
 // ─── buffer metadata ────────────────────────────────────────────────────
+export function getBufferById(id: number, ctx: CompilerContext): number {
+  return id < 0 || ctx.bufferSizes[id] === undefined ? -1 : id;
+}
+
 export function getBuffer(name: string, ctx: CompilerContext): number {
-  const id = readIntern(name, ctx);
-  return id === -1 || ctx.bufferSizes[id] === undefined ? -1 : id;
+  return getBufferById(readIntern(name, ctx), ctx);
 }
 
 export function registerBuffer(name: string, size: number, signed: boolean, len: number, ctx: CompilerContext): void {
