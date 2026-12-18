@@ -117,12 +117,13 @@ test("TypeScript boolean unions are not narrowed to boolean", () => {
   expect(emittedStrings(ctx)).not.toContain("boolean");
 });
 
-test("native float compound assignments reject integer-only lowering atomically", () => {
-  const baseline = compileNative("let value = 1.5;");
-  const unsupported = compileNative("let value = 1.5; value += 2;");
+test("native float compound assignments retain float metadata", () => {
+  const ctx = compileNative("let value = 1.5; value += 2;");
+  const valueId = readIntern("value", ctx);
 
-  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
-  expect(unsupported.instructs).toEqual(baseline.instructs);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[valueId]).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("TypeScript float compound assignments retain float metadata", () => {
@@ -133,12 +134,13 @@ test("TypeScript float compound assignments retain float metadata", () => {
   expect(ctx.floatVars[valueId]).toBe(1);
 });
 
-test("native float binary expressions reject integer-only lowering atomically", () => {
-  const baseline = compileNative("let value = 1.5;");
-  const unsupported = compileNative("let value = 1.5; let result = value + 2;");
+test("native float binary expressions retain float result metadata", () => {
+  const ctx = compileNative("let value = 1.5; let result = value + 2;");
+  const resultId = readIntern("result", ctx);
 
-  expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
-  expect(unsupported.instructs).toEqual(baseline.instructs);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[resultId]).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("TypeScript floating compound arithmetic clears stale boolean metadata", () => {
