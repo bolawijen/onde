@@ -1,5 +1,5 @@
 import type * as ts from "typescript";
-import { forEachChild, isIdentifier, isSourceFile } from "typescript";
+import { forEachChild, isIdentifier } from "typescript";
 import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -656,8 +656,8 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
   // before lowering so byte-backed lookups have the same complete name set.
   if (index === 0 && table && table.kinds[0] === SyntaxKind.SourceFile) {
     internAstNames(table, ctx);
-  } else if (index === 0 && !table && isSourceFile(node)) {
-    const pending: ts.Node[] = [node];
+  } else if (index === 0 && !table && (node as ts.Node).kind === SyntaxKind.SourceFile) {
+    const pending: ts.Node[] = [node as ts.Node];
     while (pending.length > 0) {
       const current = pending.pop()!;
       if (isIdentifier(current)) writeIntern(identifierText(current), ctx);
