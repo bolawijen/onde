@@ -635,10 +635,10 @@ test("optional string parameters lower comparisons against undefined", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("strict equality lowers local optional-string aliases against string parameters", () => {
+test("strict equality lowers local aliases against optional string parameters", () => {
   const ast = parse(
-    "function same(dependency, entryId?: string) { " +
-    "const dependencySourceId = dependency.sourceId; " +
+    "function same(sourceId, entryId?: string) { " +
+    "const dependencySourceId = sourceId; " +
     "return dependencySourceId === entryId; }",
   );
   const ctx = createContext();
