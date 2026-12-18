@@ -1,7 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import { parse, parentIndices } from "../harness";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { operatorText } from "../../src/parser/ast";
+
 
 describe("assignment", () => {
   test("parses an indexed target separately", () => {
@@ -18,7 +18,7 @@ describe("assignment", () => {
       SyntaxKind.BinaryExpression,
     ]);
     expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
-    expect(operatorText(ast, 6)).toBe("=");
+    expect(ast.operatorKinds[6]).toBe(SyntaxKind.EqualsToken);
     expect(indexOf.Identifier("value")).toBe(19);
   });
 
