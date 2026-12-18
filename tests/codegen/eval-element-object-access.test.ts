@@ -393,13 +393,17 @@ test("CompilerContext parameter-layout state indexed accesses stay byte-sized", 
 
 
 test("AstTable source parameter declaration is authoritative when cached layout state is unknown", () => {
-  const ast = parse("function read(sourceTable: AstTable) { return sourceTable.nextSiblings; }");
+  const source = "function read(sourceTable: AstTable) { return sourceTable.nextSiblings; }";
+  const bytes = new Bytes(source.length);
+  bytes.writeUtf8(source);
+  const ast = parseNative(bytes);
   const ctx = createContext();
   const rootId = writeIntern("sourceTable", ctx);
-  const fieldId = writeIntern("nextSiblings", ctx);
+  writeIntern("nextSiblings", ctx);
   const declaration = ast.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
   const parameter = ast.kinds.findIndex(kind => kind === SyntaxKind.Parameter);
   const propertyAccess = ast.kinds.findIndex(kind => kind === SyntaxKind.PropertyAccessExpression);
+  const parameterName = ast.firstChildren[parameter];
 
   ctx.activeFunction = 0;
   ctx.funcSources[0] = ast;
@@ -411,6 +415,6 @@ test("AstTable source parameter declaration is authoritative when cached layout 
   writeNameLocation(rootId, ctx);
 
   expect(ast.parameterTypes[parameter]).toBe(9);
-  expect(astNameId(ast, ast.firstChildren[declaration] < 0 ? -1 : ast.firstChildren[parameter], ctx)).toBe(rootId);
+  expect(astNameId(ast, parameterName, ctx)).toBe(rootId);
   expect(tableObjectAccess(ast, propertyAccess, ctx, () => false)?.offset).toBe(4 * 8);
 });
