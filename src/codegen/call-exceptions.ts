@@ -9,7 +9,7 @@ export function checkCallException(ctx: CompilerContext): void {
   if (!handle) return;
   ctx.instructs.push(0x85, 0xd2); // test edx, edx
   const normal = jccFalse(0x84, ctx); // jz normal continuation
-  handle(ctx);
+  ctx.callExceptionHandler();
   patchJump(normal, ctx.instructs.length, ctx);
 }
 

@@ -390,7 +390,8 @@ function saveEntryStackBase(ctx: CompilerContext): void {
   ctx.entryStackBaseReady = true;
 }
 
-function handleCallException(ctx: CompilerContext): void {
+function handleCallException(): void {
+  const ctx = this as CompilerContext;
   const handlerIndex = ctx.exceptionJumps.length - 1;
   const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
   if (inFunction(ctx)) {
