@@ -530,9 +530,9 @@ const PARAM_STORAGE_STRING = 4;
 const PARAM_STORAGE_STRING_ELEMENTS = 8;
 const PARAM_STORAGE_BOOLEAN = 16;
 
-function functionParameterStorage(
+function functionParameterAnnotation(
   table: AstTable, declaration: number, parameterIndex: number,
-): number | undefined {
+): string | undefined {
   let parameter = table.firstChildren[declaration];
   if (parameter === -1) return undefined;
   parameter = table.nextSiblings[parameter];
@@ -554,18 +554,36 @@ function functionParameterStorage(
         }
       }
       if (end < start) return undefined;
-      const annotation = readUtf8(table.source, start, end - start);
-      if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_BYTES;
-      if (/\[\s*\]/.test(annotation) || /(^|[^\w$])(?:ReadonlyArray|Array)\s*</.test(annotation))
-        return PARAM_STORAGE_ARRAY |
-          (/(^|[^\w$])string([^\w$]|$)/.test(annotation) ? PARAM_STORAGE_STRING_ELEMENTS : 0);
-      if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_STRING;
-      if (/^\s*:\s*boolean\s*$/.test(annotation)) return PARAM_STORAGE_BOOLEAN;
-      return undefined;
+      return readUtf8(table.source, start, end - start);
     }
     current++;
     parameter = table.nextSiblings[parameter];
   }
+  return undefined;
+}
+
+export function functionParameterType(
+  table: AstTable, declaration: number, parameterIndex: number,
+): string | undefined {
+  const annotation = functionParameterAnnotation(table, declaration, parameterIndex);
+  if (annotation === undefined) return undefined;
+  if (/^\s*:\s*boolean\s*$/.test(annotation)) return "boolean";
+  if (/^\s*:\s*number\s*$/.test(annotation)) return "number";
+  if (/^\s*:\s*string\s*$/.test(annotation)) return "string";
+  return undefined;
+}
+
+function functionParameterStorage(
+  table: AstTable, declaration: number, parameterIndex: number,
+): number | undefined {
+  const annotation = functionParameterAnnotation(table, declaration, parameterIndex);
+  if (annotation === undefined) return undefined;
+  if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_BYTES;
+  if (/\[\s*\]/.test(annotation) || /(^|[^\w$])(?:ReadonlyArray|Array)\s*</.test(annotation))
+    return PARAM_STORAGE_ARRAY |
+      (/(^|[^\w$])string([^\w$]|$)/.test(annotation) ? PARAM_STORAGE_STRING_ELEMENTS : 0);
+  if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_STRING;
+  if (/^\s*:\s*boolean\s*$/.test(annotation)) return PARAM_STORAGE_BOOLEAN;
   return undefined;
 }
 
