@@ -1,7 +1,7 @@
 import type { CompilerContext } from "../codegen/context";
-import { plugin } from "../plugin";
-import { collectionCall, collectionSize, constructCollection } from "./Collection";
-import { MAP_KIND } from "./runtime";
+import type { OndeModule } from "../plugin";
+import { collectionCall, collectionSize, constructCollection } from "../api-internal/Collection";
+import { MAP_KIND } from "../api-internal/runtime";
 
 export function construct(args: number, ctx: CompilerContext): number {
   return constructCollection(args, ctx, MAP_KIND);
@@ -25,5 +25,5 @@ export function size(args: number, ctx: CompilerContext): number {
   return collectionSize(args, ctx, MAP_KIND);
 }
 
-plugin([["Map", "object", ["constructor", "set", "get", "has", "delete", "clear", "size"],
-  [construct, set, get, has, deleteEntry, clear, size]]]);
+export const api: OndeModule[] = [["Map", "object", ["constructor", "set", "get", "has", "delete", "clear", "size"],
+  [construct, set, get, has, deleteEntry, clear, size]]];

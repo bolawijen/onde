@@ -1,4 +1,4 @@
-import "../src/plugins/index";
+import { modules } from "../src/plugins/index";
 import * as codegen from "../src/codegen";
 import createContext, { CompilerContext } from "../src/codegen/context";
 import { Bytes } from "../src/bytes";
@@ -78,7 +78,7 @@ export function statementIndices(ast: AstTable): number[] {
 
 function testContext(initial = {}) {
   const ctx = createContext()
-  ctx.modules = loadModules()
+  ctx.modules = loadModules(modules)
   Object.assign(ctx, initial)
   return ctx
 }

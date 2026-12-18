@@ -1,21 +1,25 @@
-// Bundled API plugins register static module records here. Core syntax
-// lowerers are always included independently of these API modules.
-import "./console";
-import "./process";
-import "./path";
-import "./fs";
-import "./bun";
-import "./math";
-import "./array";
-import "../api/ArrayBuffer";
-import "../api/DataView";
-import "../api/Map";
-import "../api/Set";
-import "../api/TextEncoder";
+// Static API registry. Importing a spec has no registration side effects.
+import type { OndeModule } from "../plugin";
+import { api as consoleApi } from "./console";
+import { api as processApi } from "./process";
+import { api as pathApi } from "./path";
+import { api as fsApi } from "./fs";
+import { api as bunApi } from "./bun";
+import { api as mathApi } from "./math";
+import { api as arrayApi } from "./array";
+import { api as arrayBufferApi } from "../api/ArrayBuffer";
+import { api as dataViewApi } from "../api/DataView";
+import { api as mapApi } from "../api/Map";
+import { api as setApi } from "../api/Set";
+import { api as textEncoderApi } from "../api/TextEncoder";
 
-// Always-on syntax lowering for built-in values. These exports are not
-// package-configurable API plugins: ordinary object, array, and string
-// syntax remains available in every compilation.
+export const modules: OndeModule[] = [
+  ...consoleApi, ...processApi, ...pathApi, ...fsApi, ...bunApi, ...mathApi,
+  ...arrayApi, ...arrayBufferApi, ...dataViewApi, ...mapApi, ...setApi,
+  ...textEncoderApi,
+];
+
+// Always-on syntax lowerers are not global API modules.
 export * from "../codegen/object";
 export * from "../codegen/array";
 export * from "../codegen/string";

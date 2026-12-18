@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "../codegen/context";
 import { ARG_FLOAT_REGISTER, ARG_NUMBER, ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
 import { addImm, cmpJccFalse, cvtsi2sd, jmp, maxSd, movFloatImm, movQRegFromXmm, movQXmmFromReg, popReg, pushReg, subImm, ucomisd, patchJump } from "../codegen/control-flow";
-import { plugin } from "../plugin";
+import type { OndeModule } from "../plugin";
 import { floatValue } from "../codegen/arith";
 import { isNameVarRegister } from "../name";
 
@@ -173,4 +173,4 @@ export function maxExpressions(
   return REG_RAX;
 }
 
-plugin([["Math", "object", ["max"], [max]]]);
+export const api: OndeModule[] = [["Math", "object", ["max"], [max]]];

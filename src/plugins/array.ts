@@ -6,7 +6,7 @@ import {
 import type { CompilerContext } from "../codegen/context";
 import { movImm } from "../codegen/control-flow";
 import { runtimeArrayIdentityCheck } from "../codegen/runtime-array-registry";
-import { plugin } from "../plugin";
+import type { OndeModule } from "../plugin";
 
 const RAX = 0;
 
@@ -58,4 +58,4 @@ export function isArray(args: number, ctx: CompilerContext): number {
   throw new TypeError(`Array.isArray cannot classify an unknown runtime value yet${detail}`);
 }
 
-plugin([["Array", "object", ["isArray"], [isArray]]]);
+export const api: OndeModule[] = [["Array", "object", ["isArray"], [isArray]]];

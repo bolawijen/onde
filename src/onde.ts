@@ -2,7 +2,7 @@ import { resolve as pathResolve, basename as pathBasename } from "path";
 import { parseSourceText } from "./parser/source";
 import { isSelfhostBuildInvocation } from "./parser/selfhost-mode";
 import { openSync, closeSync, chmodSync, writeSync, readFileSync } from "fs";
-import "./plugins/index";
+import { modules } from "./plugins/index";
 import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
 import { exitProcess } from "./codegen/syscall.ts";
@@ -97,7 +97,7 @@ if (process.env.NODE_ENV !== 'test')
   console.log("== ONDE ==\nCompiling source...");
 
 // ─── Parse ───────────────────────────────────────────────────────────────
-context.modules = loadModules()
+context.modules = loadModules(modules)
 let sourcePath = Bun.argv[2];
 if (isInlineInvocation()) sourcePath = "inline.ts";
 let sourceText: string;

@@ -1,31 +1,30 @@
 import type { CompilerContext } from "./codegen/context";
 
-// ─── onde extension module table ──────────────────────────────────────────
-// Inputs are compact tuples; registered modules are immediately flattened into
-// parallel columns so runtime module records are never arrays of objects.
+// API modules declare a static TypeScript spec. Every exported emitter receives
+// the compact argument-list id and the compiler context.
 export type OndeFunction = (args: number, ctx: CompilerContext) => any;
 export type OndeModule = [string, string, string[], OndeFunction[]];
-export type OndePlugin = OndeModule[];
-export type Build = OndeModule[];
 
 type ModuleTable = [string[], string[], number[], number[], string[], OndeFunction[]];
 
-const moduleSpecifiers: string[] = [];
-const moduleLoaders: string[] = [];
-const moduleMemberStarts: number[] = [];
-const moduleMemberCounts: number[] = [];
-const moduleMemberNames: string[] = [];
-const moduleMemberFunctions: OndeFunction[] = [];
+export function loadModules(modules: readonly OndeModule[]): ModuleTable {
+  const moduleSpecifiers: string[] = [];
+  const moduleLoaders: string[] = [];
+  const moduleMemberStarts: number[] = [];
+  const moduleMemberCounts: number[] = [];
+  const moduleMemberNames: string[] = [];
+  const moduleMemberFunctions: OndeFunction[] = [];
 
-export function plugin(contributed: OndePlugin): void {
-  for (let moduleIndex = 0; moduleIndex < contributed.length; moduleIndex++) {
-    const module = contributed[moduleIndex];
+  for (let moduleIndex = 0; moduleIndex < modules.length; moduleIndex++) {
+    const module = modules[moduleIndex];
     const outputIndex = moduleSpecifiers.length;
     moduleSpecifiers[outputIndex] = module[0];
     moduleLoaders[outputIndex] = module[1];
     moduleMemberStarts[outputIndex] = moduleMemberNames.length;
     const names = module[2];
     const functions = module[3];
+    if (names.length !== functions.length)
+      throw new TypeError(`API module "${module[0]}" has mismatched member specs`);
     moduleMemberCounts[outputIndex] = names.length;
     for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
       const outputMember = moduleMemberNames.length;
@@ -33,29 +32,20 @@ export function plugin(contributed: OndePlugin): void {
       moduleMemberFunctions[outputMember] = functions[memberIndex];
     }
   }
-}
 
-export function loadModules(): ModuleTable {
   return [
-    moduleSpecifiers,
-    moduleLoaders,
-    moduleMemberStarts,
-    moduleMemberCounts,
-    moduleMemberNames,
-    moduleMemberFunctions,
+    moduleSpecifiers, moduleLoaders, moduleMemberStarts,
+    moduleMemberCounts, moduleMemberNames, moduleMemberFunctions,
   ];
 }
 
-// Is `specifier` a module contributed by an enabled extension?
 export function isModule(specifier: string, ctx: CompilerContext): boolean {
   const specifiers = ctx.modules[0];
-  for (let index = 0; index < specifiers.length; index++) {
+  for (let index = 0; index < specifiers.length; index++)
     if (specifiers[index] === specifier) return true;
-  }
   return false;
 }
 
-// The member a <specifier>.<member>(...) call resolves to.
 export function resolveMember(specifier: string, member: string, ctx: CompilerContext): OndeFunction | undefined {
   const specifiers = ctx.modules[0];
   const starts = ctx.modules[2];

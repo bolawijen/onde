@@ -8,11 +8,11 @@ import {
 } from "../codegen/control-flow";
 import { CMP_GE, CMP_LE, CMP_LT } from "../codegen/ops";
 import { exitProcess } from "../codegen/syscall";
-import { plugin } from "../plugin";
+import type { OndeModule } from "../plugin";
 import {
   apiBufferId, apiBufferLength, loadApiFloat64, loadApiInteger, loadApiValue, readApiNumber,
-} from "./arguments";
-import { ARRAY_BUFFER_KIND, DATA_VIEW_KIND, clearApiResult, setApiResult } from "./runtime";
+} from "../api-internal/arguments";
+import { ARRAY_BUFFER_KIND, DATA_VIEW_KIND, clearApiResult, setApiResult } from "../api-internal/runtime";
 
 const RAX = 0;
 const R8 = 8;
@@ -123,5 +123,5 @@ export function byteLength(args: number, ctx: CompilerContext): number {
   return RAX;
 }
 
-plugin([["DataView", "object", ["constructor", "getUint8", "setFloat64", "byteLength"],
-  [construct, getUint8, setFloat64, byteLength]]]);
+export const api: OndeModule[] = [["DataView", "object", ["constructor", "getUint8", "setFloat64", "byteLength"],
+  [construct, getUint8, setFloat64, byteLength]]];

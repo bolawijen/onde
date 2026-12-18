@@ -1,5 +1,5 @@
 import type { CompilerContext } from "../codegen/context";
-import { plugin } from "../plugin";
+import type { OndeModule } from "../plugin";
 import { emitRuntimeException } from "../codegen/call-exceptions";
 import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, SYS_MUNMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE, checkSyscallResult } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
@@ -540,8 +540,8 @@ export function writevSync(args: number, ctx: CompilerContext): void {
   checkSyscallResult(ctx);
 }
 
-plugin([[
+export const api: OndeModule[] = [[
   "fs", "object",
   ["openSync", "closeSync", "readSync", "readFileSync", "existsSync", "chmodSync", "writeSync", "writevSync"],
   [openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync],
-]]);
+]];

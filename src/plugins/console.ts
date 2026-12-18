@@ -1,5 +1,5 @@
 import type { CompilerContext } from "../codegen/context";
-import { plugin } from "../plugin";
+import type { OndeModule } from "../plugin";
 import { SYS_WRITE } from "../codegen/syscall";
 import { ARG_NUMBER, ARG_STRING, readArgCount, readArgKind, readArgString, readArgValue } from "../codegen/args";
 import { utf8ByteLength } from "../name";
@@ -56,4 +56,4 @@ export function error(args: number, ctx: CompilerContext): void {
   writeConsole(args, ctx, STDERR);
 }
 
-plugin([["console", "object", ["log", "error"], [log, error]]]);
+export const api: OndeModule[] = [["console", "object", ["log", "error"], [log, error]]];

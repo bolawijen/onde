@@ -1,5 +1,5 @@
 import type { CompilerContext } from "../codegen/context";
-import { plugin } from "../plugin";
+import type { OndeModule } from "../plugin";
 import { mmap as mmapMemory, SYS_CLOCK_GETTIME, SYS_EXECVE, checkSyscallResult } from "../codegen/syscall";
 import { ARG_LIST, ARG_NUMBER, readArgCount, readArgKind, readArgNumber, readArgString, readArgValue } from "../codegen/args";
 import { MAX_MMAP_SIZE } from "../codegen/syscall";
@@ -93,7 +93,7 @@ export function nanoseconds(args: number, ctx: CompilerContext): number {
 const memberNames = ["mmap", "spawn", "nanoseconds"];
 const memberFunctions = [mmap, spawn, nanoseconds];
 
-plugin([
+export const api: OndeModule[] = [
   ["bun", "object", memberNames, memberFunctions],
   ["Bun", "object", memberNames, memberFunctions],
-]);
+];

@@ -1,5 +1,5 @@
 import type { CompilerContext } from "../codegen/context";
-import { plugin } from "../plugin";
+import type { OndeModule } from "../plugin";
 import { exitProcess, exitProcessReg } from "../codegen/syscall";
 import { ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
 
@@ -28,7 +28,7 @@ export function exit(args: number, ctx: CompilerContext): void {
 export function cwd(_args: number, _ctx: CompilerContext): void {
 }
 
-plugin([["process", "object", ["exit", "cwd"], [exit, cwd]]]);
+export const api: OndeModule[] = [["process", "object", ["exit", "cwd"], [exit, cwd]]];
 
 // Ganti dengan yang benar:
 
