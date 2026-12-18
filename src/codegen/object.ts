@@ -63,7 +63,7 @@ function objectAccessPath(
 
 function objectBaseRegister(root: string, ctx: CompilerContext): number | undefined {
   const location = readNameLocation(readIntern(root, ctx), ctx);
-  if (location?.kind === "global" && location.register !== undefined) return location.register;
+  if (location !== undefined && location.kind === "global" && location.register !== undefined) return location.register;
   if (location) {
     loadNameLocation(8, location, ctx.functionFrame ?? undefined, ctx);
     return 8;
@@ -108,13 +108,14 @@ function staticExpressionTruthiness(expr: ts.Expression, ctx: CompilerContext): 
 }
 
 function objectPropType(expr: ts.Expression, ctx: CompilerContext, typeofExpression: ValueType, isFloat?: FloatType): number {
-  if (isFloat?.(expr, ctx)) return PROP_FLOAT;
+  const floatExpression = isFloat !== undefined && isFloat(expr, ctx);
+  if (floatExpression) return PROP_FLOAT;
   // Exponentiation is a numeric operation even when its operands are
   // identifiers whose value types are not statically tracked.
   if (expr.kind === ts.SyntaxKind.BinaryExpression) {
     const binary = expr as ts.BinaryExpression;
     const operator = binary.operatorToken.kind;
-    if (operator === SyntaxKind.AsteriskAsteriskToken) return isFloat?.(expr, ctx) ? PROP_FLOAT : PROP_NUMBER;
+    if (operator === SyntaxKind.AsteriskAsteriskToken) return floatExpression ? PROP_FLOAT : PROP_NUMBER;
     if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken) {
       const known = staticExpressionTruthiness(binary.left, ctx);
       if (known !== undefined) {
