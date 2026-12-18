@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { readIntern } from "../../src/name";
 import {
-  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNKNOWN,
+  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING,
 } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 
