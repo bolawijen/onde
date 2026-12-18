@@ -9,16 +9,23 @@ export function astText(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
 }
 
+function nameIdsFor(ctx: CompilerContext): number[] {
+  if (ctx.astNameIds !== undefined) return ctx.astNameIds;
+  const ids: number[] = [];
+  ctx.astNameIds = ids;
+  return ids;
+}
+
 /** Resolve an identifier through its parser-assigned symbol ID. */
 export function astNameId(table: AstTable, index: number, ctx: CompilerContext): number {
   const symbol = table.nameIds[index];
   if (symbol < 0) return -1;
-  const cached = ctx.astNameIds[symbol];
+  const cached = nameIdsFor(ctx)[symbol];
   if (cached !== undefined) return cached;
   const text = identifierTextForId(symbol);
   if (text === undefined) return -1;
   const id = readIntern(text, ctx);
-  ctx.astNameIds[symbol] = id;
+  nameIdsFor(ctx)[symbol] = id;
   return id;
 }
 
@@ -26,12 +33,12 @@ export function astNameId(table: AstTable, index: number, ctx: CompilerContext):
 export function astInternId(table: AstTable, index: number, ctx: CompilerContext): number {
   const symbol = table.nameIds[index];
   if (symbol < 0) return -1;
-  const cached = ctx.astNameIds[symbol];
+  const cached = nameIdsFor(ctx)[symbol];
   if (cached !== undefined && cached >= 0) return cached;
   const text = identifierTextForId(symbol);
   if (text === undefined) return -1;
   const id = writeIntern(text, ctx);
-  ctx.astNameIds[symbol] = id;
+  nameIdsFor(ctx)[symbol] = id;
   return id;
 }
 
