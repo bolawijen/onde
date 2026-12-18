@@ -94,3 +94,16 @@ test("defaulted source parameter keeps the caller's supplied argument", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
 });
+
+test("defaulted source boolean parameter uses false when omitted", () => {
+  const ast = parse("function withDefault(enabled = false) { return enabled; } withDefault();");
+  const ctx = createContext();
+  collectFunctions(ast, ctx);
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+
+  expect(sourceUserCall(0, ast, call, ctx, () => true)).toBe(true);
+  functionBlobs(0, ast, ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
+});
