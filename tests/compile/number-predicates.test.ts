@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../src/name";
+import { createContext } from "../../src/codegen/context";
+import { updateNameByOne } from "../../src/codegen/eval-storage";
+import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
 
 test("Number predicates fold numeric literals", () => {
   const ctx = compile(`
@@ -53,19 +55,26 @@ test("Number predicates lower floating-point locals", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("packed identifier updates invalidate nullish and boolean metadata", () => {
-  const ctx = compile(
-    "let absent = undefined; absent++; " +
-    "let nullable = null; nullable++; " +
-    "let flag = true; flag--;",
-  );
+test("identifier numeric updates invalidate stale primitive metadata", () => {
+  for (const metadata of ["undefined", "null", "boolean", "string"] as const) {
+    const ctx = createContext();
+    const id = writeIntern("value", ctx);
+    writeNameLocation(id, ctx);
+    if (metadata === "undefined") ctx.undefinedVars[id] = 1;
+    if (metadata === "null") ctx.nullVars[id] = 1;
+    if (metadata === "boolean") ctx.booleanVars[id] = 1;
+    if (metadata === "string") {
+      ctx.runtimeStringVars[id] = 1;
+      ctx.stringVals[id] = 1;
+    }
 
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  for (const name of ["absent", "nullable", "flag"]) {
-    const id = readIntern(name, ctx);
+    expect(updateNameByOne(id, true, ctx)).toBe(true);
     expect(ctx.undefinedVars[id]).toBe(0);
     expect(ctx.nullVars[id]).toBe(0);
     expect(ctx.booleanVars[id]).toBe(0);
+    expect(ctx.runtimeStringVars[id]).toBe(0);
+    expect(ctx.stringVals[id]).toBe(0);
+    expect(ctx.floatVars[id]).toBe(0);
     expect(ctx.integerVars[id]).toBe(1);
   }
 });
