@@ -48,7 +48,12 @@ function loadModuleTarget(
   if (state.loaded.has(targetId)) return undefined;
   const target = state.parseSource(targetId, state.readSource(targetId));
   state.loaded.set(targetId, target);
-  state.modules.push({ specifier, sourceId: targetId, ast: target });
+  state.modules.push({
+    specifier,
+    ast: target,
+    sourceId: targetId,
+    importerId: undefined,
+  });
   return target;
 }
 
