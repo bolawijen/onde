@@ -2,6 +2,10 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { readIntern } from "../../src/name";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
+import { typedArrayElementWidth } from "../../src/codegen/eval-element-access";
+import { SyntaxKind } from "../../src/parser/syntax";
+import { astTextEquals } from "../../src/codegen/ast-text";
+import { parse } from "../harness";
 
 test("AstTable SoA columns and Bytes fields expose their runtime lengths", () => {
   const ctx = compile(
@@ -151,4 +155,51 @@ test("fixed CompilerContext exposes exception and finalizer runtime arrays", () 
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+test("typed-array element access preserves AstTable column widths and signedness", () => {
+  const fields = [
+    ["kinds", 2],
+    ["firstChildren", -4],
+    ["nextSiblings", -4],
+    ["starts", 4],
+    ["operatorKinds", 2],
+    ["numericValues", 8],
+    ["nameIds", -4],
+    ["literalStarts", 4],
+    ["literalLengths", 4],
+    ["literalValid", 1],
+    ["parameterTypes", 1],
+    ["parameterInitializers", -4],
+    ["returnTypes", 1],
+    ["flags", 1],
+    ["tails", -4],
+    ["owners", -4],
+    ["ends", 4],
+  ] as const;
+  const declarations = fields.map(([field], index) =>
+    "const value" + index + " = table." + field + "[index];"
+  );
+  const ast = parse("function read(table, index) { " + declarations.join(" ") + " return value0; }");
+  const actual: number[] = [];
+
+  for (let node = 0; node < ast.kinds.length; node++) {
+    if (ast.kinds[node] !== SyntaxKind.ElementAccessExpression) continue;
+    const object = ast.firstChildren[node];
+    const receiver = ast.firstChildren[object];
+    const property = ast.nextSiblings[receiver];
+    const field = fields.find(([name]) => astTextEquals(ast, property, name) === true);
+    if (field) actual.push(typedArrayElementWidth(ast, object) ?? 0);
+  }
+
+  expect(actual).toEqual(fields.map(([, width]) => width));
+});
+
+test("ordinary number-array indexing keeps the eight-byte fallback", () => {
+  const ast = parse("function read(values, index) { return values[index]; }");
+  const access = ast.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  const object = ast.firstChildren[access];
+
+  expect(typedArrayElementWidth(ast, object)).toBeUndefined();
+  const ctx = compile("function read(values, index) { return values[index]; }");
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });

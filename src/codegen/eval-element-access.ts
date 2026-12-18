@@ -215,6 +215,37 @@ function tableObjectElementAccess(
   return true;
 }
 
+/**
+ * Returns the load width for AST-table typed-array columns. Positive widths
+ * are zero-extended; negative widths are sign-extended. Unlisted properties
+ * retain the existing eight-byte number-array/object representation.
+ */
+export function typedArrayElementWidth(table: AstTable, object: number): number | undefined {
+  if (table.kinds[object] !== SyntaxKind.PropertyAccessExpression) return undefined;
+  const receiver = table.firstChildren[object];
+  const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+  if (property < 0) return undefined;
+
+  if (astTextEquals(table, property, "kinds") === true ||
+      astTextEquals(table, property, "operatorKinds") === true) return 2;
+  if (astTextEquals(table, property, "firstChildren") === true ||
+      astTextEquals(table, property, "nextSiblings") === true ||
+      astTextEquals(table, property, "nameIds") === true ||
+      astTextEquals(table, property, "parameterInitializers") === true ||
+      astTextEquals(table, property, "tails") === true ||
+      astTextEquals(table, property, "owners") === true) return -4;
+  if (astTextEquals(table, property, "starts") === true ||
+      astTextEquals(table, property, "literalStarts") === true ||
+      astTextEquals(table, property, "literalLengths") === true ||
+      astTextEquals(table, property, "ends") === true) return 4;
+  if (astTextEquals(table, property, "literalValid") === true ||
+      astTextEquals(table, property, "parameterTypes") === true ||
+      astTextEquals(table, property, "returnTypes") === true ||
+      astTextEquals(table, property, "flags") === true) return 1;
+  if (astTextEquals(table, property, "numericValues") === true) return 8;
+  return undefined;
+}
+
 export function tableElementAccess(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
@@ -250,8 +281,11 @@ export function tableElementAccess(
     const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
       ? table.firstChildren[obj] : -1;
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    const size = property !== -1 && astTextEquals(table, property, "buffer") === true ? 1 : 8;
-    loadElemIndexed(dest, baseReg, indexReg, size, false, ctx);
+    const bufferAccess = property !== -1 && astTextEquals(table, property, "buffer") === true;
+    const typedWidth = typedArrayElementWidth(table, obj);
+    const width = bufferAccess ? 1 : typedWidth ?? 8;
+    const size = width < 0 ? -width : width;
+    loadElemIndexed(dest, baseReg, indexReg, size, width < 0, ctx);
     return true;
   }
   if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
