@@ -604,7 +604,7 @@ export function parse(source: Bytes): AstTable {
           else break;
         }
         if (tokens.kinds[token] !== SyntaxKind.CloseParenToken)
-          throw new SyntaxError(`expected ')' after arrow parameters at byte ${tokens.starts[token]}`);
+          throw new SyntaxError(`expected ')' after arrow parameters at byte ${tokens.starts[token]} (opening ${start}, token ${tokens.kinds[token]}, previous ${tokens.kinds[token - 1]})`);
         token++;
         if (tokens.kinds[token] === SyntaxKind.ColonToken) {
           const returnTypeStart = token + 1;
