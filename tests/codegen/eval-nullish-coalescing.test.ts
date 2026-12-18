@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";
-import { operatorText } from "../../src/parser/ast";
 import { parse } from "../harness";
 
 function compileNullish(source: string) {
   const table = parse(source);
   expect(table.kinds.some((kind, node) =>
-    kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "??",
+    kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === SyntaxKind.QuestionQuestionToken,
   )).toBe(true);
   const ctx = createContext();
   generate(table, ctx);
