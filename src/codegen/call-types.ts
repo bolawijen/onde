@@ -589,6 +589,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
+    if (id !== -1 && ctx.undefinedVars[id] === 1) return "undefined";
     if (id !== -1 && ctx.booleanVars[id] === 1) return "boolean";
     if (id !== -1 && ctx.activeFunction !== undefined && ctx.activeFunction >= 0) {
       const fi = ctx.activeFunction;
