@@ -310,45 +310,44 @@ export function resolveOperand(
 }
 
 // Materialize an AST-table logical condition as 0 or 1 while preserving
-// short-circuit evaluation. This is needed by compound conditions in selfhost.
-type BooleanLoweringState = { falseJumps: number[]; doneJumps: number[] };
-
+// short-circuit evaluation. Keep jump lists as local arrays so native lowering
+// does not need to resolve array methods through an object property.
 function appendConditionFalseJump(
-  table: AstTable, index: number, ctx: CompilerContext, state: BooleanLoweringState,
+  table: AstTable, index: number, falseJumps: number[], ctx: CompilerContext,
 ): boolean {
   const condition = resolveCondition(table, ctx, index);
   if (!condition) return false;
   cmp(condition.left, condition.right, ctx);
-  state.falseJumps.push(jccFalse(condition.jcc, ctx));
+  falseJumps.push(jccFalse(condition.jcc, ctx));
   return true;
 }
 
 function emitAndBranches(
   dest: number, table: AstTable, rightIndex: number, leftJcc: number,
-  state: BooleanLoweringState, ctx: CompilerContext,
+  falseJumps: number[], doneJumps: number[], ctx: CompilerContext,
 ): boolean {
-  state.falseJumps.push(jccFalse(leftJcc, ctx));
-  if (!appendConditionFalseJump(table, rightIndex, ctx, state)) return false;
+  falseJumps.push(jccFalse(leftJcc, ctx));
+  if (!appendConditionFalseJump(table, rightIndex, falseJumps, ctx)) return false;
   movImm(dest, 1, ctx);
-  state.doneJumps.push(jmp(ctx));
+  doneJumps.push(jmp(ctx));
   return true;
 }
 
-function emitOrLeftTrueBranch(dest: number, leftJcc: number, state: BooleanLoweringState, ctx: CompilerContext): void {
+function emitOrLeftTrueBranch(dest: number, leftJcc: number, doneJumps: number[], ctx: CompilerContext): void {
   const testRight = jccFalse(leftJcc, ctx);
   movImm(dest, 1, ctx);
-  state.doneJumps.push(jmp(ctx));
+  doneJumps.push(jmp(ctx));
   patchJump(testRight, ctx.instructs.length, ctx);
 }
 
 function emitOrBranches(
   dest: number, table: AstTable, rightIndex: number, leftJcc: number,
-  state: BooleanLoweringState, ctx: CompilerContext,
+  falseJumps: number[], doneJumps: number[], ctx: CompilerContext,
 ): boolean {
-  emitOrLeftTrueBranch(dest, leftJcc, state, ctx);
-  if (!appendConditionFalseJump(table, rightIndex, ctx, state)) return false;
+  emitOrLeftTrueBranch(dest, leftJcc, doneJumps, ctx);
+  if (!appendConditionFalseJump(table, rightIndex, falseJumps, ctx)) return false;
   movImm(dest, 1, ctx);
-  state.doneJumps.push(jmp(ctx));
+  doneJumps.push(jmp(ctx));
   return true;
 }
 
@@ -357,12 +356,12 @@ function patchBooleanJumps(jumps: number[], target: number, ctx: CompilerContext
     patchJump(jumps[index], target, ctx);
 }
 
-function emitBooleanResult(dest: number, state: BooleanLoweringState, ctx: CompilerContext): void {
+function emitBooleanResult(dest: number, falseJumps: number[], doneJumps: number[], ctx: CompilerContext): void {
   const falseTarget = ctx.instructs.length;
   movImm(dest, 0, ctx);
   const end = ctx.instructs.length;
-  patchBooleanJumps(state.falseJumps, falseTarget, ctx);
-  patchBooleanJumps(state.doneJumps, end, ctx);
+  patchBooleanJumps(falseJumps, falseTarget, ctx);
+  patchBooleanJumps(doneJumps, end, ctx);
 }
 
 function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
@@ -373,17 +372,22 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
     return false;
   }
   cmp(left.left, left.right, ctx);
-  const state: BooleanLoweringState = { falseJumps: [], doneJumps: [] };
+  const falseJumps: number[] = [];
+  const doneJumps: number[] = [];
   if (table.operatorKinds[index] === SyntaxKind.AmpersandAmpersandToken) {
-    if (!emitAndBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) {
+    if (!emitAndBranches(
+      dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, falseJumps, doneJumps, ctx,
+    )) {
       ctx.instructs.length = checkpoint;
       return false;
     }
-  } else if (!emitOrBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) {
+  } else if (!emitOrBranches(
+    dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, falseJumps, doneJumps, ctx,
+  )) {
     ctx.instructs.length = checkpoint;
     return false;
   }
-  emitBooleanResult(dest, state, ctx);
+  emitBooleanResult(dest, falseJumps, doneJumps, ctx);
   return true;
 }
 
