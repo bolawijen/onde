@@ -16,6 +16,22 @@ export function astNameId(table: AstTable, index: number, ctx: CompilerContext):
 export function astTextEquals(table: AstTable, index: number, value: string): boolean {
   const start = table.starts[index];
   const length = nodeLength(table, index);
+
+  // Compiler keywords and builtin names are ASCII. Keep their hot path
+  // allocation-free; only use UTF-8 encoding for non-ASCII caller strings.
+  if (value.length === length) {
+    let ascii = true;
+    for (let offset = 0; offset < length; offset++) {
+      const code = value.charCodeAt(offset);
+      if (code > 0x7f) {
+        ascii = false;
+        break;
+      }
+      if (table.source.getUint8(start + offset) !== code) return false;
+    }
+    if (ascii) return true;
+  }
+
   const encoded = new TextEncoder().encode(value);
   if (length !== encoded.length) return false;
   for (let offset = 0; offset < length; offset++)
