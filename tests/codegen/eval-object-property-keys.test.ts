@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { readIntern } from "../../src/name";
 import {
-  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED,
+  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED, PROP_UNKNOWN,
 } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
 
@@ -117,7 +117,9 @@ test("shorthand nullish metadata is invalidated after reassignment", () => {
   expect(ctx.objectPropValueTypes[beforeAbsent]).toBe(PROP_UNDEFINED);
   expect(ctx.objectPropValueTypes[beforeNullable]).toBe(PROP_OBJECT);
   expect(ctx.objectPropValueTypes[afterAbsent]).toBe(PROP_NUMBER);
-  expect(ctx.objectPropValueTypes[afterNullable]).toBe(PROP_OBJECT);
+  // The assignment invalidates the prior null tag; the new object has no
+  // registered property layout yet, so its slot remains conservatively unknown.
+  expect(ctx.objectPropValueTypes[afterNullable]).toBe(PROP_UNKNOWN);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
