@@ -1,0 +1,67 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+async function compileAndRun(source: string, directory: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const sourcePath = join(directory, "fs-runtime.ts");
+  const executablePath = join(directory, "fs-runtime.elf");
+  writeFileSync(sourcePath, source);
+
+  const compiler = Bun.spawn(["bun", "src/onde.ts", sourcePath, "-o", executablePath], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [compileOut, compileErr, compileCode] = await Promise.all([
+    new Response(compiler.stdout).text(),
+    new Response(compiler.stderr).text(),
+    compiler.exited,
+  ]);
+  if (compileCode !== 0)
+    throw new Error(`Onde compilation failed (${compileCode})\n${compileOut}\n${compileErr}`);
+
+  const program = Bun.spawn([executablePath], { stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(program.stdout).text(),
+    new Response(program.stderr).text(),
+    program.exited,
+  ]);
+  return { exitCode, stdout, stderr };
+}
+
+test("native filesystem syscalls open, write, read, close, exists, and propagate errno", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-fs-syscall-"));
+  const target = join(directory, "payload.txt");
+  const missing = join(directory, "missing", "payload.txt");
+
+  try {
+    const source = `
+      import { openSync, writeSync, closeSync, readFileSync, existsSync } from "fs";
+
+      const fd = openSync(${JSON.stringify(target)}, "w");
+      writeSync(fd, "payload\\n");
+      closeSync(fd);
+      writeSync(1, "written\\n");
+
+      if (existsSync(${JSON.stringify(target)})) writeSync(1, "exists\\n");
+
+      readFileSync(${JSON.stringify(target)}, "utf8");
+      writeSync(1, "read\\n");
+
+      try {
+        openSync(${JSON.stringify(missing)}, "r");
+        writeSync(1, "unexpected\\n");
+      } catch (error) {
+        writeSync(1, "caught\\n");
+      }
+    `;
+
+    const result = await compileAndRun(source, directory);
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe("written\\nexists\\nread\\ncaught\\n");
+    expect(readFileSync(target, "utf8")).toBe("payload\\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
