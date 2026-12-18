@@ -14,6 +14,19 @@ test("property reads from typed LinkedSource array elements use the record layou
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("property reads from compiler context module records use the fixed record layout", () => {
+  const ctx = compile(
+    "function registerPluginFunctions(ctx, moduleIndex) { " +
+    "const module = ctx.modules[moduleIndex]; " +
+    "const names = module.memberNames; " +
+    "const functions = module.memberFunctions; " +
+    "return names.length + functions.length; }",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("computed string and numeric keys read statically laid-out object properties", () => {
   const ctx = compile(
     'let state = { value: 7, 16: 8, nested: { inner: 9 }, "display-name": 10 }; ' +
