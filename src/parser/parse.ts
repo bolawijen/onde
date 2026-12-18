@@ -1323,7 +1323,9 @@ export function parse(source: Bytes): AstTable {
       }
       if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
         token++;
-        parseBinary(1, true);
+        // Keep the default expression out of the runtime child chain while
+        // retaining its AST node for the callee's parameter prologue.
+        ast.parameterInitializers[parameter] = parseBinary(1, true);
       }
       if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
       else break;
