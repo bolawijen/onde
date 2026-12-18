@@ -32,8 +32,6 @@ import { cStringStartsWith } from "./string";
 import { tableTypeof, typeofExpression } from "./call-types";
 import { mathMaxCall } from "./call-math";
 import { resolveMember } from "../plugin";
-import { mapExpressionCall } from "../api/Map";
-import { setExpressionCall } from "../api/Set";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 const CALL_CALL_R_RAX = 0;
@@ -53,11 +51,6 @@ export function callExpression(callExpr: ts.CallExpression, ctx: CompilerContext
   const arrayResult = arrayMethodCall(callExpr, ctx, expr);
   if (arrayResult !== undefined) return arrayResult;
   const callee = callExpr.expression;
-  const mapCall = mapExpressionCall(CALL_CALL_R_RAX, callExpr, ctx, expr);
-  if (mapCall !== undefined) return mapCall ? CALL_CALL_R_RAX : undefined;
-  const setCall = setExpressionCall(CALL_CALL_R_RAX, callExpr, ctx, expr);
-  if (setCall !== undefined) return setCall ? CALL_CALL_R_RAX : undefined;
-
   if (callee.kind === SyntaxKind.PropertyAccessExpression &&
       callee.expression.kind === SyntaxKind.Identifier && identifierText(callee.expression) === "Math" &&
       callee.name.kind === SyntaxKind.Identifier && identifierText(callee.name) === "max")
