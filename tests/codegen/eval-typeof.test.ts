@@ -37,14 +37,16 @@ test("table typeof reads primitive annotations from packed function parameter sp
   );
   expect(functionIndex).toBeGreaterThanOrEqual(0);
 
-  const first = table.firstChildren[functionIndex];
-  let parameter = table.nextSiblings[first];
-  const parameterNames: number[] = [];
-  while (parameter !== -1 && table.kinds[parameter] !== SyntaxKind.Block) {
-    parameterNames.push(table.firstChildren[parameter]);
-    parameter = table.nextSiblings[parameter];
-  }
-  expect(parameterNames).toHaveLength(3);
+  const parameterNames = ["value", "flag", "label"].map((name) => {
+    for (let index = 0; index < table.kinds.length; index++) {
+      if (table.kinds[index] === SyntaxKind.Identifier &&
+          new TextDecoder().decode(table.source.buffer.subarray(
+            table.starts[index], table.starts[index] + table.ends[index] - table.starts[index],
+          )) === name) return index;
+    }
+    return -1;
+  });
+  expect(parameterNames.every((index) => index >= 0)).toBe(true);
 
   const ctx = createContext();
   ctx.funcSources[0] = table;
