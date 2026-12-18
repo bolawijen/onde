@@ -13,6 +13,7 @@ export enum AstColumn {
   starts = 7,
   operatorKinds = 8,
   numericValues = 9,
+  nameIds = 10,
 }
 
 export const AST_FLAG_EXPORTED = 1;
@@ -33,11 +34,30 @@ export type AstTable = {
   starts: Uint32Array;
   operatorKinds: Uint16Array;
   numericValues: Float64Array;
+  nameIds: Int32Array;
   flags: Uint8Array;
   tails: Int32Array;
   owners: Int32Array;
   ends: Uint32Array;
   building: boolean;
+}
+
+const identifierTexts: string[] = [];
+const identifierTextIds = new Map<string, number>();
+
+/** Assign a process-stable symbol ID to an identifier spelling. */
+export function internIdentifierText(value: string): number {
+  const existing = identifierTextIds.get(value);
+  if (existing !== undefined) return existing;
+  const id = identifierTexts.length;
+  identifierTexts.push(value);
+  identifierTextIds.set(value, id);
+  return id;
+}
+
+/** Resolve a parser symbol ID; used by the codegen interner adapter only. */
+export function identifierTextForId(id: number): string | undefined {
+  return identifierTexts[id];
 }
 
 function grow<T extends Uint8Array | Uint16Array | Int32Array | Uint32Array | Float64Array>(column: T, capacity: number): T {
@@ -56,6 +76,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.starts = grow(table.starts, capacity);
   table.operatorKinds = grow(table.operatorKinds, capacity);
   table.numericValues = grow(table.numericValues, capacity);
+  table.nameIds = grow(table.nameIds, capacity);
   table.flags = grow(table.flags, capacity);
   table.tails = grow(table.tails, capacity);
   table.owners = grow(table.owners, capacity);
@@ -72,6 +93,7 @@ export function createAstTable(source: Bytes): AstTable {
     starts: new Uint32Array(16),
     operatorKinds: new Uint16Array(16),
     numericValues: new Float64Array(16),
+    nameIds: new Int32Array(16).fill(-1),
     flags: new Uint8Array(16),
     tails: new Int32Array(16).fill(-1),
     owners: new Int32Array(16).fill(-1),
@@ -101,6 +123,8 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   } else {
     table.numericValues[id] = 0;
   }
+  table.nameIds[id] = kind === SyntaxKind.Identifier
+    ? internIdentifierText(readUtf8(table.source, start, length)) : -1;
   table.flags[id] = 0;
   table.ends[id] = start + length;
   if (parent >= 0) attachChild(table, parent, id);
@@ -678,6 +702,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.starts = table.starts.slice(0, table.nodeCount);
   table.operatorKinds = table.operatorKinds.slice(0, table.nodeCount);
   table.numericValues = table.numericValues.slice(0, table.nodeCount);
+  table.nameIds = table.nameIds.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
   table.tails = table.tails.slice(0, table.nodeCount);
   table.owners = table.owners.slice(0, table.nodeCount);
