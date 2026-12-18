@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Bytes } from "../../src/bytes";
 import {
   appendNode, astLiteralIsValid, astLiteralText, attachChild, createAstTable,
-  finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger,
+  finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger, numericLiteralValue,
 } from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -75,6 +75,39 @@ test("numeric literal safe-integer classification is stored in the AST column", 
 
   expect(numericNodes.map(node => numericLiteralIsSafeInteger(ast, node)))
     .toEqual([true, false, false, true, true]);
+});
+
+test("numeric literal values are parsed directly from bytes", () => {
+  const ast = parseSource(
+    "const separated = 1_234; const binary = 0b1010; const octal = 0o17; " +
+    "const hex = 0xFF; const fraction = 1.25; const exponent = 1e3;",
+  );
+  const numericNodes = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? index : -1).filter(index => index !== -1);
+
+  expect(numericNodes.map(node => numericLiteralValue(ast, node)))
+    .toEqual([1234, 10, 15, 255, 1.25, 1000]);
+});
+
+test("decimal numeric literals use correctly rounded binary64 values", () => {
+  const ast = parseSource(
+    "const rounded = 9007199254740993; const max = 1.7976931348623157e308; " +
+    "const min = 5e-324; const underflow = 1e-324;",
+  );
+  const numericNodes = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? index : -1).filter(index => index !== -1);
+
+  expect(numericNodes.map(node => numericLiteralValue(ast, node)))
+    .toEqual([9007199254740992, Number.MAX_VALUE, Number.MIN_VALUE, 0]);
+});
+
+test("BigInt literal values are accumulated from bytes without decoding source text", () => {
+  const bytes = new Bytes(0);
+  bytes.writeUtf8("0x20000000000001n");
+  const ast = createAstTable(bytes);
+  const node = appendNode(ast, SyntaxKind.BigIntLiteral, -1, 0, bytes.length);
+
+  expect(numericLiteralValue(ast, node)).toBe(9007199254740992);
 });
 
 test("binding aliases record the colon delimiter in AST metadata", () => {
