@@ -390,8 +390,7 @@ function saveEntryStackBase(ctx: CompilerContext): void {
   ctx.entryStackBaseReady = true;
 }
 
-function handleCallException(): void {
-  const ctx = this as CompilerContext;
+export function handleCallException(ctx: CompilerContext): void {
   const handlerIndex = ctx.exceptionJumps.length - 1;
   const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
   if (inFunction(ctx)) {
@@ -631,7 +630,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
   switch (kind) {
     case SyntaxKind.SourceFile: {
       const sf = table;
-      ctx.callExceptionHandler = handleCallException;
+      ctx.callExceptionHandlerEnabled = true;
       collectFunctions(sf, ctx, false);
       visitTableChildren(index, sf, ctx);
       functionBlobs(index, sf, visitStatement, arrowBodyValue, ctx);

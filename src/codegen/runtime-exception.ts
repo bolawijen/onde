@@ -1,4 +1,5 @@
 import type { CompilerContext } from "./context";
+import { handleCallException } from "./codegen";
 
 // Shared runtime exception edge used by syscall helpers and API plugins.
 // RAX carries the failing operation's return value (e.g. -errno).
@@ -10,7 +11,7 @@ export function emitRuntimeException(ctx: CompilerContext): void {
   ctx.runtimeExceptionCleanup = null;
   try {
     if (cleanup) cleanup();
-    if (ctx.callExceptionHandler) ctx.callExceptionHandler();
+    if (ctx.callExceptionHandlerEnabled) handleCallException(ctx);
     else {
       // SYS_exit(1), kept local to avoid coupling the exception dispatcher
       // back to syscall.ts (which also uses this module).
