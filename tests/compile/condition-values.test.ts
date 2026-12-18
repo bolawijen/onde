@@ -140,3 +140,28 @@ test("if comparisons accept reassigned numeric object properties", () => {
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
+
+test("if comparisons accept numeric results from recursive calls", () => {
+  const ctx = compile(`
+    function fib(n: number): number {
+      if (n < 2) return n;
+      const a = fib(n - 1);
+      const b = fib(n - 2);
+      return a + b;
+    }
+    const result = fib(10);
+    if (result === 55) { let matched = 1; }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("if comparisons accept typed-array element accumulation", () => {
+  const ctx = compile(`
+    const values = new Uint8Array(16);
+    let sum = 0;
+    for (let i = 0; i < 16; i++) values[i] = i;
+    for (let i = 0; i < 16; i++) sum += values[i];
+    if (sum === 120) { let matched = 1; }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
