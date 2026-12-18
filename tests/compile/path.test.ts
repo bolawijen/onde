@@ -64,10 +64,23 @@ test("source path.resolve lowers importer-relative resolution with a runtime spe
 });
 
 test("module resolver uses dirname from the registered path plugin", () => {
-  const pathModule = loadModules().find((module) => module.specifier === "path");
-  const dirnameIndex = pathModule?.memberNames.indexOf("dirname") ?? -1;
-  expect(dirnameIndex).toBeGreaterThanOrEqual(0);
-  expect(pathModule?.memberFunctions[dirnameIndex]).toBe(pathPluginDirname);
+  const modules = loadModules();
+  const specifiers = modules[0];
+  const moduleIndex = specifiers.indexOf("path");
+  expect(moduleIndex).toBeGreaterThanOrEqual(0);
+  const memberStart = modules[2][moduleIndex];
+  const memberCount = modules[3][moduleIndex];
+  const memberNames = modules[4];
+  const memberFunctions = modules[5];
+  let dirnameIndex = -1;
+  for (let index = 0; index < memberCount; index++) {
+    if (memberNames[memberStart + index] === "dirname") {
+      dirnameIndex = memberStart + index;
+      break;
+    }
+  }
+  expect(dirnameIndex).toBeGreaterThanOrEqual(memberStart);
+  expect(memberFunctions[dirnameIndex]).toBe(pathPluginDirname);
 });
 
 test("source path.dirname lowers runtime importer paths", () => {
