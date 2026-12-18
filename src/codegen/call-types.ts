@@ -9,8 +9,7 @@ import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
 import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
-import { funcIndex } from "./functions";
-import { funcIndexById } from "./functions";
+import { funcIndex, funcIndexById, functionParameterType } from "./functions";
 import { staticElementPropertyKey } from "./element-property-key";
 
 function activeFunctionParameter(nameId: number, ctx: CompilerContext): boolean {
@@ -597,12 +596,20 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       const count = ctx.funcParamCounts[fi] ?? 0;
       for (let parameterIndex = 0; parameterIndex < count; parameterIndex++) {
         if (ctx.funcParamNames[start + parameterIndex] !== id) continue;
-        const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
-        const statement = source?.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration | undefined;
-        const parameterType = statement?.parameters[parameterIndex]?.type;
-        if (parameterType?.kind === ts.SyntaxKind.BooleanKeyword) return "boolean";
-        if (parameterType?.kind === ts.SyntaxKind.NumberKeyword) return "number";
-        if (parameterType?.kind === ts.SyntaxKind.StringKeyword) return "string";
+        const source = ctx.funcSources[fi];
+        if (source && "kinds" in source)
+          return functionParameterType(source, ctx.funcStmts[fi], parameterIndex);
+
+        if (source && ts.isSourceFile(source)) {
+          const statementIndex = ctx.funcStmts[fi];
+          const statement = Number.isInteger(statementIndex)
+            ? source.statements[statementIndex] as ts.FunctionDeclaration | undefined
+            : undefined;
+          const parameterType = statement?.parameters[parameterIndex]?.type;
+          if (parameterType?.kind === ts.SyntaxKind.BooleanKeyword) return "boolean";
+          if (parameterType?.kind === ts.SyntaxKind.NumberKeyword) return "number";
+          if (parameterType?.kind === ts.SyntaxKind.StringKeyword) return "string";
+        }
         return undefined;
       }
     }
