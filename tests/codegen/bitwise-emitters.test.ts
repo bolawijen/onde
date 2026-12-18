@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
+import { SyntaxKind } from "../../src/parser/syntax";
 import {
   bitwise32Reg, bitwise32Imm,
   shiftLeftImm, shiftRightArithmeticImm,
@@ -86,11 +87,11 @@ test("shift and NOT emitters reject out-of-range registers", () => {
 
 test("32-bit emitters omit redundant bare REX prefixes for low registers", () => {
   const reg = createContext();
-  bitwise32Reg(38, 0, 1, reg);
+  bitwise32Reg(SyntaxKind.AmpersandToken, 0, 1, reg);
   expect(Array.from(reg.instructs.buffer.slice(0, reg.instructs.length))).toEqual([0x21, 0xc8]);
 
   const imm = createContext();
-  bitwise32Imm(38, 0, 0xff, imm);
+  bitwise32Imm(SyntaxKind.AmpersandToken, 0, 0xff, imm);
   expect(Array.from(imm.instructs.buffer.slice(0, imm.instructs.length)))
     .toEqual([0x81, 0xe0, 0xff, 0x00, 0x00, 0x00]);
 
