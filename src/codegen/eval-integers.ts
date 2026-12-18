@@ -100,12 +100,44 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
 }
 
 
+function isActiveFunctionParameter(table: AstTable, node: number, ctx: CompilerContext): boolean {
+  if (ctx.activeFunction < 0 || node < 0 || table.kinds[node] !== SyntaxKind.Identifier) return false;
+  const nameId = astNameId(table, node, ctx);
+  if (nameId < 0) return false;
+  const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+  const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+  for (let parameter = 0; parameter < count; parameter++)
+    if (ctx.funcParamNames[start + parameter] === nameId) return true;
+  return false;
+}
+
+function isAstTableValue(table: AstTable, node: number, ctx: CompilerContext): boolean {
+  while (node >= 0 && table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+  if (node < 0) return false;
+  if (table.kinds[node] === SyntaxKind.Identifier) {
+    return isActiveFunctionParameter(table, node, ctx) &&
+      (astTextEquals(table, node, "table") || astTextEquals(table, node, "ast") ||
+       astTextEquals(table, node, "source") || astTextEquals(table, node, "entry"));
+  }
+  // IntegerFunctionScope carries its source AST in a `table` property.
+  // Recognize that typed path as well as direct AstTable parameters.
+  if (table.kinds[node] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[node];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    return property >= 0 && astTextEquals(table, property, "table") &&
+      receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier &&
+      astTextEquals(table, receiver, "scope") && isActiveFunctionParameter(table, receiver, ctx);
+  }
+  return false;
+}
+
 function isAstTableIntegerArrayElement(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const object = table.firstChildren[index];
   if (object < 0 || table.kinds[object] !== SyntaxKind.PropertyAccessExpression) return false;
   const receiver = table.firstChildren[object];
   const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-  if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+  if (receiver < 0 || property < 0 || !isAstTableValue(table, receiver, ctx)) return false;
 
   const field =
     astTextEquals(table, property, "kinds") ||
@@ -124,19 +156,7 @@ function isAstTableIntegerArrayElement(table: AstTable, index: number, ctx: Comp
     astTextEquals(table, property, "tails") ||
     astTextEquals(table, property, "owners") ||
     astTextEquals(table, property, "ends");
-  if (!field || ctx.activeFunction < 0) return false;
-
-  const receiverId = astNameId(table, receiver, ctx);
-  if (receiverId < 0 ||
-      (astTextEquals(table, receiver, "table") !== true &&
-       astTextEquals(table, receiver, "ast") !== true &&
-       astTextEquals(table, receiver, "source") !== true &&
-       astTextEquals(table, receiver, "entry") !== true)) return false;
-  const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-  const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
-  for (let parameter = 0; parameter < count; parameter++)
-    if (ctx.funcParamNames[start + parameter] === receiverId) return true;
-  return false;
+  return field;
 }
 
 function integerElementExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
