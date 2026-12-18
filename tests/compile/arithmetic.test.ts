@@ -412,7 +412,7 @@ test("bitwise expressions convert float64 operands with JavaScript ToInt32", () 
   `);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(hasBytes(ctx, [0xf2, 0x0f, 0x2c]) ||
+  expect(hasBytes(ctx, [0xf2, 0x48, 0x0f, 0x2c]) ||
     hasBytes(ctx, [0xf2, 0x4c, 0x0f, 0x2c]) ||
     hasBytes(ctx, [0xf2, 0x4d, 0x0f, 0x2c])).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
