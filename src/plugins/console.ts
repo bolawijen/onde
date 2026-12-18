@@ -56,12 +56,4 @@ export function error(argList: number, ctx: CompilerContext): void {
   writeConsole(argList, ctx, STDERR);
 }
 
-plugin({
-  name: "console",
-  modules: [{
-    specifier: "console",
-    loader: "object",
-    memberNames: ["log", "error"],
-    memberFunctions: [log, error],
-  }],
-});
+plugin([["console", "object", ["log", "error"], [log, error]]]);
