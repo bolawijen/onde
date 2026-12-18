@@ -3,7 +3,7 @@ import { compile, parse } from "../harness";
 import { astNameId, astTextEquals } from "../../src/codegen/ast-text";
 import createContext, { PARAM_LAYOUT_AST_TABLE } from "../../src/codegen/context";
 import { tableObjectAccess, tablePropertyAccess } from "../../src/codegen/eval-property-access";
-import { tableElementLoadWidth, typedArrayElementWidth } from "../../src/codegen/eval-element-access";
+import { tableElementLoadWidth, tableElementStoreWidth, typedArrayElementWidth } from "../../src/codegen/eval-element-access";
 import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
 import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
