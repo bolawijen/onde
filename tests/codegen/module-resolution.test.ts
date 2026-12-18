@@ -42,6 +42,21 @@ test("module import enumeration rejects invalid indexes", () => {
   expect(moduleImportAt(table, Number.POSITIVE_INFINITY)).toBeUndefined();
 });
 
+test("filesystem resolver leaves bare specifiers for plugin resolution", () => {
+  const candidates: string[] = [];
+  const resolved = resolveModulePath(
+    "/repo/src/main.ts",
+    "node:fs",
+    candidate => {
+      candidates.push(candidate);
+      return true;
+    },
+  );
+
+  expect(resolved).toBeUndefined();
+  expect(candidates).toEqual([]);
+});
+
 test("filesystem resolver reads candidate strings from caller-owned arrays", () => {
   const resolved = resolveModulePath(
     "/repo/src/main.ts",
