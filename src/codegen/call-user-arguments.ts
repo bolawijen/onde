@@ -9,6 +9,7 @@ import { warnUnsupported } from "../diagnostic";
 import { bunArg, bunArgIndex } from "./call-arguments";
 import { containsCall } from "./call-analysis";
 import { checkCallException } from "./call-exceptions";
+import { typeScriptCallArguments } from "./call-spread";
 
 type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
 const CALL_CALL_R_RAX = 0;
@@ -64,7 +65,11 @@ function callArgument(reg: number, expression: ts.Expression, ctx: CompilerConte
 //  a call to a user-defined function: arguments into rdi/rsi/rdx/rcx/r8/r9,
 // near `call rel32` (patched later), result in rax.
 export function evalUserCall(callExpr: ts.CallExpression, fi: number, ctx: CompilerContext, expr: Exprter): number | undefined {
-  const args = callExpr.arguments;
+  const args = typeScriptCallArguments(callExpr);
+  if (args === undefined) {
+    warnUnsupported(callExpr, "spread function arguments must come from array literals", ctx);
+    return undefined;
+  }
   if (args.length > MAX_FUNCTION_PARAM_COUNT) {
     warnUnsupported(callExpr, `functions support at most ${MAX_FUNCTION_PARAM_COUNT} arguments`, ctx);
     return undefined;
