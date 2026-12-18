@@ -1,5 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/identifier";
+import { typeScriptCallArguments } from "./call-spread";
 import type { CompilerContext } from "./context";
 import { warnUnsupported } from "../diagnostic";
 import { maxExpressions } from "../plugins/math";
@@ -24,12 +26,19 @@ if (callee.kind === SyntaxKind.PropertyAccessExpression) {
       warnUnsupported(callee, "API Math.max() is not implemented or its plugin is disabled", ctx);
       return undefined;
     }
-    for (let index = 0; index < callExpr.arguments.length; index++) {
-      const arg = callExpr.arguments[index];
-      if (typeofExpression(arg, ctx) !== "number")
-        throw new TypeError("Math.max arguments must be numeric expressions");
+    const argumentsList = typeScriptCallArguments(callExpr);
+    if (argumentsList === undefined) {
+      warnUnsupported(callExpr, "Math.max spread arguments must come from array literals", ctx);
+      return undefined;
     }
-    return maxExpressions(callExpr.arguments, ctx, expr, callExpression);
+    for (let index = 0; index < argumentsList.length; index++) {
+      const arg = argumentsList[index];
+      if (typeofExpression(arg, ctx) !== "number") {
+        warnUnsupported(arg, "Math.max arguments must be numeric expressions", ctx);
+        return undefined;
+      }
+    }
+    return maxExpressions(argumentsList, ctx, expr, callExpression);
   }
 
 }
