@@ -4,8 +4,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { tableNameDestination, loadTableName, storeTableName, nameValueRegister } from "./eval-storage";
-import { binOpFromOperator } from "./eval-operators";
-import { BIN_POW } from "./ops";
+import { compoundOpOf } from "./ops";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tableObjectAccess } from "./eval-property-access";
@@ -13,7 +12,7 @@ import { objectValueLayout } from "./eval-object-layout";
 import { loadElem, movImm, popReg, pushReg, storeElem } from "./control-flow";
 import { evalSourceString, stringAddr, PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN, PROP_UNDEFINED, objectPropertySlotById } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
-import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, operatorText } from "../parser/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, type AstTable } from "../parser/ast";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
 import { writeU32 } from "./args";
@@ -22,13 +21,13 @@ import { staticElementPropertyKey } from "./element-property-key";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
-type CompoundAssignment = (dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext) => boolean;
+type CompoundAssignment = (dest: number, operator: number, table: AstTable, right: number, ctx: CompilerContext) => boolean;
 type IntegerAnalysis = (table: AstTable, index: number, ctx: CompilerContext) => boolean | undefined;
 type AssignmentCallbacks = {
   evaluate: TableEvaluator;
   applyCompound: CompoundAssignment;
   floatAssignment: (
-    dest: number, table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
+    dest: number, table: AstTable, left: number, right: number, operator: number, ctx: CompilerContext,
   ) => boolean;
   setInteger: (ctx: CompilerContext, nameId: number, value: boolean | undefined) => void;
   isInteger: IntegerAnalysis;
@@ -36,10 +35,10 @@ type AssignmentCallbacks = {
 };
 
 export function applyTableCompound(
-  dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
+  dest: number, operator: number, table: AstTable, right: number, ctx: CompilerContext,
   evaluate: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean,
 ): boolean {
-  const op = operator === "**=" ? BIN_POW : binOpFromOperator(operator.slice(0, -1));
+  const op = compoundOpOf(operator);
   return op !== undefined && applyBinaryOperation(dest, op, table, right, ctx, evaluate);
 }
 
@@ -63,14 +62,14 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[index];
-    const operator = operatorText(table, index);
-    return operand >= 0 && (operator === "-" || operator === "+" || operator === "~") &&
+    const operator = table.operatorKinds[index];
+    return operand >= 0 && (operator === SyntaxKind.MinusToken || operator === SyntaxKind.PlusToken || operator === SyntaxKind.TildeToken) &&
       isNumericPropertyAdditionOperand(table, operand, ctx);
   }
   if (kind === SyntaxKind.PostfixUnaryExpression) {
     const operand = table.firstChildren[index];
-    const operator = operatorText(table, index);
-    return operand >= 0 && (operator === "++" || operator === "--") &&
+    const operator = table.operatorKinds[index];
+    return operand >= 0 && (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) &&
       isNumericPropertyAdditionOperand(table, operand, ctx);
   }
   if (kind === SyntaxKind.ConditionalExpression) {
@@ -91,7 +90,7 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
         isNumericPropertyAdditionOperand(table, left, ctx) &&
         isNumericPropertyAdditionOperand(table, right, ctx);
     }
-    const operator = operatorText(table, index);
+    const operator = table.operatorKinds[index];
     // Folded numeric expressions are numeric regardless of whether the
     // parser/backend has a dedicated lowering path for their operator.
     // This also covers exponentiation with compile-time identifier operands.
@@ -100,10 +99,10 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
     // their operands to Number and produce a numeric result. Do not require
     // local variable type metadata here: inferred operands such as `base ** exponent`
     // may not have been marked in the variable-type tables yet.
-    if (operator === "-" || operator === "*" || operator === "/" || operator === "%" ||
-        operator === "**" || operator === "&" || operator === "|" || operator === "^" ||
-        operator === "<<" || operator === ">>" || operator === ">>>") return true;
-    if (operator !== "+") return false;
+    if (operator === SyntaxKind.MinusToken || operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken || operator === SyntaxKind.PercentToken ||
+        operator === SyntaxKind.AsteriskAsteriskToken || operator === SyntaxKind.AmpersandToken || operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken ||
+        operator === SyntaxKind.LessThanLessThanToken || operator === SyntaxKind.GreaterThanGreaterThanToken || operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) return true;
+    if (operator !== SyntaxKind.PlusToken) return false;
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     return left >= 0 && right >= 0 &&
@@ -114,30 +113,30 @@ function isNumericPropertyAdditionOperand(table: AstTable, index: number, ctx: C
 }
 
 export function assignTableIdentifierValue(
-  table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
+  table: AstTable, left: number, right: number, operator: number, ctx: CompilerContext,
   callbacks: AssignmentCallbacks,
 ): boolean {
   const dest = tableNameDestination(table, left, ctx);
   if (dest === undefined) return false;
-  const assignedBoolean = operator === "="
+  const assignedBoolean = operator === SyntaxKind.EqualsToken
     ? tableTypeof(table, right, ctx) === "boolean"
-    : (operator === "&&=" || operator === "||=" || operator === "??=") &&
+    : (operator === SyntaxKind.AmpersandAmpersandEqualsToken || operator === SyntaxKind.BarBarEqualsToken || operator === SyntaxKind.QuestionQuestionEqualsToken) &&
       tableTypeof(table, left, ctx) === "boolean" &&
       tableTypeof(table, right, ctx) === "boolean";
   const leftIsFloat = callbacks.isFloat(table, left, ctx);
   const rightIsFloat = callbacks.isFloat(table, right, ctx);
   const usesFloat = leftIsFloat || rightIsFloat;
-  const floatCompound = operator === "+=" || operator === "-=" ||
-    operator === "*=" || operator === "/=";
+  const floatCompound = operator === SyntaxKind.PlusEqualsToken || operator === SyntaxKind.MinusEqualsToken ||
+    operator === SyntaxKind.AsteriskEqualsToken || operator === SyntaxKind.SlashEqualsToken;
   const numericOperand = (index: number) =>
     callbacks.isInteger(table, index, ctx) === true ||
     callbacks.isFloat(table, index, ctx) ||
     tableTypeof(table, index, ctx) === "boolean";
-  const assignedFloat = operator === "="
+  const assignedFloat = operator === SyntaxKind.EqualsToken
     ? rightIsFloat
     : usesFloat && floatCompound &&
       numericOperand(left) && numericOperand(right);
-  if (operator === "=") {
+  if (operator === SyntaxKind.EqualsToken) {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
   } else if (usesFloat) {
     // Only the four IEEE-754 arithmetic compound operators have a native
@@ -156,7 +155,7 @@ export function assignTableIdentifierValue(
   if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
   ctx.floatVars[nameId] = assignedFloat ? 1 : 0;
   ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
-  callbacks.setInteger(ctx, nameId, assignedFloat ? false : operator === "=" ? callbacks.isInteger(table, right, ctx) : undefined);
+  callbacks.setInteger(ctx, nameId, assignedFloat ? false : operator === SyntaxKind.EqualsToken ? callbacks.isInteger(table, right, ctx) : undefined);
   return true;
 }
 
@@ -180,7 +179,7 @@ function assignTableObjectElement(
   table: AstTable,
   left: number,
   right: number,
-  operator: string,
+  operator: number,
   ctx: CompilerContext,
   callbacks: AssignmentCallbacks,
 ): boolean | undefined {
@@ -203,11 +202,11 @@ function assignTableObjectElement(
     return false;
 
   let assignedLayout = -1;
-  if (operator === "=" && table.kinds[right] === SyntaxKind.ObjectLiteralExpression) {
+  if (operator === SyntaxKind.EqualsToken && table.kinds[right] === SyntaxKind.ObjectLiteralExpression) {
     const registered = registerObjectLiteral(table, right, ctx);
     if (registered === undefined) return false;
     assignedLayout = registered;
-  } else if (operator === "=" &&
+  } else if (operator === SyntaxKind.EqualsToken &&
       (table.kinds[right] === SyntaxKind.Identifier ||
        table.kinds[right] === SyntaxKind.PropertyAccessExpression ||
        table.kinds[right] === SyntaxKind.CallExpression)) {
@@ -227,13 +226,13 @@ function assignTableObjectElement(
     return false;
   }
   const previousType = ctx.objectPropValueTypes[slot] ?? PROP_UNKNOWN;
-  const staticString = operator === "=" ? evalSourceString(table, right, ctx) : undefined;
-  const numericValue = operator === "=" ? constantNumber(table, right, ctx) : undefined;
+  const staticString = operator === SyntaxKind.EqualsToken ? evalSourceString(table, right, ctx) : undefined;
+  const numericValue = operator === SyntaxKind.EqualsToken ? constantNumber(table, right, ctx) : undefined;
   const rightType = tablePropertyValueType(table, right, ctx);
 
   pushReg(base, ctx);
   let lowered: boolean;
-  if (operator === "=") {
+  if (operator === SyntaxKind.EqualsToken) {
     if (staticString !== undefined) {
       stringAddr(11, staticString, ctx);
       lowered = true;
@@ -252,8 +251,8 @@ function assignTableObjectElement(
 
   storeElem(base, offset, 11, 8, ctx);
   ctx.objectPropValues[slot] = undefined;
-  ctx.objectPropObjectIds[slot] = operator === "=" ? assignedLayout : -1;
-  if (operator === "=") {
+  ctx.objectPropObjectIds[slot] = operator === SyntaxKind.EqualsToken ? assignedLayout : -1;
+  if (operator === SyntaxKind.EqualsToken) {
     ctx.objectPropValueTypes[slot] = rightType;
     if (rightType === PROP_STRING && staticString !== undefined)
       ctx.objectPropValues[slot] = writeIntern(staticString, ctx);
@@ -262,14 +261,14 @@ function assignTableObjectElement(
     else if (rightType === PROP_BOOLEAN &&
         (table.kinds[right] === SyntaxKind.TrueKeyword || table.kinds[right] === SyntaxKind.FalseKeyword))
       ctx.objectPropValues[slot] = table.kinds[right] === SyntaxKind.TrueKeyword ? 1 : 0;
-  } else if (operator === "+=" && (previousType === PROP_STRING || rightType === PROP_STRING)) {
+  } else if (operator === SyntaxKind.PlusEqualsToken && (previousType === PROP_STRING || rightType === PROP_STRING)) {
     ctx.objectPropValueTypes[slot] = PROP_STRING;
-  } else if (operator === "+=" &&
+  } else if (operator === SyntaxKind.PlusEqualsToken &&
       (previousType === PROP_NUMBER || previousType === PROP_BOOLEAN) &&
       (rightType === PROP_NUMBER || rightType === PROP_BOOLEAN)) {
     ctx.objectPropValueTypes[slot] = PROP_NUMBER;
   } else {
-    ctx.objectPropValueTypes[slot] = operator === "+=" ? PROP_UNKNOWN : PROP_NUMBER;
+    ctx.objectPropValueTypes[slot] = operator === SyntaxKind.PlusEqualsToken ? PROP_UNKNOWN : PROP_NUMBER;
   }
   return true;
 }
@@ -279,7 +278,7 @@ export function assignTableAssignment(
 ): boolean {
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
-  const operator = operatorText(table, index);
+  const operator = table.operatorKinds[index];
   if (table.kinds[left] === SyntaxKind.ElementAccessExpression) {
     const objectAssignment = assignTableObjectElement(table, left, right, operator, ctx, callbacks);
     if (objectAssignment !== undefined) return objectAssignment;
@@ -292,11 +291,11 @@ export function assignTableAssignment(
     // Resolve layout metadata before emitting the assignment so unsupported
     // object shapes cannot leave a partially-lowered property store behind.
     let assignedLayout = -1;
-    if (operator === "=" && kind === SyntaxKind.ObjectLiteralExpression) {
+    if (operator === SyntaxKind.EqualsToken && kind === SyntaxKind.ObjectLiteralExpression) {
       const layout = registerObjectLiteral(table, right, ctx);
       if (layout === undefined) return false;
       assignedLayout = layout;
-    } else if (operator === "=" &&
+    } else if (operator === SyntaxKind.EqualsToken &&
         (kind === SyntaxKind.Identifier || kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.CallExpression)) {
       assignedLayout = objectValueLayout(table, right, ctx);
     }
@@ -305,28 +304,31 @@ export function assignTableAssignment(
     // itself touch object-layout metadata, so compound-assignment inference must
     // use the type that was present before the operation.
     const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
-    const numericAdditionOperand = operator === "+=" &&
+    const numericAdditionOperand = operator === SyntaxKind.PlusEqualsToken &&
       (isNumericPropertyAdditionOperand(table, right, ctx) ||
         // A binary arithmetic expression always produces a Number under JS
         // coercion; infer this from its operator even when constant folding
         // cannot resolve identifier operands.
         table.kinds[right] === SyntaxKind.BinaryExpression &&
-        ["-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"]
-          .includes(operatorText(table, right)));
+        [SyntaxKind.MinusToken, SyntaxKind.AsteriskToken, SyntaxKind.SlashToken,
+          SyntaxKind.PercentToken, SyntaxKind.AsteriskAsteriskToken, SyntaxKind.AmpersandToken,
+          SyntaxKind.BarToken, SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken,
+          SyntaxKind.GreaterThanGreaterThanToken,
+          SyntaxKind.GreaterThanGreaterThanGreaterThanToken].includes(table.operatorKinds[right]));
     let compoundRight = right;
     const logicalFlags = table.flags?.[right] ?? 0;
     const logicalLeft = table.firstChildren[right];
     const logicalRight = logicalLeft >= 0 ? table.nextSiblings[logicalLeft] : -1;
     const known = logicalLeft >= 0 ? knownTruthiness(table, logicalLeft, ctx) : undefined;
-    if (operator === "+=" && table.kinds[right] === SyntaxKind.BinaryExpression &&
+    if (operator === SyntaxKind.PlusEqualsToken && table.kinds[right] === SyntaxKind.BinaryExpression &&
         logicalRight >= 0 && known !== undefined &&
         (logicalFlags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR))) {
       compoundRight = logicalFlags & AST_FLAG_LOGICAL_AND
         ? (known ? logicalRight : logicalLeft)
         : (known ? logicalLeft : logicalRight);
     }
-    const stringAdditionOperand = operator === "+=" && isStringValue(table, compoundRight, ctx);
-    const unresolvedLogicalOperand = operator === "+=" &&
+    const stringAdditionOperand = operator === SyntaxKind.PlusEqualsToken && isStringValue(table, compoundRight, ctx);
+    const unresolvedLogicalOperand = operator === SyntaxKind.PlusEqualsToken &&
       table.kinds[right] === SyntaxKind.BinaryExpression &&
       (logicalFlags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) !== 0 &&
       (logicalLeft < 0 || known === undefined);
@@ -335,7 +337,7 @@ export function assignTableAssignment(
     // either scratch register. The result is held in r11 and the receiver is
     // restored to r10 for the final store.
     pushReg(access.base, ctx);
-    if (operator === "=") {
+    if (operator === SyntaxKind.EqualsToken) {
       if (!callbacks.evaluate(11, table, ctx, right)) { popReg(10, ctx); return false; }
     } else {
       loadElem(11, access.base, access.offset, 8, false, ctx);
@@ -348,14 +350,14 @@ export function assignTableAssignment(
     // Compound assignment updates the existing value; its result type is
     // not necessarily the RHS type. In particular, string += identifier is
     // still a string even though the RHS AST node is only an Identifier.
-    ctx.objectPropValueTypes[access.slot] = operator !== "="
+    ctx.objectPropValueTypes[access.slot] = operator !== SyntaxKind.EqualsToken
       ? unresolvedLogicalOperand ? PROP_UNKNOWN
       : stringAdditionOperand ? PROP_STRING
-      : operator === "+=" && previousType === PROP_STRING ? PROP_STRING
-      : operator === "+=" && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) &&
+      : operator === SyntaxKind.PlusEqualsToken && previousType === PROP_STRING ? PROP_STRING
+      : operator === SyntaxKind.PlusEqualsToken && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) &&
         numericAdditionOperand ? PROP_NUMBER
-      : operator === "+=" && previousType === PROP_NUMBER && numericAdditionOperand ? PROP_NUMBER
-      : operator !== "+=" ? PROP_NUMBER : PROP_UNKNOWN
+      : operator === SyntaxKind.PlusEqualsToken && previousType === PROP_NUMBER && numericAdditionOperand ? PROP_NUMBER
+      : operator !== SyntaxKind.PlusEqualsToken ? PROP_NUMBER : PROP_UNKNOWN
       : assignedLayout >= 0 ? PROP_OBJECT
       : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
       : kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ? PROP_STRING

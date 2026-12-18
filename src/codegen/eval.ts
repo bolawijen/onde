@@ -861,7 +861,7 @@ function deleteExpression(
 }
 
 function applyTableCompoundWithExpr(
-  dest: number, operator: string, table: AstTable, right: number, ctx: CompilerContext,
+  dest: number, operator: number, table: AstTable, right: number, ctx: CompilerContext,
 ): boolean {
   return applyTableCompound(dest, operator, table, right, ctx, evalExpression);
 }
