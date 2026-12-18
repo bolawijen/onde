@@ -8,7 +8,7 @@ import { allocateObject, initializeObject, objectAssignments } from "../../src/c
 import { isFloatExpression } from "../../src/codegen/arith";
 import { typeofExpression } from "../../src/codegen/call-types";
 import { PROP_FLOAT } from "../../src/codegen/tables";
-import { writeIntern, writeNameLocation } from "../../src/name";
+import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
