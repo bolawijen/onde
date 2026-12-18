@@ -9,6 +9,7 @@ on:
       - .github/workflows/arena.yml
       - arena/cases/hello.ts
       - arena/cases/fs.ts
+      - arena/cases/fs-read.ts
       - arena/run-all.ts
       - arena/arena.ts
       - src/codegen/syscall.ts
@@ -97,6 +98,17 @@ jobs:
           test -x /tmp/onde-fs-smoke.elf
           test "$(cat /tmp/onde-bench.txt)" = "hello from onde"
           cat /tmp/onde-fs.trace
+
+      - name: Trace native readFileSync syscalls
+        run: |
+          rm -f /tmp/onde-read-bench.txt /tmp/onde-fs-read.elf /tmp/onde-fs-read.trace
+          bun src/onde.ts arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
+          strace -f -o /tmp/onde-fs-read.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap,read /tmp/onde-fs-read.elf || {
+            cat /tmp/onde-fs-read.trace
+            exit 1
+          }
+          test "$(cat /tmp/onde-read-bench.txt)" = "payload"
+          cat /tmp/onde-fs-read.trace
 
       - name: Run all Arena benchmarks
         run: bun run arena:all
