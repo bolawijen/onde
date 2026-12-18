@@ -50,3 +50,11 @@ test("string value analysis recognizes literals", () => {
   const number = expression("const value = 42;", SyntaxKind.NumericLiteral);
   expect(isStringValue(number.ast, number.index, createContext())).toBe(false);
 });
+
+test("boolean condition analysis recognizes statically resolvable in expressions", () => {
+  const literalObject = expression('const value = "name" in { name: 1 };', SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(literalObject.ast, literalObject.index, createContext())).toBe(true);
+
+  const unknownKey = expression('const value = key in { name: 1 };', SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(unknownKey.ast, unknownKey.index, createContext())).toBe(false);
+});
