@@ -76,7 +76,7 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
 }
 
 /** Resolve a function from an already interned packed-AST identifier. */
-export export function funcIndexInSourceById(id: number, source: AstTable, ctx: CompilerContext): number {
+export function funcIndexInSourceById(id: number, source: AstTable, ctx: CompilerContext): number {
   if (id < 0) return -1;
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames[i] !== id) continue;
