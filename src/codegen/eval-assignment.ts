@@ -3,7 +3,7 @@ import { readIntern, writeIntern } from "../name";
 import { SyntaxKind } from "../parser/syntax";
 import { astText } from "./ast-text";
 import type { CompilerContext } from "./context";
-import { tableNameDestination, loadTableName, storeTableName } from "./eval-storage";
+import { tableNameDestination, loadTableName, storeTableName, nameValueRegister } from "./eval-storage";
 import { binOpFromOperator } from "./eval-operators";
 import { BIN_POW } from "./ops";
 import { applyBinaryOperation } from "./eval-arithmetic";
@@ -191,19 +191,22 @@ function assignTableObjectElement(
     assignedLayout = objectValueLayout(table, right, ctx);
   }
 
-  const base = 10;
+  const checkpoint = ctx.instructs.length;
+  let base: number | undefined;
   if (table.kinds[object] === SyntaxKind.Identifier) {
     const id = readIntern(astText(table, object), ctx);
-    if (id < 0 || nameValueRegister(id, base, ctx) === undefined) return false;
-  } else if (!callbacks.evaluate(base, table, ctx, object)) {
+    base = id < 0 ? undefined : nameValueRegister(id, 10, ctx);
+  } else if (callbacks.evaluate(10, table, ctx, object)) {
+    base = 10;
+  }
+  if (base === undefined) {
+    ctx.instructs.length = checkpoint;
     return false;
   }
-
-  const checkpoint = ctx.instructs.length;
   const previousType = ctx.objectPropValueTypes[slot] ?? PROP_UNKNOWN;
   const staticString = operator === "=" ? evalSourceString(table, right, ctx) : undefined;
   const numericValue = operator === "=" ? constantNumber(table, right, ctx) : undefined;
-  const rightType = operator === "=" ? tablePropertyValueType(table, right, ctx) : PROP_UNKNOWN;
+  const rightType = tablePropertyValueType(table, right, ctx);
 
   pushReg(base, ctx);
   let lowered: boolean;
@@ -233,9 +236,14 @@ function assignTableObjectElement(
       ctx.objectPropValues[slot] = writeIntern(staticString, ctx);
     else if (rightType === PROP_NUMBER && numericValue !== undefined)
       ctx.objectPropValues[slot] = numericValue;
+    else if (rightType === PROP_BOOLEAN &&
+        (table.kinds[right] === SyntaxKind.TrueKeyword || table.kinds[right] === SyntaxKind.FalseKeyword))
+      ctx.objectPropValues[slot] = table.kinds[right] === SyntaxKind.TrueKeyword ? 1 : 0;
   } else if (operator === "+=" && (previousType === PROP_STRING || rightType === PROP_STRING)) {
     ctx.objectPropValueTypes[slot] = PROP_STRING;
-  } else if (operator === "+=" && previousType === PROP_NUMBER) {
+  } else if (operator === "+=" &&
+      (previousType === PROP_NUMBER || previousType === PROP_BOOLEAN) &&
+      (rightType === PROP_NUMBER || rightType === PROP_BOOLEAN)) {
     ctx.objectPropValueTypes[slot] = PROP_NUMBER;
   } else {
     ctx.objectPropValueTypes[slot] = operator === "+=" ? PROP_UNKNOWN : PROP_NUMBER;
