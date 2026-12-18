@@ -360,7 +360,14 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
     const memberName = readInternText(memberId, ctx) ?? astText(sourceTable, property);
     const name = `${moduleName}.${memberName}`;
     const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
-    return { name, nameId: fallbackId, member: resolveMember(moduleName, memberName, ctx) };
+    const importedMember = fallbackId >= 0 && ctx.imports.includes(fallbackId)
+      ? ctx.builtins[fallbackId] as SourceCallEmitter | undefined
+      : undefined;
+    return {
+      name,
+      nameId: fallbackId,
+      member: importedMember ?? resolveMember(moduleName, memberName, ctx),
+    };
   }
   if (sourceTable.kinds[callee] === SyntaxKind.Identifier) {
     const id = astNameId(sourceTable, callee, ctx);
