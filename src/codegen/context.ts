@@ -89,6 +89,8 @@ export type CompilerContext = {
   funcOffsets: number[],
   funcReturnLayouts: number[],
   funcReturnParamIndices: number[],
+  funcReturnArraySizes: number[],
+  funcReturnArrayFlags: number[],
   // Byte state per parameter: 0 unknown, 1 known, 2 conflicting call sites.
   // Keep byte metadata before the numeric layout-id array (SoA, bytes first).
   funcParamLayoutStates: Uint8Array,
