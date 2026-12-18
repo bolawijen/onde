@@ -21,7 +21,7 @@ import type { AstTable } from "../parser/ast";
 import { astText, astLiteralText, astInternId, astNameId, astTextEquals } from "./ast-text";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeNameValue, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
-import { funcIndexInSourceById } from "./functions";
+import { funcIndexInSourceById, functionReturnArrayInfo } from "./functions";
 import { literalNullish, tableIsNull, tableTypeof, typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { booleanValue, resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
@@ -1194,6 +1194,13 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     if (list.kinds[nameNode] === SyntaxKind.CallExpression) {
       const layout = objectReturnLayout(list, nameNode, ctx);
       if (layout >= 0) ctx.objectLayouts[nameId] = layout;
+      const arrayInfo = functionReturnArrayInfo(list, nameNode, ctx);
+      if (arrayInfo !== undefined) {
+        ctx.bufferSizes[nameId] = arrayInfo.size;
+        ctx.arrayVars[nameId] = 1;
+        ctx.bufferSigned[nameId] = arrayInfo.stringElements ? 1 : 0;
+        ctx.integerArrayVars[nameId] = arrayInfo.integerElements ? 1 : 0;
+      }
     }
     return;
 
