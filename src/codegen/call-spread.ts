@@ -1,4 +1,5 @@
 import type { AstTable } from "../parser/ast";
+import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { arrayLiteralElements } from "./eval-array";
 
@@ -32,4 +33,40 @@ export function sourceCallArguments(table: AstTable, call: number): number[] | u
   const callee = table.firstChildren[call];
   if (callee < 0) return undefined;
   return expandSourceCallArguments(table, table.nextSiblings[callee]);
+}
+
+function flattenTypeScriptArray(
+  expression: ts.ArrayLiteralExpression, depth = 0,
+): ts.Expression[] | undefined {
+  if (depth > 64) return undefined;
+  const elements: ts.Expression[] = [];
+  for (const element of expression.elements) {
+    if (element.kind !== SyntaxKind.SpreadElement) {
+      elements.push(element);
+      continue;
+    }
+    const source = (element as ts.SpreadElement).expression;
+    if (source.kind !== SyntaxKind.ArrayLiteralExpression) return undefined;
+    const nested = flattenTypeScriptArray(source as ts.ArrayLiteralExpression, depth + 1);
+    if (nested === undefined) return undefined;
+    for (const nestedElement of nested) elements.push(nestedElement);
+  }
+  return elements;
+}
+
+/** TypeScript-AST equivalent of sourceCallArguments for the compatibility frontend. */
+export function typeScriptCallArguments(call: ts.CallExpression): ts.Expression[] | undefined {
+  const args: ts.Expression[] = [];
+  for (const argument of call.arguments) {
+    if (argument.kind !== SyntaxKind.SpreadElement) {
+      args.push(argument);
+      continue;
+    }
+    const source = (argument as ts.SpreadElement).expression;
+    if (source.kind !== SyntaxKind.ArrayLiteralExpression) return undefined;
+    const expanded = flattenTypeScriptArray(source as ts.ArrayLiteralExpression);
+    if (expanded === undefined) return undefined;
+    for (const element of expanded) args.push(element);
+  }
+  return args;
 }
