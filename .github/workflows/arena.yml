@@ -102,8 +102,13 @@ jobs:
       - name: Trace native readFileSync syscalls
         run: |
           rm -f /tmp/onde-read-bench.txt /tmp/onde-fs-read.elf /tmp/onde-fs-read.trace
+          mkdir -p arena/bin
           bun src/onde.ts arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
+          cp /tmp/onde-fs-read.elf arena/bin/fs-read.elf
           strace -f -o /tmp/onde-fs-read.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap,read /tmp/onde-fs-read.elf || {
+            echo "=== ELF DISASSEMBLY ==="
+            objdump -D -Mintel /tmp/onde-fs-read.elf
+            echo "=== SYSCALL TRACE ==="
             cat /tmp/onde-fs-read.trace
             exit 1
           }
