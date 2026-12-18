@@ -4,7 +4,7 @@ import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild, n
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { astInternId, astNameId } from "../../src/codegen/ast-text";
-import { internTextEquals, readInternText } from "../../src/name";
+import { internTextEquals, readInternText, readQualifiedInternId } from "../../src/name";
 import type { CompilerContext } from "../../src/codegen/context";
 
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
@@ -115,6 +115,27 @@ test("interned field comparisons avoid decoding and preserve UTF-8 equality", ()
   expect(internTextEquals(contextId, "context", ctx)).toBe(false);
   expect(internTextEquals(lambdaId, "λ", ctx)).toBe(true);
   expect(internTextEquals(lambdaId, "λx", ctx)).toBe(false);
+});
+
+test("qualified intern lookup resolves namespace-member symbols without decoding", () => {
+  const ast = parseSource("Math.max(); Math.min();");
+  const identifiers = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.Identifier ? index : -1).filter((index) => index !== -1);
+  const ctx = {
+    internStarts: [],
+    internLengths: [],
+    internPool: new Bytes(0),
+  } as unknown as CompilerContext;
+
+  const namespaceId = astInternId(ast, identifiers[0], ctx);
+  const maxId = astInternId(ast, identifiers[1], ctx);
+  const minId = astInternId(ast, identifiers[3], ctx);
+  const maxQualified = readQualifiedInternId(namespaceId, maxId, ctx);
+  const minQualified = readQualifiedInternId(namespaceId, minId, ctx);
+
+  expect(readInternText(maxQualified, ctx)).toBe("Math.max");
+  expect(readInternText(minQualified, ctx)).toBe("Math.min");
+  expect(maxQualified).not.toBe(minQualified);
 });
 
 test("malformed source still fails before exposing a finalized AST", () => {
