@@ -1,7 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { nodeLength } from "../parser/ast";
+import { identifierTextForId, nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
@@ -273,7 +273,7 @@ function registerTableArrowFunction(
   const functionNameId = astInternId(table, nameNode, ctx);
   if (ctx.funcNames.some((id, index) =>
       id === functionNameId && ctx.funcOwnerSources[index] === source)) {
-    const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
+    const functionName = identifierTextForId(table.nameIds[nameNode]) ?? String(functionNameId);
     addArrowWarning(table, arrow, ctx, `duplicates function binding "${functionName}"`);
     return;
   }
