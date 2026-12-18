@@ -397,6 +397,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             const rightString = isStringValue(table, right, ctx);
             if (leftString || rightString)
               return leftString && rightString &&
+                (ctx.deferPluginErrors ||
+                  evalSourceString(table, left, ctx) === undefined ||
+                  evalSourceString(table, right, ctx) === undefined) &&
                 concatenateStrings(dest, table, left, right, ctx);
           }
           const shiftOperator = operator === SyntaxKind.LessThanLessThanToken ||
