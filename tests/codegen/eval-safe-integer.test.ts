@@ -18,6 +18,19 @@ test("safe integer lowering folds constant arguments", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("safe integer lowering rejects known non-number arguments before constant folding", () => {
+  for (const source of [
+    "Number.isSafeInteger(true);",
+    'Number.isSafeInteger("42");',
+    "Number.isSafeInteger(null);",
+  ]) {
+    const { ast, index } = call(source);
+    const ctx = createContext();
+    expect(safeIntegerCheck(0, ast, index, ctx, () => false, () => false)).toBe(false);
+    expect(ctx.instructs.length).toBe(0);
+  }
+});
+
 test("safe integer lowering rejects unrelated calls", () => {
   const { ast, index } = call("const value = check(42);");
   expect(safeIntegerCheck(0, ast, index, createContext(), () => false, () => false)).toBe(false);
