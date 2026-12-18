@@ -20,7 +20,7 @@ export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string |
       match = dependency;
     }
   }
-  return match?.sourceId;
+  return match === undefined ? undefined : match.sourceId;
 }
 
 export function linkedDependency(source: AstTable, specifier: string, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[], imports: LinkedImport[] | undefined): LinkedSource | undefined {
