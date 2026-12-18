@@ -2,7 +2,6 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { readU32, writeU32 } from "./args";
@@ -105,7 +104,7 @@ export function evalSourceString(
     return stored === undefined || stored === 0 ? undefined : readInternText(stored - 1, ctx);
   }
 
-  if (kind === SyntaxKind.BinaryExpression && operatorText(table, node) === "+") {
+  if (kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === SyntaxKind.PlusToken) {
     const left = table.firstChildren[node];
     const right = left === -1 ? -1 : table.nextSiblings[left];
     if (left === -1 || right === -1) return undefined;
