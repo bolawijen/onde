@@ -101,6 +101,21 @@ test("shorthand values preserve primitive and nested object metadata", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+test("shorthand undefined metadata is invalidated after reassignment", () => {
+  const ctx = compile(
+    "let absent = undefined; let before = { absent }; " +
+    "absent = 42; let after = { absent };",
+  );
+  const beforeLayout = ctx.objectLayouts[readIntern("before", ctx)];
+  const afterLayout = ctx.objectLayouts[readIntern("after", ctx)];
+  const beforeSlot = objectPropertySlot(beforeLayout, "absent", ctx);
+  const afterSlot = objectPropertySlot(afterLayout, "absent", ctx);
+
+  expect(ctx.objectPropValueTypes[beforeSlot]).toBe(PROP_UNDEFINED);
+  expect(ctx.objectPropValueTypes[afterSlot]).toBe(PROP_NUMBER);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("shorthand null and undefined values retain their JavaScript typeof metadata", () => {
   const ctx = compile(
     "let absent = undefined; let nullable = null; " +
