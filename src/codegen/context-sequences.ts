@@ -1,4 +1,4 @@
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
@@ -35,7 +35,46 @@ const CONTEXT_SEQUENCE_WORD_SIZE = 8;
 export function contextSequenceElementSize(
   table: AstTable, receiver: number, ctx: CompilerContext,
 ): number | undefined {
-  if (receiver < 0 || table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression ||
+  if (receiver < 0 || ctx.activeFunction < 0 ||
+      ctx.funcSources[ctx.activeFunction] !== table) return undefined;
+
+  const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+  const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+
+  // PluginModuleTable is a six-column SoA tuple. Every column stores an
+  // eight-byte value (string pointer, number, or function pointer).
+  if (table.kinds[receiver] === SyntaxKind.ElementAccessExpression &&
+      (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) === 0) {
+    const modules = table.firstChildren[receiver];
+    const column = modules === -1 ? -1 : table.nextSiblings[modules];
+    if (modules !== -1 && column !== -1 &&
+        table.kinds[modules] === SyntaxKind.PropertyAccessExpression &&
+        (table.flags[modules] & AST_FLAG_OPTIONAL_ACCESS) === 0 &&
+        table.kinds[column] === SyntaxKind.NumericLiteral) {
+      const context = table.firstChildren[modules];
+      const field = context === -1 ? -1 : table.nextSiblings[context];
+      if (context !== -1 && field !== -1 &&
+          table.kinds[context] === SyntaxKind.Identifier &&
+          table.kinds[field] === SyntaxKind.Identifier &&
+          (astTextEquals(table, context, "ctx") || astTextEquals(table, context, "context")) &&
+          astTextEquals(table, field, "modules")) {
+        const contextId = astNameId(table, context, ctx);
+        let isContextParameter = false;
+        for (let parameter = 0; parameter < parameterCount; parameter++) {
+          if (ctx.funcParamNames[parameterStart + parameter] === contextId) {
+            isContextParameter = true;
+            break;
+          }
+        }
+        const columnIndex = numericLiteralValue(table, column);
+        if (isContextParameter && columnIndex >= 0 && columnIndex < 6)
+          return CONTEXT_SEQUENCE_WORD_SIZE;
+      }
+    }
+    return undefined;
+  }
+
+  if (table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression ||
       (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
   const context = table.firstChildren[receiver];
   const field = context === -1 ? -1 : table.nextSiblings[context];
@@ -45,8 +84,6 @@ export function contextSequenceElementSize(
       ctx.activeFunction < 0) return undefined;
 
   const contextId = astNameId(table, context, ctx);
-  const parameterStart = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-  const parameterCount = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
   let isContextParameter = false;
   for (let parameter = 0; parameter < parameterCount; parameter++) {
     if (ctx.funcParamNames[parameterStart + parameter] === contextId) {
