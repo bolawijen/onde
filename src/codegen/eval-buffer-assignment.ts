@@ -1,7 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
-import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { movImm, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { getBuffer, bufferSize } from "./tables";
@@ -23,12 +22,12 @@ function unsafeNumericLiteral(table: AstTable, index: number): boolean {
   if (kind === SyntaxKind.NumericLiteral)
     return !Number.isSafeInteger(numericLiteralValue(table, index));
   if (kind !== SyntaxKind.PrefixUnaryExpression) return false;
-  const operator = operatorText(table, index);
-  if (operator !== "-" && operator !== "+") return false;
+  const operator = table.operatorKinds[index];
+  if (operator !== SyntaxKind.MinusToken && operator !== SyntaxKind.PlusToken) return false;
   const operand = table.firstChildren[index];
   if (table.kinds[operand] !== SyntaxKind.NumericLiteral) return false;
   const value = numericLiteralValue(table, operand);
-  return !Number.isSafeInteger(operator === "-" ? -value : value);
+  return !Number.isSafeInteger(operator === SyntaxKind.MinusToken ? -value : value);
 }
 
 
