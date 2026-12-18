@@ -138,6 +138,15 @@ export function assignTableIdentifierValue(
     ? rightIsFloat
     : usesFloat && floatCompound &&
       numericOperand(left) && numericOperand(right);
+  const integerCompound = operator === SyntaxKind.PlusEqualsToken ||
+    operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||
+    operator === SyntaxKind.PercentEqualsToken || operator === SyntaxKind.AmpersandEqualsToken ||
+    operator === SyntaxKind.BarEqualsToken || operator === SyntaxKind.CaretEqualsToken ||
+    operator === SyntaxKind.LessThanLessThanEqualsToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanEqualsToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken;
+  const nameId = astNameId(table, left, ctx);
+  const leftWasBoolean = nameId >= 0 && ctx.booleanVars[nameId] === 1;
   if (operator === SyntaxKind.EqualsToken) {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
   } else if (usesFloat) {
@@ -147,24 +156,21 @@ export function assignTableIdentifierValue(
         !callbacks.floatAssignment(dest, table, left, right, operator, ctx)) return false;
   } else {
     loadTableName(table, left, dest, ctx);
-    if (!callbacks.applyCompound(dest, operator, table, right, ctx)) return false;
+    if (leftWasBoolean && integerCompound) callbacks.setInteger(ctx, nameId, true);
+    if (!callbacks.applyCompound(dest, operator, table, right, ctx)) {
+      if (leftWasBoolean && integerCompound) callbacks.setInteger(ctx, nameId, false);
+      return false;
+    }
   }
   storeTableName(table, left, dest, ctx);
-  const nameId = astNameId(table, left, ctx);
   // A mutable binding's previous string literal is no longer a compile-time
   // constant after any assignment. Invalidate it before later computed keys
   // or shorthand values consult evalSourceString().
   if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
   ctx.floatVars[nameId] = assignedFloat ? 1 : 0;
   ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
-  const integerCompound = operator === SyntaxKind.PlusEqualsToken ||
-    operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||
-    operator === SyntaxKind.PercentEqualsToken || operator === SyntaxKind.AmpersandEqualsToken ||
-    operator === SyntaxKind.BarEqualsToken || operator === SyntaxKind.CaretEqualsToken ||
-    operator === SyntaxKind.LessThanLessThanEqualsToken ||
-    operator === SyntaxKind.GreaterThanGreaterThanEqualsToken ||
-    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken;
   const integerRight = callbacks.isInteger(table, right, ctx) ||
+    tableTypeof(table, right, ctx) === "boolean" ||
     tableTypeof(table, right, ctx) === "number" && !callbacks.isFloat(table, right, ctx);
   const remainsInteger = integerCompound &&
     callbacks.isInteger(table, left, ctx) && integerRight;
