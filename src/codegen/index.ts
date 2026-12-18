@@ -159,6 +159,64 @@ function numericConstant(source: AstTable, index: number, ctx: CompilerContext):
   return undefined;
 }
 
+function importedObjectInitializer(source: AstTable, localName: string): number {
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] !== SyntaxKind.VariableStatement ||
+        (source.flags[node] & AST_FLAG_CONST) === 0) continue;
+    for (const declaration of variableDeclarations(source, node)) {
+      const name = source.firstChildren[declaration];
+      if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier ||
+          identifierTextForId(source.nameIds[name]) !== localName) continue;
+      const initializer = source.nextSiblings[name];
+      if (initializer !== -1 && source.nextSiblings[initializer] === -1 &&
+          source.kinds[initializer] === SyntaxKind.ObjectLiteralExpression)
+        return initializer;
+    }
+  }
+  return -1;
+}
+
+function registerImportedObjectConstants(
+  localName: string, source: AstTable, initializer: number, ctx: CompilerContext,
+): void {
+  const namespaceId = writeIntern(localName, ctx);
+  // The namespace table is keyed by the source-level import name. Identical
+  // imports of the same shared constant object need only one property map.
+  if (ctx.namespaceConstantIds.indexOf(namespaceId) !== -1) return;
+
+  ctx.namespaceConstantIds.push(namespaceId);
+  ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
+  let count = 0;
+  for (let property = source.firstChildren[initializer]; property !== -1;
+      property = source.nextSiblings[property]) {
+    if (source.kinds[property] !== SyntaxKind.PropertyAssignment) continue;
+    const key = source.firstChildren[property];
+    const valueNode = key === -1 ? -1 : source.nextSiblings[key];
+    if (key === -1 || valueNode === -1 ||
+        source.kinds[key] !== SyntaxKind.Identifier ||
+        source.nextSiblings[valueNode] !== -1) continue;
+    const member = identifierTextForId(source.nameIds[key]) ?? "";
+    if (member.length === 0) continue;
+    const value = numericConstant(source, valueNode, ctx);
+    if (value === undefined || !Number.isFinite(value)) continue;
+
+    // Store each imported object member as a numeric compile-time constant.
+    // The qualified intern key avoids colliding with ordinary module bindings.
+    const valueId = writeIntern(`${localName}.${member}`, ctx);
+    const constantIndex = ctx.constantIds.indexOf(valueId);
+    if (constantIndex === -1) {
+      ctx.constantIds.push(valueId);
+      ctx.constantValues.push(value);
+    } else {
+      ctx.constantValues[constantIndex] = value;
+    }
+    ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));
+    ctx.namespaceConstantValueIds.push(valueId);
+    count++;
+  }
+  ctx.namespaceConstantCounts.push(count);
+}
+
 function visitModuleTopLevel(
   source: AstTable, importsOnly: boolean, entry: AstTable, dependencies: LinkedSource[], ctx: CompilerContext,
 ): void {
@@ -621,28 +679,41 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
           !allConstantsMaterialized(dependency.ast, node, ctx) &&
           !isUnreferencedConst(dependency.ast, node, ctx)) visit(node, dependency.ast, ctx);
   }
-  // Namespace constants share the same register-backed storage as named imports.
+  // Numeric members of imported const objects (for example, SyntaxKind)
+  // use the same static property map as namespace-imported constants.
   for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
-      if (!info.namespace) continue;
       const dependency = linkedDependency(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
       if (!dependency) continue;
-      const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) ?? new Set<string>();
-      ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
-      ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
-      let count = 0;
-      for (const member of exports) {
-        const resolved = resolveExportBinding(dependency.ast, member, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
-        if (resolved === undefined || funcIndexInSource(resolved.localName, resolved.source, ctx) !== -1) continue;
-        const id = readIntern(resolved.localName, ctx);
-        if (id === -1 || (readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined)) continue;
-        ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));
-        ctx.namespaceConstantValueIds.push(id);
-        count++;
+      if (info.namespace) {
+        const exports = exportsFor(source, info.spec, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports) ?? new Set<string>();
+        ctx.namespaceConstantIds.push(writeIntern(info.namespace, ctx));
+        ctx.namespaceConstantStarts.push(ctx.namespaceConstantMemberIds.length);
+        let count = 0;
+        for (const member of exports) {
+          const resolved = resolveExportBinding(dependency.ast, member, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+          if (resolved === undefined || funcIndexInSource(resolved.localName, resolved.source, ctx) !== -1) continue;
+          const id = readIntern(resolved.localName, ctx);
+          if (id === -1 || (readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined)) continue;
+          ctx.namespaceConstantMemberIds.push(writeIntern(member, ctx));
+          ctx.namespaceConstantValueIds.push(id);
+          count++;
+        }
+        ctx.namespaceConstantCounts.push(count);
+        continue;
       }
-      ctx.namespaceConstantCounts.push(count);
+
+      for (let bindingIndex = 0; bindingIndex < info.importedNames.length; bindingIndex++) {
+        const imported = info.importedNames[bindingIndex];
+        const local = info.localNames[bindingIndex];
+        const resolved = resolveExportBinding(dependency.ast, imported, entry, ctx.moduleEntryId, dependencies, ctx.moduleImports);
+        if (resolved === undefined || funcIndexInSource(resolved.localName, resolved.source, ctx) !== -1) continue;
+        const initializer = importedObjectInitializer(resolved.source, resolved.localName);
+        if (initializer !== -1)
+          registerImportedObjectConstants(local, resolved.source, initializer, ctx);
+      }
     }
   }
   visitModuleTopLevel(entry, false, entry, dependencies, ctx);

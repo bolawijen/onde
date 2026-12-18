@@ -1669,3 +1669,16 @@ test("legacy module resolution never treats canonical modules as unowned fallbac
   expect(resolveLinkedSource(undefined, "./shared", [canonical, unowned])).toBe(unowned);
   expect(resolveLinkedSource(undefined, "./shared", [canonical])).toBeUndefined();
 });
+test("named imports lower numeric properties from exported const objects", () => {
+  const ctx = link(
+    'import { SyntaxKind } from "./syntax"; ' +
+    'function isIdentifier(table, index) { return table.kinds[index] === SyntaxKind.Identifier; }',
+    [{
+      specifier: "./syntax",
+      source: "export const SyntaxKind = { Identifier: 83 };",
+    }],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
