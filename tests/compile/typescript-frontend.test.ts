@@ -5,12 +5,12 @@ import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 
-test("TypeScript AST nodes stay on the TypeScript visitor path", () => {
-  const source = parseTypeScriptSource(
+test("TypeScript frontend normalizes nodes before shared packed-AST codegen", () => {
+  const source = typeScriptAstTable(parseTypeScriptSource(
     "bootstrap.ts",
     "function identity(value: number) { return value; }\nlet result = identity(42);",
-  );
-  const ctx = generate(source as never, createContext());
+  ) as import("typescript").SourceFile);
+  const ctx = generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
