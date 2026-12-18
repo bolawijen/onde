@@ -23,7 +23,7 @@ jobs:
         run: bun install
 
       - name: Build retained TypeScript API namespace
-        run: bun build ./src/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js
+        run: bun build ./stage0/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js
 
       - name: Run unit tests
         run: bun test --preload ./tests/preload.ts tests/unit
