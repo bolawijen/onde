@@ -493,6 +493,25 @@ function isLinkedSourceArrayElement(
   return visit(body);
 }
 
+function objectLayoutMatchesAccess(
+  layout: number, properties: number[], ctx: CompilerContext,
+): boolean {
+  if (layout < 0) return false;
+  for (let index = 0; index < properties.length; index++) {
+    const slot = objectPropertySlotById(layout, properties[index], ctx);
+    if (slot < 0) return false;
+    if (index === properties.length - 1) return true;
+    if (index === properties.length - 2 &&
+        internTextEquals(properties[index + 1], "length", ctx) &&
+        ctx.objectPropValueTypes[slot] === PROP_ARRAY) return true;
+    if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return false;
+    const childLayout = ctx.objectPropObjectIds[slot];
+    if (childLayout === undefined || childLayout < 0) return false;
+    layout = childLayout;
+  }
+  return false;
+}
+
 /** Resolve an identifier-rooted table property chain to its runtime slot. */
 export function tableObjectAccess(
   table: AstTable, index: number, ctx: CompilerContext,
@@ -720,10 +739,9 @@ export function tableObjectAccess(
     // layout has propagated. If the requested field identifies exactly one
     // registered object shape, use that shape as a structural fallback.
     if (rootId >= 0 && layout === -1) {
-      const firstProperty = properties[0];
       let candidate = -1;
       for (let possible = 0; possible < ctx.objectPropStarts.length; possible++) {
-        if (objectPropertySlotById(possible, firstProperty, ctx) < 0) continue;
+        if (!objectLayoutMatchesAccess(possible, properties, ctx)) continue;
         if (candidate !== -1) { candidate = -2; break; }
         candidate = possible;
       }
