@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { astLiteralText, identifierTextForId, numericLiteralValue } from "../parser/ast";
+import { astLiteralText, astLiteralIsValid, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNumericConstant } from "../name";
 import { writeIntern } from "../name";
@@ -115,7 +115,7 @@ function objectPropertyName(table: AstTable, node: number): string | undefined {
   if (node < 0) return undefined;
   const kind = table.kinds[node];
   if (kind === SyntaxKind.Identifier) return identifierTextForId(table.nameIds[node]);
-  if (kind === SyntaxKind.StringLiteral) return astLiteralText(table, node);
+  if (kind === SyntaxKind.StringLiteral) return astLiteralIsValid(table, node) ? astLiteralText(table, node) : undefined;
   if (kind === SyntaxKind.NumericLiteral) {
     const numeric = numericLiteralValue(table, node);
     return Number.isFinite(numeric) ? String(numeric) : undefined;
@@ -199,8 +199,10 @@ function literalProperty(table: AstTable, property: number): LiteralProperty | u
   }
   if (item.kind === SyntaxKind.NullKeyword)
     return { name: item.nameText, type: PROP_UNKNOWN, value: 0 };
-  if (item.kind === SyntaxKind.StringLiteral)
+  if (item.kind === SyntaxKind.StringLiteral) {
+    if (!astLiteralIsValid(table, item.value)) return undefined;
     return { name: item.nameText, type: PROP_STRING, value: astLiteralText(table, item.value) };
+  }
   if (item.kind === SyntaxKind.TrueKeyword)
     return { name: item.nameText, type: PROP_BOOLEAN, value: 1 };
   if (item.kind === SyntaxKind.FalseKeyword)
@@ -379,6 +381,7 @@ function materializeObjectLiteralState(args: any): number | undefined {
       args.ctx.objectPropObjectIds[state.slot] = -1;
       storeElemImm(args.dest, state.offset, 0, 8, args.ctx);
     } else if (state.kind === SyntaxKind.StringLiteral || state.kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
+      if (!astLiteralIsValid(args.table, state.value)) return undefined;
       state.string = astLiteralText(args.table, state.value);
       args.ctx.objectPropValueTypes[state.slot] = PROP_STRING;
       stringAddr(state.scratch, state.string, args.ctx);
