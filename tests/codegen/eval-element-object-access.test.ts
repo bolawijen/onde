@@ -45,3 +45,12 @@ test("computed object reads reject keys that are only known at runtime", () => {
 
   expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
 });
+
+test("computed object reads do not reuse a mutated let string key", () => {
+  const ctx = compile(
+    'let key = "value"; let state = { value: 1, other: 2 }; ' +
+    'key = "other"; const result = state[key];',
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("ElementAccessExpression"))).toBe(true);
+});
