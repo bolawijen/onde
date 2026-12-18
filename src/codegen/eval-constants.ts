@@ -1,6 +1,8 @@
 import { SyntaxKind } from "../parser/syntax";
+import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readNumericConstant } from "../name";
+import { namespaceConstant } from "./context";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 import { numericLiteralValue } from "../parser/ast";
@@ -52,6 +54,19 @@ export function constantNumber(table: AstTable, index: number, ctx: CompilerCont
     return Number.NaN;
   if (kind === SyntaxKind.Identifier)
     return constantIdentifier(table, index, ctx);
+  if (kind === SyntaxKind.PropertyAccessExpression) {
+    if ((table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
+    const receiver = table.firstChildren[index];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    if (receiver < 0 || property < 0 ||
+        table.kinds[receiver] !== SyntaxKind.Identifier ||
+        table.kinds[property] !== SyntaxKind.Identifier) return undefined;
+    const namespaceId = astNameId(table, receiver, ctx);
+    const memberId = astNameId(table, property, ctx);
+    if (namespaceId < 0 || memberId < 0) return undefined;
+    const constantId = namespaceConstant(namespaceId, memberId, ctx);
+    return constantId === undefined ? undefined : readNumericConstant(constantId, ctx);
+  }
   if (kind === SyntaxKind.ParenthesizedExpression)
     return constantNumber(table, table.firstChildren[index], ctx);
   if (kind === SyntaxKind.PrefixUnaryExpression)

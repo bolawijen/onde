@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
 import { constantNumber } from "../../src/codegen/eval-constants";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { writeIntern } from "../../src/name";
 import { parse } from "../harness";
 
 function evaluate(source: string): number[] {
@@ -26,4 +27,24 @@ test("constant evaluator rejects unsupported expression kinds", () => {
   const expression = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
   expect(expression).toBeGreaterThanOrEqual(0);
   expect(constantNumber(ast, expression, createContext())).toBeUndefined();
+});
+
+test("constant evaluator resolves numeric namespace property accesses", () => {
+  const ast = parse("const value = SyntaxKind.Identifier;");
+  const property = ast.kinds.findIndex((kind) => kind === SyntaxKind.PropertyAccessExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("SyntaxKind", ctx);
+  const memberId = writeIntern("Identifier", ctx);
+  const constantId = writeIntern("SyntaxKind.Identifier", ctx);
+
+  ctx.namespaceConstantIds.push(namespaceId);
+  ctx.namespaceConstantStarts.push(0);
+  ctx.namespaceConstantCounts.push(1);
+  ctx.namespaceConstantMemberIds.push(memberId);
+  ctx.namespaceConstantValueIds.push(constantId);
+  ctx.constantIds.push(constantId);
+  ctx.constantValues.push(SyntaxKind.Identifier);
+
+  expect(property).toBeGreaterThanOrEqual(0);
+  expect(constantNumber(ast, property, ctx)).toBe(SyntaxKind.Identifier);
 });

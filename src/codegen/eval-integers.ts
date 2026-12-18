@@ -87,6 +87,8 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
   const receiver = table.firstChildren[index];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (property === -1) return false;
+  const constant = constantNumber(table, index, ctx);
+  if (constant !== undefined) return Number.isSafeInteger(constant);
   // A property named length is numeric; expression lowering still decides
   // whether the particular receiver can be read.
   if (astTextEquals(table, property, "length") === true) return true;

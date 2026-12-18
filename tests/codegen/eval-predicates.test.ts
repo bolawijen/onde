@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import * as ts from "typescript";
 import createContext from "../../src/codegen/context";
+import { writeIntern } from "../../src/name";
+import { isIntegerExpression } from "../../src/codegen/eval-integers";
 import {
   isBooleanConditionSupported,
   isBooleanOperandSupported,
@@ -73,4 +75,25 @@ test("boolean condition analysis recognizes statically resolvable in expressions
 test("in condition support rejects dynamic object property keys", () => {
   const dynamicKey = expression('const value = getKey() in { name: 1 };', SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(dynamicKey.ast, dynamicKey.index, createContext())).toBe(false);
+});
+
+test("boolean conditions accept numeric namespace property operands", () => {
+  const ast = parse("const value = 0 === SyntaxKind.Identifier;");
+  const comparison = ast.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  const property = ast.kinds.findIndex((kind) => kind === SyntaxKind.PropertyAccessExpression);
+  const ctx = createContext();
+  const namespaceId = writeIntern("SyntaxKind", ctx);
+  const memberId = writeIntern("Identifier", ctx);
+  const constantId = writeIntern("SyntaxKind.Identifier", ctx);
+
+  ctx.namespaceConstantIds.push(namespaceId);
+  ctx.namespaceConstantStarts.push(0);
+  ctx.namespaceConstantCounts.push(1);
+  ctx.namespaceConstantMemberIds.push(memberId);
+  ctx.namespaceConstantValueIds.push(constantId);
+  ctx.constantIds.push(constantId);
+  ctx.constantValues.push(SyntaxKind.Identifier);
+
+  expect(isIntegerExpression(ast, property, ctx)).toBe(true);
+  expect(isBooleanConditionSupported(ast, comparison, ctx)).toBe(true);
 });
