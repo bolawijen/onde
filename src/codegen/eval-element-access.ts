@@ -10,7 +10,7 @@ import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { bitwiseReg } from "./bitwise";
+import { bitwiseConstant32, bitwiseNotConstant32, bitwiseReg } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
@@ -42,20 +42,13 @@ function safeIndexDivision(left: number, right: number): number | undefined {
 
 function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
   if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
-  // Packed native array indexes preserve the full safe-integer width. These
-  // are compiler index constants, not JavaScript Number bitwise results.
-  const a = BigInt(left);
-  const b = BigInt(right);
-  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
-  const result = Number(value);
-  return Number.isSafeInteger(result) ? result : undefined;
+  const opcode = operator === "&" ? 38 : operator === "|" ? 124 : 94;
+  return bitwiseConstant32(opcode, left, right);
 }
 
 function safeIndexNot(value: number): number | undefined {
   if (!Number.isSafeInteger(value)) return undefined;
-  // Preserve the full signed integer width for native index folding.
-  const result = Number(~BigInt(value));
-  return Number.isSafeInteger(result) ? result : undefined;
+  return bitwiseNotConstant32(value);
 }
 
 function tableNumericIndexLiteral(table: AstTable, node: number): number | undefined {
