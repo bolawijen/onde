@@ -18,6 +18,7 @@ import {
   evalSourceString, PROP_UNDEFINED,
 } from "./tables";
 import { constantNumber } from "./eval-constants";
+import { astText } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 
