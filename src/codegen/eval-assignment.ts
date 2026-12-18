@@ -163,8 +163,10 @@ export function assignTableIdentifierValue(
     operator === SyntaxKind.LessThanLessThanEqualsToken ||
     operator === SyntaxKind.GreaterThanGreaterThanEqualsToken ||
     operator === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken;
+  const integerRight = callbacks.isInteger(table, right, ctx) ||
+    tableTypeof(table, right, ctx) === "number" && !callbacks.isFloat(table, right, ctx);
   const remainsInteger = integerCompound &&
-    callbacks.isInteger(table, left, ctx) && callbacks.isInteger(table, right, ctx);
+    callbacks.isInteger(table, left, ctx) && integerRight;
   callbacks.setInteger(ctx, nameId, assignedFloat ? false :
     operator === SyntaxKind.EqualsToken ? callbacks.isInteger(table, right, ctx) :
     remainsInteger ? true : undefined);
@@ -439,7 +441,10 @@ export function assignTableAssignment(
       }
       storeElem(10, access.offset, 11, 8, ctx);
     }
-    ctx.objectPropValues[access.slot] = undefined;
+    const assignedNumber = operator === SyntaxKind.EqualsToken
+      ? constantNumber(table, right, ctx) : undefined;
+    ctx.objectPropValues[access.slot] = assignedNumber !== undefined &&
+      Number.isSafeInteger(assignedNumber) ? assignedNumber : undefined;
     ctx.objectPropObjectIds[access.slot] = assignedLayout;
     // Compound assignment updates the existing value; its result type is
     // not necessarily the RHS type. In particular, string += identifier is
