@@ -582,11 +582,11 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     return "number";
   }
   if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    if (name === "undefined") return "undefined";
-    if (name === "NaN" || name === "Infinity") return "number";
-    if (name === "console" || name === "process" || name === "Bun") return "object";
-    const id = readIntern(name, ctx);
+    if (astTextEquals(table, index, "undefined")) return "undefined";
+    if (astTextEquals(table, index, "NaN") || astTextEquals(table, index, "Infinity")) return "number";
+    if (astTextEquals(table, index, "console") || astTextEquals(table, index, "process") ||
+        astTextEquals(table, index, "Bun")) return "object";
+    const id = astNameId(table, index, ctx);
     if (id !== -1 && (ctx.runtimeStringVars[id] ||
         (readU32(ctx.stringVals, id) !== undefined && readU32(ctx.stringVals, id) !== 0)))
       return "string";
