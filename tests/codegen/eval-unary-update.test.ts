@@ -112,6 +112,16 @@ test("prefix decrement returns the updated expression value", () => {
   expect(containsBytes(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0x48, 0x83, 0xe8, 0x01])).toBe(true);
 });
 
+test("packed prefix and postfix identifier updates lower through interned symbol ids", () => {
+  const table = parse("let value = 3; value++; ++value; value--; --value;");
+  const ctx = createContext();
+
+  generate(table, ctx);
+
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native lowering keeps postfix and prefix identifier results distinct", () => {
   const table = parse(
     "let value = 4; " +
