@@ -1,0 +1,121 @@
+import type { CompilerContext } from "./context";
+
+const OP_AND = 38;
+const OP_OR = 124;
+const OP_XOR = 94;
+
+function bitwiseOpcode(op: number): number {
+  if (op === OP_AND) return 0x21;
+  if (op === OP_OR) return 0x09;
+  if (op === OP_XOR) return 0x31;
+  throw new RangeError(`unknown bitwise operator character code: ${op}`);
+}
+
+function bitwiseExtension(op: number): number {
+  if (op === OP_AND) return 4;
+  if (op === OP_OR) return 1;
+  if (op === OP_XOR) return 6;
+  throw new RangeError(`unknown bitwise operator character code: ${op}`);
+}
+
+function rex(w: boolean, r: boolean, b: boolean): number {
+  return 0x40 | (w ? 8 : 0) | (r ? 4 : 0) | (b ? 1 : 0);
+}
+
+function modrmRR(dest: number, src: number): number {
+  return 0xc0 | ((src & 7) << 3) | (dest & 7);
+}
+
+function assertRegister(reg: number): void {
+  if (!Number.isInteger(reg) || reg < 0 || reg > 15)
+    throw new RangeError(`invalid bitwise register: ${reg}`);
+}
+
+export function bitwise32Reg(op: number, dest: number, src: number, ctx: CompilerContext): void {
+  assertRegister(dest);
+  assertRegister(src);
+  ctx.instructs.push(rex(false, src >= 8, dest >= 8), bitwiseOpcode(op), modrmRR(dest, src));
+}
+
+export function bitwise32Imm(op: number, reg: number, imm: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  if (!Number.isSafeInteger(imm) || imm < 0 || imm > 0xffffffff)
+    throw new RangeError("invalid 32-bit bitwise immediate");
+  const extension = bitwiseExtension(op);
+  ctx.instructs.push(
+    rex(false, false, reg >= 8), 0x81, 0xc0 | (extension << 3) | (reg & 7),
+    imm & 0xff, (imm >>> 8) & 0xff, (imm >>> 16) & 0xff, (imm >>> 24) & 0xff,
+  );
+}
+
+export function bitwiseImm(op: number, reg: number, imm: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  if (!Number.isInteger(imm) || imm < -0x80000000 || imm > 0x7fffffff)
+    throw new RangeError("bitwise immediate must fit signed 32 bits");
+  const extension = bitwiseExtension(op);
+  if (imm >= -128 && imm <= 127) {
+    ctx.instructs.push(rex(true, false, reg >= 8), 0x83, 0xc0 | (extension << 3) | (reg & 7), imm & 0xff);
+    return;
+  }
+  ctx.instructs.push(
+    rex(true, false, reg >= 8), 0x81, 0xc0 | (extension << 3) | (reg & 7),
+    imm & 0xff, (imm >> 8) & 0xff, (imm >> 16) & 0xff, (imm >> 24) & 0xff,
+  );
+}
+
+export function bitwiseReg(op: number, dest: number, src: number, ctx: CompilerContext): void {
+  assertRegister(dest);
+  assertRegister(src);
+  ctx.instructs.push(rex(true, src >= 8, dest >= 8), bitwiseOpcode(op), modrmRR(dest, src));
+}
+
+export function shiftLeftImm(reg: number, amount: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 63)
+    throw new RangeError(`invalid 64-bit shift amount: ${amount}`);
+  ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xe0 | (reg & 7), amount);
+}
+
+export function shiftRightArithmeticImm(reg: number, amount: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 63)
+    throw new RangeError(`invalid 64-bit arithmetic shift amount: ${amount}`);
+  ctx.instructs.push(rex(true, false, reg >= 8), 0xc1, 0xf8 | (reg & 7), amount);
+}
+
+function shift32Immediate(reg: number, extension: number, amount: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  if (!Number.isInteger(amount) || amount < 0 || amount > 31)
+    throw new RangeError("invalid 32-bit shift operand");
+  if (amount === 0) return;
+  ctx.instructs.push(rex(false, false, reg >= 8), 0xc1, 0xc0 | (extension << 3) | (reg & 7), amount);
+}
+
+function shift32ByCl(reg: number, extension: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  ctx.instructs.push(rex(false, false, reg >= 8), 0xd3, 0xc0 | (extension << 3) | (reg & 7));
+}
+
+export function shiftLeft32Imm(reg: number, amount: number, ctx: CompilerContext): void {
+  shift32Immediate(reg, 4, amount, ctx);
+}
+export function shiftRight32ArithmeticImm(reg: number, amount: number, ctx: CompilerContext): void {
+  shift32Immediate(reg, 7, amount, ctx);
+}
+export function shiftRight32LogicalImm(reg: number, amount: number, ctx: CompilerContext): void {
+  shift32Immediate(reg, 5, amount, ctx);
+}
+export function shiftLeft32Cl(reg: number, ctx: CompilerContext): void { shift32ByCl(reg, 4, ctx); }
+export function shiftRight32ArithmeticCl(reg: number, ctx: CompilerContext): void { shift32ByCl(reg, 7, ctx); }
+export function shiftRight32LogicalCl(reg: number, ctx: CompilerContext): void { shift32ByCl(reg, 5, ctx); }
+
+export function bitwiseNot(reg: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  ctx.instructs.push(rex(true, false, reg >= 8), 0xf7, 0xd0 | (reg & 7));
+}
+
+export function bitwiseNot32(reg: number, ctx: CompilerContext): void {
+  assertRegister(reg);
+  ctx.instructs.push(rex(false, false, reg >= 8), 0xf7, 0xd0 | (reg & 7));
+  ctx.instructs.push(rex(true, reg >= 8, reg >= 8), 0x63, 0xc0 | ((reg & 7) << 3) | (reg & 7));
+}
