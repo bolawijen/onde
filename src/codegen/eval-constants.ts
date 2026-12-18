@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { readIntern, readNumericConstant } from "../name";
+import { readNumericConstant } from "../name";
 import type { CompilerContext } from "./context";
 import { astText, astNameId, astTextEquals } from "./ast-text";
 
