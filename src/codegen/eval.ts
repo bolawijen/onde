@@ -24,7 +24,10 @@ import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, contai
 import { funcIndexInSourceById, functionReturnArrayInfo } from "./functions";
 import { literalNullish, tableIsNull, tableTypeof, typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
-import { booleanValue, resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
+import {
+  booleanValue, resolveCondition as resolveLegacyCondition,
+  resolveTableCondition as resolveConditionAst, resolveOperand,
+} from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
 import { applyBinaryOperation, applyBitwiseRegisterOperation, constantShiftAmount, float64ToInt32 } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
@@ -49,6 +52,13 @@ import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
 import { mapConstruction, mapTableCall } from "../api/Map";
 import { setConstruction, setTableCall } from "../api/Set";
+
+function resolveTableConditionCallback(
+  expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number,
+): { left: { reg: number }; right: { reg: number } | { imm: number }; jcc: number } | undefined {
+  if (index === undefined || index < 0) return undefined;
+  return resolveConditionAst(expression as AstTable, index, ctx);
+}
 
 // Scratch registers used to materialise intermediate results. Variables live
 // in r12+, so rax/r10/r11 are free for temporaries (r11 doubles as a nested
@@ -378,7 +388,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             operator === SyntaxKind.GreaterThanEqualsToken ||
             operator === SyntaxKind.InKeyword) {
           if (!isBooleanConditionSupported(table, index, ctx)) return false;
-          const condition = resolveConditionAst(table, ctx, index);
+          const condition = resolveConditionAst(table, index, ctx);
           if (!condition) return false;
           cmp(condition.left, condition.right, ctx);
           const otherwise = jccFalse(condition.jcc, ctx);
@@ -507,7 +517,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.ConditionalExpression:
       return conditionalExpression(dest, expr, ctx, index, {
         evaluate: evalExpression,
-        resolveCondition: resolveConditionAst,
+        resolveCondition: resolveTableConditionCallback,
       });
 
     case SyntaxKind.CallExpression: {
@@ -1460,4 +1470,4 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): num
   return callExpression(callExpr, ctx, expr);
 }
 
-export { resolveConditionAst, resolveConditionAst as resolveCondition };
+export { resolveLegacyCondition as resolveCondition, resolveLegacyCondition as resolveConditionAst };

@@ -315,7 +315,7 @@ export function resolveOperand(
 function appendConditionFalseJump(
   table: AstTable, index: number, falseJumps: number[], ctx: CompilerContext,
 ): boolean {
-  const condition = resolveCondition(table, ctx, index);
+  const condition = resolveTableCondition(table, index, ctx);
   if (!condition) return false;
   cmp(condition.left, condition.right, ctx);
   falseJumps.push(jccFalse(condition.jcc, ctx));
@@ -366,7 +366,7 @@ function emitBooleanResult(dest: number, falseJumps: number[], doneJumps: number
 
 function astBooleanValue(dest: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
   const checkpoint = ctx.instructs.length;
-  const left = resolveCondition(table, ctx, table.firstChildren[index]);
+  const left = resolveTableCondition(table, table.firstChildren[index], ctx);
   if (!left) {
     ctx.instructs.length = checkpoint;
     return false;
@@ -727,7 +727,7 @@ function resolveStringTruthiness(pointerRegister: number, ctx: CompilerContext)
   return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
 }
 
-function resolveTableCondition(table: AstTable, index: number, ctx: CompilerContext)
+export function resolveTableCondition(table: AstTable, index: number, ctx: CompilerContext)
   : { left: Operand; right: Operand; jcc: number } | undefined {
   while (index >= 0 && (
     table.kinds[index] === SyntaxKind.ParenthesizedExpression ||
