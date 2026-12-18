@@ -86,37 +86,40 @@ export function warningKey(warning: string): string {
 }
 
 export function recordWarning(ctx: CompilerContext, warning: string): void {
-  let located = warning;
-  const sourceName = ctx.currentSourceFileName;
-  if (ctx.deferPluginErrors && sourceName !== undefined &&
-      !warning.startsWith(sourceName + ": ")) {
-    located = sourceName + ": " + warning;
+  if (ctx.deferPluginErrors) {
+    const keys = ctx.warningKeys;
+    if (keys.has(warning)) return;
+    keys.add(warning);
+    const warnings = ctx.warnings;
+    warnings.add(warning);
+    const messages = ctx.warningMessages;
+    messages.push(warning);
+    return;
   }
-  const key = warningKey(located);
+  const key = warningKey(warning);
   if (ctx.warningKeys.has(key)) return;
   ctx.warningKeys.add(key);
-  ctx.warnings.add(located);
-  ctx.warningMessages[ctx.warningMessages.length] = located;
+  ctx.warnings.add(warning);
+  ctx.warningMessages[ctx.warningMessages.length] = warning;
 }
 
 export function addWarning(ctx: CompilerContext, warning: string): void {
+  if (ctx.deferPluginErrors) {
+    const keys = ctx.warningKeys;
+    if (keys.has(warning)) return;
+    keys.add(warning);
+    const warnings = ctx.warnings;
+    warnings.add(warning);
+    const messages = ctx.warningMessages;
+    messages.push(warning);
+    return;
+  }
   const normalized = withoutByteOffsets(warning);
   const key = warningKey(normalized);
   if (ctx.warningKeys.has(key)) return;
   ctx.warningKeys.add(key);
-  // Keep byte offsets for native source-table lowering failures. TypeScript
-  // frontend diagnostics already carry file/line/column locations and retain
-  // their normalized public format.
-  let located = warning;
-  const sourceName = ctx.currentSourceFileName;
-  if (ctx.deferPluginErrors && sourceName !== undefined &&
-      !warning.startsWith(sourceName + ": ")) {
-    located = sourceName + ": " + warning;
-  }
-  const hasFileLocation = /^[^:]+:[0-9]+:[0-9]+: warning:/.test(located);
-  const stored = ctx.deferPluginErrors && !hasFileLocation ? located : withoutByteOffsets(located);
-  ctx.warnings.add(stored);
-  ctx.warningMessages[ctx.warningMessages.length] = stored;
+  ctx.warnings.add(normalized);
+  ctx.warningMessages[ctx.warningMessages.length] = normalized;
 }
 
 export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: CompilerContext): void {
@@ -156,6 +159,13 @@ export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number):
   throw `selfhost lowering reached ${warningCount} unsupported construct(s)\n` +
     details +
     (remaining > 0 ? `\n... and ${remaining} more` : "");
+}
+
+
+export function assertSelfhostNoUnsupported(ctx: CompilerContext): void {
+  const messages = ctx.warningMessages;
+  if (messages.length === 0) return;
+  throw messages[0];
 }
 
 // pretty-error.ts
