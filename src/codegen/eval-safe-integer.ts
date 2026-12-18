@@ -57,9 +57,23 @@ export function safeIntegerCheck(
 ): boolean {
   const argument = safeIntegerArgument(table, index);
   if (argument === undefined) return false;
-  // Number.isSafeInteger does not coerce booleans, strings, null, or objects.
-  // constantNumber uses NaN as a non-number sentinel for several literals, so
-  // classify known source types before folding a value from that helper.
+  // Literal non-number values and fractional numeric literals are known
+  // false without coercion. Mutable bindings with those types are rejected
+  // instead of being folded from their current initializer.
+  if (argument === -1) {
+    movImm(dest, 0, ctx);
+    return true;
+  }
+  const kind = table.kinds[argument];
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword ||
+      kind === SyntaxKind.UndefinedKeyword) {
+    movImm(dest, 0, ctx);
+    return true;
+  }
+  if (kind === SyntaxKind.NumericLiteral) {
+    if (safeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
+  }
   const argumentType = tableTypeof(table, argument, ctx);
   if (argumentType !== undefined && argumentType !== "number") return false;
   if (!isInteger(table, argument, ctx)) return false;
