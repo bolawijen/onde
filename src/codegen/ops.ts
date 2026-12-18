@@ -1,4 +1,3 @@
-import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 
 // ─── internal operator kinds ─────────────────────────────────────────────
@@ -45,7 +44,7 @@ export function swapCmp(op: CmpOp): CmpOp {
 // Bootstrap only. When the in-house parser replaces `typescript`, this file is
 // the only thing that has to be rewritten.
 
-export function cmpOpOf(kind: ts.SyntaxKind): CmpOp | undefined {
+export function cmpOpOf(kind: number): CmpOp | undefined {
   if (kind === SyntaxKind.LessThanToken) return CMP_LT;
   if (kind === SyntaxKind.LessThanEqualsToken) return CMP_LE;
   if (kind === SyntaxKind.GreaterThanToken) return CMP_GT;
@@ -55,7 +54,7 @@ export function cmpOpOf(kind: ts.SyntaxKind): CmpOp | undefined {
   return undefined;
 }
 
-export function binOpOf(kind: ts.SyntaxKind): BinOp | undefined {
+export function binOpOf(kind: number): BinOp | undefined {
   if (kind === SyntaxKind.PlusToken) return BIN_ADD;
   if (kind === SyntaxKind.MinusToken) return BIN_SUB;
   if (kind === SyntaxKind.AsteriskToken) return BIN_MUL;
@@ -71,7 +70,7 @@ export function binOpOf(kind: ts.SyntaxKind): BinOp | undefined {
   return undefined;
 }
 
-export function compoundOpOf(kind: ts.SyntaxKind): BinOp | undefined {
+export function compoundOpOf(kind: number): BinOp | undefined {
   if (kind === SyntaxKind.PlusEqualsToken) return BIN_ADD;
   if (kind === SyntaxKind.MinusEqualsToken) return BIN_SUB;
   if (kind === SyntaxKind.AsteriskEqualsToken) return BIN_MUL;
