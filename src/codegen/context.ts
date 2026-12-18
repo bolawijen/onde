@@ -26,6 +26,7 @@ export type CompilerContext = {
   internLengths: number[],
   astNameIds: number[],
   dataOffsets: number[],
+  runtimeArrayRegistryHeadOffset: number,
 
   builtins: Function[],
   namedImports: number[],
@@ -151,6 +152,7 @@ export type CompilerContext = {
   localModuleSpecs: string[],
   localModuleImportTables: AstTable[],
   localModuleImportSpecs: string[],
+  moduleSourceNames: string[],
   localImportNames: number[],
   namespaceImportIds: number[],
   namespaceImportStarts: number[],
@@ -260,6 +262,7 @@ export function createContext(): CompilerContext {
     patchKinds: [],
 
     identifiers: [],
+    identifierPaths: [],
     vars: [],
     globalNameIds: [],
     globalOffsets: [],
