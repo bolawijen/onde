@@ -115,7 +115,7 @@ test("native float identifier updates are rejected instead of integer-incrementi
 });
 
 test("native float comparisons use ordered IEEE-754 SSE2 semantics", () => {
-  const operators = ["<", "<=", ">", ">=", "==", "!="];
+  const operators = ["<", "<=", ">", ">=", "==", "===", "!=", "!=="];
   for (const operator of operators) {
     const ctx = compile(
       `let left = 1.5; let right = 2; let result = left ${operator} right;`,
@@ -254,4 +254,17 @@ test("native negated float truthiness reuses the IEEE-754 condition result", () 
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e])).toBe(true);
+});
+
+test("native float comparison accepts known float-returning calls and Math.max values", () => {
+  const cases = [
+    "function getFloat() { return 2.5; } let result = 1.5 < getFloat();",
+    "let result = Math.max(1.5, 2.25) >= 2;",
+  ];
+
+  for (const source of cases) {
+    const ctx = compile(source);
+    expect(Array.from(ctx.warnings), source).toEqual([]);
+    expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e]), source).toBe(true);
+  }
 });
