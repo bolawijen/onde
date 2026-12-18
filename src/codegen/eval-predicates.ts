@@ -5,7 +5,7 @@ import type { AstTable } from "../parser/ast";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
-import { astText, astNameId } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
@@ -28,7 +28,7 @@ export function knownTruthiness(table: AstTable, index: number, ctx: CompilerCon
   const kind = table.kinds[index];
   if (kind === SyntaxKind.TrueKeyword) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
-  if (kind === SyntaxKind.Identifier && astText(table, index) === "undefined") return false;
+  if (kind === SyntaxKind.Identifier && astTextEquals(table, index, "undefined") === true) return false;
   if (kind === SyntaxKind.ParenthesizedExpression)
     return knownTruthiness(table, table.firstChildren[index], ctx);
 
@@ -104,7 +104,7 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
     const receiver = table.firstChildren[callee];
     const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
     const argument = table.nextSiblings[callee];
-    return receiver >= 0 && property >= 0 && astText(table, property) === "startsWith" &&
+    return receiver >= 0 && property >= 0 && astTextEquals(table, property, "startsWith") === true &&
       argvIndex(table, receiver) !== undefined && argument >= 0 &&
       table.kinds[argument] === SyntaxKind.StringLiteral && table.nextSiblings[argument] === -1;
   }
