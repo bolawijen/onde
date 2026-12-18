@@ -66,7 +66,7 @@ function updateFloatPropertyValue(
   movQXmmFromReg(0, 0, ctx);
   movFloatImm(updatedRegister, 1, ctx);
   movQXmmFromReg(1, updatedRegister, ctx);
-  floatBinary(increment ? "add" : "sub", 0, 1, ctx);
+  floatBinary(increment ? SyntaxKind.PlusToken : SyntaxKind.MinusToken, 0, 1, ctx);
   movQRegFromXmm(updatedRegister, 0, ctx);
   storeElem(access.base, access.offset, updatedRegister, 8, ctx);
 
