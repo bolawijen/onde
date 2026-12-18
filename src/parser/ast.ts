@@ -14,6 +14,8 @@ export enum AstColumn {
   operatorKinds = 8,
   numericValues = 9,
   nameIds = 10,
+  literalStarts = 11,
+  literalLengths = 12,
 }
 
 export const AST_FLAG_EXPORTED = 1;
@@ -35,6 +37,9 @@ export type AstTable = {
   operatorKinds: Uint16Array;
   numericValues: Float64Array;
   nameIds: Int32Array;
+  literalStarts: Uint32Array;
+  literalLengths: Uint32Array;
+  literalBytes: Bytes;
   flags: Uint8Array;
   tails: Int32Array;
   owners: Int32Array;
@@ -77,6 +82,8 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.operatorKinds = grow(table.operatorKinds, capacity);
   table.numericValues = grow(table.numericValues, capacity);
   table.nameIds = grow(table.nameIds, capacity);
+  table.literalStarts = grow(table.literalStarts, capacity);
+  table.literalLengths = grow(table.literalLengths, capacity);
   table.flags = grow(table.flags, capacity);
   table.tails = grow(table.tails, capacity);
   table.owners = grow(table.owners, capacity);
@@ -94,6 +101,9 @@ export function createAstTable(source: Bytes): AstTable {
     operatorKinds: new Uint16Array(16),
     numericValues: new Float64Array(16),
     nameIds: new Int32Array(16).fill(-1),
+    literalStarts: new Uint32Array(16),
+    literalLengths: new Uint32Array(16),
+    literalBytes: new Bytes(0),
     flags: new Uint8Array(16),
     tails: new Int32Array(16).fill(-1),
     owners: new Int32Array(16).fill(-1),
@@ -105,6 +115,61 @@ export function createAstTable(source: Bytes): AstTable {
 
 export function addAstFlags(table: AstTable, node: number, flags: number): void {
   table.flags[node] |= flags;
+}
+
+function decodeLiteralSegment(value: string): string {
+  let result = "";
+  for (let index = 0; index < value.length; index++) {
+    const current = value[index];
+    if (current !== "\\" || index + 1 >= value.length) {
+      result += current;
+      continue;
+    }
+    const escaped = value[index + 1];
+    if (escaped === "\\" || escaped === "'" || escaped === '"') {
+      result += escaped;
+      index++;
+    } else if (escaped === "n") {
+      result += "\n";
+      index++;
+    } else if (escaped === "r") {
+      result += "\r";
+      index++;
+    } else if (escaped === "t") {
+      result += "\t";
+      index++;
+    } else if (escaped === "0") {
+      result += "\0";
+      index++;
+    } else {
+      result += current;
+    }
+  }
+  return result;
+}
+
+function literalContentSpan(kind: number, start: number, length: number): [number, number] | undefined {
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+      kind === SyntaxKind.TemplateTail) return length >= 2 ? [start + 1, length - 2] : undefined;
+  if (kind === SyntaxKind.TemplateHead || kind === SyntaxKind.TemplateMiddle)
+    return length >= 3 ? [start + 1, length - 3] : undefined;
+  return undefined;
+}
+
+function storeLiteralSegment(table: AstTable, node: number, kind: number, start: number, length: number): void {
+  const span = literalContentSpan(kind, start, length);
+  table.literalStarts[node] = table.literalBytes.length;
+  table.literalLengths[node] = 0;
+  if (span === undefined || start < 0 || span[0] + span[1] > table.source.length) return;
+  const raw = readUtf8(table.source, span[0], span[1]);
+  const encoded = new TextEncoder().encode(decodeLiteralSegment(raw));
+  table.literalBytes.push(encoded);
+  table.literalLengths[node] = encoded.length;
+}
+
+/** Return a decoded literal/template segment from its packed AST payload. */
+export function astLiteralText(table: AstTable, node: number): string {
+  return readUtf8(table.literalBytes, table.literalStarts[node], table.literalLengths[node]);
 }
 
 export function appendNode(table: AstTable, kind: number, parent: number, start: number, length: number): number {
@@ -127,6 +192,7 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
       Number.isSafeInteger(start) && start >= 0 &&
       Number.isSafeInteger(length) && length >= 0 && start + length <= table.source.length
     ? internIdentifierText(readUtf8(table.source, start, length)) : -1;
+  storeLiteralSegment(table, id, kind, start, length);
   table.flags[id] = 0;
   table.ends[id] = start + length;
   if (parent >= 0) attachChild(table, parent, id);
@@ -705,6 +771,8 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.operatorKinds = table.operatorKinds.slice(0, table.nodeCount);
   table.numericValues = table.numericValues.slice(0, table.nodeCount);
   table.nameIds = table.nameIds.slice(0, table.nodeCount);
+  table.literalStarts = table.literalStarts.slice(0, table.nodeCount);
+  table.literalLengths = table.literalLengths.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
   table.tails = table.tails.slice(0, table.nodeCount);
   table.owners = table.owners.slice(0, table.nodeCount);
