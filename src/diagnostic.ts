@@ -86,7 +86,17 @@ export function warningKey(warning: string): string {
 }
 
 export function recordWarning(ctx: CompilerContext, warning: string): void {
-  addWarning(ctx, warning);
+  let located = warning;
+  const sourceName = ctx.currentSourceFileName;
+  if (ctx.deferPluginErrors && sourceName !== undefined &&
+      !warning.startsWith(sourceName + ": ")) {
+    located = sourceName + ": " + warning;
+  }
+  const key = warningKey(located);
+  if (ctx.warningKeys.has(key)) return;
+  ctx.warningKeys.add(key);
+  ctx.warnings.add(located);
+  ctx.warningMessages[ctx.warningMessages.length] = located;
 }
 
 export function addWarning(ctx: CompilerContext, warning: string): void {
