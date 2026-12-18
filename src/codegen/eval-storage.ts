@@ -72,6 +72,9 @@ export function storeNameValue(nameId: number, source: number, ctx: CompilerCont
 }
 
 export function updateNameByOne(nameId: number, increment: boolean, ctx: CompilerContext): boolean {
+  // Undefined is represented by the zero placeholder, not a numeric value.
+  // Reject before loading or modifying that placeholder.
+  if (ctx.undefinedVars[nameId] === 1) return false;
   const location = readNameLocation(nameId, ctx);
   if (!location) return false;
   const reg = location.kind === "global" && location.register !== undefined ? location.register : R_R10;
