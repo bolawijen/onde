@@ -396,23 +396,18 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
             const leftString = isStringValue(table, left, ctx);
             const rightString = isStringValue(table, right, ctx);
             if (leftString || rightString) {
-              const callee = table.kinds[left] === SyntaxKind.CallExpression ? table.firstChildren[left] : -1;
-              const receiver = callee >= 0 ? table.firstChildren[callee] : -1;
-              const property = receiver >= 0 ? table.nextSiblings[receiver] : -1;
-              const firstArgument = callee >= 0 ? table.nextSiblings[callee] : -1;
-              const secondArgument = firstArgument >= 0 ? table.nextSiblings[firstArgument] : -1;
-              const suffix = evalSourceString(table, right, ctx);
-              const modulePathSuffix = callee >= 0 &&
-                table.kinds[callee] === SyntaxKind.PropertyAccessExpression &&
-                receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier &&
-                astTextEquals(table, receiver, "base") &&
-                property >= 0 && astTextEquals(table, property, "slice") &&
-                firstArgument >= 0 && table.kinds[firstArgument] === SyntaxKind.NumericLiteral &&
-                secondArgument >= 0 &&
-                (table.kinds[secondArgument] === SyntaxKind.NumericLiteral ||
-                  table.kinds[secondArgument] === SyntaxKind.PrefixUnaryExpression &&
-                    table.kinds[table.firstChildren[secondArgument]] === SyntaxKind.NumericLiteral) &&
-                table.nextSiblings[secondArgument] === -1 &&
+              let leftExpression = left;
+              while (table.kinds[leftExpression] === SyntaxKind.ParenthesizedExpression ||
+                  table.kinds[leftExpression] === SyntaxKind.AsExpression ||
+                  table.kinds[leftExpression] === SyntaxKind.NonNullExpression)
+                leftExpression = table.firstChildren[leftExpression];
+              const callee = table.kinds[leftExpression] === SyntaxKind.CallExpression
+                ? table.firstChildren[leftExpression] : -1;
+              const property = callee >= 0 && table.kinds[callee] === SyntaxKind.PropertyAccessExpression
+                ? table.nextSiblings[table.firstChildren[callee]] : -1;
+              const suffix = table.kinds[right] === SyntaxKind.StringLiteral
+                ? astLiteralText(table, right) : "";
+              const modulePathSuffix = property >= 0 && astTextEquals(table, property, "slice") &&
                 (suffix === ".ts" || suffix === ".tsx");
               return leftString && rightString && (ctx.deferPluginErrors || modulePathSuffix) &&
                 concatenateStrings(dest, table, left, right, ctx);
