@@ -10,8 +10,7 @@ import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndexById } from "./functions";
 import { loadNameLocation } from "./local-storage";
 import { evalSourceString, getBuffer, getBufferById, bufferSize } from "./tables";
-import { tableTypeof, typeofExpression } from "./call-types";
-import * as ts from "typescript";
+import { tableTypeof } from "./call-types";
 import { expandSourceCallArguments } from "./call-spread";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -109,108 +108,23 @@ function writeNumberArg(list: number, argIndex: number, text: string, ctx: Compi
   return true;
 }
 
-function sourceInitializerTypeof(table: AstTable, name: string, ctx: CompilerContext): string | undefined {
-  const pending: number[] = [];
-  for (let child = table.firstChildren[0]; child !== -1; child = table.nextSiblings[child])
-    pending.push(child);
-  while (pending.length) {
-    const node = pending.pop()!;
-    if (table.kinds[node] === SyntaxKind.VariableDeclaration) {
-      const nameNode = table.firstChildren[node];
-      const initializer = nameNode === -1 ? -1 : table.nextSiblings[nameNode];
-      if (nameNode !== -1 && initializer !== -1 && astText(table, nameNode) === name) {
-        const result = tableTypeof(table, initializer, ctx);
-        return result === "undefined" ? undefined : result;
-      }
-    }
-    for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
-      pending.push(child);
-  }
-  return undefined;
-}
-
 function writeTypeofArg(list: number, argIndex: number, table: AstTable, index: number, ctx: CompilerContext): boolean {
-  // TypeOfExpression keeps the typeof keyword as its first source-table child.
-  // Pass the operand, not the keyword token, to the type classifier.
+  // TypeOfExpression is represented by a keyword child followed by the
+  // operand. Keep classification on the packed tree; do not reparse source
+  // text with the TypeScript frontend in the self-hosted compiler.
   let operand = table.firstChildren[index];
   if (operand !== -1 && (table.kinds[operand] === SyntaxKind.TypeOfKeyword ||
-      astTextEquals(table, operand, "typeof") === true))
+      astTextEquals(table, operand, "typeof")))
     operand = table.nextSiblings[operand];
-  const runtimeStringId = operand !== -1 && table.kinds[operand] === SyntaxKind.Identifier
+  if (operand === -1) return false;
+
+  const operandId = table.kinds[operand] === SyntaxKind.Identifier
     ? astNameId(table, operand, ctx) : -1;
-  let type = runtimeStringId !== -1 && ctx.runtimeStringVars[runtimeStringId] === 1
-    ? "string" : tableTypeof(table, operand, ctx);
-  // Check both the operand node and its complete TypeOfExpression source span.
-  const operandSource = operand === -1 ? "" : astText(table, operand).trim();
-  const sourceText = astText(table, index).trim();
-  const candidateNames = [operandSource, sourceText.startsWith("typeof") ? sourceText.slice(6).trim() : ""];
-  // Resolve tracked runtime strings by their interned names as well. The
-  // source-table child span can include the keyword, so its child identifier
-  // is not always a reliable lookup key.
-  for (let id = 0; id < ctx.runtimeStringVars.length; id++) {
-    if (ctx.runtimeStringVars[id] !== 1) continue;
-    const name = readInternText(id, ctx);
-    if (name !== undefined && candidateNames.includes(name)) {
-      type = "string";
-      break;
-    }
-  }
-  for (const candidate of candidateNames) {
-    if (!candidate || !/^[A-Za-z_$][\w$]*$/.test(candidate)) continue;
-    const id = readIntern(candidate, ctx);
-    if (id !== -1 && ctx.runtimeStringVars[id] === 1) {
-      type = "string";
-      break;
-    }
-  }
-  // Some source-table TypeOfExpression nodes include the keyword in their
-  // child span. Resolve the exact operand span as a fallback before giving up.
-  if (type === undefined) {
-    const source = astText(table, index);
-    const operandText = source.replace(/^typeof\s+/, "").trim();
-    const normalizedOperand = operandText.replace(/[()\s]/g, "");
-    if (/^[A-Za-z_$][\w$]*$/.test(normalizedOperand)) {
-      const id = readIntern(normalizedOperand, ctx);
-      if (id !== -1 && ctx.runtimeStringVars[id]) type = "string";
-    }
-    for (let candidate = 0; type === undefined && candidate < table.kinds.length; candidate++) {
-      if (candidate === index) continue;
-      const candidateText = astText(table, candidate).trim();
-      if (!candidateText || !operandText.includes(candidateText)) continue;
-      const candidateKind = table.kinds[candidate];
-      if (candidateKind !== SyntaxKind.ConditionalExpression &&
-          candidateKind !== SyntaxKind.Identifier &&
-          candidateKind !== SyntaxKind.TemplateExpression &&
-          candidateKind !== SyntaxKind.CallExpression) continue;
-      type = tableTypeof(table, candidate, ctx);
-    }
-  }
-  {
-    const source = astText(table, index);
-    const parsed = ts.createSourceFile("typeof-argument.ts", `const __value = (${source});`, ts.ScriptTarget.Latest, true);
-    const statement = parsed.statements[0];
-    if (statement && ts.isVariableStatement(statement)) {
-      const initializer = statement.declarationList.declarations[0]?.initializer;
-      let expression: ts.Expression | undefined = initializer;
-      while (expression && ts.isParenthesizedExpression(expression))
-        expression = expression.expression;
-      if (expression && ts.isTypeOfExpression(expression)) {
-        let parsedType = typeofExpression(expression.expression, ctx);
-        if (ts.isIdentifier(expression.expression)) {
-          const operandId = readIntern(expression.expression.text, ctx);
-          if (operandId !== -1 && ctx.runtimeStringVars[operandId] === 1) parsedType = "string";
-          // A runtime string classification is authoritative; an earlier
-          // initializer inference must not overwrite the variable's tracked type.
-          if (parsedType !== "string") {
-            const initializerType = sourceInitializerTypeof(table, expression.expression.text, ctx);
-            if (initializerType !== undefined) parsedType = initializerType;
-          }
-        }
-        if (parsedType !== undefined && parsedType !== "undefined") type = parsedType;
-      }
-    }
-  }
+  const type = operandId >= 0 && ctx.runtimeStringVars[operandId] === 1
+    ? "string"
+    : tableTypeof(table, operand, ctx);
   if (type === undefined) return false;
+
   writeArg(list, argIndex, ARG_STRING, writeIntern(type, ctx), ctx);
   return true;
 }
