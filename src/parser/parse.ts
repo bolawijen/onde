@@ -1,5 +1,5 @@
 // import { Bytes } from "../bytes";
-import { addAstFlags, appendNode, attachChild, setNodeOperatorKind, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
+import { addAstFlags, appendNode, attachChild, setNodeOperatorKind, AST_FLAG_CONST, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, createAstTable, finalizeAstTable, lastChild, nodeEnd, nodeLength, setNodeLength } from "./ast";
 import type { AstTable } from "./ast";
 import { lex, TokenTable, syntaxKindForText, tokenLength } from "./lexer";
 import { Bytes } from "../bytes";
@@ -12,6 +12,38 @@ function tokenByte(source: Bytes, tokens: TokenTable, token: number, offset: num
 function isIdentifierName(kind: number): boolean {
   return kind === SyntaxKind.Identifier ||
     (kind >= SyntaxKind.CaseKeyword && kind <= SyntaxKind.OfKeyword);
+}
+
+function tokenTextEquals(tokens: TokenTable, lengths: Uint32Array, token: number, value: string): boolean {
+  if (token < 0 || token >= tokens.kinds.length || tokenLength(tokens, lengths, token) !== value.length)
+    return false;
+  for (let offset = 0; offset < value.length; offset++)
+    if (tokenByte(tokens.source, tokens, token, offset) !== value.charCodeAt(offset)) return false;
+  return true;
+}
+
+function parameterTypeKind(tokens: TokenTable, lengths: Uint32Array, start: number, end: number): number {
+  if (start < 0 || end <= start) return 0;
+  const first = tokens.kinds[start];
+  const count = end - start;
+  if (count === 1) {
+    if (first === SyntaxKind.BooleanKeyword) return AST_PARAMETER_BOOLEAN;
+    if (first === SyntaxKind.NumberKeyword) return AST_PARAMETER_NUMBER;
+    if (first === SyntaxKind.StringKeyword) return AST_PARAMETER_STRING;
+    if (first === SyntaxKind.UndefinedKeyword) return AST_PARAMETER_UNDEFINED;
+    if (first === SyntaxKind.Identifier && tokenTextEquals(tokens, lengths, start, "Bytes"))
+      return AST_PARAMETER_BYTES;
+  }
+  if (count >= 3 && tokens.kinds[end - 2] === SyntaxKind.OpenBracketToken &&
+      tokens.kinds[end - 1] === SyntaxKind.CloseBracketToken)
+    return first === SyntaxKind.StringKeyword ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+  if (count >= 4 && first === SyntaxKind.Identifier &&
+      (tokenTextEquals(tokens, lengths, start, "Array") ||
+       tokenTextEquals(tokens, lengths, start, "ReadonlyArray")) &&
+      tokens.kinds[start + 1] === SyntaxKind.LessThanToken)
+    return tokens.kinds[start + 2] === SyntaxKind.StringKeyword
+      ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+  return 0;
 }
 
 function hasLineBreak(source: Bytes, start: number, end: number): boolean {
@@ -510,12 +542,13 @@ export function parse(source: Bytes): AstTable {
             throw new SyntaxError(`expected arrow parameter at byte ${tokens.starts[token]}`);
           const parameterStart = tokens.starts[token];
           const parameter = appendNode(ast, SyntaxKind.Parameter, arrow, parameterStart, 0);
-          appendNode(ast, SyntaxKind.Identifier, parameter, parameterStart,
+          const identifier = appendNode(ast, SyntaxKind.Identifier, parameter, parameterStart,
             tokenLength(tokens, tokenLengths, token));
           token++;
           if (tokens.kinds[token] === SyntaxKind.QuestionToken) token++;
           if (tokens.kinds[token] === SyntaxKind.ColonToken) {
             token++;
+            const typeStart = token;
             let angle = 0, square = 0, brace = 0, paren = 0;
             while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken) {
               const kind = tokens.kinds[token];
@@ -533,6 +566,7 @@ export function parse(source: Bytes): AstTable {
               else if (kind === SyntaxKind.CloseParenToken && paren > 0) paren--;
               token++;
             }
+            ast.parameterTypes[identifier] = parameterTypeKind(tokens, tokenLengths, typeStart, token);
           }
           if (tokens.kinds[token] === SyntaxKind.CommaToken) token++;
           else break;
@@ -1233,12 +1267,14 @@ export function parse(source: Bytes): AstTable {
     while (tokens.kinds[token] !== SyntaxKind.CloseParenToken) {
       if (!isIdentifierName(tokens.kinds[token]))
         throw new SyntaxError(`expected parameter name at byte ${tokens.starts[token]}`);
-      appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
+      const parameter = appendNode(ast, SyntaxKind.Identifier, declaration, tokens.starts[token], tokenLength(tokens, tokenLengths, token));
       token++;
       if (tokens.kinds[token] === SyntaxKind.QuestionToken) token++;
       if (tokens.kinds[token] === SyntaxKind.ColonToken) {
         token++;
+        const typeStart = token;
         skipType([SyntaxKind.CommaToken, SyntaxKind.CloseParenToken, SyntaxKind.EqualsToken]);
+        ast.parameterTypes[parameter] = parameterTypeKind(tokens, tokenLengths, typeStart, token);
       }
       if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
         token++;
