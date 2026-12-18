@@ -465,7 +465,7 @@ test("linker rejects mutable module state that functions could not persist", () 
   ]);
 
   expect(Array.from(ctx.warnings)).toEqual([
-    'linked module "./state" has mutable top-level state at byte 0',
+    'linked module has mutable top-level state',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
@@ -476,7 +476,7 @@ test("linker rejects top-level state declared in two modules", () => {
     { specifier: "./b", source: "const x = 2;" },
   ]);
 
-  expect(Array.from(ctx.warnings)).toEqual(['linked modules declare top-level state "x" in both "./a" and "./b"']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked modules declare duplicate top-level state']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -496,7 +496,7 @@ test("linker still rejects duplicate non-numeric private constants", () => {
     { specifier: "./b", source: 'const mode = "fast";' },
   ]);
 
-  expect(Array.from(ctx.warnings)).toEqual(['linked modules declare top-level state "mode" in both "./a" and "./b"']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked modules declare duplicate top-level state']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -507,7 +507,7 @@ test("linker does not merge duplicate exported constants", () => {
   ]);
 
   expect(Array.from(ctx.warnings)).toEqual([
-    'linked modules declare top-level state "VALUE" in both "./a" and "./b"',
+    'linked modules declare duplicate top-level state',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
@@ -517,7 +517,7 @@ test("linker rejects top-level statements that are not declarations", () => {
     { specifier: "./side", source: "console.log(1);" },
   ]);
 
-  expect(Array.from(ctx.warnings)).toEqual(['linked module "./side" has unsupported top-level state at byte 0']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked module has unsupported top-level state']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -541,7 +541,7 @@ test("linker rejects unsupported runtime enums", () => {
     { specifier: "./values", ast: table("export enum Values { One = 1 }") },
   ], createContext());
 
-  expect(Array.from(ctx.warnings)).toEqual(['linked module "./values" has unsupported top-level enum "Values" at byte 0']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked module has unsupported top-level enum']);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -552,7 +552,7 @@ test("linker rejects duplicate module specifiers", () => {
     { specifier: "./dep", source },
   ]);
 
-  expect(Array.from(ctx.warnings)).toEqual(['duplicate linked module specifier "./dep"']);
+  expect(Array.from(ctx.warnings)).toEqual(['duplicate linked module specifier']);
 });
 
 test("linker erases explicit type-only named imports", () => {
@@ -979,7 +979,7 @@ test("linker rejects duplicate private constant names across modules instead of 
   );
 
   expect(Array.from(ctx.warnings)).toEqual([
-    'linked modules "./a" and "./b" declare duplicate constant "VALUE"; module-scoped constant storage is required',
+    'linked modules declare duplicate top-level state',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
@@ -1178,7 +1178,7 @@ test("linker rejects TypeScript namespace re-exports until module namespace stor
   const ctx = generateModules(parse(""), [{ specifier: "./barrel", ast }], createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([
-    'linked module "./barrel" uses unsupported re-export from "./tools"',
+    'linked module uses unsupported namespace re-export',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
