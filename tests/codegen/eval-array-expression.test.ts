@@ -180,6 +180,16 @@ test("function return arrays preserve element layout for caller indexing", () =>
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("optional array parameters lower nullish coalescing", () => {
+  const ctx = compile(
+    'function selectImports(imports?: string[]) { return imports ?? []; } ' +
+    'const selected = selectImports(undefined);',
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
   const ctx = compile(
     'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',
