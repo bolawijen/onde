@@ -12,8 +12,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
   ctx.localModuleSpecs.length = 0;
   const sourceIds = new Set<string>();
   const stateNames = new Map<string, { specifier: string; numericValue?: string; exported: boolean }>();
-  for (let __dependencyIndex = 0; __dependencyIndex < dependencies.length; __dependencyIndex++) {
-    const dependency = dependencies[__dependencyIndex];
+  for (const dependency of dependencies) {
     if (!validateUniqueExports(dependency.ast, dependency.specifier, ctx)) return false;
     if (dependency.sourceId !== undefined) {
       if (sourceIds.has(dependency.sourceId)) {
@@ -57,8 +56,7 @@ export function validateLinkedDependencies(dependencies: LinkedSource[], ctx: Co
           recordWarning(ctx, `linked module "${dependency.specifier}" has unsupported top-level state at byte ${dependency.ast.starts[node]}`);
           return false;
         }
-        for (let __declarationIndex = 0; __declarationIndex < declarations.length; __declarationIndex++) {
-          const declaration = declarations[__declarationIndex];
+        for (const declaration of declarations) {
           const name = dependency.ast.firstChildren[declaration];
           const initializer = name === -1 ? -1 : dependency.ast.nextSiblings[name];
           if (name === -1 || dependency.ast.kinds[name] !== SyntaxKind.Identifier ||

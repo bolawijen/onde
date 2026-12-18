@@ -37,8 +37,7 @@ export function resolveLinkedSource(
   if (sourceId !== undefined && imports !== undefined) {
     let importedSourceId = "";
     let hasImportEdge = false;
-    for (let __importIndex = 0; __importIndex < imports.length; __importIndex++) {
-      const entry = imports[__importIndex];
+    for (const entry of imports) {
       if (entry.importerId !== sourceId || entry.specifier !== specifier) continue;
       // Repeated identical import records describe the same graph edge.
       // Only conflicting targets make this specifier ambiguous.
@@ -48,8 +47,7 @@ export function resolveLinkedSource(
     }
     if (hasImportEdge) {
       let resolved: LinkedSource | undefined;
-      for (let __dependencyIndex1 = 0; __dependencyIndex1 < dependencies.length; __dependencyIndex1++) {
-        const dependency = dependencies[__dependencyIndex1];
+      for (const dependency of dependencies) {
         if (dependency.sourceId !== importedSourceId) continue;
         if (resolved !== undefined) return undefined;
         resolved = dependency;
@@ -62,8 +60,7 @@ export function resolveLinkedSource(
   }
   if (sourceId !== undefined) {
     let resolved: LinkedSource | undefined;
-    for (let __dependencyIndex2 = 0; __dependencyIndex2 < dependencies.length; __dependencyIndex2++) {
-        const dependency = dependencies[__dependencyIndex2];
+    for (const dependency of dependencies) {
       if (dependency.importerId !== sourceId || dependency.specifier !== specifier) continue;
       if (resolved !== undefined) return undefined;
       resolved = dependency;
@@ -71,8 +68,7 @@ export function resolveLinkedSource(
     if (resolved !== undefined) return resolved;
   }
   let fallback: LinkedSource | undefined;
-  for (let __dependencyIndex3 = 0; __dependencyIndex3 < dependencies.length; __dependencyIndex3++) {
-        const dependency = dependencies[__dependencyIndex3];
+  for (const dependency of dependencies) {
     if (dependency.importerId !== undefined || dependency.sourceId !== undefined || dependency.specifier !== specifier) continue;
     if (fallback !== undefined) return undefined;
     fallback = dependency;

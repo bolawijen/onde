@@ -11,13 +11,10 @@ import { astTextEquals } from "./ast-text";
 
 export function sourceIdFor(source: AstTable, entry: AstTable, entryId: string | undefined, dependencies: LinkedSource[]): string | undefined {
   if (source === entry) return entryId;
-  for (let __sourceDependencyIndex = 0; __sourceDependencyIndex < dependencies.length; __sourceDependencyIndex++) {
-    const dependency = dependencies[__sourceDependencyIndex];
+  for (const dependency of dependencies)
     if (dependency.ast === source) return dependency.sourceId;
-  }
   let match: LinkedSource | undefined;
-  for (let __sourceMatchIndex = 0; __sourceMatchIndex < dependencies.length; __sourceMatchIndex++) {
-    const dependency = dependencies[__sourceMatchIndex];
+  for (const dependency of dependencies) {
     if (dependency.ast.source !== undefined && dependency.ast.source === source.source) {
       if (match) return undefined;
       match = dependency;
@@ -68,8 +65,7 @@ function collectExportedNames(
   // Star-export walks revisit the same graph edges many times across a deep
   // chain. Index the supplied graph once so each edge lookup is constant-time.
   const dependencyById = new Map<string, LinkedSource | null>();
-  for (let __dependencyIndex1 = 0; __dependencyIndex1 < dependencies.length; __dependencyIndex1++) {
-    const dependency = dependencies[__dependencyIndex1];
+  for (const dependency of dependencies) {
     if (dependency.sourceId === undefined) continue;
     dependencyById.set(
       dependency.sourceId,
@@ -77,8 +73,7 @@ function collectExportedNames(
     );
   }
   const edgesByImporter = new Map<string, Map<string, string | null>>();
-  for (let __edgeIndex1 = 0; __edgeIndex1 < (imports === undefined ? 0 : imports.length); __edgeIndex1++) {
-    const edge = imports[__edgeIndex1];
+  for (const edge of imports ?? []) {
     let edges = edgesByImporter.get(edge.importerId);
     if (edges === undefined) {
       edges = new Map<string, string | null>();
@@ -145,8 +140,7 @@ export function resolveExportBinding(
   // Index canonical graph identities once. Resolving each re-export edge by
   // scanning every dependency/import record makes a deep barrel chain quadratic.
   const dependencyById = new Map<string, LinkedSource | null>();
-  for (let __dependencyIndex2 = 0; __dependencyIndex2 < dependencies.length; __dependencyIndex2++) {
-    const dependency = dependencies[__dependencyIndex2];
+  for (const dependency of dependencies) {
     if (dependency.sourceId === undefined) continue;
     dependencyById.set(
       dependency.sourceId,
@@ -154,8 +148,7 @@ export function resolveExportBinding(
     );
   }
   const edgesByImporter = new Map<string, Map<string, string | null>>();
-  for (let __edgeIndex2 = 0; __edgeIndex2 < (imports === undefined ? 0 : imports.length); __edgeIndex2++) {
-    const edge = imports[__edgeIndex2];
+  for (const edge of imports ?? []) {
     let edges = edgesByImporter.get(edge.importerId);
     if (edges === undefined) edgesByImporter.set(edge.importerId, edges = new Map());
     edges.set(edge.specifier, edges.has(edge.specifier) ? null : edge.sourceId);
@@ -349,8 +342,7 @@ function checkImportLocalConflicts(source: AstTable, node: number, info: ImportI
   const importedNames: string[] = [];
   addImportedNames(info, importedNames);
   const seenImports = new Set<string>();
-  for (let __importedNameIndex = 0; __importedNameIndex < importedNames.length; __importedNameIndex++) {
-    const name = importedNames[__importedNameIndex];
+  for (const name of importedNames) {
     if (seenImports.has(name)) {
       recordWarning(ctx, `linked module "${info.spec}" imported by "${importer}" binds "${name}" more than once`);
       return false;

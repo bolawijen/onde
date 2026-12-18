@@ -163,9 +163,7 @@ function importedObjectInitializer(source: AstTable, localName: string): number 
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     if (source.kinds[node] !== SyntaxKind.VariableStatement ||
         (source.flags[node] & AST_FLAG_CONST) === 0) continue;
-    const __declarations1 = variableDeclarations(source, node);
-    for (let __declarationIndex1 = 0; __declarationIndex1 < __declarations1.length; __declarationIndex1++) {
-      const declaration = __declarations1[__declarationIndex1];
+    for (const declaration of variableDeclarations(source, node)) {
       const name = source.firstChildren[declaration];
       if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier ||
           identifierTextForId(source.nameIds[name]) !== localName) continue;
@@ -246,13 +244,11 @@ function visitModuleTopLevel(
     if (ctx.deferPluginErrors) {
       visit(node, source, ctx);
     } else {
-      const warningMessageStart = ctx.warningMessages.length;
+      const warningsBefore = new Set(ctx.warnings);
       visit(node, source, ctx);
       const sourceId = sourceIdFor(source, entry, ctx.moduleEntryId, dependencies) ?? "<entry>";
-      const warningMessageEnd = ctx.warningMessages.length;
-       for (let __warningIndex = warningMessageStart; __warningIndex < warningMessageEnd; __warningIndex++) {
-         const warning = ctx.warningMessages[__warningIndex];
-        
+      for (const warning of Array.from(ctx.warnings)) {
+        if (warningsBefore.has(warning)) continue;
         ctx.warnings.delete(warning);
         ctx.warningKeys.delete(warningKey(warning));
         addWarning(ctx, `${sourceId}: ${warning}`);
@@ -304,9 +300,7 @@ function registerLocalFunctionAliases(source: AstTable, ctx: CompilerContext): v
   for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
     if (source.kinds[node] !== SyntaxKind.VariableStatement ||
         (source.flags[node] & AST_FLAG_CONST) === 0) continue;
-    const __declarations2 = variableDeclarations(source, node);
-    for (let __declarationIndex2 = 0; __declarationIndex2 < __declarations2.length; __declarationIndex2++) {
-      const declaration = __declarations2[__declarationIndex2];
+    for (const declaration of variableDeclarations(source, node)) {
       const name = source.firstChildren[declaration];
       const initializer = name === -1 ? -1 : source.nextSiblings[name];
       if (name === -1 || initializer === -1 ||
@@ -468,17 +462,14 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
 
 
   if (!checkImports(entry, entry, dependencies, ctx)) return ctx;
-  for (let __dependencyIndex5 = 0; __dependencyIndex5 < dependencies.length; __dependencyIndex5++) {
-    const dependency = dependencies[__dependencyIndex5];
+  for (const dependency of dependencies) {
     if (!checkImports(dependency.ast, entry, dependencies, ctx)) return ctx;
   }
 
 
   ctx.localModuleImportTables.length = 0;
   ctx.localModuleImportSpecs.length = 0;
-  const __moduleSourcesForImports = moduleSources(entry, dependencies);
-  for (let __moduleSourceIndex = 0; __moduleSourceIndex < __moduleSourcesForImports.length; __moduleSourceIndex++) {
-    const source = __moduleSourcesForImports[__moduleSourceIndex];
+  for (const source of moduleSources(entry, dependencies)) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
@@ -492,11 +483,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   resetTables(ctx);
   // Function scanning registers object layouts and local bindings before the
   // normal module lowering pass. Seed source identifiers before those scans.
-  const __moduleSourcesForInterning = moduleSources(entry, dependencies);
-  for (let __moduleSourceIndex2 = 0; __moduleSourceIndex2 < __moduleSourcesForInterning.length; __moduleSourceIndex2++) {
-    const source = __moduleSourcesForInterning[__moduleSourceIndex2];
-    internAstNames(source, ctx);
-  }
+  for (const source of moduleSources(entry, dependencies)) internAstNames(source, ctx);
   let needsProcessStackBase = hasBunArgvReference(entry);
   for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
     const dependency = dependencies[dependencyIndex];
@@ -507,15 +494,10 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   if (needsProcessStackBase) initializeProcessStackBase(ctx);
 
   collectFunctions(entry, ctx, false);
-  for (let __collectDependencyIndex = 0; __collectDependencyIndex < dependencies.length; __collectDependencyIndex++) {
-    collectFunctions(dependencies[__collectDependencyIndex].ast, ctx, true);
-  }
+  for (const dependency of dependencies) collectFunctions(dependency.ast, ctx, true);
 
   const functionSources = moduleSources(entry, dependencies);
-  for (let __functionSourceIndex = 0; __functionSourceIndex < functionSources.length; __functionSourceIndex++) {
-    const source = functionSources[__functionSourceIndex];
-    registerLocalFunctionAliases(source, ctx);
-  }
+  for (const source of functionSources) registerLocalFunctionAliases(source, ctx);
 
   // Give each local import binding an entry in the function table. This keeps
   // call-site lookup name-based while allowing an imported function to have a
@@ -528,8 +510,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     ctx.moduleSourceNames[dependencyIndex + 1] = dependency.sourceId ?? dependency.specifier;
   }
   ctx.moduleIdentifierCounts.clear();
-  for (let __contextSourceIndex7 = 0; __contextSourceIndex7 < ctx.moduleSources.length; __contextSourceIndex7++) {
-    const source = ctx.moduleSources[__contextSourceIndex7];
+  for (const source of ctx.moduleSources) {
     for (let node = 0; node < source.kinds.length; node++) {
       if (source.kinds[node] !== SyntaxKind.Identifier) continue;
       const id = astNameId(source, node, ctx);
@@ -538,8 +519,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   }
   // Type aliases and interfaces are erased; none of their identifiers are
   // runtime references to same-named const values.
-  for (let __contextSourceIndex8 = 0; __contextSourceIndex8 < ctx.moduleSources.length; __contextSourceIndex8++) {
-    const source = ctx.moduleSources[__contextSourceIndex8];
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] === SyntaxKind.TypeAliasDeclaration ||
           source.kinds[node] === SyntaxKind.InterfaceDeclaration)
@@ -554,14 +534,11 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   // Reject duplicate module-level names rather than silently letting the last
   // dependency overwrite the value observed by every other module.
   const constantOwners = new Map<number, { source: AstTable; numericValue: number | undefined }>();
-  for (let __contextSourceIndex9 = 0; __contextSourceIndex9 < ctx.moduleSources.length; __contextSourceIndex9++) {
-    const source = ctx.moduleSources[__contextSourceIndex9];
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.VariableStatement ||
           (source.flags[node] & AST_FLAG_CONST) === 0) continue;
-      const __declarations3 = variableDeclarations(source, node);
-    for (let __declarationIndex3 = 0; __declarationIndex3 < __declarations3.length; __declarationIndex3++) {
-      const declaration = __declarations3[__declarationIndex3];
+      for (const declaration of variableDeclarations(source, node)) {
         const name = source.firstChildren[declaration];
         const initializer = name === -1 ? -1 : source.nextSiblings[name];
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
@@ -588,14 +565,11 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   // Numeric module constants live in the constant table, not the six
   // callee-saved variable registers. This keeps private constants independent
   // of the number of linked modules.
-  for (let __contextSourceIndex10 = 0; __contextSourceIndex10 < ctx.moduleSources.length; __contextSourceIndex10++) {
-    const source = ctx.moduleSources[__contextSourceIndex10];
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.VariableStatement ||
           (source.flags[node] & AST_FLAG_CONST) === 0 || isUnreferencedConst(source, node, ctx)) continue;
-      const __declarations4 = variableDeclarations(source, node);
-    for (let __declarationIndex4 = 0; __declarationIndex4 < __declarations4.length; __declarationIndex4++) {
-      const declaration = __declarations4[__declarationIndex4];
+      for (const declaration of variableDeclarations(source, node)) {
         const name = source.firstChildren[declaration];
         const initializer = name === -1 ? -1 : source.nextSiblings[name];
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
@@ -623,8 +597,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   ctx.namespaceConstantCounts.length = 0;
   ctx.namespaceConstantMemberIds.length = 0;
   ctx.namespaceConstantValueIds.length = 0;
-  for (let __contextSourceIndex11 = 0; __contextSourceIndex11 < ctx.moduleSources.length; __contextSourceIndex11++) {
-    const source = ctx.moduleSources[__contextSourceIndex11];
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
@@ -700,8 +673,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
 
   // Materialise dependency constants before compiling entry expressions that
   // may reference them. Only the validated single numeric const form reaches here.
-  for (let __dependencyIndex6 = 0; __dependencyIndex6 < dependencies.length; __dependencyIndex6++) {
-    const dependency = dependencies[__dependencyIndex6];
+  for (const dependency of dependencies) {
     for (let node = dependency.ast.firstChildren[0]; node !== -1; node = dependency.ast.nextSiblings[node])
       if (dependency.ast.kinds[node] === SyntaxKind.VariableStatement &&
           !allConstantsMaterialized(dependency.ast, node, ctx) &&
@@ -709,8 +681,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   }
   // Numeric members of imported const objects (for example, SyntaxKind)
   // use the same static property map as namespace-imported constants.
-  for (let __contextSourceIndex12 = 0; __contextSourceIndex12 < ctx.moduleSources.length; __contextSourceIndex12++) {
-    const source = ctx.moduleSources[__contextSourceIndex12];
+  for (const source of ctx.moduleSources) {
     for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
       if (source.kinds[node] !== SyntaxKind.ImportDeclaration) continue;
       const info = importInfo(source, node);
@@ -746,12 +717,9 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
     }
   }
   visitModuleTopLevel(entry, false, entry, dependencies, ctx);
-  for (let __topLevelDependencyIndex = 0; __topLevelDependencyIndex < dependencies.length; __topLevelDependencyIndex++) {
-    visitModuleTopLevel(dependencies[__topLevelDependencyIndex].ast, true, entry, dependencies, ctx);
-  }
+  for (const dependency of dependencies) visitModuleTopLevel(dependency.ast, true, entry, dependencies, ctx);
 
-  for (let __localImportIndex13 = 0; __localImportIndex13 < ctx.localImportNames.length; __localImportIndex13++) {
-    const id = ctx.localImportNames[__localImportIndex13];
+  for (const id of ctx.localImportNames) {
     const name = readInternText(id, ctx);
     if (name === "Bytes") continue;
     if (!ctx.funcNames.includes(id) && readNameId(id, ctx) === undefined && readNumericConstant(id, ctx) === undefined) {
