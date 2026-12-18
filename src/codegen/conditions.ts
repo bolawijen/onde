@@ -183,8 +183,6 @@ function resolveTableFloatComparison(
 function resolveTypeScriptFloatComparison(
   left: ts.Expression, right: ts.Expression, operator: string, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
-  if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator))
-    return undefined;
   if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator) ||
       typeofExpression(left, ctx) !== "number" ||
       typeofExpression(right, ctx) !== "number" ||
