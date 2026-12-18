@@ -56,13 +56,11 @@ function registerPluginFunctions(ctx: CompilerContext): void {
   const moduleCount = ctx.modules.length;
   for (let moduleIndex = 0; moduleIndex < moduleCount; moduleIndex++) {
     const module = ctx.modules[moduleIndex];
-    const entries = Object.entries(module.members);
-    for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
-      const entry = entries[entryIndex];
-      const name = entry[0];
-      const fn = entry[1];
-      const id = writeIntern(name, ctx);
-      ctx.builtins[id] = fn;
+    const names = module.memberNames;
+    const functions = module.memberFunctions;
+    for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
+      const id = writeIntern(names[memberIndex], ctx);
+      ctx.builtins[id] = functions[memberIndex];
     }
   }
 }
