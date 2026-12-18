@@ -5,7 +5,7 @@ import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, stackArgumentAreaSize } from "./functions";
-import { argRegister, funcIndexInSourceById, functionParameterInitializer, requiredFunctionParameterCount, recordCall } from "./functions";
+import { argRegister, funcIndexInSourceById, requiredFunctionParameterCount, recordCall } from "./functions";
 import { addImm, call, load, movFloatImm, movImm, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { tableTypeof } from "./call-types";
