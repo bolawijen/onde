@@ -5,7 +5,7 @@ import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFE
 import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
-import { astText, astLiteralText, astNameId, astTextEquals } from "./ast-text";
+import { astLiteralText, astNameId, astTextEquals } from "./ast-text";
 import { numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { ARG_REG_COUNT, funcIndexById } from "./functions";
@@ -243,7 +243,7 @@ function buildSourceCallArguments(
     const arg = argumentsList[argIndex];
     if (!writeSourceArg(args, argIndex, table, arg, ctx, savedRegisters, evaluate)) {
       for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
-      addWarning(ctx, `source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}, text "${astText(table, arg)}") cannot be lowered`);
+      addWarning(ctx, `source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}) cannot be lowered`);
       return undefined;
     }
   }
@@ -270,8 +270,8 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
       : undefined;
     if (importedMember !== undefined) return { nameId, member: importedMember };
 
-    const moduleName = readInternText(receiverId, ctx) ?? astText(sourceTable, receiver);
-    const memberName = readInternText(memberId, ctx) ?? astText(sourceTable, property);
+    const moduleName = readInternText(receiverId, ctx) ?? String(receiverId);
+    const memberName = readInternText(memberId, ctx) ?? String(memberId);
     const name = `${moduleName}.${memberName}`;
     const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
     const fallbackMember = fallbackId >= 0 && ctx.imports.includes(fallbackId)
@@ -287,7 +287,7 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
     const id = astNameId(sourceTable, callee, ctx);
     if (funcIndexById(id, ctx) !== -1) return undefined;
     if (id < 0 || !ctx.imports.includes(id)) {
-      const name = astText(sourceTable, callee);
+      const name = readInternText(id, ctx) ?? String(id);
       addWarning(ctx, `plugin function "${name}" is not registered as an import`);
       return undefined;
     }
@@ -345,7 +345,7 @@ export function pluginCall(
     const expression = table.owners[callee];
     const node = expression >= 0 ? expression : callee;
     const fileName = (table as AstTable & { fileName?: string }).fileName ?? "<unknown source>";
-    ctx.sourcePluginCallDebug = `${fileName}:byte ${table.starts[callee]}: ${astText(table, node)}`;
+    ctx.sourcePluginCallDebug = `${fileName}:byte ${table.starts[callee]}: node ${table.kinds[node]}`;
   }
   if (!invokeSourceMember(table, callee, ctx, resolved, evaluate)) return false;
   if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
