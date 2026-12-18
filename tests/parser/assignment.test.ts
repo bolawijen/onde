@@ -1,4 +1,4 @@
-import { operatorText } from "../../src/parser/ast";
+
 import { test, expect } from "bun:test";
 import { lex } from "../../src/parser/lexer";
 import { toBytes } from "../harness";
@@ -34,7 +34,7 @@ test("stores a property assignment expression", () => {
   expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.PropertyAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
-  expect(operatorText(ast, assignment).length).toBe(1);
+  expect(ast.operatorKinds[assignment]).toBe(SyntaxKind.EqualsToken);
 });
 
 
@@ -46,23 +46,27 @@ test("stores an indexed assignment expression", () => {
   expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.ElementAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
-  expect(operatorText(ast, assignment).length).toBe(1);
+  expect(ast.operatorKinds[assignment]).toBe(SyntaxKind.EqualsToken);
 });
 
 test("parses bitwise and logical compound assignments", () => {
   const ast = parse(toBytes("flags |= mask; ready &&= enabled; value ??= fallback;"));
   const operators = Array.from(ast.kinds, (kind, node) => kind === SyntaxKind.BinaryExpression
-    ? operatorText(ast, node) : undefined).filter((operator) => operator !== undefined);
-  expect(operators).toEqual(["|=", "&&=", "??="]);
+    ? ast.operatorKinds[node] : undefined).filter((operator) => operator !== undefined);
+  expect(operators).toEqual([
+    SyntaxKind.BarEqualsToken,
+    SyntaxKind.AmpersandAmpersandEqualsToken,
+    SyntaxKind.QuestionQuestionEqualsToken,
+  ]);
 });
 
 test("parses chained assignment from right to left", () => {
   const ast = parse(toBytes("a |= b &= c;"));
   const root = ast.firstChildren[ast.firstChildren[0]];
   const right = ast.nextSiblings[ast.firstChildren[root]];
-  expect(operatorText(ast, root)).toBe("|=");
+  expect(ast.operatorKinds[root]).toBe(SyntaxKind.BarEqualsToken);
   expect(ast.kinds[right]).toBe(SyntaxKind.BinaryExpression);
-  expect(operatorText(ast, right)).toBe("&=");
+  expect(ast.operatorKinds[right]).toBe(SyntaxKind.AmpersandEqualsToken);
 });
 
 test("rejects a compound assignment without a value", () => {
