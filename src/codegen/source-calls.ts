@@ -8,6 +8,7 @@ import {
 import { CMP_LE, CMP_GE, CMP_NE, CMP_LT } from "./ops";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
+import { isFloatTableExpression } from "./arith";
 import { cStringEndsWith, cStringIncludes, cStringStartsWith } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
@@ -343,7 +344,7 @@ function sourceMathMax(
   const args: number[] = [];
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg])
     args.push(arg);
-  const result = maxTableExpressions(args, table, ctx, evaluate, isIntegerExpression);
+  const result = maxTableExpressions(args, table, ctx, evaluate, isIntegerExpression, isFloatTableExpression);
   if (result === undefined) return false;
   if (result !== dest) movReg(dest, result, ctx);
   return true;
