@@ -93,8 +93,14 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.nextSiblings[id] = -1;
   table.starts[id] = start;
   table.operatorKinds[id] = 0;
-  table.numericValues[id] = kind === SyntaxKind.NumericLiteral
-    ? Number(readUtf8(table.source, start, length).replaceAll("_", "")) : 0;
+  if (kind === SyntaxKind.NumericLiteral) {
+    table.numericValues[id] = Number(readUtf8(table.source, start, length).replaceAll("_", ""));
+  } else if (kind === SyntaxKind.BigIntLiteral) {
+    const digits = readUtf8(table.source, start, length).replaceAll("_", "");
+    table.numericValues[id] = Number(BigInt(digits.slice(0, -1)));
+  } else {
+    table.numericValues[id] = 0;
+  }
   table.flags[id] = 0;
   table.ends[id] = start + length;
   if (parent >= 0) attachChild(table, parent, id);
