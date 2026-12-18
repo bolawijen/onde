@@ -111,3 +111,29 @@ test("parses delete as a dedicated unary expression", () => {
   expect(ast.kinds[expression]).toBe(SyntaxKind.DeleteExpression);
   expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.PropertyAccessExpression);
 });
+
+
+test("parses multiple template interpolations through the native parser helpers", () => {
+  const sourceText = "const result = `left ${value} mid ${other}`;";
+  const ast = parse(toBytes(sourceText));
+  const template = ast.kinds.indexOf(SyntaxKind.TemplateExpression);
+  expect(template).toBeGreaterThan(0);
+
+  const head = ast.firstChildren[template];
+  const firstSpan = ast.nextSiblings[head];
+  const firstExpression = ast.firstChildren[firstSpan];
+  const middle = ast.nextSiblings[firstExpression];
+  const secondSpan = ast.nextSiblings[firstSpan];
+  const secondExpression = ast.firstChildren[secondSpan];
+  const tail = ast.nextSiblings[secondExpression];
+
+  expect(ast.kinds[head]).toBe(SyntaxKind.TemplateHead);
+  expect(ast.kinds[firstSpan]).toBe(SyntaxKind.TemplateSpan);
+  expect(ast.kinds[firstExpression]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[middle]).toBe(SyntaxKind.TemplateMiddle);
+  expect(ast.kinds[secondSpan]).toBe(SyntaxKind.TemplateSpan);
+  expect(ast.kinds[secondExpression]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[tail]).toBe(SyntaxKind.TemplateTail);
+  expect(ast.starts[firstExpression]).toBe(sourceText.indexOf("value"));
+  expect(ast.starts[secondExpression]).toBe(sourceText.indexOf("other"));
+});
