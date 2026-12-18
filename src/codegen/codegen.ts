@@ -725,7 +725,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       if (message !== undefined) emitThrowMessage(message, ctx);
       else if (isRuntimeStringThrow(table, index, ctx)) emitRuntimeStringThrow(ctx);
       else if (ctx.deferPluginErrors) emitThrowMessage("uncaught exception", ctx);
-      else addWarning(ctx, \`source ThrowStatement at byte \${table.starts[index]} is not lowered\`);
+      else addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} is not lowered`);
       return;
     }
 
@@ -738,7 +738,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       const specModule = isModule(spec, ctx);
       const localModule = isLocalModuleImport(table, spec, ctx);
       if (!specModule && !localModule) {
-        addWarning(ctx, \`source selfhost cannot lower import from "\${spec}"\`);
+        addWarning(ctx, `source selfhost cannot lower import from "${spec}"`);
         return;
       }
       if (source.namespace && specModule) {
@@ -751,7 +751,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
           }
         }
         if (moduleIndex === -1) {
-          addWarning(ctx, \`source namespace import from "\${spec}" is not a registered plugin module\`);
+          addWarning(ctx, `source namespace import from "${spec}" is not a registered plugin module`);
           return;
         }
         const memberStart = ctx.modules[2][moduleIndex];
@@ -761,7 +761,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
         for (let memberOffset = 0; memberOffset < memberCount; memberOffset++) {
           const memberIndex = memberStart + memberOffset;
           const member = memberNames[memberIndex];
-          const id = writeIntern(\`\${source.namespace}.\${member}\`, ctx);
+          const id = writeIntern(`${source.namespace}.${member}`, ctx);
           ctx.imports.push(id);
           ctx.builtins[id] = memberFunctions[memberIndex];
         }
@@ -806,7 +806,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       if (conditionIndex !== -1) {
         const cond = resolveCondition(table, ctx, conditionIndex);
         if (!cond) {
-          addWarning(ctx, \`source for-loop condition at byte \${table.starts[conditionIndex]} is not lowered\`);
+          addWarning(ctx, `source for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
           return;
         }
         cmp(cond.left, cond.right, ctx);
@@ -828,7 +828,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
     case SyntaxKind.ForOfStatement: {
       const loop = forOfValues(table, index, ctx);
       if (!loop) {
-        addWarning(ctx, \`source ForOfStatement at byte \${table.starts[index]} is not lowered\`);
+        addWarning(ctx, `source ForOfStatement at byte ${table.starts[index]} is not lowered`);
         return;
       }
       beginLoop(ctx);
@@ -871,7 +871,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
         endLoop(ctx.instructs.length, ctx);
         return;
       }
-      addWarning(ctx, \`source ForInStatement at byte \${table.starts[index]} is not lowered\`);
+      addWarning(ctx, `source ForInStatement at byte ${table.starts[index]} is not lowered`);
       return;
     }
 
@@ -895,7 +895,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       const head = ctx.instructs.length;
       const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
       if (!condition) {
-        addWarning(ctx, \`source WhileStatement condition at byte \${table.starts[index]} is not lowered\`);
+        addWarning(ctx, `source WhileStatement condition at byte ${table.starts[index]} is not lowered`);
         return;
       }
       cmp(condition.left, condition.right, ctx);
@@ -1108,9 +1108,9 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       const warningsBefore = ctx.warnings.size;
       if (!visitExpressionStatement(expression, table, ctx) && ctx.warnings.size === warningsBefore) {
         if (table.kinds[expression] === SyntaxKind.CallExpression)
-          addWarning(ctx, \`source call at byte \${table.starts[expression]} is not lowered\`);
+          addWarning(ctx, `source call at byte ${table.starts[expression]} is not lowered`);
         else
-          addWarning(ctx, \`source expression \${syntaxKindName(table.kinds[expression])} at byte \${table.starts[expression]} cannot be lowered\`);
+          addWarning(ctx, `source expression ${syntaxKindName(table.kinds[expression])} at byte ${table.starts[expression]} cannot be lowered`);
       }
       return;
     }
