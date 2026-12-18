@@ -439,7 +439,7 @@ function staticLiteralString(table: AstTable, node: number, ctx: CompilerContext
   return a === undefined || b === undefined ? undefined : a + b;
 }
 
-function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
+export function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
   while (node >= 0 && (
     table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
     table.kinds[node] === SyntaxKind.AsExpression ||
@@ -535,7 +535,7 @@ function literalObjectHasProperty(
   return false;
 }
 
-function knownTableObjectHasProperty(
+export function knownTableObjectHasProperty(
   table: AstTable, objectNode: number, property: string, ctx: CompilerContext, depth = 0,
 ): boolean | undefined {
   if (depth > 32) return undefined;
