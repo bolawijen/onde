@@ -561,13 +561,16 @@ function numericLiteralSafeIntegerFromSource(source: Bytes, start: number, end: 
         if (byte === 0x5f) continue;
         let digit: number;
         switch (byte) {
+          // ASCII decimal digits map directly to 0-9.
           case 0x30: case 0x31: case 0x32: case 0x33: case 0x34:
           case 0x35: case 0x36: case 0x37: case 0x38: case 0x39:
             digit = byte - 0x30;
             break;
+          // ASCII uppercase A-F map to hexadecimal values 10-15.
           case 0x41: case 0x42: case 0x43: case 0x44: case 0x45: case 0x46:
             digit = byte - 0x41 + 10;
             break;
+          // ASCII lowercase a-f use the same hexadecimal values.
           case 0x61: case 0x62: case 0x63: case 0x64: case 0x65: case 0x66:
             digit = byte - 0x61 + 10;
             break;
@@ -652,6 +655,7 @@ function numericLiteralSafeIntegerFromSource(source: Bytes, start: number, end: 
     if (byte === 0x5f || byte === 0x2e) continue;
     let digit: number;
     switch (byte) {
+      // Each ASCII digit is mapped to its numeric value.
       case 0x30: digit = 0; break;
       case 0x31: digit = 1; break;
       case 0x32: digit = 2; break;
