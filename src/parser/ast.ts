@@ -595,9 +595,9 @@ function scaleDecimalValue(value: number, scale: number): number {
   return value * (10 ** scale);
 }
 
-function appendSafeDigit(value: number, digit: number): number {
-  if (value > (Number.MAX_SAFE_INTEGER - digit) / 10) return -1;
-  return value * 10 + digit;
+function appendSafeDigit(value: number, digit: number, radix = 10): number {
+  if (value > (Number.MAX_SAFE_INTEGER - digit) / radix) return -1;
+  return value * radix + digit;
 }
 
 function parseBasePrefixedInteger(source: Bytes, start: number, end: number, radix: number): ParsedNumericLiteral {
@@ -611,7 +611,7 @@ function parseBasePrefixedInteger(source: Bytes, start: number, end: number, rad
     if (digit < 0 || digit >= radix) return { value: NaN, safeInteger: false };
     value = value * radix + digit;
     if (safeInteger) {
-      const next = appendSafeDigit(safeValue, digit);
+      const next = appendSafeDigit(safeValue, digit, radix);
       if (next < 0) safeInteger = false;
       else safeValue = next;
     }
