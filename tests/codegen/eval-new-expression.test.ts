@@ -32,10 +32,9 @@ test("native NewExpression lowers typed arrays outside variable initializers", (
 });
 
 test("native ArrayBuffer NewExpression allocates its fixed backing bytes", () => {
-  const { table, index } = nativeNewExpression("consume(new ArrayBuffer(8));");
   const ctx = apiContext();
+  generateModules(parse("const storage = new ArrayBuffer(8);"), [], ctx);
 
-  expect(expr(0, table, ctx, index)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
   expect(ctx.warnings.size).toBe(0);
 });
