@@ -1,8 +1,5 @@
-import { AST_FLAG_CONST } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
-import { readIntern } from "../name";
-import { astText, astNameId } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { evalSourceString } from "./tables";
 import { constantNumber } from "./eval-constants";
