@@ -10,7 +10,7 @@ import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
   addImm, addReg, bitwiseImm, bitwiseReg, bitwise32Imm, bitwise32Reg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
-  bitwiseNot, leaScaleAdd, neg, popReg, pushReg,
+  bitwiseNot, bitwiseNot32, leaScaleAdd, neg, popReg, pushReg,
   shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl, signExtend32To64, subImm, subReg,
 } from "./control-flow";
