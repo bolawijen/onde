@@ -5,6 +5,7 @@ import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PA
 import type { AstTable } from "../parser/ast";
 import { identifierTextForId, nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
+import { PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
 import { readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { writeU32 } from "./args";
@@ -456,6 +457,11 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       ctx.funcParamCounts.push(params.length);
       ctx.funcParamNames.push(...params);
       appendUnknownParameterLayouts(ctx, params.length);
+      const layoutStart = ctx.funcParamNames.length - params.length;
+      for (let parameter = 0; parameter < params.length; parameter++) {
+        if (functionParameterTypeTag(table, si, parameter) === AST_PARAMETER_LINKED_SOURCE_ARRAY)
+          ctx.funcParamLayoutStates[layoutStart + parameter] = PARAM_LAYOUT_LINKED_SOURCE_ARRAY;
+      }
       ctx.funcStmts.push(si);
       ctx.funcSources.push(sf);
       ctx.funcOwnerSources.push(sf);
