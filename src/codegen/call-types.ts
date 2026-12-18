@@ -589,7 +589,11 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       while (pending.length) {
         const current = pending.pop()!;
         if (current === -1) continue;
-        if (table.kinds[current] === SyntaxKind.VariableDeclaration) {
+        const currentKind = table.kinds[current];
+        if (currentKind === SyntaxKind.FunctionDeclaration ||
+            currentKind === SyntaxKind.FunctionExpression ||
+            currentKind === SyntaxKind.ArrowFunction) continue;
+        if (currentKind === SyntaxKind.VariableDeclaration) {
           const nameNode = table.firstChildren[current];
           const initializer = nameNode === -1 ? -1 : table.nextSiblings[nameNode];
           if (nameNode !== -1 && readIntern(astText(table, nameNode), ctx) === id &&
@@ -780,8 +784,9 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
       return "object";
     if (id !== -1 && (ctx.integerVars[id] === 1 || ctx.floatVars[id] === 1))
       return "number";
-    if (activeFunctionParameter(id, ctx)) return undefined;
-    if (readNameLocation(id, ctx) !== undefined) return "number";
+    const location = id < 0 ? undefined : readNameLocation(id, ctx);
+    if (activeFunctionParameter(id, ctx) || location?.kind === "local") return undefined;
+    if (location !== undefined) return "number";
     return "undefined";
   }
   if (kind === ts.SyntaxKind.CallExpression) {
