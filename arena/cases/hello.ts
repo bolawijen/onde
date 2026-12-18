@@ -1,3 +1,1 @@
-import { exit } from "process";
-
-exit(0);
+console.log("hello, world");
