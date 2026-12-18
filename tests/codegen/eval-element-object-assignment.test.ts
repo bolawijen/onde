@@ -44,3 +44,12 @@ test("computed object assignments reject runtime keys and unknown properties", (
   expect(Array.from(dynamic.warnings).length).toBeGreaterThan(0);
   expect(Array.from(missing.warnings).length).toBeGreaterThan(0);
 });
+
+test("computed object writes do not reuse a mutated let string key", () => {
+  const ctx = compile(
+    'let key = "value"; let state = { value: 1, other: 2 }; ' +
+    'key = "other"; state[key] = 3;',
+  );
+
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+});
