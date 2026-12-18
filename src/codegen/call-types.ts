@@ -8,11 +8,11 @@ import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
-import { evalString, evalSourceString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
+import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { funcIndex } from "./functions";
 import { funcIndexById } from "./functions";
-import { constantNumber } from "./eval-constants";
+import { staticElementPropertyKey } from "./element-property-key";
 
 function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerContext): boolean {
   if (nameId < 0) return false;
@@ -469,10 +469,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     const argument = receiver < 0 ? -1 : table.nextSiblings[receiver];
     if (receiver < 0 || argument < 0) return undefined;
 
-    const stringKey = evalSourceString(table, argument, ctx);
-    const numericKey = stringKey === undefined ? constantNumber(table, argument, ctx) : undefined;
-    const key = stringKey ?? (numericKey !== undefined && Number.isFinite(numericKey)
-      ? String(numericKey) : undefined);
+    const key = staticElementPropertyKey(table, argument, ctx);
     if (key === undefined) return undefined;
 
     const layout = objectValueLayout(table, receiver, ctx);
