@@ -89,16 +89,16 @@ test("numeric literal values are parsed directly from bytes", () => {
     .toEqual([1234, 10, 15, 255, 1.25, 1000]);
 });
 
-test("decimal numeric literals use correctly rounded binary64 values", () => {
+test("decimal numeric literals retain binary64 values across rounding boundaries", () => {
   const ast = parseSource(
-    "const rounded = 9007199254740993; const max = 1.7976931348623157e308; " +
-    "const min = 5e-324; const underflow = 1e-324;",
+    "const rounded = 9007199254740993; const repeating = 0.3333333333333333; " +
+    "const max = 1.7976931348623157e308; const min = 5e-324; const underflow = 1e-324;",
   );
   const numericNodes = Array.from(ast.kinds, (kind, index) =>
     kind === SyntaxKind.NumericLiteral ? index : -1).filter(index => index !== -1);
 
   expect(numericNodes.map(node => numericLiteralValue(ast, node)))
-    .toEqual([9007199254740992, Number.MAX_VALUE, Number.MIN_VALUE, 0]);
+    .toEqual([9007199254740992, 0.3333333333333333, Number.MAX_VALUE, Number.MIN_VALUE, 0]);
 });
 
 test("BigInt literal values are accumulated from bytes without decoding source text", () => {
