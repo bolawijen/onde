@@ -8,7 +8,7 @@ import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByteIndexed, movIm
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, decodeSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
-import { allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
+import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatValue, isFloatExpression } from "./arith";
@@ -900,6 +900,11 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
             allocBytesFromCString(astText(list, binding), astText(list, receiver), ctx))
           return;
       }
+      const byteCapacity = byteInstanceCapacity(list, nameNode);
+      if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier &&
+          astText(list, callee) === "Bytes" && byteCapacity !== undefined &&
+          allocDynamicBytes(astText(list, binding), byteCapacity, ctx))
+        return;
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier &&
           astText(list, callee) === "Bytes" && argument === -1 &&
           allocDynamicBytes(astText(list, binding), 8192, ctx))
