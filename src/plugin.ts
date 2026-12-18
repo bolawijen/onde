@@ -20,26 +20,24 @@ export type OndePlugin = {
   modules: OndeModule[];
 };
 
-const registry: OndePlugin[] = [];
+// Keep the registration table flat. Plugin metadata does not need a runtime
+// record per plugin once its static module contributions have been registered.
+const registryModules: OndeModule[] = [];
 
 export function plugin(p: OndePlugin): void {
-  registry.push(p);
+  const contributed = p.modules;
+  const contributedCount = contributed.length;
+  for (let moduleIndex = 0; moduleIndex < contributedCount; moduleIndex++) {
+    const index = registryModules.length;
+    registryModules[index] = contributed[moduleIndex];
+  }
 }
 
 // Plugin contributions are static module records. This keeps registration
 // data-driven and lets the native selfhost compiler link modules without
 // executing setup callbacks or parsing package.json at compile time.
 export function loadModules(): OndeModule[] {
-  const modules: OndeModule[] = [];
-  const registryCount = registry.length;
-  for (let index = 0; index < registryCount; index++) {
-    const pluginEntry = registry[index];
-    const contributed = pluginEntry.modules;
-    const contributedCount = contributed.length;
-    for (let moduleIndex = 0; moduleIndex < contributedCount; moduleIndex++)
-      modules.push(contributed[moduleIndex]);
-  }
-  return modules;
+  return registryModules;
 }
 
 // Is `specifier` a module contributed by an enabled extension? Decides whether
