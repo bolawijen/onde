@@ -35,41 +35,6 @@ const CONDITION_R_RAX = 0;
 const XMM0 = 0;
 const XMM1 = 1;
 
-function isTypeScriptIntegerExpression(
-  expression: ts.Expression, ctx: CompilerContext, depth = 0,
-): boolean {
-  if (depth > 64) return false;
-  if (expression.kind === SyntaxKind.ParenthesizedExpression)
-    return isTypeScriptIntegerExpression((expression as ts.ParenthesizedExpression).expression, ctx, depth + 1);
-  if (expression.kind === SyntaxKind.NumericLiteral)
-    return Number.isSafeInteger(Number((expression as ts.NumericLiteral).text.replace(/_/g, "")));
-  if (expression.kind === SyntaxKind.Identifier) {
-    const id = readIntern(identifierText(expression as ts.Identifier), ctx);
-    return id >= 0 && ctx.integerVars[id] === 1;
-  }
-  if (expression.kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = expression as ts.PrefixUnaryExpression;
-    return (unary.operator === SyntaxKind.PlusToken ||
-      unary.operator === SyntaxKind.MinusToken ||
-      unary.operator === SyntaxKind.TildeToken) &&
-      isTypeScriptIntegerExpression(unary.operand, ctx, depth + 1);
-  }
-  if (expression.kind === SyntaxKind.BinaryExpression) {
-    const binary = expression as ts.BinaryExpression;
-    const operator = binary.operatorToken.kind;
-    const integerOperators = [
-      SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken,
-      SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken,
-      SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken,
-      SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
-    ];
-    return integerOperators.includes(operator) &&
-      isTypeScriptIntegerExpression(binary.left, ctx, depth + 1) &&
-      isTypeScriptIntegerExpression(binary.right, ctx, depth + 1);
-  }
-  return false;
-}
-
 function isActiveTableParameter(table: AstTable, index: number, ctx: CompilerContext): boolean {
   if (ctx.activeFunction < 0 || table.kinds[index] !== SyntaxKind.Identifier) return false;
   const nameId = astNameId(table, index, ctx);
