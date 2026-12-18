@@ -540,12 +540,8 @@ export function writevSync(args: number, ctx: CompilerContext): void {
   checkSyscallResult(ctx);
 }
 
-plugin({
-  name: "fs",
-  modules: [{
-    specifier: "fs",
-    loader: "object",
-    memberNames: ["openSync", "closeSync", "readSync", "readFileSync", "existsSync", "chmodSync", "writeSync", "writevSync"],
-    memberFunctions: [openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync],
-  }],
-});
+plugin([[
+  "fs", "object",
+  ["openSync", "closeSync", "readSync", "readFileSync", "existsSync", "chmodSync", "writeSync", "writevSync"],
+  [openSync, closeSync, readSync, readFileSync, existsSync, chmodSync, writeSync, writevSync],
+]]);
