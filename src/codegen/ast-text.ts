@@ -1,12 +1,13 @@
 export { astLiteralText, astLiteralIsValid } from "../parser/ast";
-import { readIntern, readUtf8, writeIntern } from "../name";
+import { readIntern, writeIntern } from "../name";
 import type { CompilerContext } from "./context";
-import { internIdentifierText, identifierTextForId, nodeLength } from "../parser/ast";
+import { internIdentifierText, identifierTextForId } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 
 export function astText(table: AstTable, index: number): string {
-  return readUtf8(table.source, table.starts[index], nodeLength(table, index));
+  if (table.kinds[index] !== SyntaxKind.Identifier) return "";
+  return identifierTextForId(table.nameIds[index]) ?? "";
 }
 
 function nameIdsFor(ctx: CompilerContext): number[] {
@@ -50,8 +51,6 @@ export function internAstNames(table: AstTable, ctx: CompilerContext): void {
 
 /** Compare an AST byte span to a fixed compiler name without decoding it. */
 export function astTextEquals(table: AstTable, index: number, value: string): boolean {
-  if (table.kinds[index] === SyntaxKind.Identifier)
-    return table.nameIds[index] === internIdentifierText(value);
-
-  return readUtf8(table.source, table.starts[index], nodeLength(table, index)) === value;
+  return table.kinds[index] === SyntaxKind.Identifier &&
+    table.nameIds[index] === internIdentifierText(value);
 }
