@@ -2,14 +2,13 @@ import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { writeIntern, writeNameLocation } from "../../src/name";
-import { operatorText } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
-function logicalNode(source: string, operator: string) {
+function logicalNode(source: string, operator: number) {
   const table = parse(source);
   const index = table.kinds.findIndex((kind, node) =>
-    kind === SyntaxKind.BinaryExpression && operatorText(table, node) === operator,
+    kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === operator,
   );
   expect(index).toBeGreaterThanOrEqual(0);
   return { table, index };
@@ -24,7 +23,7 @@ function runtimeStringContext() {
 }
 
 test("failed logical AND rolls back left and branch instructions", () => {
-  const { table, index } = logicalNode("value && new UnknownConstructor();", "&&");
+  const { table, index } = logicalNode("value && new UnknownConstructor();", SyntaxKind.AmpersandAmpersandToken);
   const ctx = runtimeStringContext();
 
   expect(expr(0, table, ctx, index)).toBe(false);
@@ -32,7 +31,7 @@ test("failed logical AND rolls back left and branch instructions", () => {
 });
 
 test("failed logical OR rolls back left and branch instructions", () => {
-  const { table, index } = logicalNode("value || new UnknownConstructor();", "||");
+  const { table, index } = logicalNode("value || new UnknownConstructor();", SyntaxKind.BarBarToken);
   const ctx = runtimeStringContext();
 
   expect(expr(0, table, ctx, index)).toBe(false);
@@ -40,7 +39,7 @@ test("failed logical OR rolls back left and branch instructions", () => {
 });
 
 test("failed nullish coalescing rolls back left and fallback instructions", () => {
-  const { table, index } = logicalNode("value ?? new UnknownConstructor();", "??");
+  const { table, index } = logicalNode("value ?? new UnknownConstructor();", SyntaxKind.QuestionQuestionToken);
   const ctx = runtimeStringContext();
 
   expect(expr(0, table, ctx, index)).toBe(false);
