@@ -6,6 +6,7 @@ import {
   moduleImportCount,
   moduleImports,
 } from "../../src/codegen/module-resolution";
+import { resolveExportBinding } from "../../src/codegen/module-linking";
 
 function sourceTable(source: string) {
   const bytes = new Bytes();
@@ -45,4 +46,13 @@ test("module import enumeration rejects invalid indexes", () => {
   expect(moduleImportAt(table, 0.5, true)).toBeUndefined();
   expect(moduleImportAt(table, Number.NaN, true)).toBeUndefined();
   expect(moduleImportAt(table, Number.POSITIVE_INFINITY, true)).toBeUndefined();
+});
+
+test("module export aliases resolve local declarations through packed AST byte comparisons", () => {
+  const table = sourceTable("const local = 1; export { local as publicName };");
+
+  expect(resolveExportBinding(table, "publicName", table, "entry", [], [])).toEqual({
+    source: table,
+    localName: "local",
+  });
 });
