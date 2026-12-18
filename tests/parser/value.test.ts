@@ -258,6 +258,23 @@ test("parses decimal, exponent, radix, and BigInt literal values from bytes", ()
   expect(values).toEqual([1234, 1.25, 0.5, 1, 5, 1000, 255, 5, 15, 123, 255]);
 });
 
+test("decimal byte parsing matches binary64 rounding for 17-digit values", () => {
+  const ast = parse(toBytes(
+    "[5.202476236914726e-258, 5.716221621001943e230, " +
+    "8.435374655235775e-181, 755312.2060114382, 4.52367973385206e151];",
+  ));
+  const values = Array.from(ast.kinds).flatMap((kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? [numericLiteralValue(ast, index)] : [],
+  );
+  expect(values).toEqual([
+    5.202476236914726e-258,
+    5.716221621001943e230,
+    8.435374655235775e-181,
+    755312.2060114382,
+    4.52367973385206e151,
+  ]);
+});
+
 test("rejects misplaced numeric separators and incomplete exponents", () => {
   for (const literal of ["1__2", "1_", "1_.2", "1._2", "1e", "1e+", "1e_2", "0x_FF", "0b1_"]) {
     expect(() => parse(toBytes(`[${literal}];`))).toThrow();
