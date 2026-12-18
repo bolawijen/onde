@@ -421,12 +421,23 @@ export function tableIsNull(table: AstTable, index: number, ctx: CompilerContext
 }
 
 export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
+  return tableTypeofImpl(table, index, ctx, []);
+}
+
+function tableTypeofImpl(
+  table: AstTable, index: number, ctx: CompilerContext, activeNodes: number[],
+): string | undefined {
   let node = index;
-  while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
+  while (node !== -1 && (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
       table.kinds[node] === SyntaxKind.AsExpression ||
       table.kinds[node] === SyntaxKind.NonNullExpression ||
-      table.kinds[node] === SyntaxKind.SatisfiesExpression)
+      table.kinds[node] === SyntaxKind.SatisfiesExpression))
     node = table.firstChildren[node];
+  if (node === -1) return undefined;
+  for (let activeIndex = 0; activeIndex < activeNodes.length; activeIndex++)
+    if (activeNodes[activeIndex] === node) return undefined;
+  activeNodes.push(node);
+  try {
   const kind = table.kinds[node];
   index = node;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
@@ -467,7 +478,7 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
         if (current !== body && table.kinds[current] === SyntaxKind.FunctionDeclaration) continue;
         if (table.kinds[current] === SyntaxKind.ReturnStatement) {
           const value = table.firstChildren[current];
-          const result = value === -1 ? "undefined" : tableTypeof(table, value, ctx);
+          const result = value === -1 ? "undefined" : tableTypeofImpl(table, value, ctx, activeNodes);
           if (result === undefined || inferred !== undefined && inferred !== result) return undefined;
           inferred = result;
           continue;
@@ -530,10 +541,10 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     while (table.kinds[test] === SyntaxKind.ParenthesizedExpression)
       test = table.firstChildren[test];
     const knownCondition = literalTruthiness(table, test, ctx);
-    if (knownCondition === true) return tableTypeof(table, whenTrue, ctx);
-    if (knownCondition === false) return tableTypeof(table, whenFalse, ctx);
-    const trueType = tableTypeof(table, whenTrue, ctx);
-    const falseType = tableTypeof(table, whenFalse, ctx);
+    if (knownCondition === true) return tableTypeofImpl(table, whenTrue, ctx, activeNodes);
+    if (knownCondition === false) return tableTypeofImpl(table, whenFalse, ctx, activeNodes);
+    const trueType = tableTypeofImpl(table, whenTrue, ctx, activeNodes);
+    const falseType = tableTypeofImpl(table, whenFalse, ctx, activeNodes);
     return trueType !== undefined && trueType === falseType ? trueType : undefined;
   }
   if (kind === SyntaxKind.DeleteExpression) return "boolean";
@@ -548,11 +559,11 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
       const leftNullish = literalNullish(table, left, ctx);
-      if (leftNullish === true) return tableTypeof(table, right, ctx);
+      if (leftNullish === true) return tableTypeofImpl(table, right, ctx, activeNodes);
       if (leftNullish === false || literalTruthiness(table, left, ctx) === true)
-        return tableTypeof(table, left, ctx);
-      const leftType = tableTypeof(table, left, ctx);
-      const rightType = tableTypeof(table, right, ctx);
+        return tableTypeofImpl(table, left, ctx, activeNodes);
+      const leftType = tableTypeofImpl(table, left, ctx, activeNodes);
+      const rightType = tableTypeofImpl(table, right, ctx, activeNodes);
       return leftType !== undefined && leftType === rightType ? leftType : undefined;
     }
     if (operator === SyntaxKind.AmpersandAmpersandToken ||
@@ -560,18 +571,18 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
       const leftTruthiness = literalTruthiness(table, left, ctx);
-      if (operator === SyntaxKind.AmpersandAmpersandToken && leftTruthiness === true) return tableTypeof(table, right, ctx);
-      if (operator === SyntaxKind.AmpersandAmpersandToken && leftTruthiness === false) return tableTypeof(table, left, ctx);
-      if (operator === SyntaxKind.BarBarToken && leftTruthiness === true) return tableTypeof(table, left, ctx);
-      if (operator === SyntaxKind.BarBarToken && leftTruthiness === false) return tableTypeof(table, right, ctx);
+      if (operator === SyntaxKind.AmpersandAmpersandToken && leftTruthiness === true) return tableTypeofImpl(table, right, ctx, activeNodes);
+      if (operator === SyntaxKind.AmpersandAmpersandToken && leftTruthiness === false) return tableTypeofImpl(table, left, ctx, activeNodes);
+      if (operator === SyntaxKind.BarBarToken && leftTruthiness === true) return tableTypeofImpl(table, left, ctx, activeNodes);
+      if (operator === SyntaxKind.BarBarToken && leftTruthiness === false) return tableTypeofImpl(table, right, ctx, activeNodes);
       // Whichever operand is selected, equal operand types remain invariant.
-      const leftType = tableTypeof(table, left, ctx);
-      const rightType = tableTypeof(table, right, ctx);
+      const leftType = tableTypeofImpl(table, left, ctx, activeNodes);
+      const rightType = tableTypeofImpl(table, right, ctx, activeNodes);
       return leftType !== undefined && leftType === rightType ? leftType : undefined;
     }
     if (operator === SyntaxKind.PlusToken &&
-        (tableTypeof(table, table.firstChildren[index], ctx) === "string" ||
-         tableTypeof(table, table.nextSiblings[table.firstChildren[index]], ctx) === "string"))
+        (tableTypeofImpl(table, table.firstChildren[index], ctx, activeNodes) === "string" ||
+         tableTypeofImpl(table, table.nextSiblings[table.firstChildren[index]], ctx, activeNodes) === "string"))
       return "string";
     return "number";
   }
@@ -665,11 +676,11 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
                    readU32(ctx.stringVals, initialId) !== 0)))
                 return "string";
               if (initialId !== -1 && initialId !== id) {
-                const initialType = tableTypeof(table, initial, ctx);
+                const initialType = tableTypeofImpl(table, initial, ctx, activeNodes);
                 if (initialType !== undefined) return initialType;
               }
             } else {
-              const initialType = tableTypeof(table, initial, ctx);
+              const initialType = tableTypeofImpl(table, initial, ctx, activeNodes);
               if (initialType !== undefined) return initialType;
             }
           }
@@ -680,8 +691,10 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     }
   }
   return undefined;
+  } finally {
+    activeNodes.pop();
+  }
 }
-
 
 function staticCallReturnsTruthy(expr: ts.CallExpression, ctx: CompilerContext): boolean {
   if (!ts.isIdentifier(expr.expression)) return false;
