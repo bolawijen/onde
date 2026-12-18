@@ -16,6 +16,33 @@ import { tableElementAccess } from "../../../src/codegen/eval-element-access";
 import { sourceCall } from "../../../src/codegen/call-source-dispatch";
 import { parse } from "../../harness";
 
+type TestPluginModule = {
+  specifier: string;
+  loader: string;
+  memberNames: string[];
+  memberFunctions: Array<(args: number, context: any) => unknown>;
+};
+
+function registerTestPluginModule(
+  ctx: ReturnType<typeof createContext>, module: TestPluginModule,
+): void {
+  const specifiers = ctx.modules[0];
+  const loaders = ctx.modules[1];
+  const memberStarts = ctx.modules[2];
+  const memberCounts = ctx.modules[3];
+  const memberNames = ctx.modules[4];
+  const memberFunctions = ctx.modules[5];
+  const moduleIndex = specifiers.length;
+  specifiers[moduleIndex] = module.specifier;
+  loaders[moduleIndex] = module.loader;
+  memberStarts[moduleIndex] = memberNames.length;
+  memberCounts[moduleIndex] = module.memberNames.length;
+  for (let index = 0; index < module.memberNames.length; index++) {
+    memberNames[memberNames.length] = module.memberNames[index];
+    memberFunctions[memberFunctions.length] = module.memberFunctions[index];
+  }
+}
+
 test("source user calls forward Bun.argv as an indexed argument vector", () => {
   const callFile = createSourceFile("argv-forward.ts", "ns.run(Bun.argv, 1, 2, 3, 4, 5, 6);", ScriptTarget.Latest, true);
   const callTable = typeScriptAstTable(callFile);
@@ -134,7 +161,7 @@ test("source plugin calls lower identifier arguments without missing helpers", (
   const ctx = createContext();
   let argumentKind = -1;
   let argumentValue: number | undefined;
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
@@ -164,7 +191,7 @@ test("source plugin byte-buffer args fall back to a register for spilled local b
   );
   const ctx = createContext();
   let argumentKind = -1;
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
@@ -186,7 +213,7 @@ test("source plugin calls lower conditional arguments into runtime registers", (
   );
   const ctx = createContext();
   let argumentKind = -1;
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
@@ -206,7 +233,7 @@ test("source call argument counting handles long sibling lists without recursion
   const file = createSourceFile("long-call.ts", source, ScriptTarget.Latest, true);
   const ctx = createContext();
   let receivedCount = -1;
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
@@ -668,7 +695,7 @@ test("source plugin call arguments parse numeric separators", () => {
     );
     const ctx = createContext();
     let argumentValue: number | undefined;
-    ctx.modules.push({
+    registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
@@ -844,7 +871,7 @@ test("source call typeof arguments classify void, function, delete, and nested t
     );
     const ctx = createContext();
     let argumentValue: string | undefined;
-    ctx.modules.push({
+    registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
@@ -879,7 +906,7 @@ test("source call typeof arguments classify binary expression results", () => {
     );
     const ctx = createContext();
     let argumentValue: string | undefined;
-    ctx.modules.push({
+    registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
@@ -911,7 +938,7 @@ test("source call typeof arguments classify bigint and regular expression litera
     );
     const ctx = createContext();
     let argumentValue: string | undefined;
-    ctx.modules.push({
+    registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
@@ -945,7 +972,7 @@ test("source call typeof logical expressions infer the selected operand type", (
     );
     const ctx = createContext();
     let argumentValue: string | undefined;
-    ctx.modules.push({
+    registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
@@ -967,7 +994,7 @@ test("source call typeof arguments classify runtime string variables", () => {
   const messageId = writeIntern("message", ctx);
   ctx.runtimeStringVars[messageId] = 1;
   let argumentValue: string | undefined;
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
@@ -991,7 +1018,7 @@ test("source call typeof arguments infer initialized primitive locals", () => {
   );
   const ctx = createContext();
   const values: string[] = [];
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
@@ -1023,7 +1050,7 @@ test("source call typeof conditional arguments infer matching branch types", () 
     );
     const ctx = createContext();
     let argumentValue: string | undefined;
-    ctx.modules.push({
+    registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
@@ -1076,7 +1103,7 @@ test("source call typeof conditional arguments select statically known branches"
     );
     const ctx = createContext();
     let argumentValue: string | undefined;
-    ctx.modules.push({
+    registerTestPluginModule(ctx, {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
@@ -1499,7 +1526,7 @@ test("self-hosted namespace CallExpr balances saved ABI registers for failures a
 test("packed plugin typeof arguments classify directly from AstTable operands", () => {
   const ctx = createContext();
   const argumentTypes: string[] = [];
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
@@ -1523,7 +1550,7 @@ test("packed plugin typeof arguments classify directly from AstTable operands", 
 test("packed plugin calls forward identifier arguments through their intern ids", () => {
   const ctx = createContext();
   let argumentKind = -1;
-  ctx.modules.push({
+  registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
