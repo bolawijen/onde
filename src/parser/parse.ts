@@ -514,8 +514,17 @@ export function parse(source: Bytes): AstTable {
           break;
         }
       }
+      let hasConditionalQuestion = false;
+      for (let lookahead = token + 1; closing !== -1 && lookahead < closing; lookahead++) {
+        if (tokens.kinds[lookahead] === SyntaxKind.QuestionToken &&
+            tokens.kinds[lookahead + 1] !== SyntaxKind.ColonToken) {
+          hasConditionalQuestion = true;
+          break;
+        }
+      }
       let arrowToken = closing + 1;
-      if (closing !== -1 && tokens.kinds[arrowToken] === SyntaxKind.ColonToken) {
+      if (closing !== -1 && !hasConditionalQuestion &&
+          tokens.kinds[arrowToken] === SyntaxKind.ColonToken) {
         let angle = 0, square = 0, brace = 0, paren = 0;
         arrowToken++;
         while (arrowToken < tokens.kinds.length) {
