@@ -20,6 +20,7 @@ export type CompilerContext = {
   internPool: Bytes,
   internStarts: number[],
   internLengths: number[],
+  astNameIds: number[],
   dataOffsets: number[],
 
   builtins: Function[],
@@ -206,6 +207,7 @@ export function createContext(): CompilerContext {
     internPool,
     internStarts: [],
     internLengths: [],
+    astNameIds: [],
     dataOffsets: [],
     runtimeArrayRegistryHeadOffset: -1,
     builtins: [],
