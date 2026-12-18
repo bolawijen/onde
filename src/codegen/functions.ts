@@ -14,7 +14,7 @@ import { CMP_GT } from "./ops";
 import { recordWarning } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 import { astInternId, astTextEquals } from "./ast-text";
-import { objectPropertySlotById, PROP_ARRAY } from "./tables";
+import { objectPropertySlotById, PROP_ARRAY, PROP_OBJECT } from "./tables";
 
 // ─── functions ───────────────────────────────────────────────────────────
 // User-defined functions are emitted as their own code blobs after the main
@@ -151,8 +151,97 @@ function tableArrayReturnFlags(table: AstTable, array: number): number {
     (allIntegers ? RETURN_ARRAY_INTEGER_ELEMENTS : 0);
 }
 
+function functionLocalKey(functionIndex: number, nameId: number, ctx: CompilerContext): number {
+  return writeIntern("$onde.local." + functionIndex + "." + nameId, ctx);
+}
+
+function setFunctionLocalLayout(
+  functionIndex: number, nameId: number, layout: number,
+  localLayouts: Map<number, number>, ctx: CompilerContext,
+): void {
+  localLayouts.set(nameId, layout);
+  ctx.objectLayouts[functionLocalKey(functionIndex, nameId, ctx)] = layout;
+}
+
+function setFunctionLocalArray(
+  functionIndex: number, nameId: number, size: number, flags: number,
+  localArraySizes: Map<number, number>, localArrayFlags: Map<number, number>,
+  ctx: CompilerContext,
+): void {
+  localArraySizes.set(nameId, size);
+  localArrayFlags.set(nameId, flags);
+  ctx.arrayVars[functionLocalKey(functionIndex, nameId, ctx)] = 1;
+}
+
+function tableLocalPropertyValue(
+  table: AstTable, expression: number, functionIndex: number, params: number[],
+  localLayouts: Map<number, number>, localParamIndices: Map<number, number>,
+  ctx: CompilerContext,
+): { layout: number; array: boolean } | undefined {
+  const properties: number[] = [];
+  let root = expression;
+  while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
+         table.kinds[root] === SyntaxKind.AsExpression ||
+         table.kinds[root] === SyntaxKind.NonNullExpression ||
+         table.kinds[root] === SyntaxKind.SatisfiesExpression) {
+    root = table.firstChildren[root];
+    if (root < 0) return undefined;
+  }
+  while (table.kinds[root] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[root];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    if (receiver < 0 || property < 0 || (table.flags[root] & 1) !== 0)
+      return undefined;
+    properties.unshift(astInternId(table, property, ctx));
+    root = receiver;
+    while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
+           table.kinds[root] === SyntaxKind.AsExpression ||
+           table.kinds[root] === SyntaxKind.NonNullExpression ||
+           table.kinds[root] === SyntaxKind.SatisfiesExpression) {
+      root = table.firstChildren[root];
+      if (root < 0) return undefined;
+    }
+  }
+  if (table.kinds[root] !== SyntaxKind.Identifier || properties.length === 0)
+    return undefined;
+  const rootId = astInternId(table, root, ctx);
+  let layout = localLayouts.get(rootId) ?? (ctx.objectLayouts[rootId] ?? -1);
+  if (layout < 0) {
+    const parameter = localParamIndices.get(rootId) ?? params.indexOf(rootId);
+    if (parameter >= 0) {
+      const layoutIndex = ctx.funcParamStarts[functionIndex] + parameter;
+      if (ctx.funcParamLayoutStates[layoutIndex] === 1)
+        layout = ctx.funcParamLayoutIds[layoutIndex];
+    }
+  }
+  if (layout < 0) {
+    if (properties.length === 1 && astTextEquals(table, root, "ctx") &&
+        internTextEquals(properties[0], "finallyStack", ctx))
+      return { layout: -1, array: true };
+    return undefined;
+  }
+  for (let index = 0; index < properties.length; index++) {
+    const slot = objectPropertySlotById(layout, properties[index], ctx);
+    if (slot < 0) return undefined;
+    if (index < properties.length - 1) {
+      if (ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return undefined;
+      const nested = ctx.objectPropObjectIds[slot];
+      if (nested === undefined || nested < 0) return undefined;
+      layout = nested;
+      continue;
+    }
+    if (ctx.objectPropValueTypes[slot] === PROP_ARRAY)
+      return { layout: -1, array: true };
+    if (ctx.objectPropValueTypes[slot] === PROP_OBJECT) {
+      const nested = ctx.objectPropObjectIds[slot];
+      if (nested !== undefined && nested >= 0) return { layout: nested, array: false };
+    }
+  }
+  return undefined;
+}
+
 function scanTableLocals(
-  table: AstTable, node: number, ctx: CompilerContext, params: number[],
+  table: AstTable, node: number, ctx: CompilerContext, params: number[], functionIndex: number,
   localLayouts: Map<number, number>, localParamIndices: Map<number, number>,
   localArraySizes: Map<number, number>, localArrayFlags: Map<number, number>,
 ): number {
@@ -164,19 +253,18 @@ function scanTableLocals(
       const localId = astInternId(table, name, ctx);
       if (table.kinds[initializer] === SyntaxKind.ObjectLiteralExpression) {
         const layout = registerObjectLiteral(table, initializer, ctx);
-        if (layout !== undefined) localLayouts.set(localId, layout);
+        if (layout !== undefined) setFunctionLocalLayout(functionIndex, localId, layout, localLayouts, ctx);
       } else if (table.kinds[initializer] === SyntaxKind.ArrayLiteralExpression) {
-        localArraySizes.set(localId, RETURN_ARRAY_WORD_SIZE);
-        localArrayFlags.set(localId, tableArrayReturnFlags(table, initializer));
+        setFunctionLocalArray(functionIndex, localId, RETURN_ARRAY_WORD_SIZE,
+          tableArrayReturnFlags(table, initializer), localArraySizes, localArrayFlags, ctx);
       } else if (table.kinds[initializer] === SyntaxKind.Identifier) {
         const sourceId = astInternId(table, initializer, ctx);
         const layout = localLayouts.get(sourceId);
-        if (layout !== undefined) localLayouts.set(localId, layout);
+        if (layout !== undefined) setFunctionLocalLayout(functionIndex, localId, layout, localLayouts, ctx);
         const arraySize = localArraySizes.get(sourceId);
-        if (arraySize !== undefined) {
-          localArraySizes.set(localId, arraySize);
-          localArrayFlags.set(localId, localArrayFlags.get(sourceId) ?? 0);
-        }
+        if (arraySize !== undefined)
+          setFunctionLocalArray(functionIndex, localId, arraySize,
+            localArrayFlags.get(sourceId) ?? 0, localArraySizes, localArrayFlags, ctx);
         if (layout === undefined && arraySize === undefined) {
           const paramIndex = localParamIndices.get(sourceId) ?? params.indexOf(sourceId);
           if (paramIndex >= 0) localParamIndices.set(localId, paramIndex);
@@ -193,12 +281,11 @@ function scanTableLocals(
           const target = funcIndexInSourceById(astInternId(table, callee, ctx), table, ctx);
           if (target >= 0) {
             const layout = ctx.funcReturnLayouts[target] ?? -1;
-            if (layout >= 0) localLayouts.set(localId, layout);
+            if (layout >= 0) setFunctionLocalLayout(functionIndex, localId, layout, localLayouts, ctx);
             const arraySize = ctx.funcReturnArraySizes[target] ?? 0;
-            if (arraySize > 0) {
-              localArraySizes.set(localId, arraySize);
-              localArrayFlags.set(localId, ctx.funcReturnArrayFlags[target] ?? 0);
-            }
+            if (arraySize > 0)
+              setFunctionLocalArray(functionIndex, localId, arraySize,
+                ctx.funcReturnArrayFlags[target] ?? 0, localArraySizes, localArrayFlags, ctx);
             const parameter = ctx.funcReturnParamIndices[target] ?? -1;
             if (layout < 0 && arraySize === 0 && parameter >= 0) {
               let argument = table.nextSiblings[table.firstChildren[initializer]];
@@ -207,22 +294,31 @@ function scanTableLocals(
               if (argument >= 0 && table.kinds[argument] === SyntaxKind.Identifier) {
                 const argumentId = astInternId(table, argument, ctx);
                 const argumentLayout = localLayouts.get(argumentId);
-                if (argumentLayout !== undefined) localLayouts.set(localId, argumentLayout);
+                if (argumentLayout !== undefined)
+                  setFunctionLocalLayout(functionIndex, localId, argumentLayout, localLayouts, ctx);
                 const argumentArraySize = localArraySizes.get(argumentId);
-                if (argumentArraySize !== undefined) {
-                  localArraySizes.set(localId, argumentArraySize);
-                  localArrayFlags.set(localId, localArrayFlags.get(argumentId) ?? 0);
-                }
+                if (argumentArraySize !== undefined)
+                  setFunctionLocalArray(functionIndex, localId, argumentArraySize,
+                    localArrayFlags.get(argumentId) ?? 0, localArraySizes, localArrayFlags, ctx);
               }
             }
           }
         }
+      } else if (table.kinds[initializer] === SyntaxKind.PropertyAccessExpression) {
+        const value = tableLocalPropertyValue(
+          table, initializer, functionIndex, params, localLayouts, localParamIndices, ctx,
+        );
+        if (value?.array)
+          setFunctionLocalArray(functionIndex, localId, RETURN_ARRAY_WORD_SIZE, 0,
+            localArraySizes, localArrayFlags, ctx);
+        else if (value && value.layout >= 0)
+          setFunctionLocalLayout(functionIndex, localId, value.layout, localLayouts, ctx);
       }
     }
   }
   for (let nested = table.firstChildren[node]; nested !== -1; nested = table.nextSiblings[nested])
     localCount += scanTableLocals(
-      table, nested, ctx, params, localLayouts, localParamIndices, localArraySizes, localArrayFlags,
+      table, nested, ctx, params, functionIndex, localLayouts, localParamIndices, localArraySizes, localArrayFlags,
     );
   return localCount;
 }
@@ -428,7 +524,7 @@ function registerTableArrowFunction(
   const localArraySizes = new Map<number, number>();
   const localArrayFlags = new Map<number, number>();
   const localCount = scanTableLocals(
-    table, info.body, ctx, params, localLayouts, localParamIndices, localArraySizes, localArrayFlags,
+    table, info.body, ctx, params, ctx.funcNames.length - 1, localLayouts, localParamIndices, localArraySizes, localArrayFlags,
   );
   const returnInfo = { layout: -1, paramIndex: -1, arraySize: 0, arrayFlags: 0 };
   if (table.kinds[info.body] === SyntaxKind.Block) {
@@ -549,7 +645,7 @@ export function collectFunctions(sf: AstTable, ctx: CompilerContext, append = fa
       let returnArrayFlags = 0;
       if (body !== -1) {
         localSlotCount = scanTableLocals(
-          table, body, ctx, params, localLayouts, localParamIndices, localArraySizes, localArrayFlags,
+          table, body, ctx, params, ctx.funcNames.length - 1, localLayouts, localParamIndices, localArraySizes, localArrayFlags,
         );
         const returnInfo = { layout: -1, paramIndex: -1, arraySize: 0, arrayFlags: 0 };
         scanTableReturns(
