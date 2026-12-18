@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByteIndexed, movImm, movFloatImm, movReg, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, decodeSourceString, allocArray, allocArrayValue, allocBlob, dataAddr, evalString, internBytes, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
+import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, getBuffer, objectPropertySlot } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
