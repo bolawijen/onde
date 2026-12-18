@@ -4,7 +4,7 @@ import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild, n
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { astInternId, astNameId } from "../../src/codegen/ast-text";
-import { readInternText } from "../../src/name";
+import { internTextEquals, readInternText } from "../../src/name";
 import type { CompilerContext } from "../../src/codegen/context";
 
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
@@ -95,6 +95,25 @@ test("AST identifier spans intern directly from UTF-8 bytes", () => {
   expect(first).toBe(second);
   expect(readInternText(first, ctx)).toBe("λ");
   expect(ctx.internLengths[first]).toBe(2);
+});
+
+test("interned field comparisons avoid decoding and preserve UTF-8 equality", () => {
+  const ast = parseSource("const ctx = context; const λ = λ;");
+  const identifiers = Array.from(ast.kinds, (kind, index) =>
+    kind === SyntaxKind.Identifier ? index : -1).filter((index) => index !== -1);
+  const ctx = {
+    internStarts: [],
+    internLengths: [],
+    internPool: new Bytes(0),
+  } as unknown as CompilerContext;
+
+  const contextId = astInternId(ast, identifiers[0], ctx);
+  const lambdaId = astInternId(ast, identifiers[2], ctx);
+
+  expect(internTextEquals(contextId, "ctx", ctx)).toBe(true);
+  expect(internTextEquals(contextId, "context", ctx)).toBe(false);
+  expect(internTextEquals(lambdaId, "λ", ctx)).toBe(true);
+  expect(internTextEquals(lambdaId, "λx", ctx)).toBe(false);
 });
 
 test("malformed source still fails before exposing a finalized AST", () => {
