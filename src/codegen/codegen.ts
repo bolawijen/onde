@@ -385,7 +385,7 @@ export function handleCallException(ctx: CompilerContext): void {
     // The exception is now owned by this function's catch block. Clear the
     // callee status so calls made from the catch block start from a clean state.
     movImm(2, 0, ctx);
-    handler.push(jmp(ctx));
+    ctx.exceptionJumps[handlerIndex].push(jmp(ctx));
     return;
   }
 
@@ -708,7 +708,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
           const handlerFinallyDepth = ctx.exceptionFinallyDepths[handlerIndex] ?? ctx.finallyStack.length;
           if (!runPendingFinalizers("throw", ctx, handlerFinallyDepth)) return;
           movImm(2, 0, ctx);
-          handler.push(jmp(ctx));
+          ctx.exceptionJumps[handlerIndex].push(jmp(ctx));
           return;
         }
         if (!runPendingFinalizers("throw", ctx, 0)) return;
