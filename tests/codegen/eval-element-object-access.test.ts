@@ -401,7 +401,8 @@ test("AstTable source parameter declaration is authoritative when cached layout 
   const rootId = writeIntern("sourceTable", ctx);
   writeIntern("nextSiblings", ctx);
   const declaration = ast.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
-  const parameter = ast.identify("sourceTable");
+  let parameter = ast.firstChildren[declaration];
+  parameter = ast.nextSiblings[parameter];
   const propertyAccess = ast.kinds.findIndex(kind => kind === SyntaxKind.PropertyAccessExpression);
   const parameterName = parameter;
 
