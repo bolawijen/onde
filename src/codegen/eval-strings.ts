@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astTextEquals } from "./ast-text";
 
 function argvArgument(table: AstTable, index: number): number | undefined {
   const base = table.firstChildren[index];
@@ -9,7 +9,7 @@ function argvArgument(table: AstTable, index: number): number | undefined {
     return undefined;
   const object = table.firstChildren[base];
   const property = table.nextSiblings[object];
-  if (astText(table, object) !== "Bun" || astText(table, property) !== "argv") return undefined;
+  if (astTextEquals(table, object, "Bun") !== true || astTextEquals(table, property, "argv") !== true) return undefined;
   return argument;
 }
 
