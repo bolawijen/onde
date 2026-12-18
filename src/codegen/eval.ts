@@ -1093,7 +1093,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     // Preserve the element width when a local binding aliases a sequence
     // stored in CompilerContext. Otherwise messages[0] and similar accesses
     // lose the backing-array metadata even though the pointer was loaded.
-    if (kind === SyntaxKind.PropertyAccessExpression) {
+    if (kind === SyntaxKind.PropertyAccessExpression || kind === SyntaxKind.ElementAccessExpression) {
       const sequenceSize = contextSequenceElementSize(list, nameNode, ctx);
       if (sequenceSize !== undefined) {
         ctx.bufferSizes[nameId] = sequenceSize;
