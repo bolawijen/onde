@@ -182,7 +182,9 @@ export function namespaceConstant(namespaceId: number, memberId: number, ctx: Co
 
 export function configureSelfhostContext(ctx: CompilerContext): void {
   ctx.deferPluginErrors = true;
-  ctx.ignoredImports.push("./parser/typescript", "typescript");
+  const ignored = ctx.ignoredImports;
+  ignored[ignored.length] = "./parser/typescript";
+  ignored[ignored.length] = "typescript";
 }
 
 export function createContext(): CompilerContext {
