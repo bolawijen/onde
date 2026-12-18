@@ -274,7 +274,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         evaluateFloat: (destination, sourceTable, context, childIndex) =>
           floatTableValue(destination, sourceTable, childIndex, context, evalExpression),
         updateFloatName: (sourceTable, childIndex, increment, context) => {
-          const nameId = readIntern(astText(sourceTable, childIndex), context);
+          const nameId = astNameId(sourceTable, childIndex, context);
           if (!floatTableStep(R_RAX, sourceTable, childIndex, increment, context, evalExpression))
             return false;
           storeTableName(sourceTable, childIndex, R_RAX, context);
@@ -295,7 +295,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           const property = receiver < 0 ? -1 : sourceTable.nextSiblings[receiver];
           if (receiver < 0 || property < 0) return false;
           const layout = objectValueLayout(sourceTable, receiver, context);
-          const propertyId = writeIntern(astText(sourceTable, property), context);
+          const propertyId = astNameId(sourceTable, property, context);
           const slot = objectPropertySlotById(layout, propertyId, context);
           const value = slot < 0 ? undefined : context.objectPropValues[slot];
           return slot >= 0 && context.objectPropValueTypes[slot] === PROP_NUMBER &&
