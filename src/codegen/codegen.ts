@@ -1,4 +1,5 @@
 import type * as ts from "typescript";
+import { forEachChild, isIdentifier, isSourceFile } from "typescript";
 import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -20,7 +21,7 @@ import { switchStatement, switchStatementTable } from "./switch";
 import { addWarning, notLowered, warnUnsupported } from "../diagnostic";
 import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
-import { astNameId, astTextEquals } from "./ast-text";
+import { astInternId, astNameId, astTextEquals } from "./ast-text";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { arrayLiteralElements } from "./eval-array";
@@ -668,6 +669,20 @@ export function arrowBodyValue(expression: number, table: AstTable, context: Com
 export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
   let table: AstTable | undefined;
   if ((node as AstTable).kinds) table = node as AstTable;
+  // Direct codegen entry points (including focused codegen tests) may bypass
+  // generateModulesInternal's source prepass. Intern every source identifier
+  // before lowering so byte-backed lookups have the same complete name set.
+  if (index === 0 && table && table.kinds[0] === SyntaxKind.SourceFile) {
+    for (let identifier = 0; identifier < table.kinds.length; identifier++)
+      if (table.kinds[identifier] === SyntaxKind.Identifier) astInternId(table, identifier, ctx);
+  } else if (index === 0 && !table && isSourceFile(node)) {
+    const pending: ts.Node[] = [node];
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      if (isIdentifier(current)) writeIntern(identifierText(current), ctx);
+      forEachChild(current, (child) => { pending.push(child); });
+    }
+  }
   let kind: number;
   if (table) kind = table.kinds[index];
   else kind = (node as ts.Node).kind;
