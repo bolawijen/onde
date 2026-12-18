@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR } from "../parser/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, numericLiteralValue } from "../parser/ast";
 import { readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
@@ -126,29 +126,33 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
   return false;
 }
 
+
+function isDecimalNumericPropertyKey(table: AstTable, index: number): boolean {
+  const start = table.starts[index];
+  const end = table.ends[index];
+  if (start < 0 || end <= start) return false;
+  for (let offset = start; offset < end; offset++) {
+    const byte = table.source[offset];
+    if (byte < 0x30 || byte > 0x39) return false;
+  }
+  return Number.isSafeInteger(numericLiteralValue(table, index));
+}
+
 function staticInPropertyKey(table: AstTable, index: number, ctx: CompilerContext, depth = 0): boolean {
   if (index < 0 || depth > 32) return false;
   while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
     index = table.firstChildren[index];
   const kind = table.kinds[index];
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
-      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return true;
+      kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ||
+      kind === SyntaxKind.NullKeyword) return true;
+  if (kind === SyntaxKind.NumericLiteral) return isDecimalNumericPropertyKey(table, index);
   if (kind === SyntaxKind.Identifier)
     return astTextEquals(table, index, "undefined") ||
       astTextEquals(table, index, "NaN") ||
-      astTextEquals(table, index, "Infinity") ||
-      constantNumber(table, index, ctx) !== undefined;
-  if (kind === SyntaxKind.PrefixUnaryExpression)
-    return constantNumber(table, index, ctx) !== undefined;
-  if (kind === SyntaxKind.BinaryExpression) {
-    if (constantNumber(table, index, ctx) !== undefined) return true;
-    if (table.operatorKinds[index] !== SyntaxKind.PlusToken) return false;
-    const left = table.firstChildren[index];
-    const right = left < 0 ? -1 : table.nextSiblings[left];
-    return staticInPropertyKey(table, left, ctx, depth + 1) &&
-      staticInPropertyKey(table, right, ctx, depth + 1);
-  }
+      astTextEquals(table, index, "Infinity");
+  if (kind === SyntaxKind.BinaryExpression)
+    return evalSourceString(table, index, ctx) !== undefined;
   return false;
 }
 

@@ -18,7 +18,7 @@ import {
   evalSourceString, PROP_UNDEFINED,
 } from "./tables";
 import { constantNumber } from "./eval-constants";
-import { astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astText, astTextEquals } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
@@ -450,6 +450,20 @@ function staticLiteralString(table: AstTable, node: number, ctx: CompilerContext
   return a === undefined || b === undefined ? undefined : a + b;
 }
 
+
+function decimalNumericPropertyKey(table: AstTable, node: number): string | undefined {
+  if (table.kinds[node] !== SyntaxKind.NumericLiteral) return undefined;
+  const start = table.starts[node];
+  const end = table.ends[node];
+  if (start < 0 || end <= start) return undefined;
+  for (let index = start; index < end; index++) {
+    const byte = table.source[index];
+    if (byte < 0x30 || byte > 0x39) return undefined;
+  }
+  const value = numericLiteralValue(table, node);
+  return Number.isSafeInteger(value) ? astText(table, node) : undefined;
+}
+
 export function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
   while (node >= 0 && (
     table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
@@ -461,10 +475,8 @@ export function staticPropertyKey(table: AstTable, node: number, ctx: CompilerCo
   const stringValue = staticLiteralString(table, node, ctx);
   if (stringValue !== undefined) return stringValue;
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.NumericLiteral) {
-    const value = numericLiteralValue(table, node);
-    return Number.isFinite(value) ? String(value) : undefined;
-  }
+  if (kind === SyntaxKind.NumericLiteral)
+    return decimalNumericPropertyKey(table, node);
   if (kind === SyntaxKind.TrueKeyword) return "true";
   if (kind === SyntaxKind.FalseKeyword) return "false";
   if (kind === SyntaxKind.NullKeyword) return "null";
@@ -473,8 +485,7 @@ export function staticPropertyKey(table: AstTable, node: number, ctx: CompilerCo
     if (astTextEquals(table, node, "NaN")) return "NaN";
     if (astTextEquals(table, node, "Infinity")) return "Infinity";
   }
-  const numeric = constantNumber(table, node, ctx);
-  return numeric !== undefined && Number.isFinite(numeric) ? String(numeric) : undefined;
+  return undefined;
 }
 
 function staticObjectValue(table: AstTable, node: number, ctx: CompilerContext): boolean {

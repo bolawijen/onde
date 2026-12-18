@@ -87,6 +87,11 @@ test("string value analysis recognizes literals", () => {
   expect(isStringValue(number.ast, number.index, createContext())).toBe(false);
 });
 
+test("boolean condition analysis accepts decimal integer property keys", () => {
+  const numericKey = expression("const value = 10 in { 10: 1 };", SyntaxKind.BinaryExpression);
+  expect(isBooleanConditionSupported(numericKey.ast, numericKey.index, createContext())).toBe(true);
+});
+
 test("boolean condition analysis recognizes statically resolvable in expressions", () => {
   const literalObject = expression('const value = "name" in { name: 1 };', SyntaxKind.BinaryExpression);
   expect(isBooleanConditionSupported(literalObject.ast, literalObject.index, createContext())).toBe(true);
