@@ -69,6 +69,15 @@ const EVAL_R_R11 = 11;
 function tableLogicalExpression(
   dest: number, table: AstTable, index: number, ctx: CompilerContext,
 ): boolean {
+  const checkpoint = ctx.instructs.length;
+  if (tableLogicalExpressionImpl(dest, table, index, ctx)) return true;
+  ctx.instructs.length = checkpoint;
+  return false;
+}
+
+function tableLogicalExpressionImpl(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+): boolean {
   const left = table.firstChildren[index];
   const right = left < 0 ? -1 : table.nextSiblings[left];
   if (left < 0 || right < 0) return false;
@@ -145,6 +154,15 @@ function tableLogicalExpression(
 }
 
 function tableNullishCoalesceExpression(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+): boolean {
+  const checkpoint = ctx.instructs.length;
+  if (tableNullishCoalesceExpressionImpl(dest, table, index, ctx)) return true;
+  ctx.instructs.length = checkpoint;
+  return false;
+}
+
+function tableNullishCoalesceExpressionImpl(
   dest: number, table: AstTable, index: number, ctx: CompilerContext,
 ): boolean {
   const left = table.firstChildren[index];
