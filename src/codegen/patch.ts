@@ -3,29 +3,42 @@ import type { CompilerContext } from "./context";
 export const PATCH_ABS32 = 0;
 export const PATCH_ABS32_SIGNED = 1;
 
-function addPatch(ctx: CompilerContext, offset: number, index: number, kind = PATCH_ABS32): void {
-  ctx.patchOffsets.push(offset);
-  ctx.patchIndexes.push(index);
-  ctx.patchKinds.push(kind);
+function addPatch(ctx: CompilerContext, offset: number, index: number, kind: number): void {
+  const ctxField_patchOffsets = ctx.patchOffsets;
+  const ctxField_patchIndexes = ctx.patchIndexes;
+  const ctxField_patchKinds = ctx.patchKinds;
+  ctxField_patchOffsets.push(offset);
+  ctxField_patchIndexes.push(index);
+  ctxField_patchKinds.push(kind);
 }
 
 // Emit an imm32 placeholder and record its exact offset at the same time.
 // call after writing an instruction's opcode/prefix, before its trailing bytes.
-export function patchImm32(ctx: CompilerContext, index: number, kind = PATCH_ABS32): number {
+export function patchImm32(ctx: CompilerContext, index: number): number {
+  return patchImm32Kind(ctx, index, PATCH_ABS32);
+}
+
+export function patchImm32Kind(ctx: CompilerContext, index: number, kind: number): number {
   const offset = ctx.instructs.length;
-  ctx.instructs.push(0, 0, 0, 0);
+  const ctxField_instructs = ctx.instructs;
+  ctxField_instructs.push(0, 0, 0, 0);
   addPatch(ctx, offset, index, kind);
   return offset;
 }
 
 //  `mov r32, imm32` (`mov r64, imm32` via zero-extension for r8-r15)
 // with a deferred absolute data address.
-export function movPatch(reg: number, index: number, ctx: CompilerContext, kind = PATCH_ABS32): number {
+export function movPatch(reg: number, index: number, ctx: CompilerContext): number {
+  return movPatchKind(reg, index, ctx, PATCH_ABS32);
+}
+
+export function movPatchKind(reg: number, index: number, ctx: CompilerContext, kind: number): number {
   if (!Number.isInteger(reg) || reg < 0 || reg > 15)
     throw new RangeError(`invalid register: ${reg}`);
-  if (reg < 8) ctx.instructs.push(0xb8 + reg);
-  else ctx.instructs.push(0x41, 0xb8 + (reg & 7));
-  return patchImm32(ctx, index, kind);
+  const ctxField_instructs = ctx.instructs;
+  if (reg < 8) ctxField_instructs.push(0xb8 + reg);
+  else ctxField_instructs.push(0x41, 0xb8 + (reg & 7));
+  return patchImm32Kind(ctx, index, kind);
 }
 
 // Validate every absolute imm32 data relocation before the output file is
