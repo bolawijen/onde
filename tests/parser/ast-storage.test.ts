@@ -4,7 +4,7 @@ import { appendNode, attachChild, createAstTable, finalizeAstTable, lastChild, n
 import { parse } from "../../src/parser/parse";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { astInternId, astNameId } from "../../src/codegen/ast-text";
-import { internTextEquals, readInternText, readQualifiedInternId } from "../../src/name";
+import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../src/name";
 import type { CompilerContext } from "../../src/codegen/context";
 
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
@@ -130,9 +130,13 @@ test("qualified intern lookup resolves namespace-member symbols without decoding
   const namespaceId = astInternId(ast, identifiers[0], ctx);
   const maxId = astInternId(ast, identifiers[1], ctx);
   const minId = astInternId(ast, identifiers[3], ctx);
+  const expectedMax = writeIntern("Math.max", ctx);
+  const expectedMin = writeIntern("Math.min", ctx);
   const maxQualified = readQualifiedInternId(namespaceId, maxId, ctx);
   const minQualified = readQualifiedInternId(namespaceId, minId, ctx);
 
+  expect(maxQualified).toBe(expectedMax);
+  expect(minQualified).toBe(expectedMin);
   expect(readInternText(maxQualified, ctx)).toBe("Math.max");
   expect(readInternText(minQualified, ctx)).toBe("Math.min");
   expect(maxQualified).not.toBe(minQualified);
