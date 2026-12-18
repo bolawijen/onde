@@ -7,6 +7,9 @@ import { binOpFromOperator } from "../../src/codegen/eval-operators";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { generate } from "../../src/codegen";
+import { applyExpressionBinaryOperation } from "../../src/codegen/eval-expression-arithmetic";
+import * as ts from "typescript";
+import { movImm } from "../../src/codegen/control-flow";
 import { canLowerTableElementIndex } from "../../src/codegen/eval-element-access";
 import { registerBuffer } from "../../src/codegen/tables";
 import { writeIntern, writeNameLocation } from "../../src/name";
@@ -127,4 +130,52 @@ test("native codegen coerces fractional constant shift counts", () => {
   generate(ast, ctx);
   expect(ctx.warnings.size).toBe(0);
   expect(containsInstruction(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0xc1])).toBe(true);
+});
+
+test("native codegen applies signed 32-bit semantics to bitwise operators", () => {
+  const ast = parse(
+    "let value = -1; " +
+    "let mask = 4294967295; " +
+    "const anded = value & mask; " +
+    "const ored = value | 0; " +
+    "const xored = value ^ mask;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
+  expect(ctx.warnings.size).toBe(0);
+  expect(containsInstruction(bytes, [0x81])).toBe(true);
+  expect(containsInstruction(bytes, [0x48, 0x63])).toBe(true);
+});
+
+test("TypeScript frontend lowers bitwise operators with Int32 instructions", () => {
+  const source = ts.createSourceFile(
+    "shift.ts",
+    "left & right;",
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const expression = statement.expression as ts.BinaryExpression;
+  const ctx = createContext();
+
+  const supported = applyExpressionBinaryOperation(0, BIN_AND, expression.right, ctx, {
+    evaluate(dest, _expression, context) {
+      movImm(dest, -1, context);
+      return true;
+    },
+    resolveOperand() {
+      return { imm: 0xffffffff };
+    },
+    containsDivMod() {
+      return false;
+    },
+  });
+
+  const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
+  expect(supported).toBe(true);
+  expect(containsInstruction(bytes, [0x81])).toBe(true);
+  expect(containsInstruction(bytes, [0x48, 0x63])).toBe(true);
 });
