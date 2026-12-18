@@ -223,7 +223,7 @@ function integerFunctionReturns(
     if (!valid) return false;
   }
 
-  // A recursive call is integer-valued once its arguments are proven integer;
+  // A recursive call is integer-valued once its argumentNodes are proven integer;
   // every normal return path of the function is being checked by the outer pass.
   for (let stackIndex = 0; stackIndex < functionStack.length; stackIndex++)
     if (functionStack[stackIndex] === functionIndex) return true;
@@ -321,11 +321,11 @@ function integerFunctionReturnExpression(
     if (callee < 0 || scope.table.kinds[callee] !== SyntaxKind.Identifier) return false;
     const target = integerFunctionIndexById(astNameId(scope.table, callee, ctx), ctx);
     if (target < 0) return false;
-    const arguments: number[] = [];
+    const argumentNodes: number[] = [];
     for (let argument = scope.table.nextSiblings[callee]; argument !== -1;
          argument = scope.table.nextSiblings[argument])
-      arguments[arguments.length] = argument;
-    return integerFunctionReturns(target, arguments, scope.table, scope, ctx, functionStack, depth + 1);
+      argumentNodes[argumentNodes.length] = argument;
+    return integerFunctionReturns(target, argumentNodes, scope.table, scope, ctx, functionStack, depth + 1);
   }
   return false;
 }
@@ -335,11 +335,11 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
   if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
   const functionIndex = integerFunctionIndexById(astNameId(table, callee, ctx), ctx);
   if (functionIndex < 0) return false;
-  const arguments: number[] = [];
+  const argumentNodes: number[] = [];
   for (let argument = table.nextSiblings[callee]; argument !== -1;
        argument = table.nextSiblings[argument])
-    arguments[arguments.length] = argument;
-  return integerFunctionReturns(functionIndex, arguments, table, undefined, ctx, [], 0);
+    argumentNodes[argumentNodes.length] = argument;
+  return integerFunctionReturns(functionIndex, argumentNodes, table, undefined, ctx, [], 0);
 }
 
 export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
