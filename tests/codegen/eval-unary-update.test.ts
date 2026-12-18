@@ -34,6 +34,12 @@ function lower(source: string) {
       movImm(dest, 41, context);
       return true;
     },
+    updateFloatName() {
+      return true;
+    },
+    isIntegerTable() {
+      return true;
+    },
     updateName(_nameId, increment, context) {
       updates.push(increment);
       movImm(12, increment ? 42 : 40, context);
