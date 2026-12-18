@@ -1,5 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../parser/ast";
 import { readIntern, readNameLocation, readNumericConstant, writeIntern } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
@@ -50,8 +50,8 @@ function literalNumberValue(table: AstTable, index: number): number | undefined 
     node = table.firstChildren[node];
   }
   const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) return sign * numericLiteralValue(table, node);
   const source = astText(table, node).replaceAll("_", "");
-  if (kind === SyntaxKind.NumericLiteral) return sign * Number(source);
   if (kind === SyntaxKind.BigIntLiteral && !unaryPlus) {
     const value = Number(source.slice(0, -1));
     return Number.isSafeInteger(value) ? sign * value : undefined;
@@ -263,7 +263,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
     return /[1-9a-f]/i.test(digits);
   }
   if (kind === SyntaxKind.NumericLiteral)
-    return Number(astText(table, node).replaceAll("_", "")) !== 0;
+    return numericLiteralValue(table, node) !== 0;
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[node];
     const whenTrue = table.nextSiblings[condition];
@@ -388,7 +388,7 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
         return negative ? value !== 1 : value !== -1;
       }
       if (table.kinds[valueNode] === SyntaxKind.NumericLiteral) {
-        const value = Number(astText(table, valueNode).replaceAll("_", ""));
+        const value = numericLiteralValue(table, valueNode);
         return ~(negative ? -value : value) !== 0;
       }
     }
