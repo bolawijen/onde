@@ -6,6 +6,7 @@ import {
   movQXmmFromReg, movReg, patchJump, ucomisd,
 } from "./control-flow";
 import { CMP_LE, CMP_GE, CMP_NE, CMP_LT } from "./ops";
+import { addWarning } from "../diagnostic";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { isFloatTableExpression } from "./arith";
@@ -333,19 +334,22 @@ function numberPredicate(
 function sourceMathMax(
   dest: number, table: AstTable, index: number, ctx: CompilerContext,
   evaluate: TableExpressionEvaluator,
-): boolean {
+): boolean | undefined {
   const callee = table.firstChildren[index];
-  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return undefined;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (receiver === -1 || property === -1 ||
       table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astText(table, receiver) !== "Math" || astText(table, property) !== "max") return false;
+      astText(table, receiver) !== "Math" || astText(table, property) !== "max") return undefined;
   const args: number[] = [];
   for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg])
     args.push(arg);
   const result = maxTableExpressions(args, table, ctx, evaluate, isIntegerExpression, isFloatTableExpression);
-  if (result === undefined) return false;
+  if (result === undefined) {
+    addWarning(ctx, "Math.max arguments must have a known integer or float representation");
+    return false;
+  }
   if (result !== dest) movReg(dest, result, ctx);
   return true;
 }
@@ -355,8 +359,9 @@ export function sourceCall(
   evaluate: TableExpressionEvaluator | undefined,
   resolveNamespaceFunction: NamespaceFunctionResolver,
 ): boolean {
-  return (!!evaluate && sourceMathMax(dest, table, index, ctx, evaluate)) ||
-    stringStartsWith(dest, table, index, ctx) ||
+  const mathMax = evaluate ? sourceMathMax(dest, table, index, ctx, evaluate) : undefined;
+  if (mathMax !== undefined) return mathMax;
+  return stringStartsWith(dest, table, index, ctx) ||
     stringIncludes(dest, table, index, ctx) ||
     stringEndsWith(dest, table, index, ctx) ||
     numberPredicate(dest, table, index, ctx, evaluate) ||
