@@ -64,7 +64,15 @@ function updateTablePropertyValue(
   else subImm(scratchRegister, 1, ctx);
   storeElem(access.base, access.offset, scratchRegister, 8, ctx);
   if (access.slot >= 0) {
-    ctx.objectPropValues[access.slot] = undefined;
+    // Preserve a compile-time integer only when the prior slot value proves
+    // the updated value is still an exact safe integer. Unknown/dynamic slots
+    // remain unclassified and cannot be incremented as raw integer bits.
+    const previous = ctx.objectPropValues[access.slot];
+    const updated = typeof previous === "number"
+      ? previous + (increment ? 1 : -1)
+      : undefined;
+    ctx.objectPropValues[access.slot] =
+      updated !== undefined && Number.isSafeInteger(updated) ? updated : undefined;
     ctx.objectPropObjectIds[access.slot] = -1;
     ctx.objectPropValueTypes[access.slot] = PROP_NUMBER;
   }
