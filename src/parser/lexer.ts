@@ -228,13 +228,6 @@ function isIdentStart(byte: number): boolean {
 }
 function isIdentPart(byte: number): boolean { return isIdentStart(byte) || isDigit(byte); }
 
-const OPERATORS = [
-  ">>>=", "===", "!==", "**=", ">>>", "<<=", ">>=", "&&=", "||=", "??=",
-  "=>", "==", "!=", "<=", ">=", "++", "--", "+=", "-=", "*=", "/=", "%=",
-  "&&", "||", "??", "**", "<<", ">>", "?.", "=", "!", "<", ">", "+", "-",
-  "*", "/", "%", "&=", "|=", "&", "|", "^", "~", "?",
-];
-
 function operatorMatch(source: Bytes, start: number, text: string, kind: number): number {
   if (start + text.length > source.length) return 0;
   for (let index = 0; index < text.length; index++)
