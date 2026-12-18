@@ -10,7 +10,7 @@ import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { bitwiseReg } from "./bitwise";
+import { bitwiseConstant32, bitwiseNotConstant32, bitwiseReg, type BitwiseOp } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
@@ -40,20 +40,14 @@ function safeIndexDivision(left: number, right: number): number | undefined {
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
-function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
+function safeIndexBitwise(left: number, right: number, operator: BitwiseOp): number | undefined {
   if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
-  // Array indexing uses the compiler's native 64-bit integer representation.
-  const a = BigInt(left);
-  const b = BigInt(right);
-  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
-  const result = Number(value);
-  return Number.isSafeInteger(result) ? result : undefined;
+  return bitwiseConstant32(operator, left, right);
 }
 
 function safeIndexNot(value: number): number | undefined {
   if (!Number.isSafeInteger(value)) return undefined;
-  const result = Number(~BigInt(value));
-  return Number.isSafeInteger(result) ? result : undefined;
+  return bitwiseNotConstant32(value);
 }
 
 function tableNumericIndexLiteral(table: AstTable, node: number): number | undefined {
@@ -88,9 +82,9 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case SyntaxKind.AsteriskToken: return safeIndexArithmetic(leftValue, rightValue, "*");
       case SyntaxKind.SlashToken: return safeIndexDivision(leftValue, rightValue);
       case SyntaxKind.PercentToken: return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
-      case SyntaxKind.AmpersandToken: return safeIndexBitwise(leftValue, rightValue, "&");
-      case SyntaxKind.BarToken: return safeIndexBitwise(leftValue, rightValue, "|");
-      case SyntaxKind.CaretToken: return safeIndexBitwise(leftValue, rightValue, "^");
+      case SyntaxKind.AmpersandToken: return safeIndexBitwise(leftValue, rightValue, 38);
+      case SyntaxKind.BarToken: return safeIndexBitwise(leftValue, rightValue, 124);
+      case SyntaxKind.CaretToken: return safeIndexBitwise(leftValue, rightValue, 94);
       // JavaScript masks every shift count to the low five bits, including negatives.
       case SyntaxKind.LessThanLessThanToken: return leftValue << (rightValue & 31);
       case SyntaxKind.GreaterThanGreaterThanToken: return leftValue >> (rightValue & 31);
@@ -341,9 +335,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
         case SyntaxKind.SlashToken: return safeIndexDivision(left, right);
         case SyntaxKind.PercentToken: return right !== 0 && right !== -1 ? left % right : undefined;
-        case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, "&");
-        case SyntaxKind.BarToken: return safeIndexBitwise(left, right, "|");
-        case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, "^");
+        case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, 38);
+        case SyntaxKind.BarToken: return safeIndexBitwise(left, right, 124);
+        case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, 94);
         // Match JavaScript ToUint32 shift-count coercion explicitly.
         case SyntaxKind.LessThanLessThanToken: return left << (right & 31);
         case SyntaxKind.GreaterThanGreaterThanToken: return left >> (right & 31);
