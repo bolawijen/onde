@@ -156,7 +156,18 @@ export function assignTableIdentifierValue(
   if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
   ctx.floatVars[nameId] = assignedFloat ? 1 : 0;
   ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
-  callbacks.setInteger(ctx, nameId, assignedFloat ? false : operator === SyntaxKind.EqualsToken ? callbacks.isInteger(table, right, ctx) : undefined);
+  const integerCompound = operator === SyntaxKind.PlusEqualsToken ||
+    operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||
+    operator === SyntaxKind.PercentEqualsToken || operator === SyntaxKind.AmpersandEqualsToken ||
+    operator === SyntaxKind.BarEqualsToken || operator === SyntaxKind.CaretEqualsToken ||
+    operator === SyntaxKind.LessThanLessThanEqualsToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanEqualsToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken;
+  const remainsInteger = integerCompound &&
+    callbacks.isInteger(table, left, ctx) && callbacks.isInteger(table, right, ctx);
+  callbacks.setInteger(ctx, nameId, assignedFloat ? false :
+    operator === SyntaxKind.EqualsToken ? callbacks.isInteger(table, right, ctx) :
+    remainsInteger ? true : undefined);
   return true;
 }
 
