@@ -272,18 +272,35 @@ function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext):
   return numeric !== undefined && Number.isFinite(numeric) ? String(numeric) : undefined;
 }
 
+function staticObjectValue(table: AstTable, node: number, ctx: CompilerContext): boolean {
+  while (node >= 0 && table.kinds[node] === SyntaxKind.ParenthesizedExpression)
+    node = table.firstChildren[node];
+  if (node < 0) return false;
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.StringLiteral ||
+      kind === SyntaxKind.NoSubstitutionTemplateLiteral || kind === SyntaxKind.TrueKeyword ||
+      kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return true;
+  if (kind === SyntaxKind.TemplateExpression)
+    return evalSourceString(table, node, ctx) !== undefined;
+  if (kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.BinaryExpression)
+    return constantNumber(table, node, ctx) !== undefined ||
+      evalSourceString(table, node, ctx) !== undefined;
+  return false;
+}
+
 function literalObjectHasProperty(
   table: AstTable, object: number, property: string, ctx: CompilerContext, depth = 0,
 ): boolean | undefined {
   if (depth > 32) return undefined;
   let incomplete = false;
+  let found = false;
   for (let member = table.firstChildren[object]; member !== -1; member = table.nextSiblings[member]) {
     const kind = table.kinds[member];
     if (kind === SyntaxKind.SpreadAssignment) {
       const source = table.firstChildren[member];
       if (source < 0) { incomplete = true; continue; }
       const spreadObject = knownTableObjectHasProperty(table, source, property, ctx, depth + 1);
-      if (spreadObject === true) return true;
+      if (spreadObject === true) found = true;
       if (spreadObject === undefined) incomplete = true;
       continue;
     }
@@ -298,11 +315,23 @@ function literalObjectHasProperty(
     if (nameKind === SyntaxKind.Identifier) key = readUtf8(table.source, table.starts[name], nodeLength(table, name));
     else key = staticPropertyKey(table, name, ctx);
     if (key === undefined) { incomplete = true; continue; }
-    if (key === property) return true;
+    if (kind !== SyntaxKind.PropertyAssignment) {
+      // A shorthand reads a variable during object construction; this static
+      // path must not erase a possible ReferenceError or other evaluation.
+      incomplete = true;
+      continue;
+    }
+    const value = table.nextSiblings[name];
+    if (value < 0 || !staticObjectValue(table, value, ctx)) {
+      incomplete = true;
+      continue;
+    }
+    if (key === property) found = true;
   }
   if (incomplete) return undefined;
   // Ordinary object literals inherit Object.prototype. Do not claim these
   // names are absent unless an own property was found above.
+  if (found) return true;
   if ([
     "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
     "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
