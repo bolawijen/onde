@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../src/codegen";
 import { parse } from "../harness";
+import { tableTypeof } from "../../src/codegen/call-types";
+import { astInternId } from "../../src/codegen/ast-text";
+import { SyntaxKind } from "../../src/parser/syntax";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {
   return new TextDecoder().decode(
@@ -23,6 +26,37 @@ test("typeof boolean module bindings preserves the boolean primitive type", () =
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(internedText(ctx)).toContain("boolean");
   expect(internedText(ctx)).not.toContain("number");
+});
+
+test("table typeof reads primitive annotations from packed function parameter spans", () => {
+  const table = parse(
+    "function inspect(value: number, flag: boolean, label: string) {}",
+  );
+  const functionIndex = Array.from(table.kinds).findIndex(
+    (kind) => kind === SyntaxKind.FunctionDeclaration,
+  );
+  expect(functionIndex).toBeGreaterThanOrEqual(0);
+
+  const first = table.firstChildren[functionIndex];
+  let parameter = table.nextSiblings[first];
+  const parameterNames: number[] = [];
+  while (parameter !== -1 && table.kinds[parameter] !== SyntaxKind.Block) {
+    parameterNames.push(table.firstChildren[parameter]);
+    parameter = table.nextSiblings[parameter];
+  }
+  expect(parameterNames).toHaveLength(3);
+
+  const ctx = createContext();
+  ctx.funcSources[0] = table;
+  ctx.funcStmts[0] = functionIndex;
+  ctx.funcParamStarts[0] = 0;
+  ctx.funcParamCounts[0] = parameterNames.length;
+  ctx.funcParamNames.push(...parameterNames.map((node) => astInternId(table, node, ctx)));
+  ctx.activeFunction = 0;
+
+  expect(tableTypeof(table, parameterNames[0], ctx)).toBe("number");
+  expect(tableTypeof(table, parameterNames[1], ctx)).toBe("boolean");
+  expect(tableTypeof(table, parameterNames[2], ctx)).toBe("string");
 });
 
 test("typeof uses a boolean parameter annotation inside a function", () => {
