@@ -87,6 +87,15 @@ test("native parser erases selfhost type assertions without losing their runtime
   expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
 });
 
+test("parses typed arrow parameters with default initializers", () => {
+  const source = parse(toBytes(
+    "const parse = (minimum: number, allowIn = true): number => minimum;",
+  ));
+  const arrow = source.kinds.indexOf(SyntaxKind.ArrowFunction);
+  expect(arrow).toBeGreaterThan(0);
+  expect(source.kinds[source.firstChildren[arrow]]).toBe(SyntaxKind.Parameter);
+});
+
 test("parses delete as a dedicated unary expression", () => {
   const ast = parse(toBytes("delete object.member;"));
   const statement = ast.firstChildren[0];
