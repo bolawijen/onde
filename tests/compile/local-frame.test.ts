@@ -3,6 +3,7 @@ import { compile } from "../harness";
 import { readInternText } from "../../src/name";
 import type { AstTable } from "../../src/parser/ast";
 import { astNameId, astTextEquals } from "../../src/codegen/ast-text";
+import { SyntaxKind } from "../../src/parser/syntax";
 
 function includesBytes(bytes: Uint8Array, needle: number[]): boolean {
   for (let start = 0; start <= bytes.length - needle.length; start++) {
@@ -32,13 +33,13 @@ test("function frame prologue saves all callee-saved registers and epilogue rest
   const declaration = ctx.funcStmts[0];
   const functionName = table.firstChildren[declaration];
   let parameter = table.nextSiblings[functionName];
-  while (parameter !== -1 && table.kinds[parameter] !== 1) parameter = table.nextSiblings[parameter];
+  while (parameter !== -1 && table.kinds[parameter] !== SyntaxKind.Identifier) parameter = table.nextSiblings[parameter];
   const body = parameter === -1 ? -1 : table.nextSiblings[parameter];
   const pending = body === -1 ? [] : [body];
   let reference = -1;
   while (pending.length > 0) {
     const node = pending.pop()!;
-    if (table.kinds[node] === 1 && astTextEquals(table, node, "value")) { reference = node; break; }
+    if (table.kinds[node] === SyntaxKind.Identifier && astTextEquals(table, node, "value")) { reference = node; break; }
     for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child])
       pending.push(child);
   }
