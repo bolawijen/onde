@@ -278,7 +278,7 @@ export function readFileSync(args: number, ctx: CompilerContext): number {
   movImm(REG_RDX, 2, ctx); // SEEK_END
   ctx.instructs.push(0x0f, 0x05);
   checkSyscallResult(ctx, () => cleanupReadFileResources(ctx, false, true));
-  raiseWhenComparisonFails(CMP_LE, REG_RAX, MAX_READ_FILE_SIZE, ctx,
+  raiseWhenComparisonFails(CMP_LT, REG_RAX, MAX_READ_FILE_SIZE + 1, ctx,
     () => cleanupReadFileResources(ctx, false, true));
   movReg(REG_R13, REG_RAX, ctx);
 
