@@ -14,6 +14,7 @@ import { CMP_GT } from "./ops";
 import { recordWarning } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
 import { astInternId } from "./ast-text";
+import { objectPropertySlotById, PROP_ARRAY } from "./tables";
 
 // ─── functions ───────────────────────────────────────────────────────────
 // User-defined functions are emitted as their own code blobs after the main
@@ -232,6 +233,30 @@ function tableReturnBranchParamIndex(
   return localParamIndices.get(id) ?? params.indexOf(id);
 }
 
+function markArrayReturnProperties(
+  table: AstTable, object: number, layout: number, ctx: CompilerContext,
+  localArraySizes: Map<number, number>, localArrayFlags: Map<number, number>,
+): void {
+  for (let member = table.firstChildren[object]; member !== -1; member = table.nextSiblings[member]) {
+    const kind = table.kinds[member];
+    if (kind !== SyntaxKind.PropertyAssignment && kind !== SyntaxKind.ShorthandPropertyAssignment)
+      continue;
+    const name = table.firstChildren[member];
+    if (name < 0) continue;
+    const value = kind === SyntaxKind.ShorthandPropertyAssignment ? name : table.nextSiblings[name];
+    if (value < 0) continue;
+    let isArray = table.kinds[value] === SyntaxKind.ArrayLiteralExpression;
+    if (!isArray && table.kinds[value] === SyntaxKind.Identifier) {
+      const id = astInternId(table, value, ctx);
+      isArray = localArraySizes.has(id) || (ctx.arrayVars[id] ?? 0) === 1;
+    }
+    if (!isArray) continue;
+    const propertyId = astInternId(table, name, ctx);
+    const slot = objectPropertySlotById(layout, propertyId, ctx);
+    if (slot >= 0) ctx.objectPropValueTypes[slot] = PROP_ARRAY;
+  }
+}
+
 function scanTableReturns(
   table: AstTable, node: number, ctx: CompilerContext, params: number[],
   localLayouts: Map<number, number>, localParamIndices: Map<number, number>,
@@ -242,6 +267,8 @@ function scanTableReturns(
     const value = table.firstChildren[node];
     if (value !== -1 && table.kinds[value] === SyntaxKind.ObjectLiteralExpression) {
       result.layout = registerObjectLiteral(table, value, ctx) ?? -1;
+      if (result.layout >= 0)
+        markArrayReturnProperties(table, value, result.layout, ctx, localArraySizes, localArrayFlags);
     } else if (value !== -1 && table.kinds[value] === SyntaxKind.ArrayLiteralExpression) {
       result.arraySize = RETURN_ARRAY_WORD_SIZE;
       result.arrayFlags = tableArrayReturnFlags(table, value);
