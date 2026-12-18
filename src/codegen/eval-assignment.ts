@@ -29,6 +29,7 @@ type AssignmentCallbacks = {
   applyCompound: CompoundAssignment;
   setInteger: (ctx: CompilerContext, nameId: number, value: boolean | undefined) => void;
   isInteger: IntegerAnalysis;
+  isFloat: (table: AstTable, index: number, ctx: CompilerContext) => boolean;
 };
 
 export function applyTableCompound(
@@ -120,6 +121,10 @@ export function assignTableIdentifierValue(
     : (operator === "&&=" || operator === "||=" || operator === "??=") &&
       tableTypeof(table, left, ctx) === "boolean" &&
       tableTypeof(table, right, ctx) === "boolean";
+  const assignedFloat = operator === "="
+    ? callbacks.isFloat(table, right, ctx)
+    : (operator === "+=" || operator === "-=" || operator === "*=" || operator === "/=") &&
+      (callbacks.isFloat(table, left, ctx) || callbacks.isFloat(table, right, ctx));
   if (operator === "=") {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
   } else {
@@ -132,7 +137,7 @@ export function assignTableIdentifierValue(
   // constant after any assignment. Invalidate it before later computed keys
   // or shorthand values consult evalSourceString().
   if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
-  ctx.floatVars[nameId] = 0;
+  ctx.floatVars[nameId] = assignedFloat ? 1 : 0;
   ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
   callbacks.setInteger(ctx, nameId, operator === "=" ? callbacks.isInteger(table, right, ctx) : undefined);
   return true;
