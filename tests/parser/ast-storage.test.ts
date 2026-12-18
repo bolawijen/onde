@@ -14,6 +14,7 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
+  expect(ast.operatorKinds).toBeInstanceOf(Uint16Array);
   expect(ast.nodeCount).toBe(33);
   expect(ast.firstChildren[root]).toBe(1);
   expect(lastChild(ast, root)).toBe(32);
@@ -30,6 +31,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.firstChildren.length).toBe(2);
   expect(ast.nextSiblings.length).toBe(2);
   expect(ast.starts.length).toBe(2);
+  expect(ast.operatorKinds.length).toBe(2);
   expect("lengths" in ast).toBe(false);
   expect("operatorStarts" in ast).toBe(false);
   expect("operatorLengths" in ast).toBe(false);
