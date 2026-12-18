@@ -10,6 +10,7 @@ import { generate } from "../../src/codegen";
 import { applyExpressionBinaryOperation } from "../../src/codegen/eval-expression-arithmetic";
 import * as ts from "typescript";
 import { movImm } from "../../src/codegen/control-flow";
+import { bitwise32Reg, bitwise32Imm, bitwiseReg, bitwiseImm } from "../../src/codegen/bitwise";
 import { canLowerTableElementIndex } from "../../src/codegen/eval-element-access";
 import { registerBuffer } from "../../src/codegen/tables";
 import { writeIntern, writeNameLocation } from "../../src/name";
@@ -303,4 +304,37 @@ test("native in does not trust object layouts after possible mutating calls", ()
 
   generate(ast, ctx);
   expect(ctx.warnings.size).toBeGreaterThan(0);
+});
+
+
+test("bitwise emitters encode charcode operators with correct x86 opcodes", () => {
+  const cases = [
+    [38, 0x21, 4],
+    [124, 0x09, 1],
+    [94, 0x31, 6],
+  ] as const;
+
+  for (const [op, opcode, extension] of cases) {
+    const regContext = createContext();
+    bitwise32Reg(op, 9, 10, regContext);
+    expect(Array.from(regContext.instructs.buffer.slice(0, regContext.instructs.length)))
+      .toEqual([0x45, opcode, 0xd1]);
+
+    const immContext = createContext();
+    bitwise32Imm(op, 9, 0x12345678, immContext);
+    expect(Array.from(immContext.instructs.buffer.slice(0, immContext.instructs.length)))
+      .toEqual([0x41, 0x81, 0xc0 | (extension << 3) | 1, 0x78, 0x56, 0x34, 0x12]);
+  }
+});
+
+test("64-bit bitwise emitters preserve REX register extensions", () => {
+  const regContext = createContext();
+  bitwiseReg(94, 9, 10, regContext);
+  expect(Array.from(regContext.instructs.buffer.slice(0, regContext.instructs.length)))
+    .toEqual([0x4d, 0x31, 0xd1]);
+
+  const immContext = createContext();
+  bitwiseImm(38, 9, -1, immContext);
+  expect(Array.from(immContext.instructs.buffer.slice(0, immContext.instructs.length)))
+    .toEqual([0x49, 0x83, 0xe1, 0xff]);
 });
