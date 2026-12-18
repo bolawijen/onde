@@ -1,8 +1,13 @@
 import { expect, test } from "bun:test";
+import * as ts from "typescript";
 import { createContext } from "../../src/codegen/context";
 import { generate } from "../../src/codegen";
 import { movImm } from "../../src/codegen/control-flow";
 import { unaryExpression } from "../../src/codegen/eval-unary";
+import { allocateObject, initializeObject, objectAssignments } from "../../src/codegen/object";
+import { isFloatExpression } from "../../src/codegen/arith";
+import { typeofExpression } from "../../src/codegen/call-types";
+import { PROP_FLOAT } from "../../src/codegen/tables";
 import { writeIntern, writeNameLocation } from "../../src/name";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
@@ -131,4 +136,64 @@ test("native lowering updates object properties through prefix and postfix expre
   generate(table, ctx);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("TypeScript AST float property prefix and postfix updates use the float64 slot", () => {
+  const initializerSource = ts.createSourceFile(
+    "object.ts",
+    "const counter = { value: 1.5 };",
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const declaration = (initializerSource.statements[0] as ts.VariableStatement)
+    .declarationList.declarations[0];
+  const properties = objectAssignments(declaration.initializer as ts.ObjectLiteralExpression);
+  expect(properties).not.toBeUndefined();
+
+  const ctx = createContext();
+  const allocated = allocateObject("counter", properties!, ctx);
+  expect(allocated).not.toBeUndefined();
+  expect(initializeObject(
+    allocated!.base,
+    allocated!.layout,
+    properties!,
+    ctx,
+    () => false,
+    typeofExpression,
+    isFloatExpression,
+  )).toBe(true);
+
+  const nameId = readIntern("counter", ctx);
+  const slot = ctx.objectPropStarts[allocated!.layout];
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
+
+  const updateSource = ts.createSourceFile(
+    "update.ts",
+    "counter.value++; ++counter.value;",
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const postfix = (updateSource.statements[0] as ts.ExpressionStatement).expression;
+  const prefix = (updateSource.statements[1] as ts.ExpressionStatement).expression;
+  const callbacks = {
+    evaluate() { return false; },
+    isFloat: isFloatExpression,
+    isFloatTable() { return false; },
+    evaluateFloat() { return false; },
+    updateFloatName() { return false; },
+    updateFloatExpression() { return false; },
+    isIntegerTable() { return false; },
+    updateName() { return false; },
+    updateProperty() { return false; },
+    updateTableProperty() { return false; },
+  };
+
+  expect(unaryExpression(0, postfix, ctx, -1, callbacks)).toBe(true);
+  expect(ctx.objectPropValues[slot]).toBe(2.5);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
+
+  expect(unaryExpression(0, prefix, ctx, -1, callbacks)).toBe(true);
+  expect(ctx.objectPropValues[slot]).toBe(3.5);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FLOAT);
+  expect(ctx.objectLayouts[nameId]).toBe(allocated!.layout);
 });
