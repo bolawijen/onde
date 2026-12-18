@@ -7,7 +7,7 @@ import type { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
 import { readNameId, readNameLocation } from "../name";
 import type { Operand } from "./control-flow";
-import { cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patchJump } from "./control-flow";
+import { cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patchJump, pushReg, popReg, subImm, movQXmmFromReg, ucomisd } from "./control-flow";
 import type { CmpOp } from "./ops";
 import { CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from "./ops";
 import { argvIndex, stringLiteralValue } from "./eval-strings";
@@ -22,12 +22,174 @@ import { astText } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
-import { isFloatExpression, isFloatTableExpression } from "./arith";
-import { typeofExpression } from "./call-types";
+import { floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
+import { callExpression as lowerCallExpression } from "./calls";
+import { isIntegerExpression } from "./eval-integers";
+import { tableTypeof, typeofExpression } from "./call-types";
 
 const R_R10 = 10;
 const R_R11 = 11;
 const CONDITION_R_RAX = 0;
+
+
+const XMM0 = 0;
+const XMM1 = 1;
+
+function emitFloatBooleanResult(
+  destination: number, operator: string, ctx: CompilerContext,
+): { left: Operand; right: Operand; jcc: number } | undefined {
+  const trueJumps: number[] = [];
+  let unorderedFalse = -1;
+  switch (operator) {
+    case "<":
+      unorderedFalse = jccFalse(0x8a, ctx);
+      trueJumps.push(jccFalse(0x82, ctx)); // JB
+      break;
+    case "<=":
+      unorderedFalse = jccFalse(0x8a, ctx);
+      trueJumps.push(jccFalse(0x86, ctx)); // JBE
+      break;
+    case "==":
+    case "===":
+      unorderedFalse = jccFalse(0x8a, ctx);
+      trueJumps.push(jccFalse(0x84, ctx)); // JE
+      break;
+    case "!=":
+    case "!==":
+      trueJumps.push(jccFalse(0x8a, ctx)); // JP
+      trueJumps.push(jccFalse(0x85, ctx)); // JNE
+      break;
+    case ">":
+      trueJumps.push(jccFalse(0x87, ctx)); // JA rejects unordered operands.
+      break;
+    case ">=":
+      trueJumps.push(jccFalse(0x83, ctx)); // JAE rejects unordered operands.
+      break;
+    default:
+      return undefined;
+  }
+
+  const falseTarget = ctx.instructs.length;
+  movImm(destination, 0, ctx);
+  const done = jmp(ctx);
+  const trueTarget = ctx.instructs.length;
+  movImm(destination, 1, ctx);
+  const end = ctx.instructs.length;
+  if (unorderedFalse !== -1) patchJump(unorderedFalse, falseTarget, ctx);
+  for (const jump of trueJumps) patchJump(jump, trueTarget, ctx);
+  patchJump(done, end, ctx);
+  return { left: { reg: destination }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+}
+
+function emitFloatTruthiness(
+  destination: number, ctx: CompilerContext,
+): { left: Operand; right: Operand; jcc: number } {
+  // UCOMISD sets ZF for both signed zero and unordered NaN. Both are falsy.
+  const truthy = jccFalse(0x85, ctx); // JNE
+  movImm(destination, 0, ctx);
+  const done = jmp(ctx);
+  const truthyTarget = ctx.instructs.length;
+  movImm(destination, 1, ctx);
+  patchJump(truthy, truthyTarget, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return { left: { reg: destination }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+}
+
+function resolveTableFloatComparison(
+  table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
+): { left: Operand; right: Operand; jcc: number } | undefined {
+  if (tableTypeof(table, left, ctx) !== "number" ||
+      tableTypeof(table, right, ctx) !== "number" ||
+      !(isFloatTableExpression(table, left, ctx) || isFloatTableExpression(table, right, ctx)))
+    return undefined;
+  if (!(isFloatTableExpression(table, left, ctx) || isIntegerExpression(table, left, ctx)) ||
+      !(isFloatTableExpression(table, right, ctx) || isIntegerExpression(table, right, ctx)))
+    return undefined;
+
+  const checkpoint = ctx.instructs.length;
+  const callOperandCheckpoint = ctx.callOperands.length;
+  const callFunctionCheckpoint = ctx.callFuncs.length;
+  if (!floatTableValue(CONDITION_R_RAX, table, left, ctx, evaluateExpression)) {
+    ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
+    return undefined;
+  }
+  pushReg(CONDITION_R_RAX, ctx);
+  subImm(4, 8, ctx);
+  if (!floatTableValue(CONDITION_R_RAX, table, right, ctx, evaluateExpression)) {
+    addImm(4, 8, ctx);
+    popReg(R_R10, ctx);
+    ctx.instructs.length = checkpoint;
+    ctx.callOperands.length = callOperandCheckpoint;
+    ctx.callFuncs.length = callFunctionCheckpoint;
+    return undefined;
+  }
+  movQXmmFromReg(XMM1, CONDITION_R_RAX, ctx);
+  addImm(4, 8, ctx);
+  popReg(R_R10, ctx);
+  movQXmmFromReg(XMM0, R_R10, ctx);
+  ucomisd(XMM0, XMM1, ctx);
+  return emitFloatBooleanResult(R_R10, operator, ctx);
+}
+
+function resolveTypeScriptFloatComparison(
+  left: ts.Expression, right: ts.Expression, operator: string, ctx: CompilerContext,
+): { left: Operand; right: Operand; jcc: number } | undefined {
+  if (typeofExpression(left, ctx) !== "number" ||
+      typeofExpression(right, ctx) !== "number" ||
+      !(isFloatExpression(left, ctx) || isFloatExpression(right, ctx))) return undefined;
+
+  const checkpoint = ctx.instructs.length;
+  if (!floatValue(left, ctx, evaluateExpression, lowerCallExpression)) {
+    ctx.instructs.length = checkpoint;
+    return undefined;
+  }
+  pushReg(CONDITION_R_RAX, ctx);
+  subImm(4, 8, ctx);
+  if (!floatValue(right, ctx, evaluateExpression, lowerCallExpression)) {
+    addImm(4, 8, ctx);
+    popReg(R_R10, ctx);
+    ctx.instructs.length = checkpoint;
+    return undefined;
+  }
+  movQXmmFromReg(XMM1, CONDITION_R_RAX, ctx);
+  addImm(4, 8, ctx);
+  popReg(R_R10, ctx);
+  movQXmmFromReg(XMM0, R_R10, ctx);
+  ucomisd(XMM0, XMM1, ctx);
+  return emitFloatBooleanResult(R_R10, operator, ctx);
+}
+
+function resolveTableFloatTruthiness(
+  table: AstTable, index: number, ctx: CompilerContext,
+): { left: Operand; right: Operand; jcc: number } | undefined {
+  if (!isFloatTableExpression(table, index, ctx)) return undefined;
+  const checkpoint = ctx.instructs.length;
+  if (!floatTableValue(CONDITION_R_RAX, table, index, ctx, evaluateExpression)) {
+    ctx.instructs.length = checkpoint;
+    return undefined;
+  }
+  movQXmmFromReg(XMM0, CONDITION_R_RAX, ctx);
+  ctx.instructs.push(0x0f, 0x57, 0xc9); // xorps xmm1, xmm1
+  ucomisd(XMM0, XMM1, ctx);
+  return emitFloatTruthiness(R_R10, ctx);
+}
+
+function resolveTypeScriptFloatTruthiness(
+  expression: ts.Expression, ctx: CompilerContext,
+): { left: Operand; right: Operand; jcc: number } | undefined {
+  if (!isFloatExpression(expression, ctx)) return undefined;
+  const checkpoint = ctx.instructs.length;
+  if (!floatValue(expression, ctx, evaluateExpression, lowerCallExpression)) {
+    ctx.instructs.length = checkpoint;
+    return undefined;
+  }
+  movQXmmFromReg(XMM0, CONDITION_R_RAX, ctx);
+  ctx.instructs.push(0x0f, 0x57, 0xc9);
+  ucomisd(XMM0, XMM1, ctx);
+  return emitFloatTruthiness(R_R10, ctx);
+}
 
 function processNodeEnv(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) return false;
@@ -424,13 +586,14 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
   }
   const leftNode = table.firstChildren[index];
   const rightNode = leftNode < 0 ? -1 : table.nextSiblings[leftNode];
-  if (leftNode < 0 || rightNode < 0 ||
-      isFloatTableExpression(table, leftNode, ctx) ||
-      isFloatTableExpression(table, rightNode, ctx)) return undefined;
+  if (leftNode < 0 || rightNode < 0) return undefined;
   const op = ({
     "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
     "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE,
   } as Record<string, CmpOp>)[operator];
+  if (isFloatTableExpression(table, leftNode, ctx) ||
+      isFloatTableExpression(table, rightNode, ctx))
+    return resolveTableFloatComparison(table, leftNode, rightNode, operator, ctx);
   if (op === undefined) {
     if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
@@ -531,7 +694,8 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
     movImm(R_R10, known ? 1 : 0, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
-  if (isFloatTableExpression(table, index, ctx)) return undefined;
+  if (isFloatTableExpression(table, index, ctx))
+    return resolveTableFloatTruthiness(table, index, ctx);
   if (kind === SyntaxKind.BinaryExpression)
     return resolveTableBinaryCondition(table, index, ctx);
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
@@ -575,8 +739,14 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
     if (!booleanValue(R_R10, expr, ctx)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
+  if (expr.kind === SyntaxKind.PrefixUnaryExpression &&
+      (expr as ts.PrefixUnaryExpression).operator === SyntaxKind.ExclamationToken) {
+    const inner = resolveTypeScriptCondition((expr as ts.PrefixUnaryExpression).operand, ctx);
+    return inner ? { ...inner, jcc: inner.jcc ^ 1 } : undefined;
+  }
   if (expr.kind !== SyntaxKind.BinaryExpression) {
-    if (isFloatExpression(expr, ctx)) return undefined;
+    if (isFloatExpression(expr, ctx))
+      return resolveTypeScriptFloatTruthiness(expr, ctx);
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
     if (typeofExpression(expr, ctx) === "string")
       return resolveStringTruthiness(R_R10, ctx);
@@ -594,7 +764,7 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   if (isFloatExpression(be.left, ctx) || isFloatExpression(be.right, ctx))
-    return undefined;
+    return resolveTypeScriptFloatComparison(be.left, be.right, be.operatorToken.getText(), ctx);
   const missing = resolveMissingPropertyComparison(be, op, ctx);
   return missing ?? resolveTypeScriptBinaryOperands(be, op, ctx);
 }
