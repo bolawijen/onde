@@ -269,9 +269,8 @@ function assignTableObjectElement(
   const stringAddition = operator === SyntaxKind.PlusEqualsToken &&
     (previousType === PROP_STRING || rightType === PROP_STRING ||
      isStringValue(table, right, ctx));
-  const useFloatCompound = floatCompoundOperator && numericPreviousType &&
-    (operator === SyntaxKind.SlashEqualsToken || previousType === PROP_FLOAT ||
-     callbacks.isFloat(table, right, ctx)) && !stringAddition;
+  const useFloatCompound = operator === SyntaxKind.SlashEqualsToken && numericPreviousType &&
+    previousType !== PROP_FLOAT && !callbacks.isFloat(table, right, ctx) && !stringAddition;
 
   // A static computed key has a precise slot type, so float lowering is safe
   // here. Unknown/object slots remain on the conservative rejection path.
@@ -420,9 +419,8 @@ export function assignTableAssignment(
       operator === SyntaxKind.SlashEqualsToken;
     const numericPreviousType = previousType === PROP_NUMBER ||
       previousType === PROP_BOOLEAN || previousType === PROP_FLOAT;
-    const useFloatCompound = floatCompoundOperator && numericPreviousType &&
-      (operator === SyntaxKind.SlashEqualsToken || previousType === PROP_FLOAT ||
-       callbacks.isFloat(table, compoundRight, ctx)) &&
+    const useFloatCompound = operator === SyntaxKind.SlashEqualsToken && numericPreviousType &&
+      previousType !== PROP_FLOAT && !callbacks.isFloat(table, compoundRight, ctx) &&
       !(operator === SyntaxKind.PlusEqualsToken &&
         (previousType === PROP_STRING || stringAdditionOperand));
 
