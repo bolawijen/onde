@@ -437,7 +437,19 @@ test("actual selfhost dependency graph preserves AstTable visit lowering", async
       readInternText(ctx.funcParamNames[parameterStart + 1], ctx) === "table" &&
       ctx.funcParamLayoutStates[parameterStart + 1] === PARAM_LAYOUT_AST_TABLE;
   });
-  expect(visitIndex).toBeGreaterThanOrEqual(0);
+  if (visitIndex < 0) {
+    const visitRecords = ctx.funcNames.map((id, index) => ({
+      name: readInternText(id, ctx),
+      sourceLength: ctx.funcSources[index]?.source.length ?? -1,
+      sourceBufferByteLength: ctx.funcSources[index]?.source.buffer.byteLength ?? -1,
+      ownerSourceLength: ctx.funcOwnerSources[index]?.source.length ?? -1,
+    })).filter(record => record.name === "visit");
+    throw new Error(
+      "visit function missing; warnings=" + Array.from(ctx.warnings).slice(0, 20).join(" | ") +
+      "; loaded=" + modules.filter(module => module.sourceId.includes("/src/codegen")).map(module => module.sourceId).join(",") +
+      "; visitRecords=" + JSON.stringify(visitRecords),
+    );
+  }
 
   ctx.activeFunction = visitIndex;
   const codegenSource = ctx.funcSources[visitIndex];
