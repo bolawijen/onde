@@ -1,6 +1,6 @@
 import type { CompilerContext } from "./context";
 import type { AstTable } from "../parser/ast";
-import { nodeLength, operatorText } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, nodeLength } from "../parser/ast";
 import { readUtf8 } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
 import { readIntern, readNameLocation, writeIntern, writeNameLocation } from "../name";
@@ -132,7 +132,7 @@ export function bytesTableCall(
 ): boolean | undefined {
   const callee = table.firstChildren[callIndex];
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression ||
-      operatorText(table, callee) === "?.") return undefined;
+      (table.flags[callee] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
   const receiver = table.firstChildren[callee];
   const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
   if (receiver === -1 || property === -1) return undefined;
