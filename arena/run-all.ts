@@ -89,14 +89,14 @@ function extractBuildDiagnostics(output: string): string[] {
 }
 
 function renderReport(results: CaseResult[], generatedAt: Date): string {
-  const passed = results.filter((result) => result.timings !== undefined && result.failure === undefined).length;
+  const completed = results.filter((result) => result.timings !== undefined && result.failure === undefined).length;
   const lines = [
     "# Onde Arena Benchmark Report",
     "",
     `- Generated: ${generatedAt.toISOString()}`,
     `- Revision: ${process.env.GITHUB_SHA ?? "local"}`,
     `- Bun: ${Bun.version}`,
-    `- Cases: ${passed}/${results.length} passed`,
+    `- Benchmarks completed: ${completed}/${results.length}`,
     "- Measurement: Hyperfine, 5 warmups and 50 runs per target; values include process startup.",
     "",
   ];
@@ -112,11 +112,11 @@ function renderReport(results: CaseResult[], generatedAt: Date): string {
       lines.push("**Build diagnostics:**", "", "```text", result.buildDiagnostics.join("\n\n"), "```", "");
     }
     if (result.failure) {
-      lines.push("**Status: failed**", "", "```text", result.failure, "```", "");
+      lines.push("**Benchmark status: failed**", "", "```text", result.failure, "```", "");
     }
     if (!result.timings) {
       if (!result.failure)
-        lines.push("**Status: failed**", "", "```text", "No failure details were captured.", "```", "");
+        lines.push("**Benchmark status: failed**", "", "```text", "No failure details were captured.", "```", "");
       continue;
     }
 
@@ -181,7 +181,7 @@ for (let index = 0; index < caseFiles.length; index++) {
   );
 
   if (exitCode !== 0) {
-    console.error(`  FAIL ${name} (exit code ${exitCode})`);
+    console.error(`  FAILED ${name} (exit code ${exitCode})`);
     results.push({
       name,
       missingTargets,
@@ -210,14 +210,14 @@ for (let index = 0; index < caseFiles.length; index++) {
       } : {}),
     });
     if (requiredTargetFailure) {
-      console.error(`  FAIL ${name}: ${requiredTargetFailure}`);
+      console.error(`  FAILED ${name}: ${requiredTargetFailure}`);
       for (const diagnostic of scriptcDiagnostics) console.error(diagnostic);
     } else {
-      console.log(`  PASS ${name}`);
+      console.log(`  DONE ${name} (timings captured)`);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`  FAIL ${name}: ${message}`);
+    console.error(`  FAILED ${name}: ${message}`);
     results.push({
       name,
       missingTargets,
@@ -233,5 +233,5 @@ await Bun.write(reportPath, report);
 console.log(`\nMarkdown report written to ${reportPath}`);
 
 const failed = results.filter((result) => result.timings === undefined || result.failure !== undefined);
-console.log(`${results.length - failed.length}/${results.length} Arena cases passed; ${failed.length} failed`);
+console.log(`${results.length - failed.length}/${results.length} Arena benchmarks completed; ${failed.length} failed to produce timings`);
 if (failed.length > 0) process.exitCode = 1;
