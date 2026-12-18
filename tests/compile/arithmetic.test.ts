@@ -404,6 +404,20 @@ test("arithmetic rejects string concatenation instead of adding pointers", () =>
   }
 });
 
+test("bitwise expressions convert float64 operands with JavaScript ToInt32", () => {
+  const ctx = compile(`
+    function extract(address, mask) {
+      return (address / 256) & (mask / 2);
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(hasBytes(ctx, [0xf2, 0x0f, 0x2c]) ||
+    hasBytes(ctx, [0xf2, 0x4c, 0x0f, 0x2c]) ||
+    hasBytes(ctx, [0xf2, 0x4d, 0x0f, 0x2c])).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("arithmetic handles wide immediates, grouped expressions, and division", () => {
   for (const source of [
     "let result = 4294967296 + 1;",
