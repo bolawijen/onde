@@ -1,6 +1,4 @@
 // Iterative Fibonacci: stresses loop control and repeated 64-bit addition.
-import { exit } from "process";
-
 let previous = 0;
 let current = 1;
 for (let i = 0; i < 40; i++) {
@@ -9,5 +7,5 @@ for (let i = 0; i < 40; i++) {
   current = next;
 }
 
-if (previous == 102334155) exit(0);
-exit(1);
+if (previous == 102334155) process.exit(0);
+process.exit(1);

@@ -1,6 +1,4 @@
 // Recursion: stresses call/ret, argument marshalling and frame save/restore.
-import { exit } from "process";
-
 function fib(n) {
   if (n < 2) return n;
   const a = fib(n - 1);
@@ -9,5 +7,5 @@ function fib(n) {
 }
 
 const r = fib(30);
-if (r == 832040) exit(0);
-exit(1);
+if (r == 832040) process.exit(0);
+process.exit(1);

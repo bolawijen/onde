@@ -1,6 +1,4 @@
 // mmap-backed typed array: byte writes and reads straight through memory operands.
-import { exit } from "process";
-
 const buf = new Uint8Array(256);
 let sum = 0;
 
@@ -10,5 +8,5 @@ for (let i = 0; i < 256; i++) {
   sum = sum + v;
 }
 
-if (sum == 32640) exit(0);
-exit(1);
+if (sum == 32640) process.exit(0);
+process.exit(1);
