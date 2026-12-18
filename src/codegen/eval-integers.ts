@@ -83,8 +83,14 @@ function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerCo
     if (numericValue !== undefined) return true;
     return isIntegerExpression(table, right, ctx);
   }
-  if (!integerReturnBinaryOperator(operator)) return false;
-  return isIntegerExpression(table, right, ctx);
+  if (operator === SyntaxKind.PlusToken) return isIntegerExpression(table, right, ctx);
+  if (operator === SyntaxKind.MinusToken) return isIntegerExpression(table, right, ctx);
+  if (operator === SyntaxKind.AsteriskToken) return isIntegerExpression(table, right, ctx);
+  if (operator === SyntaxKind.PercentToken) return isIntegerExpression(table, right, ctx);
+  if (operator === SyntaxKind.AmpersandToken) return isIntegerExpression(table, right, ctx);
+  if (operator === SyntaxKind.BarToken) return isIntegerExpression(table, right, ctx);
+  if (operator === SyntaxKind.CaretToken) return isIntegerExpression(table, right, ctx);
+  return false;
 }
 
 function integerPropertyExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
