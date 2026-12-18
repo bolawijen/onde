@@ -1,6 +1,6 @@
 import { addWarning, warningKey } from "../diagnostic";
 import { readIntern, readInternText, readNameId, readNumericConstant, readUtf8, writeIntern } from "../name";
-import { astInternId, astNameId, astTextEquals } from "./ast-text";
+import { astInternId, astNameId, astTextEquals, internAstNames } from "./ast-text";
 import { funcIndex, funcIndexInSource, funcIndexInSourceById } from "./functions";
 import { arrowBodyValue, visit } from "./codegen";
 import type { CompilerContext } from "./context";
@@ -430,10 +430,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
   resetTables(ctx);
   // Function scanning registers object layouts and local bindings before the
   // normal module lowering pass. Seed source identifiers before those scans.
-  for (const source of moduleSources(entry, dependencies)) {
-    for (let node = 0; node < source.kinds.length; node++)
-      if (source.kinds[node] === SyntaxKind.Identifier) astInternId(source, node, ctx);
-  }
+  for (const source of moduleSources(entry, dependencies)) internAstNames(source, ctx);
   let needsProcessStackBase = hasBunArgvReference(entry);
   for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
     const dependency = dependencies[dependencyIndex];
