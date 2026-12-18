@@ -489,7 +489,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         const name = source.firstChildren[declaration];
         const initializer = name === -1 ? -1 : source.nextSiblings[name];
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier) continue;
-        const id = astNameId(source, name, ctx);
+        const id = astInternId(source, name, ctx);
         const numericValue = initializer === -1 ? undefined : numericConstant(source, initializer, ctx);
         const owner = constantOwners.get(id);
         if (owner && owner.source !== source) {
@@ -522,7 +522,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         if (name === -1 || source.kinds[name] !== SyntaxKind.Identifier || initializer === -1) continue;
         const value = numericConstant(source, initializer, ctx);
         if (value === undefined) continue;
-        const id = astNameId(source, name, ctx);
+        const id = astInternId(source, name, ctx);
         const existing = ctx.constantIds.indexOf(id);
         if (existing === -1) {
           ctx.constantIds.push(id);
