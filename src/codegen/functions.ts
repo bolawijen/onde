@@ -510,6 +510,7 @@ const PARAM_STORAGE_BYTES = 1;
 const PARAM_STORAGE_ARRAY = 2;
 const PARAM_STORAGE_STRING = 4;
 const PARAM_STORAGE_STRING_ELEMENTS = 8;
+const PARAM_STORAGE_BOOLEAN = 16;
 
 function functionParameterStorage(
   table: AstTable, declaration: number, parameterIndex: number,
@@ -541,6 +542,7 @@ function functionParameterStorage(
         return PARAM_STORAGE_ARRAY |
           (/(^|[^\w$])string([^\w$]|$)/.test(annotation) ? PARAM_STORAGE_STRING_ELEMENTS : 0);
       if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_STRING;
+      if (/(^|[^\w$])boolean([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_BOOLEAN;
       return undefined;
     }
     current++;
@@ -574,6 +576,7 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
     ctx.runtimeStringVars[id] = 0;
     ctx.floatVars[id] = 0;
     ctx.booleanVars[id] = 0;
+    if (id < ctx.integerVars.length) ctx.integerVars[id] = 0;
     ctx.objectLayouts[id] = undefined;
     writeU32(ctx.stringVals, id, 0);
     if (table?.source && table.kinds[declaration] !== SyntaxKind.ArrowFunction) {
@@ -589,6 +592,8 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
         }
         if ((storage & PARAM_STORAGE_STRING) !== 0)
           ctx.runtimeStringVars[id] = 1;
+        if ((storage & PARAM_STORAGE_BOOLEAN) !== 0)
+          ctx.booleanVars[id] = 1;
       }
     }
   }
