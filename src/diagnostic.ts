@@ -176,7 +176,7 @@ export function assertSelfhostNoUnsupported(ctx: CompilerContext): void {
   let details = "";
   for (let index = 0; index < warningCount; index++) {
     if (index > 0) details += "\n";
-    details += `${index + 1}. ${withoutByteOffsets(messages[index])}`;
+    details += `${index + 1}. ${messages[index]}`;
   }
   throw `selfhost lowering reached ${warningCount} unsupported construct(s)\n${details}`;
 }
