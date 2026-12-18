@@ -50,12 +50,15 @@ test("native filesystem syscalls open, write, read, close, exists, and propagate
       readFileSync(${JSON.stringify(target)}, "utf8");
       writeSync(1, "read\\n");
 
-      try {
-        openSync(${JSON.stringify(missing)}, "r");
-        writeSync(1, "unexpected\\n");
-      } catch (error) {
-        writeSync(1, "caught\\n");
+      function verifyMissingPath() {
+        try {
+          openSync(${JSON.stringify(missing)}, "r");
+          writeSync(1, "unexpected\\n");
+        } catch (error) {
+          writeSync(1, "caught\\n");
+        }
       }
+      verifyMissingPath();
     `;
 
     const result = await compileAndRun(source, directory);
