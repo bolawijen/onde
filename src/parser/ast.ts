@@ -17,6 +17,7 @@ export enum AstColumn {
   literalStarts = 11,
   literalLengths = 12,
   literalValid = 13,
+  parameterTypes = 14,
 }
 
 export const AST_FLAG_EXPORTED = 1;
@@ -27,6 +28,15 @@ export const AST_FLAG_OPTIONAL_ACCESS = 16;
 export const AST_FLAG_LOGICAL_AND = 32;
 export const AST_FLAG_LOGICAL_OR = 64;
 export const AST_FLAG_DEFAULT_EXPORT = 128;
+
+export const AST_PARAMETER_UNKNOWN = 0;
+export const AST_PARAMETER_BOOLEAN = 1;
+export const AST_PARAMETER_NUMBER = 2;
+export const AST_PARAMETER_STRING = 3;
+export const AST_PARAMETER_UNDEFINED = 4;
+export const AST_PARAMETER_BYTES = 5;
+export const AST_PARAMETER_ARRAY = 6;
+export const AST_PARAMETER_STRING_ARRAY = 7;
 
 export type AstTable = {
   source: Bytes;
@@ -41,6 +51,7 @@ export type AstTable = {
   literalStarts: Uint32Array;
   literalLengths: Uint32Array;
   literalValid: Uint8Array;
+  parameterTypes: Uint8Array;
   literalBytes: Bytes;
   flags: Uint8Array;
   tails: Int32Array;
@@ -87,6 +98,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.literalStarts = grow(table.literalStarts, capacity);
   table.literalLengths = grow(table.literalLengths, capacity);
   table.literalValid = grow(table.literalValid, capacity);
+  table.parameterTypes = grow(table.parameterTypes, capacity);
   table.flags = grow(table.flags, capacity);
   table.tails = grow(table.tails, capacity);
   table.owners = grow(table.owners, capacity);
@@ -107,6 +119,7 @@ export function createAstTable(source: Bytes): AstTable {
     literalStarts: new Uint32Array(16),
     literalLengths: new Uint32Array(16),
     literalValid: new Uint8Array(16),
+    parameterTypes: new Uint8Array(16),
     literalBytes: new Bytes(0),
     flags: new Uint8Array(16),
     tails: new Int32Array(16).fill(-1),
@@ -227,6 +240,7 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   table.nextSiblings[id] = -1;
   table.starts[id] = start;
   table.operatorKinds[id] = 0;
+  table.parameterTypes[id] = AST_PARAMETER_UNKNOWN;
   if (kind === SyntaxKind.NumericLiteral) {
     table.numericValues[id] = Number(readUtf8(table.source, start, length).replaceAll("_", ""));
   } else if (kind === SyntaxKind.BigIntLiteral) {
@@ -821,6 +835,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.literalStarts = table.literalStarts.slice(0, table.nodeCount);
   table.literalLengths = table.literalLengths.slice(0, table.nodeCount);
   table.literalValid = table.literalValid.slice(0, table.nodeCount);
+  table.parameterTypes = table.parameterTypes.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
   table.tails = table.tails.slice(0, table.nodeCount);
   table.owners = table.owners.slice(0, table.nodeCount);
