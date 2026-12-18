@@ -9,7 +9,9 @@ test("computed string and numeric keys read statically laid-out object propertie
     'const direct = state["value"]; ' +
     'const numeric = state[0x10]; ' +
     'const nested = state.nested["inner"]; ' +
-    'const folded = state["display-" + "name"];',
+    'const folded = state["display-" + "name"]; ' +
+    'const directType = typeof state["value"]; ' +
+    'const nestedType = typeof state.nested["inner"];',
   );
   const stateLayout = ctx.objectLayouts[readIntern("state", ctx)];
   const valueSlot = objectPropertySlot(stateLayout, "value", ctx);
@@ -30,7 +32,8 @@ test("computed string and numeric keys read statically laid-out object propertie
 
 test("computed object reads return undefined for known missing own keys", () => {
   const ctx = compile(
-    'let state = { value: 7 }; const missing = state["absent"];',
+    'let state = { value: 7 }; const missing = state["absent"]; ' +
+    'const missingType = typeof state["absent"];',
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
