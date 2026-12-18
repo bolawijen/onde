@@ -11,7 +11,7 @@ import { createFunctionFrameLayout } from "./frame-layout";
 import { jmp, ret, patchJump, load, movImm } from "./control-flow";
 import { addWarning, recordWarning, warnUnsupported } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
-import { astNameId } from "./ast-text";
+import { astInternId } from "./ast-text";
 
 // ─── functions ───────────────────────────────────────────────────────────
 // User-defined functions are emitted as their own code blobs after the main
@@ -144,12 +144,12 @@ function scanTableLocals(
     const name = table.firstChildren[node];
     const initializer = name === -1 ? -1 : table.nextSiblings[name];
     if (name !== -1 && initializer !== -1 && table.kinds[name] === SyntaxKind.Identifier) {
-      const localId = astNameId(table, name, ctx);
+      const localId = astInternId(table, name, ctx);
       if (table.kinds[initializer] === SyntaxKind.ObjectLiteralExpression) {
         const layout = registerObjectLiteral(table, initializer, ctx);
         if (layout !== undefined) localLayouts.set(localId, layout);
       } else if (table.kinds[initializer] === SyntaxKind.Identifier) {
-        const sourceId = astNameId(table, initializer, ctx);
+        const sourceId = astInternId(table, initializer, ctx);
         const layout = localLayouts.get(sourceId);
         if (layout !== undefined) localLayouts.set(localId, layout);
         else {
@@ -169,7 +169,7 @@ function tableReturnBranchLayout(
 ): number {
   if (table.kinds[branch] === SyntaxKind.ObjectLiteralExpression) return -2;
   if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
-  const id = astNameId(table, branch, ctx);
+  const id = astInternId(table, branch, ctx);
   return localLayouts.get(id) ?? -1;
 }
 
@@ -178,7 +178,7 @@ function tableReturnBranchParamIndex(
   localParamIndices: Map<number, number>,
 ): number {
   if (table.kinds[branch] !== SyntaxKind.Identifier) return -1;
-  const id = astNameId(table, branch, ctx);
+  const id = astInternId(table, branch, ctx);
   return localParamIndices.get(id) ?? params.indexOf(id);
 }
 
@@ -214,7 +214,7 @@ function scanTableReturns(
         }
       }
     } else if (value !== -1 && table.kinds[value] === SyntaxKind.Identifier) {
-      const id = astNameId(table, value, ctx);
+      const id = astInternId(table, value, ctx);
       result.layout = localLayouts.get(id) ?? -1;
       if (result.layout < 0) result.paramIndex = localParamIndices.get(id) ?? params.indexOf(id);
     }
@@ -233,7 +233,7 @@ function tableArrowFunctionInfo(
     const name = table.firstChildren[child];
     if (name === -1 || table.kinds[name] !== SyntaxKind.Identifier ||
         table.nextSiblings[name] !== -1) return undefined;
-    params[params.length] = astNameId(table, name, ctx);
+    params[params.length] = astInternId(table, name, ctx);
     child = table.nextSiblings[child];
   }
   if (child === -1 || table.nextSiblings[child] !== -1) return undefined;
@@ -266,7 +266,7 @@ function registerTableArrowFunction(
   // There is no lexical closure environment in the current native ABI.
   // Intern directly from the packed source span; decode only on the rare
   // duplicate-binding diagnostic path.
-  const functionNameId = astNameId(table, nameNode, ctx);
+  const functionNameId = astInternId(table, nameNode, ctx);
   if (ctx.funcNames.some((id, index) =>
       id === functionNameId && ctx.funcOwnerSources[index] === source)) {
     const functionName = readUtf8(table.source, table.starts[nameNode], nodeLength(table, nameNode));
@@ -358,14 +358,14 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       let child = table.nextSiblings[nameNode];
       while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) {
         if (table.kinds[child] !== SyntaxKind.Identifier) break;
-        params[params.length] = astNameId(table, child, ctx);
+        params[params.length] = astInternId(table, child, ctx);
         child = table.nextSiblings[child];
       }
       if (params.length > MAX_FUNCTION_PARAM_COUNT) {
         recordWarning(ctx, "function declaration exceeds the current parameter limit");
         continue;
       }
-      ctx.funcNames.push(astNameId(table, nameNode, ctx));
+      ctx.funcNames.push(astInternId(table, nameNode, ctx));
       ctx.funcParamStarts.push(ctx.funcParamNames.length);
       ctx.funcParamCounts.push(params.length);
       ctx.funcParamNames.push(...params);
