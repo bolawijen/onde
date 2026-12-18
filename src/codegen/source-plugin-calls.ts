@@ -12,6 +12,7 @@ import { loadNameLocation } from "./local-storage";
 import { evalSourceString, getBuffer, bufferSize } from "./tables";
 import { tableTypeof, typeofExpression } from "./call-types";
 import * as ts from "typescript";
+import { expandSourceCallArguments } from "./call-spread";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
@@ -324,16 +325,21 @@ function writeSourceArg(
 
 function buildSourceCallArguments(
   table: AstTable, callee: number, ctx: CompilerContext, evaluate: TableExpressionEvaluator,
-): SourceCallArguments {
-  const args = writeArgList(siblingCount(table, table.nextSiblings[callee]), ctx);
+): SourceCallArguments | undefined {
+  const argumentsList = expandSourceCallArguments(table, table.nextSiblings[callee]);
+  if (argumentsList === undefined) {
+    addWarning(ctx, `source call at byte ${table.starts[callee]} uses a spread argument that is not a static array literal`);
+    return undefined;
+  }
+  const args = writeArgList(argumentsList.length, ctx);
   const savedRegisters: number[] = [];
-  let argIndex = 0;
-  for (let arg = table.nextSiblings[callee]; arg !== -1; arg = table.nextSiblings[arg]) {
+  for (let argIndex = 0; argIndex < argumentsList.length; argIndex++) {
+    const arg = argumentsList[argIndex];
     if (!writeSourceArg(args, argIndex, table, arg, ctx, savedRegisters, evaluate)) {
       for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
-      throw new Error(`source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}, text "${astText(table, arg)}") cannot be lowered`);
+      addWarning(ctx, `source call argument at byte ${table.starts[arg]} (kind ${table.kinds[arg]}, text "${astText(table, arg)}") cannot be lowered`);
+      return undefined;
     }
-    argIndex++;
   }
   return { list: args, savedRegisters };
 }
@@ -374,8 +380,9 @@ function invokeSourceMember(
   table: AstTable, callee: number, ctx: CompilerContext,
   resolved: SourceCallResolution,
   evaluate: TableExpressionEvaluator,
-): void {
+): boolean {
   const built = buildSourceCallArguments(table, callee, ctx, evaluate);
+  if (built === undefined) return false;
   const previousCleanup = ctx.runtimeExceptionCleanup;
   ctx.runtimeExceptionCleanup = () => {
     for (let i = built.savedRegisters.length - 1; i >= 0; i--)
@@ -388,6 +395,7 @@ function invokeSourceMember(
   }
   for (let i = built.savedRegisters.length - 1; i >= 0; i--)
     popReg(built.savedRegisters[i], ctx);
+  return true;
 }
 
 export function pluginCall(
@@ -418,7 +426,7 @@ export function pluginCall(
     const fileName = (table as AstTable & { fileName?: string }).fileName ?? "<unknown source>";
     ctx.sourcePluginCallDebug = `${fileName}:byte ${table.starts[callee]}: ${astText(table, node)}`;
   }
-  invokeSourceMember(table, callee, ctx, resolved, evaluate);
+  if (!invokeSourceMember(table, callee, ctx, resolved, evaluate)) return false;
   if (typeof ctx.sourceCallResult === "number" && ctx.sourceCallResult !== dest)
     movReg(dest, ctx.sourceCallResult, ctx);
   return typeof ctx.sourceCallResult === "number" || statement;
