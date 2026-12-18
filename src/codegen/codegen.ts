@@ -830,21 +830,24 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (!bindings && imp.importClause && !imp.importClause.name)
         warnUnsupported(node, "only named plugin imports are supported", ctx);
       if (source?.namespace && specModule) {
-        let module = ctx.modules[0];
-        for (let moduleIndex = 0; moduleIndex < ctx.modules.length; moduleIndex++) {
-          const candidate = ctx.modules[moduleIndex];
-          if (candidate.specifier === spec) {
-            module = candidate;
+        const moduleSpecifiers = ctx.modules[0];
+        let moduleIndex = -1;
+        for (let candidateIndex = 0; candidateIndex < moduleSpecifiers.length; candidateIndex++) {
+          if (moduleSpecifiers[candidateIndex] === spec) {
+            moduleIndex = candidateIndex;
             break;
           }
         }
-        if (!module) {
+        if (moduleIndex === -1) {
           addWarning(ctx, `source namespace import from "${spec}" is not a registered plugin module`);
           return;
         }
-        const memberNames = module.memberNames;
-        const memberFunctions = module.memberFunctions;
-        for (let memberIndex = 0; memberIndex < memberNames.length; memberIndex++) {
+        const memberStart = ctx.modules[2][moduleIndex];
+        const memberCount = ctx.modules[3][moduleIndex];
+        const memberNames = ctx.modules[4];
+        const memberFunctions = ctx.modules[5];
+        for (let memberOffset = 0; memberOffset < memberCount; memberOffset++) {
+          const memberIndex = memberStart + memberOffset;
           const member = memberNames[memberIndex];
           const id = writeIntern(`${source.namespace}.${member}`, ctx);
           ctx.imports.push(id);
