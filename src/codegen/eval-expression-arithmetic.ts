@@ -4,14 +4,15 @@ import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
   addImm, addReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg,
-  patchJump, popReg, pushReg, subImm, subReg, shiftLeft32Imm, shiftRight32ArithmeticImm,
+  patchJump, popReg, pushReg, subImm, subReg, bitwise32Imm, bitwise32Reg, signExtend32To64,
+  shiftLeft32Imm, shiftRight32ArithmeticImm,
   shiftRight32LogicalImm, shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
   signExtend32To64,
 } from "./control-flow";
 import type { BinOp } from "./ops";
 import {
   BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_POW,
-  BIN_SHL, BIN_SHR, BIN_USHR, CMP_NE,
+  BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_NE,
 } from "./ops";
 
 const ARITH_RAX = 0;
@@ -151,6 +152,21 @@ export function applyExpressionBinaryOperation(
       } else {
         imulReg(dest, rhs.reg, ctx);
       }
+      return true;
+    case BIN_AND:
+      if ("imm" in rhs) bitwise32Imm("and", dest, rhs.imm >>> 0, ctx);
+      else bitwise32Reg("and", dest, rhs.reg, ctx);
+      signExtend32To64(dest, ctx);
+      return true;
+    case BIN_OR:
+      if ("imm" in rhs) bitwise32Imm("or", dest, rhs.imm >>> 0, ctx);
+      else bitwise32Reg("or", dest, rhs.reg, ctx);
+      signExtend32To64(dest, ctx);
+      return true;
+    case BIN_XOR:
+      if ("imm" in rhs) bitwise32Imm("xor", dest, rhs.imm >>> 0, ctx);
+      else bitwise32Reg("xor", dest, rhs.reg, ctx);
+      signExtend32To64(dest, ctx);
       return true;
   }
   return false;
