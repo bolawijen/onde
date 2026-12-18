@@ -526,14 +526,14 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   const kind = table.kinds[index];
   if (kind === SyntaxKind.PrefixUnaryExpression && operatorText(table, index) === "!")
     return resolveTablePrefixCondition(table, index, ctx);
-  if (isFloatTableExpression(table, index, ctx)) return undefined;
-  if (kind === SyntaxKind.BinaryExpression)
-    return resolveTableBinaryCondition(table, index, ctx);
   const known = knownTruthiness(table, index, ctx);
   if (known !== undefined) {
     movImm(R_R10, known ? 1 : 0, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
+  if (isFloatTableExpression(table, index, ctx)) return undefined;
+  if (kind === SyntaxKind.BinaryExpression)
+    return resolveTableBinaryCondition(table, index, ctx);
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
   if (isStringValue(table, index, ctx))
     return resolveStringTruthiness(R_R10, ctx);
