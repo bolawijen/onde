@@ -84,12 +84,26 @@ export function isFloatTableExpression(
        table.kinds[operand] === SyntaxKind.NumericLiteral &&
        Number(astText(table, operand).replaceAll("_", "")) === 0);
   }
+  if (kind === SyntaxKind.ConditionalExpression) {
+    const condition = table.firstChildren[expression];
+    const whenTrue = condition < 0 ? -1 : table.nextSiblings[condition];
+    const whenFalse = whenTrue < 0 ? -1 : table.nextSiblings[whenTrue];
+    // Only classify a conditional as float when every runtime arm is already
+    // in the float64 representation. Mixed int/float arms need per-arm casts.
+    return whenTrue >= 0 && whenFalse >= 0 &&
+      isFloatTableExpression(table, whenTrue, ctx, depth + 1) &&
+      isFloatTableExpression(table, whenFalse, ctx, depth + 1);
+  }
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = operatorText(table, expression);
-    if (operator !== "+" && operator !== "-" && operator !== "*" && operator !== "/")
-      return false;
     const left = table.firstChildren[expression];
     const right = left < 0 ? -1 : table.nextSiblings[left];
+    if (operator === "&&" || operator === "||")
+      return left >= 0 && right >= 0 &&
+        isFloatTableExpression(table, left, ctx, depth + 1) &&
+        isFloatTableExpression(table, right, ctx, depth + 1);
+    if (operator !== "+" && operator !== "-" && operator !== "*" && operator !== "/")
+      return false;
     // JavaScript division always produces a Number and may produce a
     // fractional result even when both operands are integer-valued.
     return operator === "/" ||
@@ -253,6 +267,11 @@ function tableFloatValueToRax(
 
   // Math.max is currently the only native table call classified as a float.
   // Its call ABI already returns the float64 bit-pattern in a GPR.
+  if (kind === SyntaxKind.ConditionalExpression ||
+      kind === SyntaxKind.BinaryExpression &&
+      (operatorText(table, index) === "&&" || operatorText(table, index) === "||"))
+    return evaluate(RAX, table, ctx, index);
+
   if (kind === SyntaxKind.CallExpression)
     return evaluate(RAX, table, ctx, index);
   return false;
