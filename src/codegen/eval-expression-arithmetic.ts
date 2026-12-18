@@ -19,7 +19,7 @@ const R_R10 = 10;
 const R_R11 = 11;
 
 type ExpressionEvaluator = (dest: number, expression: ts.Expression, ctx: CompilerContext) => boolean;
-type OperandResolver = (expression: ts.Expression, ctx: CompilerContext) => Operand | undefined;
+type OperandResolver = (expression: ts.Expression, ctx: CompilerContext, scratch?: number) => Operand | undefined;
 type DivisionScanner = (node: ts.Node) => boolean;
 type ArithmeticCallbacks = { evaluate: ExpressionEvaluator; resolveOperand: OperandResolver; containsDivMod: DivisionScanner };
 
