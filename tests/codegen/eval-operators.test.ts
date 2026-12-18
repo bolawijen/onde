@@ -146,7 +146,8 @@ test("native codegen applies signed 32-bit semantics to bitwise operators", () =
   generate(ast, ctx);
   const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
   expect(ctx.warnings.size).toBe(0);
-  expect(containsInstruction(bytes, [0x81])).toBe(true);
+  expect(containsInstruction(bytes, [0x21])).toBe(true);
+  expect(containsInstruction(bytes, [0x31])).toBe(true);
   expect(bytes.some((byte, index) => (byte & 0xf8) === 0x48 && bytes[index + 1] === 0x63)).toBe(true);
 });
 
