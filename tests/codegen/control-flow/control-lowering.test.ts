@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { compile } from "../../harness";
 import * as ts from "../../../lib/typescript.js";
-import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { typeScriptAstTable } from "../../support/parser/typescript";
 import { createContext } from "../../../src/codegen/context";
 import { leaScaleAdd } from "../../../src/codegen/control-flow";
 import { generateModules } from "../../../src/codegen";
