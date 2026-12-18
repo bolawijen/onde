@@ -5,8 +5,6 @@ import {
   finalizeAstTable, lastChild, nodeLength,
 } from "../../src/parser/ast";
 import { parse } from "../../src/parser/parse";
-import { createSourceFile, ScriptTarget } from "typescript";
-import { typeScriptAstTable } from "../../src/parser/typescript";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { astInternId, astNameId } from "../../src/codegen/ast-text";
 import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../src/name";
@@ -57,14 +55,8 @@ test("empty AST parent has no last child", () => {
   expect(lastChild(ast, root)).toBe(-1);
 });
 
-test("TypeScript adapter preserves runtime operands under erased type wrappers", () => {
-  const file = createSourceFile(
-    "typeof-conditional.ts",
-    'const value = (("" as string) ? 1 : "fallback");',
-    ScriptTarget.Latest,
-    true,
-  );
-  const table = typeScriptAstTable(file);
+test("native AST retains runtime operands beneath erased type wrappers", () => {
+  const table = parseSource('const value = (("" as string) ? 1 : "fallback");');
   const conditional = Array.from(table.kinds).findIndex(
     (kind) => kind === SyntaxKind.ConditionalExpression,
   );
@@ -77,6 +69,10 @@ test("TypeScript adapter preserves runtime operands under erased type wrappers",
   expect(table.kinds[children[0]]).toBe(SyntaxKind.ParenthesizedExpression);
   expect(table.kinds[children[1]]).toBe(SyntaxKind.NumericLiteral);
   expect(table.kinds[children[2]]).toBe(SyntaxKind.StringLiteral);
+
+  const assertion = table.kinds.indexOf(SyntaxKind.AsExpression);
+  expect(assertion).toBeGreaterThan(0);
+  expect(table.kinds[table.firstChildren[assertion]]).toBe(SyntaxKind.StringLiteral);
 });
 
 test("computed spans cover nested expressions and empty delimiters", () => {
