@@ -3,7 +3,7 @@ import { SyntaxKind } from "../parser/syntax";
 import { numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { astText } from "./ast-text";
+import { astLiteralText } from "./ast-text";
 import { movImm, movFloatImm } from "./control-flow";
 import { stringAddr } from "./tables";
 
@@ -41,10 +41,7 @@ export function stringLiteral(
 ): boolean {
   const table = index >= 0 ? expression as AstTable : undefined;
   if (table) {
-    const text = astText(table, index).slice(1, -1);
-    const value = table.kinds[index] === SyntaxKind.StringLiteral
-      ? decodeStringEscapes(text) : text;
-    stringAddr(dest, value, ctx);
+    stringAddr(dest, astLiteralText(table, index), ctx);
     return true;
   }
   if (expression.kind === SyntaxKind.StringLiteral) {
