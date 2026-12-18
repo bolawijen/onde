@@ -164,6 +164,11 @@ export function cvtsi2sd(xmm: number, gpr: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xf2, rex4(true, xmm >= 8, false, gpr >= 8), 0x0f, 0x2a, modrmRR(gpr, xmm));
 }
 
+// cvttsd2si r64, xmm; truncate a float64 value toward zero.
+export function cvttsd2si(gpr: number, xmm: number, ctx: CompilerContext): void {
+  ctx.instructs.push(0xf2, rex4(true, gpr >= 8, false, xmm >= 8), 0x0f, 0x2c, modrmRR(xmm, gpr));
+}
+
 // maxsd xmmDest, xmmSrc.
 export function maxSd(dest: number, src: number, ctx: CompilerContext): void {
   ctx.instructs.push(0xf2, rex4(false, dest >= 8, false, src >= 8), 0x0f, 0x5f, modrmRR(src, dest));
