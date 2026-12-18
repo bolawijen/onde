@@ -123,7 +123,9 @@ export function appendNode(table: AstTable, kind: number, parent: number, start:
   } else {
     table.numericValues[id] = 0;
   }
-  table.nameIds[id] = kind === SyntaxKind.Identifier
+  table.nameIds[id] = kind === SyntaxKind.Identifier &&
+      Number.isSafeInteger(start) && start >= 0 &&
+      Number.isSafeInteger(length) && length >= 0 && start + length <= table.source.length
     ? internIdentifierText(readUtf8(table.source, start, length)) : -1;
   table.flags[id] = 0;
   table.ends[id] = start + length;
