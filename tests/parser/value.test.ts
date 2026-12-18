@@ -249,13 +249,13 @@ test("parses other scalar values in array and object literals", () => {
 });
 
 test("parses decimal, exponent, radix, and BigInt literal values from bytes", () => {
-  const ast = parse(toBytes("[1_234, 1.25, 1e3, 0xff, 0b101, 0o17, 123n, 0xffn];"));
+  const ast = parse(toBytes("[1_234, 1.25, .5, 1., .5e+1, 1e3, 0xff, 0b101, 0o17, 123n, 0xffn];"));
   const values = Array.from(ast.kinds).flatMap((kind, index) =>
     kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral
       ? [numericLiteralValue(ast, index)]
       : [],
   );
-  expect(values).toEqual([1234, 1.25, 1000, 255, 5, 15, 123, 255]);
+  expect(values).toEqual([1234, 1.25, 0.5, 1, 5, 1000, 255, 5, 15, 123, 255]);
 });
 
 test("rejects misplaced numeric separators and incomplete exponents", () => {
@@ -269,6 +269,8 @@ test("checks safe integer numeric tokens directly from source bytes", () => {
     ["0", true],
     ["1_000", true],
     ["0xff", true],
+    ["0x1fffffffffffff", true],
+    ["0x20000000000000", false],
     ["0b101", true],
     ["0o77", true],
     ["1.2e1", true],
