@@ -275,3 +275,22 @@ test("codegen visit AstTable fields lower from the real source declaration", asy
   for (const offset of targetOffsets)
     expect(warnings.some(warning => warning.includes(`PropertyAccessExpression at byte ${offset}`))).toBe(false);
 });
+
+
+test("imported codegen visit keeps AstTable lowering when call-site layout is partial", async () => {
+  const moduleText = await Bun.file("src/codegen/codegen.ts").text();
+  const dependency = nativeAst("codegen.ts", moduleText);
+  const entry = nativeAst(
+    "entry.ts",
+    'import { visit } from "./codegen"; visit(0, { unrelated: 1 }, {});',
+  );
+  const ctx = generateModules(
+    entry,
+    [{ specifier: "./codegen", ast: dependency }],
+    createContext(),
+  );
+
+  expect(Array.from(ctx.warnings).some(warning =>
+    warning.includes("PropertyAccessExpression at byte 38469")
+  )).toBe(false);
+});
