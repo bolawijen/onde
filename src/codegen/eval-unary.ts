@@ -2,8 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { readIntern, readNameLocation } from "../name";
-import { operatorText } from "../parser/ast";
-import type { AstTable } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { addImm, subImm, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, loadElem, storeElem, movFloatImm, neg, floatNeg, patchJump, pushReg, popReg } from "./control-flow";
@@ -35,13 +34,13 @@ function stableTableReceiver(table: AstTable, index: number): boolean {
   if (table.kinds[index] === SyntaxKind.Identifier ||
       table.kinds[index] === SyntaxKind.CallExpression) return true;
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression ||
-      operatorText(table, index) === "?.") return false;
+      (table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
   return stableTableReceiver(table, table.firstChildren[index]);
 }
 
 function stableTableUpdateProperty(table: AstTable, index: number): boolean {
   if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression ||
-      operatorText(table, index) === "?.") return false;
+      (table.flags[index] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return false;
   return stableTableReceiver(table, table.firstChildren[index]);
 }
 
@@ -124,9 +123,9 @@ export function unaryExpression(
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     if (table) {
       const operand = table.firstChildren[index];
-      const operator = operatorText(table, index);
-      if (operator === "++" || operator === "--") {
-        const increment = operator === "++";
+      const operator = table.operatorKinds[index];
+      if (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) {
+        const increment = operator === SyntaxKind.PlusPlusToken;
         if (table.kinds[operand] === SyntaxKind.Identifier) {
           const nameId = readIntern(astText(table, operand), ctx);
           if (!readNameLocation(nameId, ctx)) return false;
@@ -233,9 +232,9 @@ export function unaryExpression(
       return false;
     }
     const operand = table.firstChildren[index];
-    const operator = operatorText(table, index);
-    if (operator !== "++" && operator !== "--") return false;
-    const increment = operator === "++";
+    const operator = table.operatorKinds[index];
+    if (operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken) return false;
+    const increment = operator === SyntaxKind.PlusPlusToken;
     if (table.kinds[operand] === SyntaxKind.Identifier) {
       const nameId = readIntern(astText(table, operand), ctx);
       if (!readNameLocation(nameId, ctx)) return false;

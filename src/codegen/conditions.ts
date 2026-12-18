@@ -2,7 +2,7 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { nodeLength, operatorText } from "../parser/ast";
+import { nodeLength } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { readIntern, readUtf8 } from "../name";
 import { readNameId, readNameLocation } from "../name";
@@ -81,33 +81,31 @@ function isActiveTableParameter(table: AstTable, index: number, ctx: CompilerCon
 }
 
 function emitFloatBooleanResult(
-  destination: number, operator: string, ctx: CompilerContext,
+  destination: number, operator: CmpOp, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
   const trueJumps: number[] = [];
   let unorderedFalse = -1;
   switch (operator) {
-    case "<":
+    case CMP_LT:
       unorderedFalse = jccFalse(0x8a, ctx);
       trueJumps.push(jccFalse(0x82, ctx)); // JB
       break;
-    case "<=":
+    case CMP_LE:
       unorderedFalse = jccFalse(0x8a, ctx);
       trueJumps.push(jccFalse(0x86, ctx)); // JBE
       break;
-    case "==":
-    case "===":
+    case CMP_EQ:
       unorderedFalse = jccFalse(0x8a, ctx);
       trueJumps.push(jccFalse(0x84, ctx)); // JE
       break;
-    case "!=":
-    case "!==":
+    case CMP_NE:
       trueJumps.push(jccFalse(0x8a, ctx)); // JP
       trueJumps.push(jccFalse(0x85, ctx)); // JNE
       break;
-    case ">":
+    case CMP_GT:
       trueJumps.push(jccFalse(0x87, ctx)); // JA rejects unordered operands.
       break;
-    case ">=":
+    case CMP_GE:
       trueJumps.push(jccFalse(0x83, ctx)); // JAE rejects unordered operands.
       break;
     default:
@@ -141,9 +139,10 @@ function emitFloatTruthiness(
 }
 
 function resolveTableFloatComparison(
-  table: AstTable, left: number, right: number, operator: string, ctx: CompilerContext,
+  table: AstTable, left: number, right: number, operator: CmpOp, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
-  if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator))
+  if (operator !== CMP_LT && operator !== CMP_LE && operator !== CMP_GT &&
+      operator !== CMP_GE && operator !== CMP_EQ && operator !== CMP_NE)
     return undefined;
   if (tableTypeof(table, left, ctx) !== "number" ||
       tableTypeof(table, right, ctx) !== "number" ||
@@ -181,9 +180,9 @@ function resolveTableFloatComparison(
 }
 
 function resolveTypeScriptFloatComparison(
-  left: ts.Expression, right: ts.Expression, operator: string, ctx: CompilerContext,
+  left: ts.Expression, right: ts.Expression, operator: CmpOp | undefined, ctx: CompilerContext,
 ): { left: Operand; right: Operand; jcc: number } | undefined {
-  if (!["<", "<=", ">", ">=", "==", "===", "!=", "!=="].includes(operator) ||
+  if (operator === undefined ||
       typeofExpression(left, ctx) !== "number" ||
       typeofExpression(right, ctx) !== "number" ||
       !(isFloatExpression(left, ctx) || isFloatExpression(right, ctx)) ||
@@ -405,7 +404,7 @@ function astBooleanValue(dest: number, table: AstTable, index: number, ctx: Comp
   }
   cmp(left.left, left.right, ctx);
   const state: BooleanLoweringState = { falseJumps: [], doneJumps: [] };
-  if (operatorText(table, index) === "&&") {
+  if (table.operatorKinds[index] === SyntaxKind.AmpersandAmpersandToken) {
     if (!emitAndBranches(dest, table, table.nextSiblings[table.firstChildren[index]], left.jcc, state, ctx)) {
       ctx.instructs.length = checkpoint;
       return false;
@@ -476,7 +475,7 @@ function staticLiteralString(table: AstTable, node: number, ctx: CompilerContext
     }
     return evalSourceString(table, node, ctx);
   }
-  if (kind !== SyntaxKind.BinaryExpression || operatorText(table, node) !== "+")
+  if (kind !== SyntaxKind.BinaryExpression || table.operatorKinds[node] !== SyntaxKind.PlusToken)
     return undefined;
   const left = table.firstChildren[node];
   const right = left < 0 ? -1 : table.nextSiblings[left];
@@ -632,8 +631,8 @@ function knownTableObjectHasProperty(
 
 function resolveTableComparison(table: AstTable, index: number, ctx: CompilerContext)
   : { left: Operand; right: Operand; jcc: number } | undefined {
-  const operator = operatorText(table, index);
-  if (operator === "in") {
+  const operator = table.operatorKinds[index];
+  if (operator === SyntaxKind.InKeyword) {
     const propertyNode = table.firstChildren[index];
     const objectNode = propertyNode === -1 ? -1 : table.nextSiblings[propertyNode];
     if (propertyNode === -1 || objectNode === -1) return undefined;
@@ -647,13 +646,12 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
   const leftNode = table.firstChildren[index];
   const rightNode = leftNode < 0 ? -1 : table.nextSiblings[leftNode];
   if (leftNode < 0 || rightNode < 0) return undefined;
-  const op = ({
-    "==": CMP_EQ, "===": CMP_EQ, "!=": CMP_NE, "!==": CMP_NE,
-    "<": CMP_LT, "<=": CMP_LE, ">": CMP_GT, ">=": CMP_GE,
-  } as Record<string, CmpOp>)[operator];
+  const op = cmpOpOf(operator);
   if (isFloatTableExpression(table, leftNode, ctx) ||
       isFloatTableExpression(table, rightNode, ctx))
-    return resolveTableFloatComparison(table, leftNode, rightNode, operator, ctx);
+    return op === undefined
+      ? undefined
+      : resolveTableFloatComparison(table, leftNode, rightNode, op, ctx);
   if (tableTypeof(table, leftNode, ctx) === "number" &&
       tableTypeof(table, rightNode, ctx) === "number" &&
       (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
@@ -707,13 +705,13 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
 
 function resolveTableBinaryCondition(table: AstTable, index: number, ctx: CompilerContext)
   : { left: Operand; right: Operand; jcc: number } | undefined {
-  const operator = operatorText(table, index);
-  if (operator === "&&" || operator === "||") {
+  const operator = table.operatorKinds[index];
+  if (operator === SyntaxKind.AmpersandAmpersandToken ||
+      operator === SyntaxKind.BarBarToken) {
     if (!astBooleanValue(R_R10, table, index, ctx)) return undefined;
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
-  const comparison = operator === "==" || operator === "===" ? CMP_EQ :
-    operator === "!=" || operator === "!==" ? CMP_NE : undefined;
+  const comparison = cmpOpOf(operator);
   if (comparison !== undefined &&
       (processNodeEnv(table, table.firstChildren[index]) &&
         compareNodeEnv(table, table.nextSiblings[table.firstChildren[index]], ctx) ||
@@ -754,7 +752,8 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
     index = table.firstChildren[index];
   if (index < 0) return undefined;
   const kind = table.kinds[index];
-  if (kind === SyntaxKind.PrefixUnaryExpression && operatorText(table, index) === "!")
+  if (kind === SyntaxKind.PrefixUnaryExpression &&
+      table.operatorKinds[index] === SyntaxKind.ExclamationToken)
     return resolveTablePrefixCondition(table, index, ctx);
   const known = knownTruthiness(table, index, ctx);
   if (known !== undefined) {
@@ -764,8 +763,9 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   if (isFloatTableExpression(table, index, ctx))
     return resolveTableFloatTruthiness(table, index, ctx);
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, index);
-    if (operator !== "&&" && operator !== "||" &&
+    const operator = table.operatorKinds[index];
+    if (operator !== SyntaxKind.AmpersandAmpersandToken &&
+        operator !== SyntaxKind.BarBarToken &&
         tableTypeof(table, index, ctx) === "number" &&
         !isIntegerExpression(table, index, ctx)) return undefined;
     return resolveTableBinaryCondition(table, index, ctx);
@@ -844,7 +844,7 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   if (isFloatExpression(be.left, ctx) || isFloatExpression(be.right, ctx))
-    return resolveTypeScriptFloatComparison(be.left, be.right, be.operatorToken.getText(), ctx);
+    return resolveTypeScriptFloatComparison(be.left, be.right, cmpOpOf(be.operatorToken.kind), ctx);
   if (typeofExpression(be.left, ctx) === "number" &&
       typeofExpression(be.right, ctx) === "number" &&
       (!isTypeScriptIntegerExpression(be.left, ctx) || !isTypeScriptIntegerExpression(be.right, ctx)))

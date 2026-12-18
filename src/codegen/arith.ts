@@ -1,6 +1,5 @@
 import type * as ts from "typescript";
 import type { AstTable } from "../parser/ast";
-import { operatorText } from "../parser/ast";
 import { astText } from "./ast-text";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -79,21 +78,21 @@ export function isFloatTableExpression(
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[expression];
-    const operator = operatorText(table, expression);
-    if ((operator === "++" || operator === "--") && operand >= 0 &&
+    const operator = table.operatorKinds[expression];
+    if ((operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) && operand >= 0 &&
         table.kinds[operand] === SyntaxKind.Identifier) {
       const id = readIntern(astText(table, operand), ctx);
       return id >= 0 && ctx.floatVars[id] === 1;
     }
-    return operator === "-" && operand >= 0 &&
+    return operator === SyntaxKind.MinusToken && operand >= 0 &&
       (isFloatTableExpression(table, operand, ctx, depth + 1) ||
        table.kinds[operand] === SyntaxKind.NumericLiteral &&
        Number(astText(table, operand).replaceAll("_", "")) === 0);
   }
   if (kind === SyntaxKind.PostfixUnaryExpression) {
     const operand = table.firstChildren[expression];
-    const operator = operatorText(table, expression);
-    if ((operator !== "++" && operator !== "--") || operand < 0 ||
+    const operator = table.operatorKinds[expression];
+    if ((operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken) || operand < 0 ||
         table.kinds[operand] !== SyntaxKind.Identifier) return false;
     const id = readIntern(astText(table, operand), ctx);
     return id >= 0 && ctx.floatVars[id] === 1;
@@ -109,18 +108,19 @@ export function isFloatTableExpression(
       isFloatTableExpression(table, whenFalse, ctx, depth + 1);
   }
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, expression);
+    const operator = table.operatorKinds[expression];
     const left = table.firstChildren[expression];
     const right = left < 0 ? -1 : table.nextSiblings[left];
-    if (operator === "&&" || operator === "||")
+    if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
       return left >= 0 && right >= 0 &&
         isFloatTableExpression(table, left, ctx, depth + 1) &&
         isFloatTableExpression(table, right, ctx, depth + 1);
-    if (operator !== "+" && operator !== "-" && operator !== "*" && operator !== "/")
+    if (operator !== SyntaxKind.PlusToken && operator !== SyntaxKind.MinusToken &&
+        operator !== SyntaxKind.AsteriskToken && operator !== SyntaxKind.SlashToken)
       return false;
     // JavaScript division always produces a Number and may produce a
     // fractional result even when both operands are integer-valued.
-    return operator === "/" ||
+    return operator === SyntaxKind.SlashToken ||
       isFloatTableExpression(table, left, ctx, depth + 1) ||
       isFloatTableExpression(table, right, ctx, depth + 1);
   }
@@ -247,7 +247,7 @@ function tableFloatValueToRax(
   }
 
   if (kind === SyntaxKind.PrefixUnaryExpression) {
-    if (operatorText(table, index) !== "-") return false;
+    if (table.operatorKinds[index] !== SyntaxKind.MinusToken) return false;
     const operand = table.firstChildren[index];
     if (!tableFloatOperandValue(table, operand, ctx, evaluate, depth + 1)) return false;
     floatNeg(RAX, ctx);
@@ -255,13 +255,13 @@ function tableFloatValueToRax(
   }
 
   if (kind === SyntaxKind.BinaryExpression) {
-    const operator = operatorText(table, index);
-    if (operator === "&&" || operator === "||")
+    const operator = table.operatorKinds[index];
+    if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
       return evaluate(RAX, table, ctx, index);
-    const floatOp = operator === "+" ? "add" :
-      operator === "-" ? "sub" :
-      operator === "*" ? "mul" :
-      operator === "/" ? "div" : undefined;
+    const floatOp = operator === SyntaxKind.PlusToken ? "add" :
+      operator === SyntaxKind.MinusToken ? "sub" :
+      operator === SyntaxKind.AsteriskToken ? "mul" :
+      operator === SyntaxKind.SlashToken ? "div" : undefined;
     if (floatOp === undefined) return false;
     const left = table.firstChildren[index];
     const right = left < 0 ? -1 : table.nextSiblings[left];
@@ -346,14 +346,14 @@ export function floatTableAssignment(
   table: AstTable,
   left: number,
   right: number,
-  operator: string,
+  operator: number,
   ctx: CompilerContext,
   evaluate: TableExpressionLowerer,
 ): boolean {
-  const floatOp = operator === "+=" ? "add" :
-    operator === "-=" ? "sub" :
-    operator === "*=" ? "mul" :
-    operator === "/=" ? "div" : undefined;
+  const floatOp = operator === SyntaxKind.PlusEqualsToken ? "add" :
+    operator === SyntaxKind.MinusEqualsToken ? "sub" :
+    operator === SyntaxKind.AsteriskEqualsToken ? "mul" :
+    operator === SyntaxKind.SlashEqualsToken ? "div" : undefined;
   if (floatOp === undefined) return false;
   const checkpoint = ctx.instructs.length;
   const callOperandCheckpoint = ctx.callOperands.length;
