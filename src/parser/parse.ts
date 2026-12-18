@@ -441,7 +441,8 @@ function parseEnumDeclaration(state: ParserState, parent: number) : void {
       const memberStart = state.tokens.starts[state.token];
       const member = appendNode(state.ast, SyntaxKind.EnumMember, declaration, memberStart, 0);
       const memberKind = state.tokens.kinds[state.token];
-      appendNode(state.ast, memberKind === SyntaxKind.StringLiteral || memberKind === SyntaxKind.NumericLiteral
+      appendNode(state.ast, memberKind === SyntaxKind.StringLiteral || memberKind === SyntaxKind.NumericLiteral ||
+        memberKind === SyntaxKind.BigIntLiteral
         ? memberKind : SyntaxKind.Identifier, member, memberStart, tokenLength(state.tokens, state.tokenLengths, state.token));
       state.token++;
       if (state.tokens.kinds[state.token] === SyntaxKind.EqualsToken) {
