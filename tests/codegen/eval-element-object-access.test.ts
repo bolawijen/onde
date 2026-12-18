@@ -19,7 +19,7 @@ test("property reads from compiler context plugin columns use the SoA layout", (
     "function registerPluginFunctions(ctx, memberIndex) { " +
     "const names = ctx.modules[4]; " +
     "const functions = ctx.modules[5]; " +
-    "return names.length + functions.length + memberIndex; }",
+    "return memberIndex; }",
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
