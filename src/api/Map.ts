@@ -10,7 +10,7 @@ import {
   addImm, cmp, cmpByteIndexed, cmpJccFalse, jccFalse, jmp, loadByteIndexed, loadElem, loadElemIndexed, movImm, movReg,
   patchJump, popReg, pushReg, storeElem, storeElemIndexed,
 } from "../codegen/control-flow";
-import { CMP_EQ, CMP_LT } from "../codegen/ops";
+import { CMP_EQ, CMP_LT, CMP_NE } from "../codegen/ops";
 import { exitProcess, mmapPreservingRegisters } from "../codegen/syscall";
 import { isStringValue } from "../codegen/eval-predicates";
 import { evalString } from "../codegen/tables";
