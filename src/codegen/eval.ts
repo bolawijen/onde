@@ -23,7 +23,7 @@ import { operatorText } from "../parser/ast";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSource } from "./functions";
-import { typeofExpression } from "./call-types";
+import { literalNullish, typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
@@ -144,6 +144,44 @@ function tableLogicalExpression(
   return true;
 }
 
+function tableNullishCoalesceExpression(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+): boolean {
+  const left = table.firstChildren[index];
+  const right = left < 0 ? -1 : table.nextSiblings[left];
+  if (left < 0 || right < 0) return false;
+
+  // Null and undefined are represented by zero in the current value ABI.
+  if (table.kinds[left] === SyntaxKind.NullKeyword ||
+      table.kinds[left] === SyntaxKind.VoidExpression ||
+      table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
+    return exprImpl(dest, table, ctx, right);
+
+  const nullish = literalNullish(table, left, ctx);
+  if (nullish === true) return exprImpl(dest, table, ctx, right);
+  if (nullish === false || knownTruthiness(table, left, ctx) === true) {
+    const staticString = evalSourceString(table, left, ctx);
+    if (staticString !== undefined) {
+      stringAddr(dest, staticString, ctx);
+      return true;
+    }
+    return exprImpl(dest, table, ctx, left);
+  }
+
+  // A runtime string is represented by either a valid C-string pointer or
+  // zero for an absent argv value. Its empty-string pointer remains nonzero,
+  // so pointer comparison exactly implements nullishness here.
+  if (!isStringValue(table, left, ctx)) return false;
+  if (!exprImpl(dest, table, ctx, left)) return false;
+  cmp({ reg: dest }, { imm: 0 }, ctx);
+  const fallback = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  const done = jmp(ctx);
+  patchJump(fallback, ctx.instructs.length, ctx);
+  if (!exprImpl(dest, table, ctx, right)) return false;
+  patchJump(done, ctx.instructs.length, ctx);
+  return true;
+}
+
 function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerContext, index = -1): boolean {
   const table = index >= 0 ? expr as AstTable : undefined;
   const kind = table ? table.kinds[index] : (expr as ts.Expression).kind;
@@ -243,18 +281,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
         }
-        if (table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
-          return exprImpl(dest, table, ctx, right);
-        if (table.kinds[left] === SyntaxKind.StringLiteral || table.kinds[left] === SyntaxKind.NumericLiteral)
-          return exprImpl(dest, table, ctx, left);
-        if (!exprImpl(dest, table, ctx, left)) return false;
-        cmp({ reg: dest }, { imm: 0 }, ctx);
-        const fallback = jccFalse(cmpJccFalse(CMP_NE), ctx);
-        const done = jmp(ctx);
-        patchJump(fallback, ctx.instructs.length, ctx);
-        if (!exprImpl(dest, table, ctx, right)) return false;
-        patchJump(done, ctx.instructs.length, ctx);
-        return true;
+        return tableNullishCoalesceExpression(dest, table, index, ctx);
       }
       const be = expr as ts.BinaryExpression;
       if (isFloatExpression(be, ctx)) {
