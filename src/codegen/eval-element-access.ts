@@ -289,8 +289,6 @@ export function tableElementAccess(
       return false;
     }
     popReg(baseReg, ctx);
-    const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
-      ? table.firstChildren[obj] : -1;
     const width = tableElementLoadWidth(table, obj);
     const size = width < 0 ? -width : width;
     loadElemIndexed(dest, baseReg, indexReg, size, width < 0, ctx);
