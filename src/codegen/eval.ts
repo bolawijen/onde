@@ -163,7 +163,7 @@ function tableLogicalExpressionImpl(
   // zero) share the current native value ABI's zero/non-zero truthiness.
   cmp({ reg: dest }, { imm: 0 }, ctx);
   const shortCircuit = jccFalse(
-    operator === "&&" ? cmpJccFalse(CMP_NE) : cmpJccFalse(CMP_EQ), ctx,
+    operator === SyntaxKind.AmpersandAmpersandToken ? cmpJccFalse(CMP_NE) : cmpJccFalse(CMP_EQ), ctx,
   );
   if (!exprImpl(dest, table, ctx, right)) return false;
   const done = jmp(ctx);
