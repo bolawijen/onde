@@ -13,7 +13,7 @@ import {
 import { bitwiseReg } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
-import { getBuffer, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
+import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
 import { stringChar } from "./string";
 import { nameValueRegister } from "./eval-storage";
 import { loadNameLocation } from "./local-storage";
