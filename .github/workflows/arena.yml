@@ -7,7 +7,7 @@ on:
       - feat/native-compiler
     paths:
       - .github/workflows/arena.yml
-      - arena/cases/hello.ts
+      - arena/cases/**
       - arena/cases/fs.ts
       - arena/cases/fs-read.ts
       - arena/run-all.ts
