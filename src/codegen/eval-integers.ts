@@ -201,12 +201,11 @@ function integerFunctionIndexById(nameId: number, ctx: CompilerContext): number 
 }
 
 function integerFunctionReturns(
-  functionIndex: number, argumentValues: number[], callerScope: IntegerFunctionScope | undefined,
-  ctx: CompilerContext, functionStack: number[], depth: number,
+  functionIndex: number, argumentValues: number[], callerTable: AstTable,
+  callerScope: IntegerFunctionScope | undefined, ctx: CompilerContext,
+  functionStack: number[], depth: number,
 ): boolean {
   if (depth > MAX_INTEGER_ANALYSIS_DEPTH) return false;
-  for (let stackIndex = 0; stackIndex < functionStack.length; stackIndex++)
-    if (functionStack[stackIndex] === functionIndex) return true;
 
   const source = ctx.funcSources[functionIndex] as AstTable | undefined;
   const declaration = ctx.funcStmts[functionIndex];
@@ -215,6 +214,19 @@ function integerFunctionReturns(
   const parameterStart = ctx.funcParamStarts[functionIndex];
   const parameterCount = ctx.funcParamCounts[functionIndex];
   if (argumentValues.length !== parameterCount) return false;
+
+  for (let argument = 0; argument < argumentValues.length; argument++) {
+    const value = argumentValues[argument];
+    const valid = callerScope === undefined
+      ? isIntegerExpression(callerTable, value, ctx)
+      : integerFunctionReturnExpression(callerScope, value, ctx, functionStack, depth + 1);
+    if (!valid) return false;
+  }
+
+  // A recursive call is integer-valued once its arguments are proven integer;
+  // every normal return path of the function is being checked by the outer pass.
+  for (let stackIndex = 0; stackIndex < functionStack.length; stackIndex++)
+    if (functionStack[stackIndex] === functionIndex) return true;
 
   let body = source.firstChildren[declaration];
   while (body !== -1 && source.kinds[body] !== SyntaxKind.Block)
@@ -227,14 +239,6 @@ function integerFunctionReturns(
   const scope: IntegerFunctionScope = { functionIndex, table: source, body, parameters };
   const nextStack = functionStack.slice();
   nextStack[nextStack.length] = functionIndex;
-
-  for (let argument = 0; argument < argumentValues.length; argument++) {
-    const value = argumentValues[argument];
-    const valid = callerScope === undefined
-      ? isIntegerExpression(source, value, ctx)
-      : integerFunctionReturnExpression(callerScope, value, ctx, nextStack, depth + 1);
-    if (!valid) return false;
-  }
 
   const pending = [body];
   let hasReturn = false;
@@ -321,7 +325,7 @@ function integerFunctionReturnExpression(
     for (let argument = scope.table.nextSiblings[callee]; argument !== -1;
          argument = scope.table.nextSiblings[argument])
       arguments[arguments.length] = argument;
-    return integerFunctionReturns(target, arguments, scope, ctx, functionStack, depth + 1);
+    return integerFunctionReturns(target, arguments, scope.table, scope, ctx, functionStack, depth + 1);
   }
   return false;
 }
@@ -335,7 +339,7 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
   for (let argument = table.nextSiblings[callee]; argument !== -1;
        argument = table.nextSiblings[argument])
     arguments[arguments.length] = argument;
-  return integerFunctionReturns(functionIndex, arguments, undefined, ctx, [], 0);
+  return integerFunctionReturns(functionIndex, arguments, table, undefined, ctx, [], 0);
 }
 
 export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
