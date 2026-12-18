@@ -38,6 +38,7 @@ export const AST_PARAMETER_UNDEFINED = 4;
 export const AST_PARAMETER_BYTES = 5;
 export const AST_PARAMETER_ARRAY = 6;
 export const AST_PARAMETER_STRING_ARRAY = 7;
+export const AST_PARAMETER_LINKED_SOURCE_ARRAY = 8;
 
 export type AstTable = {
   source: Bytes;
