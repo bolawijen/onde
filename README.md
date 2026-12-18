@@ -1,6 +1,6 @@
 # onde
 
-**onde** is an experimental project exploring direct compilation of TypeScript to native ELF executables and stripped-down toolchains, forked from the TypeScript compiler codebase.
+**onde** is an experimental native compiler that parses TypeScript-like source with its own lexer and parser, then emits native ELF executables through a compact compiler backend.
 
 ---
 
@@ -18,7 +18,7 @@ All original Microsoft copyright notices and third-party notices are preserved i
 
 ## ⚙️ Architecture & Scope
 
-- **Frontend (Parser & AST):** Reuses Microsoft's TypeScript parser and AST engine.
+- **Frontend (Parser & AST):** Uses Onde's native lexer/parser and byte-backed structure-of-arrays AST. Native compilation does not load or call Microsoft's TypeScript parser.
 - **Backend (Emitter):** Custom bytecode and native ELF generator (targeting Linux x86_64).
 - **Current Status:** Direct bytecode/ELF emission.
 - **Vision:** Aims to evolve into a fast, native compiler alternative for TypeScript workflows.

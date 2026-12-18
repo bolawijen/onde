@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Build compiler namespace for syntax tests
+      - name: Build retained TypeScript API namespace
         run: bun build ./src/compiler/_namespaces/ts.ts --target=bun --outfile ./lib/typescript.js
 
       - name: Run unit tests

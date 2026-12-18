@@ -1,13 +1,12 @@
-import { test, expect } from "bun:test";
-import { usesNativeParser } from "../../src/parser/selfhost-mode";
+import { expect, test } from "bun:test";
+import { readFileSync } from "fs";
+import { parseSourceText } from "../../src/parser/source";
+import { SyntaxKind } from "../../src/parser/syntax";
 
-test("bootstrap uses native parser for compiler source and TypeScript frontend for ordinary programs", () => {
-  expect(usesNativeParser(["bun", "./src/codegen/selfhost.ts", "./src/onde.ts", "-o", "/tmp/stage2"])).toBe(false);
-  expect(usesNativeParser(["bun", "./bin/onde", "./src/onde.ts", "-o", "/tmp/stage2"])).toBe(true);
-  expect(usesNativeParser(["bun", "bin/onde", "./tests/hi.ts", "-o", "/tmp/out"])).toBe(false);
-});
-
-test("generated compiler executables use Onde's parser", () => {
-  expect(usesNativeParser(["onde", "/tmp/stage2", "./src/onde.ts", "-o", "/tmp/stage3"])).toBe(true);
-  expect(usesNativeParser(["onde", "/tmp/stage2", "./tests/hi.ts", "-o", "/tmp/out"])).toBe(true);
+test("ordinary programs and the self-host compiler source use the native parser", () => {
+  for (const path of ["./tests/hi.ts", "./src/onde.ts"]) {
+    const ast = parseSourceText(readFileSync(path, "utf8"));
+    expect(ast.kinds[0]).toBe(SyntaxKind.SourceFile);
+    expect(ast.nodeCount).toBeGreaterThan(1);
+  }
 });

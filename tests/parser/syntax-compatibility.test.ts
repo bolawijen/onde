@@ -1,14 +1,11 @@
 import { test, expect } from "bun:test";
-import * as ts from "../../lib/typescript.js";
 import { SyntaxKind, syntaxKindName } from "../../src/parser/syntax";
 import { parseBuffer } from "../../src/parser/parse";
 
-test("internal syntax IDs match the parser's TypeScript version", () => {
-  for (const [name, value] of Object.entries(SyntaxKind)) {
-    if (!isNaN(Number(name))) continue;
-    expect(ts.SyntaxKind[name as keyof typeof ts.SyntaxKind]).toBe(value);
-    expect(syntaxKindName(value as number)).toBe(String(ts.SyntaxKind[value as any]));
-  }
+test("native syntax IDs resolve through Onde's syntax-name table", () => {
+  expect(syntaxKindName(SyntaxKind.SourceFile)).toBe("SourceFile");
+  expect(syntaxKindName(SyntaxKind.Identifier)).toBe("Identifier");
+  expect(syntaxKindName(SyntaxKind.ReturnStatement)).toBe("ReturnStatement");
 });
 
 

@@ -1,7 +1,6 @@
 import { resolve as pathResolve, basename as pathBasename } from "path";
-import { parseTypeScriptSource, typeScriptAstTable } from "./parser/typescript";
-import { isSelfhostBuildInvocation, usesNativeParser } from "./parser/selfhost-mode";
-import { Bytes } from "./bytes";
+import { parseSourceText } from "./parser/source";
+import { isSelfhostBuildInvocation } from "./parser/selfhost-mode";
 import { openSync, closeSync, chmodSync, writeSync, readFileSync } from "fs";
 import "./plugins/index";
 import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } from "./codegen/elf.ts";
@@ -13,7 +12,7 @@ import { assertSelfhostNoUnsupported } from "./diagnostic";
 
 const ELF_PADDING = new Uint8Array(0x1000);
 
-function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
+function loadSelfhostModuleGraph(entryId, entry, context) {
   const modules = [];
   const imports = [];
   const loadedIds = [entryId];
@@ -67,7 +66,7 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
     if (isLoaded) continue;
 
     const source = readFileSync(targetId, "utf8");
-    const ast = parseSelfhostText(targetId, source, useNative);
+    const ast = parseOndeSource(targetId, source);
     loadedIds.push(targetId);
     const moduleRecord = { specifier: specifier, sourceId: targetId, ast: ast };
     modules.push(moduleRecord);
@@ -79,22 +78,13 @@ function loadSelfhostModuleGraph(entryId, entry, useNative, context) {
   codegen.generateModules(entry, modules, context, entryId, imports);
 }
 
-function parseSelfhostText(fileName, source, useNative) {
-  let ast;
-  if (!useNative) {
-    const parsed = parseTypeScriptSource(fileName, source);
-    ast = typeScriptAstTable(parsed);
-  } else {
-    const bytes = new Bytes(source.length);
-    bytes.writeUtf8(source);
-    try {
-      ast = parseTypeScriptSource(bytes);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`native parser failed for ${fileName}: ${message}`);
-    }
+function parseOndeSource(fileName: string, source: string) {
+  try {
+    return parseSourceText(source);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`native parser failed for ${fileName}: ${message}`);
   }
-  return ast;
 }
 
 const context = codegen.createContext();
@@ -115,15 +105,14 @@ if (isInlineInvocation()) sourceText = Bun.argv[3];
 else sourceText = readFileSync(sourcePath, "utf8");
 const selfhost = isSelfhostBuildInvocation();
 if (selfhost) codegen.configureSelfhostContext(context);
-const useNative = usesNativeParser(Bun.argv);
 if (selfhost) {
   const entryId = pathResolve(sourcePath);
-  const parsed = parseSelfhostText(entryId, sourceText, useNative);
-  loadSelfhostModuleGraph(entryId, parsed, useNative, context);
+  const parsed = parseOndeSource(entryId, sourceText);
+  loadSelfhostModuleGraph(entryId, parsed, context);
 }
 if (!selfhost) {
   const sourceName = isInlineInvocation() ? "inline.ts" : pathBasename(Bun.argv[2]);
-  const parsed = parseSelfhostText(sourceName, sourceText, useNative);
+  const parsed = parseOndeSource(sourceName, sourceText);
   codegen.generate(parsed, context);
 }
 if (selfhost) assertSelfhostNoUnsupported(context);
