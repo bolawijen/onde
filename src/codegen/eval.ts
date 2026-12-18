@@ -26,7 +26,7 @@ import { literalNullish, tableIsNull, tableTypeof, typeofExpression } from "./ca
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { booleanValue, resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
-import { applyBinaryOperation } from "./eval-arithmetic";
+import { applyBinaryOperation, constantShiftAmount } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression, isTypeScriptIntegerExpression, setIntegerVariable } from "./eval-integers";
@@ -354,11 +354,16 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               return ctx.deferPluginErrors && leftString && rightString &&
                 concatenateStrings(dest, table, left, right, ctx);
           }
+          const shiftOperator = operator === SyntaxKind.LessThanLessThanToken ||
+            operator === SyntaxKind.GreaterThanGreaterThanToken ||
+            operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
           const supportedNumericOperand = (operand: number) =>
             isIntegerExpression(table, operand, ctx) ||
             isFloatTableExpression(table, operand, ctx) ||
             tableTypeof(table, operand, ctx) === "boolean";
-          if (!supportedNumericOperand(left) || !supportedNumericOperand(right))
+          if (!supportedNumericOperand(left) ||
+              !supportedNumericOperand(right) &&
+                !(shiftOperator && constantShiftAmount(table, right, ctx) !== undefined))
             return false;
           if (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
               operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.SlashToken) {
