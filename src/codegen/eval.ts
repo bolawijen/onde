@@ -29,7 +29,7 @@ import { applyExpressionOperation } from "./eval-expression-arithmetic";
 import { applyBinaryOperation } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
-import { isIntegerExpression, setIntegerVariable } from "./eval-integers";
+import { isIntegerExpression, isTypeScriptIntegerExpression, setIntegerVariable } from "./eval-integers";
 import { literalNullishness, knownTruthiness, isStringValue, isBooleanConditionSupported } from "./eval-predicates";
 import { argvIndex } from "./eval-strings";
 import { isRuntimeStringExpression } from "./eval-runtime-strings";
@@ -948,6 +948,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = isFloatExpression(be.right, ctx) ? 1 : 0;
     ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
+    ctx.integerVars[nameId] = isTypeScriptIntegerExpression(be.right, ctx) ? 1 : 0;
     return true;
   }
 
@@ -962,6 +963,7 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
     commitVariableDestination(nameId, dest, ctx);
     ctx.floatVars[nameId] = 1;
     ctx.booleanVars[nameId] = 0;
+    ctx.integerVars[nameId] = 0;
     return true;
   }
   if (plain === undefined || !applyExpressionOperation(dest, plain, be.right, ctx, { evaluate: evalExpression, resolveOperand, containsDivMod })) return false;
@@ -973,6 +975,9 @@ export function assignment(be: ts.BinaryExpression | AstTable, ctx: CompilerCont
   ctx.booleanVars[nameId] = logicalAssignment &&
     typeofExpression(be.left, ctx) === "boolean" &&
     typeofExpression(be.right, ctx) === "boolean" ? 1 : 0;
+  ctx.integerVars[nameId] = !logicalAssignment &&
+    isTypeScriptIntegerExpression(be.left, ctx) &&
+    isTypeScriptIntegerExpression(be.right, ctx) ? 1 : 0;
   return true;
 }
 
@@ -1211,6 +1216,7 @@ export function declareVariables(list: ts.VariableDeclarationList | AstTable, ct
     if (reg === undefined) continue;
     ctx.booleanVars[nameId] = typeofExpression(decl.initializer, ctx) === "boolean" ? 1 : 0;
     ctx.floatVars[nameId] = isFloatExpression(decl.initializer, ctx) ? 1 : 0;
+    ctx.integerVars[nameId] = isTypeScriptIntegerExpression(decl.initializer, ctx) ? 1 : 0;
 
 
     const runtimeBasename = decl.initializer.kind === SyntaxKind.CallExpression &&
