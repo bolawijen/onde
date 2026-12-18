@@ -21,6 +21,7 @@ test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {
 
 test("TextEncoder plugin accepts string literals", () => {
   const ctx = compile('const encoded = new TextEncoder().encode("hello"); const first = encoded[0];');
+  expect(Array.from(ctx.warnings)).toEqual([]);
   const id = getBuffer("encoded", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
   expect(ctx.bufferSizes[id]).toBe(1);

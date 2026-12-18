@@ -3,7 +3,7 @@ import { generate } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
-import "../..//src/plugins/index";
+import "../../src/plugins/index";
 import { loadModules } from "../../src/plugin";
 
 function compileNative(source: string) {
