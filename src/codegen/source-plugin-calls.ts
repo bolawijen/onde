@@ -351,8 +351,10 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
     const receiverId = astNameId(sourceTable, receiver, ctx);
     const memberId = astNameId(sourceTable, property, ctx);
     const nameId = readQualifiedInternId(receiverId, memberId, ctx);
-    if (nameId >= 0 && ctx.imports.includes(nameId))
-      return { nameId, member: ctx.builtins[nameId] as SourceCallEmitter | undefined };
+    const importedMember = nameId >= 0 && ctx.imports.includes(nameId)
+      ? ctx.builtins[nameId] as SourceCallEmitter | undefined
+      : undefined;
+    if (importedMember !== undefined) return { nameId, member: importedMember };
 
     const moduleName = readInternText(receiverId, ctx) ?? astText(sourceTable, receiver);
     const memberName = readInternText(memberId, ctx) ?? astText(sourceTable, property);
