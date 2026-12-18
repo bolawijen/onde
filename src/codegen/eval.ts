@@ -292,12 +292,6 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (operator !== "??") {
           const op = operator === "**" ? BIN_POW : binOpFromOperator(operator);
           if (op === undefined) return false;
-          // The native AST arithmetic emitter currently lowers integer values.
-          // Never run it on IEEE-754 bit patterns until native float operations
-          // have their own lowering path.
-          if (["+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>"].includes(operator) &&
-              (isFloatTableExpression(table, left, ctx) ||
-               isFloatTableExpression(table, right, ctx))) return false;
           if (operator === "+") {
             const leftString = isStringValue(table, left, ctx);
             const rightString = isStringValue(table, right, ctx);
