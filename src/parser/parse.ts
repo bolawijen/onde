@@ -130,6 +130,7 @@ export function parse(source: Bytes): AstTable {
           nodeLength(sourceTable, sourceNode),
         );
         ast.operatorKinds[copy] = sourceTable.operatorKinds[sourceNode];
+        ast.numericValues[copy] = sourceTable.numericValues[sourceNode];
         ast.flags[copy] = sourceTable.flags[sourceNode];
         for (let child = sourceTable.firstChildren[sourceNode]; child !== -1; child = sourceTable.nextSiblings[child])
           attachChild(ast, copy, copyExpression(sourceTable, child, copy));
