@@ -65,17 +65,19 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const whenFalse = whenTrue >= 0 ? table.nextSiblings[whenTrue] : -1;
     if (whenTrue < 0 || whenFalse < 0) return false;
     const known = knownTruthiness(table, condition, ctx);
-    return known === true ? isStringValue(table, whenTrue, ctx)
-      : known === false ? isStringValue(table, whenFalse, ctx)
-      : isStringValue(table, whenTrue, ctx) && isStringValue(table, whenFalse, ctx);
+    if (known === true) return isStringValue(table, whenTrue, ctx);
+    if (known === false) return isStringValue(table, whenFalse, ctx);
+    if (!isStringValue(table, whenTrue, ctx)) return false;
+    return isStringValue(table, whenFalse, ctx);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     if (left < 0 || right < 0) return false;
     if (table.operatorKinds[index] === SyntaxKind.PlusToken)
-      return isStringValue(table, left, ctx) && isStringValue(table, right, ctx);
-    const flags = table.flags?.[index] ?? 0;
+      if (!isStringValue(table, left, ctx)) return false;
+      return isStringValue(table, right, ctx);
+    const flags = table.flags[index];
     if (flags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) {
       const isAnd = (flags & AST_FLAG_LOGICAL_AND) !== 0;
       const known = knownTruthiness(table, left, ctx);
@@ -86,13 +88,18 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
   }
   if (kind === SyntaxKind.Identifier) {
     const id = astNameId(table, index, ctx);
-    return id >= 0 && (!!ctx.runtimeStringVars[id] || evalSourceString(table, index, ctx) !== undefined);
+    if (id < 0) return false;
+    if (ctx.runtimeStringVars[id]) return true;
+    return evalSourceString(table, index, ctx) !== undefined;
   }
   if (kind === SyntaxKind.ElementAccessExpression) {
     const receiver = table.firstChildren[index];
     if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier) {
       const id = astNameId(table, receiver, ctx);
-      return id >= 0 && ctx.arrayVars[id] === 1 && ctx.bufferSizes[id] === 8 && ctx.bufferSigned[id] === 1;
+      if (id < 0) return false;
+      if (ctx.arrayVars[id] !== 1) return false;
+      if (ctx.bufferSizes[id] !== 8) return false;
+      return ctx.bufferSigned[id] === 1;
     }
   }
   return false;

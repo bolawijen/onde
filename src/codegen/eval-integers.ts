@@ -43,9 +43,10 @@ export function isTypeScriptIntegerExpression(
 
 function integerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const operator = table.operatorKinds[index];
-  return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
-    operator === SyntaxKind.TildeToken) &&
-    isIntegerExpression(table, table.firstChildren[index], ctx);
+  if (operator !== SyntaxKind.PlusToken &&
+      operator !== SyntaxKind.MinusToken &&
+      operator !== SyntaxKind.TildeToken) return false;
+  return isIntegerExpression(table, table.firstChildren[index], ctx);
 }
 
 function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
@@ -53,30 +54,37 @@ function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerCo
   const right = table.nextSiblings[left];
   const operator = table.operatorKinds[index];
   if (left < 0 || right < 0 || !isIntegerExpression(table, left, ctx)) return false;
-  const shift = operator === SyntaxKind.LessThanLessThanToken ||
-    operator === SyntaxKind.GreaterThanGreaterThanToken ||
-    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
+  let shift = false;
+  if (operator === SyntaxKind.LessThanLessThanToken) shift = true;
+  if (operator === SyntaxKind.GreaterThanGreaterThanToken) shift = true;
+  if (operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) shift = true;
   if (shift) {
     // JavaScript ToUint32 coercion makes finite fractional, boolean, nullish,
     // and static string counts valid; the shift result is still an Int32/Uint32.
     const kind = table.kinds[right];
     if (kind === SyntaxKind.NumericLiteral) {
       const value = numericLiteralValue(table, right);
-      return value === value && value !== Infinity && value !== -Infinity;
+      if (value !== value) return false;
+      if (value === Infinity) return false;
+      if (value === -Infinity) return false;
+      return true;
     }
-    if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ||
-        kind === SyntaxKind.NullKeyword) return true;
-    if (kind === SyntaxKind.Identifier &&
-        (astTextEquals(table, right, "undefined") || astTextEquals(table, right, "NaN") ||
-         astTextEquals(table, right, "Infinity"))) return true;
-    return evalSourceString(table, right, ctx) !== undefined ||
-      constantNumber(table, right, ctx) !== undefined ||
-      isIntegerExpression(table, right, ctx);
+    if (kind === SyntaxKind.TrueKeyword) return true;
+    if (kind === SyntaxKind.FalseKeyword) return true;
+    if (kind === SyntaxKind.NullKeyword) return true;
+    if (kind === SyntaxKind.Identifier) {
+      if (astTextEquals(table, right, "undefined")) return true;
+      if (astTextEquals(table, right, "NaN")) return true;
+      if (astTextEquals(table, right, "Infinity")) return true;
+    }
+    const stringValue = evalSourceString(table, right, ctx);
+    if (stringValue !== undefined) return true;
+    const numericValue = constantNumber(table, right, ctx);
+    if (numericValue !== undefined) return true;
+    return isIntegerExpression(table, right, ctx);
   }
-  return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
-    operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken ||
-    operator === SyntaxKind.AmpersandToken || operator === SyntaxKind.BarToken ||
-    operator === SyntaxKind.CaretToken) && isIntegerExpression(table, right, ctx);
+  if (!integerReturnBinaryOperator(operator)) return false;
+  return isIntegerExpression(table, right, ctx);
 }
 
 function integerPropertyExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
@@ -112,10 +120,14 @@ function isActiveFunctionParameter(table: AstTable, node: number, ctx: CompilerC
   if (ctx.activeFunction < 0 || node < 0 || table.kinds[node] !== SyntaxKind.Identifier) return false;
   const nameId = astNameId(table, node, ctx);
   if (nameId < 0) return false;
-  const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-  const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
-  for (let parameter = 0; parameter < count; parameter++)
-    if (ctx.funcParamNames[start + parameter] === nameId) return true;
+  let start = ctx.funcParamStarts[ctx.activeFunction];
+  if (start === undefined) start = 0;
+  let count = ctx.funcParamCounts[ctx.activeFunction];
+  if (count === undefined) count = 0;
+  for (let parameter = 0; parameter < count; parameter++) {
+    const parameterName = ctx.funcParamNames[start + parameter];
+    if (parameterName === nameId) return true;
+  }
   return false;
 }
 
@@ -124,17 +136,20 @@ function isAstTableValue(table: AstTable, node: number, ctx: CompilerContext): b
     node = table.firstChildren[node];
   if (node < 0) return false;
   if (table.kinds[node] === SyntaxKind.Identifier) {
-    return isActiveFunctionParameter(table, node, ctx) &&
-      (astTextEquals(table, node, "table") || astTextEquals(table, node, "ast") ||
-       astTextEquals(table, node, "source") || astTextEquals(table, node, "entry"));
+    if (!isActiveFunctionParameter(table, node, ctx)) return false;
+    if (astTextEquals(table, node, "table")) return true;
+    if (astTextEquals(table, node, "ast")) return true;
+    if (astTextEquals(table, node, "source")) return true;
+    return astTextEquals(table, node, "entry");
   }
     // Recognize that typed path as well as direct AstTable parameters.
   if (table.kinds[node] === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[node];
     const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-    return property >= 0 && astTextEquals(table, property, "table") &&
-      receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier &&
-      astTextEquals(table, receiver, "scope") && isActiveFunctionParameter(table, receiver, ctx);
+    if (property < 0 || !astTextEquals(table, property, "table")) return false;
+    if (receiver < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+    if (!astTextEquals(table, receiver, "scope")) return false;
+    return isActiveFunctionParameter(table, receiver, ctx);
   }
   return false;
 }
@@ -146,24 +161,22 @@ function isAstTableIntegerArrayElement(table: AstTable, index: number, ctx: Comp
   const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
   if (receiver < 0 || property < 0 || !isAstTableValue(table, receiver, ctx)) return false;
 
-  const field =
-    astTextEquals(table, property, "kinds") ||
-    astTextEquals(table, property, "firstChildren") ||
-    astTextEquals(table, property, "nextSiblings") ||
-    astTextEquals(table, property, "starts") ||
-    astTextEquals(table, property, "operatorKinds") ||
-    astTextEquals(table, property, "nameIds") ||
-    astTextEquals(table, property, "literalStarts") ||
-    astTextEquals(table, property, "literalLengths") ||
-    astTextEquals(table, property, "literalValid") ||
-    astTextEquals(table, property, "parameterInitializers") ||
-    astTextEquals(table, property, "parameterTypes") ||
-    astTextEquals(table, property, "returnTypes") ||
-    astTextEquals(table, property, "flags") ||
-    astTextEquals(table, property, "tails") ||
-    astTextEquals(table, property, "owners") ||
-    astTextEquals(table, property, "ends");
-  return field;
+  if (astTextEquals(table, property, "kinds")) return true;
+  if (astTextEquals(table, property, "firstChildren")) return true;
+  if (astTextEquals(table, property, "nextSiblings")) return true;
+  if (astTextEquals(table, property, "starts")) return true;
+  if (astTextEquals(table, property, "operatorKinds")) return true;
+  if (astTextEquals(table, property, "nameIds")) return true;
+  if (astTextEquals(table, property, "literalStarts")) return true;
+  if (astTextEquals(table, property, "literalLengths")) return true;
+  if (astTextEquals(table, property, "literalValid")) return true;
+  if (astTextEquals(table, property, "parameterInitializers")) return true;
+  if (astTextEquals(table, property, "parameterTypes")) return true;
+  if (astTextEquals(table, property, "returnTypes")) return true;
+  if (astTextEquals(table, property, "flags")) return true;
+  if (astTextEquals(table, property, "tails")) return true;
+  if (astTextEquals(table, property, "owners")) return true;
+  return astTextEquals(table, property, "ends");
 }
 
 function integerElementExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
@@ -186,7 +199,9 @@ function integerElementExpression(table: AstTable, index: number, ctx: CompilerC
   if (ctx.arrayVars[id] === 1) return ctx.integerArrayVars[id] === 1;
   // Typed-array and byte-buffer elements are integer values. Runtime string
   // arrays are handled by the arrayVars branch above.
-  return (ctx.bufferSizes[id] ?? 0) > 0 && ctx.runtimeStringVars[id] !== 1;
+  const bufferSize = ctx.bufferSizes[id];
+  if (bufferSize === undefined || bufferSize <= 0) return false;
+  return ctx.runtimeStringVars[id] !== 1;
 }
 
 const MAX_INTEGER_ANALYSIS_DEPTH = 64;
@@ -437,8 +452,8 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
 }
 
 export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  return integerKindExpression(table, index, ctx) ||
-    integerConstantExpression(table, index, ctx);
+  if (integerKindExpression(table, index, ctx)) return true;
+  return integerConstantExpression(table, index, ctx);
 }
 
 function integerConstantExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
@@ -480,11 +495,14 @@ function integerIdentifierExpression(table: AstTable, index: number, ctx: Compil
 
   // Unannotated function parameters use the native integer ABI unless call-site
   // analysis has established an object layout or another runtime representation.
-  const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-  const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+  let start = ctx.funcParamStarts[ctx.activeFunction];
+  if (start === undefined) start = 0;
+  let count = ctx.funcParamCounts[ctx.activeFunction];
+  if (count === undefined) count = 0;
   for (let parameter = 0; parameter < count; parameter++) {
-    if (ctx.funcParamNames[start + parameter] !== id) continue;
-    const layoutState = ctx.funcParamLayoutStates[start + parameter] ?? 0;
+    const parameterName = ctx.funcParamNames[start + parameter];
+    if (parameterName !== id) continue;
+    const layoutState = ctx.funcParamLayoutStates[start + parameter];
     return layoutState === 0;
   }
   return false;

@@ -31,7 +31,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return -1;
-    properties[properties.length] = astNameId(table, property, ctx);
+    properties.push(astNameId(table, property, ctx));
     root = receiver;
     while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
            table.kinds[root] === SyntaxKind.AsExpression ||
@@ -46,10 +46,16 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     layout = objectReturnLayout(table, root, ctx);
   } else if (table.kinds[root] === SyntaxKind.Identifier) {
     const rootId = astNameId(table, root, ctx);
-    layout = rootId < 0 ? -1 : (ctx.objectLayouts[rootId] ?? -1);
+    layout = -1;
+    if (rootId >= 0) {
+      const rootLayout = ctx.objectLayouts[rootId];
+      if (rootLayout !== undefined) layout = rootLayout;
+    }
     if (rootId >= 0 && ctx.activeFunction >= 0) {
-      const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
-      const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+      let start = ctx.funcParamStarts[ctx.activeFunction];
+      if (start === undefined) start = 0;
+      let count = ctx.funcParamCounts[ctx.activeFunction];
+      if (count === undefined) count = 0;
       for (let parameter = 0; parameter < count; parameter++) {
         if (ctx.funcParamNames[start + parameter] !== rootId) continue;
         const layoutIndex = start + parameter;
@@ -107,7 +113,9 @@ function objectReturnMember(table: AstTable, callee: number, ctx: CompilerContex
   const namespaceId = astNameId(table, receiver, ctx);
   const memberId = astNameId(table, property, ctx);
   if (namespaceId < 0 || memberId < 0) return -1;
-  return namespaceFunction(namespaceId, memberId, ctx) ?? funcIndexById(memberId, ctx);
+  const namespaceIndex = namespaceFunction(namespaceId, memberId, ctx);
+  if (namespaceIndex !== undefined) return namespaceIndex;
+  return funcIndexById(memberId, ctx);
 }
 
 function unwrapExpression(table: AstTable, node: number): number {
@@ -134,6 +142,9 @@ export function objectReturnLayout(table: AstTable, call: number, ctx: CompilerC
       fi = objectReturnMember(table, callee, ctx);
   }
   if (fi < 0) return -1;
-  if ((ctx.funcReturnLayouts[fi] ?? -1) >= 0) return ctx.funcReturnLayouts[fi] ?? -1;
-  return objectReturnParamLayout(table, call, ctx.funcReturnParamIndices[fi] ?? -1, ctx);
+  const returnLayout = ctx.funcReturnLayouts[fi];
+  if (returnLayout !== undefined && returnLayout >= 0) return returnLayout;
+  let returnParamIndex = ctx.funcReturnParamIndices[fi];
+  if (returnParamIndex === undefined) returnParamIndex = -1;
+  return objectReturnParamLayout(table, call, returnParamIndex, ctx);
 }

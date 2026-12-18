@@ -45,13 +45,17 @@ export function isFloatTableExpression(
 
   if (kind === SyntaxKind.NumericLiteral) {
     const value = numericLiteralValue(table, expression);
-    return value !== value || value % 1 !== 0 ||
-      value < -9007199254740991 || value > 9007199254740991;
+    if (value !== value) return true;
+    if (value % 1 !== 0) return true;
+    if (value < -9007199254740991) return true;
+    return value > 9007199254740991;
   }
   if (kind === SyntaxKind.Identifier) {
-    if (astTextEquals(table, expression, "NaN") || astTextEquals(table, expression, "Infinity")) return true;
+    if (astTextEquals(table, expression, "NaN")) return true;
+    if (astTextEquals(table, expression, "Infinity")) return true;
     const id = astNameId(table, expression, ctx);
-    return id >= 0 && ctx.floatVars[id] === 1;
+    if (id < 0) return false;
+    return ctx.floatVars[id] === 1;
   }
   if (kind === SyntaxKind.PropertyAccessExpression) {
     const receiver = table.firstChildren[expression];
@@ -77,34 +81,44 @@ export function isFloatTableExpression(
     if (functionIndex < 0) return false;
     const functionSource = ctx.funcSources[functionIndex] as AstTable | undefined;
     const declaration = ctx.funcStmts[functionIndex];
-    if (!functionSource?.kinds || declaration < 0 ||
-        functionSource.kinds[declaration] !== SyntaxKind.FunctionDeclaration) return false;
+    if (functionSource === undefined) return false;
+    if (functionSource.kinds === undefined) return false;
+    if (declaration < 0) return false;
+    if (functionSource.kinds[declaration] !== SyntaxKind.FunctionDeclaration) return false;
     let body = functionSource.firstChildren[declaration];
-    while (body !== -1 && functionSource.kinds[body] !== SyntaxKind.Block)
+    while (body !== -1) {
+      const bodyKind = functionSource.kinds[body];
+      if (bodyKind === SyntaxKind.Block) break;
       body = functionSource.nextSiblings[body];
+    }
     if (body === -1) return false;
     const statement = functionSource.firstChildren[body];
-    if (statement === -1 || functionSource.kinds[statement] !== SyntaxKind.ReturnStatement ||
-        functionSource.nextSiblings[statement] !== -1) return false;
+    if (statement === -1) return false;
+    if (functionSource.kinds[statement] !== SyntaxKind.ReturnStatement) return false;
+    if (functionSource.nextSiblings[statement] !== -1) return false;
     const returnValue = functionSource.firstChildren[statement];
-    return returnValue !== -1 &&
-      isFloatTableExpression(functionSource, returnValue, ctx, depth + 1);
+    if (returnValue === -1) return false;
+    return isFloatTableExpression(functionSource, returnValue, ctx, depth + 1);
   }
   if (kind === SyntaxKind.PrefixUnaryExpression) {
     const operand = table.firstChildren[expression];
     const operator = table.operatorKinds[expression];
-    if (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken)
-      return operand >= 0 && isFloatTableExpression(table, operand, ctx, depth + 1);
-    return operator === SyntaxKind.MinusToken && operand >= 0 &&
-      (isFloatTableExpression(table, operand, ctx, depth + 1) ||
-       table.kinds[operand] === SyntaxKind.NumericLiteral &&
-       numericLiteralValue(table, operand) === 0);
+    if (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) {
+      if (operand < 0) return false;
+      return isFloatTableExpression(table, operand, ctx, depth + 1);
+    }
+    if (operator !== SyntaxKind.MinusToken || operand < 0) return false;
+    if (isFloatTableExpression(table, operand, ctx, depth + 1)) return true;
+    if (table.kinds[operand] !== SyntaxKind.NumericLiteral) return false;
+    return numericLiteralValue(table, operand) === 0;
   }
   if (kind === SyntaxKind.PostfixUnaryExpression) {
     const operand = table.firstChildren[expression];
     const operator = table.operatorKinds[expression];
-    return (operator === SyntaxKind.PlusPlusToken || operator === SyntaxKind.MinusMinusToken) &&
-      operand >= 0 && isFloatTableExpression(table, operand, ctx, depth + 1);
+    if (operator !== SyntaxKind.PlusPlusToken && operator !== SyntaxKind.MinusMinusToken)
+      return false;
+    if (operand < 0) return false;
+    return isFloatTableExpression(table, operand, ctx, depth + 1);
   }
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[expression];
@@ -112,26 +126,26 @@ export function isFloatTableExpression(
     const whenFalse = whenTrue < 0 ? -1 : table.nextSiblings[whenTrue];
     // Only classify a conditional as float when every runtime arm is already
     // in the float64 representation. Mixed int/float arms need per-arm casts.
-    return whenTrue >= 0 && whenFalse >= 0 &&
-      isFloatTableExpression(table, whenTrue, ctx, depth + 1) &&
-      isFloatTableExpression(table, whenFalse, ctx, depth + 1);
+    if (whenTrue < 0 || whenFalse < 0) return false;
+    if (!isFloatTableExpression(table, whenTrue, ctx, depth + 1)) return false;
+    return isFloatTableExpression(table, whenFalse, ctx, depth + 1);
   }
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = table.operatorKinds[expression];
     const left = table.firstChildren[expression];
     const right = left < 0 ? -1 : table.nextSiblings[left];
     if (operator === SyntaxKind.AmpersandAmpersandToken || operator === SyntaxKind.BarBarToken)
-      return left >= 0 && right >= 0 &&
-        isFloatTableExpression(table, left, ctx, depth + 1) &&
-        isFloatTableExpression(table, right, ctx, depth + 1);
+      if (left < 0 || right < 0) return false;
+      if (!isFloatTableExpression(table, left, ctx, depth + 1)) return false;
+      return isFloatTableExpression(table, right, ctx, depth + 1);
     if (operator !== SyntaxKind.PlusToken && operator !== SyntaxKind.MinusToken &&
         operator !== SyntaxKind.AsteriskToken && operator !== SyntaxKind.SlashToken)
       return false;
     // JavaScript division always produces a Number and may produce a
     // fractional result even when both operands are integer-valued.
-    return operator === SyntaxKind.SlashToken ||
-      isFloatTableExpression(table, left, ctx, depth + 1) ||
-      isFloatTableExpression(table, right, ctx, depth + 1);
+    if (operator === SyntaxKind.SlashToken) return true;
+    if (isFloatTableExpression(table, left, ctx, depth + 1)) return true;
+    return isFloatTableExpression(table, right, ctx, depth + 1);
   }
   return false;
 }
