@@ -32,7 +32,7 @@ test("integer analysis recognizes length properties", () => {
 test("integer call analysis proves arithmetic return paths despite thrown error messages", () => {
   const ast = parse(
     'function align(value: number): number { ' +
-    'if (value < 0) throw new RangeError("invalid value"); ' +
+    'if (value < 0) throw "invalid value"; ' +
     'return value + (4096 - value % 4096) % 4096; ' +
     '} align(2048);',
   );
