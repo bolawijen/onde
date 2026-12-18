@@ -44,6 +44,7 @@ import { tableElementAccess, expressionElementAccess, canLowerTableElementIndex 
 import { assignElementExpression } from "./eval-element-assignment";
 import { argvStringEquals } from "./eval-argv";
 import { arrayLiteralElements } from "./eval-array";
+import { arrayLiteralExpression } from "./array";
 import { loopStep } from "./eval-step";
 import { binOpFromOperator } from "./eval-operators";
 import { BIN_POW } from "./ops";
@@ -89,7 +90,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
       return true;
 
     case SyntaxKind.ArrayLiteralExpression:
-      return true;
+      return arrayLiteralExpression(dest, expr, ctx, index, evalExpression);
 
     case SyntaxKind.TemplateExpression: {
       if (!table) return false;
