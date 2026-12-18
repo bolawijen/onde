@@ -1,12 +1,13 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
-import { numericLiteralIsSafeInteger } from "../parser/ast";
+import { numericLiteralIsSafeInteger, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 import { constantNumber } from "./eval-constants";
+import { evalSourceString } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
 import { funcIndexById } from "./functions";
@@ -56,13 +57,29 @@ function integerBinaryExpression(table: AstTable, index: number, ctx: CompilerCo
   const left = table.firstChildren[index];
   const right = table.nextSiblings[left];
   const operator = table.operatorKinds[index];
+  if (left < 0 || right < 0 || !isIntegerExpression(table, left, ctx)) return false;
+  const shift = operator === SyntaxKind.LessThanLessThanToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanToken ||
+    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken;
+  if (shift) {
+    // JavaScript ToUint32 coercion makes finite fractional, boolean, nullish,
+    // and static string counts valid; the shift result is still an Int32/Uint32.
+    const kind = table.kinds[right];
+    if (kind === SyntaxKind.NumericLiteral)
+      return Number.isFinite(numericLiteralValue(table, right));
+    if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ||
+        kind === SyntaxKind.NullKeyword) return true;
+    if (kind === SyntaxKind.Identifier &&
+        (astTextEquals(table, right, "undefined") || astTextEquals(table, right, "NaN") ||
+         astTextEquals(table, right, "Infinity"))) return true;
+    return evalSourceString(table, right, ctx) !== undefined ||
+      constantNumber(table, right, ctx) !== undefined ||
+      isIntegerExpression(table, right, ctx);
+  }
   return (operator === SyntaxKind.PlusToken || operator === SyntaxKind.MinusToken ||
     operator === SyntaxKind.AsteriskToken || operator === SyntaxKind.PercentToken ||
     operator === SyntaxKind.AmpersandToken || operator === SyntaxKind.BarToken ||
-    operator === SyntaxKind.CaretToken || operator === SyntaxKind.LessThanLessThanToken ||
-    operator === SyntaxKind.GreaterThanGreaterThanToken ||
-    operator === SyntaxKind.GreaterThanGreaterThanGreaterThanToken) &&
-    isIntegerExpression(table, left, ctx) && isIntegerExpression(table, right, ctx);
+    operator === SyntaxKind.CaretToken) && isIntegerExpression(table, right, ctx);
 }
 
 function integerPropertyExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
