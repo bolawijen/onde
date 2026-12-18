@@ -9,7 +9,8 @@ import { readIntern, readNumericConstant, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
-  addImm, addReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
+  addImm, addReg, cmp, cvtsi2sd, cvttsd2si, divMod, floatBinary, imulImm, imulReg,
+  jccFalse, jmp, movFloatImm, movImm, movQXmmFromReg, movReg, patchJump,
   leaScaleAdd, neg, popReg, pushReg, signExtend32To64, subImm, subReg,
 } from "./control-flow";
 import {
@@ -28,6 +29,11 @@ import { loadNameLocation } from "./local-storage";
 const RAX = 0;
 const R10 = 10;
 const R11 = 11;
+const XMM0 = 0;
+const XMM1 = 1;
+const XMM2 = 2;
+const XMM3 = 3;
+const UINT32_MODULUS = 4294967296;
 
 type ExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
@@ -96,6 +102,35 @@ function applyRegisterOperation(dest: number, op: BinOp, reg: number, ctx: Compi
     case BIN_XOR: bitwise32Reg(SyntaxKind.CaretToken, dest, reg, ctx); signExtend32To64(dest, ctx); return true;
   }
   return false;
+}
+
+/**
+ * Apply JavaScript ToInt32 to a float64 bit-pattern held in a GPR.
+ * Reducing by 2^32 before CVTTSD2SI keeps the conversion in range for every
+ * representable finite Number; values whose spacing already exceeds 2^32
+ * naturally reduce to zero. NaN and infinities also produce zero.
+ */
+export function float64ToInt32(dest: number, value: number, ctx: CompilerContext): boolean {
+  const temporaries: number[] = [];
+  for (const register of [RAX, R10, R11]) {
+    if (register !== dest && register !== value) temporaries.push(register);
+  }
+  if (temporaries.length < 2) return false;
+  const quotient = temporaries[0];
+  const modulus = temporaries[1];
+
+  movQXmmFromReg(XMM0, value, ctx);
+  movFloatImm(modulus, UINT32_MODULUS, ctx);
+  movQXmmFromReg(XMM1, modulus, ctx);
+  floatBinary(SyntaxKind.SlashToken, XMM0, XMM1, ctx);
+  cvttsd2si(quotient, XMM0, ctx);
+  cvtsi2sd(XMM1, quotient, ctx);
+  movQXmmFromReg(XMM2, modulus, ctx);
+  floatBinary(SyntaxKind.AsteriskToken, XMM1, XMM2, ctx);
+  movQXmmFromReg(XMM3, value, ctx);
+  floatBinary(SyntaxKind.MinusToken, XMM3, XMM1, ctx);
+  cvttsd2si(dest, XMM3, ctx);
+  return true;
 }
 
 function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: CompilerContext): boolean {
@@ -189,6 +224,14 @@ function applyShiftOperation(
   // << and >> produce signed Int32 values; >>> produces Uint32.
   if (op !== BIN_USHR) signExtend32To64(dest, ctx);
   return true;
+}
+
+/** Apply a bitwise operator to an already materialized Int32 right operand. */
+export function applyBitwiseRegisterOperation(
+  dest: number, op: BinOp, rightRegister: number, ctx: CompilerContext,
+): boolean {
+  if (op !== BIN_AND && op !== BIN_OR && op !== BIN_XOR) return false;
+  return applyRegisterOperation(dest, op, rightRegister, ctx);
 }
 
 export function applyBinaryOperation(
