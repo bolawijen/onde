@@ -12,7 +12,12 @@ import type { CmpOp } from "./ops";
 import { CMP_EQ, CMP_NE, CMP_LT, CMP_LE, CMP_GT, CMP_GE, cmpOpOf, swapCmp } from "./ops";
 import { argvIndex, stringLiteralValue } from "./eval-strings";
 import { compareArgvString } from "./eval-argv";
-import { stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength, bufferSigned, bufferSize, numericLiteral, objectPropertyOffset, objectPropertySlotById } from "./tables";
+import {
+  stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength,
+  bufferSigned, bufferSize, numericLiteral, objectPropertyOffset, objectPropertySlotById,
+  evalSourceString, decodeSourceString,
+} from "./tables";
+import { constantNumber } from "./eval-constants";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 
@@ -231,15 +236,57 @@ function resolveTableOperand(table: AstTable, operand: number, scratch: number, 
 
 // Resolve statically-known own-property membership for object literals and
 // function parameters whose layout was inferred from their call sites.
-function knownTableObjectHasProperty(
-  table: AstTable, objectNode: number, propertyNode: number, ctx: CompilerContext,
-): boolean | undefined {
-  let property = readUtf8(table.source, table.starts[propertyNode], nodeLength(table, propertyNode));
-  if (property.length >= 2 && (property[0] === "\"" || property[0] === "'") &&
-      property[property.length - 1] === property[0])
-    property = property.slice(1, -1);
-  if (property.length === 0) return undefined;
+function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
+  if (node < 0) return undefined;
+  const stringValue = evalSourceString(table, node, ctx);
+  if (stringValue !== undefined) return stringValue;
+  const kind = table.kinds[node];
+  if (kind === SyntaxKind.NumericLiteral) {
+    const value = Number(readUtf8(table.source, table.starts[node], nodeLength(table, node)).replace(/_/g, ""));
+    return Number.isFinite(value) ? String(value) : undefined;
+  }
+  if (kind === SyntaxKind.TrueKeyword) return "true";
+  if (kind === SyntaxKind.FalseKeyword) return "false";
+  if (kind === SyntaxKind.NullKeyword) return "null";
+  const numeric = constantNumber(table, node, ctx);
+  return numeric !== undefined && Number.isFinite(numeric) ? String(numeric) : undefined;
+}
 
+function literalObjectHasProperty(
+  table: AstTable, object: number, property: string, ctx: CompilerContext, depth = 0,
+): boolean | undefined {
+  if (depth > 32) return undefined;
+  let incomplete = false;
+  for (let member = table.firstChildren[object]; member !== -1; member = table.nextSiblings[member]) {
+    const kind = table.kinds[member];
+    if (kind === SyntaxKind.SpreadAssignment) {
+      const source = table.firstChildren[member];
+      if (source < 0) { incomplete = true; continue; }
+      const spreadObject = knownTableObjectHasProperty(table, source, property, ctx, depth + 1);
+      if (spreadObject === true) return true;
+      if (spreadObject === undefined) incomplete = true;
+      continue;
+    }
+    if (kind !== SyntaxKind.PropertyAssignment && kind !== SyntaxKind.ShorthandPropertyAssignment) {
+      incomplete = true;
+      continue;
+    }
+    const name = table.firstChildren[member];
+    if (name < 0) { incomplete = true; continue; }
+    const nameKind = table.kinds[name];
+    let key: string | undefined;
+    if (nameKind === SyntaxKind.Identifier) key = readUtf8(table.source, table.starts[name], nodeLength(table, name));
+    else key = staticPropertyKey(table, name, ctx);
+    if (key === undefined) { incomplete = true; continue; }
+    if (key === property) return true;
+  }
+  return incomplete ? undefined : false;
+}
+
+function knownTableObjectHasProperty(
+  table: AstTable, objectNode: number, property: string, ctx: CompilerContext, depth = 0,
+): boolean | undefined {
+  if (depth > 32) return undefined;
   let object = objectNode;
   while (object !== -1 && (
     table.kinds[object] === SyntaxKind.ParenthesizedExpression ||
@@ -249,25 +296,11 @@ function knownTableObjectHasProperty(
   )) object = table.firstChildren[object];
   if (object < 0) return undefined;
 
-  if (table.kinds[object] === SyntaxKind.ObjectLiteralExpression) {
-    for (let member = table.firstChildren[object]; member !== -1; member = table.nextSiblings[member]) {
-      if (table.kinds[member] !== SyntaxKind.PropertyAssignment) continue;
-      const name = table.firstChildren[member];
-      if (name === -1) continue;
-      const kind = table.kinds[name];
-      if (kind !== SyntaxKind.Identifier && kind !== SyntaxKind.StringLiteral &&
-          kind !== SyntaxKind.NumericLiteral) continue;
-      let nameText = readUtf8(table.source, table.starts[name], nodeLength(table, name));
-      if (kind === SyntaxKind.StringLiteral && nameText.length >= 2)
-        nameText = nameText.slice(1, -1);
-      if (nameText === property) return true;
-    }
-    return false;
-  }
-  if (table.kinds[object] !== SyntaxKind.Identifier) return undefined;
+  if (table.kinds[object] === SyntaxKind.ObjectLiteralExpression)
+    return literalObjectHasProperty(table, object, property, ctx, depth + 1);
 
-  const name = readUtf8(table.source, table.starts[object], nodeLength(table, object));
-  const id = readIntern(name, ctx);
+  if (table.kinds[object] !== SyntaxKind.Identifier) return undefined;
+  const id = readIntern(astText(table, object), ctx);
   if (id < 0) return undefined;
   let layout = ctx.objectLayouts[id] ?? -1;
   if (ctx.activeFunction >= 0) {
@@ -293,7 +326,9 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
     const propertyNode = table.firstChildren[index];
     const objectNode = propertyNode === -1 ? -1 : table.nextSiblings[propertyNode];
     if (propertyNode === -1 || objectNode === -1) return undefined;
-    const present = knownTableObjectHasProperty(table, objectNode, propertyNode, ctx);
+    const key = staticPropertyKey(table, propertyNode, ctx);
+    if (key === undefined) return undefined;
+    const present = knownTableObjectHasProperty(table, objectNode, key, ctx);
     if (present === undefined) return undefined;
     movImm(R_R10, present ? 1 : 0, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
