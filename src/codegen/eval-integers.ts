@@ -101,12 +101,48 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
   return slot >= 0 && ctx.objectPropValueTypes[slot] === PROP_NUMBER;
 }
 
+
+function isAstTableIntegerArrayElement(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const object = table.firstChildren[index];
+  if (object < 0 || table.kinds[object] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[object];
+  const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+  if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
+
+  const field =
+    astTextEquals(table, property, "kinds") ||
+    astTextEquals(table, property, "firstChildren") ||
+    astTextEquals(table, property, "nextSiblings") ||
+    astTextEquals(table, property, "starts") ||
+    astTextEquals(table, property, "operatorKinds") ||
+    astTextEquals(table, property, "numericValues") ||
+    astTextEquals(table, property, "nameIds") ||
+    astTextEquals(table, property, "literalStarts") ||
+    astTextEquals(table, property, "literalLengths") ||
+    astTextEquals(table, property, "literalValid") ||
+    astTextEquals(table, property, "parameterTypes") ||
+    astTextEquals(table, property, "returnTypes") ||
+    astTextEquals(table, property, "flags") ||
+    astTextEquals(table, property, "tails") ||
+    astTextEquals(table, property, "owners") ||
+    astTextEquals(table, property, "ends");
+  if (!field || ctx.activeFunction < 0) return false;
+
+  const receiverId = astNameId(table, receiver, ctx);
+  const start = ctx.funcParamStarts[ctx.activeFunction] ?? 0;
+  const count = ctx.funcParamCounts[ctx.activeFunction] ?? 0;
+  for (let parameter = 0; parameter < count; parameter++)
+    if (ctx.funcParamNames[start + parameter] === receiverId) return true;
+  return false;
+}
+
 function integerElementExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const object = table.firstChildren[index];
   if (object < 0) return false;
   if (table.kinds[object] === SyntaxKind.PropertyAccessExpression) {
     // Compiler-owned sequence slots are numeric: bytes for Bytes buffers and
     // machine words for context vectors such as patchOffsets and patchIndexes.
+    if (isAstTableIntegerArrayElement(table, index, ctx)) return true;
     if (contextSequenceElementSize(table, object, ctx) !== undefined) return true;
     const receiver = table.firstChildren[object];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
