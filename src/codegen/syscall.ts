@@ -68,13 +68,12 @@ export function mmapRegister(sizeRegister: number, dest: number, ctx: CompilerCo
 // exit(code): mov eax, SYS_exit ; mov edi, code ; syscall
 export function exitProcess(ctx: CompilerContext, code = 0): void {
   if (!Number.isSafeInteger(code)) return;
-  const instructions = ctx.instructs;
-  instructions.push(
+  ctx.instructs.push(
     0xb8, SYS_EXIT, 0x00, 0x00, 0x00,
   );
-  if ((code & 0xff) === 0) instructions.push(0x31, 0xff); // xor edi, edi
-  if ((code & 0xff) !== 0) instructions.push(0xbf, code & 0xff, 0, 0, 0); // mov edi, code & 0xff
-  instructions.push(0x0f, 0x05);
+  if ((code & 0xff) === 0) ctx.instructs.push(0x31, 0xff); // xor edi, edi
+  if ((code & 0xff) !== 0) ctx.instructs.push(0xbf, code & 0xff, 0, 0, 0); // mov edi, code & 0xff
+  ctx.instructs.push(0x0f, 0x05);
 }
 
 export function exitProcessReg(reg: number, ctx: CompilerContext): void {
