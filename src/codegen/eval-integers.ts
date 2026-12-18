@@ -47,6 +47,17 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
     Number.isSafeInteger(ctx.objectPropValues[slot]);
 }
 
+function integerElementExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  const object = table.firstChildren[index];
+  if (object < 0 || table.kinds[object] !== SyntaxKind.Identifier) return false;
+  const id = astNameId(table, object, ctx);
+  if (id < 0) return false;
+  if (ctx.arrayVars[id] === 1) return ctx.integerArrayVars[id] === 1;
+  // Typed-array and byte-buffer elements are integer values. Runtime string
+  // arrays are handled by the arrayVars branch above.
+  return (ctx.bufferSizes[id] ?? 0) > 0 && ctx.runtimeStringVars[id] !== 1;
+}
+
 function integerCallExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const callee = table.firstChildren[index];
   if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
@@ -110,6 +121,8 @@ function integerKindExpression(table: AstTable, index: number, ctx: CompilerCont
       return integerBinaryExpression(table, index, ctx);
     case SyntaxKind.PropertyAccessExpression:
       return integerPropertyExpression(table, index, ctx);
+    case SyntaxKind.ElementAccessExpression:
+      return integerElementExpression(table, index, ctx);
     case SyntaxKind.CallExpression:
       return integerCallExpression(table, index, ctx);
     default:
