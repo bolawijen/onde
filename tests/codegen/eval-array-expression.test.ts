@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
 import { generateModules } from "../../src/codegen";
+import { readIntern } from "../../src/name";
+import { compile } from "../harness";
 import { expr } from "../../src/codegen/eval";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
@@ -79,4 +81,16 @@ test("array literal call arguments preserve previously lowered ABI arguments", (
   expect(ctx.callFuncs.length).toBe(1);
   expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
+  const ctx = compile(
+    'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',
+  );
+  const valuesId = readIntern("values", ctx);
+
+  expect(ctx.arrayVars[valuesId]).toBe(1);
+  expect(ctx.bufferLengths[valuesId]).toBe(6);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
 });
