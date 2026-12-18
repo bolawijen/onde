@@ -78,14 +78,22 @@ export function funcIndexInSource(name: string, source: AstTable, ctx: CompilerC
 /** Resolve a function from an already interned packed-AST identifier. */
 export function funcIndexInSourceById(id: number, source: AstTable, ctx: CompilerContext): number {
   if (id < 0) return -1;
+  let uniqueFallback = -1;
+  let fallbackAmbiguous = false;
+  let sourceFallback = -1;
+  let sourceFallbackAmbiguous = false;
+
   for (let i = 0; i < ctx.funcNames.length; i++) {
     if (ctx.funcNames[i] !== id) continue;
+    if (uniqueFallback === -1) uniqueFallback = i;
+    else fallbackAmbiguous = true;
+
     const owner = ctx.funcOwnerSources[i] as AstTable | undefined;
+    const bodySource = ctx.funcSources[i] as AstTable | undefined;
     if (owner === source) {
       // An unaliased named import has the same local and exported symbol
       // name. Resolve it to the original function record instead of creating
       // a second call target for an otherwise identical body.
-      const bodySource = ctx.funcSources[i] as AstTable | undefined;
       if (bodySource && bodySource !== source) {
         for (let original = 0; original < ctx.funcNames.length; original++) {
           if (original !== i && ctx.funcNames[original] === id &&
@@ -96,23 +104,18 @@ export function funcIndexInSourceById(id: number, source: AstTable, ctx: Compile
       }
       return i;
     }
-    // A parser wrapper can preserve the backing source object. Use that
-    // identity only when it identifies one owner: distinct modules may have
-    // byte-for-byte identical contents and must not share private functions.
-    if (owner === undefined || owner.source !== source.source) continue;
-    let ambiguous = false;
-    for (let other = 0; other < ctx.funcOwnerSources.length; other++) {
-      const otherOwner = ctx.funcOwnerSources[other] as AstTable | undefined;
-      let sameSource = false;
-      if (otherOwner !== undefined) sameSource = otherOwner.source === source.source;
-      if (other !== i && ctx.funcNames[other] === id && sameSource) {
-        ambiguous = true;
-        break;
-      }
+
+    const candidateSource = owner ?? bodySource;
+    if (candidateSource?.source === source.source && source.source !== undefined) {
+      if (sourceFallback !== -1) sourceFallbackAmbiguous = true;
+      else sourceFallback = i;
     }
-    if (!ambiguous) return i;
   }
-  return -1;
+
+  if (!sourceFallbackAmbiguous && sourceFallback >= 0) return sourceFallback;
+  // Public helpers may be given a freshly parsed view of the same source.
+  // A unique symbol match is safe; repeated names across modules stay ambiguous.
+  return !fallbackAmbiguous ? uniqueFallback : -1;
 }
 
 // Record a call site: the rel32 operand to patch, and the callee it targets.
