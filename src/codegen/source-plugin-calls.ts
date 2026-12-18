@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import { addWarning } from "../diagnostic";
-import { NAME_VAR_COUNT, internTextEquals, isNameVarRegister, nameVarRegister, readIntern, readInternText, readNameLocation, readNameId, readNumericConstant, writeIntern } from "../name";
+import { NAME_VAR_COUNT, internTextEquals, readQualifiedInternId, isNameVarRegister, nameVarRegister, readIntern, readInternText, readNameLocation, readNameId, readNumericConstant, writeIntern } from "../name";
 import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeArg, writeArgList } from "./args";
 import { resolveMember } from "../plugin";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
@@ -348,14 +348,17 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
     }
     const property = sourceTable.nextSiblings[receiver];
     if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
-    const moduleName = astText(sourceTable, receiver);
-    const memberName = astText(sourceTable, property);
+    const receiverId = astNameId(sourceTable, receiver, ctx);
+    const memberId = astNameId(sourceTable, property, ctx);
+    const nameId = readQualifiedInternId(receiverId, memberId, ctx);
+    if (nameId >= 0 && ctx.imports.includes(nameId))
+      return { nameId, member: ctx.builtins[nameId] as SourceCallEmitter | undefined };
+
+    const moduleName = readInternText(receiverId, ctx) ?? astText(sourceTable, receiver);
+    const memberName = readInternText(memberId, ctx) ?? astText(sourceTable, property);
     const name = `${moduleName}.${memberName}`;
-    const nameId = readIntern(name, ctx);
-    const member = ctx.imports.includes(nameId)
-      ? ctx.builtins[nameId] as SourceCallEmitter | undefined
-      : resolveMember(moduleName, memberName, ctx);
-    return { name, nameId, member };
+    const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
+    return { name, nameId: fallbackId, member: resolveMember(moduleName, memberName, ctx) };
   }
   if (sourceTable.kinds[callee] === SyntaxKind.Identifier) {
     const id = astNameId(sourceTable, callee, ctx);
