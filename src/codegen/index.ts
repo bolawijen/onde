@@ -101,7 +101,8 @@ function moduleSources(entry: AstTable, dependencies: LinkedSource[]): AstTable[
 function dependencyImports(dependencies: LinkedSource[]): LinkedImport[] | undefined {
   const imports: LinkedImport[] = [];
   let hasLinkedIdentity = false;
-  for (const dependency of dependencies) {
+  for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
+    const dependency = dependencies[dependencyIndex];
     if (dependency.importerId !== undefined || dependency.sourceId !== undefined)
       hasLinkedIdentity = true;
     if (dependency.importerId !== undefined && dependency.sourceId !== undefined)
