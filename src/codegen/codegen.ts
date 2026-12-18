@@ -20,6 +20,7 @@ import { switchStatement, switchStatementTable } from "./switch";
 import { addWarning, notLowered, warnUnsupported } from "../diagnostic";
 import type { AstTable } from "../parser/ast";
 import { nodeLength } from "../parser/ast";
+import { astNameId, astTextEquals } from "./ast-text";
 import { visitExpressionStatement } from "./expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { arrayLiteralElements } from "./eval-array";
@@ -183,8 +184,8 @@ function throwValueNode(table: AstTable, index: number): number | undefined {
     if (table.kinds[callee] === SyntaxKind.CallExpression)
       callee = table.firstChildren[callee];
     if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
-    const name = readUtf8(table.source, table.starts[callee], nodeLength(table, callee));
-    if (name !== "Error" && name !== "TypeError" && name !== "RangeError") return undefined;
+    if (!astTextEquals(table, callee, "Error") && !astTextEquals(table, callee, "TypeError") &&
+        !astTextEquals(table, callee, "RangeError")) return undefined;
     value = table.nextSiblings[callee];
     if (value === -1 || table.nextSiblings[value] !== -1) return undefined;
   }
@@ -447,7 +448,7 @@ function forOfArrayValues(table: AstTable, iterable: number, ctx: CompilerContex
     } else if (table.kinds[element] === SyntaxKind.TrueKeyword || table.kinds[element] === SyntaxKind.FalseKeyword) {
       values.push({ imm: table.kinds[element] === SyntaxKind.TrueKeyword ? 1 : 0 });
     } else if (table.kinds[element] === SyntaxKind.Identifier) {
-      const id = readIntern(readUtf8(table.source, table.starts[element], nodeLength(table, element)), ctx);
+      const id = astNameId(table, element, ctx);
       const reg = readNameId(id, ctx);
       if (reg === undefined) return undefined;
       values.push({ reg });
@@ -1179,7 +1180,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           while (pending.length > 0 && !catchBindingIsRead) {
             const current = pending.pop()!;
             if (table.kinds[current] === SyntaxKind.Identifier &&
-                readUtf8(table.source, table.starts[current], nodeLength(table, current)) === catchBindingName) {
+                astTextEquals(table, current, catchBindingName)) {
               catchBindingIsRead = true;
               break;
             }
