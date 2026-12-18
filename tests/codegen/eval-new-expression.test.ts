@@ -23,6 +23,30 @@ test("native NewExpression lowers typed arrays outside variable initializers", (
   expect(ctx.warnings.size).toBe(0);
 });
 
+test("native ArrayBuffer NewExpression allocates its fixed backing bytes", () => {
+  const { table, index } = nativeNewExpression("consume(new ArrayBuffer(8));");
+  const ctx = createContext();
+
+  expect(expr(0, table, ctx, index)).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.warnings.size).toBe(0);
+});
+
+test("native ArrayBuffer and DataView lower the selfhost float byte path", () => {
+  const table = parse(
+    "const value = 1.5; " +
+    "const storage = new ArrayBuffer(8); " +
+    "const view = new DataView(storage); " +
+    "view.setFloat64(0, value, true); " +
+    "const firstByte = view.getUint8(0);",
+  );
+  const ctx = createContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native typed-array constructors fold constant integer capacities", () => {
   const { table, index } = nativeNewExpression("consume(new Uint16Array(2 + 2));");
   const ctx = createContext();

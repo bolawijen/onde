@@ -8,7 +8,7 @@ import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteInde
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
-import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, bytesTableCall } from "./bytes";
+import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, arrayBufferCapacity, arrayBufferConstruction, allocArrayBufferById, dataViewSourceId, dataViewConstruction, allocDataViewByIds, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatExpressionStep, floatTableAssignment, floatTableStep, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
@@ -540,7 +540,9 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.NewExpression:
-      return mapConstruction(dest, expr, ctx, index) ||
+      return arrayBufferConstruction(dest, expr, ctx, index) ||
+        dataViewConstruction(dest, expr, ctx, index) ||
+        mapConstruction(dest, expr, ctx, index) ||
         setConstruction(dest, expr, ctx, index) ||
         typedArrayConstruction(dest, expr, ctx, index);
 
@@ -1295,6 +1297,12 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
           (list.kinds[argument] === SyntaxKind.TypeReference ||
            list.kinds[argument] === SyntaxKind.TypeArgument)) argument = list.nextSiblings[argument];
       const lastArgument = argument === -1 ? -1 : list.nextSiblings[argument];
+      const arrayBufferSize = arrayBufferCapacity(list, nameNode, ctx);
+      if (arrayBufferSize !== undefined && allocArrayBufferById(nameId, arrayBufferSize, ctx))
+        return;
+      const dataViewSource = dataViewSourceId(list, nameNode, ctx);
+      if (dataViewSource !== undefined && allocDataViewByIds(nameId, dataViewSource, ctx))
+        return;
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
           lastArgument === -1 && astTextEquals(list, callee, "Bytes") === true &&
           list.kinds[argument] === SyntaxKind.PropertyAccessExpression) {
