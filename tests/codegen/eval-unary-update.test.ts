@@ -27,6 +27,13 @@ function lower(source: string) {
     isFloat() {
       return false;
     },
+    isFloatTable() {
+      return false;
+    },
+    evaluateFloat(dest, _table, context) {
+      movImm(dest, 41, context);
+      return true;
+    },
     updateName(_nameId, increment, context) {
       updates.push(increment);
       movImm(12, increment ? 42 : 40, context);
