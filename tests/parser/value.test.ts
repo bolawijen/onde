@@ -1,4 +1,4 @@
-import { nodeLength, operatorText } from "../../src/parser/ast";
+import { nodeLength, numericLiteralIsSafeInteger, operatorText } from "../../src/parser/ast";
 import { test, expect } from "bun:test";
 import { lex } from "../../src/parser/lexer";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -250,4 +250,29 @@ test("parses other scalar values in array and object literals", () => {
   }
   expect(array.kinds).toContain(SyntaxKind.ArrayLiteralExpression);
   expect(object.kinds.filter((kind) => kind === SyntaxKind.PropertyAssignment)).toHaveLength(9);
+});
+
+test("checks safe integer numeric tokens directly from source bytes", () => {
+  const cases: Array<[string, boolean]> = [
+    ["0", true],
+    ["1_000", true],
+    ["0xff", true],
+    ["0b101", true],
+    ["0o77", true],
+    ["1.2e1", true],
+    ["1.20e1", true],
+    ["120e-1", true],
+    ["100000000000000000000e-20", true],
+    ["9007199254740991", true],
+    ["90071992547409910e-1", true],
+    ["9007199254740992", false],
+    ["1.5", false],
+    ["1e-1", false],
+    ["1e16", false],
+  ];
+  for (const [literal, expected] of cases) {
+    const ast = parse(toBytes(`[${literal}];`));
+    const node = ast.kinds.findIndex(kind => kind === SyntaxKind.NumericLiteral);
+    expect(numericLiteralIsSafeInteger(ast, node), literal).toBe(expected);
+  }
 });

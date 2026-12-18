@@ -1,6 +1,7 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
+import { numericLiteralIsSafeInteger } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
@@ -122,7 +123,7 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
       hasReturn = true;
     }
     if (kind === SyntaxKind.NumericLiteral &&
-        !Number.isSafeInteger(constantNumber(source, node, ctx))) return false;
+        !numericLiteralIsSafeInteger(source, node)) return false;
     if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
         kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.ObjectLiteralExpression ||
         kind === SyntaxKind.ArrayLiteralExpression) return false;
@@ -135,11 +136,13 @@ function integerCallExpression(table: AstTable, index: number, ctx: CompilerCont
 }
 
 export function isIntegerExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
-  return integerConstantExpression(table, index, ctx) ||
-    integerKindExpression(table, index, ctx);
+  return integerKindExpression(table, index, ctx) ||
+    integerConstantExpression(table, index, ctx);
 }
 
 function integerConstantExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
+  if (table.kinds[index] === SyntaxKind.NumericLiteral)
+    return numericLiteralIsSafeInteger(table, index);
   const constant = constantNumber(table, index, ctx);
   return constant !== undefined && Number.isSafeInteger(constant);
 }

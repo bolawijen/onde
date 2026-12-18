@@ -357,6 +357,117 @@ export function nodeLength(table: AstTable, node: number): number {
   return nodeEnd(table, node) - table.starts[node];
 }
 
+/** Check a numeric token's mathematical value against the safe-integer range without decoding it. */
+export function numericLiteralIsSafeInteger(table: AstTable, node: number): boolean {
+  if (table.kinds[node] !== SyntaxKind.NumericLiteral) return false;
+  const source = table.source;
+  const start = table.starts[node];
+  const end = nodeEnd(table, node);
+  const first = source.getUint8(start);
+
+  // Base-prefixed integer literals can be accumulated directly with overflow checks.
+  if (first === 0x30 && start + 1 < end) {
+    const prefix = source.getUint8(start + 1) | 0x20;
+    const radix = prefix === 0x78 ? 16 : prefix === 0x62 ? 2 : prefix === 0x6f ? 8 : 10;
+    if (radix !== 10) {
+      let value = 0;
+      let foundDigit = false;
+      for (let at = start + 2; at < end; at++) {
+        const byte = source.getUint8(at);
+        if (byte === 0x5f) continue;
+        const digit = byte >= 0x30 && byte <= 0x39 ? byte - 0x30 :
+          byte >= 0x41 && byte <= 0x46 ? byte - 0x41 + 10 :
+          byte >= 0x61 && byte <= 0x66 ? byte - 0x61 + 10 : -1;
+        if (digit < 0 || digit >= radix) return false;
+        if (value > (Number.MAX_SAFE_INTEGER - digit) / radix) return false;
+        value = value * radix + digit;
+        foundDigit = true;
+      }
+      return foundDigit;
+    }
+  }
+
+  // Split the decimal exponent without creating a temporary string.
+  let mantissaEnd = end;
+  let exponent = 0;
+  let exponentSign = 1;
+  for (let at = start; at < end; at++) {
+    const byte = source.getUint8(at);
+    if (byte !== 0x65 && byte !== 0x45) continue;
+    mantissaEnd = at;
+    at++;
+    if (at < end && (source.getUint8(at) === 0x2b || source.getUint8(at) === 0x2d)) {
+      if (source.getUint8(at) === 0x2d) exponentSign = -1;
+      at++;
+    }
+    let exponentDigits = 0;
+    for (; at < end; at++) {
+      const digitByte = source.getUint8(at);
+      if (digitByte === 0x5f) continue;
+      if (digitByte < 0x30 || digitByte > 0x39) return false;
+      exponent = Math.min(1000, exponent * 10 + digitByte - 0x30);
+      exponentDigits++;
+    }
+    if (exponentDigits === 0) return false;
+    break;
+  }
+  exponent *= exponentSign;
+
+  let fractionalDigits = 0;
+  let afterPoint = false;
+  let hasDigit = false;
+  let allZero = true;
+  for (let at = start; at < mantissaEnd; at++) {
+    const byte = source.getUint8(at);
+    if (byte === 0x5f) continue;
+    if (byte === 0x2e) {
+      if (afterPoint) return false;
+      afterPoint = true;
+      continue;
+    }
+    if (byte < 0x30 || byte > 0x39) return false;
+    hasDigit = true;
+    if (afterPoint) fractionalDigits++;
+    if (byte !== 0x30) allZero = false;
+  }
+  if (!hasDigit) return false;
+  if (allZero) return true;
+
+  // Drop trailing decimal zeroes before accumulation, so scaled values such as
+  // 90071992547409910e-1 can still be recognized exactly.
+  let trailingZeroes = 0;
+  let effectiveEnd = start;
+  for (let at = mantissaEnd - 1; at >= start; at--) {
+    const byte = source.getUint8(at);
+    if (byte === 0x5f || byte === 0x2e) continue;
+    if (byte === 0x30) {
+      trailingZeroes++;
+      continue;
+    }
+    effectiveEnd = at + 1;
+    break;
+  }
+  if (effectiveEnd === start) return true;
+
+  let value = 0;
+  for (let at = start; at < effectiveEnd; at++) {
+    const byte = source.getUint8(at);
+    if (byte === 0x5f || byte === 0x2e) continue;
+    const digit = byte - 0x30;
+    if (value > (Number.MAX_SAFE_INTEGER - digit) / 10) return false;
+    value = value * 10 + digit;
+  }
+
+  let scale = exponent - fractionalDigits + trailingZeroes;
+  if (scale < 0) return false;
+  while (scale > 0) {
+    if (value > Number.MAX_SAFE_INTEGER / 10) return false;
+    value *= 10;
+    scale--;
+  }
+  return true;
+}
+
 export function setNodeLength(table: AstTable, node: number, length: number): void {
   if (!table.building) throw new Error("cannot modify a finalized AST");
   table.ends[node] = table.starts[node] + length;
