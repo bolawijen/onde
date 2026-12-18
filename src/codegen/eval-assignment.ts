@@ -115,6 +115,11 @@ export function assignTableIdentifierValue(
 ): boolean {
   const dest = tableNameDestination(table, left, ctx);
   if (dest === undefined) return false;
+  const assignedBoolean = operator === "="
+    ? tableTypeof(table, right, ctx) === "boolean"
+    : (operator === "&&=" || operator === "||=" || operator === "??=") &&
+      tableTypeof(table, left, ctx) === "boolean" &&
+      tableTypeof(table, right, ctx) === "boolean";
   if (operator === "=") {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
   } else {
@@ -128,8 +133,7 @@ export function assignTableIdentifierValue(
   // or shorthand values consult evalSourceString().
   if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
   ctx.floatVars[nameId] = 0;
-  ctx.booleanVars[nameId] = table.kinds[right] === SyntaxKind.TrueKeyword ||
-    table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
+  ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
   callbacks.setInteger(ctx, nameId, operator === "=" ? callbacks.isInteger(table, right, ctx) : undefined);
   return true;
 }
