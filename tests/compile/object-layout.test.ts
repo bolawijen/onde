@@ -6,7 +6,6 @@ import { readIntern } from "../../src/name";
 import * as ts from "typescript";
 import { objectAccess } from "../../src/codegen/object";
 import { isStringValue } from "../../src/codegen/eval-predicates";
-import { operatorText } from "../../src/parser/ast";
 
 test("legacy property access resolves typed wrappers at every receiver depth", () => {
   const ctx = compile("const state = { nested: { value: 1 } };");
@@ -339,7 +338,7 @@ test("mixed logical operands are not classified as definitely string", () => {
   const ast = parse(source);
   const logical = Array.from({ length: ast.nodeCount }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.BinaryExpression &&
-      operatorText(ast, index) === "&&");
+      ast.operatorKinds[index] === SyntaxKind.AmpersandAmpersandToken);
 
   expect(logical).toBeDefined();
   expect(isStringValue(ast, logical!, ctx)).toBe(false);
@@ -523,7 +522,6 @@ test("table property assignments reuse nested object layout offsets", async () =
 test("optional property results never inherit a definite nested object layout", async () => {
   const { parse } = await import("../harness");
   const { objectValueLayout } = await import("../../src/codegen/eval-object-layout");
-  const { operatorText } = await import("../../src/parser/ast");
   const declarations = `
     function identity(value) { return value; }
     const state = { nested: { value: 1 } };
@@ -538,7 +536,7 @@ test("optional property results never inherit a definite nested object layout", 
   const ast = parse(source);
   const optionalAccess = Array.from({ length: ast.nodeCount }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression &&
-      operatorText(ast, index) === "?.");
+      ast.operatorKinds[index] === SyntaxKind.QuestionDotToken);
   expect(optionalAccess).toBeDefined();
   expect(objectValueLayout(ast, optionalAccess!, ctx)).toBe(-1);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -548,14 +546,14 @@ test("optional property chains are not lowered as unconditional object loads", a
   const { parse } = await import("../harness");
   const { tableObjectAccess } = await import("../../src/codegen/eval-property-access");
   const { SyntaxKind } = await import("../../src/parser/syntax");
-  const { AST_FLAG_OPTIONAL_ACCESS, operatorText } = await import("../../src/parser/ast");
+  const { AST_FLAG_OPTIONAL_ACCESS } = await import("../../src/parser/ast");
   const source = "const state = { nested: { value: 1 } }; state?.nested.value;";
   const ctx = compile(source);
   const ast = parse(source);
   const accesses = Array.from({ length: ast.nodeCount }, (_, index) => index)
     .filter((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
 
-  const optional = accesses.find((index) => operatorText(ast, index) === "?.");
+  const optional = accesses.find((index) => ast.operatorKinds[index] === SyntaxKind.QuestionDotToken);
   expect(optional).toBeDefined();
   expect(ast.flags[optional!] & AST_FLAG_OPTIONAL_ACCESS).not.toBe(0);
   expect(accesses.map((index) => tableObjectAccess(ast, index, ctx))).toEqual(
@@ -567,13 +565,12 @@ test("optional property chains are not lowered as unconditional object loads", a
 test("optional property access bypasses neither Bytes nor legacy fast paths", async () => {
   const { parse } = await import("../harness");
   const { tablePropertyAccess, expressionPropertyAccess } = await import("../../src/codegen/eval-property-access");
-  const { operatorText } = await import("../../src/parser/ast");
   const source = "const data = new Bytes(4); data?.length;";
   const ctx = compile(source);
   const ast = parse(source);
   const tableAccess = Array.from({ length: ast.nodeCount }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression &&
-      operatorText(ast, index) === "?.");
+      ast.operatorKinds[index] === SyntaxKind.QuestionDotToken);
   const tsSource = ts.createSourceFile("optional-property.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const expression = (tsSource.statements[1] as ts.ExpressionStatement).expression as ts.PropertyAccessExpression;
 
