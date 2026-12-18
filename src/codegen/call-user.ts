@@ -5,7 +5,7 @@ import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { ARG_REG_COUNT, MAX_FUNCTION_PARAM_COUNT, stackArgumentAreaSize } from "./functions";
-import { argRegister, funcIndexInSourceById, requiredFunctionParameterCount, recordCall } from "./functions";
+import { argRegister, funcIndexInSourceById, functionHasDefaultParameter, requiredFunctionParameterCount, recordCall } from "./functions";
 import { addImm, call, load, movFloatImm, movImm, movReg, popReg, pushReg, store, subImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { tableTypeof } from "./call-types";
@@ -253,9 +253,16 @@ export function sourceUserCall(
     return false;
   }
   const parameterCount = ctx.funcParamCounts[fi] ?? 0;
-  const functionSource = ctx.funcSources[fi] as AstTable;
-  const declaration = ctx.funcStmts[fi];
-  const requiredCount = requiredFunctionParameterCount(functionSource, declaration, parameterCount);
+  const functionSource = ctx.funcSources[fi] as AstTable | undefined;
+  const declaration = ctx.funcStmts[fi] ?? -1;
+  const hasAstSource = functionSource !== undefined &&
+    functionSource.firstChildren !== undefined &&
+    functionSource.parameterInitializers !== undefined;
+  const requiredCount = hasAstSource
+    ? requiredFunctionParameterCount(functionSource, declaration, parameterCount)
+    : parameterCount;
+  const hasDefaultParameters = hasAstSource &&
+    functionHasDefaultParameter(functionSource, declaration, parameterCount);
   if (argumentCount < requiredCount || argumentCount > parameterCount) {
     const expected = requiredCount === parameterCount
       ? `expects ${parameterCount} arguments`
@@ -297,8 +304,8 @@ export function sourceUserCall(
       if (parameterId !== undefined) ctx.arrayVars[parameterId] = 2;
     }
   }
-  // Pass the actual arity in a reserved caller-saved register for defaulted prologue slots.
-  movImm(11, argumentCount, ctx);
+  // Pass the actual arity only when the target prologue needs default selection.
+  if (hasDefaultParameters) movImm(11, argumentCount, ctx);
   recordCall(call(ctx), fi, ctx);
   if (ctx.activeFunction === undefined || ctx.activeFunction < 0) {
     const returnParam = ctx.funcReturnParamIndices[fi] ?? -1;
