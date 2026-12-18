@@ -4,6 +4,7 @@ import { parse } from "../harness";
 import { tableTypeof } from "../../src/codegen/call-types";
 import { astInternId, astTextEquals } from "../../src/codegen/ast-text";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { resetTables } from "../../src/codegen/tables";
 import { loadModules } from "../../src/plugin";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {
@@ -59,6 +60,15 @@ test("table typeof reads primitive annotations from packed function parameter sp
   expect(tableTypeof(table, parameterNames[1], ctx)).toBe("boolean");
   expect(tableTypeof(table, parameterNames[2], ctx)).toBe("string");
   expect(tableTypeof(table, parameterNames[3], ctx)).toBe("undefined");
+});
+
+test("module table reset clears derived undefined binding metadata", () => {
+  const ctx = createContext();
+  ctx.undefinedVars[3] = 1;
+
+  resetTables(ctx);
+
+  expect(ctx.undefinedVars.length).toBe(0);
 });
 
 test("recursive fib keeps packed parameter annotations safe during native lowering", () => {
