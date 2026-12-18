@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { astText, astTextEquals } from "./ast-text";
+import { astLiteralText, astTextEquals } from "./ast-text";
 import { numericLiteralValue } from "../parser/ast";
 
 function argvArgument(table: AstTable, index: number): number | undefined {
@@ -24,9 +24,6 @@ export function argvIndex(table: AstTable, index: number): number | undefined {
 
 export function stringLiteralValue(table: AstTable, index: number): string | undefined {
   if (table.kinds[index] !== SyntaxKind.StringLiteral) return undefined;
-  const literal = astText(table, index);
-  if (literal.length < 2 || literal[0] !== '"' && literal[0] !== "'" ||
-      literal[literal.length - 1] !== literal[0]) return undefined;
-  return literal.slice(1, -1);
+  return astLiteralText(table, index);
 }
 
