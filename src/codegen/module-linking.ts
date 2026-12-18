@@ -1,7 +1,7 @@
 
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { AST_FLAG_VAR, astLiteralText, nodeLength } from "../parser/ast";
+import { AST_FLAG_VAR, astLiteralText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { addWarning, recordWarning } from "../diagnostic";
 import { exportedLocalName, exportedNames } from "./module-symbols";
@@ -298,23 +298,20 @@ function addBindingNames(source: AstTable, node: number, names: Set<string>): vo
     return;
   }
   if (kind === SyntaxKind.BindingElement) {
-    let binding = -1;
+    let firstBinding = -1;
+    let lastBinding = -1;
     for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child]) {
       const childKind = source.kinds[child];
       if (childKind !== SyntaxKind.Identifier && childKind !== SyntaxKind.ObjectBindingPattern &&
           childKind !== SyntaxKind.ArrayBindingPattern) continue;
-      if (binding !== -1) {
-        const bindingValueStart = source.starts[binding] + nodeLength(source, binding);
-        const to = source.starts[child];
-        for (let at = bindingValueStart; at < to; at++) {
-          if (source.source.getUint8(at) === 0x3d) {
-            addBindingNames(source, binding, names);
-            return;
-          }
-        }
-      }
-      binding = child;
+      if (firstBinding === -1) firstBinding = child;
+      lastBinding = child;
     }
+    // Property aliases bind the value side after ':'. Shorthand/default
+    // bindings use the first name; the parser records the delimiter kind.
+    const binding = source.operatorKinds[node] === SyntaxKind.ColonToken
+      ? lastBinding
+      : firstBinding;
     if (binding !== -1) addBindingNames(source, binding, names);
     return;
   }
