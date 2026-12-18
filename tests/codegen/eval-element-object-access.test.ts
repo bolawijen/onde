@@ -93,6 +93,28 @@ test("native enum constants lower inside typed-array comparisons", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("finalizer frame records expose fixed-layout fields through array elements", () => {
+  const ctx = compile(
+    "function runPendingFinalizers(context) { " +
+    "const frames = [{ table: context, node: 0, breakDepth: 1, continueDepth: 2, " +
+    "localScopeDepth: 3, scopeCache: {} }]; " +
+    "const frame = frames[0]; return frame.breakDepth + frame.localScopeDepth; }",
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("PropertyAccessExpression"))).toBe(false);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("finallyFrame aliases expose their runtime scope cache field", () => {
+  const ctx = compile(
+    "function visit(context) { const finallyFrame = context.finallyStack[0]; " +
+    "return finallyFrame.scopeCache; }",
+  );
+
+  expect(Array.from(ctx.warnings).some(warning => warning.includes("PropertyAccessExpression"))).toBe(false);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("AstTable SoA columns and Bytes fields expose their runtime lengths", () => {
   const ctx = compile(
     "function countAstColumns(table) { " +
