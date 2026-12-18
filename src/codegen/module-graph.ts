@@ -53,32 +53,36 @@ function loadModuleTarget(
 }
 
 function visitModuleGraph(state: ModuleGraphState, sourceId: string, source: AstTable): void {
-  const stack: { sourceId: string; source: AstTable; imports: string[]; next: number }[] = [{
-    sourceId,
-    source,
-    imports: state.getImports(source),
-    next: 0,
-  }];
+  // Keep traversal frames in parallel columns so the runtime graph stays SoA.
+  const frameSourceIds: string[] = [sourceId];
+  const frameSources: AstTable[] = [source];
+  const frameImports: string[][] = [state.getImports(source)];
+  const frameNext: number[] = [0];
 
   // Keep depth-first discovery order without consuming the JavaScript call stack.
-  while (stack.length > 0) {
-    const frame = stack[stack.length - 1];
-    if (frame.next >= frame.imports.length) {
-      stack.pop();
+  while (frameSourceIds.length > 0) {
+    const frame = frameSourceIds.length - 1;
+    const imports = frameImports[frame];
+    const next = frameNext[frame];
+    if (next >= imports.length) {
+      frameSourceIds.pop();
+      frameSources.pop();
+      frameImports.pop();
+      frameNext.pop();
       continue;
     }
 
-    const specifier = frame.imports[frame.next++];
-    const targetId = resolveModuleEdge(state, frame.sourceId, specifier);
+    frameNext[frame] = next + 1;
+    const currentSourceId = frameSourceIds[frame];
+    const specifier = imports[next];
+    const targetId = resolveModuleEdge(state, currentSourceId, specifier);
     if (targetId === undefined) continue;
-    const target = loadModuleTarget(state, frame.sourceId, specifier, targetId);
+    const target = loadModuleTarget(state, currentSourceId, specifier, targetId);
     if (target === undefined) continue;
-    stack.push({
-      sourceId: targetId,
-      source: target,
-      imports: state.getImports(target),
-      next: 0,
-    });
+    frameSourceIds.push(targetId);
+    frameSources.push(target);
+    frameImports.push(state.getImports(target));
+    frameNext.push(0);
   }
 }
 
