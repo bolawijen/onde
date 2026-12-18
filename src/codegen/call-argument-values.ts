@@ -1,4 +1,3 @@
-import * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { CompilerContext } from "./context";
@@ -12,7 +11,7 @@ import { typeofExpression } from "./call-types";
 import { warnUnsupported } from "../diagnostic";
 import { bunArgIndex } from "./call-arguments";
 
-type Exprter = (dest: number, expr: ts.Expression, ctx: CompilerContext) => boolean;
+type Exprter = (dest: number, expr: any, ctx: CompilerContext) => boolean;
 
 function writeExprArgv(list: number, index: number, arg: any, ctx: CompilerContext): void {
   const argvIndex = bunArgIndex(arg);
@@ -154,7 +153,7 @@ export function writeExprArg(list: number, index: number, arg: any, ctx: Compile
     writeCallPrefixUnaryArg(list, index, arg, ctx);
     return;
   }
-  if (kind === ts.SyntaxKind.TypeOfExpression) {
+  if (kind === SyntaxKind.TypeOfExpression) {
     writeCallTypeOfArg(list, index, arg, ctx);
     return;
   }

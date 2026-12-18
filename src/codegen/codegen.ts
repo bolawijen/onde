@@ -1,4 +1,3 @@
-import type * as ts from "typescript";
 import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -548,8 +547,8 @@ function forInTableKeys(table: AstTable, iterable: number): string[] | undefined
 
 
 
-export function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext): void {
-  visit(index, stmt as AstTable, ctx);
+export function visitStatement(index: number, table: AstTable, ctx: CompilerContext): void {
+  visit(index, table, ctx);
 }
 
 function visitTableChildren(index: number, table: AstTable, ctx: CompilerContext): void {
