@@ -1,5 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
-import { AST_FLAG_OPTIONAL_ACCESS, type AstTable } from "../parser/ast";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
+import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
