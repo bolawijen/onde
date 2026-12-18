@@ -1,4 +1,5 @@
 import type { CompilerContext } from "./context";
+import { SyntaxKind } from "../parser/syntax";
 import type { CmpOp } from "./ops";
 import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "./ops";
 
@@ -169,8 +170,14 @@ export function maxSd(dest: number, src: number, ctx: CompilerContext): void {
 }
 
 
-export function floatBinary(op: "add" | "sub" | "mul" | "div", dest: number, src: number, ctx: CompilerContext): void {
-  const opcode = op === "add" ? 0x58 : op === "sub" ? 0x5c : op === "mul" ? 0x59 : 0x5e;
+export function floatBinary(op: number, dest: number, src: number, ctx: CompilerContext): void {
+  const opcode =
+    op === SyntaxKind.PlusToken || op === SyntaxKind.PlusEqualsToken ? 0x58 :
+    op === SyntaxKind.MinusToken || op === SyntaxKind.MinusEqualsToken ? 0x5c :
+    op === SyntaxKind.AsteriskToken || op === SyntaxKind.AsteriskEqualsToken ? 0x59 :
+    op === SyntaxKind.SlashToken || op === SyntaxKind.SlashEqualsToken ? 0x5e :
+    undefined;
+  if (opcode === undefined) throw new RangeError(`unsupported float operator token: ${op}`);
   ctx.instructs.push(0xf2, rex4(false, dest >= 8, false, src >= 8), 0x0f, opcode, modrmRR(src, dest));
 }
 
