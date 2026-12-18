@@ -3,6 +3,7 @@ import type { AstTable } from "../parser/ast";
 import { astText, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { constantNumber } from "./eval-constants";
+import { tableTypeof } from "./call-types";
 import { CMP_LE, CMP_GE } from "./ops";
 import {
   cmp, cmpJccFalse, jccFalse, jmp, movImm, patchJump,
@@ -56,6 +57,11 @@ export function safeIntegerCheck(
 ): boolean {
   const argument = safeIntegerArgument(table, index);
   if (argument === undefined) return false;
+  // Number.isSafeInteger does not coerce booleans, strings, null, or objects.
+  // constantNumber uses NaN as a non-number sentinel for several literals, so
+  // classify known source types before folding a value from that helper.
+  const argumentType = tableTypeof(table, argument, ctx);
+  if (argumentType !== undefined && argumentType !== "number") return false;
   if (safeIntegerConstant(dest, table, argument, ctx) !== undefined) return true;
   if (!isInteger(table, argument, ctx) || !evaluate(dest, table, ctx, argument)) return false;
   checkSafeIntegerRange(dest, ctx);
