@@ -146,12 +146,16 @@ export function getBuffer(name: string, ctx: CompilerContext): number {
   return getBufferById(readIntern(name, ctx), ctx);
 }
 
-export function registerBuffer(name: string, size: number, signed: boolean, len: number, ctx: CompilerContext): void {
-  const id = writeIntern(name, ctx);
+export function registerBufferById(id: number, size: number, signed: boolean, len: number, ctx: CompilerContext): void {
+  if (id < 0) return;
   ctx.bufferSizes[id] = size;
   ctx.arrayVars[id] = 0;
   ctx.bufferSigned[id] = signed ? 1 : 0;
   ctx.bufferLengths[id] = len;
+}
+
+export function registerBuffer(name: string, size: number, signed: boolean, len: number, ctx: CompilerContext): void {
+  registerBufferById(writeIntern(name, ctx), size, signed, len, ctx);
 }
 
 export function bufferSize(id: number, ctx: CompilerContext): number { return ctx.bufferSizes[id]; }
@@ -197,16 +201,20 @@ export function allocArrayValue(
   return reg;
 }
 
-export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
-  const id = writeIntern(name, ctx);
+export function allocArrayById(id: number, len: number, ctx: CompilerContext): number | undefined {
+  if (id < 0) return undefined;
   const location = writeNameLocation(id, ctx);
   const reg = location?.kind === "global" ? location.register ?? 8 : location ? 10 : undefined;
   if (reg === undefined) return undefined;
   allocArrayValue(reg, len, ctx);
   if (location) storeNameLocation(location, reg, ctx.functionFrame ?? undefined, ctx);
-  registerBuffer(name, 8, false, len, ctx);
+  registerBufferById(id, 8, false, len, ctx);
   ctx.arrayVars[id] = 1;
   return reg;
+}
+
+export function allocArray(name: string, len: number, ctx: CompilerContext): number | undefined {
+  return allocArrayById(writeIntern(name, ctx), len, ctx);
 }
 
 export const PROP_UNKNOWN = 0;
