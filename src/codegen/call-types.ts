@@ -429,7 +429,17 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
       kind === SyntaxKind.ObjectLiteralExpression) return "object";
   if (kind === SyntaxKind.CallExpression) {
     const callee = table.firstChildren[index];
-    if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
+    if (callee === -1) return undefined;
+    if (table.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
+      const receiver = table.firstChildren[callee];
+      const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+      if (receiver !== -1 && property !== -1 &&
+          table.kinds[receiver] === SyntaxKind.Identifier &&
+          astText(table, receiver) === "Math" && astText(table, property) === "max")
+        return "number";
+      return undefined;
+    }
+    if (table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
     const functionId = readIntern(astText(table, callee), ctx);
     if (functionId < 0) return undefined;
     for (let declaration = table.firstChildren[0]; declaration !== -1; declaration = table.nextSiblings[declaration]) {
@@ -798,6 +808,12 @@ export function typeofExpression(expr: ts.Expression, ctx: CompilerContext): str
   }
   if (kind === ts.SyntaxKind.CallExpression) {
     const callExpr = expr as ts.CallExpression;
+    if (callExpr.expression.kind === ts.SyntaxKind.PropertyAccessExpression) {
+      const access = callExpr.expression as ts.PropertyAccessExpression;
+      return access.expression.kind === ts.SyntaxKind.Identifier &&
+        identifierText(access.expression as ts.Identifier) === "Math" &&
+        identifierText(access.name) === "max" ? "number" : undefined;
+    }
     if (callExpr.expression.kind !== ts.SyntaxKind.Identifier) return undefined;
     const fi = funcIndex(identifierText(callExpr.expression as ts.Identifier), ctx);
     if (fi < 0) return undefined;
