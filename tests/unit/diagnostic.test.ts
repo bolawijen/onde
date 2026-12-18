@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../src/codegen/context";
-import { addWarning, assertNoUnsupported, recordWarning } from "../../src/diagnostic";
+import { addWarning, assertNoUnsupported, assertSelfhostNoUnsupported, recordWarning } from "../../src/diagnostic";
 
 test("selfhost diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
@@ -26,6 +26,29 @@ test("selfhost diagnostics cap the detail list without hiding the total", () => 
   expect(message).toContain("20. unsupported #20");
   expect(message).toContain("... and 5 more");
   expect(message).not.toContain("unsupported #21");
+});
+
+test("selfhost bootstrap diagnostics report every unique warning in deterministic order", () => {
+  const ctx = createContext();
+  for (let i = 0; i < 25; i++)
+    addWarning(ctx, `src/module-${i}.ts: source CallExpression at byte ${i * 100} cannot be lowered`);
+  // A repeated rule at a second offset in the same file remains deduplicated.
+  addWarning(ctx, "src/module-0.ts: source CallExpression at byte 9999 cannot be lowered");
+
+  let message = "";
+  try {
+    assertSelfhostNoUnsupported(ctx);
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+
+  expect(message).toContain("selfhost lowering reached 25 unsupported construct(s)");
+  expect(message).toContain("1. src/module-0.ts: source CallExpression cannot be lowered");
+  expect(message).toContain("25. src/module-24.ts: source CallExpression cannot be lowered");
+  expect(message).not.toContain("... and");
+  expect(message).not.toContain("byte");
+  expect(message.indexOf("src/module-0.ts")).toBeLessThan(message.indexOf("src/module-1.ts"));
+  expect(message.indexOf("src/module-1.ts")).toBeLessThan(message.indexOf("src/module-24.ts"));
 });
 
 test("selfhost diagnostic gate accepts a clean lowering context", () => {
