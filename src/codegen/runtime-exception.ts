@@ -11,7 +11,7 @@ export function emitRuntimeException(ctx: CompilerContext): void {
   try {
     if (cleanup) cleanup();
     const handle = ctx.callExceptionHandler;
-    if (handle) handle();
+    if (handle) handle(ctx);
     else {
       // SYS_exit(1), kept local to avoid coupling the exception dispatcher
       // back to syscall.ts (which also uses this module).
