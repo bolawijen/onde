@@ -1685,19 +1685,27 @@ test("named imports lower numeric properties from exported const objects", () =>
 
 
 test("imported function aliases preserve AstTable parameter layout metadata", () => {
+  const entry = parse('import { read } from "./ast"; const result = read(0, {});');
+  const dependency = parse("export function read(index: number, table: AstTable) { return index >= 0 && table.nextSiblings[index] === -1; }");
   const ctx = generateModules(
-    parse('import { read } from "./ast"; const result = read(0, {});'),
-    [{
-      specifier: "./ast",
-      ast: parse("export function read(index: number, table: AstTable) { return index >= 0 && table.nextSiblings[index] === -1; }"),
-    }],
+    entry,
+    [{ specifier: "./ast", ast: dependency }],
     createContext(),
   );
 
-  const tableId = ctx.funcParamNames.find((id, index) =>
-    ctx.funcParamLayoutStates[index] === PARAM_LAYOUT_AST_TABLE && id >= 0
+  const original = ctx.funcSources.findIndex((source, index) =>
+    source === dependency && ctx.funcOwnerSources[index] === dependency
   );
-  expect(tableId).toBeDefined();
+  const alias = ctx.funcSources.findIndex((source, index) =>
+    source === dependency && ctx.funcOwnerSources[index] === entry
+  );
+  expect(original).toBeGreaterThanOrEqual(0);
+  expect(alias).toBeGreaterThanOrEqual(0);
+  const originalParameterStart = ctx.funcParamStarts[original];
+  const aliasParameterStart = ctx.funcParamStarts[alias];
+  expect(ctx.funcParamLayoutStates[originalParameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
+  expect(ctx.funcParamLayoutStates[aliasParameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
+  expect(ctx.funcParamLayoutIds[aliasParameterStart + 1]).toBe(ctx.funcParamLayoutIds[originalParameterStart + 1]);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
