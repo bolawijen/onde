@@ -3,7 +3,7 @@ import { compile, parse } from "../harness";
 import { astNameId, astTextEquals } from "../../src/codegen/ast-text";
 import createContext from "../../src/codegen/context";
 import { tablePropertyAccess } from "../../src/codegen/eval-property-access";
-import { typedArrayElementWidth } from "../../src/codegen/eval-element-access";
+import { tableElementLoadWidth, typedArrayElementWidth } from "../../src/codegen/eval-element-access";
 import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
 import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -192,6 +192,7 @@ test("fixed CompilerContext exposes exception and finalizer runtime arrays", () 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
 test("typed-array element access preserves AstTable column widths and signedness", () => {
   const fields = [
     ["kinds", 2],
@@ -230,12 +231,16 @@ test("typed-array element access preserves AstTable column widths and signedness
   expect(actual).toEqual(fields.map(([, width]) => width));
 });
 
-test("ordinary number-array indexing keeps the eight-byte fallback", () => {
-  const ast = parse("function read(values, index) { return values[index]; }");
-  const access = ast.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
-  const object = ast.firstChildren[access];
+test("ordinary property-backed arrays retain eight-byte loads and Bytes buffers use byte loads", () => {
+  const valuesAst = parse("function read(state, index) { return state.values[index]; }");
+  const valuesAccess = valuesAst.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  const valuesObject = valuesAst.firstChildren[valuesAccess];
 
-  expect(typedArrayElementWidth(ast, object)).toBeUndefined();
-  const ctx = compile("function read(values, index) { return values[index]; }");
-  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(typedArrayElementWidth(valuesAst, valuesObject)).toBeUndefined();
+  expect(tableElementLoadWidth(valuesAst, valuesObject)).toBe(8);
+
+  const bytesAst = parse("function read(state, index) { return state.bytes.buffer[index]; }");
+  const bytesAccess = bytesAst.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  const bytesObject = bytesAst.firstChildren[bytesAccess];
+  expect(tableElementLoadWidth(bytesAst, bytesObject)).toBe(1);
 });

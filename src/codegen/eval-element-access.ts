@@ -246,6 +246,17 @@ export function typedArrayElementWidth(table: AstTable, object: number): number 
   return undefined;
 }
 
+export function tableElementLoadWidth(table: AstTable, object: number): number {
+  const typedWidth = typedArrayElementWidth(table, object);
+  if (typedWidth !== undefined) return typedWidth;
+  if (table.kinds[object] === SyntaxKind.PropertyAccessExpression) {
+    const receiver = table.firstChildren[object];
+    const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    if (property >= 0 && astTextEquals(table, property, "buffer") === true) return 1;
+  }
+  return 8;
+}
+
 export function tableElementAccess(
   dest: number, table: AstTable, index: number, ctx: CompilerContext, evaluate: TableEvaluator,
 ): boolean {
@@ -280,10 +291,7 @@ export function tableElementAccess(
     popReg(baseReg, ctx);
     const receiver = table.kinds[obj] === SyntaxKind.PropertyAccessExpression
       ? table.firstChildren[obj] : -1;
-    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-    const bufferAccess = property !== -1 && astTextEquals(table, property, "buffer") === true;
-    const typedWidth = typedArrayElementWidth(table, obj);
-    const width = bufferAccess ? 1 : typedWidth ?? 8;
+    const width = tableElementLoadWidth(table, obj);
     const size = width < 0 ? -width : width;
     loadElemIndexed(dest, baseReg, indexReg, size, width < 0, ctx);
     return true;
