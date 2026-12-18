@@ -3,6 +3,8 @@ import type { CompilerContext } from "./context";
 import { nodeLength } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 
+const utf8Encoder = new TextEncoder();
+
 export function astText(table: AstTable, index: number): string {
   return readUtf8(table.source, table.starts[index], nodeLength(table, index));
 }
@@ -32,7 +34,7 @@ export function astTextEquals(table: AstTable, index: number, value: string): bo
     if (ascii) return true;
   }
 
-  const encoded = new TextEncoder().encode(value);
+  const encoded = utf8Encoder.encode(value);
   if (length !== encoded.length) return false;
   for (let offset = 0; offset < length; offset++)
     if (table.source.getUint8(start + offset) !== encoded[offset]) return false;
