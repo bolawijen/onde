@@ -1,5 +1,5 @@
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astNameId, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { namespaceFunction } from "./context";
 import { readIntern } from "../name";
@@ -9,8 +9,8 @@ import { bytesTableCall } from "./bytes";
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 
 function resolveNamespaceFunction(table: AstTable, receiver: number, property: number, ctx: CompilerContext): number {
-  const namespaceId = readIntern(astText(table, receiver), ctx);
-  const memberId = readIntern(astText(table, property), ctx);
+  const namespaceId = astNameId(table, receiver, ctx);
+  const memberId = astNameId(table, property, ctx);
   return namespaceId === -1 || memberId === -1 ? -1 : namespaceFunction(namespaceId, memberId, ctx) ?? -1;
 }
 
