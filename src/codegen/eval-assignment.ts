@@ -121,10 +121,15 @@ export function assignTableIdentifierValue(
     : (operator === "&&=" || operator === "||=" || operator === "??=") &&
       tableTypeof(table, left, ctx) === "boolean" &&
       tableTypeof(table, right, ctx) === "boolean";
-  const assignedFloat = operator === "="
-    ? callbacks.isFloat(table, right, ctx)
-    : (operator === "+=" || operator === "-=" || operator === "*=" || operator === "/=") &&
-      (callbacks.isFloat(table, left, ctx) || callbacks.isFloat(table, right, ctx));
+  const assignedFloat = operator === "=" && callbacks.isFloat(table, right, ctx);
+  const floatCompound = operator === "+=" || operator === "-=" ||
+    operator === "*=" || operator === "/=";
+  // The native-table arithmetic backend is integer-only today. Reject a
+  // floating compound operation atomically rather than emitting integer ops
+  // over IEEE-754 bit patterns.
+  if (operator !== "=" && floatCompound &&
+      (callbacks.isFloat(table, left, ctx) || callbacks.isFloat(table, right, ctx)))
+    return false;
   if (operator === "=") {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
   } else {
