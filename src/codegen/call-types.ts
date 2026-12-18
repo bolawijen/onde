@@ -49,7 +49,7 @@ function literalNumberValue(table: AstTable, index: number): number | undefined 
   return undefined;
 }
 
-function literalNullish(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
+export function literalNullish(table: AstTable, index: number, ctx: CompilerContext): boolean | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
       table.kinds[node] === SyntaxKind.AsExpression ||
