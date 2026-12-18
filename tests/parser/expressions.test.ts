@@ -4,8 +4,6 @@ import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 import { parentIndices } from "../harness";
-import { parseTypeScriptSource, typeScriptAstTable } from "../../src/parser/typescript";
-import type * as ts from "typescript";
 
 test("links nested property access nodes", () => {
   const ast = parse(toBytes("process.env.NODE_ENV;"));
@@ -83,19 +81,11 @@ test("accepts trailing commas in calls and constructor calls", () => {
 });
 
 
-test("TypeScript adapter erases runtime type assertion wrappers", () => {
-  for (const assertion of [
-    "input as number",
-    "<number>input",
-    "input satisfies number",
-  ]) {
-    const source = parseTypeScriptSource("assertion.ts", "const value = " + assertion + ";") as ts.SourceFile;
-    const ast = typeScriptAstTable(source);
-    expect(ast.kinds.includes(SyntaxKind.AsExpression)).toBe(false);
-    expect(ast.kinds.includes(SyntaxKind.TypeAssertionExpression)).toBe(false);
-    expect(ast.kinds.includes(SyntaxKind.SatisfiesExpression)).toBe(false);
-    expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
-  }
+test("native parser retains the runtime operand of a selfhost type assertion", () => {
+  const ast = parse(toBytes("const table = node as AstTable;"));
+  const assertion = ast.kinds.indexOf(SyntaxKind.AsExpression);
+  expect(assertion).toBeGreaterThan(0);
+  expect(ast.kinds[ast.firstChildren[assertion]]).toBe(SyntaxKind.Identifier);
 });
 
 test("parses delete as a dedicated unary expression", () => {
