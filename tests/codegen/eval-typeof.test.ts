@@ -4,6 +4,7 @@ import { parse } from "../harness";
 import { tableTypeof } from "../../src/codegen/call-types";
 import { astInternId, astTextEquals } from "../../src/codegen/ast-text";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { loadModules } from "../../src/plugin";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {
   return new TextDecoder().decode(
@@ -61,6 +62,7 @@ test("table typeof reads primitive annotations from packed function parameter sp
 
 test("recursive fib keeps packed parameter annotations safe during native lowering", () => {
   const ctx = createContext();
+  ctx.modules.push(...loadModules());
   generate(parse(
     "function fib(n: number): number { " +
     "if (n < 2) return n; " +
