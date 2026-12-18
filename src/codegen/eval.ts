@@ -18,7 +18,7 @@ import { objectLiteralExpression } from "./eval-object-expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED, numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { astText, astInternId, astNameId, astTextEquals } from "./ast-text";
+import { astText, astLiteralText, astInternId, astNameId, astTextEquals } from "./ast-text";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeNameValue, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSourceById } from "./functions";
@@ -620,20 +620,17 @@ function constantTemplateString(
   if (kind === SyntaxKind.TemplateExpression) {
     const head = table.firstChildren[node];
     if (head < 0 || table.kinds[head] !== SyntaxKind.TemplateHead) return undefined;
-    let result = decodeSourceString(astText(table, head).slice(1, -2));
+    let result = astLiteralText(table, head);
     for (let span = table.nextSiblings[head]; span !== -1; span = table.nextSiblings[span]) {
       if (table.kinds[span] !== SyntaxKind.TemplateSpan) return undefined;
       const expression = table.firstChildren[span];
       const tail = expression < 0 ? -1 : table.nextSiblings[expression];
       if (expression < 0 || tail < 0) return undefined;
       const value = constantTemplateString(table, expression, ctx, depth + 1);
-      const tailText = astText(table, tail);
       const tailKind = table.kinds[tail];
-      const segment = tailKind === SyntaxKind.TemplateTail ? tailText.slice(1, -1)
-        : tailKind === SyntaxKind.TemplateMiddle ? tailText.slice(1, -2)
-        : undefined;
-      if (value === undefined || segment === undefined) return undefined;
-      result += value + decodeSourceString(segment);
+      if (value === undefined || tailKind !== SyntaxKind.TemplateTail &&
+          tailKind !== SyntaxKind.TemplateMiddle) return undefined;
+      result += value + astLiteralText(table, tail);
     }
     return result;
   }
@@ -706,14 +703,10 @@ function templateExpression(
     popReg(8, ctx);
     if (!concatenateRuntimeStrings(0, ctx)) return false;
 
-    const tailText = astText(table, tail);
     const tailKind = table.kinds[tail];
-    const segment = tailKind === SyntaxKind.TemplateTail ? tailText.slice(1, -1)
-      : tailKind === SyntaxKind.TemplateMiddle ? tailText.slice(1, -2)
-      : undefined;
-    if (segment === undefined) return false;
+    if (tailKind !== SyntaxKind.TemplateTail && tailKind !== SyntaxKind.TemplateMiddle) return false;
     pushReg(0, ctx);
-    stringAddr(9, decodeSourceString(segment), ctx);
+    stringAddr(9, astLiteralText(table, tail), ctx);
     popReg(8, ctx);
     if (!concatenateRuntimeStrings(0, ctx)) return false;
   }
@@ -1067,7 +1060,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
       return;
     }
     if (list.kinds[nameNode] === SyntaxKind.StringLiteral) {
-      writeU32(ctx.stringVals, nameId, writeIntern(astText(list, nameNode).slice(1, -1), ctx) + 1);
+      writeU32(ctx.stringVals, nameId, writeIntern(astLiteralText(list, nameNode), ctx) + 1);
       return;
     }
     // Propagate compile-time string bindings through local aliases. These
