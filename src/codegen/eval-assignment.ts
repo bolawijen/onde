@@ -16,6 +16,7 @@ import { registerObjectLiteral } from "./object-literal";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, operatorText } from "../parser/ast";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
+import { writeU32 } from "./args";
 import { tableTypeof } from "./call-types";
 
 
@@ -121,6 +122,10 @@ export function assignTableIdentifierValue(
   }
   storeTableName(table, left, dest, ctx);
   const nameId = readIntern(astText(table, left), ctx);
+  // A mutable binding's previous string literal is no longer a compile-time
+  // constant after any assignment. Invalidate it before later computed keys
+  // or shorthand values consult evalSourceString().
+  if (nameId >= 0) writeU32(ctx.stringVals, nameId, 0);
   ctx.floatVars[nameId] = 0;
   ctx.booleanVars[nameId] = table.kinds[right] === SyntaxKind.TrueKeyword ||
     table.kinds[right] === SyntaxKind.FalseKeyword ? 1 : 0;
