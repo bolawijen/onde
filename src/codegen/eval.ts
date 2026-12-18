@@ -22,7 +22,7 @@ import { astText, astInternId, astNameId, astTextEquals } from "./ast-text";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeNameValue, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
 import { funcIndexInSourceById } from "./functions";
-import { literalNullish, tableTypeof, typeofExpression } from "./call-types";
+import { literalNullish, tableIsNull, tableTypeof, typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { booleanValue, resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
@@ -1145,6 +1145,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     const assignedType = tableTypeof(list, nameNode, ctx);
     ctx.booleanVars[nameId] = assignedType === "boolean" ? 1 : 0;
     ctx.undefinedVars[nameId] = assignedType === "undefined" ? 1 : 0;
+    ctx.nullVars[nameId] = tableIsNull(list, nameNode, ctx) ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     const expressionCheckpoint = ctx.instructs.length;
     if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
