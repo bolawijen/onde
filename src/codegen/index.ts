@@ -213,11 +213,8 @@ export function generateModules(entry: AstTable, dependencies: LinkedSource[], c
   ctx.moduleEntryId = entryId;
   ctx.moduleImports = imports ?? dependencyImports(dependencies);
   if (entryId !== undefined) {
-    for (let dependencyIndex = 0; dependencyIndex < dependencies.length; dependencyIndex++) {
-      const dependency = dependencies[dependencyIndex];
-      const dependencySourceId = dependency.sourceId;
-      const duplicateIdentity = dependencySourceId === entryId;
-      if (duplicateIdentity) {
+    for (const dependency of dependencies) {
+      if (dependency.sourceId === entryId) {
         addWarning(ctx, `linked module identity "${entryId}" duplicates the entry module`);
         return ctx;
       }
