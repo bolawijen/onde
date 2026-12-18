@@ -271,6 +271,8 @@ export function createContext(): CompilerContext {
     funcOffsets: [],
     funcReturnLayouts: [],
     funcReturnParamIndices: [],
+    funcReturnArraySizes: [],
+    funcReturnArrayFlags: [],
     funcParamLayoutStates,
     funcParamLayoutIds: [],
     activeFunction: -1,
