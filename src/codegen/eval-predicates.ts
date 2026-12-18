@@ -121,14 +121,18 @@ export function isBooleanConditionSupported(table: AstTable, index: number, ctx:
     return isBooleanConditionSupported(table, left, ctx) &&
       isBooleanConditionSupported(table, right, ctx);
   if (operator === "in") {
-    const leftKind = table.kinds[left];
     const staticKey = evalSourceString(table, left, ctx) !== undefined ||
-      leftKind === SyntaxKind.NumericLiteral || leftKind === SyntaxKind.TrueKeyword ||
-      leftKind === SyntaxKind.FalseKeyword || leftKind === SyntaxKind.NullKeyword ||
-      leftKind === SyntaxKind.Identifier && constantNumber(table, left, ctx) !== undefined;
-    const rightKind = table.kinds[right];
-    return staticKey && (rightKind === SyntaxKind.ObjectLiteralExpression ||
-      rightKind === SyntaxKind.Identifier || rightKind === SyntaxKind.ParenthesizedExpression);
+      constantNumber(table, left, ctx) !== undefined;
+    let object = right;
+    while (object >= 0 && (
+      table.kinds[object] === SyntaxKind.ParenthesizedExpression ||
+      table.kinds[object] === SyntaxKind.AsExpression ||
+      table.kinds[object] === SyntaxKind.NonNullExpression ||
+      table.kinds[object] === SyntaxKind.SatisfiesExpression
+    )) object = table.firstChildren[object];
+    const objectKind = object < 0 ? -1 : table.kinds[object];
+    return staticKey && (objectKind === SyntaxKind.ObjectLiteralExpression ||
+      objectKind === SyntaxKind.Identifier);
   }
   if (operator === "==" || operator === "===" || operator === "!=" || operator === "!==" ||
       operator === "<" || operator === "<=" || operator === ">" || operator === ">=")
