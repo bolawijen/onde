@@ -6,7 +6,7 @@ import { createContext } from "../../../src/codegen/context";
 import { tableTypeof } from "../../../src/codegen/call-types";
 import { SyntaxKind } from "../../../src/parser/syntax";
 import { generateModules } from "../../../src/codegen";
-import { typeScriptAstTable } from "../../../src/parser/typescript";
+import { typeScriptAstTable } from "../../support/parser/typescript";
 import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
 import { argRegister } from "../../../src/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../src/codegen/control-flow";
