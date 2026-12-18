@@ -1,4 +1,6 @@
+import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
 import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
@@ -7,6 +9,40 @@ import { constantNumber } from "./eval-constants";
 import { objectValueLayout } from "./eval-object-layout";
 import { objectPropertySlotById, PROP_NUMBER } from "./tables";
 import { funcIndexById } from "./functions";
+
+export function isTypeScriptIntegerExpression(
+  expression: ts.Expression, ctx: CompilerContext, depth = 0,
+): boolean {
+  if (depth > 64) return false;
+  if (expression.kind === SyntaxKind.ParenthesizedExpression)
+    return isTypeScriptIntegerExpression((expression as ts.ParenthesizedExpression).expression, ctx, depth + 1);
+  if (expression.kind === SyntaxKind.NumericLiteral)
+    return Number.isSafeInteger(Number((expression as ts.NumericLiteral).text.replace(/_/g, "")));
+  if (expression.kind === SyntaxKind.Identifier) {
+    const id = readIntern(identifierText(expression as ts.Identifier), ctx);
+    return id >= 0 && (ctx.integerVars[id] === 1 || ctx.booleanVars[id] === 1);
+  }
+  if (expression.kind === SyntaxKind.PrefixUnaryExpression) {
+    const unary = expression as ts.PrefixUnaryExpression;
+    return (unary.operator === SyntaxKind.PlusToken ||
+      unary.operator === SyntaxKind.MinusToken ||
+      unary.operator === SyntaxKind.TildeToken) &&
+      isTypeScriptIntegerExpression(unary.operand, ctx, depth + 1);
+  }
+  if (expression.kind === SyntaxKind.BinaryExpression) {
+    const binary = expression as ts.BinaryExpression;
+    const integerOperators = [
+      SyntaxKind.PlusToken, SyntaxKind.MinusToken, SyntaxKind.AsteriskToken,
+      SyntaxKind.PercentToken, SyntaxKind.AmpersandToken, SyntaxKind.BarToken,
+      SyntaxKind.CaretToken, SyntaxKind.LessThanLessThanToken,
+      SyntaxKind.GreaterThanGreaterThanToken, SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
+    ];
+    return integerOperators.includes(binary.operatorToken.kind) &&
+      isTypeScriptIntegerExpression(binary.left, ctx, depth + 1) &&
+      isTypeScriptIntegerExpression(binary.right, ctx, depth + 1);
+  }
+  return false;
+}
 
 function integerPrefixExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const operator = table.operatorKinds[index];
