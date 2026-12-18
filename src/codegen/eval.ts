@@ -54,6 +54,7 @@ import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
 import { mapConstruction, mapTableCall } from "../api/Map";
 import { setConstruction, setTableCall } from "../api/Set";
+import { isTextEncoderEncodeCall, registerTextEncoderResult, textEncoderTableCall } from "../api/TextEncoder";
 
 function resolveTableConditionCallback(
   expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number,
@@ -527,6 +528,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         if (argvPathWithoutLastThree(dest, table, index, ctx)) return true;
         const dataViewCall = dataViewTableCall(dest, table, index, ctx, evalExpression);
         if (dataViewCall !== undefined) return dataViewCall;
+        const textEncoderCall = textEncoderTableCall(dest, table, index, ctx, evalExpression);
+        if (textEncoderCall !== undefined) return textEncoderCall;
         const byteCall = bytesTableCall(dest, table, index, ctx, evalExpression);
         if (byteCall !== undefined) return byteCall;
         const mapCall = mapTableCall(dest, table, index, ctx, exprImpl);
@@ -1359,6 +1362,8 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         ctx.bufferSigned[nameId] = arrayInfo.stringElements ? 1 : 0;
         ctx.integerArrayVars[nameId] = arrayInfo.integerElements ? 1 : 0;
       }
+      if (isTextEncoderEncodeCall(list, nameNode))
+        registerTextEncoderResult(nameId, ctx);
     }
     return;
 
