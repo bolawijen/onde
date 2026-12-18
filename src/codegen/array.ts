@@ -3,7 +3,7 @@ import type { AstTable } from "../parser/ast";
 import { arrayLiteralElements } from "./eval-array";
 import { sourceCallArguments, typeScriptCallArguments } from "./call-spread";
 import { warnUnsupported } from "../diagnostic";
-import { astText } from "./ast-text";
+import { astText, astTextEquals } from "./ast-text";
 import { isStringValue } from "./eval-predicates";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -359,14 +359,14 @@ export function arrayMethodCall(
     return undefined;
   }
   const count = argumentsList.length;
-  if (method === "pop" && count !== 0 || method === "unshift" && count > 1) return undefined;
+  if (isPop && count !== 0 || isUnshift && count > 1) return undefined;
 
   const name = identifierText(access.expression as ts.Identifier);
   const size = sequenceElementSize(name, ctx);
   if (size === undefined) return undefined;
   const base = arrayReceiverRegister(name, RAX, ctx);
   if (base === undefined) return undefined;
-  if (method === "pop") {
+  if (isPop) {
     removeSequenceValue(RAX, base, size, ctx);
     return RAX;
   }
@@ -380,7 +380,7 @@ export function arrayMethodCall(
     const lowered = evaluate(RAX, argumentsList[index], ctx);
     popReg(base, ctx);
     if (!lowered) return undefined;
-    if (method === "unshift")
+    if (isUnshift)
       return addSequenceFront(RAX, base, size, ctx) ? RAX : undefined;
     if (!appendSequenceValue(RAX, base, size, ctx)) return undefined;
   }
@@ -396,8 +396,10 @@ export function sourceArrayMethodCall(
   const receiver = table.firstChildren[callee];
   const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
   if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier) return false;
-  const method = astText(table, property);
-  if (method !== "push" && method !== "pop" && method !== "unshift") return false;
+  const isPush = astTextEquals(table, property, "push");
+  const isPop = astTextEquals(table, property, "pop");
+  const isUnshift = astTextEquals(table, property, "unshift");
+  if (!isPush && !isPop && !isUnshift) return false;
   const name = astText(table, receiver);
   const size = sequenceElementSize(name, ctx);
   if (size === undefined) return false;
@@ -406,16 +408,16 @@ export function sourceArrayMethodCall(
     ctx.warnings.add(`source array method at byte ${table.starts[index]} uses a spread argument that is not a static array literal`);
     return false;
   }
-  if (method === "pop" && argumentsList.length !== 0) return false;
-  if (method === "unshift" && argumentsList.length > 1) return false;
+  if (isPop && argumentsList.length !== 0) return false;
+  if (isUnshift && argumentsList.length > 1) return false;
   const base = arrayReceiverRegister(name, dest, ctx);
   if (base === undefined) return false;
-  if (method === "pop") return removeSequenceValue(dest, base, size, ctx);
+  if (isPop) return removeSequenceValue(dest, base, size, ctx);
   if (argumentsList.length === 0) {
     readSequenceLength(dest, base, ctx);
     return true;
   }
-  if (method === "unshift") {
+  if (isUnshift) {
     const argument = argumentsList[0];
     pushReg(base, ctx);
     const isStringElement = size === 8 && isStringValue(table, argument, ctx);
