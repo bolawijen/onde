@@ -36,15 +36,14 @@ function integerPropertyExpression(table: AstTable, index: number, ctx: Compiler
   // whether the particular receiver can be read.
   if (astTextEquals(table, property, "length") === true) return true;
 
-  // Statically-known object slots preserve their numeric representation.
-  // Only fold a slot as integer while its tracked value is itself an integer;
-  // float slots and values invalidated by a runtime write stay conservative.
+  // Object slots retain their scalar representation after runtime writes.
+  // PROP_FLOAT remains separate, so a PROP_NUMBER slot is still integer-safe
+  // even after its compile-time literal value has been invalidated.
   const layout = objectValueLayout(table, receiver, ctx);
   if (layout < 0) return false;
   const propertyId = astNameId(table, property, ctx);
   const slot = objectPropertySlotById(layout, propertyId, ctx);
-  return slot >= 0 && ctx.objectPropValueTypes[slot] === PROP_NUMBER &&
-    Number.isSafeInteger(ctx.objectPropValues[slot]);
+  return slot >= 0 && ctx.objectPropValueTypes[slot] === PROP_NUMBER;
 }
 
 function integerElementExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
