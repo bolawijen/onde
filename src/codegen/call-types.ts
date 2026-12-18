@@ -542,7 +542,8 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (operator === SyntaxKind.EqualsEqualsToken || operator === SyntaxKind.EqualsEqualsEqualsToken ||
         operator === SyntaxKind.ExclamationEqualsToken || operator === SyntaxKind.ExclamationEqualsEqualsToken ||
         operator === SyntaxKind.LessThanToken || operator === SyntaxKind.LessThanEqualsToken ||
-        operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken) return "boolean";
+        operator === SyntaxKind.GreaterThanToken || operator === SyntaxKind.GreaterThanEqualsToken ||
+        operator === SyntaxKind.InKeyword) return "boolean";
     if (operator === SyntaxKind.QuestionQuestionToken) {
       const left = table.firstChildren[index];
       const right = table.nextSiblings[left];
