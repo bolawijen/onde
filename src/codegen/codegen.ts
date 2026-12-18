@@ -289,7 +289,7 @@ function containsAbruptStatement(
 type FinallyExit = "return" | "break" | "continue" | "throw";
 
 function runPendingFinalizers(
-  exit: FinallyExit, ctx: CompilerContext, exceptionFinallyDepth = 0,
+  exit: FinallyExit, ctx: CompilerContext, exceptionFinallyDepth: number,
 ): boolean {
   const stack = ctx.finallyStack;
   const frames = stack.slice();
@@ -652,7 +652,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
           patchJump(done, ctx.instructs.length, ctx);
         } else if (!expr(R_RAX, table, ctx, expression)) return;
       }
-      if (!runPendingFinalizers("return", ctx)) return;
+      if (!runPendingFinalizers("return", ctx, 0)) return;
       recordReturn(jmp(ctx), ctx);
       return;
     }
@@ -873,14 +873,14 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
 
     case SyntaxKind.BreakStatement:
       if (ctx.loopBreakStarts.length) {
-        if (!runPendingFinalizers("break", ctx)) return;
+        if (!runPendingFinalizers("break", ctx, 0)) return;
         ctx.loopBreakJumps.push(jmp(ctx));
       } else warnUnsupported(node, "break outside a loop or switch is ignored", ctx);
       return;
 
     case SyntaxKind.ContinueStatement:
       if (ctx.loopContinueStarts.length) {
-        if (!runPendingFinalizers("continue", ctx)) return;
+        if (!runPendingFinalizers("continue", ctx, 0)) return;
         ctx.loopContinueJumps.push(jmp(ctx));
       } else warnUnsupported(node, "continue outside a loop is ignored", ctx);
       return;
