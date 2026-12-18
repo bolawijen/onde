@@ -8,6 +8,7 @@ import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
 import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
+import { evalSourceString } from "./tables";
 
 export function literalNullishness(expr: ts.Expression): boolean | undefined {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
@@ -26,15 +27,15 @@ export function knownTruthiness(table: AstTable, index: number, ctx: CompilerCon
   const kind = table.kinds[index];
   if (kind === SyntaxKind.TrueKeyword) return true;
   if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return false;
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    return nodeLength(table, index) > 2;
-  }
-  if (kind === SyntaxKind.NumericLiteral) {
-    const value = constantNumber(table, index, ctx);
-    return value === undefined ? undefined : !!value;
-  }
+  if (kind === SyntaxKind.Identifier && astText(table, index) === "undefined") return false;
   if (kind === SyntaxKind.ParenthesizedExpression)
     return knownTruthiness(table, table.firstChildren[index], ctx);
+
+  const string = evalSourceString(table, index, ctx);
+  if (string !== undefined) return string.length > 0;
+
+  const numeric = constantNumber(table, index, ctx);
+  if (numeric !== undefined) return numeric !== 0 && !Number.isNaN(numeric);
   return undefined;
 }
 
@@ -42,7 +43,7 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
   const kind = table.kinds[index];
   if (kind === SyntaxKind.ElementAccessExpression && argvIndex(table, index) !== undefined) return true;
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
-      kind === SyntaxKind.TemplateExpression) return true;
+      kind === SyntaxKind.TemplateExpression || kind === SyntaxKind.TypeOfExpression) return true;
   if (kind === SyntaxKind.ParenthesizedExpression)
     return isStringValue(table, table.firstChildren[index], ctx);
   if (kind === SyntaxKind.ConditionalExpression) {
@@ -59,6 +60,8 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     const left = table.firstChildren[index];
     const right = left >= 0 ? table.nextSiblings[left] : -1;
     if (left < 0 || right < 0) return false;
+    if (operatorText(table, index) === "+")
+      return isStringValue(table, left, ctx) && isStringValue(table, right, ctx);
     const flags = table.flags?.[index] ?? 0;
     if (flags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) {
       const isAnd = (flags & AST_FLAG_LOGICAL_AND) !== 0;
@@ -68,8 +71,10 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
       return isStringValue(table, left, ctx) && isStringValue(table, right, ctx);
     }
   }
-  if (kind === SyntaxKind.Identifier)
-    return !!ctx.runtimeStringVars[readIntern(astText(table, index), ctx)];
+  if (kind === SyntaxKind.Identifier) {
+    const id = readIntern(astText(table, index), ctx);
+    return id >= 0 && (!!ctx.runtimeStringVars[id] || evalSourceString(table, index, ctx) !== undefined);
+  }
   if (kind === SyntaxKind.ElementAccessExpression) {
     const receiver = table.firstChildren[index];
     if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier) {
