@@ -7,7 +7,7 @@ test("computed object assignments update known own-property slots", () => {
   const ctx = compile(
     'let state = { value: 1, nested: { inner: 2 } }; ' +
     'state["value"] = 7; const key = "value"; state[key] = 9; ' +
-    'state.nested["inner"] = 11;',
+    'state.nested["inner"] = 11; const valueType = typeof state["value"];',
   );
   const stateLayout = ctx.objectLayouts[readIntern("state", ctx)];
   const valueSlot = objectPropertySlot(stateLayout, "value", ctx);
