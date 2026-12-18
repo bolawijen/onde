@@ -60,6 +60,17 @@ function sourceValuePropertyType(
       const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
       if (receiver >= 0 && property >= 0 && astTextEquals(table, receiver, "Math") &&
           astTextEquals(table, property, "max")) return PROP_FLOAT;
+      if (receiver >= 0 && property >= 0 && astTextEquals(table, receiver, "Array") &&
+          astTextEquals(table, property, "from")) return PROP_ARRAY;
+    }
+    if (callee >= 0 && table.kinds[callee] === SyntaxKind.Identifier) {
+      const functionId = astNameId(table, callee, ctx);
+      for (let functionIndex = 0; functionIndex < ctx.funcNames.length; functionIndex++) {
+        if (ctx.funcNames[functionIndex] !== functionId ||
+            (ctx.funcReturnArraySizes[functionIndex] ?? 0) <= 0) continue;
+        const owner = ctx.funcOwnerSources[functionIndex] as AstTable | undefined;
+        if (owner === table || owner?.source === table.source) return PROP_ARRAY;
+      }
     }
     return PROP_UNKNOWN;
   }
