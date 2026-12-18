@@ -38,7 +38,10 @@ test("integer call analysis proves arithmetic return paths despite thrown error 
   );
   const ctx = createContext();
   collectFunctions(ast, ctx, false);
-  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+  const callee = ast.identify("align");
+  const call = ast.kinds.findIndex((kind, node) =>
+    kind === SyntaxKind.CallExpression && ast.firstChildren[node] === callee,
+  );
 
   expect(call).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, call, ctx)).toBe(true);
