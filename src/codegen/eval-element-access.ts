@@ -10,7 +10,7 @@ import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
   loadElem, loadElemIndexed, movImm, movReg, neg, patchJump, popReg, pushReg, subReg,
 } from "./control-flow";
-import { bitwiseConstant32, bitwiseNotConstant32, bitwiseReg, type BitwiseOp } from "./bitwise";
+import { bitwiseConstant32, bitwiseNotConstant32, bitwiseReg, OP_AND, OP_OR, OP_XOR, type BitwiseOp } from "./bitwise";
 import { CMP_GE } from "./ops";
 import { bunArg, bunArgIndex } from "./calls";
 import { getBuffer, getBufferById, bufferSize, bufferSigned, evalString, objectPropertySlotById } from "./tables";
@@ -82,9 +82,9 @@ function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext)
       case SyntaxKind.AsteriskToken: return safeIndexArithmetic(leftValue, rightValue, "*");
       case SyntaxKind.SlashToken: return safeIndexDivision(leftValue, rightValue);
       case SyntaxKind.PercentToken: return rightValue !== 0 && rightValue !== -1 ? leftValue % rightValue : undefined;
-      case SyntaxKind.AmpersandToken: return safeIndexBitwise(leftValue, rightValue, 38);
-      case SyntaxKind.BarToken: return safeIndexBitwise(leftValue, rightValue, 124);
-      case SyntaxKind.CaretToken: return safeIndexBitwise(leftValue, rightValue, 94);
+      case SyntaxKind.AmpersandToken: return safeIndexBitwise(leftValue, rightValue, OP_AND);
+      case SyntaxKind.BarToken: return safeIndexBitwise(leftValue, rightValue, OP_OR);
+      case SyntaxKind.CaretToken: return safeIndexBitwise(leftValue, rightValue, OP_XOR);
       // JavaScript masks every shift count to the low five bits, including negatives.
       case SyntaxKind.LessThanLessThanToken: return leftValue << (rightValue & 31);
       case SyntaxKind.GreaterThanGreaterThanToken: return leftValue >> (rightValue & 31);
@@ -335,9 +335,9 @@ function elementIndexConstant(expression: ts.Expression, ctx: CompilerContext): 
         case SyntaxKind.AsteriskToken: return safeIndexArithmetic(left, right, "*");
         case SyntaxKind.SlashToken: return safeIndexDivision(left, right);
         case SyntaxKind.PercentToken: return right !== 0 && right !== -1 ? left % right : undefined;
-        case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, 38);
-        case SyntaxKind.BarToken: return safeIndexBitwise(left, right, 124);
-        case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, 94);
+        case SyntaxKind.AmpersandToken: return safeIndexBitwise(left, right, OP_AND);
+        case SyntaxKind.BarToken: return safeIndexBitwise(left, right, OP_OR);
+        case SyntaxKind.CaretToken: return safeIndexBitwise(left, right, OP_XOR);
         // Match JavaScript ToUint32 shift-count coercion explicitly.
         case SyntaxKind.LessThanLessThanToken: return left << (right & 31);
         case SyntaxKind.GreaterThanGreaterThanToken: return left >> (right & 31);
@@ -422,7 +422,7 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
       else if (unary.operator === SyntaxKind.TildeToken) {
         const scratch = indexScratch(dest, reserved);
         movImm(scratch, -1, ctx);
-        bitwiseReg(94, dest, scratch, ctx);
+        bitwiseReg(OP_XOR, dest, scratch, ctx);
       }
       return;
     }
@@ -436,9 +436,9 @@ export function lowerElementIndex(dest: number, expression: ts.Expression, ctx: 
       if (binary.operatorToken.kind === SyntaxKind.PlusToken) addReg(dest, scratch, ctx);
       else if (binary.operatorToken.kind === SyntaxKind.MinusToken) subReg(dest, scratch, ctx);
       else if (binary.operatorToken.kind === SyntaxKind.AsteriskToken) imulReg(dest, scratch, ctx);
-      else if (binary.operatorToken.kind === SyntaxKind.AmpersandToken) bitwiseReg(38, dest, scratch, ctx);
-      else if (binary.operatorToken.kind === SyntaxKind.BarToken) bitwiseReg(124, dest, scratch, ctx);
-      else if (binary.operatorToken.kind === SyntaxKind.CaretToken) bitwiseReg(94, dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.AmpersandToken) bitwiseReg(OP_AND, dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.BarToken) bitwiseReg(OP_OR, dest, scratch, ctx);
+      else if (binary.operatorToken.kind === SyntaxKind.CaretToken) bitwiseReg(OP_XOR, dest, scratch, ctx);
       else divMod(dest, dest, scratch, binary.operatorToken.kind === SyntaxKind.PercentToken, ctx);
       return;
     }
