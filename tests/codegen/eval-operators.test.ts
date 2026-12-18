@@ -8,7 +8,9 @@ import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { generate } from "../../src/codegen";
 import { isBooleanConditionSupported } from "../../src/codegen/eval-predicates";
-import { resolveCondition } from "../../src/codegen/conditions";
+import {
+  knownTableObjectHasProperty, resolveCondition, staticPropertyKey,
+} from "../../src/codegen/conditions";
 import { applyExpressionBinaryOperation } from "../../src/codegen/eval-expression-arithmetic";
 import * as ts from "typescript";
 import { movImm } from "../../src/codegen/control-flow";
@@ -267,6 +269,10 @@ test("packed in support and condition resolution agree for a literal object", ()
 
   expect(index).toBeGreaterThanOrEqual(0);
   expect(isBooleanConditionSupported(table, index, ctx)).toBe(true);
+  const keyNode = table.firstChildren[index];
+  const objectNode = table.nextSiblings[keyNode];
+  expect(staticPropertyKey(table, keyNode, ctx)).toBe("foo");
+  expect(knownTableObjectHasProperty(table, objectNode, "foo", ctx)).toBe(true);
   expect(resolveCondition(table, ctx, index)).toBeDefined();
 });
 
