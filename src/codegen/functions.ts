@@ -1,4 +1,5 @@
 import type * as ts from "typescript";
+import { SyntaxKind as TypeScriptSyntaxKind } from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
@@ -623,7 +624,7 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
       const source = ctx.funcSources[fi] as ts.SourceFile | undefined;
       const statement = source?.statements[declaration] as ts.FunctionDeclaration | undefined;
       const parameter = statement?.parameters[i];
-      if (parameter?.type?.kind === SyntaxKind.BooleanKeyword)
+      if (parameter?.type?.kind === TypeScriptSyntaxKind.BooleanKeyword)
         ctx.booleanVars[id] = 1;
     }
   }
