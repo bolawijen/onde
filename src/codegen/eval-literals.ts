@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import { astText } from "./ast-text";
@@ -60,10 +61,9 @@ export function stringLiteral(
 export function literalNumber(
   dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index: number,
 ): boolean {
-  const text = index >= 0
-    ? astText(expression as AstTable, index)
-    : (expression as ts.NumericLiteral).text;
-  const value = Number(text.replace(/_/g, ""));
+  const value = index >= 0
+    ? numericLiteralValue(expression as AstTable, index)
+    : Number((expression as ts.NumericLiteral).text.replace(/_/g, ""));
   if (Number.isSafeInteger(value)) movImm(dest, value, ctx);
   else movFloatImm(dest, value, ctx);
   return true;
