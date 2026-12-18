@@ -242,11 +242,9 @@ test("native codegen lowers bitwise compound assignments as Int32", () => {
 
 test("native codegen materializes in expressions for literal and known objects", () => {
   const ast = parse(
-    'const key = "foo"; ' +
-    'const target = { foo: 1 }; ' +
+    'const target = { foo: 1 }; '+
     'const direct = "foo" in { foo: 1 }; ' +
     'const missing = "bar" in { foo: 1 }; ' +
-    'const constantKey = key in { foo: 1 }; ' +
     'const fromVariable = "foo" in target; ' +
     'const numericKey = 2 in { 2: 1 };',
   );
@@ -296,4 +294,16 @@ test("native in checks reflect deletes from known object layouts", () => {
   generate(ast, ctx);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("native codegen rejects mutable string variables as static in keys", () => {
+  const ast = parse(
+    'let key = "foo"; ' +
+    'key = "bar"; ' +
+    'const found = key in { foo: 1 };',
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBeGreaterThan(0);
 });
