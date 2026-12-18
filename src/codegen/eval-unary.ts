@@ -15,6 +15,8 @@ import { PROP_NUMBER } from "./tables";
 export interface UnaryExpressionCallbacks {
   evaluate: (dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number) => boolean;
   isFloat: (expression: ts.Expression, ctx: CompilerContext) => boolean;
+  isFloatTable: (table: AstTable, index: number, ctx: CompilerContext) => boolean;
+  evaluateFloat: (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
   updateName: (nameId: number, increment: boolean, ctx: CompilerContext) => boolean;
   updateProperty: (expression: ts.Expression, increment: boolean, ctx: CompilerContext) => boolean;
   updateTableProperty: (table: AstTable, index: number, increment: boolean, ctx: CompilerContext, evaluate: UnaryExpressionCallbacks["evaluate"]) => boolean;
@@ -117,7 +119,7 @@ export function unaryExpression(
         const increment = operator === "++";
         if (table.kinds[operand] === SyntaxKind.Identifier) {
           const nameId = readIntern(astText(table, operand), ctx);
-          if (!readNameLocation(nameId, ctx)) return false;
+          if (!readNameLocation(nameId, ctx) || ctx.floatVars[nameId] === 1) return false;
           return updateExpressionValue(dest, table, ctx, operand, increment, true, callbacks,
             () => callbacks.updateName(nameId, increment, ctx));
         }
@@ -144,11 +146,16 @@ export function unaryExpression(
       if (operator !== "-") return false;
       if (table.kinds[operand] === SyntaxKind.NumericLiteral) {
         const value = -Number(astText(table, operand).replace(/_/g, ""));
-        if (Number.isSafeInteger(value)) {
+        if (Number.isSafeInteger(value) && !Object.is(value, -0)) {
           movImm(dest, value, ctx);
           return true;
         }
         movFloatImm(dest, value, ctx);
+        return true;
+      }
+      if (callbacks.isFloatTable(table, operand, ctx)) {
+        if (!callbacks.evaluateFloat(dest, table, ctx, operand)) return false;
+        floatNeg(dest, ctx);
         return true;
       }
       if (callbacks.evaluate(dest, table, ctx, operand)) {
@@ -162,7 +169,7 @@ export function unaryExpression(
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
       if (unary.operand.kind === SyntaxKind.Identifier) {
         const nameId = readIntern(identifierText(unary.operand as ts.Identifier), ctx);
-        if (!readNameLocation(nameId, ctx)) return false;
+        if (!readNameLocation(nameId, ctx) || callbacks.isFloat(unary.operand, ctx)) return false;
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, true, callbacks,
           () => callbacks.updateName(nameId, increment, ctx));
       }
@@ -199,7 +206,7 @@ export function unaryExpression(
       const increment = unary.operator === SyntaxKind.PlusPlusToken;
       if (unary.operand.kind === SyntaxKind.Identifier) {
         const nameId = readIntern(identifierText(unary.operand as ts.Identifier), ctx);
-        if (!readNameLocation(nameId, ctx)) return false;
+        if (!readNameLocation(nameId, ctx) || callbacks.isFloat(unary.operand, ctx)) return false;
         return updateExpressionValue(dest, unary.operand, ctx, -1, increment, false, callbacks,
           () => callbacks.updateName(nameId, increment, ctx));
       }
@@ -215,7 +222,7 @@ export function unaryExpression(
     const increment = operator === "++";
     if (table.kinds[operand] === SyntaxKind.Identifier) {
       const nameId = readIntern(astText(table, operand), ctx);
-      if (!readNameLocation(nameId, ctx)) return false;
+      if (!readNameLocation(nameId, ctx) || ctx.floatVars[nameId] === 1) return false;
       return updateExpressionValue(dest, table, ctx, operand, increment, false, callbacks,
         () => callbacks.updateName(nameId, increment, ctx));
     }
