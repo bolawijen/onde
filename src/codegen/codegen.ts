@@ -1,5 +1,4 @@
 import type * as ts from "typescript";
-import { forEachChild, isIdentifier } from "typescript";
 import { Bytes } from "../bytes";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
