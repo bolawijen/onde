@@ -28,15 +28,7 @@ export function exit(argList: number, ctx: CompilerContext): void {
 export function cwd(_argList: number, _ctx: CompilerContext): void {
 }
 
-plugin({
-  name: "process",
-  modules: [{
-    specifier: "process",
-    loader: "object",
-    memberNames: ["exit", "cwd"],
-    memberFunctions: [exit, cwd],
-  }],
-});
+plugin([["process", "object", ["exit", "cwd"], [exit, cwd]]]);
 
 // Ganti dengan yang benar:
 
