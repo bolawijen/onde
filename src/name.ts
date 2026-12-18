@@ -55,30 +55,34 @@ export function readUtf8(bytes: ByteSource, start: number, length: number): stri
 // byte comparison — no separate JS string table to keep in step.
 
 // Find an interned name's id, or -1 when it was never interned.
-export function readIntern(name: string, ctx: CompilerContext): number {
-  const encodedLength = utf8ByteLength(name);
+function findInternBytes(encoded: Uint8Array, ctx: CompilerContext): number {
+  const encodedLength = encoded.length;
   for (let id = 0; id < ctx.internStarts.length; id++) {
     const start = ctx.internStarts[id];
-    const length = ctx.internLengths[id];
-    if (length !== encodedLength) continue;
-    if (decodeUtf8(ctx.internPool, start, length) === name) return id;
+    if (ctx.internLengths[id] !== encodedLength) continue;
+    let same = true;
+    for (let index = 0; index < encodedLength; index++) {
+      if (ctx.internPool.getUint8(start + index) !== encoded[index]) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return id;
   }
   return -1;
+}
+
+export function readIntern(name: string, ctx: CompilerContext): number {
+  return findInternBytes(new TextEncoder().encode(name), ctx);
 }
 
 // Intern a name, returning its id. Idempotent: an already-interned name keeps
 // its id.
 export function writeIntern(name: string | Uint8Array, ctx: CompilerContext): number {
   let encoded: Uint8Array;
-  let text: string;
-  if (typeof name === "string") {
-    encoded = new TextEncoder().encode(name);
-    text = name;
-  } else {
-    encoded = name;
-    text = new TextDecoder().decode(name);
-  }
-  const existing = readIntern(text, ctx);
+  if (typeof name === "string") encoded = new TextEncoder().encode(name);
+  else encoded = name;
+  const existing = findInternBytes(encoded, ctx);
   if (existing !== -1) return existing;
   const id = ctx.internStarts.length;
   ctx.internStarts.push(ctx.internPool.length);
