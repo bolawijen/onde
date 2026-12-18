@@ -1,4 +1,7 @@
-import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_POW, CMP_LT, CMP_NE } from "./ops";
+import {
+  BIN_ADD, BIN_SUB, BIN_MUL, BIN_DIV, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_POW,
+  BIN_SHL, BIN_SHR, BIN_USHR, CMP_LT, CMP_NE,
+} from "./ops";
 import type { BinOp } from "./ops";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
@@ -7,7 +10,9 @@ import type { CompilerContext } from "./context";
 import type { Operand } from "./control-flow";
 import {
   addImm, addReg, bitwiseImm, bitwiseReg, cmp, divMod, imulImm, imulReg, jccFalse, jmp, movImm, movReg, patchJump,
-  bitwiseNot, leaScaleAdd, neg, popReg, pushReg, shiftLeftImm, shiftRightArithmeticImm, subImm, subReg,
+  bitwiseNot, leaScaleAdd, neg, popReg, pushReg,
+  shiftLeftImm, shiftRightArithmeticImm, shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
+  shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl, signExtend32To64, subImm, subReg,
 } from "./control-flow";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
@@ -99,11 +104,41 @@ function applyImmediateOperation(dest: number, op: BinOp, imm: number, ctx: Comp
   return false;
 }
 
+function applyShiftOperation(
+  dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext,
+  value: Operand | undefined, evaluate: ExpressionEvaluator,
+): boolean {
+  // The x86 variable-shift encoding consumes CL. Keep the program's RCX
+  // value intact around that instruction; RCX cannot itself be the result.
+  if (dest === 1) return false;
+  if (value && "imm" in value) {
+    const amount = value.imm & 31;
+    if (op === BIN_SHL) shiftLeft32Imm(dest, amount, ctx);
+    else if (op === BIN_SHR) shiftRight32ArithmeticImm(dest, amount, ctx);
+    else shiftRight32LogicalImm(dest, amount, ctx);
+  } else {
+    const scratch = dest === R10 ? R11 : R10;
+    if (value && "reg" in value) movReg(scratch, value.reg, ctx);
+    else if (!evaluate(scratch, table, ctx, right)) return false;
+    pushReg(1, ctx);
+    movReg(1, scratch, ctx);
+    if (op === BIN_SHL) shiftLeft32Cl(dest, ctx);
+    else if (op === BIN_SHR) shiftRight32ArithmeticCl(dest, ctx);
+    else shiftRight32LogicalCl(dest, ctx);
+    popReg(1, ctx);
+  }
+  // << and >> produce signed Int32 values; >>> produces Uint32.
+  if (op !== BIN_USHR) signExtend32To64(dest, ctx);
+  return true;
+}
+
 export function applyBinaryOperation(
   dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext,
   evaluate: ExpressionEvaluator,
 ): boolean {
   const value = resolveArithmeticOperand(table, right, dest, ctx);
+  if (op === BIN_SHL || op === BIN_SHR || op === BIN_USHR)
+    return applyShiftOperation(dest, op, table, right, ctx, value, evaluate);
   if (op === BIN_POW) {
     // Integer exponentiation by repeated multiplication. Keep the exponent in
     // the non-aliasing scratch register and preserve RAX, which is the
