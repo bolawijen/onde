@@ -9,8 +9,6 @@ import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import { mmap, mmapPreservingRegisters, mmapRegister } from "./syscall";
 import { getBufferById, registerBufferById, numericLiteral } from "./tables";
-import { constantNumber } from "./eval-constants";
-import { floatTableValue } from "./arith";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 import { addImm, cmp, cmpJccFalse, jccFalse, jmp, load, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed } from "./control-flow";
 import { CMP_GE, CMP_LT, CMP_NE } from "./ops";
@@ -140,7 +138,6 @@ export function bytesTableCall(
   if (receiver === -1 || property === -1) return undefined;
 
   const isGetUint8 = astTextEquals(table, property, "getUint8");
-  const isSetFloat64 = astTextEquals(table, property, "setFloat64");
   const isWriteUtf8 = astTextEquals(table, property, "writeUtf8");
   const directReceiver = table.kinds[receiver] === SyntaxKind.Identifier;
   const receiverId = directReceiver ? astNameId(table, receiver, ctx) : -1;
@@ -150,10 +147,9 @@ export function bytesTableCall(
     if (argument === -1 || table.nextSiblings[argument] !== -1 || !evaluate) return false;
 
     let base: number;
-    let lengthSource: "header" | "bytes-object" | "fixed";
+    let lengthSource: "header" | "bytes-object";
     if (directReceiver) {
-      if (bufferId < 0 || ctx.bufferSizes[bufferId] !== 1 ||
-          (ctx.arrayVars[bufferId] !== 1 && ctx.arrayVars[bufferId] !== DATA_VIEW_KIND))
+      if (bufferId < 0 || ctx.arrayVars[bufferId] !== 1 || ctx.bufferSizes[bufferId] !== 1)
         return undefined;
       const location = readNameLocation(bufferId, ctx);
       if (!location) return false;
@@ -161,7 +157,7 @@ export function bytesTableCall(
         ? location.register : dest === 8 ? 9 : 8;
       if (!(location.kind === "global" && location.register !== undefined))
         loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
-      lengthSource = ctx.arrayVars[bufferId] === 1 ? "header" : "fixed";
+      lengthSource = "header";
     } else if (table.kinds[receiver] === SyntaxKind.PropertyAccessExpression) {
       // AstTable.source is a Bytes object { buffer, length }, not a named
       // buffer binding. Evaluate the receiver, then load its two SoA fields.
@@ -185,7 +181,6 @@ export function bytesTableCall(
     if (indexRegister < 0) return false;
 
     if (lengthSource === "header") loadElem(2, base, -16, 8, false, ctx);
-    else if (lengthSource === "fixed") movImm(2, ctx.bufferLengths[bufferId] ?? 0, ctx);
     // Evaluate an arbitrary index without allowing its scratch use to clobber
     // either the data pointer or the saved logical length.
     pushReg(base, ctx);
@@ -209,35 +204,6 @@ export function bytesTableCall(
     exitProcess(ctx, 1);
     patchJump(valid, ctx.instructs.length, ctx);
     loadByteIndexed(dest, base, indexRegister, ctx);
-    return true;
-  }
-  if (isSetFloat64) {
-    if (!directReceiver || bufferId < 0 || ctx.arrayVars[bufferId] !== DATA_VIEW_KIND ||
-        ctx.bufferSizes[bufferId] !== 1 || !evaluate) return undefined;
-
-    const offsetNode = table.nextSiblings[callee];
-    const valueNode = offsetNode === -1 ? -1 : table.nextSiblings[offsetNode];
-    const endianNode = valueNode === -1 ? -1 : table.nextSiblings[valueNode];
-    if (offsetNode === -1 || valueNode === -1 || endianNode === -1 ||
-        table.nextSiblings[endianNode] !== -1 ||
-        table.kinds[endianNode] !== SyntaxKind.TrueKeyword) return false;
-    const offset = constantNumber(table, offsetNode, ctx);
-    const length = ctx.bufferLengths[bufferId];
-    if (offset === undefined || !Number.isSafeInteger(offset) || offset < 0 ||
-        !Number.isSafeInteger(length) || offset + 8 > length) return false;
-
-    const location = readNameLocation(bufferId, ctx);
-    if (!location) return false;
-    loadNameLocation(8, location, ctx.functionFrame ?? undefined, ctx);
-    pushReg(8, ctx);
-    if (!floatTableValue(9, table, valueNode, ctx, evaluate)) {
-      popReg(8, ctx);
-      return false;
-    }
-    popReg(8, ctx);
-    // Float values use their IEEE-754 binary64 bits in the native register ABI.
-    storeElem(8, offset, 9, 8, ctx);
-    movImm(dest, 0, ctx);
     return true;
   }
   if (!directReceiver || !isWriteUtf8) return undefined;
@@ -318,131 +284,6 @@ export function typedArrayConstruction(
   return true;
 }
 
-
-/** Internal arrayVars tags for native ArrayBuffer and DataView bindings. */
-const ARRAY_BUFFER_KIND = 3;
-const DATA_VIEW_KIND = 4;
-
-function tableNewExpressionParts(
-  table: AstTable, index: number,
-): { callee: number; argument: number } | undefined {
-  if (index < 0 || table.kinds[index] !== SyntaxKind.NewExpression) return undefined;
-  const first = table.firstChildren[index];
-  const call = first !== -1 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
-  const callee = call === -1 ? first : table.firstChildren[call];
-  if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return undefined;
-
-  let argument = table.nextSiblings[callee];
-  while (argument !== -1 &&
-      (table.kinds[argument] === SyntaxKind.TypeReference ||
-       table.kinds[argument] === SyntaxKind.TypeArgument))
-    argument = table.nextSiblings[argument];
-  return { callee, argument };
-}
-
-// Only fixed, compile-time byte lengths are needed by the self-host compiler.
-export function arrayBufferCapacity(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const parts = tableNewExpressionParts(table, index);
-  if (!parts || !astTextEquals(table, parts.callee, "ArrayBuffer")) return undefined;
-  if (parts.argument === -1) return 0;
-  if (table.nextSiblings[parts.argument] !== -1) return undefined;
-  const capacity = constantNumber(table, parts.argument, ctx);
-  return capacity !== undefined && Number.isSafeInteger(capacity) &&
-      capacity >= 0 && capacity <= 0x7ffff000 ? capacity : undefined;
-}
-
-function typeScriptBufferCapacity(expression: ts.NewExpression): number | undefined {
-  if (expression.expression.kind !== SyntaxKind.Identifier ||
-      identifierText(expression.expression as ts.Identifier) !== "ArrayBuffer") return undefined;
-  const args = expression.arguments ?? [];
-  if (args.length === 0) return 0;
-  if (args.length !== 1) return undefined;
-
-  let sign = 1;
-  let argument = args[0];
-  if (argument.kind === SyntaxKind.PrefixUnaryExpression) {
-    const unary = argument as ts.PrefixUnaryExpression;
-    if (unary.operator === SyntaxKind.MinusToken) sign = -1;
-    else if (unary.operator !== SyntaxKind.PlusToken) return undefined;
-    argument = unary.operand;
-  }
-  if (argument.kind !== SyntaxKind.NumericLiteral) return undefined;
-  const capacity = sign * Number((argument as ts.NumericLiteral).text);
-  return Number.isSafeInteger(capacity) && capacity >= 0 && capacity <= 0x7ffff000
-    ? capacity : undefined;
-}
-
-export function arrayBufferConstruction(
-  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1,
-): boolean {
-  const capacity = index < 0
-    ? typeScriptBufferCapacity(expression as ts.NewExpression)
-    : arrayBufferCapacity(expression as AstTable, index, ctx);
-  if (capacity === undefined) return false;
-  mmapPreservingRegisters(Math.max(1, capacity), dest, ctx);
-  return true;
-}
-
-// Allocate the backing bytes and record their fixed logical length.
-export function allocArrayBufferById(nameId: number, capacity: number, ctx: CompilerContext): boolean {
-  if (nameId < 0 || !Number.isSafeInteger(capacity) ||
-      capacity < 0 || capacity > 0x7ffff000) return false;
-  const destination = typedArrayRegisterById(nameId, ctx);
-  if (destination === undefined) return false;
-  mmapPreservingRegisters(Math.max(1, capacity), destination, ctx);
-  commitTypedArrayRegisterById(nameId, destination, ctx);
-  registerBufferById(nameId, 1, false, capacity, ctx);
-  ctx.arrayVars[nameId] = ARRAY_BUFFER_KIND;
-  return true;
-}
-
-export function dataViewSourceId(table: AstTable, index: number, ctx: CompilerContext): number | undefined {
-  const parts = tableNewExpressionParts(table, index);
-  if (!parts || !astTextEquals(table, parts.callee, "DataView")) return undefined;
-  const source = parts.argument;
-  if (source < 0 || table.nextSiblings[source] !== -1 ||
-      table.kinds[source] !== SyntaxKind.Identifier) return undefined;
-  const sourceId = astNameId(table, source, ctx);
-  return sourceId >= 0 && ctx.arrayVars[sourceId] === ARRAY_BUFFER_KIND ? sourceId : undefined;
-}
-
-// A DataView is represented by its ArrayBuffer pointer. Only the one-argument
-// constructor form used by the self-host compiler is admitted.
-export function dataViewConstruction(
-  dest: number, expression: ts.Expression | AstTable, ctx: CompilerContext, index = -1,
-): boolean {
-  let sourceId = -1;
-  if (index < 0) {
-    const constructor = expression as ts.NewExpression;
-    if (constructor.expression.kind !== SyntaxKind.Identifier ||
-        identifierText(constructor.expression as ts.Identifier) !== "DataView" ||
-        (constructor.arguments?.length ?? 0) !== 1 ||
-        constructor.arguments![0].kind !== SyntaxKind.Identifier) return false;
-    sourceId = readIntern(identifierText(constructor.arguments![0] as ts.Identifier), ctx);
-  } else {
-    sourceId = dataViewSourceId(expression as AstTable, index, ctx) ?? -1;
-  }
-  if (sourceId < 0 || ctx.arrayVars[sourceId] !== ARRAY_BUFFER_KIND) return false;
-  const location = readNameLocation(sourceId, ctx);
-  if (!location) return false;
-  loadNameLocation(dest, location, ctx.functionFrame ?? undefined, ctx);
-  return true;
-}
-
-export function allocDataViewByIds(nameId: number, sourceId: number, ctx: CompilerContext): boolean {
-  if (nameId < 0 || sourceId < 0 || ctx.arrayVars[sourceId] !== ARRAY_BUFFER_KIND ||
-      ctx.bufferSizes[sourceId] !== 1) return false;
-  const length = ctx.bufferLengths[sourceId];
-  if (!Number.isSafeInteger(length) || length < 0) return false;
-  const sourceLocation = readNameLocation(sourceId, ctx);
-  const destination = typedArrayRegisterById(nameId, ctx);
-  if (!sourceLocation || destination === undefined) return false;
-  loadNameLocation(destination, sourceLocation, ctx.functionFrame ?? undefined, ctx);
-  commitTypedArrayRegisterById(nameId, destination, ctx);
-  registerBufferById(nameId, 1, false, length, ctx);
-  ctx.arrayVars[nameId] = DATA_VIEW_KIND;
-  return true;
-}
 
 function typedArraySize(name: string): number {
   switch (name) {

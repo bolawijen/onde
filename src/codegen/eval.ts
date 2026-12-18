@@ -8,7 +8,9 @@ import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteInde
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
-import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, arrayBufferCapacity, arrayBufferConstruction, allocArrayBufferById, dataViewSourceId, dataViewConstruction, allocDataViewByIds, bytesTableCall } from "./bytes";
+import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, bytesTableCall } from "./bytes";
+import { arrayBufferCapacity, arrayBufferConstruction, allocArrayBufferById } from "../api/ArrayBuffer";
+import { dataViewSourceId, dataViewConstruction, allocDataViewByIds, dataViewTableCall } from "../api/DataView";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatExpressionStep, floatTableAssignment, floatTableStep, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
@@ -523,6 +525,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.CallExpression: {
       if (table) {
         if (argvPathWithoutLastThree(dest, table, index, ctx)) return true;
+        const dataViewCall = dataViewTableCall(dest, table, index, ctx, evalExpression);
+        if (dataViewCall !== undefined) return dataViewCall;
         const byteCall = bytesTableCall(dest, table, index, ctx, evalExpression);
         if (byteCall !== undefined) return byteCall;
         const mapCall = mapTableCall(dest, table, index, ctx, exprImpl);
