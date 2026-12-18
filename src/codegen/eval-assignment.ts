@@ -10,7 +10,7 @@ import { assignTableElement } from "./eval-buffer-assignment";
 import { tableObjectAccess } from "./eval-property-access";
 import { objectValueLayout } from "./eval-object-layout";
 import { loadElem, movImm, popReg, pushReg, storeElem } from "./control-flow";
-import { evalSourceString, stringAddr, PROP_BOOLEAN, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN, PROP_UNDEFINED, objectPropertySlotById } from "./tables";
+import { evalSourceString, stringAddr, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN, PROP_UNDEFINED, objectPropertySlotById } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, type AstTable } from "../parser/ast";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
@@ -18,6 +18,7 @@ import { constantNumber } from "./eval-constants";
 import { writeU32 } from "./args";
 import { tableTypeof } from "./call-types";
 import { staticElementPropertyKey } from "./element-property-key";
+import { isFloatTableExpression } from "./arith";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -163,6 +164,7 @@ export function assignTableIdentifierValue(
 function tablePropertyValueType(table: AstTable, value: number, ctx: CompilerContext): number {
   const kind = table.kinds[value];
   if (kind === SyntaxKind.NullKeyword) return PROP_OBJECT;
+  if (isFloatTableExpression(table, value, ctx)) return PROP_FLOAT;
   const type = tableTypeof(table, value, ctx);
   switch (type) {
     case "string": return PROP_STRING;
@@ -256,13 +258,15 @@ function assignTableObjectElement(
     ctx.objectPropValueTypes[slot] = rightType;
     if (rightType === PROP_STRING && staticString !== undefined)
       ctx.objectPropValues[slot] = writeIntern(staticString, ctx);
-    else if (rightType === PROP_NUMBER && numericValue !== undefined)
+    else if ((rightType === PROP_NUMBER || rightType === PROP_FLOAT) && numericValue !== undefined)
       ctx.objectPropValues[slot] = numericValue;
     else if (rightType === PROP_BOOLEAN &&
         (table.kinds[right] === SyntaxKind.TrueKeyword || table.kinds[right] === SyntaxKind.FalseKeyword))
       ctx.objectPropValues[slot] = table.kinds[right] === SyntaxKind.TrueKeyword ? 1 : 0;
   } else if (operator === SyntaxKind.PlusEqualsToken && (previousType === PROP_STRING || rightType === PROP_STRING)) {
     ctx.objectPropValueTypes[slot] = PROP_STRING;
+  } else if (previousType === PROP_FLOAT || rightType === PROP_FLOAT) {
+    ctx.objectPropValueTypes[slot] = PROP_FLOAT;
   } else if (operator === SyntaxKind.PlusEqualsToken &&
       (previousType === PROP_NUMBER || previousType === PROP_BOOLEAN) &&
       (rightType === PROP_NUMBER || rightType === PROP_BOOLEAN)) {
@@ -354,14 +358,13 @@ export function assignTableAssignment(
       ? unresolvedLogicalOperand ? PROP_UNKNOWN
       : stringAdditionOperand ? PROP_STRING
       : operator === SyntaxKind.PlusEqualsToken && previousType === PROP_STRING ? PROP_STRING
+      : previousType === PROP_FLOAT || isFloatTableExpression(table, right, ctx) ? PROP_FLOAT
       : operator === SyntaxKind.PlusEqualsToken && (previousType === PROP_BOOLEAN || previousType === PROP_UNKNOWN) &&
         numericAdditionOperand ? PROP_NUMBER
       : operator === SyntaxKind.PlusEqualsToken && previousType === PROP_NUMBER && numericAdditionOperand ? PROP_NUMBER
       : operator !== SyntaxKind.PlusEqualsToken ? PROP_NUMBER : PROP_UNKNOWN
       : assignedLayout >= 0 ? PROP_OBJECT
-      : kind === SyntaxKind.NumericLiteral ? PROP_NUMBER
-      : kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral ? PROP_STRING
-      : kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword ? PROP_BOOLEAN : PROP_UNKNOWN;
+      : tablePropertyValueType(table, right, ctx);
     return true;
   }
   if (table.kinds[left] !== SyntaxKind.Identifier) return false;
