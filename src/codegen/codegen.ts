@@ -549,32 +549,12 @@ function forInTableKeys(table: AstTable, iterable: number): string[] | undefined
 
 
 function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext): void {
-  if ((stmt as AstTable).kinds) {
-    visit(index, stmt as AstTable, ctx);
-    return;
-  }
-  if (stmt.kind === SyntaxKind.Block) {
-    if (inFunction(ctx)) pushLocalNameScope(ctx);
-    const statements = (stmt as ts.Block).statements;
-    for (let statementIndex = 0; statementIndex < statements.length; statementIndex++)
-      visit(index, statements[statementIndex], ctx);
-    if (inFunction(ctx)) popLocalNameScope(ctx);
-  } else
-    visit(index, stmt, ctx);
+  visit(index, stmt as AstTable, ctx);
 }
 
 function visitTableChildren(index: number, table: AstTable, ctx: CompilerContext): void {
   for (let child = table.firstChildren[index]; child !== -1; child = table.nextSiblings[child])
     if (table.kinds[child] !== SyntaxKind.FunctionDeclaration) visit(child, table, ctx);
-}
-
-function visitNodeChildren(index: number, nodes: readonly ts.Node[], ctx: CompilerContext): void {
-  for (let statementIndex = 0; statementIndex < nodes.length; statementIndex++) {
-    const stmt = nodes[statementIndex];
-    // Keep TypeScript nodes ordinary. A synthetic kinds array makes visit()
-    // classify them as AstTable and read missing SoA columns from the node.
-    if (stmt.kind !== SyntaxKind.FunctionDeclaration) visit(index, stmt, ctx);
-  }
 }
 
 function beginLoop(ctx: CompilerContext): void {
@@ -605,14 +585,10 @@ function endLoop(target: number, ctx: CompilerContext): void {
   ctx.loopContinueJumps.length = continueStart;
 }
 
-function parent(node, index) {
-  const table = node as AstTable;
-  if (table.source) {
-    for (let child = table.firstChildren[0]; child !== -1; child = table.nextSiblings[child])
-      if (child === index) return SyntaxKind.SourceFile;
-    return -1;
-  }
-  return (node as ts.Node).parent.kind
+function parent(table: AstTable, index: number): number {
+  for (let child = table.firstChildren[0]; child !== -1; child = table.nextSiblings[child])
+    if (child === index) return SyntaxKind.SourceFile;
+  return -1;
 }
 
 function evaluateMaterializedObjectValue(
@@ -647,37 +623,20 @@ export function arrowBodyValue(expression: number, table: AstTable, context: Com
   return expr(R_RAX, table, context, expression);
 }
 
-export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerContext): void {
-  let table: AstTable | undefined;
-  if ((node as AstTable).kinds) table = node as AstTable;
-  let kind: number;
-  if (table) kind = table.kinds[index];
-  else {
-    const tsNode = node as ts.Node;
-    kind = tsNode.kind;
-  }
+export function visit(index: number, table: AstTable, ctx: CompilerContext): void {
+  const node = table;
+  const kind = table.kinds[index];
 
   switch (kind) {
     case SyntaxKind.SourceFile: {
-      const sf = node as ts.SourceFile & AstTable;
-      // Exception edges are checked at user-function call sites. A module
-      // stack baseline is saved lazily only when a top-level try can catch or
-      // run finally; programs without try/catch keep their normal entry ABI.
+      const sf = table;
       ctx.callExceptionHandler = () => handleCallException(ctx);
       collectFunctions(sf, ctx, false);
-      if (sf.source) visitTableChildren(index, sf, ctx);
-      else visitNodeChildren(index, sf.statements, ctx);
-      functionBlobs(
-        index,
-        sf,
-        visitStatement,
-        arrowBodyValue,
-        ctx,
-      );
+      visitTableChildren(index, sf, ctx);
+      functionBlobs(index, sf, visitStatement, arrowBodyValue, ctx);
       return;
     }
 
-    // Top-level functions are emitted as blobs from the SourceFile case.
     case SyntaxKind.FunctionDeclaration:
       if (parent(node, index) !== SyntaxKind.SourceFile)
         warnUnsupported(node, "nested function declarations are not supported", ctx);
@@ -687,61 +646,49 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       if (inFunction(ctx)) {
         const cache = ctx.finallyScopeCache;
         const cached = cache?.get(index);
-        if (cached !== undefined) {
-          ctx.localNameScopes.push(cached);
-        } else {
+        if (cached !== undefined) ctx.localNameScopes.push(cached);
+        else {
           pushLocalNameScope(ctx);
           if (cache) cache.set(index, ctx.localNameScopes[ctx.localNameScopes.length - 1]);
         }
       }
-      if (table) visitTableChildren(index, table, ctx);
-      else visitNodeChildren(index, (node as ts.Block).statements, ctx);
+      visitTableChildren(index, table, ctx);
       if (inFunction(ctx)) popLocalNameScope(ctx);
       return;
 
     case SyntaxKind.ReturnStatement: {
-      const rs = node as ts.ReturnStatement;
       if (!inFunction(ctx)) {
-        warnUnsupported(node, "return outside a function is not supported", ctx);
+        addWarning(ctx, "return outside a function is not supported");
         return;
       }
-      if (table) {
-        const expression = table.firstChildren[index];
-        if (expression === -1) {
-          // A bare return has the language's undefined/zero representation.
-          // Do not leak the previous value left in RAX by an earlier expression.
-          movImm(R_RAX, 0, ctx);
-        } else {
-          const returnLayout = ctx.funcReturnLayouts[ctx.activeFunction] ?? -1;
-          if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ObjectLiteralExpression) {
-            if (!materializeReturnObject(R_RAX, table, expression, ctx, returnLayout)) return;
-          } else if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ConditionalExpression) {
-            const conditionIndex = table.firstChildren[expression];
-            const whenTrue = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
-            const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
-            const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
-            if (!condition || whenTrue === -1 || whenFalse === -1) return;
-            cmp(condition.left, condition.right, ctx);
-            const otherwise = jccFalse(condition.jcc, ctx);
-            if (!emitReturnObjectBranch(table, whenTrue, ctx, returnLayout)) return;
-            const done = jmp(ctx);
-            patchJump(otherwise, ctx.instructs.length, ctx);
-            if (!emitReturnObjectBranch(table, whenFalse, ctx, returnLayout)) return;
-            patchJump(done, ctx.instructs.length, ctx);
-          } else if (!expr(R_RAX, table, ctx, expression)) return;
-        }
-      } else if (rs.expression && !expr(R_RAX, rs.expression, ctx)) return;
+      const expression = table.firstChildren[index];
+      if (expression === -1) {
+        movImm(R_RAX, 0, ctx);
+      } else {
+        const returnLayout = ctx.funcReturnLayouts[ctx.activeFunction] ?? -1;
+        if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ObjectLiteralExpression) {
+          if (!materializeReturnObject(R_RAX, table, expression, ctx, returnLayout)) return;
+        } else if (returnLayout >= 0 && table.kinds[expression] === SyntaxKind.ConditionalExpression) {
+          const conditionIndex = table.firstChildren[expression];
+          const whenTrue = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
+          const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
+          const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
+          if (!condition || whenTrue === -1 || whenFalse === -1) return;
+          cmp(condition.left, condition.right, ctx);
+          const otherwise = jccFalse(condition.jcc, ctx);
+          if (!emitReturnObjectBranch(table, whenTrue, ctx, returnLayout)) return;
+          const done = jmp(ctx);
+          patchJump(otherwise, ctx.instructs.length, ctx);
+          if (!emitReturnObjectBranch(table, whenFalse, ctx, returnLayout)) return;
+          patchJump(done, ctx.instructs.length, ctx);
+        } else if (!expr(R_RAX, table, ctx, expression)) return;
+      }
       if (!runPendingFinalizers("return", ctx)) return;
       recordReturn(jmp(ctx), ctx);
       return;
     }
 
     case SyntaxKind.ThrowStatement: {
-      const table = node as AstTable;
-      if (!table.source) {
-        warnUnsupported(node, "throw statements are not supported by the TypeScript frontend", ctx);
-        return;
-      }
       const handlerIndex = ctx.exceptionJumps.length - 1;
       const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
       if (handler !== undefined || inFunction(ctx)) {
@@ -758,7 +705,7 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           evaluated = expr(R_RAX, table, ctx, expression);
         }
         if (!evaluated) {
-          addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} cannot be evaluated for propagation`);
+          addWarning(ctx, \`source ThrowStatement at byte \${table.starts[index]} cannot be evaluated for propagation\`);
           return;
         }
         if (handler !== undefined) {
@@ -769,25 +716,16 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
           return;
         }
         if (!runPendingFinalizers("throw", ctx, 0)) return;
-        // Return the thrown payload in RAX and mark EDX so each caller can
-        // either catch it, run its finally blocks, or propagate it further.
         movImm(2, 1, ctx);
         recordExceptionReturn(jmp(ctx), ctx);
         return;
       }
-
       if (!runPendingFinalizers("throw", ctx, 0)) return;
       const message = throwMessage(table, index, ctx);
-      if (message !== undefined) {
-        emitThrowMessage(message, ctx);
-      } else if (isRuntimeStringThrow(table, index, ctx)) {
-        emitRuntimeStringThrow(ctx);
-      } else {
-        // Arbitrary Error objects and non-string dynamic values still need a
-        // general runtime formatter. Keep the selfhost fallback explicit.
-        if (ctx.deferPluginErrors) emitThrowMessage("uncaught exception", ctx);
-        else addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} is not lowered`);
-      }
+      if (message !== undefined) emitThrowMessage(message, ctx);
+      else if (isRuntimeStringThrow(table, index, ctx)) emitRuntimeStringThrow(ctx);
+      else if (ctx.deferPluginErrors) emitThrowMessage("uncaught exception", ctx);
+      else addWarning(ctx, \`source ThrowStatement at byte \${table.starts[index]} is not lowered\`);
       return;
     }
 
