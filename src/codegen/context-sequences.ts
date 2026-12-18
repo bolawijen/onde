@@ -4,7 +4,7 @@ import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
 import { astNameId, astTextEquals } from "./ast-text";
 
-const CONTEXT_BYTE_SEQUENCE_FIELDS = ["instructs", "internPool", "argKinds", "argVals", "stringVals"];
+const CONTEXT_BYTE_SEQUENCE_FIELDS = ["instructs", "internPool", "argKinds", "argVals", "stringVals", "funcParamLayoutStates"];
 const CONTEXT_WORD_SEQUENCE_FIELDS = [
   "internStarts", "internLengths", "dataOffsets", "builtins", "namedImports",
   "importOffsets", "callArgStarts", "callArgCounts", "argNumbers", "runtimeStringVars",

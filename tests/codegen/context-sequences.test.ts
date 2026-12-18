@@ -45,3 +45,16 @@ test("indexed CompilerContext exception jump sequence supports ctx after earlier
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("CompilerContext parameter-layout state sequence keeps byte element width through local aliases", () => {
+  const ctx = compile(`
+    function readState(ctx, index) {
+      const states = ctx.funcParamLayoutStates;
+      return states[index];
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});

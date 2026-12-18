@@ -225,6 +225,7 @@ export const COMPILER_CONTEXT_ARRAY_FIELDS = [
   "funcReturnParamIndices",
   "funcReturnArraySizes",
   "funcReturnArrayFlags",
+  "funcParamLayoutStates",
   "funcParamLayoutIds",
   "callOperands",
   "callFuncs",
