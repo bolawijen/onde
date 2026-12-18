@@ -181,12 +181,12 @@ export function unaryExpression(
         }
         return false;
       }
-      if (operator === "~") {
+      if (operator === SyntaxKind.TildeToken) {
         if (!callbacks.evaluate(dest, table, ctx, operand)) return false;
         bitwiseNot32(dest, ctx);
         return true;
       }
-      if (operator === "!") {
+      if (operator === SyntaxKind.ExclamationToken) {
         if (!callbacks.evaluate(dest, table, ctx, operand)) return false;
         cmp({ reg: dest }, { imm: 0 }, ctx);
         const falsy = jccFalse(cmpJccFalse(CMP_NE), ctx);
@@ -197,7 +197,7 @@ export function unaryExpression(
         patchJump(done, ctx.instructs.length, ctx);
         return true;
       }
-      if (operator !== "-") return false;
+      if (operator !== SyntaxKind.MinusToken) return false;
       if (table.kinds[operand] === SyntaxKind.NumericLiteral) {
         const value = -Number(astText(table, operand).replace(/_/g, ""));
         if (Number.isSafeInteger(value) && !Object.is(value, -0)) {
