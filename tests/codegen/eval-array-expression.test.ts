@@ -93,6 +93,25 @@ test("packed identifier array length uses the registered buffer layout", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("packed array and byte declarations allocate storage from intern ids", () => {
+  const ctx = compile(
+    "let values = [1, 2, 3]; " +
+    "let bytes = new Bytes(16); " +
+    "let words = new Uint16Array(4);",
+  );
+  const valuesId = readIntern("values", ctx);
+  const bytesId = readIntern("bytes", ctx);
+  const wordsId = readIntern("words", ctx);
+
+  expect(ctx.bufferSizes[valuesId]).toBe(8);
+  expect(ctx.bufferLengths[valuesId]).toBe(3);
+  expect(ctx.bufferSizes[bytesId]).toBe(1);
+  expect(ctx.arrayVars[bytesId]).toBe(1);
+  expect(ctx.bufferSizes[wordsId]).toBe(2);
+  expect(ctx.bufferLengths[wordsId]).toBe(4);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
   const ctx = compile(
     'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',
