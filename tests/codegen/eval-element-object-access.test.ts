@@ -14,13 +14,12 @@ test("property reads from typed LinkedSource array elements use the record layou
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("property reads from compiler context module records use the fixed record layout", () => {
+test("property reads from compiler context plugin columns use the SoA layout", () => {
   const ctx = compile(
-    "function registerPluginFunctions(ctx, moduleIndex) { " +
-    "const module = ctx.modules[moduleIndex]; " +
-    "const names = module.memberNames; " +
-    "const functions = module.memberFunctions; " +
-    "return names.length + functions.length; }",
+    "function registerPluginFunctions(ctx, memberIndex) { " +
+    "const names = ctx.modules[4]; " +
+    "const functions = ctx.modules[5]; " +
+    "return names.length + functions.length + memberIndex; }",
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
