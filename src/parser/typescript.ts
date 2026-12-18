@@ -1,5 +1,5 @@
 import * as ts from "../../lib/typescript.js";
-import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, appendNode, createAstTable } from "./ast";
+import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable } from "./ast";
 import type { AstTable } from "./ast";
 import { parse } from "./parse";
 import { Bytes } from "../bytes";
@@ -215,11 +215,41 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   });
 }
 
+function parameterTypeKind(type: ts.TypeNode | undefined): number {
+  if (!type) return 0;
+  if (type.kind === ts.SyntaxKind.BooleanKeyword) return AST_PARAMETER_BOOLEAN;
+  if (type.kind === ts.SyntaxKind.NumberKeyword) return AST_PARAMETER_NUMBER;
+  if (type.kind === ts.SyntaxKind.StringKeyword) return AST_PARAMETER_STRING;
+  if (type.kind === ts.SyntaxKind.UndefinedKeyword) return AST_PARAMETER_UNDEFINED;
+  if (ts.isArrayTypeNode(type))
+    return type.elementType.kind === ts.SyntaxKind.StringKeyword
+      ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+  if (ts.isTypeReferenceNode(type)) {
+    const name = ts.isIdentifier(type.typeName) ? type.typeName.escapedText : "";
+    if (name === "Bytes") return AST_PARAMETER_BYTES;
+    if (name === "Array" || name === "ReadonlyArray")
+      return type.typeArguments?.[0]?.kind === ts.SyntaxKind.StringKeyword
+        ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+  }
+  return 0;
+}
+
 export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   const text = sourceFile.text;
   const bytes = new Bytes(text.length);
   bytes.writeUtf8(text);
   const table = createAstTable(bytes);
+  const parameterTypes = new Map<number, number>();
+  const collectParameterTypes = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node)) {
+      for (const parameter of node.parameters) {
+        if (ts.isIdentifier(parameter.name))
+          parameterTypes.set(parameter.name.getStart(sourceFile), parameterTypeKind(parameter.type));
+      }
+    }
+    ts.forEachChild(node, collectParameterTypes);
+  };
+  collectParameterTypes(sourceFile);
   const byteOffsets = new Uint32Array(text.length + 1);
   let byteOffset = 0;
   for (let i = 0; i < text.length; i++) {
@@ -254,6 +284,8 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const kind = isSynthetic ? node.kind : parserKind(node.kind);
     const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
+    if (!isSynthetic && node.kind === ts.SyntaxKind.Identifier)
+      table.parameterTypes[index] = parameterTypes.get(rawStart) ?? 0;
     if (!isSynthetic) {
       // Preserve operator metadata from TypeScript AST nodes for the compatibility frontend.
       switch (node.kind) {
