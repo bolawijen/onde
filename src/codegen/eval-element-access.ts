@@ -42,10 +42,13 @@ function safeIndexDivision(left: number, right: number): number | undefined {
 
 function safeIndexBitwise(left: number, right: number, operator: "&" | "|" | "^"): number | undefined {
   if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) return undefined;
-  // Numeric JavaScript bitwise operators coerce operands to signed 32-bit
-  // integers. BigInt bitwise operations are a different language operation.
-  const value = operator === "&" ? left & right : operator === "|" ? left | right : left ^ right;
-  return Number.isSafeInteger(value) ? value : undefined;
+  // Native array indexes retain the full safe-integer width; JavaScript's
+  // number bitwise operators would truncate both operands to signed 32-bit.
+  const a = BigInt(left);
+  const b = BigInt(right);
+  const value = operator === "&" ? a & b : operator === "|" ? a | b : a ^ b;
+  const result = Number(value);
+  return Number.isSafeInteger(result) ? result : undefined;
 }
 
 function safeIndexNot(value: number): number | undefined {
