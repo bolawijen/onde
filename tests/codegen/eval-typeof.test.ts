@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createContext, generate } from "../../src/codegen";
 import { parse } from "../harness";
 import { tableTypeof } from "../../src/codegen/call-types";
-import { astInternId } from "../../src/codegen/ast-text";
+import { astInternId, astTextEquals } from "../../src/codegen/ast-text";
 import { SyntaxKind } from "../../src/parser/syntax";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {
@@ -39,10 +39,8 @@ test("table typeof reads primitive annotations from packed function parameter sp
 
   const parameterNames = ["value", "flag", "label"].map((name) => {
     for (let index = 0; index < table.kinds.length; index++) {
-      if (table.kinds[index] === SyntaxKind.Identifier &&
-          new TextDecoder().decode(table.source.buffer.subarray(
-            table.starts[index], table.starts[index] + table.ends[index] - table.starts[index],
-          )) === name) return index;
+      if (table.kinds[index] === SyntaxKind.Identifier && astTextEquals(table, index, name))
+        return index;
     }
     return -1;
   });
