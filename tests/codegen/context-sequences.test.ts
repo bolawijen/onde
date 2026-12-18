@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../../harness";
+import { compile } from "../harness";
 
 test("CompilerContext exception jump sequence supports push", () => {
   const ctx = compile(`
