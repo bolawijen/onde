@@ -26,7 +26,7 @@ import { literalNullish, tableIsNull, tableTypeof, typeofExpression } from "./ca
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { booleanValue, resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
 import { applyExpressionOperation } from "./eval-expression-arithmetic";
-import { applyBinaryOperation, constantShiftAmount } from "./eval-arithmetic";
+import { applyBinaryOperation, applyBitwiseRegisterOperation, constantShiftAmount, float64ToInt32 } from "./eval-arithmetic";
 import { safeIntegerCheck } from "./eval-safe-integer";
 import { constantNumber } from "./eval-constants";
 import { isIntegerExpression, isTypeScriptIntegerExpression, setIntegerVariable } from "./eval-integers";
@@ -382,13 +382,40 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               if (!numericOperand(leftType) || !numericOperand(rightType)) return false;
               return floatTableValue(dest, table, index, ctx, evalExpression);
             }
-          } else if (isFloatTableExpression(table, left, ctx) ||
+          } else if (
+            !(operator === SyntaxKind.AmpersandToken ||
+              operator === SyntaxKind.BarToken ||
+              operator === SyntaxKind.CaretToken) &&
+            (isFloatTableExpression(table, left, ctx) ||
               (isFloatTableExpression(table, right, ctx) &&
-               !(shiftOperator && constantShiftAmount(table, right, ctx) !== undefined))) {
-            // Float modulo, exponentiation and bitwise operators need their
-            // own exact semantics. Fractional shift counts are the exception:
-            // ToInt32/ToUint32 coercion is applied before the shift.
+               !(shiftOperator && constantShiftAmount(table, right, ctx) !== undefined)))
+          ) {
+            // Float modulo and exponentiation need exact operator-specific
+            // semantics. Bitwise operators use the explicit ToInt32 path below.
             return false;
+          }
+          const bitwiseOperator = operator === SyntaxKind.AmpersandToken ||
+            operator === SyntaxKind.BarToken || operator === SyntaxKind.CaretToken;
+          if (bitwiseOperator) {
+            if (isFloatTableExpression(table, left, ctx)) {
+              if (!floatTableValue(dest, table, left, ctx, evalExpression) ||
+                  !float64ToInt32(dest, dest, ctx)) return false;
+            } else if (!exprImpl(dest, table, ctx, left)) {
+              return false;
+            }
+
+            if (isFloatTableExpression(table, right, ctx)) {
+              const scratch = dest === R_R10 ? EVAL_R_R11 : R_R10;
+              pushReg(dest, ctx);
+              if (!floatTableValue(scratch, table, right, ctx, evalExpression) ||
+                  !float64ToInt32(scratch, scratch, ctx)) {
+                popReg(dest, ctx);
+                return false;
+              }
+              popReg(dest, ctx);
+              return applyBitwiseRegisterOperation(dest, op, scratch, ctx);
+            }
+            return applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
           }
           if (!exprImpl(dest, table, ctx, left)) return false;
           return applyBinaryOperation(dest, op, table, right, ctx, evalExpression);
