@@ -318,9 +318,10 @@ const CONTEXT_WORD_SEQUENCE_FIELDS = [
   "namespaceImportMemberIds", "namespaceImportFunctions", "namespaceConstantIds",
   "namespaceConstantStarts", "namespaceConstantCounts", "namespaceConstantMemberIds",
   "namespaceConstantValueIds", "modules", "ignoredImports", "moduleImports", "moduleSources",
+  "warningMessages", "pluginErrors",
 ];
 
-function contextSequenceElementSize(table: AstTable, receiver: number, ctx: CompilerContext): number | undefined {
+export function contextSequenceElementSize(table: AstTable, receiver: number, ctx: CompilerContext): number | undefined {
   if (table.kinds[receiver] !== SyntaxKind.PropertyAccessExpression ||
       (table.flags[receiver] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
   const context = table.firstChildren[receiver];

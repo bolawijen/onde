@@ -138,6 +138,23 @@ test("context word arrays lower push through a nested property receiver", () => 
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+
+test("context warning-message aliases retain their word-array element layout", () => {
+  const ctx = compile(
+    'function first(ctx) { const messages = ctx.warningMessages; return messages[0]; }',
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("context warning-message arrays lower nested-receiver push", () => {
+  const ctx = compile('function append(ctx) { ctx.warningMessages.push("failure"); }');
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
   const ctx = compile(
     'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',

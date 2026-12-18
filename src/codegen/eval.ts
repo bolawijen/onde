@@ -13,7 +13,7 @@ import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatExpressionStep, floatTableAssignment, floatTableStep, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
 import { objectAccess, objectAssignments, initializeObject, allocateObject, storeObjectProperty } from "./object";
-import { initializeArray, arrayLiteralExpression } from "./array";
+import { initializeArray, arrayLiteralExpression, contextSequenceElementSize } from "./array";
 import { objectLiteralExpression } from "./eval-object-expression";
 import { materializeObjectLiteral } from "./object-literal";
 import { AST_FLAG_CONST, AST_FLAG_EXPORTED, numericLiteralValue } from "../parser/ast";
@@ -1053,6 +1053,16 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         ctx.constantValues.push(value);
       }
       return;
+    }
+    // Preserve the element width when a local binding aliases a sequence
+    // stored in CompilerContext. Otherwise messages[0] and similar accesses
+    // lose the backing-array metadata even though the pointer was loaded.
+    if (kind === SyntaxKind.PropertyAccessExpression) {
+      const sequenceSize = contextSequenceElementSize(list, nameNode, ctx);
+      if (sequenceSize !== undefined) {
+        ctx.bufferSizes[nameId] = sequenceSize;
+        ctx.arrayVars[nameId] = 1;
+      }
     }
     if (list.kinds[nameNode] === SyntaxKind.ObjectLiteralExpression) {
       reg = variableDestination(nameId, ctx);
