@@ -16,7 +16,7 @@ import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, type AstTable } from "../par
 import { isStringValue, knownTruthiness } from "./eval-predicates";
 import { constantNumber } from "./eval-constants";
 import { writeU32 } from "./args";
-import { tableTypeof } from "./call-types";
+import { tableIsNull, tableTypeof } from "./call-types";
 import { staticElementPropertyKey } from "./element-property-key";
 import { floatTableCompoundFromValue, isFloatTableExpression } from "./arith";
 import { isIntegerExpression } from "./eval-integers";
@@ -176,6 +176,7 @@ export function assignTableIdentifierValue(
   ctx.booleanVars[nameId] = assignedBoolean ? 1 : 0;
   ctx.undefinedVars[nameId] = operator === SyntaxKind.EqualsToken &&
     tableTypeof(table, right, ctx) === "undefined" ? 1 : 0;
+  ctx.nullVars[nameId] = operator === SyntaxKind.EqualsToken && tableIsNull(table, right, ctx) ? 1 : 0;
   const integerRight = callbacks.isInteger(table, right, ctx) ||
     tableTypeof(table, right, ctx) === "boolean" ||
     tableTypeof(table, right, ctx) === "number" && !callbacks.isFloat(table, right, ctx);
