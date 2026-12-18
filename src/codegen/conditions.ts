@@ -15,7 +15,7 @@ import { compareArgvString } from "./eval-argv";
 import {
   stringAddr, evalString, getBlob, getBuffer, blobLength, blobType, bufferLength,
   bufferSigned, bufferSize, numericLiteral, objectPropertyOffset, objectPropertySlotById,
-  evalSourceString,
+  evalSourceString, PROP_UNDEFINED,
 } from "./tables";
 import { constantNumber } from "./eval-constants";
 import { expr as evaluateExpression } from "./eval";
@@ -373,7 +373,8 @@ function knownTableObjectHasProperty(
     }
   }
   if (layout < 0) return undefined;
-  return objectPropertySlotById(layout, readIntern(property, ctx), ctx) !== -1;
+  const slot = objectPropertySlotById(layout, readIntern(property, ctx), ctx);
+  return slot !== -1 && ctx.objectPropValueTypes[slot] !== PROP_UNDEFINED;
 }
 
 function resolveTableComparison(table: AstTable, index: number, ctx: CompilerContext)
