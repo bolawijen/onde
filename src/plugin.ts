@@ -4,18 +4,11 @@ import type { CompilerContext } from "./codegen/context";
 // Inputs are compact tuples; registered modules are immediately flattened into
 // parallel columns so runtime module records are never arrays of objects.
 export type OndeFunction = (argList: number, ctx: CompilerContext) => any;
-export type OndeModule = [specifier: string, loader: string, memberNames: string[], memberFunctions: OndeFunction[]];
+export type OndeModule = [string, string, string[], OndeFunction[]];
 export type OndePlugin = OndeModule[];
 export type Build = OndeModule[];
 
-type ModuleTable = [
-  specifiers: string[],
-  loaders: string[],
-  memberStarts: number[],
-  memberCounts: number[],
-  memberNames: string[],
-  memberFunctions: OndeFunction[],
-];
+type ModuleTable = [string[], string[], number[], number[], string[], OndeFunction[]];
 
 const moduleSpecifiers: string[] = [];
 const moduleLoaders: string[] = [];
