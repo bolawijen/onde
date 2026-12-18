@@ -7,6 +7,7 @@ import { tableElementLoadWidth, typedArrayElementWidth } from "../../src/codegen
 import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
 import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { parse as parseNative } from "../../src/parser/parse";
 
 test("AstTable property access falls back when a parameter has an incomplete inferred layout", () => {
   for (const [source, propertyName] of [
@@ -335,4 +336,32 @@ test("untyped objects named table keep their inferred property layout", () => {
   const propertyAccess = ast.kinds.findIndex(kind => kind === SyntaxKind.PropertyAccessExpression);
   const resolved = tableObjectAccess(ast, propertyAccess, ctx, () => false);
   expect(resolved?.offset).toBe(8);
+});
+
+
+test("AstTable parameter metadata survives equivalent source-table wrappers", () => {
+  const ast = parse("function read(sourceTable: AstTable) { return sourceTable.source; }");
+  const sourceWrapper = parseNative(ast.source);
+  const ctx = createContext();
+  const rootId = writeIntern("sourceTable", ctx);
+  const sourceId = writeIntern("source", ctx);
+  const declaration = ast.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
+  const propertyAccess = ast.kinds.findIndex((kind, index) => {
+    if (kind !== SyntaxKind.PropertyAccessExpression) return false;
+    const receiver = ast.firstChildren[index];
+    const property = receiver < 0 ? -1 : ast.nextSiblings[receiver];
+    return receiver >= 0 && astNameId(ast, receiver, ctx) === rootId && property >= 0 &&
+      astNameId(ast, property, ctx) === sourceId;
+  });
+
+  ctx.activeFunction = 0;
+  ctx.funcSources[0] = sourceWrapper;
+  ctx.funcStmts[0] = declaration;
+  ctx.funcParamStarts[0] = 0;
+  ctx.funcParamCounts[0] = 1;
+  ctx.funcParamNames[0] = rootId;
+  writeNameLocation(rootId, ctx);
+
+  const resolved = tableObjectAccess(ast, propertyAccess, ctx, () => false);
+  expect(resolved?.offset).toBe(0);
 });

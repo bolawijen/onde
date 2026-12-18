@@ -499,7 +499,8 @@ function isLinkedSourceArrayElement(
 /** Whether a current function parameter is explicitly declared as AstTable. */
 function isAstTableParameter(table: AstTable, rootId: number, ctx: CompilerContext): boolean {
   const functionIndex = ctx.activeFunction;
-  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
+  const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex] as AstTable | undefined;
+  if (functionSource === undefined || functionSource.source !== table.source) return false;
 
   const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
   const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
@@ -524,7 +525,8 @@ function isAstTableParameter(table: AstTable, rootId: number, ctx: CompilerConte
 /** A local initialized from a CompilerContext AstTable[] column retains the canonical record ABI. */
 function isAstTableArrayElement(table: AstTable, localId: number, ctx: CompilerContext): boolean {
   const functionIndex = ctx.activeFunction;
-  if (functionIndex < 0 || ctx.funcSources[functionIndex] !== table) return false;
+  const functionSource = functionIndex < 0 ? undefined : ctx.funcSources[functionIndex] as AstTable | undefined;
+  if (functionSource === undefined || functionSource.source !== table.source) return false;
 
   const declaration = ctx.funcStmts[functionIndex] ?? -1;
   if (declaration < 0) return false;
