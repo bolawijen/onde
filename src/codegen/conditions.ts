@@ -2,9 +2,9 @@ import type * as ts from "typescript";
 import { SyntaxKind, syntaxKindName } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
 import type { AstTable } from "../parser/ast";
-import { nodeLength } from "../parser/ast";
+import { astLiteralText, identifierTextForId, numericLiteralValue } from "../parser/ast";
 import type { CompilerContext } from "./context";
-import { readIntern, readUtf8 } from "../name";
+import { readIntern } from "../name";
 import { readNameId, readNameLocation } from "../name";
 import type { Operand } from "./control-flow";
 import { cmpJccFalse, addImm, cmp, jccFalse, jmp, loadByte, movReg, movImm, patchJump, pushReg, popReg, subImm, movQXmmFromReg, ucomisd } from "./control-flow";
@@ -18,7 +18,7 @@ import {
   evalSourceString, PROP_UNDEFINED,
 } from "./tables";
 import { constantNumber } from "./eval-constants";
-import { astText, astNameId, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
@@ -233,9 +233,7 @@ function processNodeEnv(table: AstTable, index: number): boolean {
 // places envp after argv and its null terminator on the initial stack.
 function nodeEnvExpectedValue(table: AstTable, literal: number, ctx: CompilerContext): string | undefined {
   if (ctx.localNames || table.kinds[literal] !== SyntaxKind.StringLiteral) return undefined;
-  const raw = readUtf8(table.source, table.starts[literal], nodeLength(table, literal));
-  if (raw.length < 2 || raw[0] !== "'" && raw[0] !== '"' || raw[raw.length - 1] !== raw[0]) return undefined;
-  const expected = "NODE_ENV=" + raw.slice(1, -1);
+  const expected = "NODE_ENV=" + astLiteralText(table, literal);
   for (let i = 0; i < expected.length; i++)
     if (expected.charCodeAt(i) > 0x7f) return undefined;
   return expected;
@@ -391,10 +389,9 @@ function resolveTablePrefixCondition(table: AstTable, index: number, ctx: Compil
 }
 
 function resolveNumericTableOperand(table: AstTable, operand: number, scratch: number, ctx: CompilerContext): Operand | undefined {
-  if (Number.isSafeInteger(Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, ""))) &&
-      Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) >= -0x80000000 &&
-      Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) <= 0x7fffffff)
-    return { imm: Number(readUtf8(table.source, table.starts[operand], nodeLength(table, operand)).replace(/_/g, "")) };
+  const value = numericLiteralValue(table, operand);
+  if (Number.isSafeInteger(value) && value >= -0x80000000 && value <= 0x7fffffff)
+    return { imm: value };
   return evaluateExpression(scratch, table, ctx, operand) ? { reg: scratch } : undefined;
 }
 
@@ -431,15 +428,8 @@ function staticLiteralString(table: AstTable, node: number, ctx: CompilerContext
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression)
     node = table.firstChildren[node];
   const kind = table.kinds[node];
-  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral) {
-    const raw = readUtf8(table.source, table.starts[node], nodeLength(table, node));
-    for (let index = 1; index < raw.length - 1; index++) {
-      if (raw[index] !== "\\") continue;
-      const escaped = raw[++index];
-      if (escaped === undefined || !["\\", "'", "\"", "n", "r", "t", "0"].includes(escaped)) return undefined;
-    }
+  if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return evalSourceString(table, node, ctx);
-  }
   if (kind !== SyntaxKind.BinaryExpression || table.operatorKinds[node] !== SyntaxKind.PlusToken)
     return undefined;
   const left = table.firstChildren[node];
@@ -461,15 +451,16 @@ function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext):
   if (stringValue !== undefined) return stringValue;
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number(readUtf8(table.source, table.starts[node], nodeLength(table, node)).replace(/_/g, ""));
+    const value = numericLiteralValue(table, node);
     return Number.isFinite(value) ? String(value) : undefined;
   }
   if (kind === SyntaxKind.TrueKeyword) return "true";
   if (kind === SyntaxKind.FalseKeyword) return "false";
   if (kind === SyntaxKind.NullKeyword) return "null";
   if (kind === SyntaxKind.Identifier) {
-    const name = readUtf8(table.source, table.starts[node], nodeLength(table, node));
-    if (name === "undefined" || name === "NaN" || name === "Infinity") return name;
+    if (astTextEquals(table, node, "undefined")) return "undefined";
+    if (astTextEquals(table, node, "NaN")) return "NaN";
+    if (astTextEquals(table, node, "Infinity")) return "Infinity";
   }
   const numeric = constantNumber(table, node, ctx);
   return numeric !== undefined && Number.isFinite(numeric) ? String(numeric) : undefined;
@@ -520,7 +511,7 @@ function literalObjectHasProperty(
     if (name < 0) { incomplete = true; continue; }
     const nameKind = table.kinds[name];
     let key: string | undefined;
-    if (nameKind === SyntaxKind.Identifier) key = readUtf8(table.source, table.starts[name], nodeLength(table, name));
+    if (nameKind === SyntaxKind.Identifier) key = identifierTextForId(table.nameIds[name]);
     else key = staticPropertyKey(table, name, ctx);
     if (key === undefined) { incomplete = true; continue; }
     if (kind !== SyntaxKind.PropertyAssignment) {
