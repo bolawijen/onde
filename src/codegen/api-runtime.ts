@@ -1,5 +1,5 @@
-import type { CompilerContext } from "../codegen/context";
-import { registerBufferById } from "../codegen/tables";
+import type { CompilerContext } from "./context";
+import { registerBufferById } from "./tables";
 
 export const ARRAY_BUFFER_KIND = 3;
 export const DATA_VIEW_KIND = 4;

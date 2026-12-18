@@ -1,16 +1,16 @@
 import {
   ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue,
-} from "../codegen/args";
-import type { CompilerContext } from "../codegen/context";
+} from "./args";
+import type { CompilerContext } from "./context";
 import {
   addImm, cmp, cmpByteIndexed, cmpJccFalse, jccFalse, jmp, loadByteIndexed,
   loadElem, loadElemIndexed, movImm, movReg, patchJump, popReg, pushReg,
   storeElem, storeElemIndexed,
-} from "../codegen/control-flow";
-import { CMP_EQ, CMP_LT, CMP_NE } from "../codegen/ops";
-import { exitProcess, mmapPreservingRegisters } from "../codegen/syscall";
-import { loadApiValue } from "./arguments";
-import { clearApiResult, MAP_KIND, SET_KIND, setApiResult } from "./runtime";
+} from "./control-flow";
+import { CMP_EQ, CMP_LT, CMP_NE } from "./ops";
+import { exitProcess, mmapPreservingRegisters } from "./syscall";
+import { loadApiValue } from "./api-arguments";
+import { clearApiResult, MAP_KIND, SET_KIND, setApiResult } from "./api-runtime";
 
 const RAX = 0;
 const RCX = 1;
