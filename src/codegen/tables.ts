@@ -8,9 +8,8 @@ import { astText } from "./ast-text";
 import { readU32, writeU32 } from "./args";
 import { readNameId, readNameLocation, readIntern, readInternText, writeIntern, writeNameLocation } from "../name";
 import { mmap } from "./syscall";
-import { pushReg, popReg } from "./control-flow";
 import { registerRuntimeArray } from "./runtime-array-registry";
-import { addImm, storeElemImm } from "./control-flow";
+import { addImm, popReg, pushReg, storeElemImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
 
