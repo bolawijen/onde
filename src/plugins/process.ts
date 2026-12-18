@@ -3,29 +3,29 @@ import { plugin } from "../plugin";
 import { exitProcess, exitProcessReg } from "../codegen/syscall";
 import { ARG_REGISTER, readArgCount, readArgKind, readArgNumber, readArgValue } from "../codegen/args";
 
-export function exit(argList: number, ctx: CompilerContext): void {
-  const count = readArgCount(argList, ctx);
+export function exit(args: number, ctx: CompilerContext): void {
+  const count = readArgCount(args, ctx);
   if (count === undefined || count > 1)
     throw new TypeError("process.exit accepts at most one numeric literal");
   if (count === 0) {
     exitProcess(ctx);
     return;
   }
-  const kind = readArgKind(argList, 0, ctx);
+  const kind = readArgKind(args, 0, ctx);
   if (kind === ARG_REGISTER) {
-    const reg = readArgValue(argList, 0, ctx);
+    const reg = readArgValue(args, 0, ctx);
     if (reg === undefined || reg < 12 || reg > 15)
       throw new TypeError("process.exit code register must be a variable in r12-r15");
     exitProcessReg(reg, ctx);
     return;
   }
-  const code = readArgNumber(argList, 0, ctx);
+  const code = readArgNumber(args, 0, ctx);
   if (code === undefined)
     throw new TypeError("process.exit code must be a numeric literal or variable");
   exitProcess(ctx, code);
 }
 
-export function cwd(_argList: number, _ctx: CompilerContext): void {
+export function cwd(_args: number, _ctx: CompilerContext): void {
 }
 
 plugin([["process", "object", ["exit", "cwd"], [exit, cwd]]]);

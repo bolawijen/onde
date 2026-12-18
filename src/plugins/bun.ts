@@ -1,6 +1,6 @@
 import type { CompilerContext } from "../codegen/context";
 import { plugin } from "../plugin";
-import { mmap, SYS_CLOCK_GETTIME, SYS_EXECVE, checkSyscallResult } from "../codegen/syscall";
+import { mmap as mmapMemory, SYS_CLOCK_GETTIME, SYS_EXECVE, checkSyscallResult } from "../codegen/syscall";
 import { ARG_LIST, ARG_NUMBER, readArgCount, readArgKind, readArgNumber, readArgString, readArgValue } from "../codegen/args";
 import { MAX_MMAP_SIZE } from "../codegen/syscall";
 import { movPatch } from "../codegen/patch";
@@ -10,29 +10,29 @@ import { movPatch } from "../codegen/patch";
 const REG_RAX = 0;
 const PAGE_SIZE = 4096;
 
-export function mmap(argList: number, ctx: CompilerContext): number {
-  const count = readArgCount(argList, ctx);
+export function mmap(args: number, ctx: CompilerContext): number {
+  const count = readArgCount(args, ctx);
   if (count === undefined || count > 1) throw new TypeError("Bun.mmap accepts at most one size argument");
-  const kind = readArgKind(argList, 0, ctx);
+  const kind = readArgKind(args, 0, ctx);
   if (count === 1 && kind !== ARG_NUMBER)
     throw new TypeError("Bun.mmap size must be a numeric literal");
-  const requestedSize = count === 1 ? readArgNumber(argList, 0, ctx) : PAGE_SIZE;
+  const requestedSize = count === 1 ? readArgNumber(args, 0, ctx) : PAGE_SIZE;
   if (requestedSize === undefined || !Number.isSafeInteger(requestedSize) || requestedSize < 0 || requestedSize > MAX_MMAP_SIZE)
     throw new RangeError(`Bun.mmap size must be an integer in [0, ${MAX_MMAP_SIZE}]`);
   const size = requestedSize === 0 ? PAGE_SIZE : requestedSize;
-  mmap(size, REG_RAX, ctx);
+  mmapMemory(size, REG_RAX, ctx);
   return REG_RAX;
 }
 
 // Lower the compiler CLI's literal Bun.spawn call to execve. Replacing this
 // process is equivalent here because the caller immediately exits with the
 // spawned compiler's status; a failed exec returns 127 through rax.
-export function spawn(argList: number, ctx: CompilerContext): number {
-  const count = readArgCount(argList, ctx);
-  const list = readArgKind(argList, 0, ctx) === ARG_LIST ? readArgValue(argList, 0, ctx) : undefined;
+export function spawn(args: number, ctx: CompilerContext): number {
+  const count = readArgCount(args, ctx);
+  const list = readArgKind(args, 0, ctx) === ARG_LIST ? readArgValue(args, 0, ctx) : undefined;
   if (count === undefined || count < 1 || count > 2 || list === undefined)
     throw new TypeError("Bun.spawn currently accepts a literal string argument array and optional options object");
-  if (count === 2 && readArgKind(argList, 1, ctx) !== ARG_LIST)
+  if (count === 2 && readArgKind(args, 1, ctx) !== ARG_LIST)
     throw new TypeError("Bun.spawn options must be an object literal");
 
   const argc = readArgCount(list, ctx);
@@ -69,7 +69,7 @@ export function spawn(argList: number, ctx: CompilerContext): number {
   return REG_RAX;
 }
 
-export function nanoseconds(argList: number[], ctx: CompilerContext) {
+export function nanoseconds(args: number, ctx: CompilerContext): number {
   ctx.instructs.push(
     0x48, 0x83, 0xEC, 0x10,                   // sub  rsp, 16               ; ruang timespec {sec, nsec}
     0xB8, SYS_CLOCK_GETTIME, 0x00, 0x00, 0x00,// mov  eax, 228              ; SYS_clock_gettime

@@ -8,17 +8,17 @@ import { patchImm32 } from "../codegen/patch";
 const STDOUT = 0x01;
 const STDERR = 0x02;
 
-function writeConsole(argList: number, ctx: CompilerContext, fd: number): void {
+function writeConsole(args: number, ctx: CompilerContext, fd: number): void {
   let length = 0;
-  const count = readArgCount(argList, ctx);
+  const count = readArgCount(args, ctx);
   if (count === undefined) return;
   const texts: string[] = [];
   for (let i = 0; i < count; i++) {
-    const kind = readArgKind(argList, i, ctx);
+    const kind = readArgKind(args, i, ctx);
     if (kind !== ARG_STRING && kind !== ARG_NUMBER)
       throw new TypeError(`console.log argument ${i} must be a compile-time string or number`);
-    const value = readArgValue(argList, i, ctx);
-    const text = kind === ARG_STRING ? readArgString(argList, i, ctx) : String(value);
+    const value = readArgValue(args, i, ctx);
+    const text = kind === ARG_STRING ? readArgString(args, i, ctx) : String(value);
     if (text === undefined) throw new TypeError(`console.log argument ${i} has an invalid string id`);
     texts.push(text);
     length += utf8ByteLength(text) + 1;
@@ -48,12 +48,12 @@ function writeConsole(argList: number, ctx: CompilerContext, fd: number): void {
   )
 }
 
-export function log(argList: number, ctx: CompilerContext): void {
-  writeConsole(argList, ctx, STDOUT);
+export function log(args: number, ctx: CompilerContext): void {
+  writeConsole(args, ctx, STDOUT);
 }
 
-export function error(argList: number, ctx: CompilerContext): void {
-  writeConsole(argList, ctx, STDERR);
+export function error(args: number, ctx: CompilerContext): void {
+  writeConsole(args, ctx, STDERR);
 }
 
 plugin([["console", "object", ["log", "error"], [log, error]]]);

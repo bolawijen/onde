@@ -3,7 +3,7 @@ import type { CompilerContext } from "./codegen/context";
 // ─── onde extension module table ──────────────────────────────────────────
 // Inputs are compact tuples; registered modules are immediately flattened into
 // parallel columns so runtime module records are never arrays of objects.
-export type OndeFunction = (argList: number, ctx: CompilerContext) => any;
+export type OndeFunction = (args: number, ctx: CompilerContext) => any;
 export type OndeModule = [string, string, string[], OndeFunction[]];
 export type OndePlugin = OndeModule[];
 export type Build = OndeModule[];
