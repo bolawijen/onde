@@ -231,11 +231,15 @@ export function writeName(name: string, ctx: CompilerContext): number | undefine
   const id = writeIntern(name, ctx)
 }
 
-/** Begin a lexical scope for function-local bindings. */
-export function pushLocalNameScope(ctx: CompilerContext): void {
+/** Begin a lexical scope for function-local bindings and return its stable record. */
+export function pushLocalNameScope(
+  ctx: CompilerContext,
+): { nameIds: number[]; slots: number[] } {
   if (!ctx.localNames)
     throw new Error("local name scopes can only be used while emitting a function");
-  ctx.localNameScopes.push({ nameIds: [], slots: [] });
+  const scope = { nameIds: [], slots: [] };
+  ctx.localNameScopes.push(scope);
+  return scope;
 }
 
 /** Leave the current lexical scope while keeping allocated frame slots stable. */

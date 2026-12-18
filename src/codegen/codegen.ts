@@ -641,8 +641,8 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
         const cached = cache?.get(index);
         if (cached !== undefined) ctx.localNameScopes.push(cached);
         else {
-          pushLocalNameScope(ctx);
-          if (cache) cache.set(index, ctx.localNameScopes[ctx.localNameScopes.length - 1]);
+          const scope = pushLocalNameScope(ctx);
+          if (cache) cache.set(index, scope);
         }
       }
       visitTableChildren(index, table, ctx);
