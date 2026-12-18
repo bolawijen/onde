@@ -59,8 +59,8 @@ test("boolean condition analysis accepts comparisons and short-circuit logic", (
 });
 
 test("known truthiness handles NaN, infinities, and zero", () => {
-  const nan = expression("const value = NaN;", SyntaxKind.Identifier);
-  const infinity = expression("const value = Infinity;", SyntaxKind.Identifier);
+  const nan = expression("NaN;", SyntaxKind.Identifier);
+  const infinity = expression("Infinity;", SyntaxKind.Identifier);
   const zero = expression("const value = 0;", SyntaxKind.NumericLiteral);
 
   expect(knownTruthiness(nan.ast, nan.index, createContext())).toBe(false);
