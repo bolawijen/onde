@@ -7,7 +7,7 @@ import { readU32, writeU32 } from "./args";
 import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteIndexed, movImm, movFloatImm, movReg, movQXmmFromReg, ucomisd, loadElem, storeElem, storeElemImm, storeElemIndexed, pushReg, popReg, patchJump } from "./control-flow";
 
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
-import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBuffer, objectPropertySlot, objectPropertySlotById } from "./tables";
+import { evalSourceString, decodeSourceString, allocArray, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, objectPropertySlot, objectPropertySlotById } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCString, allocDynamicBytes, allocTypedArray, allocTypedArrayByName, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
@@ -21,7 +21,7 @@ import type { AstTable } from "../parser/ast";
 import { astText, astInternId, astNameId, astTextEquals } from "./ast-text";
 import { variableDestination, assignmentDestination, commitVariableDestination, loadVariableDestination, nameValueRegister, storeNameValue, storeTableName, updateNameByOne } from "./eval-storage";
 import { bunArgIndex, bunArg, sourceCall, sourceUserCall, callExpression, containsDivMod } from "./calls";
-import { funcIndexInSource } from "./functions";
+import { funcIndexInSourceById } from "./functions";
 import { literalNullish, tableTypeof, typeofExpression } from "./call-types";
 import { stringLiteral, literalNumber, booleanLiteral } from "./eval-literals";
 import { resolveCondition as resolveConditionAst, resolveOperand } from "./conditions";
@@ -443,14 +443,14 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
         typedArrayConstruction(dest, expr, ctx, index);
 
     case SyntaxKind.Identifier: {
-      const name = table
-        ? astText(table, index)
-        : identifierText(expr as ts.Identifier);
-      if (name === "undefined") {
+      const nameId = table
+        ? astNameId(table, index, ctx)
+        : readIntern(identifierText(expr as ts.Identifier), ctx);
+      if (table ? astTextEquals(table, index, "undefined") : nameId === readIntern("undefined", ctx)) {
         movImm(dest, 0, ctx);
         return true;
       }
-      const value = nameValueRegister(readIntern(name, ctx), dest, ctx);
+      const value = nameValueRegister(nameId, dest, ctx);
       if (value === undefined) return false;
       if (value !== dest) movReg(dest, value, ctx);
       return true;
@@ -573,9 +573,9 @@ function numericTemplateConstant(
   const kind = table.kinds[index];
   if (kind === SyntaxKind.NumericLiteral) return true;
   if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    return name === "NaN" || name === "Infinity" ||
-      readNumericConstant(readIntern(name, ctx), ctx) !== undefined;
+    return astTextEquals(table, index, "NaN") ||
+      astTextEquals(table, index, "Infinity") ||
+      readNumericConstant(astNameId(table, index, ctx), ctx) !== undefined;
   }
   if (kind === SyntaxKind.ParenthesizedExpression)
     return numericTemplateConstant(table, table.firstChildren[index], ctx, depth + 1);
@@ -769,7 +769,7 @@ function deleteExpression(
         }
       }
       if (table.kinds[object] !== SyntaxKind.Identifier) return false;
-      const buffer = getBuffer(astText(table, object), ctx);
+      const buffer = getBufferById(astNameId(table, object, ctx), ctx);
       const length = buffer < 0 ? undefined : ctx.bufferLengths[buffer];
       const elementIndex = constantNumber(table, argument, ctx);
       if (buffer < 0 || ctx.arrayVars[buffer] !== 1 ||
@@ -982,7 +982,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     if (ctx.materializedConstants.get(list)?.has(declaration)) return;
     const binding = list.firstChildren[declaration];
     let nameNode = list.nextSiblings[binding];
-    const nameId = writeIntern(astText(list, binding), ctx);
+    const nameId = astInternId(list, binding, ctx);
     let reg: number | undefined;
     if (nameNode === -1) {
       reg = variableDestination(nameId, ctx);
@@ -998,7 +998,7 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     // arithmetic remains on the normal expression-lowering path.
     const kind = list.kinds[nameNode];
     if (ctx.localNames === null && kind === SyntaxKind.ArrowFunction &&
-        funcIndexInSource(astText(list, binding), list, ctx) !== -1)
+        funcIndexInSourceById(nameId, list, ctx) !== -1)
       return;
     const constStringExpression = (flags & AST_FLAG_CONST) !== 0 &&
       (kind === SyntaxKind.BinaryExpression || kind === SyntaxKind.ParenthesizedExpression);
