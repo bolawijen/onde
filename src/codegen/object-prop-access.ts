@@ -1,7 +1,7 @@
 import { SyntaxKind } from "../parser/syntax";
-import { lastChild, nodeLength } from "../parser/ast";
+import { identifierTextForId } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
-import { readIntern, readUtf8 } from "../name";
+import { readIntern } from "../name";
 import type { CompilerContext } from "./context";
 import { PROP_OBJECT } from "./tables";
 
@@ -15,14 +15,14 @@ export function resolvePropertyAccess(
 
   while (table.kinds[node] === SyntaxKind.PropertyAccessExpression) {
     const base = table.firstChildren[node];
-    const name = lastChild(table, node);
+    const name = table.nextSiblings[base];
     if (base < 0 || name < 0) return undefined;
-    properties.unshift(readUtf8(table.source, table.starts[name], nodeLength(table, name)));
+    properties.unshift(identifierTextForId(table.nameIds[name]) ?? "");
     node = base;
   }
 
   if (table.kinds[node] !== SyntaxKind.Identifier) return undefined;
-  const root = readUtf8(table.source, table.starts[node], nodeLength(table, node));
+  const root = identifierTextForId(table.nameIds[node]) ?? "";
   const rootLayoutIndex = ctx.objectPropRootNames.indexOf(root);
   if (rootLayoutIndex === -1) return undefined;
 
