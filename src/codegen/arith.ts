@@ -1,4 +1,5 @@
 import type * as ts from "typescript";
+import { numericLiteralValue } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { astText, astNameId, astTextEquals } from "./ast-text";
 import { SyntaxKind } from "../parser/syntax";
@@ -40,7 +41,7 @@ export function isFloatTableExpression(
     return isFloatTableExpression(table, table.firstChildren[expression], ctx, depth + 1);
 
   if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number(astText(table, expression).replaceAll("_", ""));
+    const value = numericLiteralValue(table, expression);
     return !Number.isSafeInteger(value);
   }
   if (kind === SyntaxKind.Identifier) {
@@ -93,7 +94,7 @@ export function isFloatTableExpression(
     return operator === SyntaxKind.MinusToken && operand >= 0 &&
       (isFloatTableExpression(table, operand, ctx, depth + 1) ||
        table.kinds[operand] === SyntaxKind.NumericLiteral &&
-       Number(astText(table, operand).replaceAll("_", "")) === 0);
+       numericLiteralValue(table, operand) === 0);
   }
   if (kind === SyntaxKind.PostfixUnaryExpression) {
     const operand = table.firstChildren[expression];
@@ -230,22 +231,21 @@ function tableFloatValueToRax(
     return tableFloatValueToRax(table, table.firstChildren[index], ctx, evaluate, depth + 1);
 
   if (kind === SyntaxKind.NumericLiteral) {
-    const value = Number(astText(table, index).replaceAll("_", ""));
+    const value = numericLiteralValue(table, index);
     movFloatImm(RAX, value, ctx);
     return true;
   }
 
   if (kind === SyntaxKind.Identifier) {
-    const name = astText(table, index);
-    if (name === "NaN") {
+    if (astTextEquals(table, index, "NaN")) {
       movFloatImm(RAX, Number.NaN, ctx);
       return true;
     }
-    if (name === "Infinity") {
+    if (astTextEquals(table, index, "Infinity")) {
       movFloatImm(RAX, Number.POSITIVE_INFINITY, ctx);
       return true;
     }
-    const nameId = readIntern(name, ctx);
+    const nameId = astNameId(table, index, ctx);
     const location = readNameLocation(nameId, ctx);
     const register = location?.kind === "global" && location.register !== undefined
       ? location.register
