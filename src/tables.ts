@@ -207,7 +207,7 @@ export function stringAddr(reg: number, text: string, ctx: CompilerContext): voi
 // ─── Blob ────────────────────────────────────────────────────────────────
 // Minimal Blob: `new Blob([...strings])` interns the concatenated bytes into the
 // data segment and points the variable's register at them. `.size` folds to the
-// byte count; `.text()` / `.bytes()` hand back the data pointer. Blob members we
+// byte count; string / byte body readers hand back the data pointer. Blob members we
 // do not accommodate yet (slice / stream / ...) emit a no-op instead of failing.
 // Flat arrays indexed by the name's interned id: byte length / data offset /
 // MIME-type offset (-1 when none). An id whose length is unset was never a blob.
@@ -266,7 +266,7 @@ export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: Compiler
   return true;
 }
 
-// Blob member calls. `.text()` / `.bytes()` / `.Bytes()` hand back the data
+// Blob member calls. string / byte body readers / `.Bytes()` hand back the data
 // pointer; members not accommodated yet (slice / stream / ...) emit nothing.
 export function blobCall(name: string, method: string, ctx: CompilerContext): number | undefined {
   switch (method) {
