@@ -209,6 +209,28 @@ export function subImm(reg: number, imm: number, ctx: CompilerContext): void {
   immOp(5, reg, imm, ctx);
 }
 
+// JavaScript bitwise operators convert both operands to Int32 first.
+export function bitwise32Reg(op: "and" | "or" | "xor", dest: number, src: number, ctx: CompilerContext): void {
+  if (!Number.isInteger(dest) || dest < 0 || dest > 15 ||
+      !Number.isInteger(src) || src < 0 || src > 15)
+    throw new RangeError("invalid 32-bit bitwise register");
+  const opcode = op === "and" ? 0x21 : op === "or" ? 0x09 : 0x31;
+  ctx.instructs.push(rex(false, src >= 8, dest >= 8), opcode, modrmRR(dest, src));
+}
+
+export function bitwise32Imm(
+  op: "and" | "or" | "xor", reg: number, imm: number, ctx: CompilerContext,
+): void {
+  if (!Number.isInteger(reg) || reg < 0 || reg > 15 ||
+      !Number.isSafeInteger(imm) || imm < 0 || imm > 0xffffffff)
+    throw new RangeError("invalid 32-bit bitwise immediate");
+  const extension = op === "and" ? 4 : op === "or" ? 1 : 6;
+  ctx.instructs.push(
+    rex(false, false, reg >= 8), 0x81, 0xc0 | (extension << 3) | (reg & 7),
+    imm & 0xff, (imm >>> 8) & 0xff, (imm >>> 16) & 0xff, (imm >>> 24) & 0xff,
+  );
+}
+
 // and/or/xor r/m64, imm32 -> REX.W 81 /4,/1,/6
 export function bitwiseImm(op: "and" | "or" | "xor", reg: number, imm: number, ctx: CompilerContext): void {
   immOp(op === "and" ? 4 : op === "or" ? 1 : 6, reg, imm, ctx);
