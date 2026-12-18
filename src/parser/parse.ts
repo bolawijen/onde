@@ -1457,7 +1457,6 @@ export function parse(source: Bytes): AstTable {
       throw new SyntaxError(`expected class body at byte ${tokens.starts[token]}`);
     token++;
 
-    const classBodyStart = token - 1;
     while (tokens.kinds[token] !== SyntaxKind.CloseBraceToken) {
       if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
         throw new SyntaxError(`unterminated class body at byte ${start}`);
@@ -1576,7 +1575,7 @@ export function parse(source: Bytes): AstTable {
             token++;
             if (depth === 0) break;
             if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
-              throw new SyntaxError(`unterminated class method body at byte ${memberStart}`);
+              throw new SyntaxError(`unterminated class body at byte ${start}`);
           }
         } else if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
           token++;
@@ -1620,7 +1619,6 @@ export function parse(source: Bytes): AstTable {
     const endToken = token++;
     setNodeLength(ast, declaration,
       tokens.starts[endToken] + tokenLength(tokens, tokenLengths, endToken) - start);
-    if (classBodyStart < 0) throw new SyntaxError(`invalid class body at byte ${start}`);
   };
 
   const parseInterfaceDeclaration = (parent: number): void => {
