@@ -146,6 +146,8 @@ export function assignTableIdentifierValue(
     operator === SyntaxKind.GreaterThanGreaterThanEqualsToken ||
     operator === SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken;
   const nameId = astNameId(table, left, ctx);
+  if (operator !== SyntaxKind.EqualsToken && nameId >= 0 && ctx.undefinedVars[nameId] === 1)
+    return false;
   const leftWasBoolean = nameId >= 0 && ctx.booleanVars[nameId] === 1;
   if (operator === SyntaxKind.EqualsToken) {
     if (!callbacks.evaluate(dest, table, ctx, right)) return false;
