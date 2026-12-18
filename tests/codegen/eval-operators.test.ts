@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { BIN_ADD, BIN_DIV, BIN_MOD, BIN_MUL, BIN_SUB } from "../../src/codegen/ops";
+import {
+  BIN_ADD, BIN_DIV, BIN_MOD, BIN_MUL, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR,
+  binOpOf,
+} from "../../src/codegen/ops";
 import { binOpFromOperator } from "../../src/codegen/eval-operators";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
@@ -22,6 +25,16 @@ test("operator mapping rejects unsupported operators", () => {
   expect(binOpFromOperator("===")).toBeUndefined();
   expect(binOpFromOperator("")).toBeUndefined();
 });
+
+test("JavaScript shift operators map to distinct backend operations", () => {
+  expect(binOpFromOperator("<<")).toBe(BIN_SHL);
+  expect(binOpFromOperator(">>")).toBe(BIN_SHR);
+  expect(binOpFromOperator(">>>")).toBe(BIN_USHR);
+  expect(binOpOf(SyntaxKind.LessThanLessThanToken)).toBe(BIN_SHL);
+  expect(binOpOf(SyntaxKind.GreaterThanGreaterThanToken)).toBe(BIN_SHR);
+  expect(binOpOf(SyntaxKind.GreaterThanGreaterThanGreaterThanToken)).toBe(BIN_USHR);
+});
+
 
 
 test("nested source element access can be used as an array index", () => {
