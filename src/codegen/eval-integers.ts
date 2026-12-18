@@ -168,7 +168,7 @@ function integerKindExpression(table: AstTable, index: number, ctx: CompilerCont
 function integerIdentifierExpression(table: AstTable, index: number, ctx: CompilerContext): boolean {
   const id = astNameId(table, index, ctx);
   if (id < 0) return false;
-  if (ctx.integerVars[id] === 1 || ctx.booleanVars[id] === 1) return true;
+  if (ctx.integerVars[id] === 1) return true;
   if (ctx.activeFunction < 0 || ctx.floatVars[id] === 1 ||
       ctx.runtimeStringVars[id] === 1 || ctx.arrayVars[id] === 1 ||
       (ctx.bufferSizes[id] ?? 0) > 0 || (ctx.objectLayouts[id] ?? -1) >= 0)
