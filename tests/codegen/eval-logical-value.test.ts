@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../src/codegen";
-import { operatorText } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
 
@@ -8,7 +7,7 @@ function compileLogical(source: string) {
   const table = parse(source);
   const index = table.kinds.findIndex((kind, node) =>
     kind === SyntaxKind.BinaryExpression &&
-    ["&&", "||"].includes(operatorText(table, node)),
+    [SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken].includes(table.operatorKinds[node]),
   );
   expect(index).toBeGreaterThanOrEqual(0);
   const ctx = createContext();
