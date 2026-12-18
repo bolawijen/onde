@@ -34,7 +34,7 @@ function expectSwitchSelectorSpill(instructions: Uint8Array): void {
 
 test("native switch preserves its selector while lowering arithmetic and call case labels", () => {
   const table = parse(`
-    function nextCase() { return 22; }
+    function nextCase(): number { return 22; }
     let selector = 21;
     switch (selector) {
       case selector + 1: break;
@@ -54,7 +54,7 @@ test("TypeScript switch preserves its selector while lowering arithmetic and cal
   const source = ts.createSourceFile(
     "switch-selector.ts",
     `
-      function nextCase() { return 22; }
+      function nextCase(): number { return 22; }
       let selector = 21;
       switch (selector) {
         case selector + 1: break;
