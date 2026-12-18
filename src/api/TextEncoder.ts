@@ -1,13 +1,8 @@
-import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
-import type { AstTable } from "../parser/ast";
-import { SyntaxKind } from "../parser/syntax";
-import type { CompilerContext } from "../codegen/context";
-import { astTextEquals } from "../codegen/ast-text";
-import { registerBufferById } from "../codegen/tables";
 import {
-  ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_STRING,
+  ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, ARG_STRING,
   readArgCount, readArgKind, readArgValue, readArgString,
 } from "../codegen/args";
+import type { CompilerContext } from "../codegen/context";
 import {
   addImm, cmp, cmpJccFalse, jccFalse, jmp, loadByteIndexed, movImm, movReg,
   patchJump, popReg, pushReg, storeElem, storeElemIndexed,
@@ -16,47 +11,24 @@ import { stringAddr } from "../codegen/tables";
 import { bunArg } from "../codegen/calls";
 import { CMP_LT, CMP_NE } from "../codegen/ops";
 import { mmapRegister } from "../codegen/syscall";
+import { plugin } from "../plugin";
+import { setApiResult, TEXT_ENCODER_KIND, BYTE_ARRAY_KIND } from "./runtime";
 
+const RAX = 0;
+const R8 = 8;
+const R10 = 10;
+const R11 = 11;
+const BYTE_SCRATCH = 1;
 
-function tableEncodeArgument(table: AstTable, callIndex: number): number | undefined {
-  if (callIndex < 0 || table.kinds[callIndex] !== SyntaxKind.CallExpression) return undefined;
-  const callee = table.firstChildren[callIndex];
-  if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression ||
-      (table.flags[callee] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
-  const receiver = table.firstChildren[callee];
-  const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
-  if (receiver < 0 || property < 0 || astTextEquals(table, property, "encode") !== true ||
-      table.kinds[receiver] !== SyntaxKind.NewExpression) return undefined;
-  const first = table.firstChildren[receiver];
-  const constructorCall = first >= 0 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
-  const constructor = constructorCall >= 0 ? table.firstChildren[constructorCall] : first;
-  if (constructor < 0 || table.kinds[constructor] !== SyntaxKind.Identifier ||
-      astTextEquals(table, constructor, "TextEncoder") !== true) return undefined;
-  let constructorArgument = table.nextSiblings[constructor];
-  while (constructorArgument >= 0 &&
-      (table.kinds[constructorArgument] === SyntaxKind.TypeReference ||
-       table.kinds[constructorArgument] === SyntaxKind.TypeArgument))
-    constructorArgument = table.nextSiblings[constructorArgument];
-  if (constructorArgument >= 0) return -1;
-  const argument = table.nextSiblings[callee];
-  if (argument < 0 || table.nextSiblings[argument] >= 0) return -1;
-  return argument;
+export function construct(args: number, ctx: CompilerContext): number {
+  if (readArgCount(args, ctx) !== 0)
+    throw new TypeError("TextEncoder constructor accepts no arguments");
+  movImm(RAX, 0, ctx);
+  setApiResult(ctx, TEXT_ENCODER_KIND);
+  return RAX;
 }
 
-export function registerTextEncoderResult(nameId: number, ctx: CompilerContext): void {
-  if (nameId < 0) return;
-  registerBufferById(nameId, 1, false, 0, ctx);
-  ctx.arrayVars[nameId] = 1;
-}
-
-export function isTextEncoderEncodeCall(table: AstTable, callIndex: number): boolean {
-  const argument = tableEncodeArgument(table, callIndex);
-  return argument !== undefined && argument >= 0;
-}
-
-const RAX = 0, R8 = 8, R10 = 10, R11 = 11, BYTE_SCRATCH = 1;
-
-function encodeCString(dest: number, source: number, ctx: CompilerContext): boolean {
+function emitEncode(dest: number, source: number, ctx: CompilerContext): boolean {
   if (source === RAX || source === BYTE_SCRATCH || source === R10 || source === R11) return false;
   pushReg(source, ctx);
   movImm(R10, 0, ctx);
@@ -67,6 +39,8 @@ function encodeCString(dest: number, source: number, ctx: CompilerContext): bool
   addImm(R10, 1, ctx);
   patchJump(jmp(ctx), scan, ctx);
   patchJump(scanned, ctx.instructs.length, ctx);
+
+  // Allocate a 16-byte array header followed by its UTF-8 payload.
   pushReg(R10, ctx);
   addImm(R10, 16, ctx);
   mmapRegister(R10, RAX, ctx);
@@ -74,6 +48,7 @@ function encodeCString(dest: number, source: number, ctx: CompilerContext): bool
   popReg(source, ctx);
   storeElem(RAX, -8, R10, 8, ctx);
   addImm(RAX, 16, ctx);
+
   movImm(R11, 0, ctx);
   const copy = ctx.instructs.length;
   cmp({ reg: R11 }, { reg: R10 }, ctx);
@@ -89,17 +64,17 @@ function encodeCString(dest: number, source: number, ctx: CompilerContext): bool
 }
 
 export function encode(args: number, ctx: CompilerContext): number {
-  if (readArgCount(args, ctx) !== 1)
-    throw new TypeError("TextEncoder.encode accepts exactly one string");
-  const kind = readArgKind(args, 0, ctx);
-  const value = readArgValue(args, 0, ctx);
+  if (readArgCount(args, ctx) !== 2)
+    throw new TypeError("TextEncoder.encode requires one string");
+  const kind = readArgKind(args, 1, ctx);
+  const value = readArgValue(args, 1, ctx);
   let source: number;
   if (kind === ARG_STRING) {
-    const text = readArgString(args, 0, ctx);
+    const text = readArgString(args, 1, ctx);
     if (text === undefined) throw new TypeError("TextEncoder.encode received an invalid string");
     stringAddr(R8, text, ctx);
     source = R8;
-  } else if ((kind === ARG_CSTRING_REGISTER || kind === ARG_REGISTER) && value !== undefined) {
+  } else if (kind === ARG_CSTRING_REGISTER && value !== undefined) {
     source = value;
   } else if (kind === ARG_ARGV_INDEX && value !== undefined) {
     bunArg(R8, value, ctx);
@@ -107,8 +82,10 @@ export function encode(args: number, ctx: CompilerContext): number {
   } else {
     throw new TypeError("TextEncoder.encode requires a string literal or runtime string");
   }
-  if (!encodeCString(RAX, source, ctx))
+  if (!emitEncode(RAX, source, ctx))
     throw new TypeError("TextEncoder.encode could not lower its input register");
+  setApiResult(ctx, BYTE_ARRAY_KIND, 1, false, 0);
   return RAX;
 }
 
+plugin([["TextEncoder", "object", ["constructor", "encode"], [construct, encode]]]);

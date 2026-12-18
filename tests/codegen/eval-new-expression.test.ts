@@ -3,9 +3,17 @@ import { createSourceFile, ScriptTarget } from "typescript";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { generateModules } from "../../src/codegen";
+import "../../src/plugins/index";
+import { loadModules } from "../../src/plugin";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
+
+function apiContext() {
+  const ctx = createContext();
+  ctx.modules = loadModules();
+  return ctx;
+}
 
 function nativeNewExpression(source: string) {
   const table = parse(source);
@@ -16,7 +24,7 @@ function nativeNewExpression(source: string) {
 
 test("native NewExpression lowers typed arrays outside variable initializers", () => {
   const { table, index } = nativeNewExpression("consume(new Uint8Array(4));");
-  const ctx = createContext();
+  const ctx = apiContext();
 
   expect(expr(0, table, ctx, index)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -25,7 +33,7 @@ test("native NewExpression lowers typed arrays outside variable initializers", (
 
 test("native ArrayBuffer NewExpression allocates its fixed backing bytes", () => {
   const { table, index } = nativeNewExpression("consume(new ArrayBuffer(8));");
-  const ctx = createContext();
+  const ctx = apiContext();
 
   expect(expr(0, table, ctx, index)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -43,7 +51,7 @@ test("native ArrayBuffer and DataView lower the selfhost float byte path", () =>
   ];
   let finalInstructionCount = 0;
   for (const source of stages) {
-    const ctx = createContext();
+    const ctx = apiContext();
     generateModules(parse(source), [], ctx);
     expect(Array.from(ctx.warnings), source).toEqual([]);
     finalInstructionCount = ctx.instructs.length;
@@ -53,7 +61,7 @@ test("native ArrayBuffer and DataView lower the selfhost float byte path", () =>
 
 test("native typed-array constructors fold constant integer capacities", () => {
   const { table, index } = nativeNewExpression("consume(new Uint16Array(2 + 2));");
-  const ctx = createContext();
+  const ctx = apiContext();
 
   expect(expr(0, table, ctx, index)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -61,7 +69,7 @@ test("native typed-array constructors fold constant integer capacities", () => {
 
 test("native typed-array constructors allow zero-length allocation", () => {
   const { table, index } = nativeNewExpression("consume(new Uint8Array());");
-  const ctx = createContext();
+  const ctx = apiContext();
 
   expect(expr(0, table, ctx, index)).toBe(true);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -75,7 +83,7 @@ test("native typed-array constructors reject dynamic or invalid capacities befor
     "consume(new Float32Array(4));",
   ]) {
     const { table, index } = nativeNewExpression(source);
-    const ctx = createContext();
+    const ctx = apiContext();
     expect(expr(0, table, ctx, index)).toBe(false);
     expect(ctx.instructs.length).toBe(0);
   }
@@ -86,7 +94,7 @@ test("Map, Set, and typed-array constructors preserve earlier call arguments", (
     "function accept(first, second, third, fourth) { return first; } " +
     "accept(7, new Map(), new Set(), new Uint8Array(4));",
   );
-  const ctx = createContext();
+  const ctx = apiContext();
 
   generateModules(table, [], ctx);
   expect(ctx.warnings.size).toBe(0);
@@ -98,7 +106,7 @@ test("native module declarations allocate Uint8Array constants used later", () =
     "const ELF_PADDING = new Uint8Array(0x1000); " +
     "function writePadding() { return ELF_PADDING.length; } writePadding();",
   );
-  const ctx = createContext();
+  const ctx = apiContext();
   ctx.deferPluginErrors = true;
   generateModules(table, [], ctx);
   expect(ctx.warnings.size).toBe(0);
@@ -109,7 +117,7 @@ test("selfhost throw lowers built-in error constructors to their message payload
   const table = parse(
     'function fail() { throw new RangeError("invalid size"); } fail();',
   );
-  const ctx = createContext();
+  const ctx = apiContext();
   ctx.deferPluginErrors = true;
 
   generateModules(table, [], ctx);
@@ -126,7 +134,7 @@ test("TypeScript AST typed-array constructors use the same expression lowering",
   );
   const table = typeScriptAstTable(source);
   const index = table.kinds.findIndex((kind) => kind === SyntaxKind.NewExpression);
-  const ctx = createContext();
+  const ctx = apiContext();
 
   expect(index).toBeGreaterThanOrEqual(0);
   expect(expr(0, table, ctx, index)).toBe(true);

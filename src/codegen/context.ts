@@ -171,6 +171,10 @@ export type CompilerContext = {
   // (`import ... from "<spec>"` and `<spec>.<member>(...)`) consults this list.
   modules: PluginModuleTable,
   moduleEntryId: string | undefined,
+  apiResultKind: number,
+  apiResultBufferSize: number,
+  apiResultSigned: number,
+  apiResultLength: number,
 }
 
 export function namespaceFunction(namespaceId: number, memberId: number, ctx: CompilerContext): number | undefined {
@@ -350,6 +354,10 @@ export function createContext(): CompilerContext {
     moduleIdentifierCounts,
     materializedConstants,
     moduleEntryId: undefined,
+    apiResultKind: 0,
+    apiResultBufferSize: 0,
+    apiResultSigned: 0,
+    apiResultLength: 0,
   };
   return context;
 }

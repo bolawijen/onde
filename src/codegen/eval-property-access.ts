@@ -14,8 +14,7 @@ import { getBlob, getBuffer, getBufferById, blobLength, blobType, bufferLength, 
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
-import { mapTableSize, mapExpressionSize } from "../api/Map";
-import { setTableSize, setExpressionSize } from "../api/Set";
+import { pluginProperty } from "./source-plugin-calls";
 
 /**
  * Canonical createContext() slot order. Cross-module CompilerContext access
@@ -149,7 +148,11 @@ export const COMPILER_CONTEXT_FIELDS = [
   "moduleSourceNames",
   "moduleIdentifierCounts",
   "materializedConstants",
-  "moduleEntryId"
+  "moduleEntryId",
+  "apiResultKind",
+  "apiResultBufferSize",
+  "apiResultSigned",
+  "apiResultLength"
 ];
 
 
@@ -353,10 +356,7 @@ export function tablePropertyAccess(
     loadElem(dest, resolvedObject.base, resolvedObject.offset, 8, false, ctx);
     return true;
   }
-  if (astTextEquals(table, prop, "size") === true)
-    return mapTableSize(dest, table, obj, ctx, evaluate) || setTableSize(dest, table, obj, ctx, evaluate);
-
-  return false;
+  return pluginProperty(dest, table, index, ctx, evaluate);
 }
 
 
@@ -419,8 +419,6 @@ export function expressionPropertyAccess(
     const str = evalString(pa.expression, ctx);
     if (str !== null) { movImm(dest, [...str].length, ctx); return true; }
   }
-  if (identifierText(pa.name) === "size")
-    return mapExpressionSize(dest, pa.expression, ctx) || setExpressionSize(dest, pa.expression, ctx);
   return false;
 }
 

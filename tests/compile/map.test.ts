@@ -36,7 +36,7 @@ test("Set construction and add/has lower through the native source path", () => 
 test("Map and Set compare runtime string keys by contents", () => {
   const ctx = compileNative(`
     const first = Bun.argv[2];
-    const duplicate = first + "";
+    const duplicate = Bun.argv[3];
     const values = new Map<string, number>();
     values.set(first, 7);
     const value = values.get(duplicate);

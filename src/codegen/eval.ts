@@ -9,8 +9,8 @@ import { addImm, addReg, cmpJccFalse, cmp, jccFalse, jmp, loadByte, loadByteInde
 import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, BIN_SHR, BIN_USHR, CMP_EQ, CMP_NE, CMP_GE, CMP_LT, binOpOf, compoundOpOf } from "./ops";
 import { evalSourceString, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, bytesTableCall } from "./bytes";
-import { arrayBufferCapacity, arrayBufferConstruction, allocArrayBufferById } from "../api/ArrayBuffer";
-import { dataViewSourceId, dataViewConstruction, allocDataViewByIds, dataViewTableCall } from "../api/DataView";
+import { pluginConstruct } from "./source-plugin-calls";
+import { clearApiResult, registerApiResultById } from "../api/runtime";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatExpressionStep, floatTableAssignment, floatTableStep, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";
@@ -52,9 +52,7 @@ import { loopStep } from "./eval-step";
 import { unaryExpression } from "./eval-unary";
 import { conditionalExpression } from "./eval-conditional";
 import { typeofValue } from "./eval-typeof";
-import { mapConstruction, mapTableCall } from "../api/Map";
-import { setConstruction, setTableCall } from "../api/Set";
-import { isTextEncoderEncodeCall, registerTextEncoderResult } from "../api/TextEncoder";
+
 
 function resolveTableConditionCallback(
   expression: ts.Expression | AstTable, ctx: CompilerContext, index?: number,
@@ -526,14 +524,8 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     case SyntaxKind.CallExpression: {
       if (table) {
         if (argvPathWithoutLastThree(dest, table, index, ctx)) return true;
-        const dataViewCall = dataViewTableCall(dest, table, index, ctx, evalExpression);
-        if (dataViewCall !== undefined) return dataViewCall;
         const byteCall = bytesTableCall(dest, table, index, ctx, evalExpression);
         if (byteCall !== undefined) return byteCall;
-        const mapCall = mapTableCall(dest, table, index, ctx, exprImpl);
-        if (mapCall !== undefined) return mapCall;
-        const setCall = setTableCall(dest, table, index, ctx, exprImpl);
-        if (setCall !== undefined) return setCall;
         return safeIntegerCheck(dest, table, index, ctx, evalExpression, isIntegerExpression) ||
           sourceUserCall(dest, table, index, ctx, exprImpl) ||
           sourceCall(dest, table, index, ctx, false, exprImpl);
@@ -545,10 +537,7 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
     }
 
     case SyntaxKind.NewExpression:
-      return arrayBufferConstruction(dest, expr, ctx, index) ||
-        dataViewConstruction(dest, expr, ctx, index) ||
-        mapConstruction(dest, expr, ctx, index) ||
-        setConstruction(dest, expr, ctx, index) ||
+      return (!!table && pluginConstruct(dest, table, index, ctx, evalExpression)) ||
         typedArrayConstruction(dest, expr, ctx, index);
 
     case SyntaxKind.Identifier: {
@@ -1302,12 +1291,6 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
           (list.kinds[argument] === SyntaxKind.TypeReference ||
            list.kinds[argument] === SyntaxKind.TypeArgument)) argument = list.nextSiblings[argument];
       const lastArgument = argument === -1 ? -1 : list.nextSiblings[argument];
-      const arrayBufferSize = arrayBufferCapacity(list, nameNode, ctx);
-      if (arrayBufferSize !== undefined && allocArrayBufferById(nameId, arrayBufferSize, ctx))
-        return;
-      const dataViewSource = dataViewSourceId(list, nameNode, ctx);
-      if (dataViewSource !== undefined && allocDataViewByIds(nameId, dataViewSource, ctx))
-        return;
       if (callee !== -1 && list.kinds[callee] === SyntaxKind.Identifier && argument !== -1 &&
           lastArgument === -1 && astTextEquals(list, callee, "Bytes") === true &&
           list.kinds[argument] === SyntaxKind.PropertyAccessExpression) {
@@ -1344,8 +1327,12 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
     ctx.nullVars[nameId] = tableIsNull(list, nameNode, ctx) ? 1 : 0;
     if (isRuntimeStringExpression(list, nameNode)) ctx.runtimeStringVars[nameId] = 1;
     const expressionCheckpoint = ctx.instructs.length;
-    if (expr(reg, list, ctx, nameNode)) commitVariableDestination(nameId, reg, ctx);
-    else {
+    clearApiResult(ctx);
+    if (expr(reg, list, ctx, nameNode)) {
+      commitVariableDestination(nameId, reg, ctx);
+      registerApiResultById(nameId, ctx);
+    } else {
+      clearApiResult(ctx);
       ctx.instructs.length = expressionCheckpoint;
       if (isFloatTableExpression(list, nameNode, ctx))
         addWarning(ctx, `float expression at byte ${list.starts[nameNode]} cannot be lowered`);
@@ -1360,8 +1347,6 @@ function declareTableVariable(list: AstTable, ctx: CompilerContext, declaration:
         ctx.bufferSigned[nameId] = arrayInfo.stringElements ? 1 : 0;
         ctx.integerArrayVars[nameId] = arrayInfo.integerElements ? 1 : 0;
       }
-      if (isTextEncoderEncodeCall(list, nameNode))
-        registerTextEncoderResult(nameId, ctx);
     }
     return;
 

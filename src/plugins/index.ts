@@ -7,6 +7,11 @@ import "./fs";
 import "./bun";
 import "./math";
 import "./array";
+import "../api/ArrayBuffer";
+import "../api/DataView";
+import "../api/Map";
+import "../api/Set";
+import "../api/TextEncoder";
 
 // Always-on syntax lowering for built-in values. These exports are not
 // package-configurable API plugins: ordinary object, array, and string

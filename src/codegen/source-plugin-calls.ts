@@ -3,6 +3,8 @@ import { addWarning } from "../diagnostic";
 import { NAME_VAR_COUNT, internTextEquals, readQualifiedInternId, isNameVarRegister, nameVarRegister, readIntern, readInternText, readNameLocation, readNameId, readNumericConstant, writeIntern } from "../name";
 import { ARG_ARGV_INDEX, ARG_ARRAY, ARG_OBJECT, ARG_BYTE_BUFFER, ARG_TYPED_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readU32, writeArg, writeArgList } from "./args";
 import { resolveMember } from "../plugin";
+import { ARRAY_BUFFER_KIND, DATA_VIEW_KIND, apiModuleForKind, clearApiResult } from "../api/runtime";
+import { isStringValue } from "./eval-predicates";
 import { movImm, movReg, popReg, pushReg } from "./control-flow";
 import type { AstTable } from "../parser/ast";
 import { astLiteralText, astNameId, astTextEquals } from "./ast-text";
@@ -14,7 +16,6 @@ import { loadNameLocation } from "./local-storage";
 import { evalSourceString, getBuffer, getBufferById, bufferSize } from "./tables";
 import { tableTypeof } from "./call-types";
 import { expandSourceCallArguments } from "./call-spread";
-import { encode as textEncoderEncode } from "../api/TextEncoder";
 
 type TableExpressionEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
 type NamespaceFunctionResolver = (table: AstTable, receiver: number, property: number, ctx: CompilerContext) => number;
@@ -39,6 +40,10 @@ function writeIdentifierArrayArg(list: number, argIndex: number, id: number, ctx
 }
 
 function writeIdentifierBufferArg(list: number, argIndex: number, id: number, ctx: CompilerContext): boolean {
+  if (ctx.arrayVars[id] === ARRAY_BUFFER_KIND || ctx.arrayVars[id] === DATA_VIEW_KIND) {
+    writeArg(list, argIndex, ARG_BYTE_BUFFER, id, ctx);
+    return true;
+  }
   const buffer = getBufferById(id, ctx);
   if (buffer === -1) return false;
   const size = bufferSize(buffer, ctx);
@@ -193,6 +198,8 @@ function writeSourceArg(
     writeArg(list, argIndex, ARG_STRING, writeIntern(astLiteralText(table, index), ctx), ctx);
     return true;
   }
+  if (kind === SyntaxKind.TrueKeyword || kind === SyntaxKind.FalseKeyword)
+    return writeNumberArg(list, argIndex, kind === SyntaxKind.TrueKeyword ? 1 : 0, ctx);
   if (table.kinds[index] === SyntaxKind.NumericLiteral) return writeNumberArg(list, argIndex, numericLiteralValue(table, index), ctx);
   if (table.kinds[index] === SyntaxKind.Identifier) {
     const id = astNameId(table, index, ctx);
@@ -214,7 +221,8 @@ function writeSourceArg(
        table.kinds[index] === SyntaxKind.BinaryExpression ||
        table.kinds[index] === SyntaxKind.PrefixUnaryExpression ||
        table.kinds[index] === SyntaxKind.PropertyAccessExpression ||
-       table.kinds[index] === SyntaxKind.ElementAccessExpression) &&
+       table.kinds[index] === SyntaxKind.ElementAccessExpression ||
+       table.kinds[index] === SyntaxKind.NewExpression) &&
       savedRegisters.length < NAME_VAR_COUNT - 1) {
     const register = nameVarRegister(savedRegisters.length);
     pushReg(register, ctx);
@@ -224,7 +232,7 @@ function writeSourceArg(
       popReg(register, ctx);
       return false;
     }
-    writeArg(list, argIndex, ARG_REGISTER, register, ctx);
+    writeArg(list, argIndex, isStringValue(table, index, ctx) ? ARG_CSTRING_REGISTER : ARG_REGISTER, register, ctx);
     return true;
   }
   return false;
@@ -232,12 +240,21 @@ function writeSourceArg(
 
 function buildSourceCallArguments(
   table: AstTable, callee: number, ctx: CompilerContext, evaluate: TableExpressionEvaluator,
+  receiver = -1, firstArgument?: number,
 ): SourceCallArguments | undefined {
-  const argumentsList = expandSourceCallArguments(table, table.nextSiblings[callee]);
-  if (argumentsList === undefined) {
+  let argument = firstArgument === undefined ? table.nextSiblings[callee] : firstArgument;
+  if (firstArgument === undefined) {
+    while (argument !== -1 &&
+        (table.kinds[argument] === SyntaxKind.TypeReference ||
+         table.kinds[argument] === SyntaxKind.TypeArgument))
+      argument = table.nextSiblings[argument];
+  }
+  const expanded = expandSourceCallArguments(table, argument);
+  if (expanded === undefined) {
     addWarning(ctx, `source call at byte ${table.starts[callee]} uses a spread argument that is not a static array literal`);
     return undefined;
   }
+  const argumentsList = receiver < 0 ? expanded : [receiver, ...expanded];
   const args = writeArgList(argumentsList.length, ctx);
   const savedRegisters: number[] = [];
   for (let argIndex = 0; argIndex < argumentsList.length; argIndex++) {
@@ -252,56 +269,70 @@ function buildSourceCallArguments(
 }
 
 type SourceCallEmitter = (args: number, ctx: CompilerContext) => any;
-type SourceCallResolution = { name?: string; nameId: number; member: SourceCallEmitter | undefined };
+type SourceCallResolution = { name?: string; nameId: number; member: SourceCallEmitter | undefined; receiver?: number };
 
-function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerContext, resolveNamespaceFunction: NamespaceFunctionResolver): SourceCallResolution | undefined {
+function newExpressionModuleName(table: AstTable, index: number): string | undefined {
+  if (index < 0 || table.kinds[index] !== SyntaxKind.NewExpression) return undefined;
+  const first = table.firstChildren[index];
+  const call = first >= 0 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
+  const constructor = call >= 0 ? table.firstChildren[call] : first;
+  if (constructor < 0 || table.kinds[constructor] !== SyntaxKind.Identifier) return undefined;
+  return identifierTextForId(table.nameIds[constructor]);
+}
+
+function resolveSourceCall(
+  sourceTable: AstTable, callee: number, ctx: CompilerContext,
+  resolveNamespaceFunction: NamespaceFunctionResolver,
+): SourceCallResolution | undefined {
   if (sourceTable.kinds[callee] === SyntaxKind.PropertyAccessExpression) {
     const receiver = sourceTable.firstChildren[callee];
-    const property = sourceTable.nextSiblings[receiver];
-    let moduleName: string;
-    let receiverId: number;
+    const property = receiver < 0 ? -1 : sourceTable.nextSiblings[receiver];
+    if (receiver < 0 || property < 0) return undefined;
+
+    let moduleName: string | undefined;
+    let receiverId = -1;
+    let receiverArgument = -1;
     if (sourceTable.kinds[receiver] === SyntaxKind.Identifier) {
-      if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
       receiverId = astNameId(sourceTable, receiver, ctx);
-      moduleName = readInternText(receiverId, ctx) ??
-        identifierTextForId(sourceTable.nameIds[receiver]) ?? String(receiverId);
-    } else if (sourceTable.kinds[receiver] === SyntaxKind.NewExpression) {
-      const first = sourceTable.firstChildren[receiver];
-      const constructorCall = first >= 0 && sourceTable.kinds[first] === SyntaxKind.CallExpression ? first : -1;
-      const constructor = constructorCall >= 0 ? sourceTable.firstChildren[constructorCall] : first;
-      if (constructor < 0 || sourceTable.kinds[constructor] !== SyntaxKind.Identifier ||
-          astTextEquals(sourceTable, constructor, "TextEncoder") !== true) return undefined;
-      moduleName = "TextEncoder";
-      receiverId = writeIntern(moduleName, ctx);
-      const memberId = astNameId(sourceTable, property, ctx);
-      if (astTextEquals(sourceTable, property, "encode") === true) {
-        const constructorArgs = constructorCall >= 0
-          ? sourceTable.nextSiblings[constructor] : sourceTable.nextSiblings[constructor];
-        let actualArg = constructorArgs;
-        while (actualArg >= 0 &&
-          (sourceTable.kinds[actualArg] === SyntaxKind.TypeReference ||
-           sourceTable.kinds[actualArg] === SyntaxKind.TypeArgument))
-          actualArg = sourceTable.nextSiblings[actualArg];
-        if (actualArg >= 0) {
-          addWarning(ctx, "TextEncoder constructor does not accept arguments");
-          return undefined;
-        }
-        return { name: "TextEncoder.encode", nameId: writeIntern("TextEncoder.encode", ctx), member: textEncoderEncode };
+      moduleName = receiverId >= 0
+        ? apiModuleForKind(ctx.arrayVars[receiverId] ?? 0)
+        : undefined;
+      if (moduleName !== undefined) {
+        receiverArgument = receiver;
+      } else {
+        if (resolveNamespaceFunction(sourceTable, receiver, property, ctx) !== -1) return undefined;
+        moduleName = readInternText(receiverId, ctx) ??
+          identifierTextForId(sourceTable.nameIds[receiver]) ?? String(receiverId);
       }
+    } else if (sourceTable.kinds[receiver] === SyntaxKind.NewExpression) {
+      moduleName = newExpressionModuleName(sourceTable, receiver);
+      if (moduleName === undefined) return undefined;
+      receiverId = writeIntern(moduleName, ctx);
+      receiverArgument = receiver;
     } else {
       addWarning(ctx, `plugin call receiver at byte ${sourceTable.starts[receiver]} is not an identifier`);
       return undefined;
     }
+
     const memberId = astNameId(sourceTable, property, ctx);
+    const memberName = readInternText(memberId, ctx) ??
+      identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId);
+    const name = `${moduleName}.${memberName}`;
+    if (receiverArgument >= 0) {
+      return {
+        name,
+        nameId: readIntern(name, ctx),
+        member: resolveMember(moduleName, memberName, ctx),
+        receiver: receiverArgument,
+      };
+    }
+
     const nameId = readQualifiedInternId(receiverId, memberId, ctx);
     const importedMember = nameId >= 0 && ctx.imports.includes(nameId)
       ? ctx.builtins[nameId] as SourceCallEmitter | undefined
       : undefined;
     if (importedMember !== undefined) return { nameId, member: importedMember };
 
-    const memberName = readInternText(memberId, ctx) ??
-      identifierTextForId(sourceTable.nameIds[property]) ?? String(memberId);
-    const name = `${moduleName}.${memberName}`;
     const fallbackId = nameId >= 0 ? nameId : readIntern(name, ctx);
     const fallbackMember = fallbackId >= 0 && ctx.imports.includes(fallbackId)
       ? ctx.builtins[fallbackId] as SourceCallEmitter | undefined
@@ -311,8 +342,6 @@ function resolveSourceCall(sourceTable: AstTable, callee: number, ctx: CompilerC
       nameId: fallbackId,
       member: fallbackMember ?? resolveMember(moduleName, memberName, ctx),
     };
-
-
   }
   if (sourceTable.kinds[callee] === SyntaxKind.Identifier) {
     const id = astNameId(sourceTable, callee, ctx);
@@ -333,11 +362,12 @@ function invokeSourceMember(
   resolved: SourceCallResolution,
   evaluate: TableExpressionEvaluator,
 ): boolean {
-  const built = buildSourceCallArguments(table, callee, ctx, evaluate);
+  const built = buildSourceCallArguments(table, callee, ctx, evaluate, resolved.receiver ?? -1);
   if (built === undefined) return false;
   const previousSavedRegisters = ctx.runtimeExceptionSavedRegisters;
   ctx.runtimeExceptionSavedRegisters = built.savedRegisters;
   try {
+    clearApiResult(ctx);
     ctx.sourceCallResult = resolved.member!(built.list, ctx);
   } finally {
     ctx.runtimeExceptionSavedRegisters = previousSavedRegisters;
@@ -373,3 +403,80 @@ export function pluginCall(
 
 // Lower a source AST call through a registered plugin emitter. The callee and
 // arguments remain indexes into the native AST table.
+
+
+function newExpressionCallee(table: AstTable, index: number): number {
+  if (index < 0 || table.kinds[index] !== SyntaxKind.NewExpression) return -1;
+  const first = table.firstChildren[index];
+  const call = first >= 0 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
+  return call >= 0 ? table.firstChildren[call] : first;
+}
+
+export function pluginConstruct(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+  evaluate: TableExpressionEvaluator,
+): boolean {
+  const callee = newExpressionCallee(table, index);
+  if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
+  const moduleName = identifierTextForId(table.nameIds[callee]);
+  if (moduleName === undefined) return false;
+  const emitter = resolveMember(moduleName, "constructor", ctx);
+  if (emitter === undefined) return false;
+
+  let firstArgument = table.nextSiblings[callee];
+  while (firstArgument !== -1 &&
+      (table.kinds[firstArgument] === SyntaxKind.TypeReference ||
+       table.kinds[firstArgument] === SyntaxKind.TypeArgument))
+    firstArgument = table.nextSiblings[firstArgument];
+  const built = buildSourceCallArguments(table, callee, ctx, evaluate, -1, firstArgument);
+  if (built === undefined) return false;
+  const previousSavedRegisters = ctx.runtimeExceptionSavedRegisters;
+  ctx.runtimeExceptionSavedRegisters = built.savedRegisters;
+  try {
+    clearApiResult(ctx);
+    ctx.sourceCallResult = emitter(built.list, ctx);
+  } finally {
+    ctx.runtimeExceptionSavedRegisters = previousSavedRegisters;
+  }
+  for (let i = built.savedRegisters.length - 1; i >= 0; i--)
+    popReg(built.savedRegisters[i], ctx);
+  if (typeof ctx.sourceCallResult !== "number") return false;
+  if (ctx.sourceCallResult !== dest) movReg(dest, ctx.sourceCallResult, ctx);
+  return true;
+}
+
+export function pluginProperty(
+  dest: number, table: AstTable, index: number, ctx: CompilerContext,
+  evaluate: TableExpressionEvaluator,
+): boolean {
+  const receiver = table.firstChildren[index];
+  const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+  if (receiver < 0 || property < 0 || table.kinds[receiver] !== SyntaxKind.Identifier)
+    return false;
+  const id = astNameId(table, receiver, ctx);
+  const moduleName = id < 0 ? undefined : apiModuleForKind(ctx.arrayVars[id] ?? 0);
+  if (moduleName === undefined) return false;
+  const memberName = identifierTextForId(table.nameIds[property]);
+  if (memberName === undefined) return false;
+  const emitter = resolveMember(moduleName, memberName, ctx);
+  if (emitter === undefined) return false;
+
+  const args = writeArgList(1, ctx);
+  const savedRegisters: number[] = [];
+  if (!writeSourceArg(args, 0, table, receiver, ctx, savedRegisters, evaluate)) {
+    for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
+    return false;
+  }
+  const previousSavedRegisters = ctx.runtimeExceptionSavedRegisters;
+  ctx.runtimeExceptionSavedRegisters = savedRegisters;
+  try {
+    clearApiResult(ctx);
+    ctx.sourceCallResult = emitter(args, ctx);
+  } finally {
+    ctx.runtimeExceptionSavedRegisters = previousSavedRegisters;
+  }
+  for (let i = savedRegisters.length - 1; i >= 0; i--) popReg(savedRegisters[i], ctx);
+  if (typeof ctx.sourceCallResult !== "number") return false;
+  if (ctx.sourceCallResult !== dest) movReg(dest, ctx.sourceCallResult, ctx);
+  return true;
+}
