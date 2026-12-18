@@ -41,7 +41,7 @@ export function loadApiValue(
     bunArg(dest, value, ctx);
     return true;
   }
-  if (kind === ARG_BYTE_BUFFER || kind === ARG_TYPED_BUFFER || kind === ARG_ARRAY) {
+  if (kind === ARG_BYTE_BUFFER || kind === ARG_TYPED_BUFFER || kind === ARG_ARRAY || kind === ARG_OBJECT) {
     const id = readArgValue(args, index, ctx);
     const location = id === undefined ? undefined : readNameLocation(id, ctx);
     if (!location) return false;

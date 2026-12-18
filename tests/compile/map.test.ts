@@ -51,3 +51,29 @@ test("Map and Set compare runtime string keys by contents", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs).toContain(0x38);
 });
+
+test("Map and Set constructors initialize from array literal iterables", () => {
+  const ctx = compileNative(`
+    const entries = new Map<string, number>([["alpha", 1], ["beta", 2]]);
+    const values = new Set<string>(["alpha", "beta"]);
+    const first = entries.get("alpha");
+    const present = values.has("beta");
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Map and Set accept object identifiers as keys and values", () => {
+  const ctx = compileNative(`
+    const key = { id: 1 };
+    const value = { label: "stored" };
+    const values = new Map<object, object>();
+    values.set(key, value);
+    const result = values.get(key);
+    const seen = new Set<object>();
+    seen.add(value);
+    const present = seen.has(value);
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});

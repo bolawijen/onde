@@ -34,10 +34,70 @@ function isStringArgument(args: number, index: number, ctx: CompilerContext): bo
 export function constructCollection(
   args: number, ctx: CompilerContext, kind: number,
 ): number {
-  if (readArgCount(args, ctx) !== 0)
-    throw new TypeError("Map and Set constructors currently require no arguments");
+  const count = readArgCount(args, ctx);
+  if (count === undefined || count > 1)
+    throw new TypeError("Map and Set constructors accept at most one iterable");
+  const iterableKind = count === 1 ? readArgKind(args, 0, ctx) : undefined;
+  const iterable = count === 1 ? readArgValue(args, 0, ctx) : undefined;
+  if (count === 1 && (iterableKind !== ARG_LIST || iterable === undefined))
+    throw new TypeError("Map and Set constructors currently require an array literal iterable");
+
+  const length = count === 0 ? 0 : readArgCount(iterable!, ctx);
+  if (length === undefined)
+    throw new TypeError("Map and Set constructor iterable is invalid");
+
   clearApiResult(ctx);
   mmapPreservingRegisters(COLLECTION_BYTES, RAX, ctx);
+  if (length > 0) {
+    movReg(R8, RAX, ctx);
+    for (let index = 0; index < length; index++) {
+      let keyArgs = iterable!;
+      let keyIndex = index;
+      let stringKey = isStringArgument(keyArgs, keyIndex, ctx);
+      if (kind === MAP_KIND) {
+        if (readArgKind(iterable!, index, ctx) !== ARG_LIST)
+          throw new TypeError("Map constructor entries must be two-element array literals");
+        const pair = readArgValue(iterable!, index, ctx);
+        if (pair === undefined || readArgCount(pair, ctx) !== 2)
+          throw new TypeError("Map constructor entries must contain a key and value");
+        keyArgs = pair;
+        keyIndex = 0;
+        stringKey = isStringArgument(keyArgs, keyIndex, ctx);
+      }
+
+      pushReg(R8, ctx);
+      if (!loadApiValue(R9, keyArgs, keyIndex, ctx)) {
+        popReg(R8, ctx);
+        throw new TypeError(kind === MAP_KIND
+          ? "Map constructor key cannot be lowered"
+          : "Set constructor value cannot be lowered");
+      }
+      popReg(R8, ctx);
+
+      if (kind === MAP_KIND) {
+        pushReg(R8, ctx);
+        pushReg(R9, ctx);
+        if (!loadApiValue(R10, keyArgs, 1, ctx)) {
+          popReg(R9, ctx);
+          popReg(R8, ctx);
+          throw new TypeError("Map constructor value cannot be lowered");
+        }
+        popReg(R9, ctx);
+        popReg(R8, ctx);
+      } else {
+        movReg(R10, R9, ctx);
+      }
+
+      // Reuse the same lookup/update path as Map.set and Set.add.
+      pushReg(R10, ctx);
+      const found = emitSearch(ctx, stringKey);
+      popReg(R10, ctx);
+      emitAppend(RAX, ctx);
+      patchJump(found, ctx.instructs.length, ctx);
+      storeAt(VALUES_OFFSET, R10, ctx);
+      movReg(RAX, R8, ctx);
+    }
+  }
   setApiResult(ctx, kind);
   return RAX;
 }
