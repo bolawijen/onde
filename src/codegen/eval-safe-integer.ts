@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import type { AstTable } from "../parser/ast";
-import { astText } from "./ast-text";
+import { astText, astTextEquals } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { constantNumber } from "./eval-constants";
 import { CMP_LE, CMP_GE } from "./ops";
@@ -18,9 +18,9 @@ function safeIntegerArgument(table: AstTable, index: number): number | undefined
   if (callee === -1 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return undefined;
   const receiver = table.firstChildren[callee];
   if (receiver === -1 || table.kinds[receiver] !== SyntaxKind.Identifier ||
-      astText(table, receiver) !== "Number") return undefined;
+      astTextEquals(table, receiver, "Number") !== true) return undefined;
   const property = table.nextSiblings[receiver];
-  if (property === -1 || astText(table, property) !== "isSafeInteger") return undefined;
+  if (property === -1 || astTextEquals(table, property, "isSafeInteger") !== true) return undefined;
   return table.nextSiblings[callee];
 }
 
