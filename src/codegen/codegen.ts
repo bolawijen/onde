@@ -548,7 +548,7 @@ function forInTableKeys(table: AstTable, iterable: number): string[] | undefined
 
 
 
-function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext): void {
+export function visitStatement(index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext): void {
   visit(index, stmt as AstTable, ctx);
 }
 
@@ -633,7 +633,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       ctx.callExceptionHandlerEnabled = true;
       collectFunctions(sf, ctx, false);
       visitTableChildren(index, sf, ctx);
-      functionBlobs(index, sf, visitStatement, arrowBodyValue, ctx);
+      functionBlobs(index, sf, ctx);
       return;
     }
 

@@ -7,6 +7,7 @@ import { identifierTextForId, nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
 import { PARAM_LAYOUT_LINKED_SOURCE_ARRAY } from "./context";
 import type { CompilerContext } from "./context";
+import { visitStatement, arrowBodyValue } from "./codegen";
 import { readIntern, readUtf8, writeIntern, pushLocalNameScope, writeNameLocation } from "../name";
 import { writeU32 } from "./args";
 import { storeNameLocation, compileFunctionFramePrologue, compileFunctionFrameEpilogue } from "./local-storage";
@@ -544,8 +545,6 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
 export function functionBlobs(
   index: number,
   sf: ts.SourceFile,
-  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
-  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
   ctx: CompilerContext,
 ): void {
   if (ctx.funcNames.length === 0) return;
@@ -576,7 +575,7 @@ export function functionBlobs(
         }
       }
       if (ctx.funcOffsets[owner] === -1)
-        compileFunction(index, ctx.funcSources[owner] ?? sf, owner, walkStatement, walkExpression, ctx);
+        compileFunction(index, ctx.funcSources[owner] ?? sf, owner, ctx);
 
       const offset = ctx.funcOffsets[owner];
       if (offset < 0)
@@ -599,7 +598,7 @@ export function functionBlobs(
         }
       }
       if (owner === -1) {
-        compileFunction(index, ctx.funcSources[i] ?? sf, i, walkStatement, walkExpression, ctx);
+        compileFunction(index, ctx.funcSources[i] ?? sf, i, ctx);
       } else {
         ctx.funcOffsets[i] = ctx.funcOffsets[owner];
       }
@@ -757,12 +756,7 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
 //   <body>
 //   pop all six variable registers             ; epilogue (all `return`s jump here)
 //   ret
-function walkTableFunctionBody(
-  table: AstTable, fi: number,
-  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
-  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
-  ctx: CompilerContext,
-): void {
+function walkTableFunctionBody(table: AstTable, fi: number, ctx: CompilerContext): void {
   const declaration = ctx.funcStmts[fi];
   let child = table.firstChildren[declaration];
   if (table.kinds[declaration] === SyntaxKind.ArrowFunction) {
@@ -770,35 +764,30 @@ function walkTableFunctionBody(
       child = table.nextSiblings[child];
     if (child === -1) return;
     if (table.kinds[child] === SyntaxKind.Block) {
-      walkStatement(child, table, ctx);
+      visitStatement(child, table, ctx);
       return;
     }
-    if (walkExpression(child, table, ctx))
+    if (arrowBodyValue(child, table, ctx))
       recordReturn(jmp(ctx), ctx);
     return;
   }
   while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) child = table.nextSiblings[child];
-  if (child !== -1) walkStatement(child, table, ctx);
+  if (child !== -1) visitStatement(child, table, ctx);
 }
 
 function walkTypeScriptFunctionBody(
-  index: number, sf: ts.SourceFile, fi: number,
-  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
-  ctx: CompilerContext,
+  index: number, sf: ts.SourceFile, fi: number, ctx: CompilerContext,
 ): void {
   const fn = sf.statements[ctx.funcStmts[fi]] as ts.FunctionDeclaration;
-  walkStatement(index, fn.body!, ctx);
+  visitStatement(index, fn.body!, ctx);
 }
 
 function walkFunctionBody(
-  index: number, sf: ts.SourceFile, fi: number,
-  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
-  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
-  ctx: CompilerContext,
+  index: number, sf: ts.SourceFile, fi: number, ctx: CompilerContext,
 ): void {
   const table = sf as unknown as AstTable;
-  if (table.source) walkTableFunctionBody(table, fi, walkStatement, walkExpression, ctx);
-  else walkTypeScriptFunctionBody(index, sf, fi, walkStatement, ctx);
+  if (table.source) walkTableFunctionBody(table, fi, ctx);
+  else walkTypeScriptFunctionBody(index, sf, fi, ctx);
 }
 
 function finishFunction(ctx: CompilerContext): void {
@@ -830,10 +819,7 @@ function functionLocalSlotCapacity(_sf: ts.SourceFile, fi: number, ctx: Compiler
 
 function compileFunction(
   index: number,
-  sf: ts.SourceFile, fi: number,
-  walkStatement: (index: number, stmt: ts.Statement | AstTable, ctx: CompilerContext) => void,
-  walkExpression: (index: number, table: AstTable, ctx: CompilerContext) => boolean,
-  ctx: CompilerContext,
+  sf: ts.SourceFile, fi: number, ctx: CompilerContext,
 ): void {
   const previousSourceName = ctx.currentSourceFileName;
   const functionSource = sf as unknown as AstTable;
@@ -861,7 +847,7 @@ function compileFunction(
   ctx.exceptionReturnJumps = [];
   // Warning collection is a Set in selfhost mode; diagnostics are already
   // deduplicated at insertion time and are not rewritten by array index.
-  walkFunctionBody(index, sf, fi, walkStatement, walkExpression, ctx);
+  walkFunctionBody(index, sf, fi, ctx);
   finishFunction(ctx);
   ctx.currentSourceFileName = previousSourceName;
 }
