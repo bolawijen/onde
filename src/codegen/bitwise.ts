@@ -6,20 +6,32 @@ export const JS_SHIFT_COUNT_MASK = 0b1_1111;
 export type BitwiseOp =
   | typeof SyntaxKind.AmpersandToken
   | typeof SyntaxKind.BarToken
-  | typeof SyntaxKind.CaretToken;
+  | typeof SyntaxKind.CaretToken
+  | 38 | 94 | 124;
+
+/** Accept both parser token kinds and the legacy ASCII operator codes. */
+function normalizeBitwiseOp(op: BitwiseOp): typeof SyntaxKind.AmpersandToken |
+    typeof SyntaxKind.BarToken | typeof SyntaxKind.CaretToken {
+  if (op === 38) return SyntaxKind.AmpersandToken;
+  if (op === 124) return SyntaxKind.BarToken;
+  if (op === 94) return SyntaxKind.CaretToken;
+  if (op === SyntaxKind.AmpersandToken || op === SyntaxKind.BarToken ||
+      op === SyntaxKind.CaretToken) return op;
+  throw new RangeError(`unknown bitwise operator: ${op}`);
+}
 
 function bitwiseOpcode(op: BitwiseOp): number {
-  if (op === SyntaxKind.AmpersandToken) return 0x21;
-  if (op === SyntaxKind.BarToken) return 0x09;
-  if (op === SyntaxKind.CaretToken) return 0x31;
-  throw new RangeError(`unknown bitwise operator character code: ${op}`);
+  const token = normalizeBitwiseOp(op);
+  if (token === SyntaxKind.AmpersandToken) return 0x21;
+  if (token === SyntaxKind.BarToken) return 0x09;
+  return 0x31;
 }
 
 function bitwiseExtension(op: BitwiseOp): number {
-  if (op === SyntaxKind.AmpersandToken) return 4;
-  if (op === SyntaxKind.BarToken) return 1;
-  if (op === SyntaxKind.CaretToken) return 6;
-  throw new RangeError(`unknown bitwise operator character code: ${op}`);
+  const token = normalizeBitwiseOp(op);
+  if (token === SyntaxKind.AmpersandToken) return 4;
+  if (token === SyntaxKind.BarToken) return 1;
+  return 6;
 }
 
 function rex(w: boolean, r: boolean, b: boolean): number {
