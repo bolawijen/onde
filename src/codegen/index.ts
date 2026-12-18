@@ -5,7 +5,7 @@ import { funcIndex, funcIndexInSource, funcIndexInSourceById } from "./functions
 import { visit } from "./codegen";
 import type { CompilerContext } from "./context";
 import { resetTables } from "./tables";
-import { collectFunctions, functionBlobs } from "./functions";
+import { appendFunctionParameterAlias, collectFunctions, functionBlobs } from "./functions";
 import { inferFunctionParameterLayouts } from "./call-user";
 import { validateLinkedDependencies } from "./module-validation";
 import { checkImports, exportsFor, importInfo, linkedDependency, resolveExportBinding, sourceIdFor } from "./module-linking";
@@ -651,12 +651,7 @@ function generateModulesInternal(entry: AstTable, dependencies: LinkedSource[], 
         // Imported aliases share the original function body and therefore its
         // frame-capacity estimate. Keep every parallel function table aligned.
         ctx.funcLocalCounts.push(ctx.funcLocalCounts[target] ?? 0);
-        const paramStart = ctx.funcParamStarts[target];
-        const paramCount = ctx.funcParamCounts[target];
-        ctx.funcParamStarts.push(ctx.funcParamNames.length);
-        ctx.funcParamCounts.push(paramCount);
-        for (let i = 0; i < paramCount; i++)
-          ctx.funcParamNames.push(ctx.funcParamNames[paramStart + i]);
+        appendFunctionParameterAlias(target, ctx);
         ctx.funcStmts.push(ctx.funcStmts[target]);
         ctx.funcSources.push(ctx.funcSources[target]);
         ctx.funcOwnerSources.push(source);

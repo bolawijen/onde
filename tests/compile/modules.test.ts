@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../src/codegen";
 import { visit } from "../../src/codegen/codegen";
-import { createContext, type PluginModuleTable } from "../../src/codegen/context";
+import { createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../src/codegen/context";
 import { parse } from "../harness";
 import { Bytes } from "../../src/bytes";
 import { parse as parseSource } from "../../src/parser/parse";
@@ -1679,6 +1679,25 @@ test("named imports lower numeric properties from exported const objects", () =>
     }],
   );
 
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+
+test("imported function aliases preserve AstTable parameter layout metadata", () => {
+  const ctx = generateModules(
+    parse('import { read } from "./ast"; const result = read(0, {});'),
+    [{
+      specifier: "./ast",
+      ast: parse("export function read(index: number, table: AstTable) { return index >= 0 && table.nextSiblings[index] === -1; }"),
+    }],
+    createContext(),
+  );
+
+  const tableId = ctx.funcParamNames.find((id, index) =>
+    ctx.funcParamLayoutStates[index] === PARAM_LAYOUT_AST_TABLE && id >= 0
+  );
+  expect(tableId).toBeDefined();
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });

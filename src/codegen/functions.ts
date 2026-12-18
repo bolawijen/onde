@@ -915,3 +915,28 @@ function compileFunction(
   finishFunction(ctx);
   ctx.currentSourceFileName = previousSourceName;
 }
+
+
+/** Append an imported function alias with the complete parameter ABI metadata. */
+export function appendFunctionParameterAlias(target: number, ctx: CompilerContext): void {
+  const sourceStart = ctx.funcParamStarts[target] ?? 0;
+  const count = ctx.funcParamCounts[target] ?? 0;
+  const aliasStart = ctx.funcParamNames.length;
+  const previous = ctx.funcParamLayoutStates;
+  const required = aliasStart + count;
+  if (required > previous.length) {
+    const capacity = Math.max(required, previous.length === 0 ? 8 : previous.length * 2);
+    const states = new Uint8Array(capacity);
+    states.set(previous);
+    ctx.funcParamLayoutStates = states;
+  }
+
+  ctx.funcParamStarts.push(aliasStart);
+  ctx.funcParamCounts.push(count);
+  for (let index = 0; index < count; index++) {
+    const sourceIndex = sourceStart + index;
+    ctx.funcParamNames.push(ctx.funcParamNames[sourceIndex]);
+    ctx.funcParamLayoutIds.push(ctx.funcParamLayoutIds[sourceIndex] ?? 0);
+    ctx.funcParamLayoutStates[aliasStart + index] = previous[sourceIndex] ?? 0;
+  }
+}
