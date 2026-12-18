@@ -1,5 +1,6 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
+import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { identifierTextForId, nodeLength } from "../parser/ast";
 import { identifierText } from "../parser/identifier";
@@ -530,78 +531,44 @@ const PARAM_STORAGE_STRING = 4;
 const PARAM_STORAGE_STRING_ELEMENTS = 8;
 const PARAM_STORAGE_BOOLEAN = 16;
 
-function functionParameterAnnotation(
+function functionParameterTypeTag(
   table: AstTable, declaration: number, parameterIndex: number,
-): string | undefined {
+): number {
   let parameter = table.firstChildren[declaration];
-  if (parameter === -1) return undefined;
-  parameter = table.nextSiblings[parameter];
+  if (parameter === -1) return 0;
+  // Function declarations store the function name before positional parameters.
+  if (table.kinds[parameter] === SyntaxKind.Identifier)
+    parameter = table.nextSiblings[parameter];
   let current = 0;
   while (parameter !== -1 && table.kinds[parameter] !== SyntaxKind.Block) {
-    if (current === parameterIndex) {
-      const start = table.starts[parameter] + nodeLength(table, parameter);
-      let angle = 0, square = 0, brace = 0, paren = 0;
-      let end = start;
-      for (; end < table.source.length; end++) {
-        const byte = table.source.getUint8(end);
-        if (angle === 0 && square === 0 && brace === 0 && paren === 0 &&
-            (byte === 0x2c || byte === 0x29 || byte === 0x3d)) break;
-        if (byte === 0x3c) angle++;
-        else if (byte === 0x3e && angle > 0) angle--;
-        else if (byte === 0x5b) square++;
-        else if (byte === 0x5d && square > 0) square--;
-        else if (byte === 0x7b) brace++;
-        else if (byte === 0x7d && brace > 0) brace--;
-        else if (byte === 0x28) paren++;
-        else if (byte === 0x29 && paren > 0) paren--;
-      }
-      return end < start ? undefined : readUtf8(table.source, start, end - start);
-    }
+    if (current === parameterIndex) return table.parameterTypes[parameter] ?? 0;
     current++;
     parameter = table.nextSiblings[parameter];
   }
-  return undefined;
-}
-
-export function functionReturnType(
-  table: AstTable, declaration: number,
-): string | undefined {
-  let body = table.firstChildren[declaration];
-  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
-    body = table.nextSiblings[body];
-  if (body === -1) return undefined;
-
-  // Only a declared primitive return type establishes the scalar ABI contract.
-  // Inferring it from a currently simple body is unsafe for unannotated
-  // functions whose implementation can later acquire another return path.
-  const header = readUtf8(table.source, table.starts[declaration],
-    table.starts[body] - table.starts[declaration]);
-  return /\)\s*:\s*number\s*$/.test(header) ? "number" : undefined;
+  return 0;
 }
 
 export function functionParameterType(
   table: AstTable, declaration: number, parameterIndex: number,
 ): string | undefined {
-  const annotation = functionParameterAnnotation(table, declaration, parameterIndex);
-  if (annotation === undefined) return undefined;
-  if (/^\s*:\s*boolean\s*$/.test(annotation)) return "boolean";
-  if (/^\s*:\s*number\s*$/.test(annotation)) return "number";
-  if (/^\s*:\s*string\s*$/.test(annotation)) return "string";
-  if (/^\s*:\s*undefined\s*$/.test(annotation)) return "undefined";
+  const kind = functionParameterTypeTag(table, declaration, parameterIndex);
+  if (kind === AST_PARAMETER_BOOLEAN) return "boolean";
+  if (kind === AST_PARAMETER_NUMBER) return "number";
+  if (kind === AST_PARAMETER_STRING) return "string";
+  if (kind === AST_PARAMETER_UNDEFINED) return "undefined";
   return undefined;
 }
 
 function functionParameterStorage(
   table: AstTable, declaration: number, parameterIndex: number,
 ): number | undefined {
-  const annotation = functionParameterAnnotation(table, declaration, parameterIndex);
-  if (annotation === undefined) return undefined;
-  if (/(^|[^\w$])Bytes([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_BYTES;
-  if (/\[\s*\]/.test(annotation) || /(^|[^\w$])(?:ReadonlyArray|Array)\s*</.test(annotation))
-    return PARAM_STORAGE_ARRAY |
-      (/(^|[^\w$])string([^\w$]|$)/.test(annotation) ? PARAM_STORAGE_STRING_ELEMENTS : 0);
-  if (/(^|[^\w$])string([^\w$]|$)/.test(annotation)) return PARAM_STORAGE_STRING;
-  if (/^\s*:\s*boolean\s*$/.test(annotation)) return PARAM_STORAGE_BOOLEAN;
+  const kind = functionParameterTypeTag(table, declaration, parameterIndex);
+  if (kind === AST_PARAMETER_BYTES) return PARAM_STORAGE_BYTES;
+  if (kind === AST_PARAMETER_ARRAY) return PARAM_STORAGE_ARRAY;
+  if (kind === AST_PARAMETER_STRING_ARRAY)
+    return PARAM_STORAGE_ARRAY | PARAM_STORAGE_STRING_ELEMENTS;
+  if (kind === AST_PARAMETER_STRING) return PARAM_STORAGE_STRING;
+  if (kind === AST_PARAMETER_BOOLEAN) return PARAM_STORAGE_BOOLEAN;
   return undefined;
 }
 
