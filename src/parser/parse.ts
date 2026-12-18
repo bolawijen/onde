@@ -347,6 +347,14 @@ export function parse(source: Bytes): AstTable {
       const literal = appendNode(ast, SyntaxKind.ArrayLiteralExpression, -1, start, 0);
 
       while (tokens.kinds[token] !== SyntaxKind.CloseBracketToken) {
+        // A comma encountered where an element is expected represents an
+        // omitted array slot. Preserve it in the AST so the zero-filled
+        // runtime allocation keeps the correct length and subsequent indexes.
+        if (tokens.kinds[token] === SyntaxKind.CommaToken) {
+          appendNode(ast, SyntaxKind.OmittedExpression, literal, tokens.starts[token], 0);
+          token++;
+          continue;
+        }
         if (tokens.kinds[token] === SyntaxKind.DotDotDotToken) {
           const spreadStart = tokens.starts[token++];
           const spread = appendNode(ast, SyntaxKind.SpreadElement, literal, spreadStart, 0);
