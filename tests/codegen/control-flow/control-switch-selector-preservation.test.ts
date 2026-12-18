@@ -49,7 +49,7 @@ test("packed switch case call expressions remain direct runtime calls", () => {
   const caseExpression = table.firstChildren[clause];
   const ctx = createContext();
 
-  expect(table.kinds[caseExpression]).toBe(ts.SyntaxKind.CallExpression);
+  expect(table.kinds[caseExpression]).toBe(SyntaxKind.CallExpression);
   collectFunctions(table, ctx);
   expect(expr(11, table, ctx, caseExpression)).toBe(true);
   expect(ctx.callFuncs).toHaveLength(1);
