@@ -5,7 +5,7 @@ import type { AstTable } from "../parser/ast";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation } from "../name";
 import type { CompilerContext } from "./context";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
@@ -73,13 +73,13 @@ export function isStringValue(table: AstTable, index: number, ctx: CompilerConte
     }
   }
   if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, index), ctx);
+    const id = astNameId(table, index, ctx);
     return id >= 0 && (!!ctx.runtimeStringVars[id] || evalSourceString(table, index, ctx) !== undefined);
   }
   if (kind === SyntaxKind.ElementAccessExpression) {
     const receiver = table.firstChildren[index];
     if (receiver >= 0 && table.kinds[receiver] === SyntaxKind.Identifier) {
-      const id = readIntern(astText(table, receiver), ctx);
+      const id = astNameId(table, receiver, ctx);
       return id >= 0 && ctx.arrayVars[id] === 1 && ctx.bufferSizes[id] === 8 && ctx.bufferSigned[id] === 1;
     }
   }
