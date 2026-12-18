@@ -305,6 +305,14 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               isFloatTableExpression(table, right, ctx);
             if (usesFloat) {
               if (tableTypeof(table, index, ctx) !== "number") return false;
+              const leftType = tableTypeof(table, left, ctx);
+              const rightType = tableTypeof(table, right, ctx);
+              const numericOperand = (type: string | undefined) =>
+                type === "number" || type === "boolean";
+              // Runtime strings, BigInts, objects and unknown values need
+              // explicit JS ToNumber/BigInt semantics; converting their raw
+              // machine representation with CVTSI2SD would be incorrect.
+              if (!numericOperand(leftType) || !numericOperand(rightType)) return false;
               return floatTableValue(dest, table, index, ctx, evalExpression);
             }
           } else if (isFloatTableExpression(table, left, ctx) ||
