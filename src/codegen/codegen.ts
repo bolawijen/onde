@@ -11,7 +11,7 @@ import { collectFunctions, functionBlobs, inFunction, recordReturn, recordExcept
 import { evalSourceString, resetTables } from "./tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
-  evalCall, resolveConditionAst as resolveCondition,
+  evalCall, resolveConditionAst,
 } from "./eval";
 import { bindIteration } from "./iteration";
 import type { IterationValue } from "./iteration";
@@ -666,7 +666,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
           const conditionIndex = table.firstChildren[expression];
           const whenTrue = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
           const whenFalse = whenTrue === -1 ? -1 : table.nextSiblings[whenTrue];
-          const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
+          const condition = conditionIndex === -1 ? undefined : resolveConditionAst(table, ctx, conditionIndex);
           if (!condition || whenTrue === -1 || whenFalse === -1) return;
           cmp(condition.left, condition.right, ctx);
           const otherwise = jccFalse(condition.jcc, ctx);
@@ -798,7 +798,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       const head = ctx.instructs.length;
       let exit = -1;
       if (conditionIndex !== -1) {
-        const cond = resolveCondition(table, ctx, conditionIndex);
+        const cond = resolveConditionAst(table, ctx, conditionIndex);
         if (!cond) {
           addWarning(ctx, `source for-loop condition at byte ${table.starts[conditionIndex]} is not lowered`);
           return;
@@ -887,7 +887,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
       const conditionIndex = table.firstChildren[index];
       const body = conditionIndex === -1 ? -1 : table.nextSiblings[conditionIndex];
       const head = ctx.instructs.length;
-      const condition = conditionIndex === -1 ? undefined : resolveCondition(table, ctx, conditionIndex);
+      const condition = conditionIndex === -1 ? undefined : resolveConditionAst(table, ctx, conditionIndex);
       if (!condition) {
         addWarning(ctx, `source WhileStatement condition at byte ${table.starts[index]} is not lowered`);
         return;
@@ -908,7 +908,7 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
     case SyntaxKind.IfStatement: {
       const checkpoint = checkpointCodegen(ctx);
       const conditionIndex = table.firstChildren[index];
-      const cond = resolveCondition(table, ctx, conditionIndex);
+      const cond = resolveConditionAst(table, ctx, conditionIndex);
       if (!cond) {
         rollbackCodegen(ctx, checkpoint);
         addWarning(ctx, `source IfStatement condition at byte ${table.starts[index]} is not lowered`);
