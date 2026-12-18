@@ -13,7 +13,7 @@ import { jmp, ret, patchJump, load, movImm, movFloatImm, cmp, cmpJccFalse, jccFa
 import { CMP_GT } from "./ops";
 import { recordWarning } from "../diagnostic";
 import { registerObjectLiteral } from "./object-literal";
-import { astInternId } from "./ast-text";
+import { astInternId, astTextEquals } from "./ast-text";
 import { objectPropertySlotById, PROP_ARRAY } from "./tables";
 
 // ─── functions ───────────────────────────────────────────────────────────
