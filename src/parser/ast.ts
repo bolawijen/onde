@@ -751,7 +751,7 @@ function parseNumericLiteral(source: Bytes, start: number, end: number): ParsedN
   } else {
     const highTerm = decimalScale >= 0
       ? scaleDecimalValue(highSignificand, decimalScale) * (10 ** lowDigits)
-      : scaleDecimalValue(highSignificand * (10 ** lowDigits), decimalScale);
+      : scaleDecimalValue(highSignificand, decimalScale + lowDigits);
     const lowTerm = scaleDecimalValue(lowSignificand, decimalScale);
     value = highTerm + lowTerm;
   }
