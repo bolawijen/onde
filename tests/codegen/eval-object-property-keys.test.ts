@@ -123,6 +123,16 @@ test("shorthand nullish metadata is invalidated after reassignment", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+test("uninitialized bindings retain undefined metadata in shorthand properties", () => {
+  const ctx = compile("let absent; let state = { absent }; const kind = typeof absent;");
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const slot = objectPropertySlot(layout, "absent", ctx);
+
+  expect(ctx.undefinedVars[readIntern("absent", ctx)]).toBe(1);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("shorthand null and undefined values retain their JavaScript typeof metadata", () => {
   const ctx = compile(
     "let absent = undefined; let nullable = null; " +
