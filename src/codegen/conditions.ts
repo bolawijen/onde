@@ -652,9 +652,10 @@ function resolveTableComparison(table: AstTable, index: number, ctx: CompilerCon
     return op === undefined
       ? undefined
       : resolveTableFloatComparison(table, leftNode, rightNode, op, ctx);
-  // Known float operands were handled above. Numeric runtime values that
-  // lack a static integer proof (calls, typed-array reads, and mutated
-  // bindings) still need a branch; rejecting them silently drops the if body.
+  if (tableTypeof(table, leftNode, ctx) === "number" &&
+      tableTypeof(table, rightNode, ctx) === "number" &&
+      (!isIntegerExpression(table, leftNode, ctx) || !isIntegerExpression(table, rightNode, ctx)))
+    return undefined;
   if ((isActiveTableParameter(table, leftNode, ctx) || isActiveTableParameter(table, rightNode, ctx)) &&
       (tableTypeof(table, leftNode, ctx) === undefined || tableTypeof(table, rightNode, ctx) === undefined))
     return undefined;
@@ -763,11 +764,14 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
     return resolveTableFloatTruthiness(table, index, ctx);
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = table.operatorKinds[index];
-    // Known float expressions were handled above. Lower other numeric
-    // expressions through the native integer/value path.
+    if (operator !== SyntaxKind.AmpersandAmpersandToken &&
+        operator !== SyntaxKind.BarBarToken &&
+        tableTypeof(table, index, ctx) === "number" &&
+        !isIntegerExpression(table, index, ctx)) return undefined;
     return resolveTableBinaryCondition(table, index, ctx);
   }
-  // Non-float numeric values use the native truthiness path below.
+  if (tableTypeof(table, index, ctx) === "number" &&
+      !isIntegerExpression(table, index, ctx)) return undefined;
   if (isActiveTableParameter(table, index, ctx)) return undefined;
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
   if (isStringValue(table, index, ctx))
