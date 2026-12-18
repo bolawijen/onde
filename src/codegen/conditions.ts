@@ -18,7 +18,7 @@ import {
   evalSourceString, PROP_UNDEFINED,
 } from "./tables";
 import { constantNumber } from "./eval-constants";
-import { astNameId, astText, astTextEquals } from "./ast-text";
+import { astNameId, astTextEquals } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
 import { isStringValue, knownTruthiness } from "./eval-predicates";
@@ -453,15 +453,8 @@ function staticLiteralString(table: AstTable, node: number, ctx: CompilerContext
 
 function decimalNumericPropertyKey(table: AstTable, node: number): string | undefined {
   if (table.kinds[node] !== SyntaxKind.NumericLiteral) return undefined;
-  const start = table.starts[node];
-  const end = table.ends[node];
-  if (start < 0 || end <= start) return undefined;
-  for (let index = start; index < end; index++) {
-    const byte = table.source[index];
-    if (byte < 0x30 || byte > 0x39) return undefined;
-  }
   const value = numericLiteralValue(table, node);
-  return numericLiteralIsSafeInteger(table, node) ? astText(table, node) : undefined;
+  return numericLiteralIsSafeInteger(table, node) ? String(value) : undefined;
 }
 
 export function staticPropertyKey(table: AstTable, node: number, ctx: CompilerContext): string | undefined {
