@@ -1,5 +1,4 @@
 import type { CompilerContext } from "../codegen/context";
-import type { OndeModule } from "../plugin";
 import { ARG_ARGV_INDEX, ARG_CSTRING_REGISTER, ARG_REGISTER, readArgCount, readArgKind, readArgValue, readArgString } from "../codegen/args";
 import { bunArg } from "../codegen/calls";
 import { addImm, cmp, jccFalse, jmp, loadByte, movImm, movReg, storeByte, patchJump } from "../codegen/control-flow";
@@ -406,8 +405,3 @@ export function resolve(args: number, ctx: CompilerContext): number {
   return RAX;
 }
 
-export const api: OndeModule[] = [[
-  "path", "object",
-  ["basename", "dirname", "extname", "join", "resolve"],
-  [basename, dirname, extname, resolve, resolve],
-]];

@@ -1,22 +1,38 @@
-// Static API registry. Importing a spec has no registration side effects.
+// Static API registry. Each spec is defined here from exported TypeScript emitters.
 import type { OndeModule } from "../plugin";
-import { api as consoleApi } from "./console";
-import { api as processApi } from "./process";
-import { api as pathApi } from "./path";
-import { api as fsApi } from "./fs";
-import { api as bunApi } from "./bun";
-import { api as mathApi } from "./math";
-import { api as arrayApi } from "./array";
-import { api as arrayBufferApi } from "../api/ArrayBuffer";
-import { api as dataViewApi } from "../api/DataView";
-import { api as mapApi } from "../api/Map";
-import { api as setApi } from "../api/Set";
-import { api as textEncoderApi } from "../api/TextEncoder";
+import * as ConsoleAPI from "./console";
+import * as ProcessAPI from "./process";
+import * as PathAPI from "./path";
+import * as FsAPI from "./fs";
+import * as BunAPI from "./bun";
+import * as MathAPI from "./math";
+import * as ArrayAPI from "./array";
+import * as ArrayBufferAPI from "../api/ArrayBuffer";
+import * as DataViewAPI from "../api/DataView";
+import * as MapAPI from "../api/Map";
+import * as SetAPI from "../api/Set";
+import * as TextEncoderAPI from "../api/TextEncoder";
 
 export const modules: OndeModule[] = [
-  ...consoleApi, ...processApi, ...pathApi, ...fsApi, ...bunApi, ...mathApi,
-  ...arrayApi, ...arrayBufferApi, ...dataViewApi, ...mapApi, ...setApi,
-  ...textEncoderApi,
+  ["console", "object", ["log", "error"], [ConsoleAPI.log, ConsoleAPI.error]],
+  ["process", "object", ["exit", "cwd"], [ProcessAPI.exit, ProcessAPI.cwd]],
+  ["path", "object", ["basename", "dirname", "extname", "join", "resolve"],
+    [PathAPI.basename, PathAPI.dirname, PathAPI.extname, PathAPI.resolve, PathAPI.resolve]],
+  ["fs", "object",
+    ["openSync", "closeSync", "readSync", "readFileSync", "existsSync", "chmodSync", "writeSync", "writevSync"],
+    [FsAPI.openSync, FsAPI.closeSync, FsAPI.readSync, FsAPI.readFileSync, FsAPI.existsSync, FsAPI.chmodSync, FsAPI.writeSync, FsAPI.writevSync]],
+  ["bun", "object", ["mmap", "spawn", "nanoseconds"], [BunAPI.mmap, BunAPI.spawn, BunAPI.nanoseconds]],
+  ["Bun", "object", ["mmap", "spawn", "nanoseconds"], [BunAPI.mmap, BunAPI.spawn, BunAPI.nanoseconds]],
+  ["Math", "object", ["max"], [MathAPI.max]],
+  ["Array", "object", ["isArray"], [ArrayAPI.isArray]],
+  ["ArrayBuffer", "object", ["constructor", "byteLength"], [ArrayBufferAPI.construct, ArrayBufferAPI.byteLength]],
+  ["DataView", "object", ["constructor", "getUint8", "setFloat64", "byteLength"],
+    [DataViewAPI.construct, DataViewAPI.getUint8, DataViewAPI.setFloat64, DataViewAPI.byteLength]],
+  ["Map", "object", ["constructor", "set", "get", "has", "delete", "clear", "size"],
+    [MapAPI.construct, MapAPI.set, MapAPI.get, MapAPI.has, MapAPI.deleteEntry, MapAPI.clear, MapAPI.size]],
+  ["Set", "object", ["constructor", "add", "has", "delete", "clear", "size"],
+    [SetAPI.construct, SetAPI.add, SetAPI.has, SetAPI.deleteEntry, SetAPI.clear, SetAPI.size]],
+  ["TextEncoder", "object", ["constructor", "encode"], [TextEncoderAPI.construct, TextEncoderAPI.encode]],
 ];
 
 // Always-on syntax lowerers are not global API modules.

@@ -4,7 +4,6 @@ import {
 import type { CompilerContext } from "../codegen/context";
 import { movImm } from "../codegen/control-flow";
 import { mmapPreservingRegisters } from "../codegen/syscall";
-import type { OndeModule } from "../plugin";
 import { apiBufferId } from "../codegen/api-arguments";
 import { ARRAY_BUFFER_KIND, clearApiResult, setApiResult } from "../codegen/api-runtime";
 
@@ -38,4 +37,3 @@ export function byteLength(args: number, ctx: CompilerContext): number {
   return RAX;
 }
 
-export const api: OndeModule[] = [["ArrayBuffer", "object", ["constructor", "byteLength"], [construct, byteLength]]];

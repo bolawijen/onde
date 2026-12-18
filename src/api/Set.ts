@@ -1,5 +1,4 @@
 import type { CompilerContext } from "../codegen/context";
-import type { OndeModule } from "../plugin";
 import { collectionCall, collectionSize, constructCollection } from "../codegen/collection";
 import { SET_KIND } from "../codegen/api-runtime";
 
@@ -22,5 +21,3 @@ export function size(args: number, ctx: CompilerContext): number {
   return collectionSize(args, ctx, SET_KIND);
 }
 
-export const api: OndeModule[] = [["Set", "object", ["constructor", "add", "has", "delete", "clear", "size"],
-  [construct, add, has, deleteEntry, clear, size]]];

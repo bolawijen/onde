@@ -11,7 +11,6 @@ import { stringAddr } from "../codegen/tables";
 import { bunArg } from "../codegen/calls";
 import { CMP_LT, CMP_NE } from "../codegen/ops";
 import { mmapRegister } from "../codegen/syscall";
-import type { OndeModule } from "../plugin";
 import { setApiResult, TEXT_ENCODER_KIND, BYTE_ARRAY_KIND } from "../codegen/api-runtime";
 
 const RAX = 0;
@@ -88,4 +87,3 @@ export function encode(args: number, ctx: CompilerContext): number {
   return RAX;
 }
 
-export const api: OndeModule[] = [["TextEncoder", "object", ["constructor", "encode"], [construct, encode]]];
