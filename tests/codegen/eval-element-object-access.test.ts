@@ -106,7 +106,7 @@ test("finalizer frame records expose fixed-layout fields through array elements"
 
 test("finallyFrame aliases expose their runtime scope cache field", () => {
   const ctx = compile(
-    "function visit(context) { const finallyFrame = context.finallyStack[0]; " +
+    "function visitStatement(context) { const finallyFrame = context.finallyStack[0]; " +
     "return finallyFrame.scopeCache; }",
   );
 
