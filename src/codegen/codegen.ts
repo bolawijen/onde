@@ -214,6 +214,31 @@ function throwValueNode(table: AstTable, index: number): number | undefined {
   return value;
 }
 
+function selfhostThrownErrorMessage(table: AstTable, throwIndex: number): number {
+  const expression = table.firstChildren[throwIndex];
+  if (expression < 0 || table.kinds[expression] !== SyntaxKind.NewExpression) return -1;
+  const first = table.firstChildren[expression];
+  const call = first >= 0 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
+  const callee = call >= 0 ? table.firstChildren[call] : first;
+  if (callee < 0 || table.kinds[callee] !== SyntaxKind.Identifier) return -1;
+  if (!astTextEquals(table, callee, "Error") &&
+      !astTextEquals(table, callee, "RangeError") &&
+      !astTextEquals(table, callee, "TypeError") &&
+      !astTextEquals(table, callee, "SyntaxError") &&
+      !astTextEquals(table, callee, "ReferenceError") &&
+      !astTextEquals(table, callee, "URIError") &&
+      !astTextEquals(table, callee, "EvalError")) return -1;
+  let argument = table.nextSiblings[callee];
+  while (argument >= 0 && table.kinds[argument] === SyntaxKind.TypeReference)
+    argument = table.nextSiblings[argument];
+  if (argument < 0) return -2;
+  if (table.nextSiblings[argument] !== -1) return -1;
+  const kind = table.kinds[argument];
+  return kind === SyntaxKind.StringLiteral ||
+    kind === SyntaxKind.NoSubstitutionTemplateLiteral ||
+    kind === SyntaxKind.TemplateExpression ? argument : -1;
+}
+
 function throwMessage(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
   const value = throwValueNode(table, index);
   if (value === undefined) return undefined;
@@ -732,7 +757,18 @@ export function visit(index: number, node: ts.Node | AstTable, ctx: CompilerCont
       const handler = handlerIndex < 0 ? undefined : ctx.exceptionJumps[handlerIndex];
       if (handler !== undefined || inFunction(ctx)) {
         const expression = table.firstChildren[index];
-        if (expression === -1 || !expr(R_RAX, table, ctx, expression)) {
+        const errorMessage = ctx.deferPluginErrors
+          ? selfhostThrownErrorMessage(table, index) : -1;
+        let evaluated = false;
+        if (errorMessage === -2) {
+          movImm(R_RAX, 0, ctx);
+          evaluated = true;
+        } else if (errorMessage >= 0) {
+          evaluated = expr(R_RAX, table, ctx, errorMessage);
+        } else if (expression !== -1) {
+          evaluated = expr(R_RAX, table, ctx, expression);
+        }
+        if (!evaluated) {
           addWarning(ctx, `source ThrowStatement at byte ${table.starts[index]} cannot be evaluated for propagation`);
           return;
         }
