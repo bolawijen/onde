@@ -180,3 +180,46 @@ test("TypeScript frontend lowers bitwise operators with Int32 instructions", () 
   expect(containsInstruction(bytes, [0x81])).toBe(true);
   expect(bytes.some((byte, index) => (byte & 0xf8) === 0x48 && bytes[index + 1] === 0x63)).toBe(true);
 });
+
+test("native codegen converts literal string and nullish shift counts", () => {
+  const ast = parse(
+    "let value = 8; " +
+    "const numericString = value << \"2\"; " +
+    "const nullish = value >>> undefined; " +
+    "const booleanCount = value >> true;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("TypeScript frontend lowers variable shift counts through CL", () => {
+  const source = ts.createSourceFile(
+    "shift.ts",
+    "left >>> amount;",
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const statement = source.statements[0] as ts.ExpressionStatement;
+  const expression = statement.expression as ts.BinaryExpression;
+  const ctx = createContext();
+
+  const supported = applyExpressionBinaryOperation(0, BIN_USHR, expression.right, ctx, {
+    evaluate(dest, _expression, context) {
+      movImm(dest, 3, context);
+      return true;
+    },
+    resolveOperand() {
+      return { reg: 10 };
+    },
+    containsDivMod() {
+      return false;
+    },
+  });
+
+  expect(supported).toBe(true);
+  expect(containsInstruction(ctx.instructs.buffer.slice(0, ctx.instructs.length), [0xd3])).toBe(true);
+});
