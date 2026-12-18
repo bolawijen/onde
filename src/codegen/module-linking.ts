@@ -181,7 +181,7 @@ export function resolveExportBinding(
             for (let declaration = declarations; declaration !== -1; declaration = current.ast.nextSiblings[declaration]) {
               if (current.ast.kinds[declaration] !== SyntaxKind.VariableDeclaration) continue;
               const id = current.ast.firstChildren[declaration];
-              if (id !== -1 && readUtf8(current.ast.source, current.ast.starts[id], nodeLength(current.ast, id)) === local) declared = true;
+              if (id !== -1 && astTextEquals(current.ast, id, local)) declared = true;
             }
           }
         }
