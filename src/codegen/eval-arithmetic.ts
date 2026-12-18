@@ -141,7 +141,7 @@ function applyBitwiseOperation(
   return applyRegisterOperation(dest, op, scratch, ctx);
 }
 
-function constantShiftAmount(table: AstTable, right: number, ctx: CompilerContext): number | undefined {
+export function constantShiftAmount(table: AstTable, right: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[right];
   if (kind === SyntaxKind.NumericLiteral) {
     const numeric = numericLiteralValue(table, right);
