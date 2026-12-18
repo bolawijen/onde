@@ -717,8 +717,10 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
     movImm(R_R10, known ? 1 : 0, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
-  if (isFloatTableExpression(table, index, ctx))
-    return resolveTableFloatTruthiness(table, index, ctx);
+  if (kind === SyntaxKind.BinaryExpression &&
+      table.operatorKinds[index] === SyntaxKind.InKeyword)
+    return resolveTableComparison(table, index, ctx);
+  if (isFloatTableExpression(table, index, ctx)) return undefined;
   if (kind === SyntaxKind.BinaryExpression) {
     const operator = table.operatorKinds[index];
     if (operator !== SyntaxKind.AmpersandAmpersandToken &&
