@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { readIntern, readNameId, readNameLocation, readNumericConstant, writeIntern } from "../name";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import type { CompilerContext } from "./context";
 import {
   addReg, cmp, cmpJccFalse, divMod, imulReg, jccFalse, jmp,
@@ -61,7 +61,7 @@ function safeIndexNot(value: number): number | undefined {
 function tableIndexConstant(table: AstTable, node: number, ctx: CompilerContext): number | undefined {
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return numericIndexLiteral(astText(table, node));
-  if (kind === SyntaxKind.Identifier) return readNumericConstant(readIntern(astText(table, node), ctx), ctx);
+  if (kind === SyntaxKind.Identifier) return readNumericConstant(astNameId(table, node, ctx), ctx);
   const child = table.firstChildren[node];
   if (child === -1) return undefined;
   if (kind === SyntaxKind.ParenthesizedExpression) return tableIndexConstant(table, child, ctx);
@@ -107,7 +107,7 @@ export function canLowerTableElementIndex(table: AstTable, node: number, ctx: Co
   const kind = table.kinds[node];
   if (kind === SyntaxKind.NumericLiteral) return numericIndexLiteral(astText(table, node)) !== undefined;
   if (kind === SyntaxKind.Identifier) {
-    const id = readIntern(astText(table, node), ctx);
+    const id = astNameId(table, node, ctx);
     const constant = readNumericConstant(id, ctx);
     return constant !== undefined ? Number.isSafeInteger(constant) :
       id >= 0 && !ctx.floatVars[id] &&
@@ -192,7 +192,7 @@ function tableObjectElementAccess(
   const baseRegister = dest === 8 ? 9 : 8;
   let base: number | undefined;
   if (table.kinds[object] === SyntaxKind.Identifier) {
-    base = nameValueRegister(readIntern(astText(table, object), ctx), baseRegister, ctx);
+    base = nameValueRegister(astNameId(table, object, ctx), baseRegister, ctx);
   } else if (evaluate(baseRegister, table, ctx, object)) {
     base = baseRegister;
   }
@@ -246,7 +246,7 @@ export function tableElementAccess(
   }
   if (table.kinds[obj] !== SyntaxKind.Identifier) return false;
 
-  const objectId = readIntern(astText(table, obj), ctx);
+  const objectId = astNameId(table, obj, ctx);
   if (ctx.arrayVars[objectId] === 2) {
     // The forwarded Bun.argv pointer addresses argc; argv[1] is the process
     // executable and argv[2] is the first user-supplied argument.
@@ -288,7 +288,7 @@ export function tableElementAccess(
 
   const idx = dest === 10 ? 11 : 10;
   const idxReg = table.kinds[arg] === SyntaxKind.Identifier
-    ? nameValueRegister(readIntern(astText(table, arg), ctx), idx, ctx)
+    ? nameValueRegister(astNameId(table, arg, ctx), idx, ctx)
     : undefined;
   if (idxReg !== undefined) movReg(idx, idxReg, ctx);
   else {
