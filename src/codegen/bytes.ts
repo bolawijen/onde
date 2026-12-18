@@ -3,7 +3,7 @@ import type { AstTable } from "../parser/ast";
 import { AST_FLAG_OPTIONAL_ACCESS, nodeLength } from "../parser/ast";
 import { internTextEquals, readIntern, readNameLocation, readUtf8, writeIntern, writeNameLocation } from "../name";
 import { createObjectLayout, PROP_NUMBER, PROP_OBJECT } from "./tables";
-import { astNameId, astTextEquals } from "./ast-text";
+import { astInternId, astNameId, astTextEquals } from "./ast-text";
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import { identifierText } from "../parser/identifier";
@@ -103,6 +103,10 @@ export function allocBytesFromCStringById(nameId: number, sourceId: number, ctx:
 
 export function allocBytesFromCString(name: string, sourceName: string, ctx: CompilerContext): boolean {
   return allocBytesFromCStringById(writeIntern(name, ctx), readIntern(sourceName, ctx), ctx);
+}
+
+export function allocDynamicBytes(name: string, capacity: number, ctx: CompilerContext): boolean {
+  return allocDynamicBytesById(writeIntern(name, ctx), capacity, ctx);
 }
 
 // Allocate a growable Bytes value with a 16-byte length/capacity header.
@@ -257,7 +261,7 @@ export function typedArrayConstruction(
     const call = first !== -1 && table.kinds[first] === SyntaxKind.CallExpression ? first : -1;
     const callee = call === -1 ? first : table.firstChildren[call];
     if (callee === -1 || table.kinds[callee] !== SyntaxKind.Identifier) return false;
-    typeNameId = astNameId(table, callee, ctx);
+    typeNameId = astInternId(table, callee, ctx);
 
     let argument = table.nextSiblings[callee];
     while (argument !== -1 &&
