@@ -21,6 +21,8 @@ import { constantNumber } from "./eval-constants";
 import { astText } from "./ast-text";
 import { expr as evaluateExpression } from "./eval";
 import { loadNameLocation } from "./local-storage";
+import { isStringValue } from "./eval-predicates";
+import { typeofExpression } from "./call-types";
 
 const R_R10 = 10;
 const R_R11 = 11;
@@ -485,6 +487,26 @@ function resolveTableBinaryCondition(table: AstTable, index: number, ctx: Compil
   return resolveTableComparison(table, index, ctx);
 }
 
+// JavaScript string truthiness is based on length, not on the address of
+// the interned/runtime string. Convert C-string pointers to a 0/1 condition.
+function resolveStringTruthiness(pointerRegister: number, ctx: CompilerContext)
+  : { left: Operand; right: Operand; jcc: number } {
+  cmp({ reg: pointerRegister }, { imm: 0 }, ctx);
+  const nullPointer = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  loadByte(R_R11, pointerRegister, 0, ctx);
+  cmp({ reg: R_R11 }, { imm: 0 }, ctx);
+  const emptyString = jccFalse(cmpJccFalse(CMP_NE), ctx);
+
+  movImm(R_R10, 1, ctx);
+  const done = jmp(ctx);
+  const falsy = ctx.instructs.length;
+  patchJump(nullPointer, falsy, ctx);
+  patchJump(emptyString, falsy, ctx);
+  movImm(R_R10, 0, ctx);
+  patchJump(done, ctx.instructs.length, ctx);
+  return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
+}
+
 function resolveTableCondition(table: AstTable, index: number, ctx: CompilerContext)
   : { left: Operand; right: Operand; jcc: number } | undefined {
   while (index >= 0 && (
@@ -501,6 +523,8 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   if (kind === SyntaxKind.BinaryExpression)
     return resolveTableBinaryCondition(table, index, ctx);
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
+  if (isStringValue(table, index, ctx))
+    return resolveStringTruthiness(R_R10, ctx);
   return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
 }
 
@@ -541,15 +565,19 @@ function resolveTypeScriptCondition(expr: ts.Expression, ctx: CompilerContext)
   }
   if (expr.kind !== SyntaxKind.BinaryExpression) {
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
+    if (typeofExpression(expr, ctx) === "string")
+      return resolveStringTruthiness(R_R10, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   const be = expr as ts.BinaryExpression;
   const op = cmpOpOf(be.operatorToken.kind);
   if (op === undefined) {
     // A non-comparison binary expression is still a valid JavaScript
-    // condition. Materialise its value and branch on truthiness, matching
-    // the AST-table condition path instead of rejecting it as unsupported.
+    // condition. Materialise its value and use string-length truthiness when
+    // the frontend can identify its result as a string.
     if (!evaluateExpression(R_R10, expr, ctx)) return undefined;
+    if (typeofExpression(expr, ctx) === "string")
+      return resolveStringTruthiness(R_R10, ctx);
     return { left: { reg: R_R10 }, right: { imm: 0 }, jcc: cmpJccFalse(CMP_NE) };
   }
   const missing = resolveMissingPropertyComparison(be, op, ctx);
