@@ -1,10 +1,31 @@
 import type * as ts from "typescript";
 import { SyntaxKind } from "../parser/syntax";
 import type { CompilerContext } from "./context";
-import { cmp, jccFalse, jmp, patchJump } from "./control-flow";
+import { addImm, cmp, jccFalse, jmp, load, patchJump, store, subImm } from "./control-flow";
 import { expr } from "./eval";
 
+
 type Walk = (index: number, node: ts.Node, ctx: CompilerContext) => void;
+
+// R10 contains the switch selector. Expression lowering is free to use R10
+// as scratch (including nested arithmetic and calls), so spill it in an
+// aligned stack slot while computing each case value in R11.
+function comparePreservingSwitchSelector(
+  evaluate: () => boolean,
+  ctx: CompilerContext,
+): boolean {
+  const checkpoint = ctx.instructs.length;
+  subImm(4, 16, ctx);
+  store(4, 0, 10, ctx);
+  if (!evaluate()) {
+    ctx.instructs.length = checkpoint;
+    return false;
+  }
+  load(10, 4, 0, ctx);
+  addImm(4, 16, ctx);
+  cmp({ reg: 10 }, { reg: 11 }, ctx);
+  return true;
+}
 
 function isDefaultClause(clause: ts.CaseOrDefaultClause): clause is ts.DefaultClause {
   return clause.kind === SyntaxKind.DefaultClause;
@@ -27,8 +48,9 @@ function emitTypeScriptSwitchDispatch(sw: ts.SwitchStatement, ctx: CompilerConte
       ctx.switchDefaultIndexes[ctx.switchDefaultIndexes.length - 1] = i;
       continue;
     }
-    if (!expr(11, sw.caseBlock.clauses[i].expression, ctx)) return false;
-    cmp({ reg: 10 }, { reg: 11 }, ctx);
+    if (!comparePreservingSwitchSelector(
+      () => expr(11, sw.caseBlock.clauses[i].expression, ctx), ctx,
+    )) return false;
     const next = jccFalse(0x85, ctx);
     ctx.switchDispatchJumps.push(jmp(ctx));
     patchJump(next, ctx.instructs.length, ctx);
@@ -127,11 +149,12 @@ export function switchStatementTable(
         ctx.switchDispatchJumps.length - ctx.switchDispatchStarts[ctx.switchNodes.length - 1];
       ctx.switchDispatchJumps.push(jmp(ctx));
     } else if (table.kinds[index] === SyntaxKind.CaseClause) {
-      if (!expr(11, table, ctx, table.firstChildren[index])) {
+      if (!comparePreservingSwitchSelector(
+        () => expr(11, table, ctx, table.firstChildren[index]), ctx,
+      )) {
         clearTableSwitch(ctx);
         return;
       }
-      cmp({ reg: 10 }, { reg: 11 }, ctx);
       const next = jccFalse(0x85, ctx);
       ctx.switchDispatchJumps.push(jmp(ctx));
       patchJump(next, ctx.instructs.length, ctx);
