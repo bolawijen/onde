@@ -87,6 +87,14 @@ test("native parser erases selfhost type assertions without losing their runtime
   expect(ast.kinds.includes(SyntaxKind.Identifier)).toBe(true);
 });
 
+test("conditional expression colons do not begin arrow return-type lookahead", () => {
+  const ast = parse(toBytes(
+    "const result = flag ? (left(), right()) : fallback; " +
+    "const next = (value: number) => value;",
+  ));
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.ArrowFunction).length).toBe(1);
+});
+
 test("parses typed arrow parameters with default initializers", () => {
   const source = parse(toBytes(
     "const parse = (minimum: number, allowIn = true): number => minimum;",
