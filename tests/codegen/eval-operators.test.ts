@@ -7,6 +7,8 @@ import { binOpFromOperator } from "../../src/codegen/eval-operators";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { generate } from "../../src/codegen";
+import { isBooleanConditionSupported } from "../../src/codegen/eval-predicates";
+import { resolveCondition } from "../../src/codegen/conditions";
 import { applyExpressionBinaryOperation } from "../../src/codegen/eval-expression-arithmetic";
 import * as ts from "typescript";
 import { movImm } from "../../src/codegen/control-flow";
@@ -256,6 +258,16 @@ test("native codegen lowers in across literal objects and safe literal spreads",
   generate(ast, ctx);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("packed in support and condition resolution agree for a literal object", () => {
+  const table = parse('"foo" in { foo: 1 };');
+  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  const ctx = createContext();
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(isBooleanConditionSupported(table, index, ctx)).toBe(true);
+  expect(resolveCondition(table, ctx, index)).toBeDefined();
 });
 
 test("packed in resolves a direct own property on an object literal", () => {
