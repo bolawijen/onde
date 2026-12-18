@@ -55,7 +55,7 @@ test("empty AST parent has no last child", () => {
   expect(lastChild(ast, root)).toBe(-1);
 });
 
-test("native AST retains runtime operands beneath erased type wrappers", () => {
+test("native AST retains runtime operands when erasing type wrappers", () => {
   const table = parseSource('const value = (("" as string) ? 1 : "fallback");');
   const conditional = Array.from(table.kinds).findIndex(
     (kind) => kind === SyntaxKind.ConditionalExpression,
@@ -69,10 +69,10 @@ test("native AST retains runtime operands beneath erased type wrappers", () => {
   expect(table.kinds[children[0]]).toBe(SyntaxKind.ParenthesizedExpression);
   expect(table.kinds[children[1]]).toBe(SyntaxKind.NumericLiteral);
   expect(table.kinds[children[2]]).toBe(SyntaxKind.StringLiteral);
+  expect(table.kinds.includes(SyntaxKind.AsExpression)).toBe(false);
 
-  const assertion = table.kinds.indexOf(SyntaxKind.AsExpression);
-  expect(assertion).toBeGreaterThan(0);
-  expect(table.kinds[table.firstChildren[assertion]]).toBe(SyntaxKind.StringLiteral);
+  const condition = table.firstChildren[children[0]];
+  expect(table.kinds[condition]).toBe(SyntaxKind.StringLiteral);
 });
 
 test("computed spans cover nested expressions and empty delimiters", () => {
