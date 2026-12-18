@@ -64,3 +64,11 @@ test("TypeScript plugin argument lists reject runtime spreads before emitting an
   expect(ctx.callArgCounts).toEqual([]);
   expect(Array.from(ctx.warnings)).toHaveLength(1);
 });
+test("TypeScript calls reject sparse literal spreads without an undefined ABI tag", () => {
+  const call = callFrom("target(...[1, , 3]);");
+  const ctx = createContext();
+
+  expect(resolveArgList(call, ctx, () => false)).toBeUndefined();
+  expect(ctx.callArgCounts).toEqual([]);
+  expect(Array.from(ctx.warnings)).toHaveLength(1);
+});
