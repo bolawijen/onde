@@ -16,6 +16,7 @@ export enum AstColumn {
   nameIds = 10,
   literalStarts = 11,
   literalLengths = 12,
+  literalValid = 13,
 }
 
 export const AST_FLAG_EXPORTED = 1;
@@ -39,6 +40,7 @@ export type AstTable = {
   nameIds: Int32Array;
   literalStarts: Uint32Array;
   literalLengths: Uint32Array;
+  literalValid: Uint8Array;
   literalBytes: Bytes;
   flags: Uint8Array;
   tails: Int32Array;
@@ -84,6 +86,7 @@ function ensureCapacity(table: AstTable, capacity: number): void {
   table.nameIds = grow(table.nameIds, capacity);
   table.literalStarts = grow(table.literalStarts, capacity);
   table.literalLengths = grow(table.literalLengths, capacity);
+  table.literalValid = grow(table.literalValid, capacity);
   table.flags = grow(table.flags, capacity);
   table.tails = grow(table.tails, capacity);
   table.owners = grow(table.owners, capacity);
@@ -103,6 +106,7 @@ export function createAstTable(source: Bytes): AstTable {
     nameIds: new Int32Array(16).fill(-1),
     literalStarts: new Uint32Array(16),
     literalLengths: new Uint32Array(16),
+    literalValid: new Uint8Array(16),
     literalBytes: new Bytes(0),
     flags: new Uint8Array(16),
     tails: new Int32Array(16).fill(-1),
@@ -117,7 +121,7 @@ export function addAstFlags(table: AstTable, node: number, flags: number): void 
   table.flags[node] |= flags;
 }
 
-function decodeLiteralSegment(value: string): string {
+function decodeLiteralSegment(value: string): string | undefined {
   let result = "";
   for (let index = 0; index < value.length; index++) {
     const current = value[index];
@@ -135,18 +139,21 @@ function decodeLiteralSegment(value: string): string {
 
     const simple: Record<string, string> = {
       "\\": "\\", "'": "'", '"': '"', b: "\b", f: "\f",
-      n: "\n", r: "\r", t: "\t", v: "\v", "0": "\0",
+      n: "\n", r: "\r", t: "\t", v: "\v",
     };
+    if (escaped === "0") {
+      if (/[0-9]/.test(value[index + 1] ?? "")) return undefined;
+      result += "\0";
+      continue;
+    }
+    if (escaped >= "1" && escaped <= "9") return undefined;
     if (simple[escaped] !== undefined) {
       result += simple[escaped];
       continue;
     }
     if (escaped === "x") {
       const digits = value.slice(index + 1, index + 3);
-      if (!/^[\\da-fA-F]{2}$/.test(digits)) {
-        result += escaped;
-        continue;
-      }
+      if (!/^[\da-fA-F]{2}$/.test(digits)) return undefined;
       result += String.fromCharCode(parseInt(digits, 16));
       index += 2;
       continue;
@@ -155,20 +162,15 @@ function decodeLiteralSegment(value: string): string {
       if (value[index + 1] === "{") {
         const close = value.indexOf("}", index + 2);
         const digits = close < 0 ? "" : value.slice(index + 2, close);
-        const point = /^[\\da-fA-F]{1,6}$/.test(digits) ? parseInt(digits, 16) : -1;
-        if (point >= 0 && point <= 0x10ffff) {
-          result += String.fromCodePoint(point);
-          index = close;
-        } else {
-          result += escaped;
-        }
+        if (!/^[\da-fA-F]{1,6}$/.test(digits)) return undefined;
+        const point = parseInt(digits, 16);
+        if (point > 0x10ffff) return undefined;
+        result += String.fromCodePoint(point);
+        index = close;
         continue;
       }
       const digits = value.slice(index + 1, index + 5);
-      if (!/^[\\da-fA-F]{4}$/.test(digits)) {
-        result += escaped;
-        continue;
-      }
+      if (!/^[\da-fA-F]{4}$/.test(digits)) return undefined;
       result += String.fromCharCode(parseInt(digits, 16));
       index += 4;
       continue;
@@ -191,9 +193,18 @@ function storeLiteralSegment(table: AstTable, node: number, kind: number, start:
   const span = literalContentSpan(kind, start, length);
   table.literalStarts[node] = table.literalBytes.length;
   table.literalLengths[node] = 0;
-  if (span === undefined || start < 0 || span[0] + span[1] > table.source.length) return;
-  const raw = readUtf8(table.source, span[0], span[1]);
-  const encoded = new TextEncoder().encode(decodeLiteralSegment(raw));
+  table.literalValid[node] = 1;
+  if (span === undefined) return;
+  if (start < 0 || span[0] < 0 || span[1] < 0 || span[0] + span[1] > table.source.length) {
+    table.literalValid[node] = 0;
+    return;
+  }
+  const decoded = decodeLiteralSegment(readUtf8(table.source, span[0], span[1]));
+  if (decoded === undefined) {
+    table.literalValid[node] = 0;
+    return;
+  }
+  const encoded = new TextEncoder().encode(decoded);
   table.literalBytes.push(encoded);
   table.literalLengths[node] = encoded.length;
 }
@@ -201,6 +212,11 @@ function storeLiteralSegment(table: AstTable, node: number, kind: number, start:
 /** Return a decoded literal/template segment from its packed AST payload. */
 export function astLiteralText(table: AstTable, node: number): string {
   return readUtf8(table.literalBytes, table.literalStarts[node], table.literalLengths[node]);
+}
+
+/** Whether a string/template segment has valid JavaScript escape syntax. */
+export function astLiteralIsValid(table: AstTable, node: number): boolean {
+  return table.literalValid[node] === 1;
 }
 
 export function appendNode(table: AstTable, kind: number, parent: number, start: number, length: number): number {
@@ -804,6 +820,7 @@ export function finalizeAstTable(table: AstTable): AstTable {
   table.nameIds = table.nameIds.slice(0, table.nodeCount);
   table.literalStarts = table.literalStarts.slice(0, table.nodeCount);
   table.literalLengths = table.literalLengths.slice(0, table.nodeCount);
+  table.literalValid = table.literalValid.slice(0, table.nodeCount);
   table.flags = table.flags.slice(0, table.nodeCount);
   table.tails = table.tails.slice(0, table.nodeCount);
   table.owners = table.owners.slice(0, table.nodeCount);
