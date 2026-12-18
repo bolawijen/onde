@@ -69,6 +69,7 @@ function sourceValuePropertyType(
     if (id < 0) return PROP_UNKNOWN;
     if (ctx.runtimeStringVars[id] || evalSourceString(table, node, ctx) !== undefined)
       return PROP_STRING;
+    if (ctx.undefinedVars[id]) return PROP_UNDEFINED;
     if (ctx.booleanVars[id]) return PROP_BOOLEAN;
     if (ctx.floatVars[id]) return PROP_FLOAT;
     if (ctx.integerVars[id] || readNumericConstant(id, ctx) !== undefined) return PROP_NUMBER;
