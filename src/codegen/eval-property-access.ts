@@ -277,27 +277,6 @@ function isCompilerContextModuleArrayElement(
 
   const parameterStart = ctx.funcParamStarts[functionIndex] ?? 0;
   const parameterCount = ctx.funcParamCounts[functionIndex] ?? 0;
-  let contextId = -1;
-  for (let parameter = 0; parameter < parameterCount; parameter++) {
-    const parameterId = ctx.funcParamNames[parameterStart + parameter];
-    const declarationNode = ctx.funcStmts[functionIndex] ?? -1;
-    let parameterNode = declarationNode === -1 ? -1 : table.firstChildren[declarationNode];
-    while (parameterNode !== -1 && table.kinds[parameterNode] !== SyntaxKind.Parameter)
-      parameterNode = table.nextSiblings[parameterNode];
-    let parameterIndex = 0;
-    while (parameterNode !== -1 && parameterIndex < parameter) {
-      parameterNode = table.nextSiblings[parameterNode];
-      parameterIndex++;
-    }
-    const parameterName = parameterNode === -1 ? -1 : table.firstChildren[parameterNode];
-    if (parameterName !== -1 && astNameId(table, parameterName, ctx) === parameterId &&
-        (astTextEquals(table, parameterName, "ctx") || astTextEquals(table, parameterName, "context"))) {
-      contextId = parameterId;
-      break;
-    }
-  }
-  if (contextId < 0) return false;
-
   const declaration = ctx.funcStmts[functionIndex] ?? -1;
   if (declaration < 0) return false;
   let body = table.firstChildren[declaration];
@@ -322,8 +301,12 @@ function isCompilerContextModuleArrayElement(
           const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
           if (receiver !== -1 && property !== -1 &&
               table.kinds[receiver] === SyntaxKind.Identifier &&
-              astNameId(table, receiver, ctx) === contextId &&
-              astTextEquals(table, property, "modules")) return true;
+              (astTextEquals(table, receiver, "ctx") || astTextEquals(table, receiver, "context")) &&
+              astTextEquals(table, property, "modules")) {
+            const contextId = astNameId(table, receiver, ctx);
+            for (let parameter = 0; parameter < parameterCount; parameter++)
+              if (ctx.funcParamNames[parameterStart + parameter] === contextId) return true;
+          }
         }
       }
     }
