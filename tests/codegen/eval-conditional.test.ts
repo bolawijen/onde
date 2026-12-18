@@ -637,7 +637,7 @@ test("optional string parameters lower comparisons against undefined", () => {
 
 test("strict equality lowers local aliases against optional string parameters", () => {
   const ast = parse(
-    "function same(sourceId, entryId?: string) { " +
+    "function same(sourceId: string, entryId?: string) { " +
     "const dependencySourceId = sourceId; " +
     "return dependencySourceId === entryId; }",
   );
