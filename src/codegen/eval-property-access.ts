@@ -9,7 +9,7 @@ import { astText, astNameId, astTextEquals } from "./ast-text";
 import { loadElem, movImm, movFloatImm, movReg } from "./control-flow";
 import { dataAddr } from "./tables";
 import { objectAccess } from "./object";
-import { getBlob, getBuffer, blobLength, blobType, bufferLength, evalString, objectPropertySlotById, PROP_OBJECT } from "./tables";
+import { getBlob, getBuffer, getBufferById, blobLength, blobType, bufferLength, evalString, objectPropertySlotById, PROP_OBJECT } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
@@ -100,7 +100,7 @@ export function tablePropertyAccess(
     }
   }
   if (table.kinds[obj] === SyntaxKind.Identifier && astTextEquals(table, prop, "length") === true) {
-    const buf = getBuffer(astText(table, obj), ctx);
+    const buf = getBufferById(astNameId(table, obj, ctx), ctx);
     if (buf !== -1) {
       if (ctx.arrayVars[buf] === 1) {
         const base = nameValueRegister(buf, dest === 8 ? 9 : 8, ctx);
