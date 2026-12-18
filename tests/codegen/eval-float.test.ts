@@ -324,3 +324,18 @@ test("native float object properties use SSE2 for prefix and postfix updates", (
   expect(containsFloatOperation(ctx, 0x58)).toBe(true);
   expect(containsFloatOperation(ctx, 0x5c)).toBe(true);
 });
+
+test("native object float compound assignments are rejected before integer lowering", () => {
+  const cases = [
+    ["let counter = { value: 1.5 };", "counter.value += 1;"],
+    ["let counter = { value: 1 };", "counter.value += 1.5;"],
+    ["let counter = { value: 1.5 };", "counter.value -= 1;"],
+  ];
+
+  for (const [setup, assignment] of cases) {
+    const baseline = compile(setup);
+    const unsupported = compile(setup + assignment);
+    expect(Array.from(unsupported.warnings).length).toBeGreaterThan(0);
+    expect(unsupported.instructs).toEqual(baseline.instructs);
+  }
+});
