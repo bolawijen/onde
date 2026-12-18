@@ -16,6 +16,7 @@ import {
 } from "./control-flow";
 import { astText } from "./ast-text";
 import { constantNumber } from "./eval-constants";
+import { evalSourceString } from "./tables";
 import { needsRaxSave } from "./eval-analysis";
 import { loadNameLocation } from "./local-storage";
 
@@ -135,6 +136,24 @@ function applyBitwiseOperation(
   return applyRegisterOperation(dest, op, scratch, ctx);
 }
 
+function constantShiftAmount(table: AstTable, right: number, ctx: CompilerContext): number | undefined {
+  const kind = table.kinds[right];
+  if (kind === SyntaxKind.TrueKeyword) return 1;
+  if (kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.NullKeyword) return 0;
+  if (kind === SyntaxKind.Identifier) {
+    const name = astText(table, right);
+    if (name === "undefined" || name === "NaN" || name === "Infinity") return 0;
+  }
+  const stringValue = evalSourceString(table, right, ctx);
+  if (stringValue !== undefined) {
+    const numeric = Number(stringValue);
+    return Number.isFinite(numeric) ? Math.trunc(numeric) & 31 : 0;
+  }
+  const constant = constantNumber(table, right, ctx);
+  if (constant === undefined) return undefined;
+  return Number.isFinite(constant) ? Math.trunc(constant) & 31 : 0;
+}
+
 function applyShiftOperation(
   dest: number, op: BinOp, table: AstTable, right: number, ctx: CompilerContext,
   value: Operand | undefined, evaluate: ExpressionEvaluator,
@@ -169,11 +188,9 @@ export function applyBinaryOperation(
 ): boolean {
   const value = resolveArithmeticOperand(table, right, dest, ctx);
   if (op === BIN_SHL || op === BIN_SHR || op === BIN_USHR) {
-    const constant = constantNumber(table, right, ctx);
-    if (constant !== undefined && !Number.isNaN(constant)) {
-      const amount = Number.isFinite(constant) ? Math.trunc(constant) & 31 : 0;
+    const amount = constantShiftAmount(table, right, ctx);
+    if (amount !== undefined)
       return applyShiftOperation(dest, op, table, right, ctx, { imm: amount }, evaluate);
-    }
     return applyShiftOperation(dest, op, table, right, ctx, value, evaluate);
   }
   if (op === BIN_AND || op === BIN_OR || op === BIN_XOR)
