@@ -174,14 +174,15 @@ export type FloatBinaryOp =
   | typeof SyntaxKind.PlusToken | typeof SyntaxKind.MinusToken
   | typeof SyntaxKind.AsteriskToken | typeof SyntaxKind.SlashToken
   | typeof SyntaxKind.PlusEqualsToken | typeof SyntaxKind.MinusEqualsToken
-  | typeof SyntaxKind.AsteriskEqualsToken | typeof SyntaxKind.SlashEqualsToken;
+  | typeof SyntaxKind.AsteriskEqualsToken | typeof SyntaxKind.SlashEqualsToken
+  | "add" | "sub" | "mul" | "div";
 
 export function floatBinary(op: FloatBinaryOp, dest: number, src: number, ctx: CompilerContext): void {
   const opcode =
-    op === SyntaxKind.PlusToken || op === SyntaxKind.PlusEqualsToken ? 0x58 :
-    op === SyntaxKind.MinusToken || op === SyntaxKind.MinusEqualsToken ? 0x5c :
-    op === SyntaxKind.AsteriskToken || op === SyntaxKind.AsteriskEqualsToken ? 0x59 :
-    op === SyntaxKind.SlashToken || op === SyntaxKind.SlashEqualsToken ? 0x5e :
+    op === SyntaxKind.PlusToken || op === SyntaxKind.PlusEqualsToken || op === "add" ? 0x58 :
+    op === SyntaxKind.MinusToken || op === SyntaxKind.MinusEqualsToken || op === "sub" ? 0x5c :
+    op === SyntaxKind.AsteriskToken || op === SyntaxKind.AsteriskEqualsToken || op === "mul" ? 0x59 :
+    op === SyntaxKind.SlashToken || op === SyntaxKind.SlashEqualsToken || op === "div" ? 0x5e :
     undefined;
   if (opcode === undefined) throw new RangeError(`unsupported float operator token: ${op}`);
   ctx.instructs.push(0xf2, rex4(false, dest >= 8, false, src >= 8), 0x0f, opcode, modrmRR(src, dest));
