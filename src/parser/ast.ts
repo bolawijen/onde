@@ -198,8 +198,8 @@ function elementAccessOpening(table: AstTable, node: number, open: number): numb
 
 function callExpressionOpening(table: AstTable, node: number, open: number): number {
   const callee = table.firstChildren[node];
-  return callee === -1 ? -1 :
-    findFirstByte(table.source, nodeEnd(table, callee), table.source.length, open);
+  if (callee === -1) return -1;
+  return findFirstByte(table.source, nodeEnd(table, callee), table.source.length, open);
 }
 
 function nodeOpening(table: AstTable, node: number, kind: number, start: number): number {
@@ -213,9 +213,13 @@ function nodeOpening(table: AstTable, node: number, kind: number, start: number)
 function nodeDelimitedEnd(table: AstTable, node: number, kind: number, start: number): number {
   const opening = nodeOpening(table, node, kind, start);
   if (opening === -1) return -1;
-  const matching = matchingDelimiter(table.source, opening, nodeOpenByte(kind),
-    nodeOpenByte(kind) === 0x28 ? 0x29 : nodeOpenByte(kind) === 0x5b ? 0x5d : 0x7d);
-  return matching === -1 ? -1 : matching + 1;
+  let closing = 0x7d;
+  const openingByte = nodeOpenByte(kind);
+  if (openingByte === 0x28) closing = 0x29;
+  else if (openingByte === 0x5b) closing = 0x5d;
+  const matching = matchingDelimiter(table.source, opening, openingByte, closing);
+  if (matching === -1) return -1;
+  return matching + 1;
 }
 
 function switchStatementEnd(table: AstTable, start: number): number {
@@ -226,7 +230,8 @@ function switchStatementEnd(table: AstTable, start: number): number {
   const body = findFirstByte(table.source, closing + 1, table.source.length, 0x7b);
   if (body === -1) return -1;
   const end = matchingDelimiter(table.source, body, 0x7b, 0x7d);
-  return end === -1 ? -1 : end + 1;
+  if (end === -1) return -1;
+  return end + 1;
 }
 
 function extendStatementEnd(table: AstTable, kind: number, end: number): number {
@@ -301,7 +306,8 @@ function variableDeclarationEnd(table: AstTable, node: number, end: number): num
         let next = at + 1;
         while (isSpace(table.source.getUint8(next))) next++;
         const nextByte = table.source.getUint8(next);
-        const previousByte = last > 0 ? table.source.getUint8(last - 1) : 0;
+        let previousByte = 0;
+        if (last > 0) previousByte = table.source.getUint8(last - 1);
         const continues = nextByte === 0x7c || nextByte === 0x26 || nextByte === 0x2e ||
           nextByte === 0x5b || previousByte === 0x7c || previousByte === 0x26 ||
           previousByte === 0x3c || previousByte === 0x2c;
@@ -338,7 +344,8 @@ export function nodeEnd(table: AstTable, node: number): number {
   if (table.firstChildren[node] === -1 && !nodeOpenByte(kind))
     return extendStatementEnd(table, kind, start + lexicalLength(table.source, start, kind));
   const delimited = nodeDelimitedEnd(table, node, kind, start);
-  return extendStatementEnd(table, kind, delimited === -1 ? end : delimited);
+  if (delimited === -1) return extendStatementEnd(table, kind, end);
+  return extendStatementEnd(table, kind, delimited);
 }
 
 export function nodeLength(table: AstTable, node: number): number {
