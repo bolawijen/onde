@@ -11,7 +11,7 @@ import {
   addImm, cmp, cmpJccFalse, jccFalse, jmp, loadElem, loadElemIndexed,
   movImm, movReg, patchJump, popReg, pushReg, storeElem, storeElemImm, storeElemIndexed, subImm,
 } from "./control-flow";
-import { allocArray, bufferSize, bufferSigned, evalString, getBuffer, numericLiteral, stringAddr } from "./tables";
+import { allocArray, allocArrayValue, bufferSize, bufferSigned, evalString, getBuffer, numericLiteral, stringAddr } from "./tables";
 import { nameValueRegister } from "./eval-storage";
 import { CMP_GT, CMP_LT } from "./ops";
 import { exitProcess } from "./syscall";
