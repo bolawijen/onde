@@ -10,7 +10,7 @@ import { addWarning } from "../diagnostic";
 import { maxTableExpressions } from "../plugins/math";
 import { isIntegerExpression } from "./eval-integers";
 import { isFloatTableExpression } from "./arith";
-import { cStringEndsWith, cStringIncludes, cStringStartsWith } from "./string";
+import { cStringEndsWith, cStringIncludes, cStringSliceWithoutSuffix, cStringStartsWith } from "./string";
 import type { AstTable } from "../parser/ast";
 import { astText, astLiteralText, astNameId, astTextEquals } from "./ast-text";
 import { numericLiteralValue } from "../parser/ast";
@@ -160,6 +160,41 @@ function stringIncludes(dest: number, table: AstTable, callIndex: number, ctx: C
   if (!(location.kind === "global" && location.register !== undefined))
     loadNameLocation(base, location, ctx.functionFrame ?? undefined, ctx);
   return cStringIncludes(dest, base, needle, ctx);
+}
+
+function sourceStringSlice(
+  dest: number, table: AstTable, callIndex: number, ctx: CompilerContext,
+  evaluate: TableExpressionEvaluator | undefined,
+): boolean {
+  if (evaluate === undefined) return false;
+  const callee = table.firstChildren[callIndex];
+  if (callee < 0 || table.kinds[callee] !== SyntaxKind.PropertyAccessExpression) return false;
+  const receiver = table.firstChildren[callee];
+  const property = receiver < 0 ? -1 : table.nextSiblings[receiver];
+  if (receiver < 0 || property < 0 || !astTextEquals(table, property, "slice")) return false;
+
+  const start = table.nextSiblings[callee];
+  const end = start < 0 ? -1 : table.nextSiblings[start];
+  if (start < 0 || end < 0 || table.nextSiblings[end] !== -1 ||
+      table.kinds[start] !== SyntaxKind.NumericLiteral || numericLiteralValue(table, start) !== 0)
+    return false;
+
+  let negativeEnd: number | undefined;
+  if (table.kinds[end] === SyntaxKind.PrefixUnaryExpression &&
+      table.operatorKinds[end] === SyntaxKind.MinusToken) {
+    const literal = table.firstChildren[end];
+    if (literal >= 0 && table.kinds[literal] === SyntaxKind.NumericLiteral)
+      negativeEnd = -numericLiteralValue(table, literal);
+  } else if (table.kinds[end] === SyntaxKind.NumericLiteral) {
+    negativeEnd = numericLiteralValue(table, end);
+  }
+  const suffixLength = negativeEnd === undefined ? 0 : -negativeEnd;
+  if (suffixLength !== 3 && suffixLength !== 4) return false;
+
+  // Evaluate the receiver independently into r7; the slice emitter preserves
+  // it while allocating the new NUL-terminated path buffer.
+  if (!evaluate(7, table, ctx, receiver)) return false;
+  return cStringSliceWithoutSuffix(dest, 7, suffixLength, ctx);
 }
 
 function conditionalJump(opcode: number, ctx: CompilerContext): number {
@@ -359,6 +394,7 @@ export function sourceCall(
   return stringStartsWith(dest, table, index, ctx) ||
     stringIncludes(dest, table, index, ctx) ||
     stringEndsWith(dest, table, index, ctx) ||
+    sourceStringSlice(dest, table, index, ctx, evaluate) ||
     numberPredicate(dest, table, index, ctx, evaluate) ||
     (!!evaluate && sourceArrayMethodCall(dest, table, index, ctx, statement, evaluate)) ||
     (!!evaluate && pluginCall(dest, table, table.firstChildren[index], ctx, statement, evaluate, resolveNamespaceFunction));

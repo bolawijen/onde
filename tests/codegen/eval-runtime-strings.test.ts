@@ -66,7 +66,7 @@ test("native expression lowering folds a static template expression", () => {
 test("module path suffix concatenation lowers for a sliced runtime base", () => {
   const ctx = createContext();
   generate(parse(
-    'const message = Bun.argv[2].slice(0, -3) + ".ts";',
+    'function withExtension(base: string) { return base.slice(0, -3) + ".ts"; }',
   ), ctx);
 
   expect(Array.from(ctx.warnings)).toEqual([]);

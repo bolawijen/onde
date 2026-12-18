@@ -6,7 +6,8 @@ import { readArgCount, readArgString } from "./args";
 import { readIntern, writeIntern } from "../name";
 import { readNameId, readNameLocation } from "../name";
 import { loadNameLocation } from "./local-storage";
-import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump } from "./control-flow";
+import { mmapPreservingRegisters } from "./syscall";
+import { cmpJccFalse, addImm, cmp, cmpByteIndexedImm, jccFalse, jmp, loadByteIndexed, movImm, movReg, patchJump, storeElemIndexed } from "./control-flow";
 import { CMP_NE, CMP_EQ, CMP_GE } from "./ops";
 import { stringAddr, evalString, numericLiteral } from "./tables";
 
@@ -58,6 +59,51 @@ export function char(dest: number, value: string, indexExpr: ts.Expression, ctx:
   return numericLiteral(indexExpr) !== undefined
     ? stringCharConstant(dest, value, indexExpr, ctx)
     : stringCharIndexed(dest, value, indexExpr, ctx);
+}
+
+// Compare a runtime UTF-8 C string with a compile-time prefix. Only the
+// prefix bytes are read; the receiver remains in its existing register.
+export function cStringSliceWithoutSuffix(
+  dest: number, base: number, suffixLength: number, ctx: CompilerContext,
+): boolean {
+  if (suffixLength !== 3 && suffixLength !== 4) return false;
+
+  // Find the terminating NUL and calculate max(length - suffixLength, 0).
+  // Resolver candidates are filesystem paths, whose extension bytes are ASCII.
+  movImm(R10, 0, ctx);
+  const scan = ctx.instructs.length;
+  loadByteIndexed(R11, base, R10, ctx);
+  cmp({ reg: R11 }, { imm: 0 }, ctx);
+  const scanned = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  addImm(R10, 1, ctx);
+  patchJump(jmp(ctx), scan, ctx);
+  patchJump(scanned, ctx.instructs.length, ctx);
+
+  cmp({ reg: R10 }, { imm: suffixLength }, ctx);
+  const shorter = jccFalse(cmpJccFalse(CMP_GE), ctx);
+  movReg(8, R10, ctx);
+  addImm(8, -suffixLength, ctx);
+  const lengthReady = jmp(ctx);
+  patchJump(shorter, ctx.instructs.length, ctx);
+  movImm(8, 0, ctx);
+  patchJump(lengthReady, ctx.instructs.length, ctx);
+
+  // Linux path names are bounded by PATH_MAX; reserve one page including NUL.
+  // Preserve the input base (r7) and output length (r8) across mmap.
+  mmapPreservingRegisters(4096, 9, ctx);
+  movImm(R10, 0, ctx);
+  const copy = ctx.instructs.length;
+  cmp({ reg: R10 }, { reg: 8 }, ctx);
+  const copied = jccFalse(cmpJccFalse(CMP_LT), ctx);
+  loadByteIndexed(R11, base, R10, ctx);
+  storeElemIndexed(9, R10, R11, 1, ctx);
+  addImm(R10, 1, ctx);
+  patchJump(jmp(ctx), copy, ctx);
+  patchJump(copied, ctx.instructs.length, ctx);
+  movImm(R11, 0, ctx);
+  storeElemIndexed(9, 8, R11, 1, ctx);
+  if (dest !== 9) movReg(dest, 9, ctx);
+  return true;
 }
 
 // Compare a runtime UTF-8 C string with a compile-time prefix. Only the
