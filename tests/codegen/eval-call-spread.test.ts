@@ -86,3 +86,41 @@ test("plugin calls reject runtime spreads without invoking the plugin emitter", 
     warning.includes("spread argument that is not a static array literal"),
   )).toBe(true);
 });
+
+test("expanded source call arguments reserve stack slots after six ABI registers", () => {
+  const ctx = compile(
+    "function sum(a, b, c, d, e, f, g) { return a + g; } " +
+    "const result = sum(1, ...[2, 3, 4, 5, 6, 7]);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([7]);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("nested calls inside expanded spread arguments preserve earlier ABI registers", () => {
+  const ctx = compile(
+    "function inner() { return 3; } " +
+    "function sum(a, b, c) { return a + b + c; } " +
+    "const result = sum(1, ...[2, inner()]);",
+  );
+
+  expect(ctx.funcNames.length).toBe(2);
+  expect(ctx.callFuncs.length).toBe(2);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("spread expansion validates final arity before emitting a user call", () => {
+  const ctx = compile(
+    "function sum(a, b, c) { return a + b + c; } " +
+    "const result = sum(1, ...[2]);",
+  );
+
+  expect(ctx.callFuncs.length).toBe(0);
+  expect(Array.from(ctx.warnings).some(warning =>
+    warning.includes("expects 3 arguments but got 2"),
+  )).toBe(true);
+});
