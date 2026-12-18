@@ -83,6 +83,16 @@ test("array literal call arguments preserve previously lowered ABI arguments", (
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("packed identifier array length uses the registered buffer layout", () => {
+  const ctx = compile("let values = [1, 2, 3]; const length = values.length;");
+  const valuesId = readIntern("values", ctx);
+
+  expect(ctx.arrayVars[valuesId]).toBe(1);
+  expect(ctx.bufferLengths[valuesId]).toBe(3);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array declarations lower booleans null arithmetic objects and nested arrays", () => {
   const ctx = compile(
     'let values = [true, null, 1 + 2, "ready", [4, 5], { value: 6 }];',
