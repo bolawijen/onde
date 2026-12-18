@@ -268,3 +268,30 @@ test("native float comparison accepts known float-returning calls and Math.max v
     expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e]), source).toBe(true);
   }
 });
+
+test("native float conditionals preserve float64 representation on both branches", () => {
+  const ctx = compile(
+    "let flag = 1; flag = 0; " +
+    "let chosen = flag ? 1.5 : 2.5; " +
+    "if (chosen) chosen = 3.5;",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("chosen", ctx)]).toBe(1);
+  expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e])).toBe(true);
+});
+
+test("native float logical expressions retain float64 representation when both operands are floats", () => {
+  const ctx = compile(
+    "let left = 1.5; let right = 2.5; " +
+    "let fromAnd = left && right; " +
+    "let fromOr = left || right; " +
+    "if (fromAnd) fromAnd = 3.5; " +
+    "if (fromOr) fromOr = 4.5;",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.floatVars[readIntern("fromAnd", ctx)]).toBe(1);
+  expect(ctx.floatVars[readIntern("fromOr", ctx)]).toBe(1);
+  expect(containsBytes(ctx.instructs.buffer.subarray(0, ctx.instructs.length), [0x66, 0x40, 0x0f, 0x2e])).toBe(true);
+});
