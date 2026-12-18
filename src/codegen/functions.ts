@@ -595,7 +595,7 @@ function bindFunctionParameters(fi: number, ctx: CompilerContext): void {
         if ((storage & PARAM_STORAGE_BOOLEAN) !== 0)
           ctx.booleanVars[id] = 1;
       }
-    } else {
+    } else if (!table?.source) {
       // The TypeScript compatibility frontend stores a SourceFile rather than
       // a packed AST table. Retain exact primitive annotations for typeof,
       // without narrowing unions such as boolean | undefined.
