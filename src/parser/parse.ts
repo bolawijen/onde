@@ -30,17 +30,17 @@ function parameterTypeKind(source: Bytes, tokens: TokenTable, lengths: Uint32Arr
   // receive dedicated token kinds.
   if (count === 1) {
     if (tokenTextEquals(source, tokens, lengths, start, "boolean")) return AST_PARAMETER_BOOLEAN;
-    if (tokenTextEquals(tokens, lengths, start, "number")) return AST_PARAMETER_NUMBER;
-    if (tokenTextEquals(tokens, lengths, start, "string")) return AST_PARAMETER_STRING;
-    if (tokenTextEquals(tokens, lengths, start, "undefined")) return AST_PARAMETER_UNDEFINED;
-    if (tokenTextEquals(tokens, lengths, start, "Bytes")) return AST_PARAMETER_BYTES;
+    if (tokenTextEquals(source, tokens, lengths, start, "number")) return AST_PARAMETER_NUMBER;
+    if (tokenTextEquals(source, tokens, lengths, start, "string")) return AST_PARAMETER_STRING;
+    if (tokenTextEquals(source, tokens, lengths, start, "undefined")) return AST_PARAMETER_UNDEFINED;
+    if (tokenTextEquals(source, tokens, lengths, start, "Bytes")) return AST_PARAMETER_BYTES;
   }
   if (count >= 3 && tokens.kinds[end - 2] === SyntaxKind.OpenBracketToken &&
       tokens.kinds[end - 1] === SyntaxKind.CloseBracketToken)
-    return tokenTextEquals(tokens, lengths, start, "string")
+    return tokenTextEquals(source, tokens, lengths, start, "string")
       ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
-  if (count >= 4 && (tokenTextEquals(tokens, lengths, start, "Array") ||
-      tokenTextEquals(tokens, lengths, start, "ReadonlyArray")) &&
+  if (count >= 4 && (tokenTextEquals(source, tokens, lengths, start, "Array") ||
+      tokenTextEquals(source, tokens, lengths, start, "ReadonlyArray")) &&
       tokens.kinds[start + 1] === SyntaxKind.LessThanToken)
     return tokenTextEquals(source, tokens, lengths, start + 2, "string")
       ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
@@ -1279,7 +1279,7 @@ export function parse(source: Bytes): AstTable {
         token++;
         const typeStart = token;
         skipType([SyntaxKind.CommaToken, SyntaxKind.CloseParenToken, SyntaxKind.EqualsToken]);
-        ast.parameterTypes[parameter] = parameterTypeKind(tokens, tokenLengths, typeStart, token);
+        ast.parameterTypes[parameter] = parameterTypeKind(source, tokens, tokenLengths, typeStart, token);
       }
       if (tokens.kinds[token] === SyntaxKind.EqualsToken) {
         token++;
