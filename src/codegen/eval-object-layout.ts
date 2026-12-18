@@ -31,7 +31,7 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
     const receiver = table.firstChildren[root];
     const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
     if (receiver === -1 || property === -1) return -1;
-    properties.unshift(astNameId(table, property, ctx));
+    properties[properties.length] = astNameId(table, property, ctx);
     root = receiver;
     while (table.kinds[root] === SyntaxKind.ParenthesizedExpression ||
            table.kinds[root] === SyntaxKind.AsExpression ||
@@ -75,7 +75,9 @@ export function objectValueLayout(table: AstTable, argument: number, ctx: Compil
 
 function resolveObjectPropertyPath(layout: number, properties: number[], ctx: CompilerContext): number {
   if (layout < 0) return -1;
-  for (let i = 0; i < properties.length; i++) {
+  // Properties are collected from the outside inward; walk them in
+  // reverse so layout traversal still follows the root-to-leaf path.
+  for (let i = properties.length - 1; i >= 0; i--) {
     const slot = objectPropertySlotById(layout, properties[i], ctx);
     if (slot < 0 || ctx.objectPropValueTypes[slot] !== PROP_OBJECT) return -1;
     const childLayout = ctx.objectPropObjectIds[slot];
