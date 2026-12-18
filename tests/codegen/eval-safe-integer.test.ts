@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import createContext from "../../src/codegen/context";
+import { writeIntern } from "../../src/name";
 import { safeIntegerCheck } from "../../src/codegen/eval-safe-integer";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { parse } from "../harness";
@@ -18,7 +19,7 @@ test("safe integer lowering folds constant arguments", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("safe integer lowering rejects known non-number arguments before constant folding", () => {
+test("safe integer lowering folds non-number literals to false", () => {
   for (const source of [
     "Number.isSafeInteger(true);",
     'Number.isSafeInteger("42");',
@@ -26,9 +27,18 @@ test("safe integer lowering rejects known non-number arguments before constant f
   ]) {
     const { ast, index } = call(source);
     const ctx = createContext();
-    expect(safeIntegerCheck(0, ast, index, ctx, () => false, () => false)).toBe(false);
-    expect(ctx.instructs.length).toBe(0);
+    expect(safeIntegerCheck(0, ast, index, ctx, () => false, () => false)).toBe(true);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
   }
+});
+
+test("safe integer lowering rejects non-number identifier bindings", () => {
+  const { ast, index } = call("Number.isSafeInteger(value);");
+  const ctx = createContext();
+  ctx.booleanVars[writeIntern("value", ctx)] = 1;
+
+  expect(safeIntegerCheck(0, ast, index, ctx, () => false, () => false)).toBe(false);
+  expect(ctx.instructs.length).toBe(0);
 });
 
 test("safe integer lowering rejects unrelated calls", () => {
