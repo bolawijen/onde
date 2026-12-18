@@ -1,4 +1,5 @@
 import { SyntaxKind } from "../parser/syntax";
+import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
 import { readIntern, readNameLocation } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
@@ -7,10 +8,11 @@ import { operatorText } from "../parser/ast";
 import type { CompilerContext } from "./context";
 import * as ts from "typescript";
 import { identifierText } from "../parser/identifier";
-import { evalString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
+import { evalString, evalSourceString, objectPropertySlotById, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED } from "./tables";
 import { objectValueLayout } from "./eval-object-layout";
 import { funcIndex } from "./functions";
 import { funcIndexById } from "./functions";
+import { constantNumber } from "./eval-constants";
 
 function declaresFunctionById(table: AstTable, nameId: number, ctx: CompilerContext): boolean {
   if (nameId < 0) return false;
@@ -379,6 +381,19 @@ function literalTruthiness(table: AstTable, index: number, ctx: CompilerContext)
   return undefined;
 }
 
+function tableObjectPropertyType(layout: number, propertyId: number, ctx: CompilerContext): string | undefined {
+  if (layout < 0 || propertyId < 0) return undefined;
+  const slot = objectPropertySlotById(layout, propertyId, ctx);
+  if (slot < 0) return undefined;
+  const propertyType = ctx.objectPropValueTypes[slot];
+  if (propertyType === PROP_BOOLEAN) return "boolean";
+  if (propertyType === PROP_NUMBER) return "number";
+  if (propertyType === PROP_STRING) return "string";
+  if (propertyType === PROP_OBJECT) return "object";
+  if (propertyType === PROP_UNDEFINED) return "undefined";
+  return undefined;
+}
+
 export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext): string | undefined {
   let node = index;
   while (table.kinds[node] === SyntaxKind.ParenthesizedExpression ||
@@ -443,19 +458,26 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
     if (receiver !== -1 && property !== -1) {
       const layout = objectValueLayout(table, receiver, ctx);
       const propertyId = readIntern(astText(table, property), ctx);
-      if (layout >= 0 && propertyId >= 0) {
-        const slot = objectPropertySlotById(layout, propertyId, ctx);
-        if (slot >= 0) {
-          const propertyType = ctx.objectPropValueTypes[slot];
-          if (propertyType === PROP_BOOLEAN) return "boolean";
-          if (propertyType === PROP_NUMBER) return "number";
-          if (propertyType === PROP_STRING) return "string";
-          if (propertyType === PROP_OBJECT) return "object";
-          if (propertyType === PROP_UNDEFINED) return "undefined";
-        }
-      }
+      const propertyType = tableObjectPropertyType(layout, propertyId, ctx);
+      if (propertyType !== undefined) return propertyType;
     }
     return undefined;
+  }
+  if (kind === SyntaxKind.ElementAccessExpression) {
+    if ((table.flags[node] & AST_FLAG_OPTIONAL_ACCESS) !== 0) return undefined;
+    const receiver = table.firstChildren[node];
+    const argument = receiver < 0 ? -1 : table.nextSiblings[receiver];
+    if (receiver < 0 || argument < 0) return undefined;
+
+    const stringKey = evalSourceString(table, argument, ctx);
+    const numericKey = stringKey === undefined ? constantNumber(table, argument, ctx) : undefined;
+    const key = stringKey ?? (numericKey !== undefined && Number.isFinite(numericKey)
+      ? String(numericKey) : undefined);
+    if (key === undefined) return undefined;
+
+    const layout = objectValueLayout(table, receiver, ctx);
+    if (layout < 0) return undefined;
+    return tableObjectPropertyType(layout, readIntern(key, ctx), ctx);
   }
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[index];
