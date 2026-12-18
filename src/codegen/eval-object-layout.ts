@@ -21,16 +21,17 @@ function objectLiteralArgumentLayout(
 ): number {
   const sourceIndex = ctx.moduleSources.indexOf(table);
   if (sourceIndex >= 0) {
-    for (let index = 0; index + 2 < ctx.objectInitIndices.length; index += 3) {
-      if (ctx.objectInitIndices[index] === sourceIndex &&
-          ctx.objectInitIndices[index + 1] === literal)
-        return ctx.objectInitIndices[index + 2];
+    const key = "$literal:" + sourceIndex + ":" + literal;
+    const cached = ctx.objectPropRootNames.indexOf(key);
+    if (cached >= 0) return ctx.objectPropRootLayouts[cached];
+    const layout = registerObjectLiteral(table, literal, ctx) ?? -1;
+    if (layout >= 0) {
+      ctx.objectPropRootNames.push(key);
+      ctx.objectPropRootLayouts.push(layout);
     }
+    return layout;
   }
-  const layout = registerObjectLiteral(table, literal, ctx) ?? -1;
-  if (layout >= 0 && sourceIndex >= 0)
-    ctx.objectInitIndices.push(sourceIndex, literal, layout);
-  return layout;
+  return registerObjectLiteral(table, literal, ctx) ?? -1;
 }
 
 export function objectValueLayout(table: AstTable, argument: number, ctx: CompilerContext): number {
