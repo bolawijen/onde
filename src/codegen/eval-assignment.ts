@@ -9,7 +9,7 @@ import { applyBinaryOperation } from "./eval-arithmetic";
 import { assignTableElement } from "./eval-buffer-assignment";
 import { tableObjectAccess } from "./eval-property-access";
 import { objectValueLayout } from "./eval-object-layout";
-import { loadElem, movImm, popReg, pushReg, storeElem } from "./control-flow";
+import { addImm, loadElem, movImm, popReg, pushReg, storeElem, subImm } from "./control-flow";
 import { evalSourceString, stringAddr, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_STRING, PROP_OBJECT, PROP_UNKNOWN, PROP_UNDEFINED, objectPropertySlotById } from "./tables";
 import { registerObjectLiteral } from "./object-literal";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, type AstTable } from "../parser/ast";
@@ -18,7 +18,7 @@ import { constantNumber } from "./eval-constants";
 import { writeU32 } from "./args";
 import { tableTypeof } from "./call-types";
 import { staticElementPropertyKey } from "./element-property-key";
-import { isFloatTableExpression } from "./arith";
+import { floatTableCompoundFromValue, isFloatTableExpression } from "./arith";
 
 
 type TableEvaluator = (dest: number, table: AstTable, ctx: CompilerContext, index: number) => boolean;
@@ -308,12 +308,6 @@ export function assignTableAssignment(
     // itself touch object-layout metadata, so compound-assignment inference must
     // use the type that was present before the operation.
     const previousType = ctx.objectPropValueTypes[access.slot] ?? PROP_UNKNOWN;
-    // Property compound operations still use the integer/object path. Until
-    // the float64 compound store is selected here, reject either float input
-    // before loading or mutating the slot so IEEE-754 bits cannot be corrupted.
-    if (operator !== SyntaxKind.EqualsToken &&
-        (previousType === PROP_FLOAT || callbacks.isFloat(table, right, ctx) ||
-         operator === SyntaxKind.SlashEqualsToken)) return false;
     const numericAdditionOperand = operator === SyntaxKind.PlusEqualsToken &&
       (isNumericPropertyAdditionOperand(table, right, ctx) ||
         // A binary arithmetic expression always produces a Number under JS
@@ -342,26 +336,67 @@ export function assignTableAssignment(
       table.kinds[right] === SyntaxKind.BinaryExpression &&
       (logicalFlags & (AST_FLAG_LOGICAL_AND | AST_FLAG_LOGICAL_OR)) !== 0 &&
       (logicalLeft < 0 || known === undefined);
+    const floatCompoundOperator = operator === SyntaxKind.PlusEqualsToken ||
+      operator === SyntaxKind.MinusEqualsToken || operator === SyntaxKind.AsteriskEqualsToken ||
+      operator === SyntaxKind.SlashEqualsToken;
+    const numericPreviousType = previousType === PROP_NUMBER ||
+      previousType === PROP_BOOLEAN || previousType === PROP_FLOAT;
+    const useFloatCompound = floatCompoundOperator && numericPreviousType &&
+      (operator === SyntaxKind.SlashEqualsToken || previousType === PROP_FLOAT ||
+       callbacks.isFloat(table, compoundRight, ctx)) &&
+      !(operator === SyntaxKind.PlusEqualsToken &&
+        (previousType === PROP_STRING || stringAdditionOperand));
 
-    // Keep the resolved receiver alive while lowering the RHS, which may use
-    // either scratch register. The result is held in r11 and the receiver is
-    // restored to r10 for the final store.
+    // Never pass IEEE-754 bits through integer compound lowering. Division
+    // always uses SSE2 for known numeric slots because its result may fraction;
+    // other float compounds are selected when either side is already float.
+    if (operator !== SyntaxKind.EqualsToken &&
+        ((previousType === PROP_FLOAT || callbacks.isFloat(table, compoundRight, ctx) ||
+          operator === SyntaxKind.SlashEqualsToken) && !useFloatCompound))
+      return false;
+
+    // Keep the resolved receiver alive while lowering the RHS. The property
+    // value is captured before RHS evaluation, preserving JS compound ordering.
     pushReg(access.base, ctx);
+    let lowered: boolean;
     if (operator === SyntaxKind.EqualsToken) {
-      if (!callbacks.evaluate(11, table, ctx, right)) { popReg(10, ctx); return false; }
+      lowered = callbacks.evaluate(11, table, ctx, right);
+      popReg(10, ctx);
+      if (!lowered) return false;
+      storeElem(10, access.offset, 11, 8, ctx);
+    } else if (useFloatCompound) {
+      // One extra word keeps nested RHS calls 16-byte aligned after the
+      // receiver save. Restore both stack words before the final property store.
+      subImm(4, 8, ctx);
+      loadElem(11, access.base, access.offset, 8, false, ctx);
+      lowered = floatTableCompoundFromValue(
+        11, previousType === PROP_FLOAT, table, compoundRight, operator, ctx, callbacks.evaluate,
+      );
+      addImm(4, 8, ctx);
+      popReg(10, ctx);
+      if (!lowered) {
+        ctx.instructs.length = checkpoint;
+        return false;
+      }
+      storeElem(10, access.offset, 11, 8, ctx);
     } else {
       loadElem(11, access.base, access.offset, 8, false, ctx);
-      if (!callbacks.applyCompound(11, operator, table, compoundRight, ctx)) { popReg(10, ctx); return false; }
+      lowered = callbacks.applyCompound(11, operator, table, compoundRight, ctx);
+      popReg(10, ctx);
+      if (!lowered) {
+        ctx.instructs.length = checkpoint;
+        return false;
+      }
+      storeElem(10, access.offset, 11, 8, ctx);
     }
-    popReg(10, ctx);
-    storeElem(10, access.offset, 11, 8, ctx);
     ctx.objectPropValues[access.slot] = undefined;
     ctx.objectPropObjectIds[access.slot] = assignedLayout;
     // Compound assignment updates the existing value; its result type is
     // not necessarily the RHS type. In particular, string += identifier is
     // still a string even though the RHS AST node is only an Identifier.
     ctx.objectPropValueTypes[access.slot] = operator !== SyntaxKind.EqualsToken
-      ? unresolvedLogicalOperand ? PROP_UNKNOWN
+      ? useFloatCompound ? PROP_FLOAT
+      : unresolvedLogicalOperand ? PROP_UNKNOWN
       : stringAdditionOperand ? PROP_STRING
       : operator === SyntaxKind.PlusEqualsToken && previousType === PROP_STRING ? PROP_STRING
       : previousType === PROP_FLOAT || isFloatTableExpression(table, right, ctx) ? PROP_FLOAT
