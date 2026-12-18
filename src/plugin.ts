@@ -9,7 +9,7 @@ import type { CompilerContext, OndeModule } from "./codegen/context";
 // call to it. Extensions live in src/extensions/ and self-register on import.
 
 // A module member: the codegen function behind one exported name.
-export type OndeFunction = OndeModule["members"][string];
+export type OndeFunction = OndeModule["memberFunctions"][number];
 
 export type Build = {
   modules: OndeModule[];
@@ -55,7 +55,12 @@ export function isModule(specifier: string, ctx: CompilerContext): boolean {
 export function resolveMember(specifier: string, member: string, ctx: CompilerContext): OndeFunction | undefined {
   for (let index = 0; index < ctx.modules.length; index++) {
     const module = ctx.modules[index];
-    if (module.specifier === specifier) return module.members[member];
+    if (module.specifier !== specifier) continue;
+    const names = module.memberNames;
+    const functions = module.memberFunctions;
+    for (let memberIndex = 0; memberIndex < names.length; memberIndex++) {
+      if (names[memberIndex] === member) return functions[memberIndex];
+    }
   }
   return undefined;
 }
