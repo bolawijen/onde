@@ -88,6 +88,26 @@ jobs:
           test -x /tmp/onde-scriptc-hello
           test "$(/tmp/onde-scriptc-hello)" = "hello, world"
 
+      - name: Verify scriptc Arena builds and runtime
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/onde-scriptc-cases
+          for source in arena/cases/*.ts; do
+            name="$(basename "${source%.ts}")"
+            output="/tmp/onde-scriptc-cases/$name"
+            echo "=== scriptc build: $source ==="
+            "$SCRIPTC_BIN" build "$source" -o "$output"
+            test -x "$output"
+            echo "=== scriptc run: $source ==="
+            if timeout 10s "$output"; then
+              echo "PASS $source"
+            else
+              status=$?
+              echo "FAIL $source (exit $status)" >&2
+              exit "$status"
+            fi
+          done
+
       - name: Verify native filesystem syscalls
         run: |
           rm -f /tmp/onde-bench.txt /tmp/onde-fs-smoke.elf
