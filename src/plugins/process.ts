@@ -30,7 +30,12 @@ export function cwd(_argList: number, _ctx: CompilerContext): void {
 
 plugin({
   name: "process",
-  modules: [{ specifier: "process", loader: "object", members: { exit, cwd } }],
+  modules: [{
+    specifier: "process",
+    loader: "object",
+    memberNames: ["exit", "cwd"],
+    memberFunctions: [exit, cwd],
+  }],
 });
 
 // Ganti dengan yang benar:
