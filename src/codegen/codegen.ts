@@ -679,8 +679,6 @@ export function visit(index: number, table: AstTable, ctx: CompilerContext): voi
               astTextEquals(table, callee, "EvalError"));
           if (supportedErrorName) {
             let argument = table.nextSiblings[callee];
-            while (argument >= 0 && table.kinds[argument] === SyntaxKind.TypeReference)
-              argument = table.nextSiblings[argument];
             if (argument < 0) errorMessage = -2;
             else if (table.nextSiblings[argument] === -1) {
               const argumentKind = table.kinds[argument];
