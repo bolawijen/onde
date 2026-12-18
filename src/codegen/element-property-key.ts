@@ -2,7 +2,7 @@ import { AST_FLAG_CONST } from "../parser/ast";
 import type { AstTable } from "../parser/ast";
 import { SyntaxKind } from "../parser/syntax";
 import { readIntern } from "../name";
-import { astText } from "./ast-text";
+import { astText, astNameId } from "./ast-text";
 import type { CompilerContext } from "./context";
 import { evalSourceString } from "./tables";
 import { constantNumber } from "./eval-constants";
@@ -20,7 +20,7 @@ function isConstStringBinding(
     if (kind === SyntaxKind.VariableDeclaration) {
       const name = table.firstChildren[node];
       if (name < 0 || table.kinds[name] !== SyntaxKind.Identifier ||
-          readIntern(astText(table, name), ctx) !== nameId) continue;
+          astNameId(table, name, ctx) !== nameId) continue;
 
       declarationCount++;
       const declarationList = table.owners[node];
@@ -42,7 +42,7 @@ function isConstStringBinding(
         kind === SyntaxKind.ClassExpression) {
       const name = table.firstChildren[node];
       if (name >= 0 && table.kinds[name] === SyntaxKind.Identifier &&
-          readIntern(astText(table, name), ctx) === nameId)
+          astNameId(table, name, ctx) === nameId)
         return false;
     }
   }
@@ -65,7 +65,7 @@ function isStaticStringKeyExpression(
   if (kind === SyntaxKind.StringLiteral || kind === SyntaxKind.NoSubstitutionTemplateLiteral)
     return true;
   if (kind === SyntaxKind.Identifier)
-    return isConstStringBinding(table, readIntern(astText(table, node), ctx), ctx);
+    return isConstStringBinding(table, astNameId(table, node, ctx), ctx);
   if (kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === SyntaxKind.PlusToken) {
     const left = table.firstChildren[node];
     const right = left < 0 ? -1 : table.nextSiblings[left];
