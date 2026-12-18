@@ -469,13 +469,14 @@ export function parse(source: Bytes): AstTable {
             setNodeLength(ast, property, ast.starts[value] + nodeLength(ast, value) - propertyStart);
           } else if (isMethod) {
             let parenDepth = 0;
-            do {
+            while (true) {
               if (tokens.kinds[token] === SyntaxKind.OpenParenToken) parenDepth++;
               else if (tokens.kinds[token] === SyntaxKind.CloseParenToken) parenDepth--;
               token++;
-              if (parenDepth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+              if (parenDepth === 0) break;
+              if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
                 throw new SyntaxError("unterminated object method parameters at byte " + propertyStart);
-            } while (parenDepth > 0);
+            }
             if (tokens.kinds[token] === SyntaxKind.ColonToken) {
               token++;
               while (tokens.kinds[token] !== SyntaxKind.OpenBraceToken &&
@@ -484,13 +485,14 @@ export function parse(source: Bytes): AstTable {
             if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
               throw new SyntaxError("expected object method body at byte " + tokens.starts[token]);
             let braceDepth = 0;
-            do {
+            while (true) {
               if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) braceDepth++;
               else if (tokens.kinds[token] === SyntaxKind.CloseBraceToken) braceDepth--;
               token++;
-              if (braceDepth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+              if (braceDepth === 0) break;
+              if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
                 throw new SyntaxError("unterminated object method body at byte " + propertyStart);
-            } while (braceDepth > 0);
+            }
             setNodeLength(ast, property,
               tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - propertyStart);
           } else {
@@ -645,7 +647,7 @@ export function parse(source: Bytes): AstTable {
       let target = callee;
       if (tokens.kinds[token] === SyntaxKind.LessThanToken) {
         let angle = 0;
-        do {
+        while (true) {
           const kind = tokens.kinds[token];
           if (kind === SyntaxKind.LessThanToken) angle++;
           else if (kind === SyntaxKind.GreaterThanToken) angle--;
@@ -654,7 +656,8 @@ export function parse(source: Bytes): AstTable {
           if (kind === SyntaxKind.EndOfFileToken)
             throw new SyntaxError(`expected '>' in constructor type arguments at byte ${tokens.starts[token]}`);
           token++;
-        } while (angle > 0);
+          if (angle <= 0) break;
+        }
         if (angle < 0)
           throw new SyntaxError(`unexpected '>' in constructor type arguments at byte ${tokens.starts[token - 1]}`);
       }
@@ -1251,7 +1254,7 @@ export function parse(source: Bytes): AstTable {
     token++;
     if (tokens.kinds[token] === SyntaxKind.LessThanToken) {
       let angle = 0;
-      do {
+      while (true) {
         const kind = tokens.kinds[token];
         if (kind === SyntaxKind.LessThanToken) angle++;
         else if (kind === SyntaxKind.GreaterThanToken) angle--;
@@ -1260,7 +1263,8 @@ export function parse(source: Bytes): AstTable {
         if (kind === SyntaxKind.EndOfFileToken)
           throw new SyntaxError(`expected '>' in function type parameters at byte ${tokens.starts[token]}`);
         token++;
-      } while (angle > 0);
+        if (angle <= 0) break;
+      }
       if (angle < 0)
         throw new SyntaxError(`unexpected '>' in function type parameters at byte ${tokens.starts[token - 1]}`);
     }
@@ -1314,14 +1318,15 @@ export function parse(source: Bytes): AstTable {
       const returnTypeStart = token;
       if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
         let depth = 0;
-        do {
+        while (true) {
           const kind = tokens.kinds[token];
           if (kind === SyntaxKind.OpenBraceToken) depth++;
           else if (kind === SyntaxKind.CloseBraceToken) depth--;
           token++;
-          if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+          if (depth === 0) break;
+          if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
             throw new SyntaxError(`unterminated object return type at byte ${start}`);
-        } while (depth > 0);
+        }
       }
       skipType([SyntaxKind.OpenBraceToken, SyntaxKind.SemicolonToken]);
       ast.returnTypes[declaration] = parameterTypeKind(source, tokens, tokenLengths, returnTypeStart, token);
@@ -1366,7 +1371,7 @@ export function parse(source: Bytes): AstTable {
     // source or confusing object-type braces with statement boundaries.
     let angle = 0, square = 0, brace = 0, paren = 0;
     if (tokens.kinds[token] === SyntaxKind.LessThanToken) {
-      do {
+      while (true) {
         const kind = tokens.kinds[token];
         if (kind === SyntaxKind.LessThanToken) angle++;
         else if (kind === SyntaxKind.GreaterThanToken) angle--;
@@ -1375,7 +1380,8 @@ export function parse(source: Bytes): AstTable {
         else if (kind === SyntaxKind.EndOfFileToken)
           throw new SyntaxError(`expected '>' in type alias at byte ${tokens.starts[token]}`);
         token++;
-      } while (angle > 0);
+        if (angle <= 0) break;
+      }
     }
     if (tokens.kinds[token] !== SyntaxKind.EqualsToken)
       throw new SyntaxError(`expected '=' in type alias at byte ${tokens.starts[token]}`);
@@ -1488,13 +1494,14 @@ export function parse(source: Bytes): AstTable {
       if (memberNameKind === SyntaxKind.OpenBracketToken) {
         computedName = true;
         let squareDepth = 0;
-        do {
+        while (true) {
           if (tokens.kinds[token] === SyntaxKind.OpenBracketToken) squareDepth++;
           else if (tokens.kinds[token] === SyntaxKind.CloseBracketToken) squareDepth--;
           token++;
-          if (tokens.kinds[token] === SyntaxKind.EndOfFileToken && squareDepth > 0)
+          if (squareDepth === 0) break;
+          if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
             throw new SyntaxError(`unterminated computed class member name at byte ${tokens.starts[memberNameToken]}`);
-        } while (squareDepth > 0);
+        }
       } else {
         token++;
       }
@@ -1538,13 +1545,14 @@ export function parse(source: Bytes): AstTable {
       if (method) {
         token = scan;
         let parenDepth = 0;
-        do {
+        while (true) {
           if (tokens.kinds[token] === SyntaxKind.OpenParenToken) parenDepth++;
           else if (tokens.kinds[token] === SyntaxKind.CloseParenToken) parenDepth--;
           token++;
-          if (tokens.kinds[token] === SyntaxKind.EndOfFileToken && parenDepth > 0)
+          if (parenDepth === 0) break;
+          if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
             throw new SyntaxError(`unterminated class method parameters at byte ${memberStart}`);
-        } while (parenDepth > 0);
+        }
 
         let angleDepth = 0, squareDepth = 0;
         while (tokens.kinds[token] !== SyntaxKind.EndOfFileToken &&
@@ -1562,13 +1570,14 @@ export function parse(source: Bytes): AstTable {
         }
         if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) {
           let depth = 0;
-          do {
+          while (true) {
             if (tokens.kinds[token] === SyntaxKind.OpenBraceToken) depth++;
             else if (tokens.kinds[token] === SyntaxKind.CloseBraceToken) depth--;
             token++;
-            if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+            if (depth === 0) break;
+            if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
               throw new SyntaxError(`unterminated class method body at byte ${memberStart}`);
-          } while (depth > 0);
+          }
         } else if (tokens.kinds[token] === SyntaxKind.SemicolonToken) {
           token++;
         }
@@ -1638,14 +1647,15 @@ export function parse(source: Bytes): AstTable {
     if (tokens.kinds[token] !== SyntaxKind.OpenBraceToken)
       throw new SyntaxError(`expected interface body at byte ${tokens.starts[token]}`);
     let depth = 0;
-    do {
+    while (true) {
       const kind = tokens.kinds[token];
       if (kind === SyntaxKind.OpenBraceToken) depth++;
       else if (kind === SyntaxKind.CloseBraceToken) depth--;
       token++;
-      if (depth > 0 && tokens.kinds[token] === SyntaxKind.EndOfFileToken)
+      if (depth === 0) break;
+      if (tokens.kinds[token] === SyntaxKind.EndOfFileToken)
         throw new SyntaxError(`unterminated interface body at byte ${start}`);
-    } while (depth > 0);
+    }
     setNodeLength(ast, declaration,
       tokens.starts[token - 1] + tokenLength(tokens, tokenLengths, token - 1) - start);
   };
