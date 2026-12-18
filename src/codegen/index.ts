@@ -19,27 +19,18 @@ import { AST_FLAG_CONST, AST_FLAG_LET, AST_FLAG_VAR, identifierTextForId, numeri
 import { store } from "./control-flow";
 import { movPatch } from "./patch";
 
-function hasBunArgvReference(source: AstTable): boolean {
-  const table = source as AstTable;
-  if (table.kinds && table.firstChildren && table.nextSiblings) {
-    for (let index = 0; index < table.nodeCount; index++) {
-      if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) continue;
-      const receiver = table.firstChildren[index];
-      const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
-      if (receiver === -1 || property === -1 ||
-          table.kinds[receiver] !== SyntaxKind.Identifier ||
-          table.kinds[property] !== SyntaxKind.Identifier) continue;
-      if (astTextEquals(table, receiver, "Bun") && astTextEquals(table, property, "argv"))
-        return true;
-    }
-    return false;
+function hasBunArgvReference(table: AstTable): boolean {
+  for (let index = 0; index < table.nodeCount; index++) {
+    if (table.kinds[index] !== SyntaxKind.PropertyAccessExpression) continue;
+    const receiver = table.firstChildren[index];
+    const property = receiver === -1 ? -1 : table.nextSiblings[receiver];
+    if (receiver === -1 || property === -1 ||
+        table.kinds[receiver] !== SyntaxKind.Identifier ||
+        table.kinds[property] !== SyntaxKind.Identifier) continue;
+    if (astTextEquals(table, receiver, "Bun") && astTextEquals(table, property, "argv"))
+      return true;
   }
-
-  // The TypeScript compatibility frontend does not expose packed child links.
-  // Its source text is a conservative fallback; false positives only reserve
-  // the process stack slot for programs mentioning Bun.
-  const text = (source as unknown as { text?: unknown }).text;
-  return typeof text === "string" && /\bBun\b/.test(text);
+  return false;
 }
 
 function initializeProcessStackBase(ctx: CompilerContext): void {
