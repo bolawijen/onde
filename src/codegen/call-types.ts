@@ -1,6 +1,6 @@
 import { SyntaxKind } from "../parser/syntax";
 import { AST_FLAG_OPTIONAL_ACCESS } from "../parser/ast";
-import { readIntern, readNameLocation } from "../name";
+import { readIntern, readNameLocation, writeIntern } from "../name";
 import { readU32 } from "./args";
 import type { AstTable } from "../parser/ast";
 import { astText } from "./ast-text";
@@ -477,7 +477,17 @@ export function tableTypeof(table: AstTable, index: number, ctx: CompilerContext
 
     const layout = objectValueLayout(table, receiver, ctx);
     if (layout < 0) return undefined;
-    return tableObjectPropertyType(layout, readIntern(key, ctx), ctx);
+    const propertyId = writeIntern(key, ctx);
+    const slot = objectPropertySlotById(layout, propertyId, ctx);
+    if (slot < 0) {
+      if ([
+        "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+        "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf",
+        "propertyIsEnumerable", "toLocaleString", "toString", "valueOf",
+      ].includes(key)) return undefined;
+      return "undefined";
+    }
+    return tableObjectPropertyType(layout, propertyId, ctx);
   }
   if (kind === SyntaxKind.ConditionalExpression) {
     const condition = table.firstChildren[index];
