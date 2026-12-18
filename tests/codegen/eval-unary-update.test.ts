@@ -4,6 +4,7 @@ import { generate } from "../../src/codegen";
 import { movImm } from "../../src/codegen/control-flow";
 import { PROP_FLOAT } from "../../src/codegen/tables";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { writeIntern, writeNameLocation } from "../../src/name";
 import { parse } from "../harness";
 
 function lower(source: string) {
