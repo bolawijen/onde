@@ -563,6 +563,22 @@ function functionParameterAnnotation(
   return undefined;
 }
 
+export function functionReturnType(
+  table: AstTable, declaration: number,
+): string | undefined {
+  let body = table.firstChildren[declaration];
+  while (body !== -1 && table.kinds[body] !== SyntaxKind.Block)
+    body = table.nextSiblings[body];
+  if (body === -1) return undefined;
+
+  // Only a declared primitive return type establishes the scalar ABI contract.
+  // Inferring it from a currently simple body is unsafe for unannotated
+  // functions whose implementation can later acquire another return path.
+  const header = readUtf8(table.source, table.starts[declaration],
+    table.starts[body] - table.starts[declaration]);
+  return /\)\s*:\s*number\s*$/.test(header) ? "number" : undefined;
+}
+
 export function functionParameterType(
   table: AstTable, declaration: number, parameterIndex: number,
 ): string | undefined {
