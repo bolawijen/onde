@@ -361,8 +361,18 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext, append
       const params: number[] = [];
       let child = table.nextSiblings[nameNode];
       while (child !== -1 && table.kinds[child] !== SyntaxKind.Block) {
-        if (table.kinds[child] !== SyntaxKind.Identifier) break;
-        params[params.length] = astInternId(table, child, ctx);
+        if (table.kinds[child] === SyntaxKind.Parameter) {
+          // Packed TypeScript AST wraps a parameter and its type annotation
+          // in a Parameter node. Only its identifier occupies an ABI slot.
+          const parameterName = table.firstChildren[child];
+          if (parameterName === -1 || table.kinds[parameterName] !== SyntaxKind.Identifier) break;
+          params[params.length] = astInternId(table, parameterName, ctx);
+        } else if (table.kinds[child] === SyntaxKind.Identifier) {
+          // Retain compatibility with the legacy flattened parameter layout.
+          params[params.length] = astInternId(table, child, ctx);
+        } else {
+          break;
+        }
         child = table.nextSiblings[child];
       }
       if (params.length > MAX_FUNCTION_PARAM_COUNT) {
