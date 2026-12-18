@@ -8,24 +8,44 @@ import { arrayLiteralElements } from "./eval-array";
  * Runtime array spreads need a length-aware copy/argument loop and are
  * rejected rather than being counted as one argument.
  */
+function appendSourceCallArgument(
+  table: AstTable,
+  argument: number,
+  args: number[],
+  depth: number,
+): boolean {
+  if (depth > 64) return false;
+  if (table.kinds[argument] === SyntaxKind.OmittedExpression) return false;
+  if (table.kinds[argument] !== SyntaxKind.SpreadElement) {
+    args.push(argument);
+    return true;
+  }
+
+  const source = table.firstChildren[argument];
+  if (source < 0 || table.kinds[source] !== SyntaxKind.ArrayLiteralExpression)
+    return false;
+
+  const elements = arrayLiteralElements(table, source);
+  if (elements === undefined) return false;
+  for (let index = 0; index < elements.length; index++) {
+    if (!appendSourceCallArgument(table, elements[index], args, depth + 1))
+      return false;
+  }
+  return true;
+}
+
+/**
+ * Expand nested spreads from statically-known array literals.
+ * Runtime spreads and sparse array elements need a length-aware copy loop and
+ * are rejected instead of being counted as a single argument.
+ */
 export function expandSourceCallArguments(
   table: AstTable, firstArgument: number,
 ): number[] | undefined {
   const args: number[] = [];
   for (let argument = firstArgument; argument !== -1;
       argument = table.nextSiblings[argument]) {
-    if (table.kinds[argument] !== SyntaxKind.SpreadElement) {
-      args.push(argument);
-      continue;
-    }
-    const source = table.firstChildren[argument];
-    if (source < 0 || table.kinds[source] !== SyntaxKind.ArrayLiteralExpression)
-      return undefined;
-    const expanded = arrayLiteralElements(table, source);
-    if (expanded === undefined ||
-        expanded.some(element => table.kinds[element] === SyntaxKind.OmittedExpression))
-      return undefined;
-    for (const element of expanded) args.push(element);
+    if (!appendSourceCallArgument(table, argument, args, 0)) return undefined;
   }
   return args;
 }
