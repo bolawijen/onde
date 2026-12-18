@@ -157,16 +157,16 @@ function tableNullishCoalesceExpression(
       table.kinds[left] === SyntaxKind.Identifier && astText(table, left) === "undefined")
     return exprImpl(dest, table, ctx, right);
 
+  const staticString = evalSourceString(table, left, ctx);
+  if (staticString !== undefined) {
+    stringAddr(dest, staticString, ctx);
+    return true;
+  }
+
   const nullish = literalNullish(table, left, ctx);
   if (nullish === true) return exprImpl(dest, table, ctx, right);
-  if (nullish === false || knownTruthiness(table, left, ctx) === true) {
-    const staticString = evalSourceString(table, left, ctx);
-    if (staticString !== undefined) {
-      stringAddr(dest, staticString, ctx);
-      return true;
-    }
+  if (nullish === false || knownTruthiness(table, left, ctx) === true)
     return exprImpl(dest, table, ctx, left);
-  }
 
   // A runtime string is represented by either a valid C-string pointer or
   // zero for an absent argv value. Its empty-string pointer remains nonzero,
