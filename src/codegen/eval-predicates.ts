@@ -9,6 +9,7 @@ import { astText } from "./ast-text";
 import { argvIndex } from "./eval-strings";
 import { constantNumber } from "./eval-constants";
 import { evalSourceString } from "./tables";
+import { tableTypeof } from "./call-types";
 
 export function literalNullishness(expr: ts.Expression): boolean | undefined {
   if (expr.kind === SyntaxKind.ParenthesizedExpression)
@@ -89,6 +90,10 @@ export function isBooleanOperandSupported(table: AstTable, index: number, ctx: C
   while (table.kinds[index] === SyntaxKind.ParenthesizedExpression)
     index = table.firstChildren[index];
   const kind = table.kinds[index];
+  // Allow numeric expressions and numeric-returning calls through the boolean
+  // condition gate; the float comparison lowerer separately validates that
+  // every operand has a proven integer or float64 machine representation.
+  if (tableTypeof(table, index, ctx) === "number") return true;
   if (kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.TrueKeyword ||
       kind === SyntaxKind.FalseKeyword || kind === SyntaxKind.StringLiteral ||
       kind === SyntaxKind.NoSubstitutionTemplateLiteral) return true;
