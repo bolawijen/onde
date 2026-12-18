@@ -6,26 +6,52 @@ import type { AstTable } from "./parser/ast";
 
 
 function withoutByteOffsets(warning: string): string {
-  return warning.replace(/\s+at byte\s+\d+/gi, "");
+  const bytes = new TextEncoder().encode(warning);
+  const byteLength = bytes.length;
+  const output = new Uint8Array(byteLength);
+  let source = 0;
+  let target = 0;
+  while (source < byteLength) {
+    let matched = false;
+    if (bytes[source] === 32 || bytes[source] === 9 || bytes[source] === 10 || bytes[source] === 13) {
+      let marker = source;
+      while (marker < byteLength &&
+          (bytes[marker] === 32 || bytes[marker] === 9 || bytes[marker] === 10 || bytes[marker] === 13))
+        marker++;
+      if (marker + 7 <= byteLength &&
+          bytes[marker] === 97 && bytes[marker + 1] === 116 && bytes[marker + 2] === 32 &&
+          bytes[marker + 3] === 98 && bytes[marker + 4] === 121 &&
+          bytes[marker + 5] === 116 && bytes[marker + 6] === 101) {
+        let end = marker + 7;
+        while (end < byteLength &&
+            (bytes[end] === 32 || bytes[end] === 9 || bytes[end] === 10 || bytes[end] === 13))
+          end++;
+        const digitStart = end;
+        while (end < byteLength && bytes[end] >= 48 && bytes[end] <= 57) end++;
+        matched = end > digitStart;
+        if (matched) source = end;
+      }
+    }
+    if (!matched) {
+      output[target] = bytes[source];
+      target++;
+      source++;
+    }
+  }
+  const trimmed = new Uint8Array(target);
+  for (let index = 0; index < target; index++) trimmed[index] = output[index];
+  return new TextDecoder().decode(trimmed);
 }
 // import { Bytes } from "./bytes";
 
 // Source offsets identify occurrences, not distinct unsupported lowering rules.
 // Keep the first location while deduplicating the same rule within a source file.
 export function warningKey(warning: string): string {
-  return withoutByteOffsets(warning)
-    .replace(/^(.*?):[0-9]+:[0-9]+: warning:/, "$1: warning:");
+  return withoutByteOffsets(warning);
 }
 
 export function recordWarning(ctx: CompilerContext, warning: string): void {
-  let located = warning;
-  const sourceName = ctx.currentSourceFileName;
-  if (ctx.deferPluginErrors && sourceName !== undefined &&
-      !warning.startsWith(sourceName + ": ")) {
-    located = sourceName + ": " + warning;
-  }
-  ctx.warnings.add(located);
-  ctx.warningMessages[ctx.warningMessages.length] = located;
+  addWarning(ctx, warning);
 }
 
 export function addWarning(ctx: CompilerContext, warning: string): void {
@@ -72,32 +98,19 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
 // A self-host artifact must not silently omit code after any unsupported
 // lowering diagnostic. Normal compilation can still surface these as warnings.
 export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number): void {
-  const seen = new Set<string>();
-  const warnings: string[] = [];
-  const warningValues = ctx.warningMessages;
-  const warningCount = warningValues.length;
-  for (let warningIndex = 0; warningIndex < warningCount; warningIndex++) {
-    const warning = warningValues[warningIndex];
-    const key = warningKey(warning);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const hasFileLocation = /^[^:]+:[0-9]+:[0-9]+: warning:/.test(warning);
-    warnings.push(hasFileLocation ? withoutByteOffsets(warning) : warning);
-  }
-  if (warnings.length === 0) return;
+  const warningCount = ctx.warningMessages.length;
+  if (warningCount === 0) return;
   const limit = detailLimit === undefined ? 20 : detailLimit;
+  const end = warningCount < limit ? warningCount : limit;
   let details = "";
-  const end = warnings.length < limit ? warnings.length : limit;
   for (let index = 0; index < end; index++) {
     if (index > 0) details += "\n";
-    details += `${index + 1}. ${warnings[index]}`;
+    details += `${index + 1}. ${withoutByteOffsets(ctx.warningMessages[index])}`;
   }
-  const remaining = warnings.length - limit;
-  throw new Error(
-    `selfhost lowering reached ${warnings.length} unsupported construct(s)\n` +
+  const remaining = warningCount - limit;
+  throw `selfhost lowering reached ${warningCount} unsupported construct(s)\n` +
     details +
-    (remaining > 0 ? `\n... and ${remaining} more` : ""),
-  );
+    (remaining > 0 ? `\n... and ${remaining} more` : "");
 }
 
 // pretty-error.ts
