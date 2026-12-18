@@ -772,7 +772,8 @@ function resolveTableCondition(table: AstTable, index: number, ctx: CompilerCont
   }
   if (tableTypeof(table, index, ctx) === "number" &&
       !isIntegerExpression(table, index, ctx)) return undefined;
-  if (isActiveTableParameter(table, index, ctx) && !isIntegerExpression(table, index, ctx)) return undefined;
+  // A parameter with no inferred float/string representation uses the native
+  // scalar/pointer ABI. Evaluate it directly for ordinary truthiness.
   if (!evaluateExpression(R_R10, table, ctx, index)) return undefined;
   if (isStringValue(table, index, ctx))
     return resolveStringTruthiness(R_R10, ctx);
