@@ -201,3 +201,18 @@ let result = next(41);`,
   expect(ctx.funcOffsets[1]).toBe(ctx.funcOffsets[0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("native frontend lowers boolean comparisons against indexed AstTable columns", () => {
+  const source = nativeAst(
+    "ast-kind-condition.ts",
+    `function isErrorNode(table, index) {
+      return index >= 0 &&
+        table.kinds[index] === 263 &&
+        table.nextSiblings[index] === -1;
+    }`,
+  );
+  const ctx = generate(source, createContext());
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
