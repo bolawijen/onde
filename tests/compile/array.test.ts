@@ -52,6 +52,22 @@ test("array literal: allocates eight bytes per element", () => {
   expect(bufferLength(id, ctx)).toBe(2);
 });
 
+test("nested array literals allocate multidimensional runtime arrays", () => {
+  const ctx = compile(
+    `let matrix = [[1, 2], [3, 4]]; ` +
+    `let cube = [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]; ` +
+    `let cell = cube[1][0][1];`,
+  );
+  const matrixId = getBuffer("matrix", ctx);
+  const cubeId = getBuffer("cube", ctx);
+  expect(matrixId).toBeGreaterThanOrEqual(0);
+  expect(cubeId).toBeGreaterThanOrEqual(0);
+  expect(bufferLength(matrixId, ctx)).toBe(2);
+  expect(bufferLength(cubeId, ctx)).toBe(2);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("runtime arrays support push, pop, and dynamic length", () => {
   const ctx = compile(`let values = [7]; values.push(12); let size = values.length; let last = values.pop();`);
   expect(Array.from(ctx.warnings)).toEqual([]);
