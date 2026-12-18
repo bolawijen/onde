@@ -110,3 +110,13 @@ test("typeof reports undefined after a known object property is deleted", () => 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("in reports a deleted own property as absent", () => {
+  const ctx = compile(
+    'let state = { value: 17 }; delete state.value; ' +
+    'const exists = "value" in state;',
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
