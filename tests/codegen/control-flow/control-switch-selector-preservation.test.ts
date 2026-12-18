@@ -99,5 +99,5 @@ test("TypeScript switch preserves its selector while lowering arithmetic and cal
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.callFuncs.length).toBe(1);
-  expectSwitchSelectorSpill(ctx.instructs);
+  expectSwitchSelectorSpill(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
 });
