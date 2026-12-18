@@ -299,6 +299,12 @@ function exprImpl(dest: number, expr: ts.Expression | AstTable, ctx: CompilerCon
               return ctx.deferPluginErrors && leftString && rightString &&
                 concatenateStrings(dest, table, left, right, ctx);
           }
+          const supportedNumericOperand = (operand: number) =>
+            isIntegerExpression(table, operand, ctx) ||
+            isFloatTableExpression(table, operand, ctx) ||
+            tableTypeof(table, operand, ctx) === "boolean";
+          if (!supportedNumericOperand(left) || !supportedNumericOperand(right))
+            return false;
           if (operator === "+" || operator === "-" || operator === "*" || operator === "/") {
             const usesFloat = operator === "/" ||
               isFloatTableExpression(table, left, ctx) ||
