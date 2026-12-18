@@ -20,6 +20,12 @@ function pluginModuleTable(
   return [[specifier], ["object"], [0], [memberNames.length], memberNames, memberFunctions];
 }
 
+function parseNativeSource(source: string) {
+  const bytes = new Bytes(source.length);
+  bytes.writeUtf8(source);
+  return parseSource(bytes);
+}
+
 test("named export aliases resolve to their local symbol", () => {
   const source = parse("function internal() { return 1; } export { internal as public };");
 
@@ -1684,9 +1690,9 @@ test("named imports lower numeric properties from exported const objects", () =>
 });
 
 
-test("imported function aliases preserve AstTable parameter layout metadata", () => {
-  const entry = parse('import { read } from "./ast"; const result = read(0, {});');
-  const dependency = parse("export function read(index: number, table: AstTable) { return index >= 0 && table.nextSiblings[index] === -1; }");
+test("native parser: imported function aliases preserve AstTable parameter layout metadata", () => {
+  const entry = parseNativeSource('import { read } from "./ast"; const result = read(0, {});');
+  const dependency = parseNativeSource("export function read(index: number, table: AstTable) { return index >= 0 && table.nextSiblings[index] === -1; }");
   const ctx = generateModules(
     entry,
     [{ specifier: "./ast", ast: dependency }],
@@ -1703,6 +1709,9 @@ test("imported function aliases preserve AstTable parameter layout metadata", ()
   expect(alias).toBeGreaterThanOrEqual(0);
   const originalParameterStart = ctx.funcParamStarts[original];
   const aliasParameterStart = ctx.funcParamStarts[alias];
+  expect(dependency.parameterTypes[dependency.kinds.findIndex((kind, node) =>
+    kind === SyntaxKind.Identifier && dependency.source.getUtf8(dependency.starts[node], dependency.lengths[node]) === "table"
+  )]).toBe(9);
   expect(ctx.funcParamLayoutStates[originalParameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
   expect(ctx.funcParamLayoutStates[aliasParameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
   expect(ctx.funcParamLayoutIds[aliasParameterStart + 1]).toBe(ctx.funcParamLayoutIds[originalParameterStart + 1]);
