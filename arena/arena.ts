@@ -295,8 +295,8 @@ async function runArena(testCasePath: string) {
 
   // 1. Compile targets
   console.log(`[1/4] Compiling targets...`);
-  const ondeCompiler = join(rootDir, "src", "onde.ts");
-  const compileProc = Bun.spawn(["bun", ondeCompiler, caseAbs, "-o", elfPath], {
+  const ondeCompiler = join(rootDir, "bin", "onde");
+  const compileProc = Bun.spawn(["bun", ondeCompiler, "build", caseAbs, "-o", elfPath], {
     stdout: "pipe",
     stderr: "inherit",
   });
