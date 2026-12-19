@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { compileAndRun } from "../harness";
 
 test("Arena numeric result assertion accepts the expected value and rejects a mismatch", async () => {
@@ -33,19 +36,40 @@ test("Arena boolean result assertion checks true and false exactly", async () =>
   expect(invalid.exitCode).toBe(1);
 });
 
-test("Arena string result assertion checks concatenated and indexed values exactly", async () => {
-  const valid = await compileAndRun(`
+test("Arena string result validation checks exact stdout for concatenated and indexed values", async () => {
+  const concatenated = await compileAndRun(`
     const left = "hello ";
     const right = "onde";
     const result = left + right;
-    process.exit(result !== "hello onde");
+    console.log(result);
   `);
-  const invalid = await compileAndRun(`
+  const indexed = await compileAndRun(`
     const word = "native";
     const result = word[0];
-    process.exit(result !== "x");
+    console.log(result);
   `);
 
-  expect(valid.exitCode).toBe(0);
-  expect(invalid.exitCode).toBe(1);
+  expect(concatenated.exitCode).toBe(0);
+  expect(concatenated.stdout).toBe("hello onde\\n");
+  expect(concatenated.stderr).toBe("");
+  expect(indexed.exitCode).toBe(0);
+  expect(indexed.stdout).toBe("n\\n");
+  expect(indexed.stderr).toBe("");
+});
+
+test("Arena runtime string result validation checks exact stdout", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-arena-string-check-"));
+  const target = join(directory, "payload.txt");
+  writeFileSync(target, "payload");
+  try {
+    const source = 'import { readFileSync } from "fs";\\n' +
+      'const result = readFileSync(' + JSON.stringify(target) + ', "utf8");\\n' +
+      'console.log(result);';
+    const result = await compileAndRun(source);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("payload\\n");
+    expect(result.stderr).toBe("");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
