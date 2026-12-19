@@ -155,7 +155,7 @@ test("read catch bindings reserve local function-frame capacity", () => {
   const { table, ctx } = compile(`
     export function caught(): string {
       try {
-        throw new Error("failure");
+        throw "failure";
       } catch (error) {
         return error;
       }
