@@ -158,6 +158,41 @@ function appendNestedObjectProperties(table: ReturnType<typeof parse>, root: num
   }
 }
 
+
+test("object layout registration accepts exactly the configured recursion depth", () => {
+  const table = parse("const value = { child: {} };");
+  const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
+  appendNestedObjectProperties(table, root, 62);
+  expect(registerObjectLiteral(table, root, createContext())).toBeDefined();
+});
+
+test("object materialization accepts exactly the configured recursion depth", () => {
+  const table = parse("const value = { child: {} };");
+  const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
+  appendNestedObjectProperties(table, root, 62);
+  expect(materializeObjectLiteral(0, table, root, createContext(), () => true)).toBeDefined();
+});
+
+test("reentrant object materialization has an independent recursion budget", () => {
+  const outerTable = parse("const value = { child: fallback };");
+  const outerRoot = outerTable.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
+  const nestedTable = parse("const value = { child: {} };");
+  const nestedRoot = nestedTable.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
+  appendNestedObjectProperties(nestedTable, nestedRoot, 62);
+
+  let reentered = false;
+  const result = materializeObjectLiteral(0, outerTable, outerRoot, createContext(), () => {
+    if (!reentered) {
+      reentered = true;
+      expect(materializeObjectLiteral(0, nestedTable, nestedRoot, createContext(), () => true)).toBeDefined();
+    }
+    return true;
+  });
+
+  expect(reentered).toBe(true);
+  expect(result).toBeDefined();
+});
+
 test("object layout registration rejects excessive nested object depth", () => {
   const table = parse("const value = { child: {} };");
   const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
