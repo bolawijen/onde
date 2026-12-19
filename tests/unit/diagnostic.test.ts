@@ -132,3 +132,28 @@ test("native warning recording deduplicates by source file, syntax kind, and rea
     "src/b.ts:1:1: warning: CallExpression cannot be lowered (CallExpression)",
   ]);
 });
+
+
+test("selfhost warning entry points preserve source-scoped deduplication", () => {
+  const ctx = createContext();
+  ctx.deferPluginErrors = true;
+  ctx.currentSourceFileName = "src/a.ts";
+
+  warnUnsupported({ kind: SyntaxKind.CallExpression }, "CallExpression cannot be lowered", ctx);
+  ctx.warningKeys.clear();
+  ctx.warnings.clear();
+  ctx.warningMessages.length = 0;
+
+  // These compatibility entry points are used by existing codegen paths.
+  const { addWarning: addNativeWarning, recordWarning: recordNativeWarning } =
+    require("../../node_modules/compiler/diagnostic");
+  recordNativeWarning(ctx, "unsupported expression");
+  addNativeWarning(ctx, "unsupported expression");
+  ctx.currentSourceFileName = "src/b.ts";
+  addNativeWarning(ctx, "unsupported expression");
+
+  expect(ctx.warningMessages).toEqual([
+    "src/a.ts: unsupported expression",
+    "src/b.ts: unsupported expression",
+  ]);
+});
