@@ -1,79 +1,124 @@
 // Verify a complete Stage0 source bootstrap without overwriting the
-// checked-in bootstrap compiler. A successful compiler exit is not enough:
-// every generated stage must produce a runnable executable.
-declare const Bun: {
-  spawn(command: string[], options: { stdio: string[] }): { exited: Promise<number> };
-  nanoseconds(): number;
-  file(path: string): { exists(): Promise<boolean>; arrayBuffer(): Promise<ArrayBuffer> };
-};
-declare const process: { exit(code: number): never };
+// checked-in bootstrap compiler. Keep orchestration host-portable: no shell,
+// POSIX-only paths, chmod, or platform-specific temporary directory.
+import { spawn } from "node:child_process";
+import { access, mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
-async function run(label: string, command: string[]): Promise<void> {
-  const proc = Bun.spawn(command, { stdio: ["inherit", "inherit", "inherit"] });
-  const code = await proc.exited;
-  if (code !== 0) throw new Error(`${label} failed with exit code ${code}`);
+const repoRoot = process.cwd();
+const bootstrapRuntime = process.execPath;
+const bootstrapEntry = resolve(repoRoot, "bin", "onde");
+const compilerSource = resolve(repoRoot, "node_modules", "onde", "index.ts");
+const smokeSource = resolve(repoRoot, "tests", "bootstrap-smoke.ts");
+
+function assertNativeHostSupported(): void {
+  // node_modules/codegen/elf.ts currently emits Linux x86-64 ELF images and
+  // the generated programs use the Linux syscall ABI. Do not disguise that
+  // backend limitation as a temporary-directory or process-spawning failure.
+  if (process.platform !== "linux" || process.arch !== "x64") {
+    throw new Error(
+      `native bootstrap currently requires Linux x86-64 (host is ${process.platform}-${process.arch}); ` +
+      "add the host object format and ABI backend before enabling this host",
+    );
+  }
 }
 
-async function runSmoke(label: string, command: string[]): Promise<void> {
-  // Keep the smoke process on inherited stdio; its exit status is the contract.
-  await run(label, command);
+async function run(label: string, executable: string, args: string[]): Promise<void> {
+  await new Promise<void>((resolveRun, rejectRun) => {
+    const child = spawn(executable, args, {
+      cwd: repoRoot,
+      stdio: "inherit",
+      windowsHide: true,
+    });
+    child.once("error", (error) => rejectRun(new Error(`${label} could not start: ${error.message}`)));
+    child.once("close", (code, signal) => {
+      if (code === 0) {
+        resolveRun();
+        return;
+      }
+      const status = signal === null ? `exit code ${code}` : `signal ${signal}`;
+      rejectRun(new Error(`${label} failed with ${status}`));
+    });
+  });
 }
 
-async function requireSameArtifact(left: string, right: string): Promise<void> {
-  const [leftBytes, rightBytes] = await Promise.all([
-    Bun.file(left).arrayBuffer(),
-    Bun.file(right).arrayBuffer(),
-  ]);
-  if (leftBytes.byteLength !== rightBytes.byteLength)
-    throw new Error(`bootstrap did not reach a fixed point: ${left} and ${right} have different sizes`);
-  const leftView = new Uint8Array(leftBytes);
-  const rightView = new Uint8Array(rightBytes);
-  for (let i = 0; i < leftView.length; i++)
-    if (leftView[i] !== rightView[i])
-      throw new Error(`bootstrap did not reach a fixed point: compiler artifacts differ at byte ${i}`);
+async function runCompiler(label: string, compiler: string, args: string[]): Promise<void> {
+  await run(label, compiler, args);
 }
 
 async function requireArtifact(path: string): Promise<void> {
-  if (!(await Bun.file(path).exists()))
+  try {
+    await access(path);
+  } catch {
     throw new Error(`compiler reported success but did not create ${path}`);
+  }
+}
+
+async function requireSameArtifact(left: string, right: string): Promise<void> {
+  const [leftBytes, rightBytes] = await Promise.all([readFile(left), readFile(right)]);
+  if (!leftBytes.equals(rightBytes)) {
+    let mismatch = 0;
+    const limit = Math.min(leftBytes.length, rightBytes.length);
+    while (mismatch < limit && leftBytes[mismatch] === rightBytes[mismatch]) mismatch++;
+    throw new Error(
+      `bootstrap did not reach a fixed point: ${left} and ${right} differ at byte ${mismatch}`,
+    );
+  }
 }
 
 async function bootstrap(): Promise<void> {
-  const suffix = Bun.nanoseconds().toString();
-  const stage2 = `/tmp/onde-bootstrap-${suffix}-stage2`;
-  const stage2Smoke = `/tmp/onde-bootstrap-${suffix}-stage2-smoke`;
-  const stage3 = `/tmp/onde-bootstrap-${suffix}-stage3`;
-  const stage3Smoke = `/tmp/onde-bootstrap-${suffix}-stage3-smoke`;
-  const stage4 = `/tmp/onde-bootstrap-${suffix}-stage4`;
-  const stage4Smoke = `/tmp/onde-bootstrap-${suffix}-stage4-smoke`;
+  assertNativeHostSupported();
 
-  // The checked-in ./bin/onde is the Bun-launched bootstrap compiler.
-  await run("bootstrap compiling Onde", ["./bin/onde", "build", "./node_modules/onde/index.ts", "-o", stage2]);
+  const tempRoot = await mkdtemp(join(tmpdir(), "onde-bootstrap-"));
+  const stage2 = join(tempRoot, "stage2");
+  const stage2Smoke = join(tempRoot, "stage2-smoke");
+  const stage3 = join(tempRoot, "stage3");
+  const stage3Smoke = join(tempRoot, "stage3-smoke");
+  const stage4 = join(tempRoot, "stage4");
+  const stage4Smoke = join(tempRoot, "stage4-smoke");
+
+  // Start the seed compiler through the current Bun executable instead of
+  // relying on a POSIX shebang or executable-bit handling.
+  await run("bootstrap compiling Onde", bootstrapRuntime, [
+    bootstrapEntry, "build", compilerSource, "-o", stage2,
+  ]);
   await requireArtifact(stage2);
 
   // Stage 2 must compile and run an ordinary program before it is trusted.
-  await run("stage 2 compiling smoke test", [stage2, "build", "./tests/bootstrap-smoke.ts", "-o", stage2Smoke]);
+  await runCompiler("stage 2 compiling smoke test", stage2, [
+    "build", smokeSource, "-o", stage2Smoke,
+  ]);
   await requireArtifact(stage2Smoke);
-  await runSmoke("stage 2 smoke executable", [stage2Smoke]);
+  await runCompiler("stage 2 smoke executable", stage2Smoke, []);
 
   // Stage 2 must also compile the compiler again. Stage 3 must be executable
   // and retain the ability to compile and run the same smoke program.
-  await run("stage 2 compiling Onde", [stage2, "build", "./node_modules/onde/index.ts", "-o", stage3]);
+  await runCompiler("stage 2 compiling Onde", stage2, [
+    "build", compilerSource, "-o", stage3,
+  ]);
   await requireArtifact(stage3);
-  await run("stage 3 compiling smoke test", [stage3, "build", "./tests/bootstrap-smoke.ts", "-o", stage3Smoke]);
+  await runCompiler("stage 3 compiling smoke test", stage3, [
+    "build", smokeSource, "-o", stage3Smoke,
+  ]);
   await requireArtifact(stage3Smoke);
-  await runSmoke("stage 3 smoke executable", [stage3Smoke]);
+  await runCompiler("stage 3 smoke executable", stage3Smoke, []);
 
   // A stable stage 3 must compile the compiler once more, not only ordinary
   // programs. Stage 4 must remain executable and preserve that behavior.
-  await run("stage 3 compiling Onde", [stage3, "build", "./node_modules/onde/index.ts", "-o", stage4]);
+  await runCompiler("stage 3 compiling Onde", stage3, [
+    "build", compilerSource, "-o", stage4,
+  ]);
   await requireArtifact(stage4);
-  await run("stage 4 compiling smoke test", [stage4, "build", "./tests/bootstrap-smoke.ts", "-o", stage4Smoke]);
+  await runCompiler("stage 4 compiling smoke test", stage4, [
+    "build", smokeSource, "-o", stage4Smoke,
+  ]);
   await requireArtifact(stage4Smoke);
-  await runSmoke("stage 4 smoke executable", [stage4Smoke]);
+  await runCompiler("stage 4 smoke executable", stage4Smoke, []);
 
-  // Stage 2 and stage 3 must converge to the same compiler artifact.
+  // Stage 3 and stage 4 must converge to the same compiler artifact.
   await requireSameArtifact(stage3, stage4);
+  console.log(`bootstrap artifacts: ${tempRoot}`);
 }
 
 try {
