@@ -438,3 +438,20 @@ test("nested for-in runtime array keys stay independent", async () => {
   expect(result.stdout).toBe("0\\n0\\n1\\n1\\n0\\n1\\n");
   expect(result.stderr).toBe("");
 });
+test("three nested runtime for-in loops preserve every key", async () => {
+  const result = await compileAndRun(`
+    for (const firstKey in [1, 2]) {
+      console.log(firstKey);
+      for (const secondKey in [3, 4]) {
+        console.log(secondKey);
+        for (const thirdKey in [5, 6]) {
+          console.log(thirdKey);
+        }
+      }
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\\n0\\n0\\n1\\n1\\n0\\n1\\n1\\n0\\n0\\n1\\n1\\n0\\n1\\n");
+  expect(result.stderr).toBe("");
+});
+
