@@ -3,7 +3,7 @@ import * as ts from "../../../lib/typescript.js";
 import { Bytes } from "../../../internal/bytes";
 import type { AstTable } from "../../../node_modules/ast";
 import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_FLAG_OPTIONAL_ACCESS, appendNode, createAstTable, finalizeAstTable } from "../../../node_modules/ast";
-import { SyntaxKind } from "../../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../../node_modules/syntax";
 import { parseTypeScriptSource, parserKind } from "./typescript";
 
 // Convert upstream TypeScript nodes into the same byte-backed SoA columns used
