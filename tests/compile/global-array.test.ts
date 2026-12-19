@@ -12,13 +12,13 @@ test("global Array.isArray accepts userland Array values", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("global Array keeps push and pop out of its public static API", () => {
+test("Array instance push and pop are called on array values", () => {
   const ctx = compile(`
     let values = [7];
-    Array.push(values, 12);
-    Array.pop(values);
+    let pushedLength = values.push(12);
+    let last = values.pop();
+    let currentLength = values.length;
   `);
-  const warnings = Array.from(ctx.warnings);
-  expect(warnings.some((warning) => warning.includes("Array.push"))).toBe(true);
-  expect(warnings.some((warning) => warning.includes("Array.pop"))).toBe(true);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
