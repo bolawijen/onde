@@ -1,6 +1,6 @@
 // import { test, expect } from "bun:test";
 // import { compile } from "../harness";
-// import { validatePatches } from "../../src/codegen/patch";
+// import { validatePatches } from "../../src/node_modules/compiler/patch";
 
 // test("patch table accepts valid code offsets and data indexes", () => {
 //   const ctx = compile('console.log("x");');

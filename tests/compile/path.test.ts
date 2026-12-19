@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { modules as apiModules } from "../../src/api/index";
-import { generate } from "../../src/codegen";
-import { createContext } from "../../src/codegen/context";
+import { modules as apiModules } from "../../src/node_modules";
+import { generate } from "../../src/node_modules/compiler";
+import { createContext } from "../../src/node_modules/compiler/context";
 import { loadModules } from "../../src/plugin";
-import { dirname as pathPluginDirname } from "../../src/plugins/path";
-import { parse } from "../../src/parser/parse";
+import { dirname as pathPluginDirname } from "../../src/node_modules/path";
+import { parse } from "../../src/node_modules/parser/parse";
 import { toBytes } from "../harness";
 
 function compileNative(source: string) {
