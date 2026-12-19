@@ -129,6 +129,8 @@ async function buildTarget(target: Target, source: string, output: string): Prom
 function generatedSource(source: string, stage: "validation" | "benchmark"): string {
   if (arenaCase!.resultType === "direct") return source;
   if (stage === "validation") {
+    if (arenaCase!.resultType === "string")
+      return source + "\\nconsole.log(result);\\n";
     let expected: string;
     switch (arenaCase!.resultType) {
       case "number": {
@@ -194,9 +196,10 @@ function validateOutput(
   const expectedExit = stage === "validation"
     ? (arenaCase!.resultType === "direct" ? arenaCase!.expectedExitCode : 0)
     : arenaCase!.expectedExitCode;
-  const expectedOutput = arenaCase!.resultType === "direct"
-    ? arenaCase!.expectedOutput
-    : "";
+  const expectedOutput = arenaCase!.resultType === "direct" ||
+    stage === "validation" && arenaCase!.resultType === "string"
+      ? arenaCase!.expectedOutput
+      : "";
 
   if (result.exitCode !== expectedExit)
     return stage + " exit code mismatch: expected " + expectedExit + ", received " +
