@@ -352,3 +352,89 @@ test("nested for-in loops over inline array literals keep independent iterations
   expect(result.exitCode).toBe(6);
   expect(result.stderr).toBe("");
 });
+
+test("for-in runtime array keys are exact strings", async () => {
+  const result = await compileAndRun(`
+    const values = [10, 20, 30];
+    for (const key in values) {
+      console.log(key);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stderr).toBe("");
+});
+
+test("for-in runtime array keys format two-digit indices", async () => {
+  const result = await compileAndRun(`
+    const values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    for (const key in values) {
+      console.log(key);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\\n1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\\n10\\n11\\n");
+  expect(result.stderr).toBe("");
+});
+
+test("for-in object keys preserve their names", async () => {
+  const result = await compileAndRun(`
+    const record = { first: 1, second: 2, third: 3 };
+    for (const key in record) {
+      console.log(key);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("first\\nsecond\\nthird\\n");
+  expect(result.stderr).toBe("");
+});
+
+test("for-in object keys enumerate numeric keys before string keys", async () => {
+  const result = await compileAndRun(`
+    const record = { 4: 1, 1: 2, label: 3 };
+    for (const key in record) {
+      console.log(key);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("1\\n4\\nlabel\\n");
+  expect(result.stderr).toBe("");
+});
+
+test("for-in inline array literal keys are exact strings", async () => {
+  const result = await compileAndRun(`
+    for (const key in [10, 20, 30]) {
+      console.log(key);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stderr).toBe("");
+});
+
+test("for-in inline object literal keys are exact strings", async () => {
+  const result = await compileAndRun(`
+    for (const key in { first: 1, second: 2 }) {
+      console.log(key);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("first\\nsecond\\n");
+  expect(result.stderr).toBe("");
+});
+
+test("nested for-in runtime array keys stay independent", async () => {
+  const result = await compileAndRun(`
+    const outer = [1, 2];
+    const inner = [3, 4];
+    for (const outerKey in outer) {
+      console.log(outerKey);
+      for (const innerKey in inner) {
+        console.log(innerKey);
+      }
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\\n0\\n1\\n1\\n0\\n1\\n");
+  expect(result.stderr).toBe("");
+});
