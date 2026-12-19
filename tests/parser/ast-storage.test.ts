@@ -10,6 +10,20 @@ import { astInternId, astNameId } from "../../node_modules/codegen/ast-text";
 import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../node_modules/codegen/name";
 import type { CompilerContext } from "../../node_modules/codegen/context";
 
+test("new AST tables initialize index columns with complete -1 sentinels", () => {
+  const ast = createAstTable(new Bytes(0));
+
+  expect(ast.nodeCount).toBe(0);
+  expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.nameIds).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.parameterInitializers).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.tails).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.owners).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.kinds).toEqual(new Uint16Array(16));
+  expect(ast.starts).toEqual(new Uint32Array(16));
+});
+
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
   const ast = createAstTable(new Bytes(0));
   const root = appendNode(ast, SyntaxKind.SourceFile, -1, 0, 0);
