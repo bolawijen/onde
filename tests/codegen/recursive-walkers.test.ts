@@ -29,3 +29,57 @@ test("function metadata scanners handle deeply nested AST iteratively", () => {
   expect(ctx.funcNames.length).toBe(1);
   expect(ctx.funcLocalCounts[0]).toBe(expected);
 });
+
+import { constantNumber } from "../../node_modules/codegen/eval-constants";
+import { isBooleanConditionSupported, isStringValue, knownTruthiness } from "../../node_modules/codegen/eval-predicates";
+
+test("static constant analysis stops safely on deeply nested expressions", () => {
+  const table = parse("const value = 1;");
+  const literal = table.kinds.findIndex(kind => kind === SyntaxKind.NumericLiteral);
+  let expression = literal;
+  for (let depth = 0; depth < 256; depth++) {
+    const parent = appendNode(table, SyntaxKind.ParenthesizedExpression, -1, table.starts[literal], 1);
+    attachChild(table, parent, expression);
+    expression = parent;
+  }
+  expect(constantNumber(table, expression, createContext())).toBeUndefined();
+});
+
+test("string-value analysis is bounded on deeply nested expressions", () => {
+  const table = parse("const value = 1;");
+  const literal = table.kinds.findIndex(kind => kind === SyntaxKind.NumericLiteral);
+  let expression = literal;
+  for (let depth = 0; depth < 256; depth++) {
+    const parent = appendNode(table, SyntaxKind.ParenthesizedExpression, -1, table.starts[literal], 1);
+    attachChild(table, parent, expression);
+    expression = parent;
+  }
+  expect(isStringValue(table, expression, createContext())).toBe(false);
+});
+
+test("known truthiness unwraps deeply parenthesized expressions iteratively", () => {
+  const table = parse("const value = true;");
+  const literal = table.kinds.findIndex(kind => kind === SyntaxKind.TrueKeyword);
+  let expression = literal;
+  for (let depth = 0; depth < 2048; depth++) {
+    const parent = appendNode(table, SyntaxKind.ParenthesizedExpression, -1, table.starts[literal], 1);
+    attachChild(table, parent, expression);
+    expression = parent;
+  }
+  expect(knownTruthiness(table, expression, createContext())).toBe(true);
+});
+
+test("boolean condition inference rejects excessive logical nesting without overflowing", () => {
+  const table = parse("const value = true;");
+  const literal = table.kinds.findIndex(kind => kind === SyntaxKind.TrueKeyword);
+  let expression = literal;
+  for (let depth = 0; depth < 256; depth++) {
+    const right = appendNode(table, SyntaxKind.TrueKeyword, -1, table.starts[literal], 4);
+    const parent = appendNode(table, SyntaxKind.BinaryExpression, -1, table.starts[literal], 8);
+    table.operatorKinds[parent] = SyntaxKind.BarBarToken;
+    attachChild(table, parent, expression);
+    attachChild(table, parent, right);
+    expression = parent;
+  }
+  expect(isBooleanConditionSupported(table, expression, createContext())).toBe(false);
+});
