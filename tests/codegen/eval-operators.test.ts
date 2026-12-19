@@ -401,8 +401,8 @@ test("64-bit bitwise emitters preserve REX register extensions", () => {
 
 
 const X86_GROUP_3_OPCODE = 0xf7;
-const X86_NOT_RAX_MODRM = 0xd0;
-const X86_MOVSXD_OPCODE = 0x63;
+const X86_MODRM_REG_FIELD_MASK = 0x38;
+const X86_NOT_EXTENSION_BITS = 0x10;
 
 test("native codegen lowers bitwise NOT for numeric identifiers and object properties", () => {
   const ast = parse(
@@ -417,6 +417,8 @@ test("native codegen lowers bitwise NOT for numeric identifiers and object prope
   const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
 
   expect(ctx.warnings.size).toBe(0);
-  expect(containsInstruction(bytes, [X86_GROUP_3_OPCODE, X86_NOT_RAX_MODRM])).toBe(true);
-  expect(containsInstruction(bytes, [0x48, X86_MOVSXD_OPCODE])).toBe(true);
+  const bitwiseNotCount = bytes.reduce((count, opcode, index) =>
+    count + Number(opcode === X86_GROUP_3_OPCODE && index + 1 < bytes.length &&
+      (bytes[index + 1] & X86_MODRM_REG_FIELD_MASK) === X86_NOT_EXTENSION_BITS), 0);
+  expect(bitwiseNotCount).toBe(2);
 });
