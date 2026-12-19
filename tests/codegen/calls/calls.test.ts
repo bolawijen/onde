@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { arg, containsCall, containsDivMod } from "../../../node_modules/codegen/calls";
+import { arg, argIndex, containsCall, containsDivMod } from "../../../node_modules/codegen/calls";
 import { createContext } from "../../../node_modules/codegen/context";
 import { tableTypeof } from "../../../node_modules/codegen/call-types";
 import { SyntaxKind } from "../../../node_modules/syntax";
@@ -98,6 +98,7 @@ test("native Bun argument access recognizes supported argv indexes", () => {
   const index = table.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
   expect(argvIndex(table, index)).toBe(2);
   expect(typeof arg).toBe("function");
+  expect(typeof argIndex).toBe("function");
 });
 
 test("native Bun argument access rejects unsupported bases and indexes", () => {
