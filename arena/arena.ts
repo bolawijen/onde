@@ -161,7 +161,7 @@ function generatedSource(source: string, stage: "validation" | "benchmark"): str
       sink = "process.exit(result);";
       break;
     case "boolean":
-      sink = "process.exit(result ? 1 : 0);";
+      sink = "process.exit(result);";
       break;
     case "string":
       sink = "process.exit(result.length);";
