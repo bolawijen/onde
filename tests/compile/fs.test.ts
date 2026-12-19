@@ -1,7 +1,7 @@
 // import { test, expect, beforeAll, afterAll } from "bun:test";
 // import { compile, parse } from "../harness";
 // import { readFileSync, rmSync } from "fs";
-// import { SYS_OPEN, SYS_WRITE, SYS_CLOSE, SYS_WRITEV } from "../../src/codegen/syscall";
+// import { SYS_OPEN, SYS_WRITE, SYS_CLOSE, SYS_WRITEV } from "../../src/node_modules/compiler/syscall";
 
 // const MOV_RAX_IMM32 = 0xB8;
 // let outbin, elf: Buffer;

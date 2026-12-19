@@ -2,9 +2,9 @@
 
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
-import { isCompilerSource } from "../../src/parser/selfhost-mode";
-import { createContext } from "../../src/codegen/context";
-import * as codegen from "../../src/codegen";
+import { isCompilerSource } from "../../src/node_modules/parser/selfhost-mode";
+import { createContext } from "../../src/node_modules/compiler/context";
+import * as codegen from "../../src/node_modules/compiler";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 
 test("bare function return writes the undefined value to rax", () => {
