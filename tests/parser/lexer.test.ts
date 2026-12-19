@@ -97,7 +97,6 @@ test("lexer distinguishes regex literals from division using the previous token"
     .map(({ start }) => start);
 
   expect(regexStarts).toEqual([sourceText.indexOf("/a+/g"), sourceText.indexOf("/b+/i")]);
-  expect(sourceText.slice(sourceText.indexOf("left /") + 5, sourceText.indexOf("left /") + 6)).toBe(" ");
   const slashStart = sourceText.indexOf("/", sourceText.indexOf("left /"));
   const slashToken = Array.from(result.tokens.starts).indexOf(slashStart);
   expect(result.tokens.kinds[slashToken]).toBe(SyntaxKind.SlashToken);
