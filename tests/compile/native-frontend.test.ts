@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { parseSourceText } from "../../src/parser/source";
 import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../src/codegen";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
+import { modules as apiModules } from "../../src/api/index";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";

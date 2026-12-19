@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import "../../src/plugins/index";
+import "../../src/api/index";
 import { generate } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
+import { modules as apiModules } from "../../src/api/index";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 import { SYS_CLOCK_GETTIME } from "../../src/codegen/syscall";

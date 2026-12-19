@@ -5,7 +5,7 @@ import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
+import { modules as apiModules } from "../../src/api/index";
 
 test("TypeScript frontend normalizes nodes before shared packed-AST codegen", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(

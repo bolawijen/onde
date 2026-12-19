@@ -2,7 +2,7 @@ import { test, expect } from "bun:test";
 import { parse } from "../harness";
 import { ARG_STRING, readArgKind, readArgString } from "../../src/codegen/args";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
+import { modules as apiModules } from "../../src/api/index";
 import { createContext } from "../../src/codegen/context";
 import * as codegen from "../../src/codegen";
 import { SyntaxKind } from "../../src/parser/syntax";

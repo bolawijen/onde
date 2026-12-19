@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
+import { modules as apiModules } from "../../src/api/index";
 
 test("Array.isArray recognizes array literal arguments", () => {
   const ctx = compile("let result = Array.isArray([1, 2, 3]);", { modules: loadModules(apiModules) });

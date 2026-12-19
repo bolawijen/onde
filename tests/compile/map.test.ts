@@ -4,7 +4,7 @@ import { createContext } from "../../src/codegen/context";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
+import { modules as apiModules } from "../../src/api/index";
 
 function compileNative(source: string) {
   const ctx = createContext();
