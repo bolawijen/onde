@@ -93,14 +93,25 @@ test("writeSync returns the number of UTF-8 bytes written", async () => {
       import { openSync, writeSync, closeSync } from "fs";
       const fd = openSync(${JSON.stringify(target)}, "w");
       const written = writeSync(fd, "café");
-      const emptyWritten = writeSync(fd, "");
       closeSync(fd);
-      process.exit(written * 10 + emptyWritten);
+      process.exit(written);
     `;
     const result = await compileAndRun(source, { cwd: directory });
-    expect(result.exitCode).toBe(50);
+    expect(result.exitCode).toBe(5);
     expect(result.stderr).toBe("");
     expect(readFileSync(target, "utf8")).toBe("café");
+
+    const emptySource = `
+      import { openSync, writeSync, closeSync } from "fs";
+      const fd = openSync(${JSON.stringify(target)}, "w");
+      const written = writeSync(fd, "");
+      closeSync(fd);
+      process.exit(written);
+    `;
+    const emptyResult = await compileAndRun(emptySource, { cwd: directory });
+    expect(emptyResult.exitCode).toBe(0);
+    expect(emptyResult.stderr).toBe("");
+    expect(readFileSync(target, "utf8")).toBe("");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
