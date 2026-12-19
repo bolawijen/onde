@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/api/index";
+import { modules as apiModules } from "../../src/node_modules";
 
 test("console.error writes to stderr", () => {
   const ctx = compile('console.error("selfhost diagnostic");', { modules: loadModules(apiModules) } as any);

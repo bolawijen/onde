@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { allocBytesFromCString, byteInstanceCapacity, bytesTableCall } from "../../src/codegen/bytes";
-import { bufferLoad } from "../../src/codegen/array";
-import { createContext } from "../../src/codegen/context";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { allocBytesFromCString, byteInstanceCapacity, bytesTableCall } from "../../src/node_modules/compiler/bytes";
+import { bufferLoad } from "../../src/node_modules/compiler/array";
+import { createContext } from "../../src/node_modules/compiler/context";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
 import { writeIntern, writeNameLocation } from "../../src/name";
 import { parse } from "../harness";
