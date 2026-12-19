@@ -128,7 +128,33 @@ async function buildTarget(target: Target, source: string, output: string): Prom
 
 function generatedSource(source: string, stage: "validation" | "benchmark"): string {
   if (arenaCase!.resultType === "direct") return source;
-  if (stage === "validation") return source + "\nconsole.log(result);\n";
+  if (stage === "validation") {
+    let expected: string;
+    switch (arenaCase!.resultType) {
+      case "number": {
+        const value = Number(arenaCase!.expectedOutput.trim());
+        if (!Number.isFinite(value)) throw new Error("Invalid numeric Arena expectation: " + arenaCase!.file);
+        expected = String(value);
+        break;
+      }
+      case "boolean": {
+        const value = arenaCase!.expectedOutput.trim();
+        if (value !== "true" && value !== "false")
+          throw new Error("Invalid boolean Arena expectation: " + arenaCase!.file);
+        expected = value;
+        break;
+      }
+      case "string": {
+        const output = arenaCase!.expectedOutput;
+        expected = JSON.stringify(output.endsWith("\n") ? output.slice(0, -1) : output);
+        break;
+      }
+    }
+    // The comparison is the assertion: a mismatch exits nonzero. This keeps
+    // validation independent of console formatting and adds no control-flow
+    // syntax to the isolated case source.
+    return source + "\nprocess.exit(result !== " + expected + ");\n";
+  }
   let sink: string;
   switch (arenaCase!.resultType) {
     case "number":
@@ -168,7 +194,7 @@ function validateOutput(
   const expectedExit = stage === "validation"
     ? (arenaCase!.resultType === "direct" ? arenaCase!.expectedExitCode : 0)
     : arenaCase!.expectedExitCode;
-  const expectedOutput = stage === "validation" || arenaCase!.resultType === "direct"
+  const expectedOutput = arenaCase!.resultType === "direct"
     ? arenaCase!.expectedOutput
     : "";
 
