@@ -17,7 +17,7 @@ test("module variable block-bodied arrows are registered and callable", () => {
     "const result = add(20, 22);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([2]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -32,7 +32,7 @@ test("packed function calls resolve local declarations through interned symbol i
   const ctx = createContext();
   generateModules(table, [], ctx);
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.callFuncs.length).toBe(1);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -44,7 +44,7 @@ test("module variable concise arrows return their expression result", () => {
     "const result = double(21);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -58,7 +58,7 @@ test("module-scope arrow assignment is registered and callable", () => {
     "const result = increment(41);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -72,7 +72,7 @@ test("module-scope assigned arrows support block bodies", () => {
     "const result = add(20, 22);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([2]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -85,7 +85,7 @@ test("module-scope assigned arrows preserve explicit parameter and return types"
     "const result = increment(41);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -99,7 +99,7 @@ test("multiple module-scope arrow assignments register independent functions", (
     "const result = increment(double(20));",
   );
 
-  expect(ctx.funcNames.length).toBe(2);
+  expect(ctx.funcIdentifierIndexes.length).toBe(2);
   expect(ctx.funcParamCounts).toEqual([1, 1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(2);
@@ -112,7 +112,7 @@ test("parenthesized module-scope arrow assignments resolve to their registered f
     "const result = increment(41);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -125,7 +125,7 @@ test("assigned arrow functions are not materialized as first-class runtime value
     "const callback = increment;",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.callFuncs.length).toBe(0);
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
@@ -140,7 +140,7 @@ test("nested arrow assignment is rejected without lexical closure support", () =
     "const result = setup();",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.callFuncs.length).toBe(1);
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
@@ -151,7 +151,7 @@ test("inline arrow callback is not mistaken for a statically named function", ()
     "const result = apply(value => value + 1);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
 
@@ -161,7 +161,7 @@ test("single-parameter concise arrows are callable", () => {
     "const result = increment(41);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -173,7 +173,7 @@ test("arrow parameter and return type annotations are erased before lowering", (
     "const result = add(20, 22);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([2]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
@@ -187,7 +187,7 @@ test("multiple arrow declarations in one variable statement register separately"
     "const result = increment(double(20));",
   );
 
-  expect(ctx.funcNames.length).toBe(2);
+  expect(ctx.funcIdentifierIndexes.length).toBe(2);
   expect(ctx.funcParamCounts).toEqual([1, 1]);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(2);
@@ -203,7 +203,7 @@ test("module graph lowering emits callable arrow function bodies", () => {
 
   generateModules(table, [], ctx);
   expect({
-    functionCount: ctx.funcNames.length,
+    functionCount: ctx.funcIdentifierIndexes.length,
     callCount: ctx.callFuncs.length,
     warnings: Array.from(ctx.warnings),
   }).toEqual({
@@ -229,7 +229,7 @@ test("duplicate arrow bindings are diagnosed after byte-span interning", () => {
     "const mapper = other => other;",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(Array.from(ctx.warnings).some(warning =>
     warning.includes('duplicates function binding "mapper"'),
   )).toBe(true);
@@ -244,6 +244,6 @@ test("nested arrow closures are rejected until lexical captures are supported", 
     "const result = makeAdder(41);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.warnings.size).toBeGreaterThan(0);
 });
