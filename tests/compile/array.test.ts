@@ -65,9 +65,15 @@ test("nested array literals allocate multidimensional runtime arrays", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("runtime arrays support push, pop, and dynamic length", () => {
-  const ctx = compile(`let values = [7]; values.push(12); let size = values.length; let last = values.pop();`);
+test("userland Array instances support push, pop, and dynamic length", () => {
+  const ctx = compile(`
+    let values = [7];
+    let pushedLength = values.push(12, 1.5, "tail");
+    let last = values.pop();
+    let currentLength = values.length;
+  `);
   expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("source-table arrays lower push, pop, and dynamic length", () => {
