@@ -166,3 +166,20 @@ test("read catch bindings reserve local function-frame capacity", () => {
   expect(nodesOfKind(table, SyntaxKind.CatchClause)).toHaveLength(1);
   expect(ctx.funcLocalCounts[0]).toBe(1);
 });
+
+
+test("unused catch bindings do not consume function-local frame slots", () => {
+  const { table, ctx } = compile(`
+    export function ignored(): number {
+      try {
+        throw 1;
+      } catch (error) {
+        return 2;
+      }
+      return 0;
+    }
+  `);
+
+  expect(nodesOfKind(table, SyntaxKind.CatchClause)).toHaveLength(1);
+  expect(ctx.funcLocalCounts[0]).toBe(0);
+});
