@@ -191,6 +191,23 @@ const missing = listedNames.filter((name) => !diskNames.includes(name));
 if (unlisted.length || missing.length)
   throw new Error("Arena cases and manifest differ. Unlisted: " + unlisted.join(", ") + "; missing: " + missing.join(", "));
 
+// CI runs this mode on every push/PR so syntax isolation is enforced even
+// though the full multi-runtime Arena benchmark remains manual-only.
+if (Bun.argv.includes("--check-only")) {
+  const errors: string[] = [];
+  for (const entry of manifest.cases) {
+    try {
+      validateSyntaxIsolation(entry, await readFile(join(casesDir, entry.file), "utf8"));
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (errors.length > 0)
+    throw new Error("Arena syntax isolation failed:\n" + errors.join("\n"));
+  console.log("Arena syntax isolation passed for " + manifest.cases.length + " isolated cases.");
+  process.exit(0);
+}
+
 const results: CaseResult[] = [];
 for (let index = 0; index < manifest.cases.length; index++) {
   const entry = manifest.cases[index];
