@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import type * as ts from "typescript";
 import { createContext } from "../../node_modules/codegen/context";
+import { generate } from "../../node_modules/codegen";
+import { parse } from "../harness";
 import {
   movReg, popReg, pushReg, signExtend32To64,
 } from "../../node_modules/codegen/control-flow";
@@ -63,4 +65,19 @@ test("unsigned right shift preserves an RCX destination with an immediate count"
   expect(Array.from(actual)).toEqual(
     Array.from(expected.instructs.buffer.subarray(0, expected.instructs.length)),
   );
+});
+
+test("fourth user-call argument lowers a register-count shift in RCX", () => {
+  const table = parse(
+    "function consume(first: number, second: number, third: number, fourth: number) { " +
+    "return fourth; } " +
+    "let value = 8; let amount = 1; " +
+    "const result = consume(1, 2, 3, value << amount);",
+  );
+  const context = createContext();
+
+  generate(table, context);
+
+  expect(Array.from(context.warnings)).toEqual([]);
+  expect(context.instructs.length).toBeGreaterThan(0);
 });
