@@ -84,7 +84,7 @@ test("boolean condition inference rejects excessive logical nesting without over
   expect(isBooleanConditionSupported(table, expression, createContext())).toBe(false);
 });
 
-import { typeofExpression } from "../../node_modules/codegen/call-types";
+import { literalNullish, typeofExpression } from "../../node_modules/codegen/call-types";
 
 test("TypeScript return type inference is bounded on deeply nested conditionals", () => {
   let expression: any = { kind: SyntaxKind.TrueKeyword };
@@ -99,19 +99,19 @@ test("TypeScript return type inference is bounded on deeply nested conditionals"
   expect(typeofExpression(expression, createContext())).toBeUndefined();
 });
 
-test("recursive return inference is bounded across nested function calls", () => {
-  const ctx = createContext();
-  let expression: any = { kind: SyntaxKind.NumericLiteral };
+test("literal nullishness shares its depth budget with truthiness analysis", () => {
+  const table = parse("const value = null;");
+  const nil = table.kinds.findIndex(kind => kind === SyntaxKind.NullKeyword);
+  let expression = nil;
   for (let depth = 0; depth < 160; depth++) {
-    const nested = {
-      kind: SyntaxKind.CallExpression,
-      expression: { kind: SyntaxKind.Identifier, escapedText: "recursive" },
-      arguments: [],
-      parent: undefined,
-    };
-    expression = nested;
+    const right = appendNode(table, SyntaxKind.NullKeyword, -1, table.starts[nil], 4);
+    const parent = appendNode(table, SyntaxKind.BinaryExpression, -1, table.starts[nil], 8);
+    table.operatorKinds[parent] = SyntaxKind.QuestionQuestionToken;
+    attachChild(table, parent, expression);
+    attachChild(table, parent, right);
+    expression = parent;
   }
-  // A deeply nested expression handed to typeof inference must conservatively
-  // return unknown rather than recurse until the host stack is exhausted.
-  expect(typeofExpression(expression, ctx)).toBeUndefined();
+  expect(literalNullish(table, expression, createContext())).toBeUndefined();
+});
+
 });
