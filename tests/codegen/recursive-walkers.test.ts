@@ -28,7 +28,7 @@ test("function metadata scanners handle deeply nested AST iteratively", () => {
   }
   const ctx = createContext();
   collectFunctions(table, ctx);
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcLocalCounts[0]).toBe(expected);
 });
 
