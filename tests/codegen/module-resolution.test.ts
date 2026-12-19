@@ -149,6 +149,57 @@ test("filesystem resolver reads candidate strings from caller-owned arrays", () 
   expect(resolved).toBe("/repo/node_modules/parser/index.ts");
 });
 
+test("self-host filesystem resolver accepts explicit .ts specifiers only", () => {
+  const checked: string[] = [];
+  const resolved = resolveModulePath("/repo/src/main.ts", "./model.ts", candidate => {
+    checked.push(candidate);
+    return candidate === "/repo/src/model.ts";
+  });
+
+  expect(resolved).toBe("/repo/src/model.ts");
+  expect(checked).toEqual(["/repo/src/model.ts"]);
+});
+
+test("self-host filesystem resolver tries only .ts and index.ts for extensionless specifiers", () => {
+  const checked: string[] = [];
+  const resolved = resolveModulePath("/repo/src/main.ts", "./model", candidate => {
+    checked.push(candidate);
+    return candidate === "/repo/src/model/index.ts";
+  });
+
+  expect(resolved).toBe("/repo/src/model/index.ts");
+  expect(checked).toEqual([
+    "/repo/src/model.ts",
+    "/repo/src/model/index.ts",
+  ]);
+});
+
+for (const extension of [".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json"]) {
+  test(`self-host filesystem resolver rejects ${extension} specifiers for plugin handling`, () => {
+    const checked: string[] = [];
+    const resolved = resolveModulePath("/repo/src/main.ts", `./model${extension}`, candidate => {
+      checked.push(candidate);
+      return true;
+    });
+
+    expect(resolved).toBeUndefined();
+    expect(checked).toEqual([]);
+  });
+}
+
+for (const importerExtension of [".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs"]) {
+  test(`self-host filesystem resolver rejects ${importerExtension} importers`, () => {
+    const checked: string[] = [];
+    const resolved = resolveModulePath(`/repo/src/main${importerExtension}`, "./model.ts", candidate => {
+      checked.push(candidate);
+      return true;
+    });
+
+    expect(resolved).toBeUndefined();
+    expect(checked).toEqual([]);
+  });
+}
+
 test("module export aliases resolve local declarations through packed AST byte comparisons", () => {
   const table = sourceTable("const local = 1; export { local as publicName };");
 
