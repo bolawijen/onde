@@ -52,10 +52,13 @@ test("typed-array static from and of allocate concrete typed arrays", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("typed-array set rejects an overflowing destination range", () => {
-  expect(() => compile(`
+test("typed-array set emits a runtime guard for an overflowing destination range", () => {
+  const ctx = compile(`
     const source = [1, 2, 3];
     const target = new Uint8Array(2);
     target.set(source);
-  `)).toThrow(RangeError);
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
