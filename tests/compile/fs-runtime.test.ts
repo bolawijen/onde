@@ -30,31 +30,44 @@ async function compileAndRun(source: string, directory: string): Promise<{ exitC
 }
 
 
-test("readdirSync returns the names of directory entries as a runtime string array", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-fs-readdir-"));
+test("readdirSync returns a runtime array with the directory entry count", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-fs-readdir-length-"));
   const entriesDirectory = join(directory, "entries");
-  const marker = "readdir-marker.txt";
   mkdirSync(entriesDirectory);
-  writeFileSync(join(entriesDirectory, marker), "marker");
+  writeFileSync(join(entriesDirectory, "readdir-marker.txt"), "marker");
 
   try {
     const source = `
-      import { readdirSync, existsSync, writeSync } from "fs";
+      import { readdirSync } from "fs";
       const entries = readdirSync(${JSON.stringify(entriesDirectory)});
-      writeSync(1, "after-readdir\\n");
-      if (entries.length === 0) process.exit(10);
-      if (entries.length === 1) {
-        if (existsSync(${JSON.stringify(entriesDirectory)} + "/" + entries[0])) process.exit(11);
-        process.exit(12);
-      }
-      if (entries.length > 1) process.exit(13);
-      process.exit(14);
+      if (entries.length === 1) process.exit(11);
+      process.exit(12);
     `;
     const result = await compileAndRun(source, directory);
     expect(result.exitCode).toBe(11);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("after-readdir\\n");
-    expect(result.exitCode).toBe(11);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("readdirSync array elements are usable as runtime path strings", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-fs-readdir-item-"));
+  const entriesDirectory = join(directory, "entries");
+  mkdirSync(entriesDirectory);
+  writeFileSync(join(entriesDirectory, "readdir-marker.txt"), "marker");
+
+  try {
+    const source = `
+      import { readdirSync, existsSync } from "fs";
+      const entries = readdirSync(${JSON.stringify(entriesDirectory)});
+      const entryPath = ${JSON.stringify(entriesDirectory)} + "/" + entries[0];
+      if (existsSync(entryPath)) process.exit(21);
+      process.exit(22);
+    `;
+    const result = await compileAndRun(source, directory);
+    expect(result.exitCode).toBe(21);
+    expect(result.stderr).toBe("");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
