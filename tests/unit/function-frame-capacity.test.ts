@@ -28,3 +28,22 @@ test("runtime array for-of frames reserve both hidden iteration slots", () => {
   expect(ctx.funcLocalCounts[0]).toBe(4);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("runtime array for-in frames reserve all three hidden iteration slots", () => {
+  const table = sourceTable(`
+    type LinkedSource = { specifier: string };
+    export function first(dependencies: LinkedSource[]): string {
+      let found = "";
+      for (const key in dependencies) {
+        found = key;
+      }
+      return found;
+    }
+  `);
+  const ctx = createContext();
+  generateModules(table, [], ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcLocalCounts[0]).toBe(5);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
