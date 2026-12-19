@@ -99,7 +99,7 @@ function buildReport(results: CaseResult[], revision: string): string {
     "- Cases: " + passedCases + "/" + results.length + " passed",
     "- Metric: " + manifest.methodology.timedMetric,
     "- Hyperfine: " + manifest.methodology.warmups + " warmups, " + manifest.methodology.runs + " measured runs",
-    "- Correctness: exact stdout and exit-code checks are performed for every available target before timing",
+    "- Correctness: computed cases assert exact expected values before timing; direct-output and filesystem cases validate exact output/content",
     "- Syntax isolation: TypeScript AST rejects if/switch/loop outside their dedicated case; ternary is rejected everywhere",
     "- Timed sink: result cases use process.exit with the computed value; only the console case performs console output while timed",
     "",
