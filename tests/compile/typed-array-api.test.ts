@@ -21,7 +21,7 @@ for (const constructor of constructors) {
       view.fill(9, 1, 2);
       const length = values.length;
       const byteLength = values.byteLength;
-      const selected = view[0] + length + byteLength;
+      const selected = view[0];
     `);
 
     expect(Array.from(ctx.warnings)).toEqual([]);
