@@ -3,13 +3,14 @@ import "../../src/plugins/index";
 import { generate } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
+import { modules as apiModules } from "../../src/plugins/index";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 import { SYS_CLOCK_GETTIME } from "../../src/codegen/syscall";
 
 function compileNative(source: string) {
   const ctx = createContext();
-  ctx.modules = loadModules();
+  ctx.modules = loadModules(apiModules);
   return generate(parse(toBytes(source)), ctx);
 }
 

@@ -4,6 +4,8 @@ import { generate, generateModules, createContext, moduleImports } from "../../s
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
+import { loadModules } from "../../src/plugin";
+import { modules as apiModules } from "../../src/plugins/index";
 
 test("TypeScript frontend normalizes nodes before shared packed-AST codegen", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(
@@ -90,9 +92,8 @@ test("TypeScript frontend table offsets are UTF-8 byte offsets", () => {
 });
 
 test("TypeScript frontend tables preserve plugin imports and argv output paths", async () => {
-  const { loadModules } = await import("../../src/plugin");
   const ctx = createContext();
-  ctx.modules = loadModules();
+  ctx.modules = loadModules(apiModules);
   const entry = typeScriptAstTable(parseTypeScriptSource(
     "cli.ts",
     'import { openSync } from "fs";\nconst out = Bun.argv[4];\nopenSync(out, "w");',
