@@ -8,7 +8,7 @@ async function compileAndRun(source: string, directory: string): Promise<{ exitC
   const executablePath = join(directory, "fs-runtime.elf");
   writeFileSync(sourcePath, source);
 
-  const compiler = Bun.spawn(["bun", "src/onde.ts", sourcePath, "-o", executablePath], {
+  const compiler = Bun.spawn(["bun", "node_modules/onde/index.ts", sourcePath, "-o", executablePath], {
     stdout: "pipe",
     stderr: "pipe",
   });

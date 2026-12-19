@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
-import { addWarning, assertNoUnsupported, assertSelfhostNoUnsupported, recordWarning } from "../../internal/diagnostic";
+import { addWarning, assertNoUnsupported, assertSelfhostNoUnsupported, recordWarning } from "../../diagnostic";
 
 test("selfhost diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
