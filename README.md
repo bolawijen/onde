@@ -1,85 +1,118 @@
-# onde
+# Onde
 
-**onde** is an experimental native compiler that parses TypeScript-like source with its own lexer and parser, then emits native ELF executables through a compact compiler backend.
+Onde is an experimental TypeScript-like language compiler. Its current compiler path uses Onde's own lexer/parser and AST tables, lowers supported source constructs to x86-64 machine code, and writes Linux ELF executables.
 
----
+The project is **not self-hosting yet**. The native compiler can build and run supported programs, but compiling the compiler's own source still encounters unsupported lowering constructs. See the [bootstrap checkpoint](docs/BOOTSTRAP.md) for the current verified status and [compiler roadmap](docs/COMPILER_ROADMAP.md) for the implementation plan.
 
-## ⚖️ Upstream Attribution & Open Source Notice
+## Current scope
 
-`onde` is a derivative work based on [Microsoft TypeScript](https://github.com/microsoft/TypeScript), originally licensed under the [Apache License, Version 2.0](LICENSE.txt).
+- **Frontend:** Onde's native lexer/parser and byte-backed AST tables. The main compiler path does not invoke the retained TypeScript parser.
+- **Module handling:** source-relative module resolution, dependency graph construction, and native import/linking support for the implemented subset.
+- **Backend:** direct x86-64 instruction emission and Linux ELF output, with code and writable data placed in separate segments.
+- **Builtins:** compiler-provided modules for arrays, typed arrays, buffers, collections, Math, TextEncoder, console, filesystem, path, process, and Bun APIs, subject to the implemented call shapes.
+- **CLI:** the current command is `build`. Watch mode, a project test command, JavaScript output, and GTK/native UI output are future work.
 
-- **Original Project**: [TypeScript](https://www.typescriptlang.org/) by Microsoft Corporation.
-- **Fork Checkpoint**: Forked from [**TypeScript 6.0.3**](https://github.com/microsoft/TypeScript/commits/050880ce59e30b356b686bd3144efe24f875ebc8/) — the latest and final JavaScript-based release of TypeScript before Microsoft transitioned active compiler development to [`typescript-go`](https://github.com/microsoft/typescript-go).
-- **Disclaimer**: This project is an independent open-source initiative and is **not** affiliated with, sponsored by, or endorsed by Microsoft Corporation. TypeScript is a registered trademark of Microsoft Corp.
+The produced executable currently targets **Linux x86-64**. The compiler launcher itself is a Bun script; the generated program is a native ELF executable.
 
-All original Microsoft copyright notices and third-party notices are preserved in [`LICENSE.txt`](LICENSE.txt), [`NOTICE`](NOTICE), and [`ThirdPartyNoticeText.txt`](ThirdPartyNoticeText.txt).
+## Requirements
 
----
+- [Bun](https://bun.sh/) to run the compiler and project scripts.
+- Linux x86-64 to execute the generated ELF programs.
 
-## ⚙️ Architecture & Scope
+## Build a program
 
-- **Frontend (Parser & AST):** Uses Onde's native lexer/parser and byte-backed structure-of-arrays AST. Native compilation does not load or call Microsoft's TypeScript parser.
-- **Backend (Emitter):** Custom bytecode and native ELF generator (targeting Linux x86_64).
-- **Current Status:** Direct bytecode/ELF emission.
-- **Vision:** Aims to evolve into a fast, native compiler alternative for TypeScript workflows.
+    bun ./bin/onde build ./tests/hi.ts -o /tmp/onde-hi
+    /tmp/onde-hi
 
----
+Show CLI usage:
 
-## 🚀 Getting Started
+    bun ./bin/onde --help
 
-### Prerequisites
+The command shape is:
 
-- [Bun](https://bun.sh/) (v1.0+)
+    onde build <entry.ts> -o <output>
 
-### Running / Compiling
+The output option may also be written as `--output`. The current CLI accepts one entry source, one output path, and no additional positional arguments.
 
-```bash
-# Compile with Bun
-bun ./bin/onde build ./tests/hi.ts -o ./bin/hi.onde
+## Tests
 
-# Run the generated native ELF binary (Linux x86_64)
-./bin/hi.onde
+Run all four test groups:
 
-# Compile with the native onde executable
-./bin/onde build ./tests/hi.ts -o ./bin/hi.onde
-```
+    bun run test
 
-### Tests
+Or run a group separately:
 
-Run the compiler test suite with Bun:
+    bun run test:unit
+    bun run test:parser
+    bun run test:compile
+    bun run test:codegen
 
-```bash
-bun test tests/compile
-```
+The GitHub Actions CI also runs a smoke test for the retained Stage0 compiler and a native source-bootstrap check. Stage0 is the separate legacy TypeScript-AST compiler path; its smoke test does not prove that the main native compiler is self-hosting.
 
-The compile tests are kept in focused cases under `tests/compile`; they cover
-the currently implemented compiler and runtime behavior.
+## Onde Arena
 
-### Development
+Run all benchmark cases:
 
-Build the standalone bootstrap compiler with Bun:
+    bun run arena:all
 
-```bash
-bun build --compile ./bin/onde --outfile ./bin/onde
-```
+Run a single case:
 
-Use that compiler to build a target:
+    bun arena/arena.ts arena/cases/fib.ts
 
-```bash
-./bin/onde build ./tests/hi.ts -o ./bin/hi.onde
-./bin/hi.onde
-```
+Arena compares Onde with available runtimes and compilers. It records warm execution timings, cold start, resource usage, and executable size. The current workflow uses Hyperfine with five warmups and 50 measured runs per target; timings include process startup, so small cases are not pure steady-state throughput measurements.
 
-Native compiler bootstrap is still experimental. The current compiler does not yet
-emit a working executable when compiling `node_modules/onde/index.ts`; use the Bun bootstrap
-command above to rebuild `bin/onde`. The current checkpoint and the affected
-OS-portability layers are tracked in [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md). The project
-targets native compiler bootstrap for version 0.2.0; version 0.1.0 covers simple
-programs such as `hi.ts`.
+### Latest verified snapshot
 
----
+[Onde Arena #183](https://github.com/bolawijen/onde/actions/runs/50458555633) ran on commit `44f8b8546fedd7f6036e46e2f9154045465e71d0` on 19 December 2026:
 
-## 📜 License
+- All **22/22** benchmark cases completed.
+- scriptc compiled and ran all Arena cases.
+- Native filesystem and readFileSync syscall checks passed.
+- In this workload set, Onde was faster than Bun AOT on 22/22 cases; the median per-case ratio of Bun AOT mean time to Onde mean time was **17.50x**.
+- scriptc was faster than Onde on `fib.ts` and `loop.ts`; Onde was faster on the other 20 cases.
 
-Licensed under the **Apache License, Version 2.0**.
-See [LICENSE.txt](LICENSE.txt) and [NOTICE](NOTICE) for the full license text and copyright attribution details.
+These are results for the listed workloads and CI environment, not a claim that every program or workload is faster.
+
+### Current CI snapshot
+
+[CI #4799](https://github.com/bolawijen/onde/actions/runs/50458555649) ran on the same commit. Unit, parser, compile, and codegen tests passed, as did the Stage0 smoke test. The native source-bootstrap step failed with **320 unsupported lowering diagnostics** while trying to compile the compiler source. The compiler is therefore not yet self-hosting.
+
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| `bin/onde` | Bun-launched entry point for the current Onde CLI |
+| `node_modules/onde` | Current CLI implementation |
+| `node_modules/parser`, `node_modules/ast`, `node_modules/syntax` | Native lexer/parser, AST tables, and syntax kinds |
+| `node_modules/compiler`, `node_modules/codegen` | Compiler orchestration, module linking, lowering, machine-code emission, and ELF output |
+| `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin API modules exposed to compiled programs |
+| `stage0`, `bin/stage0` | Retained legacy TypeScript-AST compiler path |
+| `tests` | Unit, parser, compile, and codegen tests |
+| `arena` | Runtime benchmark cases and Arena runners |
+| `docs` | Bootstrap checkpoint and compiler roadmap |
+
+## Project direction
+
+The current implementation focuses on the native Linux x86-64 target. The longer-term architecture aims to share the language frontend and semantic/lowering work across multiple output targets:
+
+- Native machine code.
+- JavaScript for browsers.
+- JavaScript for Node.js.
+- JavaScript for Bun.
+- GTK/native UI integration through an explicit native host and renderer.
+
+Svelte is planned as a shared UI authoring path for browser and native OS UI, with separate platform renderers. These targets are roadmap items, not current compiler capabilities. See [COMPILER_ROADMAP.md](docs/COMPILER_ROADMAP.md).
+
+## Upstream attribution and license
+
+Onde is a derivative work based on [Microsoft TypeScript](https://github.com/microsoft/TypeScript), originally licensed under the [Apache License, Version 2.0](LICENSE.txt).
+
+- **Original project:** TypeScript by Microsoft Corporation.
+- **Fork checkpoint:** TypeScript 6.0.3, before active compiler development transitioned to [typescript-go](https://github.com/microsoft/typescript-go).
+- **Disclaimer:** Onde is an independent open-source project and is not affiliated with, sponsored by, or endorsed by Microsoft Corporation. TypeScript is a registered trademark of Microsoft Corporation.
+
+Original copyright notices and third-party notices are preserved in [LICENSE.txt](LICENSE.txt), [NOTICE](NOTICE), and [ThirdPartyNoticeText.txt](ThirdPartyNoticeText.txt).
+
+## License
+
+Apache License, Version 2.0. See [LICENSE.txt](LICENSE.txt) and [NOTICE](NOTICE).

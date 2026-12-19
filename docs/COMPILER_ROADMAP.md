@@ -1,379 +1,156 @@
 # Onde Compiler Roadmap
 
-> Roadmap arsitektur dan tahapan implementasi compiler Onde. Untuk status blocker dan hasil CI terkini, lihat [SELFHOST.md](./SELFHOST.md).
-
-## Arah proyek
-
-Onde dikembangkan sebagai bahasa dan compiler self-hosted. Target eksekusi saat ini adalah machine code (backend ELF yang sedang dikembangkan), bukan runtime JavaScript, VM, atau JIT.
-
-Prinsip:
-- Self-host-first: compiler harus mampu mengompilasi source-nya sendiri dan membangun ulang dirinya.
-- Semantik bahasa mengikuti model nilai dan perilaku JavaScript/TypeScript yang ditetapkan Onde, tanpa harus menjadi JS runtime.
-- Untuk bootstrap, prioritaskan TypeScript syntax stripping yang dibutuhkan; bukan full TypeScript type checker.
-- Pisahkan frontend, semantic/lowering IR, dan backend agar target baru tidak memerlukan frontend baru.
-- Performance-first, tetapi optimasi harus didukung benchmark dan profiling.
-- SoA adalah preferensi untuk data yang cocok, bukan aturan mutlak.
-- Pertahankan TypeScript/Bun bootstrap sebagai seed sampai self-host terbukti stabil.
-
-## Peta fase
-
-| Fase | Fokus | Kriteria keluar |
-|---|---|---|
-| 0 | Kontrak dan batas compiler | Input/output tiap tahap jelas |
-| 1 | Value identity dan storage | Global, local, virtual value, dan spill punya identitas berbeda |
-| 2 | Function frame dan ABI | Parameter, call, return, dan stack alignment benar |
-| 3 | Virtual register allocation | Allocator terhubung ke lowering dan emitter |
-| 4 | Module graph dan linking | Import/export lintas module ter-resolve |
-| 5 | Frontend dan lowering | Source compiler dapat diparse dan diturunkan tanpa parser lama |
-| 6 | Object, memory, builtins, host | Runtime/host contract yang dibutuhkan compiler tersedia |
-| 7 | Self-host build | Compiler membangun dirinya dan hasilnya dapat rebuild |
-| 8 | Bootstrap independence | Jalur self-host tidak bergantung parser TypeScript lama |
-| 9 | CLI developer workflow | `onde --watch` dan `onde test` siap dipakai |
-| 10 | Performance dan optimasi | Performa compiler dan executable terukur terpisah |
-| 11 | Backend tambahan | Frontend dan IR dapat dipakai target lain |
-
-Fase menunjukkan urutan dependensi, bukan larangan mengerjakan test, diagnostic, dan benchmark secara paralel.
-
-## Fase 0 — Kontrak compiler
-
-Tetapkan kontrak dan batas tanggung jawab:
-1. Source loading dan parsing.
-2. AST dan informasi semantic.
-3. Lowering / intermediate representation (IR).
-4. Virtual value dan storage location.
-5. Control-flow graph dan data-flow analysis.
-6. Register allocation dan stack-frame layout.
-7. Target-specific instruction emission.
-8. Executable/object-file writing dan host services.
-
-Resolusi import dan symbol harus dilakukan melalui module graph dan symbol table. Codegen tidak boleh mem-parsing raw import text atau menebak symbol berdasarkan nama.
-
-**Exit criteria**
-- Setiap tahap memiliki input/output contract.
-- Unsupported syntax menghasilkan diagnostic pada tahap yang tepat.
-- Test parser, codegen, dan end-to-end menguji kontrak masing-masing.
-
-## Fase 1 — Value identity dan storage
-
-Pisahkan konsep:
-- **Virtual value/register:** identitas nilai compiler-level; tidak dibatasi jumlah register CPU.
-- **Physical register:** register CPU yang dipilih allocator dan dibatasi ABI.
-- **Local stack slot:** identitas stabil untuk binding local fungsi.
-- **Spill slot:** lokasi frame untuk virtual value yang tidak dapat terus berada di register.
-- **Global storage:** penyimpanan binding tingkat module/program, terpisah dari local fungsi.
-
-Pekerjaan:
-1. Pisahkan global storage dan local storage.
-2. Berikan setiap local identitas binding dan stack-slot yang stabil; identitas harus mengikuti lexical scope, bukan hanya nama identifier yang di-intern.
-3. Pastikan shadowing pada nested block menghasilkan slot berbeda dan lookup selalu memilih binding terdekat.
-4. Buat local read/write location-aware.
-5. Pindahkan global/module binding dari register callee-saved ke storage data yang addressable; akses global harus memakai load/store location-aware dan tidak dibatasi jumlah register.
-6. Migrasikan mutation, call argument, array, dan seluruh jalur akses local/global lain ke storage location.
-7. Pisahkan jumlah parameter fungsi dari jumlah register argumen ABI.
-8. Hapus batas enam local dari jalur produksi.
-
-**Catatan implementasi saat ini (15 Desember 2026):** Global binding mendapat slot 8-byte di `internPool` yang dipetakan sebagai segmen ELF data RW/NX. `NameLocation` global menyimpan offset data dan optional alias register untuk enam global awal; jalur data-slot telah mencakup identifier load/store, assignment, compound assignment, increment/decrement, condition operand, call argument, array/object allocation, dan akses buffer. Test compile mencakup 100 global, global array/object/typed-array, serta mutasi global dari fungsi. Jalur kompatibilitas `readNameId`/`writeNameId` masih ada sehingga migrasi global belum tuntas. Local slot identity, lexical shadowing, frame prologue/epilogue, dan rbp-relative local stack-slot helpers sudah tersedia; audit consumer local yang tersisa tetap diperlukan sebelum menganggap seluruh local access dimigrasikan. Frame sizing masih memakai estimasi AST-node sebagai upper bound, bukan prepass binding yang presisi. Register allocator masih berdiri sendiri: production lowering belum menghasilkan virtual-register IR yang dikonsumsi allocator dan spill/reload belum terintegrasi.
-
-**CI checkpoint terakhir yang selesai:** commit `b94f65274fa55e158f9286d58450eec357011316`, Actions run `49507598291`. Unit (3), parser (92), compile (166), dan codegen (64) tests lulus; bootstrap executable berhasil dibuat. Self-host lowering gate gagal dengan `3007 unsupported construct(s)`, sehingga stage 2/rebuild belum terbukti. Angka tersebut adalah diagnostic events, bukan jumlah bug unik. `Array.isArray` compile/codegen tests kini lulus.
-
-**Exit criteria**
-- 7, 16, 100, dan lebih banyak local dapat dikompilasi dan dijalankan.
-- Global dan local tidak saling menimpa.
-- Nested scope, mutation, branch, loop, dan call mempertahankan nilai.
-
-## Fase 2 — Function frame dan ABI
-
-Pekerjaan:
-1. Gunakan `rbp` sebagai frame pointer; jangan gunakan sebagai local variable register.
-2. Hubungkan frame layout dengan function emitter.
-3. Implementasikan prologue/epilogue dan frame allocation.
-4. Hubungkan parameter ke lokasi masuk dan local slot/register sesuai kontrak.
-5. Pastikan stack alignment sebelum setiap call.
-6. Tangani callee-saved/caller-saved register sesuai ABI.
-7. Pastikan return value dan jalur return konsisten.
-
-**Exit criteria**
-- Function dengan banyak local/parameter, nested call, dan return bercabang benar.
-- Stack pointer selalu memenuhi alignment ABI.
-- Frame local dan spill tidak overlap.
-
-## Fase 3 — Virtual register allocation
-
-Pekerjaan:
-1. Pastikan lowering produksi menghasilkan virtual-register use/def.
-2. Bentuk CFG dan liveness dari IR produksi.
-3. Jalankan allocator pada fungsi hasil lowering.
-4. Terapkan hasil allocation (register atau spill slot) pada emitter.
-5. Implementasikan spill store dan reload.
-6. Tangani register constraints untuk call, ABI, dan instruksi khusus.
-7. Tambahkan allocator diagnostics dan statistik.
-
-**Exit criteria**
-- Jumlah virtual value tidak dibatasi jumlah physical register.
-- Nilai live tetap benar ketika register pressure memerlukan spill.
-- Branch, loop, call, dan register reuse lulus integration tests.
-- Test tekanan register mencakup 6, 16, 64, dan 256 live values.
-
-## Fase 4 — Module graph dan linking
-
-Pekerjaan:
-1. Selesaikan import/export resolution lintas module.
-2. Resolve function dan constant symbol dari module graph.
-3. Dukung dependency transitive, deduplication, dan circular dependency sesuai kontrak.
-4. Hapus type-only import dari runtime graph.
-5. Pastikan plugin/helper emitter hanya tersedia melalui symbol/import contract yang eksplisit.
-
-**Batas import/linker yang telah diverifikasi:** Module graph memiliki resolver berbasis importer/source identity, dependency transitive, deduplication, cycle tracking, named import dan alias function, namespace import untuk function serta numeric constant, dan type-only erasure. Ini belum sama dengan dukungan ESM penuh. Default import, default export assignment, seluruh bentuk re-export, mutable module-level state, dan package resolution tidak boleh diasumsikan tersedia tanpa test/linker implementation khusus. Dependency modules masih dikompilasi melalui shared compiler tables; collision symbol lintas source harus tetap menjadi diagnostic, bukan diam-diam digabung.
-
-**Exit criteria**
-- Compiler source dan dependency graph ter-resolve tanpa missing symbol.
-- Tidak ada codegen yang membaca raw import text.
-- Test mencakup transitive import, duplicate import, cycle, dan type-only import.
-
-## Fase 5 — Frontend dan lowering
-
-Implementasikan syntax sesuai kebutuhan source compiler, dengan test per construct.
-
-Urutan awal:
-1. Identifier, literal, parenthesized expression.
-2. Unary dan binary expression.
-3. Property dan element access.
-4. Function call dan argument.
-5. Conditional expression.
-6. `if`, `while`, `for`, `for...of`.
-7. `break`, `continue`, dan `return`.
-8. Array dan object literal.
-9. Template, `new`, dan sintaks lain yang digunakan source compiler.
-10. Exception syntax seperti `try` dan `throw`, sesuai kebutuhan semantic/runtime.
-
-Setiap construct harus memiliki positive, negative, edge-case, dan end-to-end tests. Diagnostic parent tidak boleh menutupi construct child yang sebenarnya belum didukung.
-
-**Exit criteria**
-- Seluruh source compiler dapat diparse dan diturunkan melalui frontend Onde.
-- Jalur self-host tidak membutuhkan TypeScript parser adapter.
-- Syntax support memiliki test coverage yang eksplisit.
-
-## Fase 6 — Object, memory, builtins, dan host
-
-Pekerjaan:
-1. Finalisasi object layout dan property access.
-2. Tetapkan kontrak array, typed array, byte buffer, dan memory access.
-3. Pisahkan metadata length/capacity/pointer dari property-layout metadata.
-4. Implementasikan builtin yang benar-benar dibutuhkan compiler.
-5. Tetapkan host interface untuk filesystem, argv, environment, process, dan output.
-6. Pisahkan operasi host dari operasi yang harus menjadi machine code.
-7. Tambahkan negative tests untuk builtin overload dan argument shape yang belum didukung.
-
-**Exit criteria**
-- Source compiler dapat memakai struktur data dan operasi runtime yang diperlukan.
-- Tidak ada builtin/emitter yang terdaftar tanpa kontrak semantik dan test.
-- Host interface cukup untuk build compiler tanpa membocorkan ketergantungan Bun ke jalur self-host.
-
-## Fase 7 — Self-host build dan rebuild
-
-Validasi bertahap:
-1. Bootstrap TypeScript/Bun membangun compiler Onde.
-2. Compiler hasil build pertama mengompilasi source compiler yang sama.
-3. Executable hasil build pertama lulus smoke test.
-4. Compiler hasil build pertama membangun compiler lagi.
-5. Hasil build kedua lulus smoke test dan regression tests.
-
-**Exit criteria**
-- Bootstrap build tetap lulus.
-- Self-host build pertama berhasil.
-- Compiler hasil build pertama dapat membangun ulang source compiler.
-- Hasil build kedua dapat dijalankan dan lulus test.
-- Build dapat diulang dengan hasil yang konsisten.
-
-Jangan menyatakan self-host selesai hanya karena unit tests hijau atau ELF berhasil dibuat.
-
-## Fase 8 — Bootstrap independence
-
-Setelah Fase 7 lulus:
-1. Lepaskan TypeScript parser adapter dari jalur self-host.
-2. Lepaskan ketergantungan `lib/typescript.js` dari jalur self-host.
-3. Jadikan Onde compiler sebagai jalur utama pengembangan compiler.
-4. Pertahankan bootstrap sebagai recovery/distribution tool jika masih berguna.
-5. Tambahkan CI untuk memastikan jalur self-host tidak diam-diam kembali memakai parser lama.
-
-**Exit criteria**
-- Self-host build dan rebuild tidak membutuhkan parser/compiler lama.
-- Bootstrap tetap tersedia terpisah bila dibutuhkan.
-- CI menguji bootstrap dan self-host sebagai jalur yang berbeda.
-
-## Fase 9 — Performance dan optimasi
-
-Ukur dua sasaran secara terpisah.
-
-| Area | Metrik |
-|---|---|
-| Compiler | Compile time, throughput source, peak RSS, allocation |
-| Executable | Runtime, startup, memory, throughput |
-| Codegen | Instruction count, spill/reload, frame size, binary size |
-
-Prioritas optimasi setelah correctness:
-1. Register allocation, spill/reload, dan register pressure.
-2. Function call dan stack-frame overhead.
-3. Loop dan branch codegen.
-4. Array/object/memory access.
-5. String dan buffer operations.
-6. Compile-time data structures dan allocation.
-
-Gunakan Onde Arena untuk regression tracking. Pisahkan benchmark startup dari runtime compute. Jalankan workload kecil, sedang, dan besar; validasi output dan input workload agar perbandingan antar-compiler dan antar-target adil.
-
-**Exit criteria**
-- Benchmark reproducible dengan environment dan compiler flags tercatat.
-- Baseline compiler-time dan runtime tersedia.
-- Setiap optimasi menunjukkan dampak dan regression-nya.
-- Tidak ada klaim performa dari workload yang didominasi startup.
-
-## Fase 10 — Backend tambahan
-
-Setelah frontend dan semantic/lowering contract stabil, tambahkan backend lain tanpa menggandakan parser.
-
-Target masa depan:
-- Machine code / ELF (target saat ini).
-- JavaScript untuk browser.
-- JavaScript untuk Node.
-- JavaScript untuk Bun.
-- Target GTK melalui backend/runtime integration yang sesuai.
-- Target lain sesuai kebutuhan.
-
-Setiap backend harus mempertahankan semantik Onde dan mendefinisikan host/runtime capability secara eksplisit. JavaScript output adalah target compile-time, bukan perubahan arah menjadi JS VM/JIT.
-
-**Exit criteria**
-- Frontend dan semantic IR yang sama dapat dipakai lintas backend.
-- Target-specific runtime/host API terisolasi.
-- Conformance tests memastikan semantik konsisten antar-target.
-
-## Svelte — Browser UI dan OS UI
-
-Svelte menjadi salah satu jalur utama pengembangan UI Onde dengan dua target: **Browser UI** dan **OS UI**. Keduanya memakai model component dan authoring Svelte sejauh memungkinkan, tetapi tidak diasumsikan memakai renderer atau host runtime yang sama.
-
-Svelte bukan backend machine-code. Integrasinya berada di atas frontend/compiler Onde dan target platform:
-- **Browser UI:** Svelte component menjadi aplikasi web dengan output JavaScript untuk browser.
-- **OS UI:** Svelte component menjadi UI aplikasi native melalui host adapter dan renderer platform, misalnya GTK. Target OS UI tidak boleh sekadar menjalankan output DOM/browser di dalam webview lalu dianggap native.
-
-### Browser UI
-
-1. Gunakan compiler resmi Svelte sebagai jalur interop awal untuk mengubah `.svelte` menjadi JavaScript.
-2. Kompilasi output JavaScript melalui backend JS Onde setelah subset syntax, module graph, dan runtime contract memadai.
-3. Integrasikan Svelte runtime, CSS, asset pipeline, module resolution, browser APIs, dan build tooling.
-4. Uji component, props, events, bindings, reactivity, lifecycle, slots/snippets, transitions, dan SSR/hydration bila ditargetkan.
-
-### OS UI
-
-1. Definisikan OS UI host contract: window, application lifecycle, event loop, input, accessibility, layout, drawing, clipboard, filesystem, dan resource management.
-2. Buat adapter Svelte ke UI runtime native. Evaluasi apakah compiler Svelte dapat dipakai sebagai frontend dengan custom lowering, atau diperlukan transform/compiler integration khusus.
-3. Petakan component, props, events, bindings, reactivity, lifecycle, dan composition ke widget/native view model.
-4. Integrasikan renderer dan widget toolkit platform, dengan GTK sebagai target awal yang dapat dievaluasi.
-5. Pisahkan styling dan layout semantics yang khusus browser (DOM/CSS) dari styling/layout native; tentukan subset bersama dan extension platform secara eksplisit.
-6. Pastikan UI update, event dispatch, memory ownership, dan lifecycle tidak bergantung pada DOM atau browser runtime.
-
-Jangan menganggap output JavaScript Svelte untuk DOM otomatis dapat dirender sebagai GTK/native UI. Berbagi syntax dan component model tidak berarti berbagi renderer.
-
-### Tahapan implementasi
-
-1. **Svelte authoring contract:** tetapkan versi Svelte, syntax yang didukung, component model, dan conformance tests.
-2. **Browser pipeline:** buktikan build aplikasi Svelte ke JavaScript browser melalui compiler resmi.
-3. **Onde JS target:** penuhi module/runtime/browser contracts yang diperlukan agar output Svelte dapat dikompilasi oleh Onde.
-4. **Native UI prototype:** buktikan satu component Svelte dapat menjadi widget native melalui adapter/renderer GTK; validasi event, state update, layout, dan lifecycle.
-5. **Cross-target component model:** identifikasi subset component yang dapat dipakai bersama dan dokumentasikan perbedaan browser/native.
-6. **Production integration:** build graph, assets, CSS/theme, diagnostics, debugging, packaging, dan platform-specific APIs.
-
-**Exit criteria**
-- Aplikasi Svelte berjalan di browser melalui target JavaScript Onde.
-- Aplikasi Svelte dapat menghasilkan UI native melalui OS UI host, tanpa mengandalkan DOM/webview sebagai renderer.
-- Component model bersama dan perbedaan platform terdokumentasi.
-- Conformance tests mencakup props, events, bindings, reactivity, lifecycle, composition, styling/layout, dan module imports.
-- Browser dan OS UI memiliki host/runtime contract terpisah.
-- Integrasi Svelte tidak menjadi ketergantungan bootstrap atau blocker self-host compiler.
-
-## Struktur test
-
-Pemisahan berdasarkan kontrak yang diuji, bukan semata-mata apakah test menyentuh parser.
-
-| Direktori | Tanggung jawab |
-|---|---|
-| `tests/parser/` | Lexer, parser, AST, syntax |
-| `tests/codegen/` | Lowering, instruction emission, register allocation, frame, ABI |
-| `tests/compile/` | Integrasi compiler dari API hingga hasil kompilasi |
-| `tests/compile/controls/` | Integrasi control flow |
-| `tests/compile/modules/` | Integrasi module graph dan linking |
-
-Skenario `parse()` boleh berada di `tests/compile` jika yang diuji adalah perilaku compiler melalui API tersebut. Jangan menduplikasi seluruh parser unit tests di sana.
-
-## Prioritas implementasi
-
-### P0 — Fondasi yang memblokir self-host
-1. Pisahkan global/local storage.
-2. Local stack-slot identity.
-3. Function frame dengan `rbp`.
-4. Hubungkan local load/store ke frame layout.
-5. Hapus batas enam local pada jalur produksi.
-6. Integrasikan virtual-register allocator dan spill/reload.
-
-### P1 — Lengkapi jalur kompilasi source compiler
-7. Module graph dan symbol resolution.
-8. Expression lowering.
-9. Control-flow lowering.
-10. Object/memory dan builtins.
-11. Host interface dan executable boundary.
-
-### P2 — Buktikan bootstrap independence
-12. Self-host build pertama.
-13. Rebuild dari compiler hasil build pertama.
-14. Lepaskan parser lama dari jalur self-host.
-
-### P3 — CLI developer workflow (setelah self-host)
-15. Implementasikan `onde --watch`: pantau perubahan source dan dependency, lalu jalankan ulang proses build secara otomatis. Hindari rebuild yang tidak perlu dan pastikan error build tidak mematikan watcher.
-16. Implementasikan `onde test`: temukan dan jalankan test project, teruskan exit code, dan tampilkan ringkasan pass/fail yang konsisten.
-17. Integrasikan keduanya dengan project/configuration model Onde, diagnostic compiler, dan CI.
-18. Tambahkan tests untuk file change, dependency change, build failure lalu recovery, test discovery, dan test failure reporting.
-
-### P4 — Optimasi dan ekspansi
-19. Benchmark compiler dan executable secara terpisah.
-20. Optimasi berdasarkan profiling.
-21. Backend JavaScript dan target lain.
-22. Integrasi framework Svelte melalui JavaScript target.
-## Sprint awal yang disarankan
-
-### Sprint 1 — Storage dan frame
-- Audit seluruh pemakaian local/global read/write.
-- Migrasikan local ke stack-slot identity.
-- Hubungkan frame layout dan function emitter.
-- Implementasikan prologue/epilogue dengan `rbp`.
-- Hubungkan parameter dan return ke ABI.
-- Hilangkan batas enam local di jalur produksi.
-- Tambahkan integration tests 7, 16, dan 100 locals; sertakan mutation, nested call, branch, dan loop.
-
-### Sprint 2 — Register allocation
-- Hubungkan lowering ke virtual-register IR.
-- Bentuk use/def, CFG, dan liveness dari IR produksi.
-- Integrasikan allocator ke emitter.
-- Implementasikan spill/reload.
-- Tambahkan pressure tests untuk banyak live values, branch, loop, dan call.
-
-### Sprint 3 — Self-host blockers
-- Selesaikan module graph dan symbol resolution.
-- Lengkapi expression dan control-flow lowering.
-- Lengkapi object/memory, builtins, dan host contract.
-- Jalankan self-host CI dan urutkan ulang pekerjaan berdasarkan diagnostic terbaru.
-
-### Sprint 4 — CLI developer workflow (setelah self-host)
-- Rancang lifecycle dan filtering file untuk `onde --watch`.
-- Watch source dan dependency; debounce event dan hindari duplicate build.
-- Pertahankan watcher saat build gagal, lalu rebuild saat source diperbaiki.
-- Rancang test discovery dan command execution untuk `onde test`.
-- Standarkan output, exit code, dan diagnostic test.
-- Tambahkan integration tests untuk watch/recovery dan test discovery/failure.
-
-## Definition of done
-
-Compiler dianggap mencapai milestone self-host apabila:
-- Source compiler diproses frontend Onde.
-- Compiler dibangun tanpa parser TypeScript lama pada jalur self-host.
-- Executable hasil build pertama berjalan.
-- Executable tersebut membangun ulang compiler.
-- Hasil build kedua berjalan dan lulus regression tests.
-- Bootstrap tetap tersedia sebagai jalur terpisah sampai independence terbukti.
+> This roadmap separates current implementation from planned compiler targets. The verified bootstrap state is tracked in [BOOTSTRAP.md](./BOOTSTRAP.md).
+
+## Project direction
+
+Onde is intended to become a self-hosted language and multi-target compiler. The current compiler emits native Linux x86-64 ELF executables. Future JavaScript targets and UI platform integrations should reuse the same language frontend and semantic contracts rather than fork the parser.
+
+Principles:
+
+- **Self-hosting:** the compiler must build itself, run the result, and rebuild to a stable output before the old parser path can be retired.
+- **One language frontend:** parsing and language semantics should not be duplicated for each output target.
+- **Explicit target contracts:** filesystem, process, browser, UI, and other host APIs belong to explicit target/runtime interfaces.
+- **Performance with evidence:** optimize from repeatable benchmarks and profiles, not isolated timing claims.
+- **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout; do not force it onto every data structure.
+- **Keep the seed compiler:** preserve the TypeScript/Bun Stage0 implementation until native bootstrap and recovery paths are proven.
+
+## Current architecture
+
+| Layer | Current implementation | Boundary / status |
+| --- | --- | --- |
+| CLI | `bin/onde` and `node_modules/onde/index.ts` | The implemented command is `build`. |
+| Frontend | `node_modules/parser`, `node_modules/ast`, `node_modules/syntax` | Onde lexer/parser builds byte-backed AST tables. |
+| Module loading | `node_modules/compiler` and `node_modules/codegen/module-*` | Source-relative module graph and implemented import/linking subset; not a claim of full ESM/package resolution. |
+| Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
+| Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
+| Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
+| Legacy compiler | `stage0` and `bin/stage0` | Separate TypeScript-AST path retained for compatibility/bootstrap support. |
+| Register allocator | `node_modules/codegen/register-allocation.ts` | Standalone allocator; not yet consumed by production lowering/emission. |
+
+## Current verified snapshot
+
+On 19 December 2026, commit `44f8b8546fedd7f6036e46e2f9154045465e71d0` had these results:
+
+- Unit, parser, compile, and codegen suites passed in [CI #4799](https://github.com/bolawijen/onde/actions/runs/50458555649).
+- The retained Stage0 smoke test passed.
+- Native compiler bootstrap failed on the first compiler-source build with 320 unsupported lowering diagnostics. See [BOOTSTRAP.md](./BOOTSTRAP.md).
+- [Arena #183](https://github.com/bolawijen/onde/actions/runs/50458555633) completed 22/22 benchmark cases, including scriptc runtime checks and native filesystem syscall checks.
+
+Arena performance is tracked separately from compiler correctness and bootstrap. Its current measurement includes process startup.
+
+## Roadmap phases
+
+### P0 — Native bootstrap and compiler-source coverage
+
+1. Classify the current native-lowering diagnostics by shared root cause.
+2. Implement and test missing expression, call, property, and control-flow lowering required by compiler source.
+3. Keep diagnostics precise: unsupported child expressions must not be hidden by parent-level failures.
+4. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
+5. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
+
+**Exit criteria:** native compiler source build and rebuild pass on one revision, generated smoke programs execute correctly, and regression tests remain green.
+
+### P1 — Storage, frames, CFG, and register allocation
+
+1. Keep binding identity, global data, local stack slots, virtual values, physical registers, and spill slots as separate concepts.
+2. Audit every local/global read and write path across calls, assignments, objects, arrays, iteration, and conditions.
+3. Make frame sizing derive from the actual binding/local prepass rather than a loose AST-node upper bound.
+4. Produce virtual-register use/def records and a control-flow graph from production lowering.
+5. Run liveness and linear-scan allocation on that production IR.
+6. Make the emitter consume allocation locations and emit spill stores/reloads.
+7. Add integration pressure tests for nested scopes, calls, branches, loops, and large live-value sets.
+
+**Exit criteria:** no correctness dependence on the legacy direct-register path, and register/spill locations are validated by generated executable tests.
+
+### P2 — Language, module, and runtime completeness
+
+1. Expand frontend syntax and lowering from measured project requirements.
+2. Specify supported import/export forms, symbol identity, cycle behavior, type-only erasure, and package resolution.
+3. Define stable object, array, typed-array, byte-buffer, string, and memory layouts.
+4. Give every builtin/plugin a documented semantic contract and positive/negative tests for supported argument shapes.
+5. Define host interfaces for filesystem, process, argv, environment, and executable output.
+6. Keep unsupported overloads explicit; do not silently route them through a different semantic path.
+
+**Exit criteria:** the supported language and host surface is specified and covered by tests, including deliberate diagnostics for unsupported forms.
+
+### P3 — Additional output targets
+
+The frontend and semantic/lowering layers should be shared, with a target backend and host contract selected for each build.
+
+| Target | Intended output / integration | Status |
+| --- | --- | --- |
+| Native machine code | Linux x86-64 ELF executable | Current target |
+| Browser | JavaScript for browser runtime | Planned |
+| Node.js | JavaScript for Node.js runtime | Planned |
+| Bun | JavaScript for Bun runtime | Planned |
+| GTK / OS UI | Native UI host and renderer integration, not DOM/WebView masquerading as native UI | Planned |
+
+JavaScript output is a compile-time target. It does not turn Onde into a JavaScript VM or JIT. Runtime-specific APIs must be gated by the chosen target and exposed through explicit host/runtime libraries.
+
+**Exit criteria:** one frontend and shared semantic contracts can feed each target; target conformance tests verify consistent language behavior and target-specific API boundaries.
+
+### P4 — Svelte as a shared UI authoring path
+
+Svelte is planned as a component authoring model for both Browser UI and OS UI. The platform renderers remain separate.
+
+**Browser UI**
+1. Establish the Svelte version and component syntax contract.
+2. Use the official Svelte compiler as an initial interop path from `.svelte` to JavaScript.
+3. Integrate the result with Onde's Browser JavaScript target when module, runtime, browser API, CSS, and asset contracts are ready.
+4. Cover props, events, bindings, reactivity, lifecycle, composition, styling, and module imports.
+
+**OS UI**
+1. Define a native UI host contract for window lifecycle, event loop, input, accessibility, layout, drawing, clipboard, and resources.
+2. Evaluate a Svelte-to-native adapter/compiler integration and a native widget model.
+3. Prototype GTK as an initial native renderer candidate.
+4. Keep DOM and WebView assumptions out of the native rendering path.
+
+**Exit criteria:** the same documented component model can target browser JavaScript and a native UI host, with explicit platform differences and cross-target conformance tests. Svelte and UI support must not become prerequisites for native compiler bootstrap unless compiler source explicitly depends on them.
+
+### P5 — Developer workflow
+
+The current CLI implements `build`; the following are planned, not current commands:
+
+- `onde --watch`: watch source and dependencies, avoid duplicate rebuilds, and recover after a failed build.
+- `onde test`: discover project tests, run them, propagate exit status, and provide a stable summary.
+- Project configuration, diagnostics, and CI integration for both commands.
+
+**Exit criteria:** file-change, dependency-change, build-recovery, test-discovery, and failure-reporting scenarios have integration coverage.
+
+### P6 — Performance and optimization
+
+Measure compiler performance and generated-program performance separately.
+
+| Area | Metrics |
+| --- | --- |
+| Compiler | Compile time, source throughput, peak RSS, allocation volume |
+| Executable | Runtime, startup, memory, workload throughput |
+| Codegen | Instruction count, frame size, spills/reloads, binary size |
+
+Use Arena for regression tracking. Keep process startup visible in the report and add compute-heavy workloads whose runtime dominates startup. Validate outputs and inputs across all compared compilers. Treat a benchmark result as workload- and environment-specific.
+
+**Exit criteria:** reproducible baselines exist for both compilation and execution, and every optimization records its speedup and regressions.
+
+## Test layout
+
+| Directory | Contract |
+| --- | --- |
+| `tests/unit` | Small compiler and data-structure invariants |
+| `tests/parser` | Lexer, parser, AST, and syntax behavior |
+| `tests/codegen` | Lowering, instruction emission, frames, ABI, and allocator units |
+| `tests/compile` | End-to-end compiler behavior and generated executable tests |
+| `arena/cases` | Runtime benchmark workloads, not a substitute for regression tests |
+
+A parser scenario may belong in compile tests when it validates the compiler's public compile behavior. Avoid duplicating every parser unit test in the integration suite.
+
+## Native bootstrap definition of done
+
+Self-hosting is complete only when:
+
+1. The current compiler builds its own source without the retained TypeScript parser path.
+2. The generated compiler executes a known smoke program correctly.
+3. The generated compiler rebuilds the compiler source.
+4. The subsequent compiler produces a byte-for-byte stable artifact (or a documented deterministic equivalence).
+5. Regression tests pass on the same revision.
+6. CI tests the bootstrap path independently from the legacy Stage0 smoke test and Arena.
