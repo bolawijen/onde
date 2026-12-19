@@ -53,6 +53,48 @@ test("equivalent numeric and string keys collapse to one last-write-wins slot", 
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+test("safe integer property keys use numeric tokens without interning decimal names", () => {
+  const ctx = compile('let state = { 16: 1, "16": 2, 0x10: 3, 0: 4, "0": 5 };');
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const key16 = objectPropertySlot(layout, "16", ctx);
+  const key0 = objectPropertySlot(layout, "0", ctx);
+  const start = ctx.objectPropStarts[layout];
+
+  expect(key16).toBeGreaterThanOrEqual(0);
+  expect(key0).toBeGreaterThanOrEqual(0);
+  expect(ctx.objectPropCounts[layout]).toBe(2);
+  expect(ctx.objectPropValues[key16]).toBe(3);
+  expect(ctx.objectPropValues[key0]).toBe(5);
+  expect(ctx.objectPropNames[start]).toBeLessThan(-1);
+  expect(ctx.objectPropNames[start + 1]).toBeLessThan(-1);
+  expect(readIntern("16", ctx)).toBe(-1);
+  expect(readIntern("0", ctx)).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("non-canonical and largest-safe-integer keys remain interned strings", () => {
+  const ctx = compile(
+    'let state = { 1: 1, "01": 2, "1.0": 3, ' +
+    '9007199254740991: 4, "9007199254740991": 5 };',
+  );
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const one = objectPropertySlot(layout, "1", ctx);
+  const leadingZero = objectPropertySlot(layout, "01", ctx);
+  const decimal = objectPropertySlot(layout, "1.0", ctx);
+  const largestSafe = objectPropertySlot(layout, "9007199254740991", ctx);
+
+  expect(ctx.objectPropCounts[layout]).toBe(4);
+  expect(ctx.objectPropValues[one]).toBe(1);
+  expect(ctx.objectPropValues[leadingZero]).toBe(2);
+  expect(ctx.objectPropValues[decimal]).toBe(3);
+  expect(ctx.objectPropValues[largestSafe]).toBe(5);
+  expect(readIntern("1", ctx)).toBe(-1);
+  expect(readIntern("01", ctx)).toBeGreaterThanOrEqual(0);
+  expect(readIntern("1.0", ctx)).toBeGreaterThanOrEqual(0);
+  expect(readIntern("9007199254740991", ctx)).toBeGreaterThanOrEqual(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("object shorthand properties are lowered as runtime values", () => {
   const ast = parse("let value = 7; let state = { value };");
   expect(Array.from(ast.kinds).slice(0, ast.nodeCount))
