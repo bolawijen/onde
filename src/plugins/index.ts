@@ -1,10 +1,10 @@
 // Static API registry. Each spec is defined here from exported TypeScript emitters.
 import type { OndeModule } from "../plugin";
-import * as ConsoleAPI from "./console";
-import * as ProcessAPI from "./process";
-import * as PathAPI from "./path";
-import * as FsAPI from "./fs";
-import * as BunAPI from "./bun";
+import * as ConsoleAPI from "../api/Console";
+import * as ProcessAPI from "../api/Process";
+import * as PathAPI from "../api/Path";
+import * as FsAPI from "../api/Fs";
+import * as BunAPI from "../api/Bun";
 import * as MathAPI from "../api/Math";
 import * as ArrayAPI from "../api/Array";
 import * as ArrayBufferAPI from "../api/ArrayBuffer";
