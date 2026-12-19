@@ -163,7 +163,9 @@ async function bootstrap(): Promise<void> {
   console.log(`bootstrap artifacts: ${tempRoot}`);
 }
 
-void bootstrap().catch((error: unknown) => {
+void bootstrap().then(() => {
+  console.log("source bootstrap passed: bootstrap -> stage 2 -> stage 3 -> stage 4 (fixed point)");
+}).catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 });
