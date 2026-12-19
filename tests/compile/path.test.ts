@@ -6,6 +6,7 @@ import { loadModules } from "../../node_modules/compiler/plugin";
 import { dirname as pathPluginDirname } from "../../node_modules/global/path";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
+import { SYS_GETCWD } from "../../node_modules/codegen/syscall";
 
 function compileNative(source: string) {
   const ctx = createContext();
@@ -109,4 +110,38 @@ test("source path.extname and join are registered for module resolution", () => 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+
+test("path.resolve routes getcwd failures through the active exception handler", () => {
+  const ctx = compileNative(\`
+    import { resolve } from "path";
+    function resolveEntry() {
+      try { return resolve("."); }
+      catch (error) { return error; }
+    }
+  \`);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const getcwd = [0xb8, SYS_GETCWD, 0, 0, 0];
+  let getcwdIndex = -1;
+  for (let index = 0; index + getcwd.length <= code.length; index++) {
+    if (getcwd.every((byte, offset) => code[index + offset] === byte)) {
+      getcwdIndex = index;
+      break;
+    }
+  }
+  expect(getcwdIndex).toBeGreaterThanOrEqual(0);
+
+  const errorCheck = [0x48, 0x81, 0xf8, 0x01, 0xf0, 0xff, 0xff, 0x0f, 0x82];
+  let errorCheckIndex = -1;
+  for (let index = getcwdIndex + getcwd.length; index + errorCheck.length <= code.length; index++) {
+    if (errorCheck.every((byte, offset) => code[index + offset] === byte)) {
+      errorCheckIndex = index;
+      break;
+    }
+  }
+  expect(errorCheckIndex).toBeGreaterThan(getcwdIndex);
 });
