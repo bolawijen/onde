@@ -46,5 +46,5 @@ jobs:
       - name: Make bootstrap executable
         run: chmod +x ./bin/onde
 
-      - name: Verify self-host bootstrap
-        run: bun run selfhost
+      - name: Verify compiler bootstrap
+        run: bun run bootstrap

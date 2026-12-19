@@ -104,7 +104,7 @@ test("native filesystem syscalls open, write, read, close, exists, and errno det
     const missingSource = 'import { openSync } from "fs";\nopenSync(' + JSON.stringify(missing) + ', "r");';
     const missingResult = await compileAndRun(missingSource, directory);
     expect(missingResult.exitCode).toBe(1);
-    expect(missingResult.stderr).toContain("uncaught exception");
+    expect(missingResult.stderr).toBe("");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

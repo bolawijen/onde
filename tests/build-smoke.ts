@@ -27,16 +27,16 @@ if (answer === 42) {
   if (total === 26) {
     if (order === 12) {
       if (assigned[0] === 99) {
-        console.log("self-host runtime passed");
+        console.log("native compiler smoke passed");
       } else {
-        console.log("self-host indexed value failed");
+        console.log("native compiler indexed value failed");
       }
     } else {
-      console.log("self-host assignment order failed");
+      console.log("native compiler assignment order failed");
     }
   } else {
-    console.log("self-host loop failed");
+    console.log("native compiler loop failed");
   }
 } else {
-  console.log("self-host function failed");
+  console.log("native compiler function failed");
 }

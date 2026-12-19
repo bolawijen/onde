@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseSourceText } from "../../node_modules/parser/source";
-import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../node_modules/codegen";
+import { generate, generateModules, createContext, configureBuildContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../node_modules/codegen";
 import { loadModules } from "../../plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { readIntern, readInternText, readUtf8 } from "../../name";
@@ -113,7 +113,7 @@ test("native frontend tables preserve plugin imports and argv output paths", asy
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native frontend retains only the Bytes class identity needed by selfhost", () => {
+test("native frontend retains only the Bytes class identity needed by compiler", () => {
   const source = nativeAst(
     "bytes.ts",
     "export class Bytes { buffer: Uint8Array; length = 0; constructor() {} push(value: number) {} }",
@@ -298,7 +298,7 @@ test("imported codegen visit keeps AstTable lowering when call-site layout is pa
 });
 
 
-test("selfhost module chain preserves AstTable metadata through index re-export", async () => {
+test("compiler module chain preserves AstTable metadata through index re-export", async () => {
   const codegenText = await Bun.file("node_modules/codegen/codegen.ts").text();
   const entryId = "/node_modules/compiler/index.ts";
   const indexId = "/node_modules/codegen/index.ts";
@@ -313,7 +313,7 @@ test("selfhost module chain preserves AstTable metadata through index re-export"
   );
   const codegen = nativeAst(codegenId, codegenText);
   const ctx = createContext();
-  configureSelfhostContext(ctx);
+  configureBuildContext(ctx);
 
   generateModules(
     entry,
@@ -352,7 +352,7 @@ test("actual Onde entry -> compiler -> codegen index -> codegen source chain low
   const codegenIndex = nativeAst(codegenIndexId, codegenIndexText);
   const codegen = nativeAst(codegenId, codegenText);
   const ctx = createContext();
-  configureSelfhostContext(ctx);
+  configureBuildContext(ctx);
 
   generateModules(
     entry,
@@ -376,7 +376,7 @@ test("actual Onde entry -> compiler -> codegen index -> codegen source chain low
 });
 
 
-test("actual selfhost dependency graph preserves AstTable visit metadata", async () => {
+test("actual compiler dependency graph preserves AstTable visit metadata", async () => {
   const entryId = process.cwd() + "/node_modules/onde/index.ts";
   const entryText = await Bun.file(entryId).text();
   const entry = nativeAst(entryId, entryText);
@@ -435,7 +435,7 @@ test("actual selfhost dependency graph preserves AstTable visit metadata", async
 
   const ctx = createContext();
   ctx.modules = loadModules(apiModules);
-  configureSelfhostContext(ctx);
+  configureBuildContext(ctx);
   generateModules(entry, modules, ctx, entryId, imports);
 
   expect(modules.length).toBeGreaterThan(10);

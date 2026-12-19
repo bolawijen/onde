@@ -70,11 +70,11 @@ Use that compiler to build a target:
 ./bin/hi.onde
 ```
 
-Native self-hosting is still experimental. The current compiler does not yet
+Native compiler bootstrap is still experimental. The current compiler does not yet
 emit a working executable when compiling `node_modules/onde/index.ts`; use the Bun bootstrap
 command above to rebuild `bin/onde`. The current checkpoint and the affected
-OS-portability layers are tracked in [SELFHOST.md](SELFHOST.md). The project
-targets native self-hosting for version 0.2.0; version 0.1.0 covers simple
+OS-portability layers are tracked in [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md). The project
+targets native compiler bootstrap for version 0.2.0; version 0.1.0 covers simple
 programs such as `hi.ts`.
 
 ---

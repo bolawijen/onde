@@ -147,7 +147,7 @@ export function warnUnsupported(node: ts.Node|AstTable, message: string, ctx: Co
   }
 }
 
-// A self-host artifact must not silently omit code after any unsupported
+// A native build must not silently omit code after any unsupported
 // lowering diagnostic. Normal compilation can still surface these as warnings.
 export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number): void {
   const warningCount = ctx.warningMessages.length;
@@ -160,13 +160,13 @@ export function assertNoUnsupported(ctx: CompilerContext, detailLimit?: number):
     details += `${index + 1}. ${withoutByteOffsets(ctx.warningMessages[index])}`;
   }
   const remaining = warningCount - limit;
-  throw `selfhost lowering reached ${warningCount} unsupported construct(s)\n` +
+  throw `native lowering reported ${warningCount} unsupported construct(s)\n` +
     details +
     (remaining > 0 ? `\n... and ${remaining} more` : "");
 }
 
 
-export function assertSelfhostNoUnsupported(ctx: CompilerContext): void {
+export function assertCompleteLowering(ctx: CompilerContext): void {
   const messages = ctx.warningMessages;
   const warningCount = messages.length;
   if (warningCount === 0) return;
@@ -178,7 +178,7 @@ export function assertSelfhostNoUnsupported(ctx: CompilerContext): void {
     if (index > 0) details += "\n";
     details += `${index + 1}. ${messages[index]}`;
   }
-  throw `selfhost lowering reached ${warningCount} unsupported construct(s)\n${details}`;
+  throw `native lowering reported ${warningCount} unsupported construct(s)\n${details}`;
 }
 
 // pretty-error.ts

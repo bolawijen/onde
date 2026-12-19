@@ -2,10 +2,9 @@
 
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
-import { isCompilerSource } from "../../node_modules/parser/selfhost-mode";
 import { createContext } from "../../node_modules/codegen/context";
 import * as codegen from "../../node_modules/codegen";
-import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
+import { parseSourceText } from "../../node_modules/parser/source";
 
 test("bare function return writes the undefined value to rax", () => {
   const ctx = compile("function empty() { return; }");
@@ -147,29 +146,18 @@ test("String.startsWith lowers runtime Bun.argv strings through the string plugi
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("self-host inline invocation helper lowers a runtime argv prefix", () => {
-  const source = parseTypeScriptSource(
-    "src/onde.ts",
-    `
+test("CLI inline invocation helper lowers a runtime argv prefix", () => {
+  const source = parseSourceText(`
       function isInlineInvocation(): boolean { return Bun.argv[2].startsWith("-e") || Bun.argv[2] === "--eval"; }
       const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
       if (isInlineInvocation()) {
         let sourcePath = "inline.ts";
         let sourceText = Bun.argv[3];
       }
-    `,
-  ) as Parameters<typeof typeScriptAstTable>[0];
-  const ctx = codegen.generate(typeScriptAstTable(source), createContext());
+    `);
+  const ctx = codegen.generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(2);
-});
-test("self-host compiler source detection accepts supported path forms", () => {
-  expect(isCompilerSource("node_modules/onde/index.ts")).toBe(true);
-  expect(isCompilerSource("/workspace/onde/node_modules/onde/index.ts")).toBe(true);
-  expect(isCompilerSource("C:\\workspace\\onde\\node_modules\\onde\\index.ts")).toBe(true);
-  expect(isCompilerSource("src/other.ts")).toBe(false);
-  expect(isCompilerSource("foosrc/onde.ts")).toBe(false);
-  expect(isCompilerSource("/workspace/src/other-onde.ts")).toBe(false);
 });

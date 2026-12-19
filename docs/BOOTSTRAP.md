@@ -1,14 +1,14 @@
-# Bootstrap and self-host checkpoint
+# Native compiler build checkpoint
 
-## Checkpoint 0.2.0: compiler self-host
+## Checkpoint 0.2.0: compiler bootstrap
 
 Version **0.1.0** can compile and run a simple program such as `hi.ts`.
 Version **0.2.0** targets a compiler that can compile its own source, then
 rebuild itself successfully.
 
 **Current status: BLOCKED. The native compiler is not yet proven to
-self-host. The latest branch CI is blocked in compile tests, so the bootstrap
-executable/self-host gates have not run on the current revision. Keep the
+bootstrap. The latest branch CI is blocked in compile tests, so the bootstrap
+executable/build gates have not run on the current revision. Keep the
 TypeScript/Bun implementation as the bootstrap seed; do not retire its parser.
 
 Current branch head:
@@ -18,8 +18,8 @@ The latest inspected CI run reports **331 passed, 37 failed**. The failures
 are concentrated in the module graph/linker (deep star re-exports, symbol
 identity, named and namespace imports, and transitive dependencies), plus
 three arithmetic/property-typing cases and one TypeScript frontend export
-case. The compile-test job fails before codegen, bootstrap, or self-host
-verification can run. No current-revision self-host diagnostic inventory is
+case. The compile-test job fails before codegen, bootstrap, or bootstrap
+verification can run. No current-revision bootstrap diagnostic inventory is
 available; the historical unsupported-construct count below must not be
 treated as current.
 
@@ -31,11 +31,11 @@ the loop case remains slower than scriptc. Several scriptc case results are
 absent; Arena must expose compiler build failures rather than silently omit
 those targets.
 
-## Scope boundary: self-host versus UI targets
+## Scope boundary: bootstrap versus UI targets
 
-The self-host checkpoint is the native machine-code compiler path. Browser UI
+The native compiler build checkpoint is the machine-code compiler path. Browser UI
 and OS UI are later platform/product targets and are **not prerequisites** for
-retiring the TypeScript parser or proving compiler self-hosting.
+retiring the TypeScript parser or proving compiler native bootstrap.
 
 Svelte is planned as a shared UI authoring path with distinct platform
 integrations:
@@ -43,10 +43,10 @@ integrations:
 - **OS UI:** Svelte components target a native UI host/renderer (GTK is an
   initial candidate), without treating DOM or a WebView as native rendering.
 
-Keep these efforts outside the self-host critical path. The compiler must first
-satisfy the bootstrap, self-host build, and rebuild acceptance criteria below.
+Keep these efforts outside the bootstrap critical path. The compiler must first
+satisfy the compiler build and rebuild acceptance criteria below.
 Svelte, browser runtime, GTK, CSS, and UI rendering support must not be added
-to the self-host blocker list unless compiler source itself explicitly depends
+to the bootstrap blocker list unless compiler source itself explicitly depends
 on them.
 
 The platform/UI architecture and its phased work belong in
@@ -67,7 +67,7 @@ bun build --compile ./src/onde.ts --outfile ./bin/onde
 ```
 
 This only verifies the Bun-built bootstrap executable and its output program.
-It does **not** prove that the self-host compiler works.
+It does **not** prove that the bootstrap compiler works.
 
 ## Late### Current branch head: `203d0a731772988b33dcb608907dcfb1f525890a`
 
@@ -85,13 +85,13 @@ GitHub Actions CI run [49745183363](https://github.com/bolawijen/onde/actions/ru
   numeric properties, and wide immediate multiplication.
 - One failure is TypeScript frontend default-export assignment handling.
 - Unit and parser tests pass. Codegen tests, bootstrap executable build, and
-  self-host bootstrap/rebuild were skipped because compile tests failed.
+  compiler build/rebuild verification was skipped because compile tests failed.
 - ElementAccess/array/numeric-separator tests pass in this run.
 
 The 33 module failures are likely shared-root-cause clusters, not 33 separate
-features. Fix the module graph/linker cluster first: self-host compiler sources
+features. Fix the module graph/linker cluster first: bootstrap compiler sources
 cannot be reliably assembled from their imports until this gate is green.
-Only then can a current-revision self-host diagnostic scan establish the next
+Only then can a current-revision bootstrap diagnostic scan establish the next
 unsupported syntax/lowering inventory.
 
 , and frontend blockers.
@@ -111,9 +111,9 @@ Onde Arena run [49730732561](https://github.com/bolawijen/onde/actions/runs/4973
   cases. Make failed builds visible per case instead of silently excluding
   the target.
 
-### Historical self-host checkpoint (not current evidence)
+### Historical bootstrap checkpoint (not current evidence)
 
-The last inspected self-host lowering result remains commit
+The last inspected bootstrap lowering result remains commit
 `b94f65274fa55e158f9286d58450eec357011316`, Actions run
 [49507598291](https://github.com/bolawijen/onde/actions/runs/49507598291):
 
@@ -122,14 +122,14 @@ The last inspected self-host lowering result remains commit
 - Compile tests: **passed** (166 tests across 53 files).
 - Codegen tests: **passed** (64 tests across 17 files).
 - Bootstrap executable build: **passed**.
-- Self-host lowering gate: **failed** before stage 2/rebuild.
+- Bootstrap lowering gate: **failed** before stage 2/rebuild.
 - The gate reported 2,999 unsupported constructs; the log inventory
   contained 3,007 diagnostic events. These are not counts of unique
   unsupported construct kinds.
 
-Treat this only as historical evidence. It is not the self-host status of
-`0c2d7da`. A new self-host measurement requires a CI run that reaches the
-self-host gate on the current revision.
+Treat this only as historical evidence. It is not the bootstrap status of
+`0c2d7da`. A new bootstrap measurement requires a CI run that reaches the
+bootstrap gate on the current revision.
 
 ## Blockers, ordered by dependency
 
@@ -137,14 +137,14 @@ The order below follows the dependency graph: the compiler must first understand
 its source and modules, then represent and lower values/control flow, then
 allocate machine resources and connect the host. These are work areas, not a
 claim that there are exactly eight independent bugs. Re-scan the latest
-self-host diagnostics after each foundational fix; old diagnostic counts are
+bootstrap diagnostics after each foundational fix; old diagnostic counts are
 not a current inventory.
 
 1. **Frontend completeness and parser boundary**
    - The TypeScript/Bun bootstrap parser remains the seed path.
    - The SoA frontend must parse every compiler source file needed by the
      build and expose all syntax/semantic information required downstream.
-   - The self-host path must not depend on the legacy TypeScript parser
+   - The bootstrap path must not depend on the legacy TypeScript parser
      adapter or `lib/typescript.js`.
    - Keep the bootstrap parser until the replacement path passes the full
      compiler-source parse, bootstrap, self-build, and rebuild checks.
@@ -180,7 +180,7 @@ not a current inventory.
      mutation, calls, branches, and loops.
 
 4. **Expression lowering**
-   - Self-host diagnostics have included binary expressions, property and
+   - Bootstrap diagnostics have included binary expressions, property and
      element access, calls/arguments, conditional expressions, `new`,
      templates, unary/postfix expressions, and parenthesized expressions.
    - Implement and test each construct independently. A parent diagnostic
@@ -224,7 +224,7 @@ not a current inventory.
      either be supported by the compiler or exposed through a deliberately
      small host interface.
    - Keep orchestration requiring Bun process APIs outside source compiled by
-     the self-host path until an explicit host contract exists.
+     the bootstrap path until an explicit host contract exists.
 
 ## Acceptance criteria before retiring the old parser
 
@@ -235,7 +235,7 @@ All of the following must pass on the same source revision:
    without invoking the TypeScript parser adapter.
 3. The module graph resolves every runtime import and exported symbol needed
    by the compiler; type-only imports do not become runtime edges.
-4. The self-host compiler builds a working executable from the compiler
+4. The bootstrap compiler builds a working executable from the compiler
    sources. It must create a valid output file and execute the generated
    `tests/hi.ts` program with the expected output and exit status.
 5. That generated compiler builds the same compiler source again, and the
@@ -247,7 +247,7 @@ All of the following must pass on the same source revision:
 
 A successful Bun build, a green unit-test suite, a zero exit status from a
 no-op executable, or an ELF file existing on disk is not sufficient evidence
-of self-hosting.
+of native bootstrap.
 
 ## Portability inventory for another OS
 
