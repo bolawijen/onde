@@ -1758,3 +1758,18 @@ test("native parser: imported function aliases preserve AstTable parameter layou
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("linker materializes multi-declarator constants before resolving multiple named imports", () => {
+  const ctx = link(
+    'import { FIRST as left, SECOND as right } from "./values"; let result = left + right;',
+    [{
+      specifier: "./values",
+      source: "const A = 1, B = 2; const C = 3; export const FIRST = A + C, SECOND = B + C;",
+    }],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(Array.from(ctx.constantValues)).toEqual(expect.arrayContaining([4, 5]));
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
