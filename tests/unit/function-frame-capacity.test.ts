@@ -2,6 +2,13 @@ import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
 import { generateModules } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
+import {
+  controlFlowFrameOffset,
+  createFunctionFrameLayout,
+  localFrameOffset,
+  spillFrameSlotOffset,
+} from "../../node_modules/codegen/frame-layout";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../../node_modules/parser/parse";
 
 function sourceTable(source: string) {
@@ -10,8 +17,24 @@ function sourceTable(source: string) {
   return parse(bytes);
 }
 
-test("runtime array for-of frames reserve both hidden iteration slots", () => {
-  const table = sourceTable(`
+function compile(source: string) {
+  const table = sourceTable(source);
+  const ctx = createContext();
+  generateModules(table, [], ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  return { table, ctx };
+}
+
+function nodesOfKind(table: ReturnType<typeof sourceTable>, kind: number): number[] {
+  const nodes: number[] = [];
+  for (let index = 0; index < table.kinds.length; index++)
+    if (table.kinds[index] === kind) nodes.push(index);
+  return nodes;
+}
+
+test("runtime array for-of uses function control-flow slots, not local bindings", () => {
+  const { table, ctx } = compile(`
     type LinkedSource = { specifier: string };
     export function first(dependencies: LinkedSource[]): LinkedSource | undefined {
       let found: LinkedSource | undefined;
@@ -21,26 +44,70 @@ test("runtime array for-of frames reserve both hidden iteration slots", () => {
       return found;
     }
   `);
-  const ctx = createContext();
-  generateModules(table, [], ctx);
 
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcLocalCounts[0]).toBe(4);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.funcLocalCounts[0]).toBe(2);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(2);
+  expect(ctx.funcControlFlowSlotMaps[0].get(nodesOfKind(table, SyntaxKind.ForOfStatement)[0])).toBe(0);
 });
 
-test("runtime array for-in frames reserve all three hidden iteration slots", () => {
-  const table = sourceTable(`
+test("runtime array for-in uses its planned three-slot function state", () => {
+  const { table, ctx } = compile(`
     type LinkedSource = { specifier: string };
     export function first(dependencies: LinkedSource[]): number {
       for (const key in dependencies) {}
       return 1;
     }
   `);
-  const ctx = createContext();
-  generateModules(table, [], ctx);
 
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcLocalCounts[0]).toBe(4);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.funcLocalCounts[0]).toBe(1);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(3);
+  expect(ctx.funcControlFlowSlotMaps[0].get(nodesOfKind(table, SyntaxKind.ForInStatement)[0])).toBe(0);
+});
+
+test("sibling runtime loops reuse one function control-flow range", () => {
+  const { table, ctx } = compile(`
+    export function repeated(first: number[], second: number[], third: number[]): number {
+      for (const a of first) {}
+      for (const b of second) {}
+      for (const c of third) {}
+      return 0;
+    }
+  `);
+
+  const loops = nodesOfKind(table, SyntaxKind.ForOfStatement);
+  expect(loops).toHaveLength(3);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(2);
+  expect(loops.map(node => ctx.funcControlFlowSlotMaps[0].get(node))).toEqual([0, 0, 0]);
+});
+
+test("nested runtime loops receive disjoint function control-flow ranges", () => {
+  const { table, ctx } = compile(`
+    type LinkedSource = { specifier: string };
+    export function nested(outer: LinkedSource[], inner: LinkedSource[]): number {
+      for (const value of outer) {
+        for (const key in inner) {}
+      }
+      return 1;
+    }
+  `);
+
+  const forOf = nodesOfKind(table, SyntaxKind.ForOfStatement);
+  const forIn = nodesOfKind(table, SyntaxKind.ForInStatement);
+  expect(forOf).toHaveLength(1);
+  expect(forIn).toHaveLength(1);
+  const planned = ctx.funcControlFlowSlotMaps[0];
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(5);
+  expect(planned.get(forOf[0])).toBe(0);
+  expect(planned.get(forIn[0])).toBe(2);
+});
+
+test("function frames keep local, control-flow, and spill ranges disjoint", () => {
+  const frame = createFunctionFrameLayout(2, 1, 3);
+
+  expect(frame.localSlots).toBe(2);
+  expect(frame.controlFlowSlots).toBe(3);
+  expect(frame.spillSlots).toBe(1);
+  expect(frame.slotCount).toBe(6);
+  expect(controlFlowFrameOffset(frame, 0)).toBe(localFrameOffset(frame, 1) - 8);
+  expect(spillFrameSlotOffset(frame, 0)).toBe(controlFlowFrameOffset(frame, 2) - 8);
 });
