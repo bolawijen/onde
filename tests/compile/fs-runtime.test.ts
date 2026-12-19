@@ -83,3 +83,26 @@ test("native filesystem syscalls open, write, read, close, exists, and errno det
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("writeSync returns the number of UTF-8 bytes written", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-fs-write-result-"));
+  const target = join(directory, "payload.txt");
+
+  try {
+    const source = `
+      import { openSync, writeSync, closeSync } from "fs";
+      const fd = openSync(${JSON.stringify(target)}, "w");
+      const written = writeSync(fd, "café");
+      const emptyWritten = writeSync(fd, "");
+      closeSync(fd);
+      if (written === 5 && emptyWritten === 0) process.exit(31);
+      process.exit(32);
+    `;
+    const result = await compileAndRun(source, { cwd: directory });
+    expect(result.exitCode).toBe(31);
+    expect(result.stderr).toBe("");
+    expect(readFileSync(target, "utf8")).toBe("café");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
