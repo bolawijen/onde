@@ -9,6 +9,7 @@ import { nodeLength } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { PARAM_LAYOUT_AST_TABLE } from "../../node_modules/codegen/context";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
+import { functionIdentifierId } from "../../node_modules/codegen/functions";
 
 function nativeAst(_fileName: string, source: string) {
   return parseSourceText(source);
@@ -22,7 +23,7 @@ test("native parser AST feeds the native code generator", () => {
   const ctx = generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -95,7 +96,7 @@ test("native frontend table offsets are UTF-8 byte offsets", () => {
   const ctx = generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
 });
 
 test("native frontend tables preserve plugin imports and argv output paths", async () => {
@@ -200,7 +201,7 @@ let result = next(41);`,
   const ctx = generateModules(entry, [], createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(2);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(2);
   expect(ctx.callFuncs).toEqual([1]);
   expect(ctx.funcOffsets[1]).toBe(ctx.funcOffsets[0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -230,7 +231,7 @@ test("parseSourceText preserves AstTable parameter metadata for indexed property
   );
   const ctx = generate(source, createContext());
 
-  const visitIndex = ctx.funcNames.findIndex(id => readInternText(id, ctx) === "visit");
+  const visitIndex = ctx.funcIdentifierIndexes.findIndex((_, index) => readInternText(functionIdentifierId(index, ctx), ctx) === "visit");
   expect(visitIndex).toBeGreaterThanOrEqual(0);
   const parameterStart = ctx.funcParamStarts[visitIndex];
   expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
@@ -257,7 +258,7 @@ test("codegen visit AstTable fields lower from the real source declaration", asy
   );
   const source = nativeAst("codegen-visit.ts", snippet);
   const ctx = generate(source, createContext());
-  const visitIndex = ctx.funcNames.findIndex(id => readInternText(id, ctx) === "visit");
+  const visitIndex = ctx.funcIdentifierIndexes.findIndex((_, index) => readInternText(functionIdentifierId(index, ctx), ctx) === "visit");
   expect(visitIndex).toBeGreaterThanOrEqual(0);
   const parameterStart = ctx.funcParamStarts[visitIndex];
   expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
@@ -443,8 +444,8 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
   const codegenModule = modules.find(module => module.sourceId.endsWith("/node_modules/codegen/codegen.ts"));
   expect(codegenModule).toBeDefined();
 
-  const visitIndices = ctx.funcNames.map((id, index) => index).filter(index =>
-    readInternText(ctx.funcNames[index], ctx) === "visit" &&
+  const visitIndices = ctx.funcIdentifierIndexes.map((_, index) => index).filter(index =>
+    readInternText(functionIdentifierId(index, ctx), ctx) === "visit" &&
     ctx.funcSources[index]?.source.length === codegenModule?.ast.source.length
   );
   if (visitIndices.length < 2) {
