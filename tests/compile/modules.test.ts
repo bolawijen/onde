@@ -704,6 +704,104 @@ test("star re-exports traverse cyclic module graphs without recursion loops", ()
   expect(ctx.callFuncs).toHaveLength(1);
 });
 
+test("linker rejects named imports made ambiguous by star re-exports", () => {
+  const ctx = link(
+    'import { answer } from "./barrel"; let result = answer();',
+    [
+      { specifier: "./barrel", source: 'export * from "./first"; export * from "./second";' },
+      { specifier: "./first", source: "export function answer() { return 1; }" },
+      { specifier: "./second", source: "export function answer() { return 2; }" },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([
+    'linked module "./barrel" imported by "<entry>" does not export member "answer"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("linker preserves one binding forwarded by multiple star re-exports", () => {
+  const ctx = link(
+    'import { answer } from "./barrel"; let result = answer();',
+    [
+      { specifier: "./barrel", source: 'export * from "./first"; export * from "./second";' },
+      { specifier: "./first", source: "export function answer() { return 42; }" },
+      { specifier: "./second", source: 'export * from "./first";' },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("explicit named re-exports take precedence over conflicting star exports", () => {
+  const entry = parse("");
+  const preferred = parse("export function answer() { return 1; }");
+  const other = parse("export function answer() { return 2; }");
+  const barrel = parse('export { answer } from "./preferred"; export * from "./other";');
+  const dependencies = [
+    { specifier: "./barrel", ast: barrel },
+    { specifier: "./preferred", ast: preferred },
+    { specifier: "./other", ast: other },
+  ];
+
+  expect(resolveExportBinding(barrel, "answer", entry, undefined, dependencies, undefined)).toEqual({
+    source: preferred,
+    localName: "answer",
+  });
+});
+
+test("star re-exports accept repeated identical graph edges", () => {
+  const entry = parse('import { answer } from "./barrel"; answer();');
+  const barrel = parse('export * from "./values";');
+  const values = parse("export function answer() { return 42; }");
+  const ctx = generateModules(
+    entry,
+    [
+      { specifier: "./barrel", sourceId: "/src/barrel.ts", ast: barrel },
+      { specifier: "./values", sourceId: "/src/values.ts", ast: values },
+    ],
+    createContext(),
+    "/src/entry.ts",
+    [
+      { importerId: "/src/entry.ts", specifier: "./barrel", sourceId: "/src/barrel.ts" },
+      { importerId: "/src/barrel.ts", specifier: "./values", sourceId: "/src/values.ts" },
+      { importerId: "/src/barrel.ts", specifier: "./values", sourceId: "/src/values.ts" },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(1);
+});
+
+test("star re-exports reject conflicting duplicate graph edges", () => {
+  const entry = parse('import { answer } from "./barrel"; answer();');
+  const barrel = parse('export * from "./values";');
+  const values = parse("export function answer() { return 42; }");
+  const other = parse("export function answer() { return 7; }");
+  const ctx = generateModules(
+    entry,
+    [
+      { specifier: "./barrel", sourceId: "/src/barrel.ts", ast: barrel },
+      { specifier: "./values", sourceId: "/src/values.ts", ast: values },
+      { specifier: "./other", sourceId: "/src/other.ts", ast: other },
+    ],
+    createContext(),
+    "/src/entry.ts",
+    [
+      { importerId: "/src/entry.ts", specifier: "./barrel", sourceId: "/src/barrel.ts" },
+      { importerId: "/src/barrel.ts", specifier: "./values", sourceId: "/src/values.ts" },
+      { importerId: "/src/barrel.ts", specifier: "./values", sourceId: "/src/other.ts" },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([
+    'linked module "./barrel" imported by "<entry>" does not export member "answer"',
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("namespace imports resolve named re-exports to factory functions", () => {
   const reexport = parse('export { createContext } from "./context";');
   expect(reexport.kinds[reexport.firstChildren[0]]).toBe(279);
