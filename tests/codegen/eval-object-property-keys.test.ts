@@ -3,8 +3,8 @@ import { compile, parse } from "../harness";
 import { readIntern } from "../../src/name";
 import {
   objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED, PROP_UNKNOWN,
-} from "../../src/codegen/tables";
-import { SyntaxKind } from "../../src/parser/syntax";
+} from "../../src/node_modules/compiler/tables";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 
 test("native parser emits string and numeric object property names", () => {
   const ast = parse('let state = { "display-name": 7, 0x10: 8, 1.5: 9 };');

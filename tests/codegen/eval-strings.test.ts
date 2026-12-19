@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { argvIndex, stringLiteralValue } from "../../src/codegen/eval-strings";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { argvIndex, stringLiteralValue } from "../../src/node_modules/compiler/eval-strings";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function node(source: string, kind: SyntaxKind): { ast: ReturnType<typeof parse>; index: number } {

@@ -1,16 +1,16 @@
 import { expect, test } from "bun:test";
 import * as ts from "typescript";
-import createContext from "../../src/codegen/context";
+import createContext from "../../src/node_modules/compiler/context";
 import { writeIntern } from "../../src/name";
-import { isIntegerExpression } from "../../src/codegen/eval-integers";
+import { isIntegerExpression } from "../../src/node_modules/compiler/eval-integers";
 import {
   isBooleanConditionSupported,
   isBooleanOperandSupported,
   isStringValue,
   knownTruthiness,
   literalNullishness,
-} from "../../src/codegen/eval-predicates";
-import { SyntaxKind } from "../../src/parser/syntax";
+} from "../../src/node_modules/compiler/eval-predicates";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function expression(source: string, kind: SyntaxKind) {

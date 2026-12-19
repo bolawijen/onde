@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/codegen";
+import { createContext, generate } from "../../src/node_modules/compiler";
 import {
   isArgvRuntimeString,
   isConditionalRuntimeString,
   isRuntimeStringExpression,
   isStringValueNode,
-} from "../../src/codegen/eval-runtime-strings";
-import { SyntaxKind } from "../../src/parser/syntax";
+} from "../../src/node_modules/compiler/eval-runtime-strings";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function node(source: string, kind: SyntaxKind): { ast: ReturnType<typeof parse>; index: number } {
@@ -51,8 +51,8 @@ test("runtime string analysis recognizes argv values and comparisons", () => {
   expect(isArgvRuntimeString(comparison.ast, comparison.index)).toBe(true);
 });
 
-import { expr } from "../../src/codegen/eval";
-import { createContext } from "../../src/codegen/context";
+import { expr } from "../../src/node_modules/compiler/eval";
+import { createContext } from "../../src/node_modules/compiler/context";
 
 test("native expression lowering folds a static template expression", () => {
   const table = parse('const message = `hello ${"onde"}`;');

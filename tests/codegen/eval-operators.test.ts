@@ -2,22 +2,22 @@ import { expect, test } from "bun:test";
 import {
   BIN_ADD, BIN_AND, BIN_DIV, BIN_MOD, BIN_MUL, BIN_OR, BIN_SUB, BIN_SHL, BIN_SHR, BIN_USHR, BIN_POW,
   binOpOf, compoundOpOf,
-} from "../../src/codegen/ops";
-import createContext from "../../src/codegen/context";
-import { expr } from "../../src/codegen/eval";
-import { generate } from "../../src/codegen";
-import { isBooleanConditionSupported } from "../../src/codegen/eval-predicates";
+} from "../../src/node_modules/compiler/ops";
+import createContext from "../../src/node_modules/compiler/context";
+import { expr } from "../../src/node_modules/compiler/eval";
+import { generate } from "../../src/node_modules/compiler";
+import { isBooleanConditionSupported } from "../../src/node_modules/compiler/eval-predicates";
 import {
   knownTableObjectHasProperty, resolveCondition, staticPropertyKey,
-} from "../../src/codegen/conditions";
-import { applyExpressionBinaryOperation } from "../../src/codegen/eval-expression-arithmetic";
+} from "../../src/node_modules/compiler/conditions";
+import { applyExpressionBinaryOperation } from "../../src/node_modules/compiler/eval-expression-arithmetic";
 import * as ts from "typescript";
-import { movImm } from "../../src/codegen/control-flow";
-import { bitwise32Reg, bitwise32Imm, bitwiseReg, bitwiseImm } from "../../src/codegen/bitwise";
-import { canLowerTableElementIndex } from "../../src/codegen/eval-element-access";
-import { registerBuffer } from "../../src/codegen/tables";
+import { movImm } from "../../src/node_modules/compiler/control-flow";
+import { bitwise32Reg, bitwise32Imm, bitwiseReg, bitwiseImm } from "../../src/node_modules/compiler/bitwise";
+import { canLowerTableElementIndex } from "../../src/node_modules/compiler/eval-element-access";
+import { registerBuffer } from "../../src/node_modules/compiler/tables";
 import { writeIntern, writeNameLocation } from "../../src/name";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { parse } from "../harness";
 
 test("operator mapping preserves arithmetic token identities", () => {
