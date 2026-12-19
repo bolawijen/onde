@@ -103,3 +103,17 @@ test("typed-array constructor exposes static BYTES_PER_ELEMENT", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("typed-array views preserve ArrayBuffer identity and byte offsets", () => {
+  const ctx = compile(`
+    const buffer = new ArrayBuffer(32);
+    const values = new Uint16Array(buffer, 4, 6);
+    const view = values.subarray(1, 3);
+    const backing = view.buffer;
+    const offset = view.byteOffset;
+    const bytes = backing.byteLength;
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
