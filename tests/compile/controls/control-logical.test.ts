@@ -1,49 +1,54 @@
-// import { test, expect } from "bun:test";
-// import { rmSync } from "fs";
-// import { compile } from "../../harness";
+import { expect, test } from "bun:test";
+import { compileAndRun } from "../../harness";
 
-// test("logical &&: both true operands take the branch", async () => {
-//   const src = `const a = 1; const b = 2; if (a == 1 && b == 2) console.log("and");`;
-//   const out = await compile(src);
-//   try {
-//     expect((await Bun.$`./${out}`.text()).trim()).toBe("and");
-//   } finally {
-//     rmSync(out, { force: true });
-//   }
-// });
+test("logical &&: both true operands take the branch", async () => {
+  const result = await compileAndRun(`
+    const a = 1;
+    const b = 2;
+    if (a == 1 && b == 2) console.log("and");
+  `);
 
-// test("logical &&: false left operand skips the right call", async () => {
-//   const src = `function stop() { process.exit(7); return 1; }
-//     if (false && stop()) console.log("wrong"); else console.log("short");`;
-//   const out = await compile(src);
-//   try {
-//     const proc = Bun.spawn([`./${out}`], { stdout: "pipe" });
-//     expect(await new Response(proc.stdout).text()).toBe("short\n");
-//     expect(await proc.exited).toBe(0);
-//   } finally {
-//     rmSync(out, { force: true });
-//   }
-// });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("and\n");
+  expect(result.stderr).toBe("");
+});
 
-// test("logical ||: false left operand evaluates the right operand", async () => {
-//   const src = `const a = 0; if (a || true) console.log("or");`;
-//   const out = await compile(src);
-//   try {
-//     expect((await Bun.$`./${out}`.text()).trim()).toBe("or");
-//   } finally {
-//     rmSync(out, { force: true });
-//   }
-// });
+test("logical &&: false left operand skips the right call", async () => {
+  const result = await compileAndRun(`
+    function stop() {
+      process.exit(7);
+      return 1;
+    }
+    if (false && stop()) console.log("wrong");
+    else console.log("short");
+  `);
 
-// test("logical ||: true left operand skips the right call", async () => {
-//   const src = `function stop() { process.exit(7); return 1; }
-//     if (true || stop()) console.log("short");`;
-//   const out = await compile(src);
-//   try {
-//     const proc = Bun.spawn([`./${out}`], { stdout: "pipe" });
-//     expect(await new Response(proc.stdout).text()).toBe("short\n");
-//     expect(await proc.exited).toBe(0);
-//   } finally {
-//     rmSync(out, { force: true });
-//   }
-// });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("short\n");
+  expect(result.stderr).toBe("");
+});
+
+test("logical ||: false left operand evaluates the right operand", async () => {
+  const result = await compileAndRun(`
+    const a = 0;
+    if (a || true) console.log("or");
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("or\n");
+  expect(result.stderr).toBe("");
+});
+
+test("logical ||: true left operand skips the right call", async () => {
+  const result = await compileAndRun(`
+    function stop() {
+      process.exit(7);
+      return 1;
+    }
+    if (true || stop()) console.log("short");
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("short\n");
+  expect(result.stderr).toBe("");
+});
