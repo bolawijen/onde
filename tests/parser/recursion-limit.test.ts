@@ -23,3 +23,8 @@ test("parser bounds right-associative conditional nesting", () => {
     expression = "true ? " + expression + " : false";
   expect(() => parse(toBytes("const value = " + expression + ";"))).toThrow(/parser recursion limit/);
 });
+
+test("parser bounds recursive else-if chains", () => {
+  const source = "if (true) ; else ".repeat(160) + "if (true) ;";
+  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit/);
+});

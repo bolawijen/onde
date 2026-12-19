@@ -13,7 +13,7 @@ test("expression lowering enforces a recursion limit and restores its depth afte
   const start = table.starts[literal];
   const length = nodeLength(table, literal);
   let expression = literal;
-  for (let depth = 0; depth < 320; depth++) {
+  for (let depth = 0; depth < 640; depth++) {
     const parent = appendNode(table, SyntaxKind.ParenthesizedExpression, -1, start, length);
     attachChild(table, parent, expression);
     expression = parent;
