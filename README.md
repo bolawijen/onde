@@ -71,7 +71,7 @@ Use that compiler to build a target:
 ```
 
 Native self-hosting is still experimental. The current compiler does not yet
-emit a working executable when compiling `src/onde.ts`; use the Bun bootstrap
+emit a working executable when compiling `node_modules/onde/index.ts`; use the Bun bootstrap
 command above to rebuild `bin/onde`. The current checkpoint and the affected
 OS-portability layers are tracked in [SELFHOST.md](SELFHOST.md). The project
 targets native self-hosting for version 0.2.0; version 0.1.0 covers simple
