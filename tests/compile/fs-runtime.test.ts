@@ -43,12 +43,15 @@ test("readdirSync returns the names of directory entries as a runtime string arr
       const entries = readdirSync(${JSON.stringify(entriesDirectory)});
       writeSync(1, "after-readdir\\n");
       if (entries.length === 0) process.exit(10);
-      if (entries.length === 1) process.exit(11);
-      if (entries.length > 1) process.exit(12);
-      process.exit(13);
+      if (entries.length === 1) {
+        if (existsSync(${JSON.stringify(entriesDirectory)} + "/" + entries[0])) process.exit(11);
+        process.exit(12);
+      }
+      if (entries.length > 1) process.exit(13);
+      process.exit(14);
     `;
     const result = await compileAndRun(source, directory);
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode).toBe(11);
     expect(result.stderr).toBe("");
     expect(result.stdout).toBe("after-readdir\\n");
     expect(result.exitCode).toBe(11);
