@@ -4,7 +4,7 @@
     "timedMetric": "process latency: process launch + case execution + exit",
     "warmups": 5,
     "runs": 50,
-    "output": "Before timing, numeric and boolean results are compared exactly with manifest expectations; string and direct-output cases compare exact stdout; filesystem cases compare exact file contents. Timed result cases use process-exit sinks, so timing excludes console I/O but still includes process startup.",
+    "output": "Before timing, validation builds print each computed result and the Arena runner compares captured stdout with manifest expectations outside the program; direct-output cases compare exact stdout and filesystem cases compare exact file contents. Benchmark builds use the original case source without assertions, output instrumentation, or process-exit sinks.",
     "note": "This syntax suite contains one primary syntax/feature per case. Composite Fibonacci workloads are intentionally excluded."
   },
   "cases": [

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { arenaRunSource, expectedResultExitCode, expectedResultStdout } from "./result-validation";
 
 interface ArenaCase {
   file: string;
@@ -126,51 +127,6 @@ async function buildTarget(target: Target, source: string, output: string): Prom
     throw new Error("compiler produced no non-empty executable\n" + result.stdout + result.stderr);
 }
 
-function generatedSource(source: string, stage: "validation" | "benchmark"): string {
-  if (arenaCase!.resultType === "direct") return source;
-  if (stage === "validation") {
-    if (arenaCase!.resultType === "string")
-      return source + "\nconsole.log(result);\n";
-    let expected: string;
-    switch (arenaCase!.resultType) {
-      case "number": {
-        const value = Number(arenaCase!.expectedOutput.trim());
-        if (!Number.isFinite(value)) throw new Error("Invalid numeric Arena expectation: " + arenaCase!.file);
-        expected = String(value);
-        break;
-      }
-      case "boolean": {
-        const value = arenaCase!.expectedOutput.trim();
-        if (value !== "true" && value !== "false")
-          throw new Error("Invalid boolean Arena expectation: " + arenaCase!.file);
-        expected = value;
-        break;
-      }
-      case "string": {
-        const output = arenaCase!.expectedOutput;
-        expected = JSON.stringify(output.endsWith("\n") ? output.slice(0, -1) : output);
-        break;
-      }
-    }
-    // The comparison is the assertion: a mismatch exits nonzero. This keeps
-    // validation independent of console formatting and adds no control-flow
-    // syntax to the isolated case source.
-    return source + "\nprocess.exit(result !== " + expected + ");\n";
-  }
-  let sink: string;
-  switch (arenaCase!.resultType) {
-    case "number":
-      sink = "process.exit(result);";
-      break;
-    case "boolean":
-      sink = "process.exit(result);";
-      break;
-    case "string":
-      sink = "process.exit(result.length);";
-      break;
-  }
-  return source + "\n" + sink + "\n";
-}
 
 function prepareFixtures(): void {
   for (const fixture of arenaCase!.fixtures ?? []) {
@@ -193,13 +149,12 @@ function validateOutput(
   stage: "validation" | "benchmark",
   result: CommandResult,
 ): string | undefined {
-  const expectedExit = stage === "validation"
-    ? (arenaCase!.resultType === "direct" ? arenaCase!.expectedExitCode : 0)
-    : arenaCase!.expectedExitCode;
-  const expectedOutput = arenaCase!.resultType === "direct" ||
-    stage === "validation" && arenaCase!.resultType === "string"
-      ? arenaCase!.expectedOutput
-      : "";
+  const expectedExit = expectedResultExitCode(
+    arenaCase!.resultType, arenaCase!.expectedExitCode,
+  );
+  const expectedOutput = expectedResultStdout(
+    stage, arenaCase!.resultType, arenaCase!.expectedOutput,
+  );
 
   if (result.exitCode !== expectedExit)
     return stage + " exit code mismatch: expected " + expectedExit + ", received " +
@@ -249,8 +204,8 @@ const missingRequired = process.env.CI === "true"
 const source = await Bun.file(casePath).text();
 const validationPath = join(generatedDir, caseName.replace(/\.ts$/, ".validation.ts"));
 const benchmarkPath = join(generatedDir, caseName.replace(/\.ts$/, ".benchmark.ts"));
-await Bun.write(validationPath, generatedSource(source, "validation"));
-await Bun.write(benchmarkPath, generatedSource(source, "benchmark"));
+await Bun.write(validationPath, arenaRunSource(source, arenaCase.resultType, "validation"));
+await Bun.write(benchmarkPath, arenaRunSource(source, arenaCase.resultType, "benchmark"));
 
 const targetResults: TargetResult[] = [];
 const benchmarkCommands: Array<{ label: string; command: string[]; key: string }> = [];
