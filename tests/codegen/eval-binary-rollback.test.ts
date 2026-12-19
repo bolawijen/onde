@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../src/codegen/context";
-import { expr } from "../../src/codegen/eval";
+import { createContext } from "../../src/node_modules/compiler/context";
+import { expr } from "../../src/node_modules/compiler/eval";
 import { writeIntern, writeNameLocation } from "../../src/name";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function logicalNode(source: string, operator: number) {

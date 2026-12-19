@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { readIntern } from "../../src/name";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 
 test("native parser represents array spread with SpreadElement", () => {
   const ast = parse("let values = [1, ...[2, 3], 4];");

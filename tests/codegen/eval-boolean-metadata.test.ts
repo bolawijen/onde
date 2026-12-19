@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/codegen";
+import { createContext, generate } from "../../src/node_modules/compiler";
 import { readIntern } from "../../src/name";
 import { parse } from "../harness";
 
