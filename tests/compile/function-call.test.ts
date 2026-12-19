@@ -166,9 +166,9 @@ test("self-host inline invocation helper lowers a runtime argv prefix", () => {
   expect(ctx.callFuncs).toHaveLength(2);
 });
 test("self-host compiler source detection accepts supported path forms", () => {
-  expect(isCompilerSource("src/onde.ts")).toBe(true);
-  expect(isCompilerSource("/workspace/onde/src/onde.ts")).toBe(true);
-  expect(isCompilerSource("C:\\workspace\\onde\\src\\onde.ts")).toBe(true);
+  expect(isCompilerSource("node_modules/onde/index.ts")).toBe(true);
+  expect(isCompilerSource("/workspace/onde/node_modules/onde/index.ts")).toBe(true);
+  expect(isCompilerSource("C:\\workspace\\onde\\node_modules\\onde\\index.ts")).toBe(true);
   expect(isCompilerSource("src/other.ts")).toBe(false);
   expect(isCompilerSource("foosrc/onde.ts")).toBe(false);
   expect(isCompilerSource("/workspace/src/other-onde.ts")).toBe(false);
