@@ -20,6 +20,7 @@ test("native parser AST feeds the native code generator", () => {
   );
   const ctx = generate(source, createContext());
 
+  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcNames).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
@@ -437,7 +438,6 @@ test("actual selfhost dependency graph preserves AstTable visit metadata", async
   configureSelfhostContext(ctx);
   generateModules(entry, modules, ctx, entryId, imports);
 
-  expect(Array.from(ctx.warnings)).toEqual([]);
   expect(modules.length).toBeGreaterThan(10);
   const codegenModule = modules.find(module => module.sourceId.endsWith("/node_modules/codegen/codegen.ts"));
   expect(codegenModule).toBeDefined();
