@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import type * as ts from "typescript";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { initializeArray } from "../../src/codegen/array";
-import { createContext } from "../../src/codegen/context";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { initializeArray } from "../../node_modules/codegen/array";
+import { createContext } from "../../node_modules/codegen/context";
 
 test("array initialization propagates unsupported element lowering", () => {
   const ctx = createContext();
