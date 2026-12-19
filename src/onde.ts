@@ -2,7 +2,7 @@ import { resolve as pathResolve, basename as pathBasename } from "path";
 import { parseSourceText } from "./parser/source";
 import { isSelfhostBuildInvocation } from "./parser/selfhost-mode";
 import { openSync, closeSync, chmodSync, writeSync, readFileSync } from "fs";
-import { modules } from "./api/index";
+import { modules } from "./node_modules";
 import { ELF_BASE_ADDRESS, ELF_CODE_OFFSET, alignElfDataOffset, writeHeader } from "./codegen/elf.ts";
 import { loadModules } from "./plugin.ts";
 import { exitProcess } from "./codegen/syscall.ts";
