@@ -1,0 +1,22 @@
+import { test, expect } from "bun:test";
+import { validateAstTable } from "../../node_modules/ast";
+import { parse } from "../../node_modules/parser/parse";
+import { toBytes } from "../harness";
+
+test("validates a well-formed AST child and owner graph", () => {
+  const ast = parse(toBytes("const value = 1;"));
+  expect(() => validateAstTable(ast)).not.toThrow();
+});
+
+test("rejects a cyclic sibling link before compiler traversal", () => {
+  const ast = parse(toBytes("const value = 1;"));
+  const firstStatement = ast.firstChildren[0];
+  ast.nextSiblings[firstStatement] = firstStatement;
+  expect(() => validateAstTable(ast)).toThrow(/linked more than once/);
+});
+
+test("rejects a child index outside the AST node table", () => {
+  const ast = parse(toBytes("const value = 1;"));
+  ast.firstChildren[0] = ast.nodeCount;
+  expect(() => validateAstTable(ast)).toThrow(/outside the node table/);
+});
