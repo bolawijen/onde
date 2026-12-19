@@ -13,7 +13,7 @@ Principles:
 - **Explicit target contracts:** filesystem, process, browser, UI, and other host APIs belong to explicit target/runtime interfaces.
 - **Performance with evidence:** optimize from repeatable benchmarks and profiles, not isolated timing claims.
 - **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout; do not force it onto every data structure.
-- **Keep the seed compiler:** preserve the TypeScript/Bun Stage0 implementation until native bootstrap and recovery paths are proven.
+- **Bootstrap recovery:** keep the Stage0 compatibility/fallback paths while native self-build is blocked. Retire the old Stage0 backend only after native compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass; treat the TypeScript fork/API as a separate product decision.
 
 ## Current architecture
 
@@ -25,7 +25,9 @@ Principles:
 | Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
 | Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
 | Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
-| Legacy compiler | `stage0` and `bin/stage0` | Separate TypeScript-AST path retained for compatibility/bootstrap support. |
+| Stage0 compatibility bridge | `stage0/compat`, default `bin/stage0` | TypeScript parser AST is adapted to Onde's `AstTable` and lowered by the current native `node_modules/codegen`; a compatibility path, not the main CLI. |
+| Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Older TypeScript-AST traversal and native backend; retain as recovery until the main compiler passes native self-bootstrap. |
+| TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy native backend. |
 | Register allocator | `node_modules/codegen/register-allocation.ts` | Standalone allocator; not yet consumed by production lowering/emission. |
 
 ## Current verified snapshot
@@ -143,6 +145,10 @@ Use Arena for regression tracking. Keep process startup visible in the report an
 | `arena/cases` | Runtime benchmark workloads, not a substitute for regression tests |
 
 A parser scenario may belong in compile tests when it validates the compiler's public compile behavior. Avoid duplicating every parser unit test in the integration suite.
+
+## Stage0 retirement policy
+
+Stage0 must be split by responsibility before cleanup. The old `--legacy` backend is the eventual deletion candidate; the default TypeScript compatibility bridge is removed only after native parser coverage replaces its required inputs; the TypeScript fork/API is removed only through a separate decision to stop shipping that API. Do not delete shared files until their imports, scripts, tests, package outputs, and CI consumers have been checked.
 
 ## Native bootstrap definition of done
 
