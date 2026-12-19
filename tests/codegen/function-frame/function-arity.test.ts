@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../../src/node_modules/compiler/context";
-import { collectFunctions, functionBlobs } from "../../../src/node_modules/compiler/functions";
-import { sourceUserCall } from "../../../src/node_modules/compiler/calls";
-import { SyntaxKind } from "../../../src/node_modules/parser/syntax";
-import { readIntern, writeNameId } from "../../../src/name";
+import { createContext } from "../../../node_modules/codegen/context";
+import { collectFunctions, functionBlobs } from "../../../node_modules/codegen/functions";
+import { sourceUserCall } from "../../../node_modules/codegen/calls";
+import { SyntaxKind } from "../../../node_modules/parser/syntax";
+import { readIntern, writeNameId } from "../../../name";
 import { parse } from "../../harness";
 
 test("function parameters use all six System V argument registers", () => {

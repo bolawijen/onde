@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
-import { numericLiteralValue } from "../../src/node_modules/parser/ast";
-import { createContext } from "../../src/node_modules/compiler/context";
-import { generateModules } from "../../src/node_modules/compiler";
-import { sourceCallArguments } from "../../src/node_modules/compiler/call-spread";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { numericLiteralValue } from "../../node_modules/parser/ast";
+import { createContext } from "../../node_modules/codegen/context";
+import { generateModules } from "../../node_modules/codegen";
+import { sourceCallArguments } from "../../node_modules/codegen/call-spread";
 import { parse } from "../harness";
 
 function callIndex(source: string) {

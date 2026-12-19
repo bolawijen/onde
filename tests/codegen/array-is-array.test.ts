@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
-import { Bytes } from "../../internal/bytes";
+import { Bytes } from "../../bytes";
 import {
   ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
   readArgNumber, readArgValue, readU32, writeU32, writeArg, writeArgList,
 } from "../../node_modules/codegen/args";
 import { isArray } from "../../node_modules/Array";
-import { writeIntern, readIntern } from "../../internal/name";
+import { writeIntern, readIntern } from "../../name";
 import { registerBuffer, resetTables } from "../../node_modules/codegen/tables";
 
 test("Array.isArray emits true only for known array arguments", () => {

@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import createContext from "../../src/node_modules/compiler/context";
-import { generate } from "../../src/node_modules/compiler";
-import { conditionalExpression } from "../../src/node_modules/compiler/eval-conditional";
-import type { AstTable } from "../../src/node_modules/parser/ast";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import createContext from "../../node_modules/codegen/context";
+import { generate } from "../../node_modules/codegen";
+import { conditionalExpression } from "../../node_modules/codegen/eval-conditional";
+import type { AstTable } from "../../node_modules/parser/ast";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function readInt32(bytes: ReturnType<typeof createContext>["instructs"], offset: number): number {

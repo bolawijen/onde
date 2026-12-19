@@ -10,7 +10,7 @@ import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNu
 import { argvIndex } from "../../../node_modules/codegen/eval-strings";
 import { argRegister } from "../../../node_modules/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../node_modules/codegen/control-flow";
-import { readIntern, readInternText, writeIntern, writeNameLocation } from "../../../internal/name";
+import { readIntern, readInternText, writeIntern, writeNameLocation } from "../../../name";
 import { sourceUserCall } from "../../../node_modules/codegen/call-user";
 import { tableElementAccess } from "../../../node_modules/codegen/eval-element-access";
 import { sourceCall } from "../../../node_modules/codegen/call-source-dispatch";

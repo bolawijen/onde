@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createContext, generate, generateModules } from "../../src/node_modules/compiler";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { createContext, generate, generateModules } from "../../node_modules/codegen";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function compile(source: string) {

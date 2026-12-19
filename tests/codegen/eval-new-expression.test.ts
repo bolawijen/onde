@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget } from "typescript";
-import createContext from "../../src/node_modules/compiler/context";
-import { expr } from "../../src/node_modules/compiler/eval";
-import { generateModules } from "../../src/node_modules/compiler";
-import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import createContext from "../../node_modules/codegen/context";
+import { expr } from "../../node_modules/codegen/eval";
+import { generateModules } from "../../node_modules/codegen";
+import { loadModules } from "../../plugin";
+import { modules as apiModules } from "../../plugins/index";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
 

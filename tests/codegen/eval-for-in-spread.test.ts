@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { readIntern } from "../../src/name";
-import { readU32 } from "../../src/node_modules/compiler/args";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { readIntern } from "../../name";
+import { readU32 } from "../../node_modules/codegen/args";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 
 function lastBoundKey(ctx: ReturnType<typeof compile>, name = "key"): number {
   return readU32(ctx.stringVals, readIntern(name, ctx)) ?? -1;

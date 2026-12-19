@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { needsRaxSave } from "../../src/node_modules/compiler/eval-analysis";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { needsRaxSave } from "../../node_modules/codegen/eval-analysis";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function analyze(source: string, kind: SyntaxKind): boolean {

@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { compile } from "../../harness";
-import { createContext } from "../../../src/node_modules/compiler/context";
-import { leaScaleAdd } from "../../../src/node_modules/compiler/control-flow";
+import { createContext } from "../../../node_modules/codegen/context";
+import { leaScaleAdd } from "../../../node_modules/codegen/control-flow";
 
 test("scaled LEA sets REX.X for extended arithmetic registers", () => {
   const ctx = createContext();

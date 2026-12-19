@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { astNameId, astTextEquals } from "../../src/node_modules/compiler/ast-text";
-import createContext, { PARAM_LAYOUT_AST_TABLE } from "../../src/node_modules/compiler/context";
-import { tableObjectAccess, tablePropertyAccess } from "../../src/node_modules/compiler/eval-property-access";
-import { tableElementLoadWidth, tableElementStoreWidth, typedArrayElementWidth } from "../../src/node_modules/compiler/eval-element-access";
-import { readIntern, writeIntern, writeNameLocation } from "../../src/name";
-import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/node_modules/compiler/tables";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
-import { parse as parseNative } from "../../src/node_modules/parser/parse";
-import { Bytes } from "../../src/bytes";
+import { astNameId, astTextEquals } from "../../node_modules/codegen/ast-text";
+import createContext, { PARAM_LAYOUT_AST_TABLE } from "../../node_modules/codegen/context";
+import { tableObjectAccess, tablePropertyAccess } from "../../node_modules/codegen/eval-property-access";
+import { tableElementLoadWidth, tableElementStoreWidth, typedArrayElementWidth } from "../../node_modules/codegen/eval-element-access";
+import { readIntern, writeIntern, writeNameLocation } from "../../name";
+import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { parse as parseNative } from "../../node_modules/parser/parse";
+import { Bytes } from "../../bytes";
 
 test("AstTable property access falls back when a parameter has an incomplete inferred layout", () => {
   for (const [source, propertyName] of [

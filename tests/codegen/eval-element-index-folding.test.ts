@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
-import { canLowerTableElementIndex } from "../../src/node_modules/compiler/eval-element-access";
-import { createContext } from "../../src/node_modules/compiler/context";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { canLowerTableElementIndex } from "../../node_modules/codegen/eval-element-access";
+import { createContext } from "../../node_modules/codegen/context";
 import { compile, parse } from "../harness";
 
 test("native element indexes preserve 64-bit bitwise constant semantics", () => {

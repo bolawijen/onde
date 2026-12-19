@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../../src/node_modules/compiler/context";
-import { ensureByteInstanceLayout } from "../../../src/node_modules/compiler/bytes";
-import { collectFunctions } from "../../../src/node_modules/compiler/functions";
-import { objectReturnLayout, objectValueLayout } from "../../../src/node_modules/compiler/eval-object-layout";
-import { createObjectLayout, PROP_OBJECT, PROP_UNKNOWN } from "../../../src/node_modules/compiler/tables";
-import { writeIntern } from "../../../src/name";
-import { SyntaxKind } from "../../../src/node_modules/parser/syntax";
+import { createContext } from "../../../node_modules/codegen/context";
+import { ensureByteInstanceLayout } from "../../../node_modules/codegen/bytes";
+import { collectFunctions } from "../../../node_modules/codegen/functions";
+import { objectReturnLayout, objectValueLayout } from "../../../node_modules/codegen/eval-object-layout";
+import { createObjectLayout, PROP_OBJECT, PROP_UNKNOWN } from "../../../node_modules/codegen/tables";
+import { writeIntern } from "../../../name";
+import { SyntaxKind } from "../../../node_modules/parser/syntax";
 import { parse } from "../../harness";
 
 test("byte instance layout is shared and rejects incompatible shapes", () => {

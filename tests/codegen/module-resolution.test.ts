@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../src/bytes";
-import { parse } from "../../src/node_modules/parser/parse";
+import { Bytes } from "../../bytes";
+import { parse } from "../../node_modules/parser/parse";
 import {
   moduleImportAt,
   moduleImportCount,
   moduleImports,
-} from "../../src/node_modules/compiler/module-resolution";
-import { resolveExportBinding } from "../../src/node_modules/compiler/module-linking";
-import { resolveModulePath } from "../../src/node_modules/compiler/module-resolver";
+} from "../../node_modules/codegen/module-resolution";
+import { resolveExportBinding } from "../../node_modules/codegen/module-linking";
+import { resolveModulePath } from "../../node_modules/codegen/module-resolver";
 
 function sourceTable(source: string) {
   const bytes = new Bytes();

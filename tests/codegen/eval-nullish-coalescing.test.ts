@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/node_modules/compiler";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { createContext, generate } from "../../node_modules/codegen";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function compileNullish(source: string) {

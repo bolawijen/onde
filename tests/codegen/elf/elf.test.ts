@@ -1,6 +1,6 @@
 import { chmodSync, closeSync, openSync, readFileSync, rmSync, writeSync } from "fs";
 import { expect, test } from "bun:test";
-import { alignElfDataOffset, ELF_BASE_ADDRESS, ELF_CODE_OFFSET, writeHeader } from "../../../src/node_modules/compiler/elf";
+import { alignElfDataOffset, ELF_BASE_ADDRESS, ELF_CODE_OFFSET, writeHeader } from "../../../node_modules/codegen/elf";
 
 test("ELF maps code RX and data RW without executable permissions", () => {
   const path = `/tmp/onde-elf-${process.pid}-${Date.now()}`;
