@@ -57,6 +57,24 @@ test("Arena string result validation checks exact stdout for concatenated and in
   expect(indexed.stderr).toBe("");
 });
 
+
+test("Arena runtime string length uses JavaScript UTF-16 code units", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-arena-string-length-"));
+  const target = join(directory, "unicode.txt");
+  writeFileSync(target, "café😀");
+  try {
+    const source = 'import { readFileSync } from "fs";\n' +
+      'const result = readFileSync(' + JSON.stringify(target) + ', "utf8");\n' +
+      'process.exit(result.length !== 6);';
+    const result = await compileAndRun(source);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("Arena runtime string result validation checks exact stdout", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-arena-string-check-"));
   const target = join(directory, "payload.txt");
