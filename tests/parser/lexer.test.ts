@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../internal/bytes";
+import { Bytes } from "../../bytes";
 import { lex, tokenLength } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/parser/syntax";
 

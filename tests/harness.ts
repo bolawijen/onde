@@ -1,11 +1,11 @@
-import { modules } from "../node_modules/index";
+import { modules } from "../node_modules/global/index";
 import * as codegen from "../node_modules/codegen";
 import createContext, { CompilerContext } from "../node_modules/codegen/context";
-import { Bytes } from "../internal/bytes";
+import { Bytes } from "../bytes";
 import { SyntaxKind } from "../node_modules/parser/syntax";
 import { parse as parseImpl } from "../node_modules/parser/parse";
 import { AstTable, nodeLength } from "../node_modules/ast";
-import { loadModules } from "../internal/plugin";
+import { loadModules } from "../plugin";
 
 type AstTableProxy = AstTable & {
   identify: (search: string) => number;

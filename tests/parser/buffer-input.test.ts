@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../internal/bytes";
+import { Bytes } from "../../bytes";
 import { nodeLength } from "../../node_modules/ast";
 import { parse, parseBuffer } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/parser/syntax";

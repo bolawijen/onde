@@ -3,7 +3,7 @@ import { test, expect } from "bun:test";
 import { lex } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { parse } from "../../node_modules/parser/parse";
-import { readUtf8 } from "../../internal/name";
+import { readUtf8 } from "../../name";
 import { toBytes } from "../harness";
 import { parentIndices } from "../harness";
 

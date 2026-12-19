@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../internal/bytes";
+import { Bytes } from "../../bytes";
 import {
   appendNode, astLiteralIsValid, astLiteralText, attachChild, createAstTable,
   finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger, numericLiteralValue,
@@ -7,7 +7,7 @@ import {
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { astInternId, astNameId } from "../../node_modules/codegen/ast-text";
-import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../internal/name";
+import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../name";
 import type { CompilerContext } from "../../node_modules/codegen/context";
 
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
