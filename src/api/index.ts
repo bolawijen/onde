@@ -1,17 +1,17 @@
 // Static API registry. Each spec is defined here from exported TypeScript emitters.
 import type { OndeModule } from "../plugin";
-import * as ConsoleAPI from "./console";
-import * as ProcessAPI from "./process";
-import * as PathAPI from "./path";
-import * as FsAPI from "./fs";
-import * as BunAPI from "./bun";
-import * as MathAPI from "../api/Math";
-import * as ArrayAPI from "../api/Array";
-import * as ArrayBufferAPI from "../api/ArrayBuffer";
-import * as DataViewAPI from "../api/DataView";
-import * as MapAPI from "../api/Map";
-import * as SetAPI from "../api/Set";
-import * as TextEncoderAPI from "../api/TextEncoder";
+import * as ConsoleAPI from "../plugins/console";
+import * as ProcessAPI from "../plugins/process";
+import * as PathAPI from "../plugins/path";
+import * as FsAPI from "../plugins/fs";
+import * as BunAPI from "../plugins/bun";
+import * as MathAPI from "./Math";
+import * as ArrayAPI from "./Array";
+import * as ArrayBufferAPI from "./ArrayBuffer";
+import * as DataViewAPI from "./DataView";
+import * as MapAPI from "./Map";
+import * as SetAPI from "./Set";
+import * as TextEncoderAPI from "./TextEncoder";
 
 export const modules: OndeModule[] = [
   ["console", "object", ["log", "error"], [ConsoleAPI.log, ConsoleAPI.error]],

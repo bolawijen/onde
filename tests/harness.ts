@@ -1,4 +1,4 @@
-import { modules } from "../src/plugins/index";
+import { modules } from "../src/api/index";
 import * as codegen from "../src/codegen";
 import createContext, { CompilerContext } from "../src/codegen/context";
 import { Bytes } from "../src/bytes";

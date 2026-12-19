@@ -18,7 +18,7 @@ function sourceTable(source: string) {
 test("module import enumeration excludes bootstrap-only imports", () => {
   const table = sourceTable(`
     import { parseTypeScriptSource } from "./parser/typescript";
-    import "./plugins/index";
+    import "./api/index";
     import "typescript";
     import { resolveModulePathSync } from "./codegen/module-resolver";
     export * from "./codegen/module-linking";
