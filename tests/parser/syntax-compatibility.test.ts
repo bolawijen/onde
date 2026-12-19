@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
-import { SyntaxKind, syntaxKindName } from "../../src/parser/syntax";
-import { parseBuffer } from "../../src/parser/parse";
+import { SyntaxKind, syntaxKindName } from "../../node_modules/parser/syntax";
+import { parseBuffer } from "../../node_modules/parser/parse";
 
 test("native syntax IDs resolve through Onde's syntax-name table", () => {
   expect(syntaxKindName(SyntaxKind.SourceFile)).toBe("SourceFile");

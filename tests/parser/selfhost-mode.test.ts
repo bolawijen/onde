@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isCompilerSource } from "../../src/parser/selfhost-mode";
+import { isCompilerSource } from "../../node_modules/parser/selfhost-mode";
 
 test("compiler source detection accepts repository-relative and absolute paths", () => {
   expect(isCompilerSource("src/onde.ts")).toBe(true);

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { parse } from "../../src/parser/parse";
+import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
 
 

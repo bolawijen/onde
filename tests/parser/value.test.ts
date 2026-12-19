@@ -1,9 +1,9 @@
-import { nodeLength, numericLiteralIsSafeInteger, numericLiteralValue } from "../../src/parser/ast";
+import { nodeLength, numericLiteralIsSafeInteger, numericLiteralValue } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
-import { lex } from "../../src/parser/lexer";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { parse } from "../../src/parser/parse";
-import { readUtf8 } from "../../src/name";
+import { lex } from "../../node_modules/parser/lexer";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { parse } from "../../node_modules/parser/parse";
+import { readUtf8 } from "../../internal/name";
 import { toBytes } from "../harness";
 import { parentIndices } from "../harness";
 

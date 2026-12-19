@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { parse } from "../../src/parser/parse";
-import { nodeLength } from "../../src/parser/ast";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../../node_modules/parser/parse";
+import { nodeLength } from "../../node_modules/ast";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { toBytes } from "../harness";
 
 test("parses switch cases, default clauses, and break statements", () => {

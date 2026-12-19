@@ -1,9 +1,9 @@
 import * as ts from "../../../lib/typescript.js";
-// import { Bytes } from "../../../src/bytes";
-import { Bytes } from "../../../src/bytes";
-import type { AstTable } from "../../../src/parser/ast";
-import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_FLAG_OPTIONAL_ACCESS, appendNode, createAstTable, finalizeAstTable } from "../../../src/parser/ast";
-import { SyntaxKind } from "../../../src/parser/syntax";
+// import { Bytes } from "../../../internal/bytes";
+import { Bytes } from "../../../internal/bytes";
+import type { AstTable } from "../../../node_modules/ast";
+import { AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_FLAG_OPTIONAL_ACCESS, appendNode, createAstTable, finalizeAstTable } from "../../../node_modules/ast";
+import { SyntaxKind } from "../../../node_modules/parser/syntax";
 import { parseTypeScriptSource, parserKind } from "./typescript";
 
 // Convert upstream TypeScript nodes into the same byte-backed SoA columns used
