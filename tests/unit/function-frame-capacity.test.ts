@@ -131,7 +131,7 @@ test("switch selectors use planned function-frame slots", () => {
   expect(ctx.funcControlFlowSlotMaps[0].get(switches[0])).toBe(0);
 });
 
-test("nested switches get distinct frame slots while sibling switches reuse them", () => {
+test("nested and sibling switches reuse the selector slot after case dispatch", () => {
   const { table, ctx } = compile(`
     export function select(value: number): number {
       switch (value) {
@@ -147,8 +147,8 @@ test("nested switches get distinct frame slots while sibling switches reuse them
   const switches = nodesOfKind(table, SyntaxKind.SwitchStatement);
   expect(switches).toHaveLength(3);
   const planned = ctx.funcControlFlowSlotMaps[0];
-  expect(ctx.funcControlFlowSlotCounts[0]).toBe(2);
-  expect(switches.map(node => planned.get(node))).toEqual([0, 1, 0]);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(1);
+  expect(switches.map(node => planned.get(node))).toEqual([0, 0, 0]);
 });
 
 test("read catch bindings reserve local function-frame capacity", () => {
