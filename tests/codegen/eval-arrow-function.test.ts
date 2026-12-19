@@ -65,6 +65,96 @@ test("module-scope arrow assignment is registered and callable", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("module-scope assigned arrows support block bodies", () => {
+  const ctx = compile(
+    "let add; " +
+    "add = (left, right) => { return left + right; }; " +
+    "const result = add(20, 22);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([2]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+});
+
+test("module-scope assigned arrows preserve explicit parameter and return types", () => {
+  const ctx = compile(
+    "let increment; " +
+    "increment = (value: number): number => value + 1; " +
+    "const result = increment(41);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([1]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+});
+
+test("multiple module-scope arrow assignments register independent functions", () => {
+  const ctx = compile(
+    "let increment; let double; " +
+    "increment = value => value + 1; " +
+    "double = value => value * 2; " +
+    "const result = increment(double(20));",
+  );
+
+  expect(ctx.funcNames.length).toBe(2);
+  expect(ctx.funcParamCounts).toEqual([1, 1]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(2);
+});
+
+test("parenthesized module-scope arrow assignments resolve to their registered function", () => {
+  const ctx = compile(
+    "let increment; " +
+    "increment = ((value: number) => value + 1); " +
+    "const result = increment(41);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([1]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+});
+
+test("assigned arrow functions are not materialized as first-class runtime values", () => {
+  const ctx = compile(
+    "let increment; " +
+    "increment = value => value + 1; " +
+    "const callback = increment;",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.callFuncs.length).toBe(0);
+  expect(ctx.warnings.size).toBeGreaterThan(0);
+});
+
+test("nested arrow assignment is rejected without lexical closure support", () => {
+  const ctx = compile(
+    "function setup() { " +
+    "let increment; " +
+    "increment = value => value + 1; " +
+    "return increment(41); " +
+    "} " +
+    "const result = setup();",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.warnings.size).toBeGreaterThan(0);
+});
+
+test("inline arrow callback is not mistaken for a statically named function", () => {
+  const ctx = compile(
+    "function apply(callback) { return callback(1); } " +
+    "const result = apply(value => value + 1);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.warnings.size).toBeGreaterThan(0);
+});
+
 test("single-parameter concise arrows are callable", () => {
   const ctx = compile(
     "const increment = value => value + 1; " +
