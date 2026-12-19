@@ -28,9 +28,28 @@ export function readNameArg(val: string, ctx: CompilerContext): number | undefin
 }
 
 // Index of a top-level function by name, or -1 when it is not one.
+function functionIdentifierId(index: number, ctx: CompilerContext): number {
+  const identifierIndex = ctx.funcIdentifierIndexes[index];
+  return identifierIndex === undefined ? -1 : ctx.identifiers[identifierIndex] ?? -1;
+}
+
+function registerFunctionIdentifier(id: number, ctx: CompilerContext): void {
+  ctx.funcIdentifierIndexes.push(ctx.identifiers.length);
+  ctx.identifiers.push(id);
+}
+
+function clearFunctionIdentifiers(ctx: CompilerContext): void {
+  for (let index = ctx.funcIdentifierIndexes.length - 1; index >= 0; index--)
+    ctx.identifiers.splice(ctx.funcIdentifierIndexes[index], 1);
+  ctx.funcIdentifierIndexes.length = 0;
+}
+
 export function funcIndex(name: string, ctx: CompilerContext): number {
   const id = readIntern(name, ctx);
-  return id === -1 ? -1 : ctx.funcNames.indexOf(id);
+  if (id === -1) return -1;
+  for (let index = 0; index < ctx.funcIdentifierIndexes.length; index++)
+    if (functionIdentifierId(index, ctx) === id) return index;
+  return -1;
 }
 
 // Record a call site: the rel32 operand to patch, and the callee it targets.
@@ -53,7 +72,7 @@ export function recordReturn(operand: number, ctx: CompilerContext): void {
 // Destructured or default parameters are outside the supported subset and make
 // the function invisible to call resolution.
 export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void {
-  ctx.funcNames.length = 0;
+  clearFunctionIdentifiers(ctx);
   ctx.funcParams.length = 0;
   ctx.funcStmts.length = 0;
   ctx.funcOffsets.length = 0;
@@ -74,7 +93,7 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
     }
     if (!supported) continue;
 
-    ctx.funcNames.push(writeIntern(fn.name.text, ctx));
+    registerFunctionIdentifier(writeIntern(fn.name.text, ctx), ctx);
     ctx.funcParams.push(params);
     ctx.funcStmts.push(si);
     ctx.funcOffsets.push(-1);
@@ -86,11 +105,11 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
 export function emitFunctionBlobs(
   sf: ts.SourceFile, walkStatement: (stmt: ts.Statement, ctx: CompilerContext) => void, ctx: CompilerContext,
 ): void {
-  if (ctx.funcNames.length === 0) return;
+  if (ctx.funcIdentifierIndexes.length === 0) return;
 
   // Main body ends here: skip over the function blobs, then lay them out.
   const over = emitJmp(ctx);
-  for (let i = 0; i < ctx.funcNames.length; i++) emitFunction(sf, i, walkStatement, ctx);
+  for (let i = 0; i < ctx.funcIdentifierIndexes.length; i++) emitFunction(sf, i, walkStatement, ctx);
   patchJump(over, ctx.instructs.length, ctx);
 
   for (let i = 0; i < ctx.callOperands.length; i++)

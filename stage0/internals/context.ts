@@ -56,7 +56,7 @@ export type CompilerContext = {
   // Function/call compile state. One flat record per top-level function,
   // indexed by function id (fi). funcStmts holds the index into sf.statements
   // of each function rather than the node pointer itself.
-  funcNames: number[],
+  funcIdentifierIndexes: number[],
   funcParams: number[][],
   funcStmts: number[],
   funcOffsets: number[],
@@ -121,7 +121,7 @@ export default function create(): CompilerContext {
     imports: [],
     vars: [],
 
-    funcNames: [],
+    funcIdentifierIndexes: [],
     funcParams: [],
     funcStmts: [],
     funcOffsets: [],

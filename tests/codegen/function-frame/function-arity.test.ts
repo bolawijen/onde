@@ -3,7 +3,7 @@ import { createContext } from "../../../node_modules/codegen/context";
 import { collectFunctions, functionBlobs } from "../../../node_modules/codegen/functions";
 import { sourceUserCall } from "../../../node_modules/codegen/calls";
 import { SyntaxKind } from "../../../node_modules/syntax";
-import { readIntern, writeNameId } from "../../../node_modules/codegen/name";
+import { readIntern, readNameArg, writeGlobalNameRegister, writeIntern, writeNameId } from "../../../node_modules/codegen/name";
 import { parse } from "../../harness";
 
 test("function parameters use all six System V argument registers", () => {
@@ -26,7 +26,8 @@ test("function arity above six uses stack-passed parameters", () => {
   const ctx = createContext();
   collectFunctions(ast, ctx);
 
-  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
+  expect(ctx.identifiers[ctx.funcIdentifierIndexes[0]]).toBe(readIntern("sum", ctx));
   expect(ctx.funcParamCounts).toEqual([7]);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
@@ -108,4 +109,30 @@ test("defaulted source boolean parameter uses false when omitted", () => {
   expect(ctx.booleanVars[parameterId]).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
+});
+
+
+test("function names share the identifier table without shifting global register bindings", () => {
+  const ctx = createContext();
+  collectFunctions(parse("function sum(value) { return value; }"), ctx);
+
+  const functionIdentifierIndex = ctx.funcIdentifierIndexes[0];
+  expect(ctx.identifiers[functionIdentifierIndex]).toBe(readIntern("sum", ctx));
+
+  const globalId = writeIntern("globalValue", ctx);
+  const register = writeGlobalNameRegister(globalId, ctx);
+  expect(readNameArg("globalValue", ctx)).toBe(register);
+  expect(ctx.identifiers[functionIdentifierIndex]).toBe(readIntern("sum", ctx));
+});
+
+test("recollecting functions removes only their identifier entries", () => {
+  const ctx = createContext();
+  collectFunctions(parse("function first() { return 1; }"), ctx);
+  const firstId = readIntern("first", ctx);
+
+  collectFunctions(parse("function second() { return 2; }"), ctx);
+
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
+  expect(ctx.identifiers[ctx.funcIdentifierIndexes[0]]).toBe(readIntern("second", ctx));
+  expect(ctx.identifiers).not.toContain(firstId);
 });

@@ -158,6 +158,6 @@ test("CLI inline invocation helper lowers a runtime argv prefix", () => {
   const ctx = codegen.generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(2);
 });

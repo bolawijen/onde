@@ -158,7 +158,7 @@ test("linker rejects a dependency that aliases the entry module identity", () =>
   expect(Array.from(ctx.warnings)).toEqual([
     'linked module identity "/src/entry.ts" duplicates the entry module',
   ]);
-  expect(ctx.funcNames).toHaveLength(0);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(0);
   expect(ctx.instructs.length).toBe(0);
 });
 
@@ -169,7 +169,7 @@ test("function overload signatures are ignored while compiling the implementatio
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(1);
 });
 
@@ -270,7 +270,7 @@ test("linker keeps same-named private functions distinct across modules", () => 
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(6);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(6);
   expect(ctx.callFuncs).toEqual(expect.arrayContaining([0, 1, 2, 3]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -285,7 +285,7 @@ test("linker keeps imported aliases separate from same-named symbols in other mo
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcOwnerSources).toHaveLength(ctx.funcNames.length);
+  expect(ctx.funcOwnerSources).toHaveLength(ctx.funcIdentifierIndexes.length);
   expect(ctx.callFuncs).toEqual(expect.arrayContaining([1, 2, 3]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
