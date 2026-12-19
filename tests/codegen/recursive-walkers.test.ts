@@ -98,3 +98,20 @@ test("TypeScript return type inference is bounded on deeply nested conditionals"
   }
   expect(typeofExpression(expression, createContext())).toBeUndefined();
 });
+
+test("recursive return inference is bounded across nested function calls", () => {
+  const ctx = createContext();
+  let expression: any = { kind: SyntaxKind.NumericLiteral };
+  for (let depth = 0; depth < 160; depth++) {
+    const nested = {
+      kind: SyntaxKind.CallExpression,
+      expression: { kind: SyntaxKind.Identifier, escapedText: "recursive" },
+      arguments: [],
+      parent: undefined,
+    };
+    expression = nested;
+  }
+  // A deeply nested expression handed to typeof inference must conservatively
+  // return unknown rather than recurse until the host stack is exhausted.
+  expect(typeofExpression(expression, ctx)).toBeUndefined();
+});
