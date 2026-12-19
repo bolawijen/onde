@@ -90,9 +90,14 @@ export function compile(src: string, ctx: { vars?: any } = {}): CompilerContext 
 }
 
 export async function run(src: string) {
-  Bun.argv[2] = '-e';
-  Bun.argv[3] = src;
-  Bun.argv[4] = '-o';
-  Bun.argv[5] = 'tests/bin/' + Bun.nanoseconds();
-  await import("../node_modules/compiler/index")
+  const id = Bun.nanoseconds().toString();
+  const sourcePath = `/tmp/onde-run-${id}.ts`;
+  const outputPath = `/tmp/onde-run-${id}.elf`;
+  await Bun.write(sourcePath, src);
+  const proc = Bun.spawn(
+    ["bun", "node_modules/onde/index.ts", "build", sourcePath, "-o", outputPath],
+    { stdio: ["inherit", "inherit", "inherit"] },
+  );
+  const code = await proc.exited;
+  if (code !== 0) throw new Error(`Onde build failed with exit code ${code}`);
 }

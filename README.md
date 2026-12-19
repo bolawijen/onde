@@ -35,13 +35,13 @@ All original Microsoft copyright notices and third-party notices are preserved i
 
 ```bash
 # Compile with Bun
-bun run src/onde.ts ./tests/hi.ts -o ./bin/hi.onde
+bun ./bin/onde build ./tests/hi.ts -o ./bin/hi.onde
 
 # Run the generated native ELF binary (Linux x86_64)
 ./bin/hi.onde
 
 # Compile with the native onde executable
-./bin/onde ./tests/hi.ts -o ./bin/hi.onde
+./bin/onde build ./tests/hi.ts -o ./bin/hi.onde
 ```
 
 ### Tests
@@ -60,13 +60,13 @@ the currently implemented compiler and runtime behavior.
 Build the standalone bootstrap compiler with Bun:
 
 ```bash
-bun build --compile ./src/onde.ts --outfile ./bin/onde
+bun build --compile ./bin/onde --outfile ./bin/onde
 ```
 
 Use that compiler to build a target:
 
 ```bash
-./bin/onde ./tests/hi.ts -o ./bin/hi.onde
+./bin/onde build ./tests/hi.ts -o ./bin/hi.onde
 ./bin/hi.onde
 ```
 
