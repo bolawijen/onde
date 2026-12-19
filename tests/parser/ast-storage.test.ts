@@ -25,6 +25,12 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.nodeCount).toBe(33);
   expect(ast.firstChildren[root]).toBe(1);
   expect(lastChild(ast, root)).toBe(32);
+  // Newly allocated Int32 columns preserve the -1 sentinel outside nodeCount.
+  expect(ast.firstChildren[33]).toBe(-1);
+  expect(ast.nextSiblings[33]).toBe(-1);
+  expect(ast.nameIds[33]).toBe(-1);
+  expect(ast.parameterInitializers[33]).toBe(-1);
+  expect(ast.owners[33]).toBe(-1);
 });
 
 test("finalized AST trims columns and rejects mutation", () => {
