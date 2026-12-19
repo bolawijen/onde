@@ -447,6 +447,12 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
     readInternText(ctx.funcNames[index], ctx) === "visit" &&
     ctx.funcSources[index]?.source.length === codegenModule?.ast.source.length
   );
+  if (visitIndices.length < 2) {
+    const diagnostics = Array.from(ctx.warnings)
+      .filter(warning => warning.includes("recursion limit") || warning.includes("cannot be lowered"))
+      .slice(0, 20);
+    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; diagnostics: ${diagnostics.join(" | ")}`);
+  }
   expect(visitIndices.length).toBeGreaterThanOrEqual(2);
 
   const codegenVisitIndex = visitIndices.find(index =>
