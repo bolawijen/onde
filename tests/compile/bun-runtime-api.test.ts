@@ -4,11 +4,11 @@ import { compile, compileAndRun } from "../harness";
 test("Bun.nanoseconds returns its clock value in the result register", async () => {
   const result = await compileAndRun(
     "const currentTime = Bun.nanoseconds();\n" +
-    "if (currentTime > 0) process.exit(31);\n" +
-    "process.exit(32);\n",
+    "console.log(currentTime);\n",
   );
-  expect(result.exitCode).toBe(31);
+  expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
+  expect(Number(result.stdout.trim())).toBeGreaterThan(0);
 });
 
 test("Bun.nanoseconds rejects unexpected arguments", () => {
