@@ -82,6 +82,31 @@ test("ELF entry point executes code at its mapped virtual address", async () => 
   }
 });
 
+test("ELF 32-bit header fields preserve all four little-endian bytes", () => {
+  const path = `/tmp/onde-elf-u32-${process.pid}-${Date.now()}`;
+  const codeSize = 0x12345678;
+  const dataOffset = 0x12346000;
+  const dataLength = 0x3456;
+  const fd = openSync(path, "w");
+  try {
+    writeHeader(fd, codeSize, dataOffset, dataLength);
+  } finally {
+    closeSync(fd);
+  }
+
+  try {
+    const bytes = readFileSync(path);
+    const codeHeader = 64;
+    const dataHeader = codeHeader + 56;
+    expect(bytes.readUInt32LE(codeHeader + 32)).toBe(codeSize);
+    expect(bytes.readUInt32LE(codeHeader + 36)).toBe(0);
+    expect(bytes.readUInt32LE(dataHeader + 8)).toBe(dataOffset);
+    expect(bytes.readUInt32LE(dataHeader + 32)).toBe(dataLength);
+  } finally {
+    rmSync(path, { force: true });
+  }
+});
+
 test("ELF 64-bit header fields preserve the high 32-bit word", () => {
   const path = `/tmp/onde-elf-high-${process.pid}-${Date.now()}`;
   const fd = openSync(path, "w");
