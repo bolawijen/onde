@@ -26,10 +26,19 @@ test("function metadata scanners handle deeply nested AST iteratively", () => {
     expected++;
     for (let child = table.firstChildren[node]; child !== -1; child = table.nextSiblings[child]) pending.push(child);
   }
+  // Put a real local at the end of the deep block chain. The metadata
+  // scanner must reach it iteratively without treating every AST node as a
+  // local stack slot.
+  const declaration = appendNode(table, SyntaxKind.VariableDeclaration, -1, table.starts[body], 1);
+  const name = appendNode(table, SyntaxKind.Identifier, -1, table.starts[body], 1);
+  attachChild(table, parent, declaration);
+  attachChild(table, declaration, name);
+
   const ctx = createContext();
   collectFunctions(table, ctx);
   expect(ctx.funcIdentifierIndexes.length).toBe(1);
-  expect(ctx.funcLocalCounts[0]).toBe(expected);
+  expect(ctx.funcLocalCounts[0]).toBe(1);
+  expect(expected).toBeGreaterThan(2000);
 });
 
 import { constantNumber } from "../../node_modules/codegen/eval-constants";

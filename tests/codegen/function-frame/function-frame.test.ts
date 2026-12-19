@@ -13,6 +13,7 @@ test("local and spill slots occupy disjoint rbp-relative ranges", () => {
 
   expect(frame).toEqual({
     localSlots: 3,
+    controlFlowSlots: 0,
     spillSlots: 2,
     slotCount: 5,
     frameSize: 80,
