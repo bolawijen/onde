@@ -1,4 +1,7 @@
 import { modules } from "../node_modules/global/index";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as codegen from "../node_modules/codegen";
 import createContext, { CompilerContext } from "../node_modules/codegen/context";
 import { Bytes } from "../node_modules/bytes";
@@ -114,4 +117,41 @@ export async function run(src: string) {
   );
   const code = await proc.exited;
   if (code !== 0) throw new Error(`Onde build failed with exit code ${code}`);
+}
+
+/** Compile a source snippet and execute the resulting native program. */
+export async function compileAndRun(
+  src: string, options: { cwd?: string } = {},
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const directory = mkdtempSync(join(tmpdir(), "onde-test-run-"));
+  const sourcePath = join(directory, "program.ts");
+  const executablePath = join(directory, "program.elf");
+  try {
+    writeFileSync(sourcePath, src);
+    const compiler = Bun.spawn(
+      ["bun", "node_modules/onde/index.ts", "build", sourcePath, "-o", executablePath],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const [compileOut, compileErr, compileCode] = await Promise.all([
+      new Response(compiler.stdout).text(),
+      new Response(compiler.stderr).text(),
+      compiler.exited,
+    ]);
+    if (compileCode !== 0)
+      throw new Error(`Onde compilation failed (${compileCode})\n${compileOut}\n${compileErr}`);
+
+    const program = Bun.spawn([executablePath], {
+      stdout: "pipe",
+      stderr: "pipe",
+      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(program.stdout).text(),
+      new Response(program.stderr).text(),
+      program.exited,
+    ]);
+    return { exitCode, stdout, stderr };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
