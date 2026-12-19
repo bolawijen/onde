@@ -88,3 +88,23 @@ test("compiler diagnostics deduplicate repeated source locations within each fil
   expect(message).not.toContain("byte");
   expect(message).not.toContain("src/a.ts:8:4");
 });
+test("deferred compiler diagnostics deduplicate by source file", () => {
+  const ctx = createContext();
+  ctx.deferPluginErrors = true;
+  ctx.currentSourceFileName = "src/a.ts";
+
+  recordWarning(ctx, "unsupported expression");
+  addWarning(ctx, "unsupported expression");
+  ctx.currentSourceFileName = "src/b.ts";
+  recordWarning(ctx, "unsupported expression");
+
+  expect(ctx.warnings.size).toBe(2);
+  expect(Array.from(ctx.warnings)).toEqual([
+    "src/a.ts: unsupported expression",
+    "src/b.ts: unsupported expression",
+  ]);
+  expect(ctx.warningMessages).toEqual([
+    "src/a.ts: unsupported expression",
+    "src/b.ts: unsupported expression",
+  ]);
+});
