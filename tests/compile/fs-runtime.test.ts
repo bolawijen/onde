@@ -95,8 +95,7 @@ test("writeSync returns the number of UTF-8 bytes written", async () => {
       const written = writeSync(fd, "café");
       const emptyWritten = writeSync(fd, "");
       closeSync(fd);
-      if (written === 5 && emptyWritten === 0) process.exit(31);
-      process.exit(32);
+      process.exit(written * 10 + emptyWritten);
     `;
     const result = await compileAndRun(source, { cwd: directory });
     expect(result.exitCode).toBe(31);
