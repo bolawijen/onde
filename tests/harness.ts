@@ -5,7 +5,7 @@ import { Bytes } from "../node_modules/bytes";
 import { SyntaxKind } from "../node_modules/syntax";
 import { parse as parseImpl } from "../node_modules/parser/parse";
 import { AstTable, nodeLength } from "../node_modules/ast";
-import { loadModules } from "../node_modules/global/plugin";
+import { loadModules } from "../node_modules/compiler/plugin";
 
 type AstTableProxy = AstTable & {
   identify: (search: string) => number;
