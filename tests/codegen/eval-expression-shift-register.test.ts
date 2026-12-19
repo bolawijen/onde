@@ -192,9 +192,9 @@ test("computed TS-AST shift counts preserve RCX across nested evaluation", () =>
   );
 });
 
-test("computed TS-AST shift count preserves RAX across nested calls", () => {
+test("call-expression shift count preserves RAX across nested calls", () => {
   const context = createContext();
-  const expression = { kind: SyntaxKind.BinaryExpression } as ts.Expression;
+  const expression = { kind: SyntaxKind.CallExpression } as ts.Expression;
   const result = applyExpressionBinaryOperation(0, BIN_SHL, expression, context, {
     resolveOperand: () => undefined,
     containsDivMod: () => false,
@@ -257,6 +257,40 @@ test("table shift preserves RAX while evaluating a nested call for its count", (
 
   expect(result).toBe(true);
   expect(evaluatedRegister).toBe(10);
+  expect(Array.from(context.instructs.buffer.subarray(0, context.instructs.length))).toEqual(
+    Array.from(expected.instructs.buffer.subarray(0, expected.instructs.length)),
+  );
+});
+
+test("call-expression shift count preserves RCX across nested calls", () => {
+  const context = createContext();
+  const expression = { kind: SyntaxKind.CallExpression } as ts.Expression;
+  const result = applyExpressionBinaryOperation(1, BIN_SHL, expression, context, {
+    resolveOperand: () => undefined,
+    containsDivMod: () => false,
+    containsCall: () => true,
+    evaluate: (dest, _node, ctx) => {
+      movImm(1, 99, ctx);
+      movImm(dest, 2, ctx);
+      return true;
+    },
+  });
+  const expected = createContext();
+  subImm(4, 8, expected);
+  pushReg(1, expected);
+  movImm(1, 99, expected);
+  movImm(0, 2, expected);
+  popReg(1, expected);
+  addImm(4, 8, expected);
+  movReg(10, 1, expected);
+  pushReg(1, expected);
+  movReg(1, 0, expected);
+  shiftLeft32Cl(10, expected);
+  popReg(1, expected);
+  signExtend32To64(10, expected);
+  movReg(1, 10, expected);
+
+  expect(result).toBe(true);
   expect(Array.from(context.instructs.buffer.subarray(0, context.instructs.length))).toEqual(
     Array.from(expected.instructs.buffer.subarray(0, expected.instructs.length)),
   );
