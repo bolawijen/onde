@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../node_modules/codegen";
 import { visit } from "../../node_modules/codegen/codegen";
 import { createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
+import { loadModules } from "../../node_modules/compiler/plugin";
+import { bigIntModuleSpecs } from "../../node_modules/global/BigInt";
 import { parse } from "../harness";
 import { Bytes } from "../../node_modules/bytes";
 import { parse as parseSource } from "../../node_modules/parser/parse";
@@ -403,6 +405,25 @@ test("linker resolves aliased named function imports", () => {
   expect(ctx.callOperands).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([1]);
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0xe8);
+});
+
+test("linker accepts a named import of an exported numeric object", () => {
+  const ctx = link(
+    'import { SyntaxKind } from "./syntax"; let result = SyntaxKind.ExpressionStatement;',
+    [{ specifier: "./syntax", source: "export const SyntaxKind = { ExpressionStatement: 245 };" }],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("registered global function modules lower bare function calls", () => {
+  const ctx = createContext();
+  ctx.modules = loadModules(bigIntModuleSpecs);
+  generate(parse("let value = BigInt(42);"), ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("linker resolves a named import of an exported numeric constant", () => {

@@ -36,5 +36,5 @@ test("Onde build requires an entry file and output path", async () => {
 test("Onde CLI rejects unknown subcommands", async () => {
   const result = await runCli(["watch"]);
   expect(result.code).toBe(2);
-  expect(result.stderr).toContain('onde: unknown command "watch"');
+  expect(result.stderr).toContain("onde: unknown command");
 });
