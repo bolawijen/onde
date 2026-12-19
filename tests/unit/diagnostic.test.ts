@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
-import { addWarning as addNativeWarning, assertCompleteLowering, recordWarning as recordNativeWarning, warnUnsupported } from "../../node_modules/compiler/diagnostic";
+import { addWarning as addNativeWarning, assertCompleteLowering, recordWarning as recordNativeWarning, warnUnsupported, warningKey } from "../../node_modules/compiler/diagnostic";
 import { addWarning, assertNoUnsupported, recordWarning } from "../../node_modules/compiler/diagnostic-utils";
 import { SyntaxKind } from "../../node_modules/syntax";
 
@@ -154,4 +154,11 @@ test("selfhost warning entry points preserve source-scoped deduplication", () =>
     "src/a.ts: unsupported expression",
     "src/b.ts: unsupported expression",
   ]);
+});
+
+
+test("native warning keys use a lightweight stable identity", () => {
+  const warning = "src/a.ts: warning: unsupported CallExpression at byte 12";
+  expect(warningKey(warning)).toBe(warning);
+  expect(warningKey(warning)).toBe(warningKey(warning));
 });
