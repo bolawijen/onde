@@ -8,6 +8,9 @@ import { tableElementLoadWidth } from "../../node_modules/codegen/eval-element-a
 import { assignTableElement } from "../../node_modules/codegen/eval-buffer-assignment";
 import { sourceCall } from "../../node_modules/codegen/calls";
 import { expr } from "../../node_modules/codegen/eval";
+import {
+  ARG_ARRAY, ARG_NUMBER, ARG_STRING, readArgKind, readArgNumber, readArgValue,
+} from "../../node_modules/codegen/args";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {
@@ -65,15 +68,25 @@ test("nested array literals allocate multidimensional runtime arrays", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("userland Array instances support push, pop, and dynamic length", () => {
+test("userland Array instances dispatch push and pop with thisArg in args[0]", () => {
   const ctx = compile(`
     let values = [7];
     let pushedLength = values.push(12, 1.5, "tail");
     let last = values.pop();
     let currentLength = values.length;
   `);
+  const arrayId = getBuffer("values", ctx);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.callArgCounts).toEqual([4, 1]);
+  expect(readArgKind(0, 0, ctx)).toBe(ARG_ARRAY);
+  expect(readArgValue(0, 0, ctx)).toBe(arrayId);
+  expect(readArgKind(0, 1, ctx)).toBe(ARG_NUMBER);
+  expect(readArgNumber(0, 1, ctx)).toBe(12);
+  expect(readArgNumber(0, 2, ctx)).toBe(1.5);
+  expect(readArgKind(0, 3, ctx)).toBe(ARG_STRING);
+  expect(readArgKind(1, 0, ctx)).toBe(ARG_ARRAY);
+  expect(readArgValue(1, 0, ctx)).toBe(arrayId);
 });
 
 test("source-table arrays lower push, pop, and dynamic length", () => {
@@ -87,6 +100,13 @@ test("source-table arrays lower push, pop, and dynamic length", () => {
   const access = property.kinds.findIndex((kind) => kind === SyntaxKind.PropertyAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
   expect(expr(0, property, ctx, access)).toBe(true);
+  const arrayId = getBuffer("values", ctx);
+  expect(ctx.callArgCounts).toEqual([2, 1]);
+  expect(readArgKind(0, 0, ctx)).toBe(ARG_ARRAY);
+  expect(readArgValue(0, 0, ctx)).toBe(arrayId);
+  expect(readArgNumber(0, 1, ctx)).toBe(12);
+  expect(readArgKind(1, 0, ctx)).toBe(ARG_ARRAY);
+  expect(readArgValue(1, 0, ctx)).toBe(arrayId);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
