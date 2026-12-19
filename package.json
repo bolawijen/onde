@@ -50,7 +50,7 @@
         "test:parser": "bun test --preload ./tests/preload.ts tests/parser",
         "test:compile": "bun test --preload ./tests/preload.ts tests/compile",
         "test:codegen": "bun test --preload ./tests/preload.ts tests/codegen",
-        "bootstrap": "bun ./node_modules/codegen/bootstrap.ts",
+        "bootstrap": "bun ./stage0/bootstrap.ts",
         "arena": "bun arena/arena.ts",
         "arena:all": "bun arena/run-all.ts",
         "bench": "bun arena/arena.ts",

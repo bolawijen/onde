@@ -1,4 +1,4 @@
-// Verify a complete source bootstrap bootstrap without overwriting the
+// Verify a complete Stage0 source bootstrap without overwriting the
 // checked-in bootstrap compiler. A successful compiler exit is not enough:
 // every generated stage must produce a runnable executable.
 declare const Bun: {
