@@ -3,6 +3,7 @@ import { createContext } from "../../../node_modules/codegen/context";
 import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../node_modules/codegen/name";
 import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
 import {
+  controlFlowFrameOffset,
   createFunctionFrameLayout,
   localFrameOffset,
   spillFrameSlotOffset,
@@ -225,4 +226,23 @@ test("active function frames never treat rbp as a cached global register", () =>
     kind: "global",
     register: undefined,
   });
+});
+
+
+test("control-flow state loads and stores through rbp-relative function-frame slots", () => {
+  const frame = createFunctionFrameLayout(2, 1, 3);
+  const loadContext = createContext();
+  const storeContext = createContext();
+
+  expect(controlFlowFrameOffset(frame, 0)).toBe(-64);
+  expect(controlFlowFrameOffset(frame, 2)).toBe(-80);
+
+  loadNameLocation(0, { kind: "control-flow", slot: 1 }, frame, loadContext);
+  storeNameLocation({ kind: "control-flow", slot: 1 }, 1, frame, storeContext);
+
+  expect(Array.from(loadContext.instructs.buffer.slice(0, loadContext.instructs.length)))
+    .toEqual([0x48, 0x8b, 0x45, 0xb8]);
+  expect(Array.from(storeContext.instructs.buffer.slice(0, storeContext.instructs.length)))
+    .toEqual([0x48, 0x89, 0x4d, 0xb8]);
+  expect(() => controlFlowFrameOffset(frame, 3)).toThrow("invalid control-flow slot");
 });
