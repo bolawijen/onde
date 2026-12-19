@@ -1,4 +1,5 @@
 name: Onde Arena
+# WARNING: THIS WORKFLOW IS MANUAL-ONLY. DO NOT ADD AUTOMATIC TRIGGERS.
 
 on:
   workflow_dispatch:
