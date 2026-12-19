@@ -8,7 +8,7 @@ import { makeAstTableMutableForTest, parse } from "../harness";
 import { SyntaxKind } from "../../node_modules/syntax";
 
 test("function metadata scanners handle deeply nested AST iteratively", () => {
-  const table = parse("function f() { return 1; }");
+  const table = makeAstTableMutableForTest(parse("function f() { return 1; }"));
   const functionNode = table.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
   let body = table.firstChildren[functionNode];
   while (body !== -1 && table.kinds[body] !== SyntaxKind.Block) body = table.nextSiblings[body];
@@ -36,7 +36,7 @@ import { constantNumber } from "../../node_modules/codegen/eval-constants";
 import { isBooleanConditionSupported, isStringValue, knownTruthiness } from "../../node_modules/codegen/eval-predicates";
 
 test("static constant analysis stops safely on deeply nested expressions", () => {
-  const table = parse("const value = 1;");
+  const table = makeAstTableMutableForTest(parse("const value = 1;"));
   const literal = table.kinds.findIndex(kind => kind === SyntaxKind.NumericLiteral);
   let expression = literal;
   for (let depth = 0; depth < 256; depth++) {
@@ -48,7 +48,7 @@ test("static constant analysis stops safely on deeply nested expressions", () =>
 });
 
 test("string-value analysis is bounded on deeply nested expressions", () => {
-  const table = parse("const value = 1;");
+  const table = makeAstTableMutableForTest(parse("const value = 1;"));
   const literal = table.kinds.findIndex(kind => kind === SyntaxKind.NumericLiteral);
   let expression = literal;
   for (let depth = 0; depth < 256; depth++) {
@@ -60,7 +60,7 @@ test("string-value analysis is bounded on deeply nested expressions", () => {
 });
 
 test("known truthiness unwraps deeply parenthesized expressions iteratively", () => {
-  const table = parse("const value = true;");
+  const table = makeAstTableMutableForTest(parse("const value = true;"));
   const literal = table.kinds.findIndex(kind => kind === SyntaxKind.TrueKeyword);
   let expression = literal;
   for (let depth = 0; depth < 2048; depth++) {
@@ -72,7 +72,7 @@ test("known truthiness unwraps deeply parenthesized expressions iteratively", ()
 });
 
 test("boolean condition inference rejects excessive logical nesting without overflowing", () => {
-  const table = parse("const value = true;");
+  const table = makeAstTableMutableForTest(parse("const value = true;"));
   const literal = table.kinds.findIndex(kind => kind === SyntaxKind.TrueKeyword);
   let expression = literal;
   for (let depth = 0; depth < 256; depth++) {
@@ -102,7 +102,7 @@ test("TypeScript return type inference is bounded on deeply nested conditionals"
 });
 
 test("literal nullishness shares its depth budget with truthiness analysis", () => {
-  const table = parse("const value = null;");
+  const table = makeAstTableMutableForTest(parse("const value = null;"));
   const nil = table.kinds.findIndex(kind => kind === SyntaxKind.NullKeyword);
   let expression = nil;
   for (let depth = 0; depth < 160; depth++) {
@@ -117,7 +117,7 @@ test("literal nullishness shares its depth budget with truthiness analysis", () 
 });
 
 test("table typeof inference is bounded on deep acyclic conditional trees", () => {
-  const table = parse("const value = true;");
+  const table = makeAstTableMutableForTest(parse("const value = true;"));
   const literal = table.kinds.findIndex(kind => kind === SyntaxKind.TrueKeyword);
   const start = table.starts[literal];
   const length = nodeLength(table, literal);
@@ -160,23 +160,23 @@ function appendNestedObjectProperties(table: ReturnType<typeof parse>, root: num
 
 
 test("object layout registration accepts exactly the configured recursion depth", () => {
-  const table = parse("const value = { child: {} };");
+  const table = makeAstTableMutableForTest(parse("const value = { child: {} };"));
   const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
   appendNestedObjectProperties(table, root, 62);
   expect(registerObjectLiteral(table, root, createContext())).toBeDefined();
 });
 
 test("object materialization accepts exactly the configured recursion depth", () => {
-  const table = parse("const value = { child: {} };");
+  const table = makeAstTableMutableForTest(parse("const value = { child: {} };"));
   const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
   appendNestedObjectProperties(table, root, 62);
   expect(materializeObjectLiteral(0, table, root, createContext(), () => true)).toBeDefined();
 });
 
 test("reentrant object materialization has an independent recursion budget", () => {
-  const outerTable = parse("const value = { child: fallback };");
+  const outerTable = makeAstTableMutableForTest(parse("const value = { child: fallback };"));
   const outerRoot = outerTable.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
-  const nestedTable = parse("const value = { child: {} };");
+  const nestedTable = makeAstTableMutableForTest(parse("const value = { child: {} };"));
   const nestedRoot = nestedTable.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
   appendNestedObjectProperties(nestedTable, nestedRoot, 62);
 
@@ -194,14 +194,14 @@ test("reentrant object materialization has an independent recursion budget", () 
 });
 
 test("object layout registration rejects excessive nested object depth", () => {
-  const table = parse("const value = { child: {} };");
+  const table = makeAstTableMutableForTest(parse("const value = { child: {} };"));
   const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
   appendNestedObjectProperties(table, root, 80);
   expect(registerObjectLiteral(table, root, createContext())).toBeUndefined();
 });
 
 test("object materialization rejects excessive nested object depth", () => {
-  const table = parse("const value = { child: {} };");
+  const table = makeAstTableMutableForTest(parse("const value = { child: {} };"));
   const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
   appendNestedObjectProperties(table, root, 80);
   expect(materializeObjectLiteral(0, table, root, createContext(), () => true)).toBeUndefined();
