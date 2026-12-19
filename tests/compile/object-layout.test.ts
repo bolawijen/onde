@@ -393,7 +393,7 @@ test("source postfix increment and decrement update object properties", () => {
 test("object-returning parameter calls preserve nested argument layouts", async () => {
   const { parse } = await import("../harness");
   const { objectReturnLayout } = await import("../../node_modules/codegen/eval-object-layout");
-  const { SyntaxKind } = await import("../../node_modules/parser/syntax");
+  const { SyntaxKind } = await import("../../node_modules/syntax");
   const source = `
     function identity(value) { return value; }
     const state = { nested: { value: 42 } };
@@ -545,7 +545,7 @@ test("optional property results never inherit a definite nested object layout", 
 test("optional property chains are not lowered as unconditional object loads", async () => {
   const { parse } = await import("../harness");
   const { tableObjectAccess } = await import("../../node_modules/codegen/eval-property-access");
-  const { SyntaxKind } = await import("../../node_modules/parser/syntax");
+  const { SyntaxKind } = await import("../../node_modules/syntax");
   const { AST_FLAG_OPTIONAL_ACCESS } = await import("../../node_modules/ast");
   const source = "const state = { nested: { value: 1 } }; state?.nested.value;";
   const ctx = compile(source);
