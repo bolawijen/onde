@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
 import { lex, tokenLength } from "../../node_modules/parser/lexer";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 test("lexer helpers preserve token indexes, starts, and variable token lengths", () => {
   const sourceText = "const pattern = /a+/g; const count = 42;";
