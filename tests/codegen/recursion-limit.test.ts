@@ -21,8 +21,24 @@ test("expression lowering enforces a recursion limit and restores its depth afte
 
   const ctx = createContext();
   expect(expr(0, table, ctx, expression)).toBe(false);
+  expect(ctx.expressionRecursionDepth).toBe(0);
   expect(Array.from(ctx.warnings).some((warning) => warning.includes("expression recursion limit"))).toBe(true);
 
   // A failed deeply nested expression must not poison the next evaluation.
   expect(expr(0, table, ctx, literal)).toBe(true);
+  expect(ctx.expressionRecursionDepth).toBe(0);
+});
+
+
+test("expression recursion budgets are isolated by compiler context", () => {
+  const table = parse("const value = 1;");
+  const literal = table.kinds.findIndex((kind) => kind === SyntaxKind.NumericLiteral);
+  const activeContext = createContext();
+  const independentContext = createContext();
+
+  activeContext.expressionRecursionDepth = 512;
+  expect(expr(0, table, activeContext, literal)).toBe(false);
+  expect(expr(0, table, independentContext, literal)).toBe(true);
+  expect(activeContext.expressionRecursionDepth).toBe(512);
+  expect(independentContext.expressionRecursionDepth).toBe(0);
 });
