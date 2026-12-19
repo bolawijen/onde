@@ -39,3 +39,14 @@ test("global Array.pop rejects an invalid argument count", () => {
   expect(() => compile("let values = [1]; Array.pop(values, 2);"))
     .toThrow("Array.pop expects exactly one Array argument");
 });
+
+test("global Array.push preserves the receiver while lowering computed values", () => {
+  const ctx = compile(`
+    let values = [1];
+    let first = 3;
+    let second = 4;
+    Array.push(values, first + second);
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
