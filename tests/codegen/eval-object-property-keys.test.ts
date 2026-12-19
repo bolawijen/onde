@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { readIntern } from "../../node_modules/codegen/name";
 import {
-  objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED, PROP_UNKNOWN,
+  objectPropertySlot, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED, PROP_UNKNOWN,
 } from "../../node_modules/codegen/tables";
 import { SyntaxKind } from "../../node_modules/syntax";
 
@@ -145,5 +145,29 @@ test("shorthand null and undefined values retain their JavaScript typeof metadat
 
   expect(ctx.objectPropValueTypes[absentSlot]).toBe(PROP_UNDEFINED);
   expect(ctx.objectPropValueTypes[nullableSlot]).toBe(PROP_OBJECT);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+
+test("decimal object property keys normalize redundant fractional zeroes", () => {
+  const ctx = compile("let state = { 1.50: 7, 1.5: 9 };");
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const slot = objectPropertySlot(layout, "1.5", ctx);
+
+  expect(ctx.objectPropCounts[layout]).toBe(1);
+  expect(ctx.objectPropValues[slot]).toBe(9);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("object literal lowering preserves the sign of zero in property metadata", () => {
+  const ctx = compile("let state = { negative: -0, positive: +0 };");
+  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const negative = objectPropertySlot(layout, "negative", ctx);
+  const positive = objectPropertySlot(layout, "positive", ctx);
+
+  expect(ctx.objectPropValueTypes[negative]).toBe(PROP_FLOAT);
+  expect(Object.is(ctx.objectPropValues[negative], -0)).toBe(true);
+  expect(ctx.objectPropValueTypes[positive]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[positive]).toBe(0);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
