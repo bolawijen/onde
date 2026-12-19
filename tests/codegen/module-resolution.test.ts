@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { astTextEquals } from "../../node_modules/ast";
+import { astTextEquals } from "../../node_modules/codegen/ast-text";
 import { createContext } from "../../node_modules/codegen/context";
 import {
   moduleImportAt,
