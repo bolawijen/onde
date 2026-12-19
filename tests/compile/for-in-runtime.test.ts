@@ -8,9 +8,9 @@ test("for-in iterates runtime array indices", async () => {
     for (const key in values) {
       count++;
     }
-    process.exit(count === 3 ? 41 : 42);
+    process.exit(count);
   `);
-  expect(result.exitCode).toBe(41);
+  expect(result.exitCode).toBe(3);
   expect(result.stderr).toBe("");
 });
 
@@ -21,9 +21,9 @@ test("for-in iterates object own keys", async () => {
     for (const key in record) {
       count++;
     }
-    process.exit(count === 2 ? 51 : 52);
+    process.exit(count);
   `);
-  expect(result.exitCode).toBe(51);
+  expect(result.exitCode).toBe(2);
   expect(result.stderr).toBe("");
 });
 
@@ -37,8 +37,8 @@ test("nested for-in loops keep independent iterator state", async () => {
         count++;
       }
     }
-    process.exit(count === 6 ? 61 : 62);
+    process.exit(count);
   `);
-  expect(result.exitCode).toBe(61);
+  expect(result.exitCode).toBe(6);
   expect(result.stderr).toBe("");
 });
