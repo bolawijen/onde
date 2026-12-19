@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../../src/codegen/context";
-import { ensureByteInstanceLayout } from "../../../src/codegen/bytes";
-import { collectFunctions } from "../../../src/codegen/functions";
-import { objectReturnLayout, objectValueLayout } from "../../../src/codegen/eval-object-layout";
-import { createObjectLayout, PROP_OBJECT, PROP_UNKNOWN } from "../../../src/codegen/tables";
+import { createContext } from "../../../src/node_modules/compiler/context";
+import { ensureByteInstanceLayout } from "../../../src/node_modules/compiler/bytes";
+import { collectFunctions } from "../../../src/node_modules/compiler/functions";
+import { objectReturnLayout, objectValueLayout } from "../../../src/node_modules/compiler/eval-object-layout";
+import { createObjectLayout, PROP_OBJECT, PROP_UNKNOWN } from "../../../src/node_modules/compiler/tables";
 import { writeIntern } from "../../../src/name";
-import { SyntaxKind } from "../../../src/parser/syntax";
+import { SyntaxKind } from "../../../src/node_modules/parser/syntax";
 import { parse } from "../../harness";
 
 test("byte instance layout is shared and rejects incompatible shapes", () => {

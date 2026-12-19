@@ -6,7 +6,7 @@ import {
   spillFrameOffset,
   SYSV_CALLEE_SAVED_ALLOCATABLE,
   type RegisterBlock,
-} from "../../../src/codegen/register-allocation";
+} from "../../../src/node_modules/compiler/register-allocation";
 
 test("6, 7, 8, 16, and 100 simultaneously-live locals allocate or spill", () => {
   for (const count of [6, 7, 8, 16, 100]) {

@@ -2,12 +2,12 @@ import { test, expect } from "bun:test";
 import { compile, parse } from "../harness";
 import { Bytes } from "../../src/bytes";
 import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../../src/parser/ast";
-import { tableElementLoadWidth } from "../../src/codegen/eval-element-access";
-import { assignTableElement } from "../../src/codegen/eval-buffer-assignment";
-import { sourceCall } from "../../src/codegen/calls";
-import { expr } from "../../src/codegen/eval";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../../src/node_modules/parser/ast";
+import { tableElementLoadWidth } from "../../src/node_modules/compiler/eval-element-access";
+import { assignTableElement } from "../../src/node_modules/compiler/eval-buffer-assignment";
+import { sourceCall } from "../../src/node_modules/compiler/calls";
+import { expr } from "../../src/node_modules/compiler/eval";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {
