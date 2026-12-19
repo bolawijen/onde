@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -28,6 +28,30 @@ async function compileAndRun(source: string, directory: string): Promise<{ exitC
   ]);
   return { exitCode, stdout, stderr };
 }
+
+
+test("readdirSync returns the names of directory entries as a runtime string array", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-fs-readdir-"));
+  const entriesDirectory = join(directory, "entries");
+  const marker = "readdir-marker.txt";
+  mkdirSync(entriesDirectory);
+  writeFileSync(join(entriesDirectory, marker), "marker");
+
+  try {
+    const source = `
+      import { readdirSync, existsSync, writeSync } from "fs";
+      const entries = readdirSync(${JSON.stringify(entriesDirectory)});
+      if (entries.length === 1 && existsSync(${JSON.stringify(entriesDirectory)} + "/" + entries[0]))
+        writeSync(1, "readdir-ok\\n");
+    `;
+    const result = await compileAndRun(source, directory);
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe("readdir-ok\\n");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test("native filesystem syscalls open, write, read, close, exists, and errno detection", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-fs-syscall-"));

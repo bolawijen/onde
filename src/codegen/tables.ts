@@ -163,7 +163,7 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
 
 // Runtime arrays keep length and capacity in a 16-byte header immediately
 // before the element pointer. This preserves the existing indexed-element ABI.
-const ARRAY_DEFAULT_CAPACITY = 8192;
+export const ARRAY_DEFAULT_CAPACITY = 8192;
 
 export function allocArrayValue(
   reg: number, len: number, ctx: CompilerContext, preserveRegisters = false,

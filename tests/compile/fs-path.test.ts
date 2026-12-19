@@ -1,18 +1,43 @@
 import { expect, test } from "bun:test";
-import "../../src/plugins/index";
+import "../../src/api/index";
 import { generate } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/plugins/index";
+import { modules as apiModules } from "../../src/api/index";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
-import { SYS_ACCESS, SYS_MUNMAP } from "../../src/codegen/syscall";
+import { SYS_ACCESS, SYS_MUNMAP, SYS_GETDENTS64 } from "../../src/codegen/syscall";
+import { bufferSize, getBuffer } from "../../src/codegen/tables";
 
 function compileNative(source: string) {
   const ctx = createContext();
   ctx.modules = loadModules(apiModules);
   return generate(parse(toBytes(source)), ctx);
 }
+
+
+test("source readdirSync lowers getdents64 and returns a runtime string array", () => {
+  const ctx = compileNative(`
+    import { readdirSync } from "fs";
+    const entries = readdirSync("src/api");
+    const count = entries.length;
+    const first = entries[0];
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const syscall = [0xb8, SYS_GETDENTS64, 0, 0, 0];
+  expect(code.some((_, index) =>
+    index + syscall.length <= code.length &&
+    syscall.every((byte, offset) => code[index + offset] === byte),
+  )).toBe(true);
+  const entriesId = getBuffer("entries", ctx);
+  expect(entriesId).toBeGreaterThanOrEqual(0);
+  expect(bufferSize(entriesId, ctx)).toBe(8);
+  expect(ctx.arrayVars[entriesId]).toBe(1);
+  expect(ctx.bufferSigned[entriesId]).toBe(1);
+});
 
 test("path.resolve accepts multiple path segments", () => {
   const ctx = compileNative(`

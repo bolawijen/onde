@@ -17,6 +17,7 @@ export const SYS_CHMOD         = 0x5A;
 export const SYS_CLOCK_GETTIME = 0xE4;
 export const SYS_EXECVE        = 0x3B;
 export const SYS_GETCWD        = 0x4F;
+export const SYS_GETDENTS64    = 0xD9;
 
 // mmap protection flags
 export const PROT_NONE  = 0x0;

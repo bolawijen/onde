@@ -1,14 +1,15 @@
 import type { CompilerContext } from "../codegen/context";
 import { emitRuntimeException } from "../codegen/call-exceptions";
-import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, SYS_MUNMAP, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE, checkSyscallResult } from "../codegen/syscall";
+import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, SYS_MUNMAP, SYS_GETDENTS64, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE, checkSyscallResult, mmap } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
-import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, movImm, movReg, patchJump, popReg, pushReg, storeElemIndexed, subReg } from "../codegen/control-flow";
+import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, store, storeElemIndexed, subReg, imulImm } from "../codegen/control-flow";
 import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "../codegen/ops";
 import { movPatch } from "../codegen/patch";
 import { isNameVarRegister, utf8ByteLength } from "../name";
 import { patchImm32, PATCH_ABS32_SIGNED } from "../codegen/patch";
-import { movImm, movReg } from "../codegen/control-flow";
 import { readNameId } from "../name";
+import { allocArrayValue, ARRAY_DEFAULT_CAPACITY } from "../codegen/tables";
+import { BYTE_ARRAY_KIND, setApiResult } from "../codegen/builtin-values";
 
 const MODE_755 = 0o755;
 const O_RDONLY = 0x0;
@@ -366,6 +367,195 @@ export function readSync(args: number, ctx: CompilerContext): number {
     0x0f, 0x05,
   );
   checkSyscallResult(ctx);
+  return REG_RAX;
+}
+
+
+const READDIR_BUFFER_BYTES = 64 * 1024;
+const READDIR_NAME_BYTES = 256;
+const READDIR_STORAGE_BYTES =
+  READDIR_BUFFER_BYTES + ARRAY_DEFAULT_CAPACITY * READDIR_NAME_BYTES;
+const O_DIRECTORY = 0x10000;
+
+// The kernel's dirent64 records live in the first 64 KiB. Copy each name into
+// a stable slot after that buffer before asking getdents64 for the next batch.
+function cleanupReaddirBuffer(ctx: CompilerContext, closeDescriptor: boolean): void {
+  pushReg(REG_RAX, ctx);
+  if (closeDescriptor) {
+    ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0);
+    movReg(REG_RDI, REG_R12, ctx);
+    ctx.instructs.push(0x0f, 0x05);
+  }
+  ctx.instructs.push(0xb8, SYS_MUNMAP, 0, 0, 0);
+  movReg(REG_RDI, REG_R15, ctx);
+  movImm(REG_RSI, READDIR_STORAGE_BYTES, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  popReg(REG_RAX, ctx);
+  restoreReadFileScratchRegisters(ctx);
+}
+
+/** Synchronously read a directory into a runtime string array. */
+export function readdirSync(args: number, ctx: CompilerContext): number {
+  if (readArgCount(args, ctx) !== 1)
+    throw new TypeError("readdirSync accepts exactly one path");
+
+  const kind = readArgKind(args, 0, ctx);
+  const value = readArgValue(args, 0, ctx);
+  const path = readArgString(args, 0, ctx);
+  let pathOffset = -1;
+  let pathScratchOffset = -1;
+
+  if (kind === ARG_STRING) {
+    if (path === undefined || path.includes("\\0"))
+      throw new TypeError("readdirSync path must be a valid string without null bytes");
+    pathOffset = ctx.internPool.length;
+    ctx.internPool.writeUtf8(path);
+    ctx.internPool.push(0);
+  } else if ((kind === ARG_CSTRING_REGISTER || kind === ARG_REGISTER) &&
+      value !== undefined && isNameVarRegister(value)) {
+    // Save a runtime path before mmap/array registration can clobber its register.
+    pathScratchOffset = ctx.internPool.length;
+    ctx.internPool.push(new Uint8Array(8));
+    const scratch = [REG_R10, REG_R11, REG_R9, REG_R8, REG_RAX, 1, 2, 6, 7]
+      .find(register => register !== value);
+    if (scratch === undefined)
+      throw new TypeError("readdirSync cannot preserve the runtime path pointer");
+    movPatch(scratch, pathScratchOffset, ctx);
+    store(scratch, 0, value, ctx);
+  } else {
+    throw new TypeError("readdirSync path must be a compile-time string or runtime string pointer");
+  }
+
+  // Allocate a growable string[] and remember its pointer while allocating the
+  // directory/name arena. The returned elements point into the stable name area.
+  allocArrayValue(REG_R8, 0, ctx, true);
+  const arrayOffset = ctx.internPool.length;
+  ctx.internPool.push(new Uint8Array(8));
+  movPatch(REG_R11, arrayOffset, ctx);
+  store(REG_R11, 0, REG_R8, ctx);
+  mmap(READDIR_STORAGE_BYTES, REG_R8, ctx);
+
+  // Hold the result array, directory fd, and storage mapping across syscalls.
+  pushReg(REG_R12, ctx);
+  pushReg(REG_R13, ctx);
+  pushReg(REG_R14, ctx);
+  pushReg(REG_R15, ctx);
+  movReg(REG_R15, REG_R8, ctx);
+  movPatch(REG_R14, arrayOffset, ctx);
+  load(REG_R14, REG_R14, 0, ctx);
+
+  if (pathOffset >= 0) movPatch(REG_RDI, pathOffset, ctx);
+  else {
+    movPatch(REG_R10, pathScratchOffset, ctx);
+    load(REG_RDI, REG_R10, 0, ctx);
+  }
+
+  // open(path, O_RDONLY | O_DIRECTORY)
+  ctx.instructs.push(0xb8, SYS_OPEN, 0, 0, 0);
+  movImm(REG_RSI, O_DIRECTORY, ctx);
+  movImm(REG_RDX, 0, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  checkSyscallResult(ctx, () => cleanupReaddirBuffer(ctx, false));
+  movReg(REG_R12, REG_RAX, ctx);
+
+  const readNextBatch = ctx.instructs.length;
+  ctx.instructs.push(0xb8, SYS_GETDENTS64, 0, 0, 0);
+  movReg(REG_RDI, REG_R12, ctx);
+  movReg(REG_RSI, REG_R15, ctx);
+  movImm(REG_RDX, READDIR_BUFFER_BYTES, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  checkSyscallResult(ctx, () => cleanupReaddirBuffer(ctx, true));
+
+  cmp({ reg: REG_RAX }, { imm: 0 }, ctx);
+  const endOfDirectory = jccFalse(cmpJccFalse(CMP_GT), ctx);
+  movReg(REG_R8, REG_RAX, ctx);
+  addReg(REG_R8, REG_R15, ctx);
+  movReg(REG_R13, REG_R15, ctx);
+
+  const entryLoop = ctx.instructs.length;
+  cmp({ reg: REG_R13 }, { reg: REG_R8 }, ctx);
+  const batchDone = jccFalse(cmpJccFalse(CMP_LT), ctx);
+
+  // Linux dirent64: d_reclen is at byte 16; d_name starts at byte 19.
+  loadElem(REG_R9, REG_R13, 16, 2, false, ctx);
+  movReg(REG_RAX, REG_R13, ctx);
+  addImm(REG_RAX, 19, ctx);
+
+  // readdir omits "." and "..", but retains other dot-prefixed names.
+  loadByte(REG_R11, REG_RAX, 0, ctx);
+  cmp({ reg: REG_R11 }, { imm: 0x2e }, ctx);
+  const notDot = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  loadByte(REG_R11, REG_RAX, 1, ctx);
+  cmp({ reg: REG_R11 }, { imm: 0 }, ctx);
+  const singleDot = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  cmp({ reg: REG_R11 }, { imm: 0x2e }, ctx);
+  const secondNotDot = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  loadByte(REG_R11, REG_RAX, 2, ctx);
+  cmp({ reg: REG_R11 }, { imm: 0 }, ctx);
+  const thirdNotZero = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+  const skipDots = jmp(ctx);
+
+  const appendEntry = ctx.instructs.length;
+  patchJump(notDot, appendEntry, ctx);
+  patchJump(secondNotDot, appendEntry, ctx);
+  patchJump(thirdNotZero, appendEntry, ctx);
+
+  loadElem(REG_R11, REG_R14, -16, 8, false, ctx);
+  cmp({ reg: REG_R11 }, { imm: ARRAY_DEFAULT_CAPACITY }, ctx);
+  const full = jccFalse(cmpJccFalse(CMP_LT), ctx);
+
+  // Each array slot contains a pointer to a separate 256-byte C-string slot.
+  movReg(REG_R10, REG_R11, ctx);
+  imulImm(REG_R10, READDIR_NAME_BYTES, ctx);
+  addImm(REG_R10, READDIR_BUFFER_BYTES, ctx);
+  addReg(REG_R10, REG_R15, ctx);
+  storeElemIndexed(REG_R14, REG_R11, REG_R10, 8, ctx);
+
+  // Copy the kernel name before the next getdents64 call reuses the buffer.
+  movImm(REG_RDX, 0, ctx);
+  const copyName = ctx.instructs.length;
+  loadByteIndexed(REG_R11, REG_RAX, REG_RDX, ctx);
+  storeElemIndexed(REG_R10, REG_RDX, REG_R11, 1, ctx);
+  cmp({ reg: REG_R11 }, { imm: 0 }, ctx);
+  const nameCopied = jccFalse(cmpJccFalse(CMP_NE), ctx);
+  addImm(REG_RDX, 1, ctx);
+  const nextNameByte = jmp(ctx);
+  patchJump(nextNameByte, copyName, ctx);
+  const afterName = ctx.instructs.length;
+  patchJump(nameCopied, afterName, ctx);
+
+  loadElem(REG_R11, REG_R14, -16, 8, false, ctx);
+  addImm(REG_R11, 1, ctx);
+  store(REG_R14, -16, REG_R11, ctx);
+  const appended = jmp(ctx);
+
+  const skipEntry = ctx.instructs.length;
+  patchJump(singleDot, skipEntry, ctx);
+  patchJump(skipDots, skipEntry, ctx);
+  const skipped = jmp(ctx);
+
+  const overflow = ctx.instructs.length;
+  patchJump(full, overflow, ctx);
+  cleanupReaddirBuffer(ctx, true);
+  exitProcess(ctx, 1);
+
+  const advanceEntry = ctx.instructs.length;
+  patchJump(appended, advanceEntry, ctx);
+  patchJump(skipped, advanceEntry, ctx);
+  addReg(REG_R13, REG_R9, ctx);
+  patchJump(jmp(ctx), entryLoop, ctx);
+  patchJump(batchDone, readNextBatch, ctx);
+
+  const closeDirectory = ctx.instructs.length;
+  patchJump(endOfDirectory, closeDirectory, ctx);
+  ctx.instructs.push(0xb8, SYS_CLOSE, 0, 0, 0);
+  movReg(REG_RDI, REG_R12, ctx);
+  ctx.instructs.push(0x0f, 0x05);
+  checkSyscallResult(ctx, () => cleanupReaddirBuffer(ctx, false));
+
+  movReg(REG_RAX, REG_R14, ctx);
+  restoreReadFileScratchRegisters(ctx);
+  setApiResult(ctx, BYTE_ARRAY_KIND, 8, true, 0);
   return REG_RAX;
 }
 
