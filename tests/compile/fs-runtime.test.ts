@@ -52,7 +52,7 @@ test("readdirSync returns the names of directory entries as a runtime string arr
     const result = await compileAndRun(source, directory);
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("readdir-ok\n");
+    expect(result.stdout).toBe("len-one\\nexists\\n");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
