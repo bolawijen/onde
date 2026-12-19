@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../node_modules/codegen/context";
+import { collectFunctions } from "../../../node_modules/codegen/functions";
+import { SyntaxKind } from "../../../node_modules/syntax";
+import { parse } from "../../harness";
 import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../node_modules/codegen/name";
 import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
 import {
@@ -245,4 +248,58 @@ test("control-flow state loads and stores through rbp-relative function-frame sl
   expect(Array.from(storeContext.instructs.buffer.slice(0, storeContext.instructs.length)))
     .toEqual([0x48, 0x89, 0x4d, 0xb8]);
   expect(() => controlFlowFrameOffset(frame, 3)).toThrow("invalid control-flow slot");
+});
+
+
+test("nested switches reuse one selector slot after case dispatch", () => {
+  const table = parse(`
+    function run(value: number) {
+      switch (value) {
+        case 1:
+          switch (value) {
+            case 2: break;
+          }
+          break;
+      }
+    }
+  `);
+  const ctx = createContext();
+  collectFunctions(table, ctx);
+
+  const switches: number[] = [];
+  for (let index = 0; index < table.kinds.length; index++) {
+    if (table.kinds[index] === SyntaxKind.SwitchStatement) switches.push(index);
+  }
+  expect(switches).toHaveLength(2);
+  expect(ctx.funcControlFlowSlotMaps[0].get(switches[0])).toBe(0);
+  expect(ctx.funcControlFlowSlotMaps[0].get(switches[1])).toBe(0);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(1);
+});
+
+test("loops in a selected switch case can reuse the selector frame slot", () => {
+  const table = parse(`
+    function run(values: number[]) {
+      for (const outer of values) {
+        switch (outer) {
+          case 1:
+            for (const inner of values) { break; }
+            break;
+        }
+      }
+    }
+  `);
+  const ctx = createContext();
+  collectFunctions(table, ctx);
+
+  const loops: number[] = [];
+  let switchNode = -1;
+  for (let index = 0; index < table.kinds.length; index++) {
+    if (table.kinds[index] === SyntaxKind.ForOfStatement) loops.push(index);
+    if (table.kinds[index] === SyntaxKind.SwitchStatement) switchNode = index;
+  }
+  expect(loops).toHaveLength(2);
+  expect(ctx.funcControlFlowSlotMaps[0].get(loops[0])).toBe(0);
+  expect(ctx.funcControlFlowSlotMaps[0].get(switchNode)).toBe(2);
+  expect(ctx.funcControlFlowSlotMaps[0].get(loops[1])).toBe(2);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(4);
 });
