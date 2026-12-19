@@ -398,3 +398,25 @@ test("64-bit bitwise emitters preserve REX register extensions", () => {
   expect(Array.from(immContext.instructs.buffer.slice(0, immContext.instructs.length)))
     .toEqual([0x49, 0x83, 0xe1, 0xff]);
 });
+
+
+const X86_GROUP_3_OPCODE = 0xf7;
+const X86_NOT_RAX_MODRM = 0xd0;
+const X86_MOVSXD_OPCODE = 0x63;
+
+test("native codegen lowers bitwise NOT for numeric identifiers and object properties", () => {
+  const ast = parse(
+    "let value = 7; " +
+    "let state = { value: 11 }; " +
+    "const invertedIdentifier = ~value; " +
+    "const invertedProperty = ~state.value;",
+  );
+  const ctx = createContext();
+
+  generate(ast, ctx);
+  const bytes = ctx.instructs.buffer.slice(0, ctx.instructs.length);
+
+  expect(ctx.warnings.size).toBe(0);
+  expect(containsInstruction(bytes, [X86_GROUP_3_OPCODE, X86_NOT_RAX_MODRM])).toBe(true);
+  expect(containsInstruction(bytes, [0x48, X86_MOVSXD_OPCODE])).toBe(true);
+});
