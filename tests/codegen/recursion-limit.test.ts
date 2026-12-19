@@ -6,7 +6,7 @@ import { SyntaxKind } from "../../node_modules/syntax";
 import { makeAstTableMutableForTest, parse } from "../harness";
 
 test("expression lowering enforces a recursion limit and restores its depth after failure", () => {
-  const table = parse("const value = 1;");
+  const table = makeAstTableMutableForTest(parse("const value = 1;"));
   const literal = table.kinds.findIndex((kind) => kind === SyntaxKind.NumericLiteral);
   expect(literal).toBeGreaterThanOrEqual(0);
 
@@ -31,7 +31,7 @@ test("expression lowering enforces a recursion limit and restores its depth afte
 
 
 test("expression recursion budgets are isolated by compiler context", () => {
-  const table = parse("const value = 1;");
+  const table = makeAstTableMutableForTest(parse("const value = 1;"));
   const literal = table.kinds.findIndex((kind) => kind === SyntaxKind.NumericLiteral);
   const activeContext = createContext();
   const independentContext = createContext();
