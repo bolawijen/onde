@@ -7,7 +7,7 @@ test("compiler diagnostics include the unsupported lowering details", () => {
   recordWarning(ctx, "src/a.ts:1:2: warning: unsupported expression at byte 1455 (CallExpression)");
 
   expect(() => assertNoUnsupported(ctx)).toThrow(
-    "compiler lowering reached 1 unsupported construct(s)\n" +
+    "native lowering reported 1 unsupported construct(s)\n" +
     "1. src/a.ts:1:2: warning: unsupported expression (CallExpression)",
   );
 });
@@ -22,7 +22,7 @@ test("compiler diagnostics cap the detail list without hiding the total", () => 
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
-  expect(message).toContain("compiler lowering reached 25 unsupported construct(s)");
+  expect(message).toContain("native lowering reported 25 unsupported construct(s)");
   expect(message).toContain("20. unsupported #20");
   expect(message).toContain("... and 5 more");
   expect(message).not.toContain("unsupported #21");
@@ -37,12 +37,12 @@ test("compiler bootstrap diagnostics report every unique warning in deterministi
 
   let message = "";
   try {
-    assertSelfhostNoUnsupported(ctx);
+    assertCompleteLowering(ctx);
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
 
-  expect(message).toContain("compiler lowering reached 25 unsupported construct(s)");
+  expect(message).toContain("native lowering reported 25 unsupported construct(s)");
   expect(message).toContain("1. src/module-0.ts: source CallExpression cannot be lowered");
   expect(message).toContain("25. src/module-24.ts: source CallExpression cannot be lowered");
   expect(message).not.toContain("... and");
@@ -82,7 +82,7 @@ test("compiler diagnostics deduplicate repeated source locations within each fil
     message = error instanceof Error ? error.message : String(error);
   }
 
-  expect(message).toContain("compiler lowering reached 2 unsupported construct(s)");
+  expect(message).toContain("native lowering reported 2 unsupported construct(s)");
   expect(message).toContain("src/a.ts:1:2: warning: unsupported expression (CallExpression)");
   expect(message).toContain("src/b.ts:1:2: warning: unsupported expression (CallExpression)");
   expect(message).not.toContain("byte");
