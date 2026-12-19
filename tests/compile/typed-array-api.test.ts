@@ -117,3 +117,20 @@ test("typed-array views preserve ArrayBuffer identity and byte offsets", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("TypedArray exposes at, search, sort, toSorted and with methods", () => {
+  const ctx = compile(`
+    const values = new Uint8Array(6);
+    values.set([5, 2, 9, 2, 1]);
+    const selected = values.at(-1);
+    const includes = values.includes(2);
+    const first = values.indexOf(2);
+    const last = values.lastIndexOf(2);
+    values.sort();
+    const sorted = values.toSorted();
+    const replaced = sorted.with(0, 7);
+    const finalValue = replaced[0];
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
