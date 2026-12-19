@@ -1,5 +1,6 @@
 let result = 0;
-switch (2) {
+let selected = 2;
+switch (selected) {
   case 1:
     result = 41;
     break;
