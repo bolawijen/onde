@@ -3,6 +3,7 @@ import { createContext } from "../../node_modules/codegen/context";
 import {
   COMPILER_CONTEXT_ARRAY_FIELDS,
   COMPILER_CONTEXT_FIELDS,
+  FUNCTION_FRAME_FIELDS,
 } from "../../node_modules/codegen/eval-property-access";
 
 test("CompilerContext fallback fields match createContext slot order", () => {
@@ -22,4 +23,16 @@ test("CompilerContext fallback marks every array-backed slot", () => {
     expect(COMPILER_CONTEXT_ARRAY_FIELDS).toContain(field);
   for (const field of ["localNames", "returnJumps", "exceptionReturnJumps", "runtimeExceptionSavedRegisters"])
     expect(COMPILER_CONTEXT_ARRAY_FIELDS).toContain(field);
+});
+
+
+test("function frame fallback exposes all planned storage ranges", () => {
+  expect(FUNCTION_FRAME_FIELDS).toEqual([
+    "localSlots",
+    "controlFlowSlots",
+    "spillSlots",
+    "slotCount",
+    "frameSize",
+    "stackAllocationSize",
+  ]);
 });
