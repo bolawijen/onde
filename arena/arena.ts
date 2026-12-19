@@ -130,7 +130,7 @@ function generatedSource(source: string, stage: "validation" | "benchmark"): str
   if (arenaCase!.resultType === "direct") return source;
   if (stage === "validation") {
     if (arenaCase!.resultType === "string")
-      return source + "\\nconsole.log(result);\\n";
+      return source + "\nconsole.log(result);\n";
     let expected: string;
     switch (arenaCase!.resultType) {
       case "number": {
