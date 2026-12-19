@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
-import { generate, generateModules, createContext, moduleImports } from "../../src/node_modules/compiler";
-import { readIntern, readInternText, readUtf8 } from "../../src/name";
-import { nodeLength } from "../../src/node_modules/parser/ast";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
-import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/node_modules";
+import { generate, generateModules, createContext, moduleImports } from "../../node_modules/global/index/compiler";
+import { readIntern, readInternText, readUtf8 } from "../../name";
+import { nodeLength } from "../../node_modules/ast";
+import { SyntaxKind } from "../../node_modules/global/index/parser/syntax";
+import { loadModules } from "../../plugin";
+import { modules as apiModules } from "../../node_modules/global/index";
 
 test("TypeScript frontend normalizes nodes before shared packed-AST codegen", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(

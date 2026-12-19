@@ -1,7 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import { compile } from "../../harness";
-import { createContext } from "../../../src/node_modules/compiler/context";
-import { jmp, patchJump } from "../../../src/node_modules/compiler/control-flow";
+import { createContext } from "../../../node_modules/codegen/context";
+import { jmp, patchJump } from "../../../node_modules/codegen/control-flow";
 
 function rel32Target(bytes: Uint8Array, operand: number): number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
-import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../../src/node_modules/compiler/tables";
-import { readIntern } from "../../src/name";
+import { SyntaxKind } from "../../node_modules/global/index/parser/syntax";
+import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../../node_modules/codegen/tables";
+import { readIntern } from "../../name";
 import * as ts from "typescript";
-import { objectAccess } from "../../src/node_modules/compiler/object";
-import { isStringValue } from "../../src/node_modules/compiler/eval-predicates";
+import { objectAccess } from "../../node_modules/codegen/object";
+import { isStringValue } from "../../node_modules/codegen/eval-predicates";
 
 test("legacy property access resolves typed wrappers at every receiver depth", () => {
   const ctx = compile("const state = { nested: { value: 1 } };");
@@ -392,8 +392,8 @@ test("source postfix increment and decrement update object properties", () => {
 
 test("object-returning parameter calls preserve nested argument layouts", async () => {
   const { parse } = await import("../harness");
-  const { objectReturnLayout } = await import("../../src/node_modules/compiler/eval-object-layout");
-  const { SyntaxKind } = await import("../../src/node_modules/parser/syntax");
+  const { objectReturnLayout } = await import("../../node_modules/codegen/eval-object-layout");
+  const { SyntaxKind } = await import("../../node_modules/global/index/parser/syntax");
   const source = `
     function identity(value) { return value; }
     const state = { nested: { value: 42 } };
@@ -415,8 +415,8 @@ test("object-returning parameter calls preserve nested argument layouts", async 
 
 test("object return layouts propagate through a returned object's nested member", async () => {
   const { parse } = await import("../harness");
-  const { objectValueLayout } = await import("../../src/node_modules/compiler/eval-object-layout");
-  const { astText } = await import("../../src/node_modules/compiler/ast-text");
+  const { objectValueLayout } = await import("../../node_modules/codegen/eval-object-layout");
+  const { astText } = await import("../../node_modules/codegen/ast-text");
   const source = `
     function identity(value) { return value; }
     const holder = { child: { value: 30 } };
@@ -434,7 +434,7 @@ test("object return layouts propagate through a returned object's nested member"
 
 test("wrapped callees preserve object return parameter layouts", async () => {
   const { parse } = await import("../harness");
-  const { objectReturnLayout } = await import("../../src/node_modules/compiler/eval-object-layout");
+  const { objectReturnLayout } = await import("../../node_modules/codegen/eval-object-layout");
   const declarations = `
     function identity(value) { return value; }
     const holder = { child: { value: 30 } };
@@ -521,7 +521,7 @@ test("table property assignments reuse nested object layout offsets", async () =
 
 test("optional property results never inherit a definite nested object layout", async () => {
   const { parse } = await import("../harness");
-  const { objectValueLayout } = await import("../../src/node_modules/compiler/eval-object-layout");
+  const { objectValueLayout } = await import("../../node_modules/codegen/eval-object-layout");
   const declarations = `
     function identity(value) { return value; }
     const state = { nested: { value: 1 } };
@@ -544,9 +544,9 @@ test("optional property results never inherit a definite nested object layout", 
 
 test("optional property chains are not lowered as unconditional object loads", async () => {
   const { parse } = await import("../harness");
-  const { tableObjectAccess } = await import("../../src/node_modules/compiler/eval-property-access");
-  const { SyntaxKind } = await import("../../src/node_modules/parser/syntax");
-  const { AST_FLAG_OPTIONAL_ACCESS } = await import("../../src/node_modules/parser/ast");
+  const { tableObjectAccess } = await import("../../node_modules/codegen/eval-property-access");
+  const { SyntaxKind } = await import("../../node_modules/global/index/parser/syntax");
+  const { AST_FLAG_OPTIONAL_ACCESS } = await import("../../node_modules/ast");
   const source = "const state = { nested: { value: 1 } }; state?.nested.value;";
   const ctx = compile(source);
   const ast = parse(source);
@@ -564,7 +564,7 @@ test("optional property chains are not lowered as unconditional object loads", a
 
 test("optional property access bypasses neither Bytes nor legacy fast paths", async () => {
   const { parse } = await import("../harness");
-  const { tablePropertyAccess, expressionPropertyAccess } = await import("../../src/node_modules/compiler/eval-property-access");
+  const { tablePropertyAccess, expressionPropertyAccess } = await import("../../node_modules/codegen/eval-property-access");
   const source = "const data = new Bytes(4); data?.length;";
   const ctx = compile(source);
   const ast = parse(source);

@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
-import { allocBytesFromCString, byteInstanceCapacity, bytesTableCall } from "../../src/node_modules/compiler/bytes";
-import { bufferLoad } from "../../src/node_modules/compiler/array";
-import { createContext } from "../../src/node_modules/compiler/context";
+import { SyntaxKind } from "../../node_modules/global/index/parser/syntax";
+import { allocBytesFromCString, byteInstanceCapacity, bytesTableCall } from "../../node_modules/codegen/bytes";
+import { bufferLoad } from "../../node_modules/codegen/array";
+import { createContext } from "../../node_modules/codegen/context";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { writeIntern, writeNameLocation } from "../../src/name";
+import { writeIntern, writeNameLocation } from "../../name";
 import { parse } from "../harness";
 
 function capacity(source: string): number | undefined {

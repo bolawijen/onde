@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import "../../src/node_modules";
-import { generate } from "../../src/node_modules/compiler";
-import { createContext } from "../../src/node_modules/compiler/context";
-import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/node_modules";
-import { parse } from "../../src/node_modules/parser/parse";
+import "../../node_modules/global/index";
+import { generate } from "../../node_modules/global/index/compiler";
+import { createContext } from "../../node_modules/codegen/context";
+import { loadModules } from "../../plugin";
+import { modules as apiModules } from "../../node_modules/global/index";
+import { parse } from "../../node_modules/global/index/parser/parse";
 import { toBytes } from "../harness";
-import { SYS_CLOCK_GETTIME } from "../../src/node_modules/compiler/syscall";
+import { SYS_CLOCK_GETTIME } from "../../node_modules/codegen/syscall";
 
 function compileNative(source: string) {
   const ctx = createContext();

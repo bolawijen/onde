@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { createContext } from "../../src/node_modules/compiler/context";
-import { updateNameByOne } from "../../src/node_modules/compiler/eval-storage";
-import { setIntegerVariable } from "../../src/node_modules/compiler/eval-integers";
-import { writeIntern, writeNameLocation } from "../../src/name";
+import { createContext } from "../../node_modules/codegen/context";
+import { updateNameByOne } from "../../node_modules/codegen/eval-storage";
+import { setIntegerVariable } from "../../node_modules/codegen/eval-integers";
+import { writeIntern, writeNameLocation } from "../../name";
 
 test("Number predicates fold numeric literals", () => {
   const ctx = compile(`

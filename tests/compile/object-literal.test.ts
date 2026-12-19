@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../src/name";
-import { objectLayoutForName, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../src/node_modules/compiler/tables";
+import { readIntern } from "../../name";
+import { objectLayoutForName, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
 
 test("source object literals allocate runtime storage and bind their layout", () => {
   const ctx = compile("let point = { x: 7 }; if (point.x == 7) { let value = 3; }");

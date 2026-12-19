@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
-import "../../src/node_modules";
-import { generate } from "../../src/node_modules/compiler";
-import { createContext } from "../../src/node_modules/compiler/context";
-import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/node_modules";
-import { parse } from "../../src/node_modules/parser/parse";
+import "../../node_modules/global/index";
+import { generate } from "../../node_modules/global/index/compiler";
+import { createContext } from "../../node_modules/codegen/context";
+import { loadModules } from "../../plugin";
+import { modules as apiModules } from "../../node_modules/global/index";
+import { parse } from "../../node_modules/global/index/parser/parse";
 import { toBytes } from "../harness";
-import { SYS_ACCESS, SYS_MUNMAP, SYS_GETDENTS64 } from "../../src/node_modules/compiler/syscall";
-import { bufferSize, getBuffer } from "../../src/node_modules/compiler/tables";
+import { SYS_ACCESS, SYS_MUNMAP, SYS_GETDENTS64 } from "../../node_modules/codegen/syscall";
+import { bufferSize, getBuffer } from "../../node_modules/codegen/tables";
 
 function compileNative(source: string) {
   const ctx = createContext();

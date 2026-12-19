@@ -1,13 +1,13 @@
 import { test, expect } from "bun:test";
 import { compile, parse } from "../harness";
-import { Bytes } from "../../src/bytes";
-import { bufferLength, bufferSize, getBuffer } from "../../src/tables";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
-import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../../src/node_modules/parser/ast";
-import { tableElementLoadWidth } from "../../src/node_modules/compiler/eval-element-access";
-import { assignTableElement } from "../../src/node_modules/compiler/eval-buffer-assignment";
-import { sourceCall } from "../../src/node_modules/compiler/calls";
-import { expr } from "../../src/node_modules/compiler/eval";
+import { Bytes } from "../../bytes";
+import { bufferLength, bufferSize, getBuffer } from "../../tables";
+import { SyntaxKind } from "../../node_modules/global/index/parser/syntax";
+import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../../node_modules/ast";
+import { tableElementLoadWidth } from "../../node_modules/codegen/eval-element-access";
+import { assignTableElement } from "../../node_modules/codegen/eval-buffer-assignment";
+import { sourceCall } from "../../node_modules/codegen/calls";
+import { expr } from "../../node_modules/codegen/eval";
 
 function findBytes(bytes: { length: number; load?: (index: number) => number; getUint8?: (index: number) => number }, pattern: number[], start = 0): number {
   for (let i = start; i <= bytes.length - pattern.length; i++) {

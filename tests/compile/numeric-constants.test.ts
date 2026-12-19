@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../src/name";
+import { readIntern } from "../../name";
 
 test("top-level numeric constants do not consume variable registers", () => {
   const ctx = compile("const SYS_MMAP = 9; let result = SYS_MMAP;");

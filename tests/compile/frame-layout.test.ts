@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createFunctionFrameLayout, localFrameOffset, spillFrameSlotOffset } from "../../src/node_modules/compiler/frame-layout";
+import { createFunctionFrameLayout, localFrameOffset, spillFrameSlotOffset } from "../../node_modules/codegen/frame-layout";
 
 test("function frame rejects stack allocations that do not fit sub rsp imm32", () => {
   expect(() => createFunctionFrameLayout(268_435_456, 0)).toThrow(
