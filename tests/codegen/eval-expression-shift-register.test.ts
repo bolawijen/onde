@@ -140,3 +140,20 @@ test("fourth user-call argument lowers an unsigned right shift in RCX", () => {
   expect(Array.from(context.warnings)).toEqual([]);
   expect(context.instructs.length).toBeGreaterThan(0);
 });
+
+test("fourth user-call argument keeps nested shift-count calls stack aligned", () => {
+  const table = parse(
+    "function next(value: number) { return value + 1; } " +
+    "function consume(first: number, second: number, third: number, fourth: number) { " +
+    "return fourth; } " +
+    "function run(left: number) { " +
+    "return consume(1, 2, 3, left << next(1)); } " +
+    "const result = run(8);",
+  );
+  const context = createContext();
+
+  generate(table, context);
+
+  expect(Array.from(context.warnings)).toEqual([]);
+  expect(context.instructs.length).toBeGreaterThan(0);
+});
