@@ -99,7 +99,7 @@ test("Stage0 TypeScript frontend links imported functions and patches their rel3
       proc.exited,
     ]);
     expect(exitCode).toBe(0);
-    expect(stdout).toBe("42\\n");
+    expect(stdout).toBe("42\n");
     expect(stderr).toBe("");
   } finally {
     rmSync(root, { recursive: true, force: true });
