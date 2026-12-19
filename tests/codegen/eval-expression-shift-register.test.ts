@@ -4,14 +4,13 @@ import { createContext } from "../../node_modules/codegen/context";
 import { generate } from "../../node_modules/codegen";
 import { parse } from "../harness";
 import {
-  movReg, popReg, pushReg, signExtend32To64,
+  addImm, movImm, movReg, popReg, pushReg, signExtend32To64, subImm,
 } from "../../node_modules/codegen/control-flow";
 import {
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalImm,
 } from "../../node_modules/codegen/bitwise";
 import { applyExpressionBinaryOperation } from "../../node_modules/codegen/eval-expression-arithmetic";
 import { applyBinaryOperation } from "../../node_modules/codegen/eval-arithmetic";
-import { movImm } from "../../node_modules/codegen/control-flow";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { BIN_SHL, BIN_SHR, BIN_USHR } from "../../node_modules/codegen/ops";
 
@@ -156,4 +155,37 @@ test("fourth user-call argument keeps nested shift-count calls stack aligned", (
 
   expect(Array.from(context.warnings)).toEqual([]);
   expect(context.instructs.length).toBeGreaterThan(0);
+});
+
+test("computed TS-AST shift counts preserve RCX across nested evaluation", () => {
+  const context = createContext();
+  const expression = { kind: SyntaxKind.BinaryExpression } as ts.Expression;
+  const result = applyExpressionBinaryOperation(1, BIN_SHL, expression, context, {
+    resolveOperand: () => undefined,
+    containsDivMod: () => false,
+    evaluate: (dest, _node, ctx) => {
+      movImm(1, 99, ctx);
+      movImm(dest, 2, ctx);
+      return true;
+    },
+  });
+  const expected = createContext();
+  subImm(4, 8, expected);
+  pushReg(1, expected);
+  movImm(1, 99, expected);
+  movImm(0, 2, expected);
+  popReg(1, expected);
+  addImm(4, 8, expected);
+  movReg(10, 1, expected);
+  pushReg(1, expected);
+  movReg(1, 0, expected);
+  shiftLeft32Cl(10, expected);
+  popReg(1, expected);
+  signExtend32To64(10, expected);
+  movReg(1, 10, expected);
+
+  expect(result).toBe(true);
+  expect(Array.from(context.instructs.buffer.subarray(0, context.instructs.length))).toEqual(
+    Array.from(expected.instructs.buffer.subarray(0, expected.instructs.length)),
+  );
 });
