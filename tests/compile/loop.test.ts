@@ -1,6 +1,6 @@
 // import { describe, test, expect } from "bun:test";
-// import { compile } from "../../src/parser/native";
-// import createContext from "../../src/codegen/context";
+// import { compile } from "../../src/node_modules/parser/native";
+// import createContext from "../../src/node_modules/compiler/context";
 // import zimmerframe from "../../src/zimmerframe";
 // import { toBytes } from "../harness";
 
