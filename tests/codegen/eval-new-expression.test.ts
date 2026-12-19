@@ -3,15 +3,15 @@ import { createSourceFile, ScriptTarget } from "typescript";
 import createContext from "../../src/codegen/context";
 import { expr } from "../../src/codegen/eval";
 import { generateModules } from "../../src/codegen";
-import "../../src/plugins/index";
 import { loadModules } from "../../src/plugin";
+import { modules as apiModules } from "../../src/plugins/index";
 import { SyntaxKind } from "../../src/parser/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
 
 function apiContext() {
   const ctx = createContext();
-  ctx.modules = loadModules();
+  ctx.modules = loadModules(apiModules);
   return ctx;
 }
 

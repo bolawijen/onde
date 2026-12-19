@@ -1,15 +1,15 @@
 import { expect, test } from "bun:test";
-import "../../src/plugins/index";
+import { modules as apiModules } from "../../src/plugins/index";
 import { generate } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
-import { dirname as pathPluginDirname } from "../../src/plugins/path";
+import { dirname as pathPluginDirname } from "../../src/api/Path";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 
 function compileNative(source: string) {
   const ctx = createContext();
-  ctx.modules = loadModules();
+  ctx.modules = loadModules(apiModules);
   return generate(parse(toBytes(source)), ctx);
 }
 
@@ -64,7 +64,7 @@ test("source path.resolve lowers importer-relative resolution with a runtime spe
 });
 
 test("module resolver uses dirname from the registered path plugin", () => {
-  const modules = loadModules();
+  const modules = loadModules(apiModules);
   const specifiers = modules[0];
   const moduleIndex = specifiers.indexOf("path");
   expect(moduleIndex).toBeGreaterThanOrEqual(0);

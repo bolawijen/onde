@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { parseSourceText } from "../../src/parser/source";
 import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../src/codegen";
 import { loadModules } from "../../src/plugin";
+import { modules as apiModules } from "../../src/plugins/index";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
 import { nodeLength } from "../../src/parser/ast";
 import { SyntaxKind } from "../../src/parser/syntax";
@@ -97,9 +98,8 @@ test("native frontend table offsets are UTF-8 byte offsets", () => {
 });
 
 test("native frontend tables preserve plugin imports and argv output paths", async () => {
-  const { loadModules } = await import("../../src/plugin");
   const ctx = createContext();
-  ctx.modules = loadModules();
+  ctx.modules = loadModules(apiModules);
   const entry = nativeAst(
     "cli.ts",
     'import { openSync } from "fs";\nconst out = Bun.argv[4];\nopenSync(out, "w");',
@@ -421,7 +421,7 @@ test("actual selfhost dependency graph preserves AstTable visit metadata", async
   }
 
   const ctx = createContext();
-  ctx.modules = loadModules();
+  ctx.modules = loadModules(apiModules);
   configureSelfhostContext(ctx);
   generateModules(entry, modules, ctx, entryId, imports);
 
