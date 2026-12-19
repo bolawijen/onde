@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bunArg } from "../../node_modules/codegen/call-arguments";
+import { arg } from "../../node_modules/codegen/call-arguments";
 import { createContext } from "../../node_modules/codegen/context";
 import { pushReg } from "../../node_modules/codegen/control-flow";
 
@@ -14,7 +14,7 @@ test("Bun argv loads use a saved process-entry stack pointer after temporary pus
   const ctx = contextWithProcessStack();
 
   pushReg(0, ctx);
-  bunArg(9, 2, ctx);
+  arg(9, 2, ctx);
 
   expect(ctx.patchIndexes).toEqual([ctx.processStackBaseOffset]);
   expect(ctx.patchOffsets[0]).toBeGreaterThan(1);
@@ -28,8 +28,8 @@ test("Bun argv loads use the same process stack base inside function frames", ()
 
   pushReg(0, topLevel);
   pushReg(0, functionBody);
-  bunArg(9, 2, topLevel);
-  bunArg(9, 2, functionBody);
+  arg(9, 2, topLevel);
+  arg(9, 2, functionBody);
 
   expect(topLevel.patchIndexes).toEqual([topLevel.processStackBaseOffset]);
   expect(functionBody.patchIndexes).toEqual([functionBody.processStackBaseOffset]);
