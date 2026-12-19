@@ -18,7 +18,14 @@ jobs:
 
       - name: Verify Arena workflow is manual-only
         run: |
-          grep -Eq '^on:[[:space:]]*      - name: Set up Bun
+          grep -Fqx 'on:' .github/workflows/arena.yml
+          grep -Fqx '  workflow_dispatch:' .github/workflows/arena.yml
+          if grep -E '^[ ]{2}(push|pull_request|schedule|workflow_run):' .github/workflows/arena.yml; then
+            echo "Arena must only run through workflow_dispatch" >&2
+            exit 1
+          fi
+
+      - name: Set up Bun
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
