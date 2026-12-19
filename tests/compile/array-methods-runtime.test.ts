@@ -1,37 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-async function compileAndRun(source: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
-  const directory = mkdtempSync(join(tmpdir(), "onde-array-methods-"));
-  const sourcePath = join(directory, "array-methods.ts");
-  const executablePath = join(directory, "array-methods.elf");
-  try {
-    writeFileSync(sourcePath, source);
-    const compiler = Bun.spawn(
-      ["bun", "node_modules/onde/index.ts", "build", sourcePath, "-o", executablePath],
-      { stdout: "pipe", stderr: "pipe" },
-    );
-    const [compileOut, compileErr, compileCode] = await Promise.all([
-      new Response(compiler.stdout).text(),
-      new Response(compiler.stderr).text(),
-      compiler.exited,
-    ]);
-    if (compileCode !== 0)
-      throw new Error(`Onde compilation failed (${compileCode})\n${compileOut}\n${compileErr}`);
-
-    const program = Bun.spawn([executablePath], { stdout: "pipe", stderr: "pipe" });
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(program.stdout).text(),
-      new Response(program.stderr).text(),
-      program.exited,
-    ]);
-    return { exitCode, stdout, stderr };
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
+import { compileAndRun } from "../harness";
 
 test("Array instance push and pop preserve mutation, return values, and length at runtime", async () => {
   const result = await compileAndRun(`
