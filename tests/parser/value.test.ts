@@ -281,6 +281,23 @@ test("rejects misplaced numeric separators and incomplete exponents", () => {
   }
 });
 
+test("checks the exact safe-integer boundary for BigInt literals", () => {
+  const ast = parse(toBytes("[9007199254740991n, 9007199254740992n];"));
+  const nodes = Array.from(ast.kinds).flatMap((kind, index) =>
+    kind === SyntaxKind.BigIntLiteral ? [index] : [],
+  );
+
+  expect(nodes).toHaveLength(2);
+  expect(nodes.map(node => numericLiteralValue(ast, node))).toEqual([
+    9007199254740991,
+    9007199254740992,
+  ]);
+  expect(nodes.map(node => numericLiteralIsSafeInteger(ast, node))).toEqual([
+    true,
+    false,
+  ]);
+});
+
 test("checks safe integer numeric tokens directly from source bytes", () => {
   const cases: Array<[string, boolean]> = [
     ["0", true],
