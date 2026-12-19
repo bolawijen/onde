@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
-import { appendNode, attachChild } from "../../node_modules/ast";
+import { appendNode, attachChild, nodeLength } from "../../node_modules/ast";
 import createContext from "../../node_modules/codegen/context";
 import { collectFunctions } from "../../node_modules/codegen/functions";
+import { tableTypeof } from "../../node_modules/codegen/call-types";
+import { registerObjectLiteral, materializeObjectLiteral } from "../../node_modules/codegen/object-literal";
 import { parse } from "../harness";
 import { SyntaxKind } from "../../node_modules/syntax";
 
@@ -114,4 +116,58 @@ test("literal nullishness shares its depth budget with truthiness analysis", () 
   expect(literalNullish(table, expression, createContext())).toBeUndefined();
 });
 
+test("table typeof inference is bounded on deep acyclic conditional trees", () => {
+  const table = parse("const value = true;");
+  const literal = table.kinds.findIndex(kind => kind === SyntaxKind.TrueKeyword);
+  const start = table.starts[literal];
+  const length = nodeLength(table, literal);
+  const makeTrue = () => appendNode(table, SyntaxKind.TrueKeyword, -1, start, length, false);
+  let expression = makeTrue();
+  for (let depth = 0; depth < 160; depth++) {
+    const parent = appendNode(table, SyntaxKind.ConditionalExpression, -1, start, length, false);
+    attachChild(table, parent, makeTrue());
+    attachChild(table, parent, expression);
+    attachChild(table, parent, makeTrue());
+    expression = parent;
+  }
+  expect(tableTypeof(table, expression, createContext())).toBeUndefined();
+});
+
+function appendNestedObjectProperties(table: ReturnType<typeof parse>, root: number, count: number): void {
+  const property = table.firstChildren[root];
+  const name = property < 0 ? -1 : table.firstChildren[property];
+  const nested = name < 0 ? -1 : table.nextSiblings[name];
+  if (property < 0 || name < 0 || nested < 0) throw new Error("expected { child: {} } object fixture");
+  const nameStart = table.starts[name];
+  const nameLength = nodeLength(table, name);
+  const propertyStart = table.starts[property];
+  const propertyLength = nodeLength(table, property);
+  const nestedStart = table.starts[nested];
+  const nestedLength = nodeLength(table, nested);
+  const nameId = table.nameIds[name];
+  let current = nested;
+  for (let depth = 0; depth < count; depth++) {
+    const nextProperty = appendNode(table, SyntaxKind.PropertyAssignment, -1, propertyStart, propertyLength, false);
+    const nextName = appendNode(table, SyntaxKind.Identifier, -1, nameStart, nameLength, false);
+    table.nameIds[nextName] = nameId;
+    const nextObject = appendNode(table, SyntaxKind.ObjectLiteralExpression, -1, nestedStart, nestedLength, false);
+    attachChild(table, nextProperty, nextName);
+    attachChild(table, nextProperty, nextObject);
+    attachChild(table, current, nextProperty);
+    current = nextObject;
+  }
+}
+
+test("object layout registration rejects excessive nested object depth", () => {
+  const table = parse("const value = { child: {} };");
+  const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
+  appendNestedObjectProperties(table, root, 80);
+  expect(registerObjectLiteral(table, root, createContext())).toBeUndefined();
+});
+
+test("object materialization rejects excessive nested object depth", () => {
+  const table = parse("const value = { child: {} };");
+  const root = table.kinds.findIndex(kind => kind === SyntaxKind.ObjectLiteralExpression);
+  appendNestedObjectProperties(table, root, 80);
+  expect(materializeObjectLiteral(0, table, root, createContext(), () => true)).toBeUndefined();
 });
