@@ -49,6 +49,20 @@ export function parse(src: string): AstTableProxy {
   return ast;
 }
 
+/** Re-enable AST construction for tests that append synthetic deep nodes. */
+export function makeAstTableMutableForTest<T extends AstTable>(ast: T): T {
+  if (ast.building && ast.tails !== undefined) return ast;
+  const tails = new Int32Array(ast.kinds.length);
+  tails.fill(-1);
+  for (let parent = 0; parent < ast.nodeCount; parent++) {
+    for (let child = ast.firstChildren[parent]; child !== -1; child = ast.nextSiblings[child])
+      tails[parent] = child;
+  }
+  ast.tails = tails;
+  ast.building = true;
+  return ast;
+}
+
 // Test-only views reconstruct the old convenience columns from the packed
 // child links. The production AST keeps only first-child and next-sibling.
 export function parentIndices(ast: AstTable): number[] {
