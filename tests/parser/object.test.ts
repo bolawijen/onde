@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parentIndices, parse } from "../harness";
 
 

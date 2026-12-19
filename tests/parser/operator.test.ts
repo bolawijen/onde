@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parse } from "../../node_modules/parser/parse";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { toBytes } from "../harness";
 
 test("stores lexer token kinds for binary, unary, conditional, and access operators", () => {

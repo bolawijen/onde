@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { SyntaxKind, syntaxKindName } from "../../node_modules/parser/syntax";
+import { SyntaxKind, syntaxKindName } from "../../node_modules/syntax";
 import { parseBuffer } from "../../node_modules/parser/parse";
 
 test("native syntax IDs resolve through Onde's syntax-name table", () => {

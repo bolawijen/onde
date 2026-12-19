@@ -3,7 +3,7 @@ import { test, expect } from "bun:test";
 import { lex } from "../../node_modules/parser/lexer";
 import { toBytes } from "../harness";
 import { parse } from "../../node_modules/parser/parse";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parentIndices } from "../harness";
 
 test("stores token kinds and source spans", () => {

@@ -1,7 +1,7 @@
 import { modules } from "../node_modules/global/index";
 import * as codegen from "../node_modules/codegen";
 import createContext, { CompilerContext } from "../node_modules/codegen/context";
-import { Bytes } from "../bytes";
+import { Bytes } from "../node_modules/bytes";
 import { SyntaxKind } from "../node_modules/parser/syntax";
 import { parse as parseImpl } from "../node_modules/parser/parse";
 import { AstTable, nodeLength } from "../node_modules/ast";

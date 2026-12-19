@@ -1,6 +1,6 @@
 import { nodeLength } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
 import { lastChildIndices } from "../harness";
