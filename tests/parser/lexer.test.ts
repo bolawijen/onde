@@ -86,3 +86,34 @@ test("lexer rejects malformed comments, strings, exponents, radix literals, and 
     expect(() => lex(source)).toThrow(message);
   }
 });
+
+
+test("lexer distinguishes regex literals from division using the previous token", () => {
+  const sourceText = "return /a+/g; const value = left / right; call(/b+/i);";
+  const result = lex(new Bytes(new TextEncoder().encode(sourceText)));
+  const regexStarts = Array.from(result.tokens.kinds)
+    .map((kind, index) => ({ kind, start: result.tokens.starts[index] }))
+    .filter(({ kind }) => kind === SyntaxKind.RegularExpressionLiteral)
+    .map(({ start }) => start);
+
+  expect(regexStarts).toEqual([sourceText.indexOf("/a+/g"), sourceText.indexOf("/b+/i")]);
+  expect(sourceText.slice(sourceText.indexOf("left /") + 5, sourceText.indexOf("left /") + 6)).toBe(" ");
+  const slashStart = sourceText.indexOf("/", sourceText.indexOf("left /"));
+  const slashToken = Array.from(result.tokens.starts).indexOf(slashStart);
+  expect(result.tokens.kinds[slashToken]).toBe(SyntaxKind.SlashToken);
+});
+
+test("lexer recognizes identifier-start bytes and leading-dot decimals", () => {
+  const sourceText = "$value _next alpha .5";
+  const result = lex(new Bytes(new TextEncoder().encode(sourceText)));
+  const identifierStarts = Array.from(result.tokens.kinds)
+    .map((kind, index) => ({ kind, start: result.tokens.starts[index] }))
+    .filter(({ kind }) => kind === SyntaxKind.Identifier)
+    .map(({ start }) => start);
+
+  expect(identifierStarts).toEqual([0, 7, 13]);
+  const numberStart = sourceText.indexOf(".5");
+  const numberToken = Array.from(result.tokens.starts).indexOf(numberStart);
+  expect(result.tokens.kinds[numberToken]).toBe(SyntaxKind.NumericLiteral);
+  expect(tokenLength(result.tokens, result.tokenLengths, numberToken)).toBe(2);
+});
