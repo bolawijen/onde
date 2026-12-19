@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { generateModules } from "../../../src/node_modules/compiler";
-import { createContext } from "../../../src/node_modules/compiler/context";
+import { generateModules } from "../../../node_modules/codegen";
+import { createContext } from "../../../node_modules/codegen/context";
 import { parse } from "../../harness";
 
 test("native failed nested argument restores mixed integer and float ABI registers", () => {

@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import createContext from "../../src/node_modules/compiler/context";
+import createContext from "../../node_modules/codegen/context";
 import {
   shiftLeftImm, shiftRightArithmeticImm,
   shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
   bitwiseNot, bitwiseNot32,
-} from "../../src/node_modules/compiler/bitwise";
+} from "../../node_modules/codegen/bitwise";
 
 function emitted(emit: (ctx: ReturnType<typeof createContext>) => void): number[] {
   const ctx = createContext();

@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
-import createContext from "../../src/node_modules/compiler/context";
-import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import createContext from "../../node_modules/codegen/context";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import {
   bitwise32Reg, bitwise32Imm,
   shiftLeftImm, shiftRightArithmeticImm,
   shiftLeft32Imm, shiftRight32ArithmeticImm, shiftRight32LogicalImm,
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalCl,
   bitwiseNot, bitwiseNot32,
-} from "../../src/node_modules/compiler/bitwise";
+} from "../../node_modules/codegen/bitwise";
 
 test("shift immediate encodings preserve width and extended registers", () => {
   const cases = [

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { bunArg } from "../../src/node_modules/compiler/call-arguments";
-import { createContext } from "../../src/node_modules/compiler/context";
-import { pushReg } from "../../src/node_modules/compiler/control-flow";
+import { bunArg } from "../../node_modules/codegen/call-arguments";
+import { createContext } from "../../node_modules/codegen/context";
+import { pushReg } from "../../node_modules/codegen/control-flow";
 
 function contextWithProcessStack() {
   const ctx = createContext();
