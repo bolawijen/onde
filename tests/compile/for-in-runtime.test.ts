@@ -228,3 +228,127 @@ test("for-in continue advances through object keys", async () => {
   expect(result.exitCode).toBe(3);
   expect(result.stderr).toBe("");
 });
+
+test("for-in over an empty inline array literal does not iterate", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in []) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over a one-element inline array literal iterates once", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in [10]) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over an inline array literal iterates every index", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in [10, 20, 30, 40, 50]) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(5);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over an empty inline object literal does not iterate", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in {}) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over a one-key inline object literal iterates once", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in { first: 1 }) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over an inline object literal iterates every own key", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in { first: 1, second: 2, third: 3, fourth: 4 }) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(4);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over an inline object literal counts numeric and string keys", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in { 4: 1, 1: 2, label: 3 }) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(3);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in break exits an inline array literal loop", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in [1, 2, 3, 4]) {
+      count++;
+      break;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in continue advances through an inline array literal", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const key in [1, 2, 3, 4]) {
+      count++;
+      continue;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(4);
+  expect(result.stderr).toBe("");
+});
+
+test("nested for-in loops over inline array literals keep independent iterations", async () => {
+  const result = await compileAndRun(`
+    let count = 0;
+    for (const outerKey in [1, 2]) {
+      for (const innerKey in [3, 4, 5]) {
+        count++;
+      }
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(6);
+  expect(result.stderr).toBe("");
+});
