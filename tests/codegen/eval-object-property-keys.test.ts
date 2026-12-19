@@ -222,3 +222,24 @@ test("object literal lowering preserves the sign of zero in property metadata", 
   expect(ctx.objectPropValues[positive]).toBe(0);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
+
+test("numeric object keys do not enter the identifier intern table", () => {
+  const ctx = compile("let state = { 16: 31 };");
+
+  expect(readIntern("16", ctx)).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("numeric bracket reads keep canonical integer keys out of the intern table", () => {
+  const ctx = compile("let state = { 16: 31 }; let value = state[16];");
+
+  expect(readIntern("16", ctx)).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("string bracket reads normalize canonical integer keys without interning them", () => {
+  const ctx = compile('let state = { 16: 31 }; let value = state["16"];');
+
+  expect(readIntern("16", ctx)).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
