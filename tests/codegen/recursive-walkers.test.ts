@@ -83,3 +83,18 @@ test("boolean condition inference rejects excessive logical nesting without over
   }
   expect(isBooleanConditionSupported(table, expression, createContext())).toBe(false);
 });
+
+import { typeofExpression } from "../../node_modules/codegen/call-types";
+
+test("TypeScript return type inference is bounded on deeply nested conditionals", () => {
+  let expression: any = { kind: SyntaxKind.TrueKeyword };
+  for (let depth = 0; depth < 160; depth++) {
+    expression = {
+      kind: SyntaxKind.ConditionalExpression,
+      condition: { kind: SyntaxKind.TrueKeyword },
+      whenTrue: expression,
+      whenFalse: { kind: SyntaxKind.TrueKeyword },
+    };
+  }
+  expect(typeofExpression(expression, createContext())).toBeUndefined();
+});
