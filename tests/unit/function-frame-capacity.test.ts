@@ -111,3 +111,58 @@ test("function frames keep local, control-flow, and spill ranges disjoint", () =
   expect(controlFlowFrameOffset(frame, 0)).toBe(localFrameOffset(frame, 1) - 8);
   expect(spillFrameSlotOffset(frame, 0)).toBe(controlFlowFrameOffset(frame, 2) - 8);
 });
+
+
+test("switch selectors use planned function-frame slots", () => {
+  const { table, ctx } = compile(`
+    export function select(value: number): number {
+      let result = 0;
+      switch (value) {
+        case 1: result = 10; break;
+        default: result = 20;
+      }
+      return result;
+    }
+  `);
+
+  const switches = nodesOfKind(table, SyntaxKind.SwitchStatement);
+  expect(switches).toHaveLength(1);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(1);
+  expect(ctx.funcControlFlowSlotMaps[0].get(switches[0])).toBe(0);
+});
+
+test("nested switches get distinct frame slots while sibling switches reuse them", () => {
+  const { table, ctx } = compile(`
+    export function select(value: number): number {
+      switch (value) {
+        case 0:
+          switch (value) { case 1: break; }
+          break;
+      }
+      switch (value) { case 2: break; }
+      return 0;
+    }
+  `);
+
+  const switches = nodesOfKind(table, SyntaxKind.SwitchStatement);
+  expect(switches).toHaveLength(3);
+  const planned = ctx.funcControlFlowSlotMaps[0];
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(2);
+  expect(switches.map(node => planned.get(node))).toEqual([0, 1, 0]);
+});
+
+test("read catch bindings reserve local function-frame capacity", () => {
+  const { table, ctx } = compile(`
+    export function caught(): string {
+      try {
+        throw new Error("failure");
+      } catch (error) {
+        return error;
+      }
+      return "";
+    }
+  `);
+
+  expect(nodesOfKind(table, SyntaxKind.CatchClause)).toHaveLength(1);
+  expect(ctx.funcLocalCounts[0]).toBe(1);
+});
