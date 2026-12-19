@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
-import createContext from "../../src/codegen/context";
+import createContext from "../../src/node_modules/compiler/context";
 import { Bytes } from "../../src/bytes";
 import {
   ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
   readArgNumber, readArgValue, readU32, writeU32, writeArg, writeArgList,
-} from "../../src/codegen/args";
-import { isArray } from "../../src/plugins/array";
+} from "../../src/node_modules/compiler/args";
+import { isArray } from "../../src/node_modules/Array";
 import { writeIntern, readIntern } from "../../src/name";
-import { registerBuffer, resetTables } from "../../src/codegen/tables";
+import { registerBuffer, resetTables } from "../../src/node_modules/compiler/tables";
 
 test("Array.isArray emits true only for known array arguments", () => {
   const ctx = createContext();

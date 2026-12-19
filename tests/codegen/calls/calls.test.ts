@@ -1,19 +1,19 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { bunArg, containsCall, containsDivMod } from "../../../src/codegen/calls";
-import { createContext } from "../../../src/codegen/context";
-import { tableTypeof } from "../../../src/codegen/call-types";
-import { SyntaxKind } from "../../../src/parser/syntax";
+import { bunArg, containsCall, containsDivMod } from "../../../src/node_modules/compiler/calls";
+import { createContext } from "../../../src/node_modules/compiler/context";
+import { tableTypeof } from "../../../src/node_modules/compiler/call-types";
+import { SyntaxKind } from "../../../src/node_modules/parser/syntax";
 import { typeScriptAstTable } from "../../support/parser/typescript";
-import { generateModules } from "../../../src/codegen";
-import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/codegen/args";
-import { argvIndex } from "../../../src/codegen/eval-strings";
-import { argRegister } from "../../../src/codegen/functions";
-import { addImm, movFloatImm, movImm, subImm } from "../../../src/codegen/control-flow";
+import { generateModules } from "../../../src/node_modules/compiler";
+import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../src/node_modules/compiler/args";
+import { argvIndex } from "../../../src/node_modules/compiler/eval-strings";
+import { argRegister } from "../../../src/node_modules/compiler/functions";
+import { addImm, movFloatImm, movImm, subImm } from "../../../src/node_modules/compiler/control-flow";
 import { readIntern, readInternText, writeIntern, writeNameLocation } from "../../../src/name";
-import { sourceUserCall } from "../../../src/codegen/call-user";
-import { tableElementAccess } from "../../../src/codegen/eval-element-access";
-import { sourceCall } from "../../../src/codegen/call-source-dispatch";
+import { sourceUserCall } from "../../../src/node_modules/compiler/call-user";
+import { tableElementAccess } from "../../../src/node_modules/compiler/eval-element-access";
+import { sourceCall } from "../../../src/node_modules/compiler/call-source-dispatch";
 import { parse } from "../../harness";
 
 type TestPluginModule = {
@@ -166,7 +166,7 @@ test("source plugin calls lower identifier arguments without missing helpers", (
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
         argumentKind = readArgKind(args, 0, context);
         argumentValue = readArgNumber(args, 0, context);
       }],
@@ -196,7 +196,7 @@ test("source plugin byte-buffer args fall back to a register for spilled local b
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
         argumentKind = readArgKind(args, 0, context);
       }],
   });
@@ -218,7 +218,7 @@ test("source plugin calls lower conditional arguments into runtime registers", (
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
         argumentKind = readArgKind(args, 0, context);
       }],
   });
@@ -238,7 +238,7 @@ test("source call argument counting handles long sibling lists without recursion
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
         receivedCount = context.callArgCounts[args] ?? -1;
       }],
   });
@@ -445,7 +445,7 @@ test("source call typeof arguments classify void, function, delete, and nested t
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
         }],
@@ -480,7 +480,7 @@ test("source call typeof arguments classify binary expression results", () => {
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
         }],
@@ -512,7 +512,7 @@ test("source call typeof arguments classify bigint and regular expression litera
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
         }],
@@ -546,7 +546,7 @@ test("source call typeof logical expressions infer the selected operand type", (
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
         }],
@@ -568,7 +568,7 @@ test("source call typeof arguments classify runtime string variables", () => {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
         expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
         argumentValue = readArgString(args, 0, context);
       }],
@@ -592,7 +592,7 @@ test("source call typeof arguments infer initialized primitive locals", () => {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
         for (let i = 0; i < 2; i++) {
           expect(readArgKind(args, i, context)).toBe(ARG_STRING);
           values.push(readArgString(args, i, context)!);
@@ -624,7 +624,7 @@ test("source call typeof conditional arguments infer matching branch types", () 
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
         }],
@@ -677,7 +677,7 @@ test("source call typeof conditional arguments select statically known branches"
       specifier: "test",
       loader: "object",
       memberNames: ["accept"],
-      memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+      memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
           expect(readArgKind(args, 0, context)).toBe(ARG_STRING);
           argumentValue = readArgString(args, 0, context);
         }],
@@ -1047,7 +1047,7 @@ test("packed plugin typeof arguments classify directly from AstTable operands", 
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-    memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
       for (let index = 0; index < 4; index++) {
         argumentTypes.push(readArgString(args, index, context) ?? "");
       }
@@ -1071,7 +1071,7 @@ test("packed plugin calls forward identifier arguments through their intern ids"
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
-    memberFunctions: [function accept(args: number, context: import("../../../src/codegen/context").CompilerContext) {
+    memberFunctions: [function accept(args: number, context: import("../../../src/node_modules/compiler/context").CompilerContext) {
       argumentKind = readArgKind(args, 0, context);
     }],
   });

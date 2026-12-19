@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../src/codegen/context";
+import { createContext } from "../../src/node_modules/compiler/context";
 import {
   COMPILER_CONTEXT_ARRAY_FIELDS,
   COMPILER_CONTEXT_FIELDS,
-} from "../../src/codegen/eval-property-access";
+} from "../../src/node_modules/compiler/eval-property-access";
 
 test("CompilerContext fallback fields match createContext slot order", () => {
   const ctx = createContext();
