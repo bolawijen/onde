@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
-import { parseSourceText } from "../../src/parser/source";
-import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../src/codegen";
+import { parseSourceText } from "../../src/node_modules/parser/source";
+import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../src/node_modules/compiler";
 import { loadModules } from "../../src/plugin";
-import { modules as apiModules } from "../../src/api/index";
+import { modules as apiModules } from "../../src/node_modules";
 import { readIntern, readInternText, readUtf8 } from "../../src/name";
-import { nodeLength } from "../../src/parser/ast";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { PARAM_LAYOUT_AST_TABLE } from "../../src/codegen/context";
-import { astTextEquals } from "../../src/codegen/ast-text";
+import { nodeLength } from "../../src/node_modules/parser/ast";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { PARAM_LAYOUT_AST_TABLE } from "../../src/node_modules/compiler/context";
+import { astTextEquals } from "../../src/node_modules/compiler/ast-text";
 
 function nativeAst(_fileName: string, source: string) {
   return parseSourceText(source);
@@ -239,7 +239,7 @@ test("parseSourceText preserves AstTable parameter metadata for indexed property
 
 
 test("codegen visit AstTable fields lower from the real source declaration", async () => {
-  const moduleText = await Bun.file("src/codegen/codegen.ts").text();
+  const moduleText = await Bun.file("src/node_modules/compiler/codegen.ts").text();
   const moduleAst = parseSourceText(moduleText);
   const visitDeclaration = moduleAst.kinds.findIndex((kind, index) => {
     if (kind !== SyntaxKind.FunctionDeclaration) return false;
@@ -280,7 +280,7 @@ test("codegen visit AstTable fields lower from the real source declaration", asy
 
 
 test("imported codegen visit keeps AstTable lowering when call-site layout is partial", async () => {
-  const moduleText = await Bun.file("src/codegen/codegen.ts").text();
+  const moduleText = await Bun.file("src/node_modules/compiler/codegen.ts").text();
   const dependency = nativeAst("codegen.ts", moduleText);
   const entry = nativeAst(
     "entry.ts",
@@ -299,10 +299,10 @@ test("imported codegen visit keeps AstTable lowering when call-site layout is pa
 
 
 test("selfhost module chain preserves AstTable metadata through index re-export", async () => {
-  const codegenText = await Bun.file("src/codegen/codegen.ts").text();
+  const codegenText = await Bun.file("src/node_modules/compiler/codegen.ts").text();
   const entryId = "/src/onde.ts";
-  const indexId = "/src/codegen/index.ts";
-  const codegenId = "/src/codegen/codegen.ts";
+  const indexId = "/src/node_modules/compiler/index.ts";
+  const codegenId = "/src/node_modules/compiler/codegen.ts";
   const entry = nativeAst(
     entryId,
     'import { generate } from "./codegen"; generate({}, {});',
@@ -338,12 +338,12 @@ test("selfhost module chain preserves AstTable metadata through index re-export"
 test("actual onde -> codegen index -> codegen source chain lowers AstTable", async () => {
   const [entryText, indexText, codegenText] = await Promise.all([
     Bun.file("src/onde.ts").text(),
-    Bun.file("src/codegen/index.ts").text(),
-    Bun.file("src/codegen/codegen.ts").text(),
+    Bun.file("src/node_modules/compiler/index.ts").text(),
+    Bun.file("src/node_modules/compiler/codegen.ts").text(),
   ]);
   const entryId = "/src/onde.ts";
-  const indexId = "/src/codegen/index.ts";
-  const codegenId = "/src/codegen/codegen.ts";
+  const indexId = "/src/node_modules/compiler/index.ts";
+  const codegenId = "/src/node_modules/compiler/codegen.ts";
   const entry = nativeAst(entryId, entryText);
   const index = nativeAst(indexId, indexText);
   const codegen = nativeAst(codegenId, codegenText);
@@ -426,7 +426,7 @@ test("actual selfhost dependency graph preserves AstTable visit metadata", async
   generateModules(entry, modules, ctx, entryId, imports);
 
   expect(modules.length).toBeGreaterThan(10);
-  const codegenModule = modules.find(module => module.sourceId.endsWith("/src/codegen/codegen.ts"));
+  const codegenModule = modules.find(module => module.sourceId.endsWith("/src/node_modules/compiler/codegen.ts"));
   expect(codegenModule).toBeDefined();
 
   const visitIndices = ctx.funcNames.map((id, index) => index).filter(index =>
