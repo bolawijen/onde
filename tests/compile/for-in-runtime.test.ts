@@ -57,10 +57,12 @@ test("for-in iterates runtime object own keys", async () => {
       const record = { first: 1, second: 2 };
       record.first = 10;
       let count = 0;
+      let total = 0;
       for (const key in record) {
         count++;
+        total += record.first + record.second;
       }
-      process.exit(count === 2 ? 51 : 52);
+      process.exit(count === 2 && total === 24 ? 51 : 52);
     `, directory);
     expect(result.exitCode).toBe(51);
     expect(result.stderr).toBe("");
