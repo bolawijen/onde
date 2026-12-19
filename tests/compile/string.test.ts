@@ -5,7 +5,7 @@
 // import {
 //   ARG_LIST, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgCount, readArgKind,
 //   readArgNumber, readArgString, readArgValue, readU32, writeArg, writeArgList, writeU32,
-// } from "../../src/codegen/args";
+// } from "../../src/node_modules/compiler/args";
 // import { readIntern, readInternText, utf8ByteLength, writeIntern } from "../../src/name";
 // import { Bytes } from "../../src/bytes";
 

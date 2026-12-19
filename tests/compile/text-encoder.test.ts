@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { getBuffer } from "../../src/codegen/tables";
+import { getBuffer } from "../../src/node_modules/compiler/tables";
 
 test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {
   const ctx = compile(
