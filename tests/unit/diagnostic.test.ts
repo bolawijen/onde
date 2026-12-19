@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
-import { assertCompleteLowering, warnUnsupported } from "../../node_modules/compiler/diagnostic";
+import { addWarning as addNativeWarning, assertCompleteLowering, recordWarning as recordNativeWarning, warnUnsupported } from "../../node_modules/compiler/diagnostic";
 import { addWarning, assertNoUnsupported, recordWarning } from "../../node_modules/compiler/diagnostic-utils";
 import { SyntaxKind } from "../../node_modules/syntax";
 
@@ -145,8 +145,6 @@ test("selfhost warning entry points preserve source-scoped deduplication", () =>
   ctx.warningMessages.length = 0;
 
   // These compatibility entry points are used by existing codegen paths.
-  const { addWarning: addNativeWarning, recordWarning: recordNativeWarning } =
-    require("../../node_modules/compiler/diagnostic");
   recordNativeWarning(ctx, "unsupported expression");
   addNativeWarning(ctx, "unsupported expression");
   ctx.currentSourceFileName = "src/b.ts";
