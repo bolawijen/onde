@@ -16,7 +16,7 @@ test("TypeScript frontend normalizes nodes before shared packed-AST codegen", ()
   const ctx = generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -89,7 +89,7 @@ test("TypeScript frontend table offsets are UTF-8 byte offsets", () => {
   const ctx = generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(1);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
 });
 
 test("TypeScript frontend tables preserve plugin imports and argv output paths", async () => {
@@ -197,7 +197,7 @@ let result = next(41);`,
   const ctx = generateModules(entry, [], createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcNames).toHaveLength(2);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(2);
   expect(ctx.callFuncs).toEqual([1]);
   expect(ctx.funcOffsets[1]).toBe(ctx.funcOffsets[0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
