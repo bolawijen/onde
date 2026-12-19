@@ -2,9 +2,11 @@ import { expect, test } from "bun:test";
 import type * as ts from "typescript";
 import { createContext } from "../../node_modules/codegen/context";
 import {
-  shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalImm,
   movReg, popReg, pushReg, signExtend32To64,
 } from "../../node_modules/codegen/control-flow";
+import {
+  shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalImm,
+} from "../../node_modules/codegen/bitwise";
 import { applyExpressionBinaryOperation } from "../../node_modules/codegen/eval-expression-arithmetic";
 import { BIN_SHL, BIN_SHR, BIN_USHR } from "../../node_modules/codegen/ops";
 
