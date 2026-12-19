@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
-import { generate, generateModules, createContext, moduleImports } from "../../node_modules/global/index/compiler";
+import { generate, generateModules, createContext, moduleImports } from "../../node_modules/compiler";
 import { readIntern, readInternText, readUtf8 } from "../../name";
 import { nodeLength } from "../../node_modules/ast";
-import { SyntaxKind } from "../../node_modules/global/index/parser/syntax";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { loadModules } from "../../plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 

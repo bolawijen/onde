@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { parseSourceText } from "../../node_modules/global/index/parser/source";
-import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../node_modules/global/index/compiler";
+import { parseSourceText } from "../../node_modules/parser/source";
+import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../node_modules/compiler";
 import { loadModules } from "../../plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { readIntern, readInternText, readUtf8 } from "../../name";
 import { nodeLength } from "../../node_modules/ast";
-import { SyntaxKind } from "../../node_modules/global/index/parser/syntax";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { PARAM_LAYOUT_AST_TABLE } from "../../node_modules/codegen/context";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
 

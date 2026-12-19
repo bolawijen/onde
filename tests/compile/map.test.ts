@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { generate } from "../../node_modules/global/index/compiler";
+import { generate } from "../../node_modules/compiler";
 import { createContext } from "../../node_modules/codegen/context";
-import { parse } from "../../node_modules/global/index/parser/parse";
+import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
 import { loadModules } from "../../plugin";
 import { modules as apiModules } from "../../node_modules/global/index";

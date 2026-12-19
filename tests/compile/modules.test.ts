@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../node_modules/global/index/compiler";
+import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../node_modules/compiler";
 import { visit } from "../../node_modules/codegen/codegen";
 import { createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
 import { parse } from "../harness";
 import { Bytes } from "../../bytes";
-import { parse as parseSource } from "../../node_modules/global/index/parser/parse";
+import { parse as parseSource } from "../../node_modules/parser/parse";
 import { resolveModulePath } from "../../node_modules/codegen/module-resolver";
 import { checkImports, exportsFor, importInfo, resolveExportBinding, sourceIdFor } from "../../node_modules/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../node_modules/codegen/module-symbols";
