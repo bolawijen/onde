@@ -95,6 +95,15 @@ test("non-canonical and largest-safe-integer keys remain interned strings", () =
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+test("bracket access resolves numeric keys without interning their decimal spelling", () => {
+  const ctx = compile(
+    'let state = { 16: 31 }; let byNumber = state[16]; let byString = state["16"];',
+  );
+
+  expect(readIntern("16", ctx)).toBe(-1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
 test("object shorthand properties are lowered as runtime values", () => {
   const ast = parse("let value = 7; let state = { value };");
   expect(Array.from(ast.kinds).slice(0, ast.nodeCount))
