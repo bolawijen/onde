@@ -31,11 +31,11 @@ jobs:
       - name: Run parser tests
         run: bun test --preload ./tests/preload.ts tests/parser
 
-      - name: Run compile tests
-        run: bun test --preload ./tests/preload.ts tests/compile
-
       - name: Run codegen tests
         run: bun test --preload ./tests/preload.ts tests/codegen
+
+      - name: Run compile tests
+        run: bun test --preload ./tests/preload.ts tests/compile
 
       - name: Verify Bunx bootstrap launcher
         run: bunx tsx ./stage0/bootstrap.ts --check-runtime
