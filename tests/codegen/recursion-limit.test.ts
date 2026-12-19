@@ -3,7 +3,7 @@ import { appendNode, attachChild, nodeLength } from "../../node_modules/ast";
 import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { parse } from "../harness";
+import { makeAstTableMutableForTest, parse } from "../harness";
 
 test("expression lowering enforces a recursion limit and restores its depth after failure", () => {
   const table = parse("const value = 1;");
