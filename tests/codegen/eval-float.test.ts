@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/codegen";
+import { createContext, generate } from "../../src/node_modules/compiler";
 import { readIntern } from "../../src/name";
-import { floatTableValue } from "../../src/codegen/arith";
-import { tableTypeof } from "../../src/codegen/call-types";
-import { PROP_FLOAT, PROP_STRING } from "../../src/codegen/tables";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { floatTableValue } from "../../src/node_modules/compiler/arith";
+import { tableTypeof } from "../../src/node_modules/compiler/call-types";
+import { PROP_FLOAT, PROP_STRING } from "../../src/node_modules/compiler/tables";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { parse } from "../harness";
 
 type Context = ReturnType<typeof createContext>;

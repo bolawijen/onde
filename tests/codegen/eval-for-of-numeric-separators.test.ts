@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 
 test("parser keeps numeric separator literals in for-of array values", () => {
   const ast = parse("for (const value of [1_000, ...[2_000]]) {}");

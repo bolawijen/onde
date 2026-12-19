@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import createContext from "../../src/codegen/context";
-import { isIntegerExpression } from "../../src/codegen/eval-integers";
-import { collectFunctions } from "../../src/codegen/functions";
+import createContext from "../../src/node_modules/compiler/context";
+import { isIntegerExpression } from "../../src/node_modules/compiler/eval-integers";
+import { collectFunctions } from "../../src/node_modules/compiler/functions";
 import { writeIntern } from "../../src/name";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { parse } from "../harness";
 
 function expressionIndex(source: string, kind: SyntaxKind): { ast: ReturnType<typeof parse>; index: number } {
