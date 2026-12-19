@@ -720,6 +720,26 @@ test("linker rejects named imports made ambiguous by star re-exports", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+test("linker resolves local re-exports of imported function bindings", () => {
+  const ctx = link(
+    'import { publicName } from "./barrel"; let result = publicName();',
+    [
+      {
+        specifier: "./barrel",
+        source: 'import { implementation as internal } from "./implementation"; export { internal as publicName };',
+      },
+      {
+        specifier: "./implementation",
+        source: "export function implementation() { return 42; }",
+      },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("linker preserves one binding forwarded by multiple star re-exports", () => {
   const ctx = link(
     'import { answer } from "./barrel"; let result = answer();',
