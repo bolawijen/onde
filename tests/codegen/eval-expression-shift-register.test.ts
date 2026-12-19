@@ -10,6 +10,9 @@ import {
   shiftLeft32Cl, shiftRight32ArithmeticCl, shiftRight32LogicalImm,
 } from "../../node_modules/codegen/bitwise";
 import { applyExpressionBinaryOperation } from "../../node_modules/codegen/eval-expression-arithmetic";
+import { applyBinaryOperation } from "../../node_modules/codegen/eval-arithmetic";
+import { movImm } from "../../node_modules/codegen/control-flow";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { BIN_SHL, BIN_SHR, BIN_USHR } from "../../node_modules/codegen/ops";
 
 function compileShift(op: number, right: { reg: number } | { imm: number }) {
@@ -73,6 +76,61 @@ test("fourth user-call argument lowers a register-count shift in RCX", () => {
     "return fourth; } " +
     "function run(left: number, count: number) { " +
     "return consume(1, 2, 3, left << count); } " +
+    "const result = run(8, 1);",
+  );
+  const context = createContext();
+
+  generate(table, context);
+
+  expect(Array.from(context.warnings)).toEqual([]);
+  expect(context.instructs.length).toBeGreaterThan(0);
+});
+
+test("table shift evaluates a computed count without losing an RCX destination", () => {
+  const table = parse("left << (count + 1);");
+  const index = table.kinds.findIndex((kind, node) =>
+    kind === SyntaxKind.BinaryExpression &&
+    table.operatorKinds[node] === SyntaxKind.LessThanLessThanToken,
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  const context = createContext();
+  let evaluatedRegister = -1;
+
+  const result = applyBinaryOperation(1, BIN_SHL, table, right, context, (dest) => {
+    evaluatedRegister = dest;
+    movImm(dest, 2, context);
+    return true;
+  });
+
+  expect(result).toBe(true);
+  expect(evaluatedRegister).toBe(11);
+  expect(context.instructs.length).toBeGreaterThan(0);
+});
+
+test("fourth user-call argument lowers an arithmetic right shift in RCX", () => {
+  const table = parse(
+    "function consume(first: number, second: number, third: number, fourth: number) { " +
+    "return fourth; } " +
+    "function run(left: number, count: number) { " +
+    "return consume(1, 2, 3, left >> count); } " +
+    "const result = run(8, 1);",
+  );
+  const context = createContext();
+
+  generate(table, context);
+
+  expect(Array.from(context.warnings)).toEqual([]);
+  expect(context.instructs.length).toBeGreaterThan(0);
+});
+
+test("fourth user-call argument lowers an unsigned right shift in RCX", () => {
+  const table = parse(
+    "function consume(first: number, second: number, third: number, fourth: number) { " +
+    "return fourth; } " +
+    "function run(left: number, count: number) { " +
+    "return consume(1, 2, 3, left >>> count); } " +
     "const result = run(8, 1);",
   );
   const context = createContext();
