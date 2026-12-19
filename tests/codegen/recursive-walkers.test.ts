@@ -4,7 +4,7 @@ import createContext from "../../node_modules/codegen/context";
 import { collectFunctions } from "../../node_modules/codegen/functions";
 import { tableTypeof } from "../../node_modules/codegen/call-types";
 import { registerObjectLiteral, materializeObjectLiteral } from "../../node_modules/codegen/object-literal";
-import { parse } from "../harness";
+import { makeAstTableMutableForTest, parse } from "../harness";
 import { SyntaxKind } from "../../node_modules/syntax";
 
 test("function metadata scanners handle deeply nested AST iteratively", () => {
