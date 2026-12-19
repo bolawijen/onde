@@ -5,6 +5,7 @@ import {
   moduleImportAt,
   moduleImportCount,
   moduleImports,
+  resolveLinkedSource,
 } from "../../node_modules/codegen/module-resolution";
 import { resolveExportBinding } from "../../node_modules/codegen/module-linking";
 import { resolveModulePath } from "../../node_modules/codegen/module-resolver";
@@ -32,6 +33,24 @@ test("module import enumeration excludes bootstrap-only imports", () => {
   expect(moduleImportAt(table, 0)).toBe("./codegen/module-resolver");
   expect(moduleImportAt(table, 1)).toBe("./codegen/module-linking");
   expect(moduleImportAt(table, 2)).toBeUndefined();
+});
+
+test("module resolver accepts one legacy importer-scoped dependency", () => {
+  const dependency = sourceTable("export const value = 1;");
+  const resolved = resolveLinkedSource("/src/entry.ts", "./value", [
+    { specifier: "./value", importerId: "/src/entry.ts", ast: dependency },
+  ]);
+  expect(resolved?.ast).toBe(dependency);
+});
+
+test("module resolver rejects ambiguous legacy importer-scoped dependencies", () => {
+  const first = sourceTable("export const first = 1;");
+  const second = sourceTable("export const second = 2;");
+  const resolved = resolveLinkedSource("/src/entry.ts", "./value", [
+    { specifier: "./value", importerId: "/src/entry.ts", ast: first },
+    { specifier: "./value", importerId: "/src/entry.ts", ast: second },
+  ]);
+  expect(resolved).toBeUndefined();
 });
 
 test("module import enumeration rejects invalid indexes", () => {
