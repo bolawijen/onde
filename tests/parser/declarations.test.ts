@@ -276,3 +276,28 @@ test("still parses generic type aliases", () => {
   const ast = parse(toBytes("type Alias<T> = T;"));
   expect(ast.kinds[ast.firstChildren[0]]).toBe(SyntaxKind.TypeAliasDeclaration);
 });
+
+test("parses mixed top-level declaration dispatch after type-only exports", () => {
+  const source = [
+    'export type { LinkedImport, LinkedSource as Source } from "./module-resolution";',
+    'export * as Runtime from "./runtime";',
+    "export const value = 1;",
+    "class Example {}",
+    "interface Shape {}",
+    "enum Status { Ready }",
+    "type Label = string;",
+    "function run() {}",
+  ].join("\n");
+  const ast = parse(toBytes(source));
+  const kinds = Array.from(ast.kinds.slice(0, ast.nodeCount));
+
+  for (const kind of [
+    SyntaxKind.ExportDeclaration,
+    SyntaxKind.VariableStatement,
+    SyntaxKind.ClassDeclaration,
+    SyntaxKind.InterfaceDeclaration,
+    SyntaxKind.EnumDeclaration,
+    SyntaxKind.TypeAliasDeclaration,
+    SyntaxKind.FunctionDeclaration,
+  ]) expect(kinds).toContain(kind);
+});
