@@ -125,14 +125,20 @@ test("function names share the identifier table without shifting global register
   expect(ctx.identifiers[functionIdentifierIndex]).toBe(readIntern("sum", ctx));
 });
 
-test("recollecting functions removes only their identifier entries", () => {
+test("recollecting functions preserves global identifiers in the shared table", () => {
   const ctx = createContext();
+  const globalId = writeIntern("globalValue", ctx);
+  const globalRegister = writeGlobalNameRegister(globalId, ctx);
+
   collectFunctions(parse("function first() { return 1; }"), ctx);
   const firstId = readIntern("first", ctx);
 
   collectFunctions(parse("function second() { return 2; }"), ctx);
+  const secondId = readIntern("second", ctx);
 
   expect(ctx.funcIdentifierIndexes).toHaveLength(1);
-  expect(ctx.identifiers[ctx.funcIdentifierIndexes[0]]).toBe(readIntern("second", ctx));
+  expect(ctx.identifiers[ctx.funcIdentifierIndexes[0]]).toBe(secondId);
+  expect(ctx.identifiers).toEqual([globalId, secondId]);
   expect(ctx.identifiers).not.toContain(firstId);
+  expect(readNameArg("globalValue", ctx)).toBe(globalRegister);
 });
