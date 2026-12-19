@@ -64,6 +64,108 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(() => attachChild(ast, root, child)).toThrow("cannot modify a finalized AST");
 });
 
+test("finalized AST copies every typed column and preserves values and sentinels", () => {
+  const ast = createAstTable(new Bytes(0));
+  const root = appendNode(ast, SyntaxKind.SourceFile, -1, 4, 5);
+  const child = appendNode(ast, SyntaxKind.Identifier, root, 9, 3);
+
+  ast.kinds[root] = SyntaxKind.SourceFile;
+  ast.kinds[child] = SyntaxKind.Identifier;
+  ast.firstChildren[root] = child;
+  ast.firstChildren[child] = -1;
+  ast.nextSiblings[root] = -1;
+  ast.nextSiblings[child] = -1;
+  ast.starts[root] = 4;
+  ast.starts[child] = 9;
+  ast.operatorKinds[root] = SyntaxKind.PlusToken;
+  ast.operatorKinds[child] = SyntaxKind.MinusToken;
+  ast.numericValues[root] = 12.5;
+  ast.numericValues[child] = -3.25;
+  ast.numericLiteralSafeIntegers[root] = 1;
+  ast.numericLiteralSafeIntegers[child] = 0;
+  ast.nameIds[root] = 21;
+  ast.nameIds[child] = -1;
+  ast.literalStarts[root] = 7;
+  ast.literalStarts[child] = 11;
+  ast.literalLengths[root] = 2;
+  ast.literalLengths[child] = 3;
+  ast.literalValid[root] = 1;
+  ast.literalValid[child] = 0;
+  ast.parameterTypes[root] = 2;
+  ast.parameterTypes[child] = 5;
+  ast.parameterInitializers[root] = -1;
+  ast.parameterInitializers[child] = root;
+  ast.returnTypes[root] = 3;
+  ast.returnTypes[child] = 4;
+  ast.flags[root] = 1;
+  ast.flags[child] = 9;
+  ast.owners[root] = -1;
+  ast.owners[child] = root;
+  ast.ends[root] = 9;
+  ast.ends[child] = 12;
+
+  const previousKinds = ast.kinds;
+  finalizeAstTable(ast);
+
+  expect(ast.kinds).not.toBe(previousKinds);
+  expect([
+    ast.kinds.length,
+    ast.firstChildren.length,
+    ast.nextSiblings.length,
+    ast.starts.length,
+    ast.operatorKinds.length,
+    ast.numericValues.length,
+    ast.numericLiteralSafeIntegers.length,
+    ast.nameIds.length,
+    ast.literalStarts.length,
+    ast.literalLengths.length,
+    ast.literalValid.length,
+    ast.parameterTypes.length,
+    ast.parameterInitializers.length,
+    ast.returnTypes.length,
+    ast.flags.length,
+    ast.owners.length,
+    ast.ends.length,
+  ]).toEqual(Array(17).fill(2));
+
+  expect(ast.kinds).toBeInstanceOf(Uint16Array);
+  expect(ast.firstChildren).toBeInstanceOf(Int32Array);
+  expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
+  expect(ast.starts).toBeInstanceOf(Uint32Array);
+  expect(ast.operatorKinds).toBeInstanceOf(Uint16Array);
+  expect(ast.numericValues).toBeInstanceOf(Float64Array);
+  expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
+  expect(ast.nameIds).toBeInstanceOf(Int32Array);
+  expect(ast.literalStarts).toBeInstanceOf(Uint32Array);
+  expect(ast.literalLengths).toBeInstanceOf(Uint32Array);
+  expect(ast.literalValid).toBeInstanceOf(Uint8Array);
+  expect(ast.parameterTypes).toBeInstanceOf(Uint8Array);
+  expect(ast.parameterInitializers).toBeInstanceOf(Int32Array);
+  expect(ast.returnTypes).toBeInstanceOf(Uint8Array);
+  expect(ast.flags).toBeInstanceOf(Uint8Array);
+  expect(ast.owners).toBeInstanceOf(Int32Array);
+  expect(ast.ends).toBeInstanceOf(Uint32Array);
+
+  expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
+  expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
+  expect(Array.from(ast.starts)).toEqual([4, 9]);
+  expect(Array.from(ast.operatorKinds)).toEqual([SyntaxKind.PlusToken, SyntaxKind.MinusToken]);
+  expect(Array.from(ast.numericValues)).toEqual([12.5, -3.25]);
+  expect(Array.from(ast.numericLiteralSafeIntegers)).toEqual([1, 0]);
+  expect(Array.from(ast.nameIds)).toEqual([21, -1]);
+  expect(Array.from(ast.literalStarts)).toEqual([7, 11]);
+  expect(Array.from(ast.literalLengths)).toEqual([2, 3]);
+  expect(Array.from(ast.literalValid)).toEqual([1, 0]);
+  expect(Array.from(ast.parameterTypes)).toEqual([2, 5]);
+  expect(Array.from(ast.parameterInitializers)).toEqual([-1, root]);
+  expect(Array.from(ast.returnTypes)).toEqual([3, 4]);
+  expect(Array.from(ast.flags)).toEqual([1, 9]);
+  expect(Array.from(ast.owners)).toEqual([-1, root]);
+  expect(Array.from(ast.ends)).toEqual([9, 12]);
+  expect(ast.tails).toBeUndefined();
+  expect(ast.building).toBe(false);
+});
+
 test("empty AST parent has no last child", () => {
   const ast = createAstTable(new Bytes(0));
   const root = appendNode(ast, SyntaxKind.SourceFile, -1, 0, 0);
