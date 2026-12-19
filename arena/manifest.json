@@ -4,7 +4,7 @@
     "timedMetric": "process latency: process launch + case execution + exit",
     "warmups": 5,
     "runs": 50,
-    "output": "Before timing, computed cases compare the exact result with the manifest expectation and exit nonzero on mismatch; direct-output and filesystem cases compare exact output/content. Timed result cases use process-exit sinks, so timing excludes console I/O but still includes process startup.",
+    "output": "Before timing, numeric and boolean results are compared exactly with manifest expectations; string and direct-output cases compare exact stdout; filesystem cases compare exact file contents. Timed result cases use process-exit sinks, so timing excludes console I/O but still includes process startup.",
     "note": "This syntax suite contains one primary syntax/feature per case. Composite Fibonacci workloads are intentionally excluded."
   },
   "cases": [
