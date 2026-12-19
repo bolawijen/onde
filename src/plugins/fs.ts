@@ -1,6 +1,6 @@
 import type { CompilerContext } from "../codegen/context";
 import { emitRuntimeException } from "../codegen/call-exceptions";
-import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, SYS_MUNMAP, SYS_GETDENTS64, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE, checkSyscallResult, mmap } from "../codegen/syscall";
+import { SYS_READ, SYS_OPEN, SYS_CLOSE, SYS_ACCESS, SYS_WRITE, SYS_CHMOD, SYS_WRITEV, SYS_LSEEK, SYS_MMAP, SYS_MUNMAP, SYS_GETDENTS64, PROT_READ, PROT_WRITE, MAP_PRIVATE, MAP_ANONYMOUS, MAX_MMAP_SIZE, checkSyscallResult, mmap, exitProcess } from "../codegen/syscall";
 import { ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_REGISTER, ARG_NUMBER, ARG_LIST, ARG_STRING, readArgCount, readArgKind, readArgValue, readArgNumber, readArgString } from "../codegen/args";
 import { addImm, addReg, cmp, cmpJccFalse, jccFalse, jmp, load, loadByte, loadByteIndexed, loadElem, movImm, movReg, patchJump, popReg, pushReg, store, storeElemIndexed, subReg, imulImm } from "../codegen/control-flow";
 import { CMP_LT, CMP_LE, CMP_GT, CMP_GE, CMP_EQ, CMP_NE } from "../codegen/ops";
