@@ -53,6 +53,12 @@ test("import specifier spans ignore closing braces inside comments", () => {
     .toBe("value as renamed");
 });
 
+test("import specifier spans retain comments between the imported name and alias", () => {
+  const source = 'import { value /* alias */ as renamed } from "./module";';
+  expect(nodeSource(source, SyntaxKind.ImportSpecifier))
+    .toBe("value /* alias */ as renamed");
+});
+
 test("typed variable spans skip comments around the type annotation", () => {
   const source = "let value /* annotation */ : /* { ignored */ number;";
   expect(nodeSource(source, SyntaxKind.VariableDeclaration))
