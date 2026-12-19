@@ -419,7 +419,13 @@ test("actual selfhost dependency graph preserves AstTable visit metadata", async
     if (isLoaded) continue;
 
     const text = await Bun.file(targetId).text();
-    const ast = nativeAst(targetId, text);
+    let ast;
+    try {
+      ast = nativeAst(targetId, text);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`native frontend failed to parse ${targetId}: ${message}`);
+    }
     loadedIds.push(targetId);
     modules.push({ specifier, sourceId: targetId, ast });
     stackSources.push(targetId);
