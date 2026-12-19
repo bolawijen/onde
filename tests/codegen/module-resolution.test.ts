@@ -1,13 +1,19 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
 import { parse } from "../../node_modules/parser/parse";
+import { SyntaxKind } from "../../node_modules/syntax";
+import { astTextEquals } from "../../node_modules/ast";
+import { createContext } from "../../node_modules/codegen/context";
 import {
   moduleImportAt,
   moduleImportCount,
   moduleImports,
   resolveLinkedSource,
 } from "../../node_modules/codegen/module-resolution";
-import { resolveExportBinding } from "../../node_modules/codegen/module-linking";
+import {
+  checkImports,
+  resolveExportBinding,
+} from "../../node_modules/codegen/module-linking";
 import { resolveModulePath } from "../../node_modules/codegen/module-resolver";
 
 function sourceTable(source: string) {
@@ -15,6 +21,79 @@ function sourceTable(source: string) {
   bytes.writeUtf8(source);
   return parse(bytes);
 }
+
+
+function linkedModuleContext() {
+  const ctx: any = createContext();
+  ctx.moduleEntryId = "/src/entry.ts";
+  ctx.moduleImports = [{
+    importerId: "/src/entry.ts",
+    specifier: "./dep",
+    sourceId: "/src/dep.ts",
+  }];
+  return ctx;
+}
+
+function linkedDependency(ast: ReturnType<typeof sourceTable>) {
+  return [{
+    specifier: "./dep",
+    sourceId: "/src/dep.ts",
+    ast,
+  }];
+}
+
+test("module linking accepts namespace members exported by the linked dependency", () => {
+  const entry = sourceTable('import * as dep from "./dep"; const value = dep.value;');
+  const dependency = sourceTable("export const value = 1;");
+  const ctx = linkedModuleContext();
+
+  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(true);
+  expect(ctx.warningMessages).toEqual([]);
+});
+
+test("module linking rejects namespace members absent from the linked dependency", () => {
+  const entry = sourceTable('import * as dep from "./dep"; const value = dep.missing;');
+  const dependency = sourceTable("export const value = 1;");
+  const ctx = linkedModuleContext();
+
+  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(false);
+  expect(ctx.warningMessages).toContain(
+    'linked module "./dep" does not export namespace member "missing"',
+  );
+});
+
+test("module linking treats type-query namespace references as type-only", () => {
+  const entry = sourceTable('import * as dep from "./dep"; dep;');
+  const dependency = sourceTable("export const value = 1;");
+  const ctx = linkedModuleContext();
+
+  let reference = -1;
+  for (let node = 0; node < entry.kinds.length; node++) {
+    if (entry.kinds[node] !== SyntaxKind.Identifier) continue;
+    if (!astTextEquals(entry, node, "dep")) continue;
+    const owner = entry.owners[node];
+    if (owner !== -1 && entry.kinds[owner] === SyntaxKind.ExpressionStatement) {
+      reference = node;
+      entry.kinds[owner] = 187; // TypeQuery in the parser's SyntaxKind table.
+      break;
+    }
+  }
+  expect(reference).not.toBe(-1);
+
+  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(true);
+  expect(ctx.warningMessages).toEqual([]);
+});
+
+test("module linking still rejects namespace imports used as runtime values", () => {
+  const entry = sourceTable('import * as dep from "./dep"; dep;');
+  const dependency = sourceTable("export const value = 1;");
+  const ctx = linkedModuleContext();
+
+  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(false);
+  expect(ctx.warningMessages).toContain(
+    'linked module "./dep" uses namespace import "dep" as a value; namespace objects are unsupported',
+  );
+});
 
 test("module import enumeration excludes bootstrap-only imports", () => {
   const table = sourceTable(`
