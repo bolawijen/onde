@@ -3,7 +3,7 @@ import { modules as apiModules } from "../../src/plugins/index";
 import { generate } from "../../src/codegen";
 import { createContext } from "../../src/codegen/context";
 import { loadModules } from "../../src/plugin";
-import { dirname as pathPluginDirname } from "../../src/api/Path";
+import { dirname as pathPluginDirname } from "../../src/plugins/path";
 import { parse } from "../../src/parser/parse";
 import { toBytes } from "../harness";
 
