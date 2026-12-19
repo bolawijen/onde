@@ -1,4 +1,4 @@
-import type { CompilerContext } from "../node_modules/codegen/context";
+import type { CompilerContext } from "./node_modules/codegen/context";
 
 // API modules declare a static TypeScript spec. Every exported emitter receives
 // the compact argument-list id and the compiler context.

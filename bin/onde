@@ -1,2 +1,2 @@
 #!/usr/bin/env bun
-import "../node_modules/compiler/index.ts";
+import "../node_modules/onde/index.ts";

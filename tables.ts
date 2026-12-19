@@ -1,13 +1,13 @@
 import type * as ts from "typescript";
-import { SyntaxKind } from "../node_modules/parser/syntax";
-import { identifierText } from "../node_modules/parser/identifier";
-import type { CompilerContext } from "../node_modules/codegen/context";
+import { SyntaxKind } from "./node_modules/parser/syntax";
+import { identifierText } from "./node_modules/parser/identifier";
+import type { CompilerContext } from "./node_modules/codegen/context";
 import { readIntern, readInternText, writeIntern } from "./name";
 
-import { readU32, writeU32 } from "../node_modules/codegen/args";
+import { readU32, writeU32 } from "./node_modules/codegen/args";
 import { readNameId, writeNameId } from "./name";
-import { mmap } from "../node_modules/codegen/syscall";
-import { movPatch } from "../node_modules/codegen/patch";
+import { mmap } from "./node_modules/codegen/syscall";
+import { movPatch } from "./node_modules/codegen/patch";
 
 // ─── string constants ────────────────────────────────────────────────────
 export function evalString(expr: ts.Expression, ctx: CompilerContext): string | null {

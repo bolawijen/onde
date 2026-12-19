@@ -1,22 +1,22 @@
 import type * as ts from "typescript";
-import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../node_modules/parser/syntax";
-import { identifierText } from "../node_modules/parser/identifier";
-import type { CompilerContext } from "../node_modules/codegen/context";
+import { SyntaxKind, syntaxKindName, syntaxKindNames } from "./node_modules/parser/syntax";
+import { identifierText } from "./node_modules/parser/identifier";
+import type { CompilerContext } from "./node_modules/codegen/context";
 import { readIntern, writeIntern } from "./name";
 import { isModule } from "./plugin";
-import { cmp, jccFalse, jmp, patchJump } from "../node_modules/codegen/control-flow";
-import { collectFunctions, functionBlobs, inFunction, recordReturn } from "../node_modules/codegen/functions";
-import { resetTables } from "../node_modules/codegen/tables";
+import { cmp, jccFalse, jmp, patchJump } from "./node_modules/codegen/control-flow";
+import { collectFunctions, functionBlobs, inFunction, recordReturn } from "./node_modules/codegen/functions";
+import { resetTables } from "./node_modules/codegen/tables";
 import {
   R_RAX, declareVariables, assignment, expr, step,
   evalCall, resolveCondition,
-} from "../node_modules/codegen/eval";
-import { bindIteration, loopVarName, resolveKeys, resolveValues } from "../node_modules/codegen/iteration";
-import { sourceCall } from "../node_modules/codegen/calls";
-import { emitSwitch } from "../node_modules/codegen/switch";
+} from "./node_modules/codegen/eval";
+import { bindIteration, loopVarName, resolveKeys, resolveValues } from "./node_modules/codegen/iteration";
+import { sourceCall } from "./node_modules/codegen/calls";
+import { emitSwitch } from "./node_modules/codegen/switch";
 import { notLowered, warnUnsupported } from "./diagnostic";
-import { nodeLength } from "../node_modules/ast";
-import type { AstTable } from "../node_modules/ast";
+import { nodeLength } from "./node_modules/ast";
+import type { AstTable } from "./node_modules/ast";
 
 type UpstreamNode = ts.Node & { kinds?: number[] };
 

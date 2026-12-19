@@ -1,8 +1,8 @@
 import type * as ts from "typescript";
-import { syntaxKindName } from "../node_modules/parser/syntax";
-import type { CompilerContext } from "../node_modules/codegen/context";
-import { nodeLength } from "../node_modules/ast";
-import type { AstTable } from "../node_modules/ast";
+import { syntaxKindName } from "./node_modules/parser/syntax";
+import type { CompilerContext } from "./node_modules/codegen/context";
+import { nodeLength } from "./node_modules/ast";
+import type { AstTable } from "./node_modules/ast";
 
 
 function withoutByteOffsets(warning: string): string {

@@ -1,4 +1,4 @@
-import type { CompilerContext } from "../node_modules/codegen/context";
+import type { CompilerContext } from "./node_modules/codegen/context";
 import { Bytes } from "./bytes";
 
 
