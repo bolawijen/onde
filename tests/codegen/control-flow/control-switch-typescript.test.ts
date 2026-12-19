@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import * as ts from "../../../lib/typescript.js";
-import { typeScriptAstTable } from "../../support/parser/typescript";
+import { typeScriptAstTable } from "../../../stage0/compat/typescript";
 import { createContext } from "../../../node_modules/codegen/context";
 import { generateModules } from "../../../node_modules/codegen";
 

@@ -1,0 +1,390 @@
+import * as ts from "typescript";
+import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable } from "../../node_modules/ast";
+import type { AstTable } from "../../node_modules/ast";
+import { parse } from "../../node_modules/parser/parse";
+import { Bytes } from "../../node_modules/bytes";
+import { SyntaxKind } from "../../node_modules/syntax";
+
+type NormalizedChild = ts.Node | {
+  kind: number;
+  start: number;
+  end: number;
+  children?: NormalizedChild[];
+  __ondeSynthetic?: true;
+};
+
+function sourceNodeStart(text: string, start: number, end: number): number {
+  let at = start;
+  while (at < end) {
+    const char = text[at];
+    if (char === " " || char === "\t" || char === "\r" || char === "\n" || char === "\f" || char === "\v") {
+      at++;
+      continue;
+    }
+    if (char === "/" && text[at + 1] === "/") {
+      at += 2;
+      while (at < end && text[at] !== "\r" && text[at] !== "\n") at++;
+      continue;
+    }
+    if (char === "/" && text[at + 1] === "*") {
+      at += 2;
+      while (at + 1 < end && !(text[at] === "*" && text[at + 1] === "/")) at++;
+      at = Math.min(end, at + 2);
+      continue;
+    }
+    break;
+  }
+  return at;
+}
+
+function declarationStart(text: string, start: number, end: number): number {
+  let at = sourceNodeStart(text, start, end);
+  for (;;) {
+    let length = 0;
+    for (const modifier of ["export", "default", "declare", "async"]) {
+      if (text.slice(at, at + modifier.length) === modifier &&
+          !/[\w$]/.test(text[at + modifier.length] ?? "")) {
+        length = modifier.length;
+        break;
+      }
+    }
+    if (length === 0) return at;
+    at = sourceNodeStart(text, at + length, end);
+  }
+}
+
+function synthetic(
+  kind: number,
+  node: ts.Node,
+  text: string,
+  children: NormalizedChild[] = [],
+): NormalizedChild {
+  return {
+    kind,
+    start: sourceNodeStart(text, node.pos, node.end),
+    end: node.end,
+    children,
+    __ondeSynthetic: true,
+  };
+}
+
+export function parserKind(kind: number): number {
+  if (kind === ts.SyntaxKind.TypeAliasDeclaration) return SyntaxKind.TypeAliasDeclaration;
+  const kinds = SyntaxKind as Record<string, number>;
+  const upstream = ts.SyntaxKind as unknown as Record<string, number>;
+  for (const name of Object.keys(kinds))
+    if (upstream[name] === kind) return kinds[name];
+  const name = (ts.SyntaxKind as unknown as Record<number, string>)[kind];
+  return kinds[name] ?? kind;
+}
+
+function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
+  const kind = node.kind;
+  if (kind === ts.SyntaxKind.SourceFile)
+    return [...(node as ts.SourceFile).statements].filter((statement) => {
+      if (ts.isImportDeclaration(statement)) {
+        const clause = statement.importClause;
+        if (!clause) return true;
+        if (clause.isTypeOnly) return false;
+        const bindings = clause.namedBindings;
+        return !(bindings && ts.isNamedImports(bindings) && !clause.name &&
+          bindings.elements.length > 0 && bindings.elements.every((element) => element.isTypeOnly));
+      }
+      if (ts.isExportDeclaration(statement)) {
+        if (statement.isTypeOnly) return false;
+        const clause = statement.exportClause;
+        return !(clause && ts.isNamedExports(clause) && clause.elements.length > 0 &&
+          clause.elements.every((element) => element.isTypeOnly));
+      }
+      return true;
+    });
+  if (kind === ts.SyntaxKind.VariableStatement)
+    return [...(node as ts.VariableStatement).declarationList.declarations];
+  if (kind === ts.SyntaxKind.VariableDeclaration) {
+    const declaration = node as ts.VariableDeclaration;
+    return [declaration.name, ...(declaration.initializer ? [declaration.initializer] : [])];
+  }
+  if (kind === ts.SyntaxKind.BinaryExpression) {
+    const expression = node as ts.BinaryExpression;
+    return [expression.left, expression.right];
+  }
+  if (kind === ts.SyntaxKind.ConditionalExpression) {
+    const expression = node as ts.ConditionalExpression;
+    return [expression.condition, expression.whenTrue, expression.whenFalse];
+  }
+  if (kind === ts.SyntaxKind.FunctionDeclaration) {
+    const fn = node as ts.FunctionDeclaration;
+    return [
+      ...(fn.name ? [fn.name] : []),
+      ...fn.parameters.map((parameter) => parameter.name),
+      ...(fn.body ? [fn.body] : []),
+    ];
+  }
+  if (kind === ts.SyntaxKind.ImportDeclaration) {
+    const declaration = node as ts.ImportDeclaration;
+    const result: NormalizedChild[] = [];
+    const clause = declaration.importClause;
+    if (clause && !clause.isTypeOnly) {
+      if (clause.name)
+        result.push(synthetic(SyntaxKind.DefaultClause, clause.name, text, [clause.name]));
+      if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
+        result.push(synthetic(SyntaxKind.NamespaceImport, clause.namedBindings, text, [clause.namedBindings.name]));
+      } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+        for (const element of clause.namedBindings.elements) {
+          if (element.isTypeOnly) continue;
+          const imported = element.propertyName ?? element.name;
+          result.push(synthetic(SyntaxKind.ImportSpecifier, element, text, [
+            imported,
+            ...(element.propertyName ? [element.name] : []),
+          ]));
+        }
+      }
+    }
+    result.push(declaration.moduleSpecifier);
+    return result;
+  }
+  if (kind === ts.SyntaxKind.ExportDeclaration) {
+    const declaration = node as ts.ExportDeclaration;
+    const result: NormalizedChild[] = [];
+    if (declaration.exportClause && ts.isNamedExports(declaration.exportClause)) {
+      const named = declaration.exportClause;
+      const specifiers = named.elements
+        .filter((element) => !element.isTypeOnly)
+        .map((element) => {
+          const imported = element.propertyName ?? element.name;
+          return synthetic(SyntaxKind.ExportSpecifier, element, text, [
+            imported,
+            ...(element.propertyName ? [element.name] : []),
+          ]);
+        });
+      result.push(synthetic(SyntaxKind.NamedExports, named, text, specifiers));
+    } else if (declaration.exportClause && ts.isNamespaceExport(declaration.exportClause)) {
+      result.push(synthetic(SyntaxKind.NamespaceExport, declaration.exportClause, text, [
+        declaration.exportClause.name,
+      ]));
+    }
+    if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);
+    return result;
+  }
+  if (kind === ts.SyntaxKind.ForStatement) {
+    const loop = node as ts.ForStatement;
+    const pos = sourceNodeStart(text, loop.pos, loop.end);
+    const omitted = (): NormalizedChild => ({
+      kind: SyntaxKind.OmittedExpression,
+      start: pos,
+      end: pos,
+      __ondeSynthetic: true,
+    });
+    const initializer = loop.initializer && ts.isVariableDeclarationList(loop.initializer)
+      ? synthetic(SyntaxKind.VariableStatement, loop.initializer, text, [...loop.initializer.declarations])
+      : loop.initializer ?? omitted();
+    return [
+      initializer,
+      loop.condition ?? omitted(),
+      loop.incrementor ?? omitted(),
+      loop.statement,
+    ];
+  }
+  const children: ts.Node[] = [];
+  ts.forEachChild(node, (child) => { children.push(child); });
+  return children.flatMap((child): ts.Node[] => {
+    // Type assertions affect only static typing. Keep their runtime operand
+    // in the normalized AstTable instead of dropping the child with the
+    // wrapper; conditional expressions rely on all three ordered children.
+    let normalized = child;
+    while (normalized.kind === ts.SyntaxKind.AsExpression ||
+        normalized.kind === ts.SyntaxKind.SatisfiesExpression ||
+        normalized.kind === ts.SyntaxKind.TypeAssertionExpression)
+      normalized = (normalized as ts.AsExpression | ts.SatisfiesExpression |
+        ts.TypeAssertion).expression;
+
+    return !ts.isTypeNode(normalized) &&
+      normalized.kind !== ts.SyntaxKind.TypeReference &&
+      normalized.kind !== ts.SyntaxKind.TypeLiteral &&
+      normalized.kind !== ts.SyntaxKind.TypeParameter &&
+      normalized.kind !== ts.SyntaxKind.TypePredicate &&
+      normalized.kind !== ts.SyntaxKind.TypeQuery &&
+      normalized.kind !== ts.SyntaxKind.TypeOperator &&
+      normalized.kind !== ts.SyntaxKind.Decorator &&
+      normalized.kind !== ts.SyntaxKind.ExportKeyword &&
+      normalized.kind !== ts.SyntaxKind.DefaultKeyword &&
+      normalized.kind !== ts.SyntaxKind.ConstKeyword &&
+      normalized.kind !== ts.SyntaxKind.LetKeyword &&
+      normalized.kind !== ts.SyntaxKind.VarKeyword
+      ? [normalized] : [];
+  });
+}
+
+function parameterTypeKind(type: ts.TypeNode | undefined): number {
+  if (!type) return 0;
+  if (type.kind === ts.SyntaxKind.BooleanKeyword) return AST_PARAMETER_BOOLEAN;
+  if (type.kind === ts.SyntaxKind.NumberKeyword) return AST_PARAMETER_NUMBER;
+  if (type.kind === ts.SyntaxKind.StringKeyword) return AST_PARAMETER_STRING;
+  if (type.kind === ts.SyntaxKind.UndefinedKeyword) return AST_PARAMETER_UNDEFINED;
+  if (ts.isArrayTypeNode(type))
+    return type.elementType.kind === ts.SyntaxKind.StringKeyword
+      ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+  if (ts.isTypeReferenceNode(type)) {
+    const name = ts.isIdentifier(type.typeName) ? type.typeName.escapedText : "";
+    if (name === "Bytes") return AST_PARAMETER_BYTES;
+    if (name === "Array" || name === "ReadonlyArray")
+      return type.typeArguments?.[0]?.kind === ts.SyntaxKind.StringKeyword
+        ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
+  }
+  return 0;
+}
+
+export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
+  const text = sourceFile.text;
+  const bytes = new Bytes(text.length);
+  bytes.writeUtf8(text);
+  const table = createAstTable(bytes);
+  const parameterTypes = new Map<number, number>();
+  const collectParameterTypes = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node)) {
+      for (const parameter of node.parameters) {
+        if (ts.isIdentifier(parameter.name))
+          parameterTypes.set(sourceNodeStart(text, parameter.name.pos, parameter.name.end), parameterTypeKind(parameter.type));
+      }
+    }
+    ts.forEachChild(node, collectParameterTypes);
+  };
+  collectParameterTypes(sourceFile);
+  const byteOffsets = new Uint32Array(text.length + 1);
+  let byteOffset = 0;
+  for (let i = 0; i < text.length; i++) {
+    byteOffsets[i] = byteOffset;
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        byteOffsets[i + 1] = byteOffset;
+        byteOffset += 4;
+        i++;
+        continue;
+      }
+    }
+    byteOffset += code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+  }
+  byteOffsets[text.length] = byteOffset;
+
+  const add = (node: NormalizedChild, parent: number): void => {
+    if (node.kind === ts.SyntaxKind.AsExpression ||
+        node.kind === ts.SyntaxKind.TypeAssertionExpression ||
+        node.kind === ts.SyntaxKind.SatisfiesExpression) {
+      add((node as ts.Node & { expression: ts.Expression }).expression, parent);
+      return;
+    }
+    const isSynthetic = "__ondeSynthetic" in node && node.__ondeSynthetic === true;
+    const rawStart = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
+    const end = node.end;
+    const isDeclaration = !isSynthetic &&
+      (node.kind === ts.SyntaxKind.FunctionDeclaration || node.kind === ts.SyntaxKind.VariableStatement);
+    const start = isDeclaration ? declarationStart(text, rawStart, end) : rawStart;
+    const kind = isSynthetic ? node.kind : parserKind(node.kind);
+    const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
+      (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
+    if (!isSynthetic && node.kind === ts.SyntaxKind.Identifier)
+      table.parameterTypes[index] = parameterTypes.get(rawStart) ?? 0;
+    if (!isSynthetic && ts.isFunctionLike(node))
+      table.returnTypes[index] = parameterTypeKind(
+        (node as ts.SignatureDeclaration).type,
+      );
+    if (!isSynthetic) {
+      // Preserve operator metadata from TypeScript AST nodes for the compatibility frontend.
+      switch (node.kind) {
+        case ts.SyntaxKind.BinaryExpression: {
+          const operator = parserKind((node as ts.BinaryExpression).operatorToken.kind);
+          table.operatorKinds[index] = operator;
+          if (operator === SyntaxKind.AmpersandAmpersandToken)
+            table.flags[index] |= AST_FLAG_LOGICAL_AND;
+          else if (operator === SyntaxKind.BarBarToken)
+            table.flags[index] |= AST_FLAG_LOGICAL_OR;
+          break;
+        }
+        case ts.SyntaxKind.PrefixUnaryExpression:
+        case ts.SyntaxKind.PostfixUnaryExpression:
+          table.operatorKinds[index] = parserKind((node as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression).operator);
+          break;
+        case ts.SyntaxKind.PropertyAccessExpression: {
+          const optional = (node as ts.PropertyAccessExpression).questionDotToken;
+          table.operatorKinds[index] = optional ? parserKind(optional.kind) : SyntaxKind.DotToken;
+          if (optional) table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
+          break;
+        }
+        case ts.SyntaxKind.ElementAccessExpression: {
+          const optional = (node as ts.ElementAccessExpression).questionDotToken;
+          if (optional) {
+            table.operatorKinds[index] = parserKind(optional.kind);
+            table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
+          }
+          break;
+        }
+        case ts.SyntaxKind.BindingElement: {
+          const binding = node as ts.BindingElement;
+          if (binding.propertyName !== undefined)
+            table.operatorKinds[index] = SyntaxKind.ColonToken;
+          else if (binding.initializer !== undefined)
+            table.operatorKinds[index] = SyntaxKind.EqualsToken;
+          break;
+        }
+        case ts.SyntaxKind.NonNullExpression:
+          table.operatorKinds[index] = SyntaxKind.ExclamationToken;
+          break;
+        case ts.SyntaxKind.ConditionalExpression:
+          table.operatorKinds[index] = SyntaxKind.QuestionToken;
+          break;
+        case ts.SyntaxKind.NewExpression:
+          table.operatorKinds[index] = SyntaxKind.NewKeyword;
+          break;
+        case ts.SyntaxKind.AwaitExpression:
+          table.operatorKinds[index] = SyntaxKind.AwaitKeyword;
+          break;
+        case ts.SyntaxKind.TypeOfExpression:
+          table.operatorKinds[index] = SyntaxKind.TypeOfKeyword;
+          break;
+        case ts.SyntaxKind.DeleteExpression:
+          table.operatorKinds[index] = SyntaxKind.DeleteKeyword;
+          break;
+      }
+      const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
+      if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
+        table.flags[index] |= AST_FLAG_EXPORTED;
+      if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword))
+        table.flags[index] |= AST_FLAG_DEFAULT_EXPORT;
+      if (node.kind === ts.SyntaxKind.VariableStatement) {
+        const declarationFlags = (node as ts.VariableStatement).declarationList.flags;
+        if (declarationFlags & ts.NodeFlags.Const) table.flags[index] |= AST_FLAG_CONST;
+        else if (declarationFlags & ts.NodeFlags.Let) table.flags[index] |= AST_FLAG_LET;
+        else table.flags[index] |= AST_FLAG_VAR;
+      }
+    }
+    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
+    for (const child of children) add(child, index);
+  };
+
+  add(sourceFile, -1);
+  return table;
+}
+
+export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
+  if (typeof fileOrSource === "string")
+    return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
+  return parse(fileOrSource);
+}
+
+export function identifierText(identifier: { escapedText: string }): string {
+  const text = identifier.escapedText;
+  return text.startsWith("__") && !text.startsWith("___") ? text.slice(1) : text;
+}
+
+export function parseCompilerSource(
+  fileName: string,
+  text: string,
+  useNative: boolean,
+): ts.SourceFile | AstTable {
+  if (!useNative) return parseTypeScriptSource(fileName, text);
+  const source = new Bytes(text.length);
+  source.writeUtf8(text);
+  return parseTypeScriptSource(source);
+}
