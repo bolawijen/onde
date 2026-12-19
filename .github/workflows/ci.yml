@@ -37,6 +37,12 @@ jobs:
       - name: Run codegen tests
         run: bun test --preload ./tests/preload.ts tests/codegen
 
+      - name: Verify Bunx bootstrap launcher
+        run: bunx tsx ./stage0/bootstrap.ts --check-runtime
+
+      - name: Verify Npx bootstrap launcher
+        run: npx --yes tsx ./stage0/bootstrap.ts --check-runtime
+
       - name: Smoke-test Stage0 TypeScript frontend with node_modules/codegen
         run: |
           chmod +x ./bin/stage0

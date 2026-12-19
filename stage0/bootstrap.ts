@@ -106,9 +106,13 @@ async function requireSameArtifact(left: string, right: string): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
-  assertNativeHostSupported();
-
   const bunRuntime = await findBunRuntime();
+  if (process.argv.includes("--check-runtime")) {
+    console.log(`bootstrap launcher ready: ${bunRuntime}`);
+    return;
+  }
+
+  assertNativeHostSupported();
   const tempRoot = await mkdtemp(join(tmpdir(), "onde-bootstrap-"));
   const stage2 = join(tempRoot, "stage2");
   const stage2Smoke = join(tempRoot, "stage2-smoke");
