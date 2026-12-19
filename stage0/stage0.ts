@@ -12,27 +12,22 @@ import { emitExit } from "./syscall.ts";
 import * as internals from "./internals";
 import { validatePatches } from "./internals/patch";
 import { buildWithCodegen } from "./compat";
+import { parseStage0Args, STAGE0_USAGE } from "./args";
 
-const args = Bun.argv.slice(2);
-const outputIndex = args.indexOf("-o");
-if (outputIndex !== -1 && !args[outputIndex + 1]) {
-  console.error('Stage0: "-o" requires an output path');
+let options;
+try {
+  options = parseStage0Args(Bun.argv.slice(2));
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message);
+  if (message !== STAGE0_USAGE) console.error(STAGE0_USAGE);
   process.exit(2);
 }
-const inputArg = args.find((arg, index) =>
-  arg !== "--legacy" && arg !== "-o" && (index === 0 || args[index - 1] !== "-o"),
-);
-if (!inputArg) {
-  console.error("Usage: stage0 [--legacy] <input.ts> [-o <output>]");
-  process.exit(2);
-}
-const positionalOutput = args.find((arg, index) =>
-  index > 0 && arg !== "--legacy" && arg !== "-o" && args[index - 1] !== "-o",
-);
-const out = outputIndex !== -1 ? args[outputIndex + 1] : positionalOutput ?? "out";
-const inputPath = path.resolve(inputArg);
 
-if (args.includes("--legacy")) {
+const inputPath = path.resolve(options.inputPath);
+const out = options.outputPath;
+
+if (options.legacy) {
   await buildLegacy(inputPath, out);
 } else {
   console.log("== STAGE0 / CODEGEN COMPAT ==\nTypeScript frontend -> node_modules/codegen...");
