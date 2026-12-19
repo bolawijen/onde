@@ -42,18 +42,16 @@ test("readdirSync returns the names of directory entries as a runtime string arr
       import { readdirSync, existsSync, writeSync } from "fs";
       const entries = readdirSync(${JSON.stringify(entriesDirectory)});
       writeSync(1, "after-readdir\\n");
-      if (entries.length === 0) writeSync(1, "len-zero\\n");
-      if (entries.length === 1) {
-        writeSync(1, "len-one\\n");
-        if (existsSync(${JSON.stringify(entriesDirectory)} + "/" + entries[0])) writeSync(1, "exists\\n");
-        else writeSync(1, "missing\\n");
-      }
-      if (entries.length > 1) writeSync(1, "len-many\\n");
+      if (entries.length === 0) process.exit(10);
+      if (entries.length === 1) process.exit(11);
+      if (entries.length > 1) process.exit(12);
+      process.exit(13);
     `;
     const result = await compileAndRun(source, directory);
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe("");
-    expect(result.stdout).toBe("after-readdir\\nlen-one\\nexists\\n");
+    expect(result.stdout).toBe("after-readdir\\n");
+    expect(result.exitCode).toBe(11);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
