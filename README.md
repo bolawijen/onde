@@ -19,6 +19,16 @@ The produced executable currently targets **Linux x86-64**. The compiler launche
 - [Bun](https://bun.sh/) to run the compiler and project scripts.
 - Linux x86-64 to execute the generated ELF programs.
 
+## Bootstrap
+
+Run the source bootstrap with Bun directly, or invoke the same TypeScript orchestration through either package runner:
+
+    bun run bootstrap
+    bunx tsx ./stage0/bootstrap.ts
+    npx --yes tsx ./stage0/bootstrap.ts
+
+The `bunx` and `npx` forms use `tsx` to run the orchestration script. **Bun must still be installed and available on `PATH`**, because Stage0's seed compiler and current CLI use Bun APIs. The current generated native stages are Linux x86-64 ELF executables, so executing the complete bootstrap is still limited to Linux x86-64; Windows PE/COFF and macOS Mach-O backends are not implemented yet.
+
 ## Build a program
 
     bun ./bin/onde build ./tests/hi.ts -o /tmp/onde-hi
