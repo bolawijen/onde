@@ -86,8 +86,11 @@ test("native lowering supports typed string specifier suffix remapping", () => {
 
 test("native lowering supports four-character module suffix remapping", () => {
   const table = sourceTable(`
-    export function remapNodeSpecifier(specifier: string): string {
+    export function remapNodeEsmSpecifier(specifier: string): string {
       return specifier.slice(0, -4) + ".mts";
+    }
+    export function remapNodeCommonJsSpecifier(specifier: string): string {
+      return specifier.slice(0, -4) + ".cts";
     }
   `);
   const ctx = createContext();
