@@ -84,6 +84,19 @@ test("function local stack slots remain distinct across nested shadowing", () =>
   expect(includesBytes(bytes.subarray(entry), [0x48, 0x8b, 0x45]));
 });
 
+test("function frame capacity counts local declarations rather than expression nodes", () => {
+  const ctx = compile(`
+    function compact() {
+      let value = 1;
+      return value + 2 + 3 + 4 + 5 + 6 + 7 + 8;
+    }
+    let result = compact();
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcLocalCounts[0]).toBe(1);
+});
+
 test("function frame capacity covers one hundred local bindings", () => {
   const declarations = Array.from({ length: 100 }, (_, index) =>
     `let value${index} = ${index};`
