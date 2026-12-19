@@ -108,6 +108,8 @@ test("finalized AST copies every typed column and preserves values and sentinels
   finalizeAstTable(ast);
 
   expect(ast.kinds).not.toBe(previousKinds);
+  previousKinds[root] = SyntaxKind.NumericLiteral;
+  expect(ast.kinds[root]).toBe(SyntaxKind.SourceFile);
   expect([
     ast.kinds.length,
     ast.firstChildren.length,
