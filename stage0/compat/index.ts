@@ -56,6 +56,16 @@ function writeCodegenElf(ctx, outputPath: string): void {
 
   validatePatches(ctx, ELF_BASE_ADDRESS + dataOffset);
 
+  // Resolve every absolute data reference before writing the RX segment.
+  for (let patchIndex = 0; patchIndex < ctx.patchOffsets.length; patchIndex++) {
+    const address = ELF_BASE_ADDRESS + dataOffset + ctx.patchIndexes[patchIndex];
+    const offset = ctx.patchOffsets[patchIndex];
+    ctx.instructs.buffer[offset] = address & 0xff;
+    ctx.instructs.buffer[offset + 1] = (address / 256) & 0xff;
+    ctx.instructs.buffer[offset + 2] = (address / 65536) & 0xff;
+    ctx.instructs.buffer[offset + 3] = (address / 16777216) & 0xff;
+  }
+
   const fd = openSync(outputPath, "w");
   try {
     writeHeader(fd, codeSize, dataOffset, dataLength);

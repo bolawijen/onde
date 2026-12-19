@@ -69,6 +69,11 @@ test("Stage0 TypeScript frontend links imported functions and patches their rel3
       import type { Scalar } from "./types";
       import { add } from "./math";
       const result: Scalar = add(20, 22);
+      if (result === 42) {
+        console.log("42");
+      } else {
+        console.log("wrong result");
+      }
     `);
 
     const ctx = buildWithCodegen(entry, output);
@@ -86,6 +91,16 @@ test("Stage0 TypeScript frontend links imported functions and patches their rel3
       (bytes[operand + 2] << 16) |
       (bytes[operand + 3] << 24);
     expect(operand + 4 + displacement).toBe(ctx.funcOffsets[targetFunction]);
+
+    const proc = Bun.spawn([output], { stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("42\\n");
+    expect(stderr).toBe("");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
