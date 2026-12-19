@@ -51,6 +51,20 @@ test("module variable concise arrows return their expression result", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("module-scope arrow assignment is registered and callable", () => {
+  const ctx = compile(
+    "let increment; " +
+    "increment = (value: number) => value + 1; " +
+    "const result = increment(41);",
+  );
+
+  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcParamCounts).toEqual([1]);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("single-parameter concise arrows are callable", () => {
   const ctx = compile(
     "const increment = value => value + 1; " +
