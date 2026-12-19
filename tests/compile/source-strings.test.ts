@@ -50,6 +50,52 @@ test("source template Arena case folds interpolation, indexing, and conditional 
   expect(readArgString(0, 0, ctx)).toBe("hello onde from arena\n");
 });
 
+test("source concatenation result remains a string and exposes its length", () => {
+  const ctx = compileWithPlugins([
+    'const left = "hello ";',
+    'const right = "onde";',
+    "const result = left + right;",
+    "console.log(result);",
+    "const size = result.length;",
+    "process.exit(size);",
+  ].join("\n"));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(readArgKind(0, 0, ctx)).toBe(ARG_STRING);
+  expect(readArgString(0, 0, ctx)).toBe("hello onde");
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("source template result remains a string and exposes its length", () => {
+  const ctx = compileWithPlugins([
+    'const who = "Onde";',
+    "const result = `hello ${who}`;",
+    "console.log(result);",
+    "const size = result.length;",
+    "process.exit(size);",
+  ].join("\n"));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(readArgKind(0, 0, ctx)).toBe(ARG_STRING);
+  expect(readArgString(0, 0, ctx)).toBe("hello Onde");
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("constant string indexing produces a one-character string", () => {
+  const ctx = compileWithPlugins([
+    'const word = "native";',
+    "const result = word[0];",
+    "console.log(result);",
+    "const size = result.length;",
+    "process.exit(size);",
+  ].join("\n"));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(readArgKind(0, 0, ctx)).toBe(ARG_STRING);
+  expect(readArgString(0, 0, ctx)).toBe("n");
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("source string methods fold startsWith, includes, and endsWith on const bindings", () => {
   const ctx = compileWithPlugins(`
     const value = "native compiler arena";
