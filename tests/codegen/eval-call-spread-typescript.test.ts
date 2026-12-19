@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { SyntaxKind } from "../../node_modules/parser/syntax";
-import { numericLiteralValue } from "../../node_modules/parser/ast";
+import { numericLiteralValue } from "../../node_modules/ast";
 import { createContext } from "../../node_modules/codegen/context";
 import { generateModules } from "../../node_modules/codegen";
 import { sourceCallArguments } from "../../node_modules/codegen/call-spread";

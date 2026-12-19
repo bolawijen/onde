@@ -5,7 +5,7 @@ import {
   ARG_ARRAY, ARG_ARGV_INDEX, ARG_BYTE_BUFFER, ARG_CSTRING_REGISTER, ARG_FLOAT_REGISTER, ARG_TYPED_BUFFER, ARG_LIST, ARG_NUMBER, ARG_OBJECT, ARG_REGISTER, ARG_STRING,
   readArgNumber, readArgValue, readU32, writeU32, writeArg, writeArgList,
 } from "../../node_modules/codegen/args";
-import { isArray } from "../../node_modules/Array";
+import { isArray } from "../../node_modules/global/Array";
 import { writeIntern, readIntern } from "../../name";
 import { registerBuffer, resetTables } from "../../node_modules/codegen/tables";
 
@@ -170,7 +170,7 @@ test("Array.isArray emits a runtime SoA registry lookup for an unclassified poin
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_REGISTER, 3, ctx);
   expect(isArray(args, ctx)).toBe(0);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(5);
 });
 

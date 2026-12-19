@@ -4,14 +4,14 @@ import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";
 import { loadModules } from "../../plugin";
-import { modules as apiModules } from "../../plugins/index";
+import { modules as globalModules } from "../../node_modules/global";
 import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
 
 function apiContext() {
   const ctx = createContext();
-  ctx.modules = loadModules(apiModules);
+  ctx.modules = loadModules(globalModules);
   return ctx;
 }
 

@@ -6,6 +6,7 @@ import { astInternId, astTextEquals } from "../../node_modules/codegen/ast-text"
 import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { resetTables } from "../../node_modules/codegen/tables";
 import { loadModules } from "../../plugin";
+import { modules as globalModules } from "../../node_modules/global";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {
   return new TextDecoder().decode(
@@ -110,7 +111,7 @@ test("module table reset clears derived undefined binding metadata", () => {
 
 test("recursive fib keeps packed parameter annotations safe during native lowering", () => {
   const ctx = createContext();
-  ctx.modules = loadModules();
+  ctx.modules = loadModules(globalModules);
   generate(parse(
     "function fib(n: number): number { " +
     "if (n < 2) return n; " +

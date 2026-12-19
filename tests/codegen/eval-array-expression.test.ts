@@ -19,7 +19,7 @@ test("array literal expressions allocate a runtime array value", () => {
   const ctx = createContext();
 
   expect(expr(0, table, ctx, index)).toBe(true);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -28,7 +28,7 @@ test("array literal expressions materialize nested arrays recursively", () => {
   const ctx = createContext();
 
   expect(expr(0, table, ctx, index)).toBe(true);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(80);
 });
 
@@ -37,7 +37,7 @@ test("array literal expressions expand nested literal spreads", () => {
   const ctx = createContext();
 
   expect(expr(0, table, ctx, index)).toBe(true);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -79,7 +79,7 @@ test("array literal call arguments preserve previously lowered ABI arguments", (
   generateModules(table, [], ctx);
   expect(ctx.warnings.size).toBe(0);
   expect(ctx.callFuncs.length).toBe(1);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -199,5 +199,5 @@ test("array declarations lower booleans null arithmetic objects and nested array
   expect(ctx.arrayVars[valuesId]).toBe(1);
   expect(ctx.bufferLengths[valuesId]).toBe(6);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
 });

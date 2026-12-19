@@ -18,7 +18,7 @@ function sourceTable(source: string) {
 test("module import enumeration excludes bootstrap-only imports", () => {
   const table = sourceTable(`
     import { parseTypeScriptSource } from "./parser/typescript";
-    import "./api/index";
+    import "../global/index";
     import "typescript";
     import { resolveModulePathSync } from "./codegen/module-resolver";
     export * from "./codegen/module-linking";
@@ -45,10 +45,10 @@ test("module import enumeration rejects invalid indexes", () => {
 test("filesystem resolver reads candidate strings from caller-owned arrays", () => {
   const resolved = resolveModulePath(
     "/repo/src/main.ts",
-    "./parser",
-    candidate => candidate === "/repo/src/node_modules/parser.ts",
+    "../node_modules/parser",
+    candidate => candidate === "/repo/node_modules/parser/index.ts",
   );
-  expect(resolved).toBe("/repo/src/node_modules/parser.ts");
+  expect(resolved).toBe("/repo/node_modules/parser/index.ts");
 });
 
 test("module export aliases resolve local declarations through packed AST byte comparisons", () => {
