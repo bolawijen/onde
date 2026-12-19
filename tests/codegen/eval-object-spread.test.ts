@@ -33,7 +33,7 @@ test("object spread from a runtime identifier is rejected instead of ignored", (
 
   expect(ctx.objectLayouts[stateId]).toBeUndefined();
   expect(Array.from(ctx.warnings)).toHaveLength(1);
-  expect(Array.from(ctx.warnings)[0]).toContain("object literal is not lowered");
+  expect(Array.from(ctx.warnings)[0]).toMatch(/^object literal at byte \\d+ is not lowered$/);
 });
 
 test("a later object spread overwrites an earlier property assignment", () => {
