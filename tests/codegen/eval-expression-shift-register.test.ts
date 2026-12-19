@@ -71,8 +71,9 @@ test("fourth user-call argument lowers a register-count shift in RCX", () => {
   const table = parse(
     "function consume(first: number, second: number, third: number, fourth: number) { " +
     "return fourth; } " +
-    "let value = 8; let amount = 1; " +
-    "const result = consume(1, 2, 3, value << amount);",
+    "function run(left: number, count: number) { " +
+    "return consume(1, 2, 3, left << count); } " +
+    "const result = run(8, 1);",
   );
   const context = createContext();
 
