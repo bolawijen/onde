@@ -1,0 +1,264 @@
+{
+  "version": 2,
+  "methodology": {
+    "timedMetric": "process latency: process launch + case execution + exit",
+    "warmups": 5,
+    "runs": 50,
+    "output": "Correctness is checked before timing. Result cases use a generated process-exit sink while timed, so timing excludes console I/O. The metric still includes process startup.",
+    "note": "This syntax suite contains one primary syntax/feature per case. Composite Fibonacci workloads are intentionally excluded."
+  },
+  "cases": [
+    {
+      "file": "add.ts",
+      "feature": "arithmetic/add",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "subtract.ts",
+      "feature": "arithmetic/subtract",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "multiply.ts",
+      "feature": "arithmetic/multiply",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "divide.ts",
+      "feature": "arithmetic/divide",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "modulo.ts",
+      "feature": "arithmetic/modulo",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "bitwise-and.ts",
+      "feature": "bitwise/and",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "bitwise-or.ts",
+      "feature": "bitwise/or",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "bitwise-xor.ts",
+      "feature": "bitwise/xor",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "float.ts",
+      "feature": "floating-point/add",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "logical-and.ts",
+      "feature": "logical/and",
+      "resultType": "boolean",
+      "expectedOutput": "true\n",
+      "expectedExitCode": 1,
+      "controlFlow": "none"
+    },
+    {
+      "file": "logical-or.ts",
+      "feature": "logical/or",
+      "resultType": "boolean",
+      "expectedOutput": "true\n",
+      "expectedExitCode": 1,
+      "controlFlow": "none"
+    },
+    {
+      "file": "if.ts",
+      "feature": "control-flow/if",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "if"
+    },
+    {
+      "file": "switch.ts",
+      "feature": "control-flow/switch",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "switch"
+    },
+    {
+      "file": "loop.ts",
+      "feature": "control-flow/for-loop",
+      "resultType": "number",
+      "expectedOutput": "41\n",
+      "expectedExitCode": 41,
+      "controlFlow": "loop"
+    },
+    {
+      "file": "calls.ts",
+      "feature": "function/call-and-return",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "array.ts",
+      "feature": "array/index-access",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "object.ts",
+      "feature": "object/property-read-write",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "concat.ts",
+      "feature": "string/concatenation",
+      "resultType": "string",
+      "expectedOutput": "hello onde\n",
+      "expectedExitCode": 10,
+      "controlFlow": "none"
+    },
+    {
+      "file": "concat-grouped.ts",
+      "feature": "string/parenthesized-concatenation",
+      "resultType": "string",
+      "expectedOutput": "hello from onde\n",
+      "expectedExitCode": 15,
+      "controlFlow": "none"
+    },
+    {
+      "file": "string-index.ts",
+      "feature": "string/index-access",
+      "resultType": "string",
+      "expectedOutput": "n\n",
+      "expectedExitCode": 1,
+      "controlFlow": "none"
+    },
+    {
+      "file": "string-starts-with.ts",
+      "feature": "string/startsWith",
+      "resultType": "boolean",
+      "expectedOutput": "true\n",
+      "expectedExitCode": 1,
+      "controlFlow": "none"
+    },
+    {
+      "file": "string-includes.ts",
+      "feature": "string/includes",
+      "resultType": "boolean",
+      "expectedOutput": "true\n",
+      "expectedExitCode": 1,
+      "controlFlow": "none"
+    },
+    {
+      "file": "string-ends-with.ts",
+      "feature": "string/endsWith",
+      "resultType": "boolean",
+      "expectedOutput": "true\n",
+      "expectedExitCode": 1,
+      "controlFlow": "none"
+    },
+    {
+      "file": "template.ts",
+      "feature": "template/one-interpolation",
+      "resultType": "string",
+      "expectedOutput": "hello Onde\n",
+      "expectedExitCode": 10,
+      "controlFlow": "none"
+    },
+    {
+      "file": "template-multiple.ts",
+      "feature": "template/multiple-interpolations",
+      "resultType": "string",
+      "expectedOutput": "hello:from:Onde\n",
+      "expectedExitCode": 15,
+      "controlFlow": "none"
+    },
+    {
+      "file": "typed-array.ts",
+      "feature": "typed-array/indexed-word-access",
+      "resultType": "number",
+      "expectedOutput": "42\n",
+      "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "fs-read.ts",
+      "feature": "filesystem/readFileSync",
+      "resultType": "string",
+      "expectedOutput": "payload\n",
+      "expectedExitCode": 7,
+      "controlFlow": "none",
+      "fixtures": [
+        {
+          "path": "/tmp/onde-arena-read.txt",
+          "content": "payload"
+        }
+      ]
+    },
+    {
+      "file": "fs-write.ts",
+      "feature": "filesystem/writeSync",
+      "resultType": "number",
+      "expectedOutput": "16\n",
+      "expectedExitCode": 16,
+      "controlFlow": "none",
+      "assertFiles": [
+        {
+          "path": "/tmp/onde-arena-write.txt",
+          "content": "hello from onde\n"
+        }
+      ]
+    },
+    {
+      "file": "startup.ts",
+      "feature": "process/startup-exit",
+      "resultType": "direct",
+      "expectedOutput": "",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "console.ts",
+      "feature": "console/log",
+      "resultType": "direct",
+      "expectedOutput": "hello, world\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    }
+  ]
+}

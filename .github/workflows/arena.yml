@@ -70,16 +70,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes hyperfine gdb binutils clang strace
 
-      - name: Verify scriptc hello build
+      - name: Verify scriptc console build
         run: |
-          "$SCRIPTC_BIN" build arena/cases/hello.ts -o /tmp/onde-scriptc-hello
-          test -x /tmp/onde-scriptc-hello
-          test "$(/tmp/onde-scriptc-hello)" = "hello, world"
+          "$SCRIPTC_BIN" build arena/cases/console.ts -o /tmp/onde-scriptc-console
+          test -x /tmp/onde-scriptc-console
+          test "$(/tmp/onde-scriptc-console)" = "hello, world"
 
       - name: Verify scriptc Arena builds and runtime
         run: |
           set -euo pipefail
           mkdir -p /tmp/onde-scriptc-cases
+          printf 'payload' > /tmp/onde-arena-read.txt
           for source in arena/cases/*.ts; do
             name="$(basename "${source%.ts}")"
             output="/tmp/onde-scriptc-cases/$name"
@@ -98,19 +99,20 @@ jobs:
 
       - name: Verify native filesystem syscalls
         run: |
-          rm -f /tmp/onde-bench.txt /tmp/onde-fs-smoke.elf
-          bun ./bin/onde build arena/cases/fs.ts -o /tmp/onde-fs-smoke.elf
+          rm -f /tmp/onde-arena-write.txt /tmp/onde-fs-smoke.elf
+          bun ./bin/onde build arena/cases/fs-write.ts -o /tmp/onde-fs-smoke.elf
           strace -f -o /tmp/onde-fs.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap /tmp/onde-fs-smoke.elf || {
             cat /tmp/onde-fs.trace
             exit 1
           }
           test -x /tmp/onde-fs-smoke.elf
-          test "$(cat /tmp/onde-bench.txt)" = "hello from onde"
+          test "$(cat /tmp/onde-arena-write.txt)" = "hello from onde"
           cat /tmp/onde-fs.trace
 
       - name: Trace native readFileSync syscalls
         run: |
-          rm -f /tmp/onde-read-bench.txt /tmp/onde-fs-read.elf /tmp/onde-fs-read.trace
+          printf 'payload' > /tmp/onde-arena-read.txt
+          rm -f /tmp/onde-fs-read.elf /tmp/onde-fs-read.trace
           mkdir -p arena/bin
           bun ./bin/onde build arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
           cp /tmp/onde-fs-read.elf arena/bin/fs-read.elf
@@ -121,7 +123,7 @@ jobs:
             cat /tmp/onde-fs-read.trace
             exit 1
           }
-          test "$(cat /tmp/onde-read-bench.txt)" = "payload"
+          grep -F '"payload"' /tmp/onde-fs-read.trace
           cat /tmp/onde-fs-read.trace
 
       - name: Run all Arena benchmarks

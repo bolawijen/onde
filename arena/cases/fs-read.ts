@@ -1,7 +1,3 @@
-import { openSync, writeSync, closeSync, readFileSync } from "fs";
+import { readFileSync } from "fs";
 
-const fd = openSync("/tmp/onde-read-bench.txt", "w");
-writeSync(fd, "payload");
-closeSync(fd);
-readFileSync("/tmp/onde-read-bench.txt", "utf8");
-writeSync(1, "read ok\n");
+const result = readFileSync("/tmp/onde-arena-read.txt", "utf8");

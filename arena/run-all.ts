@@ -1,158 +1,221 @@
-import { mkdir, readdir } from "node:fs/promises";
-import { join } from "path";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import * as ts from "typescript";
 
-interface Timing {
-  command: string;
-  mean: number;
-  median: number;
-  stddev: number;
+interface ArenaCase {
+  file: string;
+  feature: string;
+  controlFlow: "none" | "if" | "switch" | "loop";
 }
-
+interface TargetResult {
+  key: string;
+  label: string;
+  version: string;
+  validation: "passed" | "failed";
+  validationError?: string;
+  meanMs?: number;
+  medianMs?: number;
+  stddevMs?: number;
+}
 interface CaseResult {
-  name: string;
-  timings?: Timing[];
-  missingTargets?: string[];
-  requiredTargetFailures?: string[];
-  buildDiagnostics?: string[];
-  failure?: string;
+  file: string;
+  feature: string;
+  passed: boolean;
+  missingRequired: string[];
+  targets: TargetResult[];
+  hyperfineError?: string;
 }
 
 const arenaDir = import.meta.dir;
 const casesDir = join(arenaDir, "cases");
 const binDir = join(arenaDir, "bin");
-const resultsPath = join(binDir, "bench_results.json");
+const resultDir = join(binDir, "case-results");
 const reportPath = join(binDir, "arena-report.md");
+const manifest = JSON.parse(await Bun.file(join(arenaDir, "manifest.json")).text()) as {
+  version: number;
+  methodology: { timedMetric: string; warmups: number; runs: number; output: string; note: string };
+  cases: ArenaCase[];
+};
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseTimings(value: unknown): Timing[] {
-  if (!isRecord(value) || !Array.isArray(value.results))
-    throw new TypeError("Hyperfine output is missing its results array");
-
-  return value.results.map((entry, index) => {
-    if (!isRecord(entry) ||
-        typeof entry.command !== "string" ||
-        typeof entry.mean !== "number" ||
-        typeof entry.median !== "number" ||
-        typeof entry.stddev !== "number" ||
-        !Number.isFinite(entry.mean) ||
-        !Number.isFinite(entry.median) ||
-        !Number.isFinite(entry.stddev))
-      throw new TypeError(`Hyperfine result ${index} has an invalid shape`);
-
-    return {
-      command: entry.command,
-      mean: entry.mean,
-      median: entry.median,
-      stddev: entry.stddev,
-    };
-  });
-}
-
-function formatMilliseconds(seconds: number): string {
-  return (seconds * 1000).toFixed(3);
-}
-
-function formatFailure(output: string, error?: string): string {
-  const details = [error, output.trim()].filter((item) => item !== undefined && item.length > 0);
-  return details.join("\n\n").split("\n").slice(-40).join("\n");
-}
-
-function extractBuildDiagnostics(output: string): string[] {
-  const diagnostics: string[] = [];
-  let current: string[] = [];
-
-  const flush = () => {
-    if (current.length > 0) diagnostics.push(current.join("\n").trimEnd());
-    current = [];
-  };
-
-  for (const line of output.split("\n")) {
-    if (line.startsWith("  ✗ ")) {
-      flush();
-      current.push(line);
-      continue;
-    }
-
-    if (current.length > 0 &&
-        (line.startsWith("  ✓ ") || /^\[\d+\/4\]/.test(line))) {
-      flush();
-    }
-
-    if (current.length > 0) current.push(line);
+function validateSyntaxIsolation(entry: ArenaCase, source: string): void {
+  const parsed = ts.createSourceFile(entry.file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  if (parsed.parseDiagnostics.length > 0) {
+    const messages = parsed.parseDiagnostics.map((diagnostic) =>
+      ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+    );
+    throw new Error(entry.file + " has TypeScript parse errors: " + messages.join("; "));
   }
 
-  flush();
-  return diagnostics;
+  const counts = { if: 0, switch: 0, loop: 0, conditional: 0 };
+  const visit = (node: ts.Node): void => {
+    if (ts.isIfStatement(node)) counts.if++;
+    else if (ts.isSwitchStatement(node)) counts.switch++;
+    else if (
+      ts.isForStatement(node) ||
+      ts.isForInStatement(node) ||
+      ts.isForOfStatement(node) ||
+      ts.isWhileStatement(node) ||
+      ts.isDoStatement(node)
+    ) counts.loop++;
+    else if (ts.isConditionalExpression(node)) counts.conditional++;
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+
+  const expected = entry.controlFlow;
+  const unexpected = [
+    ...(expected !== "if" && counts.if > 0 ? ["if"] : []),
+    ...(expected !== "switch" && counts.switch > 0 ? ["switch"] : []),
+    ...(expected !== "loop" && counts.loop > 0 ? ["loop"] : []),
+    ...(counts.conditional > 0 ? ["conditional expression"] : []),
+  ];
+  if (unexpected.length > 0)
+    throw new Error(entry.file + " mixes unrelated control syntax: " + unexpected.join(", "));
+
+  const expectedCount = expected === "none" ? 0 : 1;
+  const actualCount = counts.if + counts.switch + counts.loop;
+  if (actualCount !== expectedCount)
+    throw new Error(entry.file + " must contain exactly " + expectedCount + " " +
+      (expected === "none" ? "control-flow construct" : expected + " construct") +
+      "; found if=" + counts.if + ", switch=" + counts.switch + ", loop=" + counts.loop);
 }
 
-function renderReport(results: CaseResult[], generatedAt: Date): string {
-  const completed = results.filter((result) => result.timings !== undefined && result.failure === undefined).length;
+function fmt(value: number | undefined): string {
+  return value === undefined ? "—" : value.toFixed(3);
+}
+
+function ratio(target: TargetResult, onde: TargetResult | undefined): number | undefined {
+  if (target.meanMs === undefined || onde?.meanMs === undefined || onde.meanMs <= 0)
+    return undefined;
+  return target.meanMs / onde.meanMs;
+}
+
+function buildReport(results: CaseResult[], revision: string): string {
+  const passedCases = results.filter((result) => result.passed).length;
   const lines = [
-    "# Onde Arena Benchmark Report",
+    "# Onde Arena Report",
     "",
-    `- Generated: ${generatedAt.toISOString()}`,
-    `- Revision: ${process.env.GITHUB_SHA ?? "local"}`,
-    `- Bun: ${Bun.version}`,
-    `- Benchmarks completed: ${completed}/${results.length}`,
-    "- Measurement: Hyperfine, 5 warmups and 50 runs per target; values include process startup.",
+    "- Revision: " + revision,
+    "- Cases: " + passedCases + "/" + results.length + " passed",
+    "- Metric: " + manifest.methodology.timedMetric,
+    "- Hyperfine: " + manifest.methodology.warmups + " warmups, " + manifest.methodology.runs + " measured runs",
+    "- Correctness: exact stdout and exit-code checks are performed for every available target before timing",
+    "- Syntax isolation: TypeScript AST rejects if/switch/loop outside their dedicated case; ternary is rejected everywhere",
+    "- Timed sink: result cases use process.exit with the computed value; only the console case performs console output while timed",
+    "",
+    manifest.methodology.output,
+    manifest.methodology.note,
     "",
   ];
 
+  const targetNames = new Map<string, string>();
   for (const result of results) {
-    lines.push(`## ${result.name}`, "");
-    if (result.missingTargets?.length) {
-      lines.push("**Targets not included:**", "");
-      for (const target of result.missingTargets) lines.push(`- ${target}`);
-      lines.push("");
-    }
-    if (result.buildDiagnostics?.length) {
-      lines.push("**Build diagnostics:**", "", "```text", result.buildDiagnostics.join("\n\n"), "```", "");
-    }
-    if (result.failure) {
-      lines.push("**Benchmark status: failed**", "", "```text", result.failure, "```", "");
-    }
-    if (!result.timings) {
-      if (!result.failure)
-        lines.push("**Benchmark status: failed**", "", "```text", "No failure details were captured.", "```", "");
-      continue;
-    }
+    for (const target of result.targets) targetNames.set(target.key, target.label + " (" + target.version + ")");
+  }
+  const keys = [...targetNames.keys()];
+  const aggregate = new Map<string, { ratios: number[]; faster: number; slower: number; ties: number }>();
+  for (const key of keys) {
+    if (key === "onde") continue;
+    aggregate.set(key, { ratios: [], faster: 0, slower: 0, ties: 0 });
+  }
 
-    const onde = result.timings.find((timing) => timing.command.startsWith("onde"));
+  for (const result of results) {
+    lines.push("## " + result.file + " — " + result.feature, "");
+    const onde = result.targets.find((target) => target.key === "onde");
     lines.push(
-      "| Target | Mean (ms) | Median (ms) | Stddev (ms) | Mean / Onde |",
-      "| --- | ---: | ---: | ---: | ---: |",
+      "| Target | Validation | Mean (ms) | Median (ms) | Stddev (ms) | Relative to Onde |",
+      "| --- | --- | ---: | ---: | ---: | ---: |",
     );
-    for (const timing of [...result.timings].sort((a, b) => a.mean - b.mean)) {
-      const ratio = onde && onde.mean > 0 ? `${(timing.mean / onde.mean).toFixed(2)}x` : "-";
-      const target = timing.command.replaceAll("|", "\\|");
+    for (const target of result.targets) {
+      const value = ratio(target, onde);
+      const renderedRatio = value === undefined ? "—" : value.toFixed(2) + "x";
       lines.push(
-        `| ${target} | ${formatMilliseconds(timing.mean)} | ${formatMilliseconds(timing.median)} | ${formatMilliseconds(timing.stddev)} | ${ratio} |`,
+        "| " + target.label + " (" + target.version + ") | " + target.validation + " | " +
+        fmt(target.meanMs) + " | " + fmt(target.medianMs) + " | " + fmt(target.stddevMs) +
+        " | " + renderedRatio + " |",
+      );
+      if (value !== undefined && target.key !== "onde") {
+        const item = aggregate.get(target.key);
+        if (item) {
+          item.ratios.push(value);
+          if (value > 1) item.faster++;
+          else if (value < 1) item.slower++;
+          else item.ties++;
+        }
+      }
+    }
+    if (result.missingRequired.length > 0)
+      lines.push("", "**Missing required CI targets:** " + result.missingRequired.join(", "));
+    if (result.hyperfineError)
+      lines.push("", "**Hyperfine error:**", "", "\x60\x60\x60text", result.hyperfineError, "\x60\x60\x60");
+    const failures = result.targets.filter((target) => target.validation === "failed");
+    for (const target of failures) {
+      lines.push(
+        "",
+        "**" + target.label + " validation/build failure:**",
+        "",
+        "\x60\x60\x60text",
+        target.validationError ?? "No details captured",
+        "\x60\x60\x60",
       );
     }
     lines.push("");
   }
 
-  return `${lines.join("\n")}\n`;
+  lines.push("## Aggregate comparison", "");
+  lines.push("Geometric mean of per-case process-latency ratios. A ratio above 1.00x means the competitor took longer than Onde; it is not a claim about pure steady-state throughput.", "");
+  lines.push("| Competitor | Geometric mean (competitor / Onde) | Cases Onde faster | Cases competitor faster | Ties |", "| --- | ---: | ---: | ---: | ---: |");
+  for (const key of keys) {
+    const item = aggregate.get(key);
+    if (!item || item.ratios.length === 0) continue;
+    const geo = Math.exp(item.ratios.reduce((sum, value) => sum + Math.log(value), 0) / item.ratios.length);
+    lines.push("| " + targetNames.get(key) + " | " + geo.toFixed(2) + "x | " +
+      item.faster + " | " + item.slower + " | " + item.ties + " |");
+  }
+  lines.push("");
+  return lines.join("\n") + "\n";
 }
 
-const caseFiles = (await readdir(casesDir))
-  .filter((file) => file.endsWith(".ts"))
-  .sort((a, b) => a === "hello.ts" ? -1 : b === "hello.ts" ? 1 : a.localeCompare(b));
-if (caseFiles.length === 0) throw new Error(`No Arena TypeScript cases found in ${casesDir}`);
-
 await mkdir(binDir, { recursive: true });
+await mkdir(resultDir, { recursive: true });
+await rm(reportPath, { force: true });
+
+const manifestNames = manifest.cases.map((entry) => entry.file);
+if (new Set(manifestNames).size !== manifestNames.length)
+  throw new Error("Arena manifest contains duplicate case names");
+
+const diskNames = (await readdir(casesDir)).filter((name) => name.endsWith(".ts")).sort();
+const listedNames = [...manifestNames].sort();
+const unlisted = diskNames.filter((name) => !listedNames.includes(name));
+const missing = listedNames.filter((name) => !diskNames.includes(name));
+if (unlisted.length || missing.length)
+  throw new Error("Arena cases and manifest differ. Unlisted: " + unlisted.join(", ") + "; missing: " + missing.join(", "));
+
 const results: CaseResult[] = [];
+for (let index = 0; index < manifest.cases.length; index++) {
+  const entry = manifest.cases[index];
+  const sourcePath = join(casesDir, entry.file);
+  const source = await readFile(sourcePath, "utf8");
+  try {
+    validateSyntaxIsolation(entry, source);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    results.push({
+      file: entry.file,
+      feature: entry.feature,
+      passed: false,
+      missingRequired: [],
+      targets: [],
+      hyperfineError: "Syntax isolation failed: " + message,
+    });
+    console.error("FAIL syntax isolation: " + message);
+    continue;
+  }
 
-for (let index = 0; index < caseFiles.length; index++) {
-  const name = caseFiles[index];
-  const casePath = join(casesDir, name);
-  console.log(`[${index + 1}/${caseFiles.length}] Running ${name}`);
-
-  await Bun.write(resultsPath, "");
-  const child = Bun.spawn(["bun", join(arenaDir, "arena.ts"), casePath], {
+  console.log("[" + (index + 1) + "/" + manifest.cases.length + "] " + entry.file + " — " + entry.feature);
+  const resultPath = join(resultDir, entry.file.replace(/\.ts$/, ".json"));
+  await rm(resultPath, { force: true });
+  const child = Bun.spawn(["bun", join(arenaDir, "arena.ts"), sourcePath], {
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -161,77 +224,29 @@ for (let index = 0; index < caseFiles.length; index++) {
     new Response(child.stderr).text(),
     child.exited,
   ]);
-  const output = [stdout, stderr].filter(Boolean).join("\n");
+  if (stdout.trim()) console.log(stdout.trim());
+  if (stderr.trim()) console.error(stderr.trim());
 
-  const missingTargets = output
-    .split("\n")
-    .filter((line) => line.startsWith("  ✗ "))
-    .map((line) => line.slice(4));
-  const buildDiagnostics = extractBuildDiagnostics(output);
-  // Arena CI installs scriptc explicitly; a failed scriptc build must fail the
-  // case instead of silently benchmarking a reduced target set.
-  const requiredTargetFailures = process.env.SCRIPTC_BIN
-    ? missingTargets.filter((target) => target.toLowerCase().startsWith("scriptc:"))
-    : [];
-  const requiredTargetFailure = requiredTargetFailures.length > 0
-    ? `Required target build failed: ${requiredTargetFailures.join(", ")}`
-    : undefined;
-  const scriptcDiagnostics = buildDiagnostics.filter((diagnostic) =>
-    diagnostic.toLowerCase().includes("✗ scriptc"),
-  );
-
-  if (exitCode !== 0) {
-    console.error(`  FAILED ${name} (exit code ${exitCode})`);
+  if (!await Bun.file(resultPath).exists()) {
     results.push({
-      name,
-      missingTargets,
-      requiredTargetFailures,
-      buildDiagnostics,
-      failure: [
-        formatFailure(output, `Arena exited with code ${exitCode}`),
-        ...scriptcDiagnostics,
-      ].filter(Boolean).join("\n\n"),
+      file: entry.file,
+      feature: entry.feature,
+      passed: false,
+      missingRequired: [],
+      targets: [],
+      hyperfineError: "Arena case runner exited " + exitCode + " without writing a result file",
     });
     continue;
   }
 
-  try {
-    const timings = parseTimings(await Bun.file(resultsPath).json());
-    if (!timings.some((timing) => timing.command.startsWith("onde")))
-      throw new Error("Hyperfine results do not include the Onde native target");
-    results.push({
-      name,
-      timings,
-      missingTargets,
-      requiredTargetFailures,
-      buildDiagnostics,
-      ...(requiredTargetFailure ? {
-        failure: [requiredTargetFailure, ...scriptcDiagnostics].join("\n\n"),
-      } : {}),
-    });
-    if (requiredTargetFailure) {
-      console.error(`  FAILED ${name}: ${requiredTargetFailure}`);
-      for (const diagnostic of scriptcDiagnostics) console.error(diagnostic);
-    } else {
-      console.log(`  DONE ${name} (timings captured)`);
-    }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`  FAILED ${name}: ${message}`);
-    results.push({
-      name,
-      missingTargets,
-      requiredTargetFailures,
-      buildDiagnostics,
-      failure: [formatFailure(output, message), ...scriptcDiagnostics].filter(Boolean).join("\n\n"),
-    });
-  }
+  const caseResult = await Bun.file(resultPath).json() as CaseResult;
+  results.push(caseResult);
 }
 
-const report = renderReport(results, new Date());
-await Bun.write(reportPath, report);
-console.log(`\nMarkdown report written to ${reportPath}`);
-
-const failed = results.filter((result) => result.timings === undefined || result.failure !== undefined);
-console.log(`${results.length - failed.length}/${results.length} Arena benchmarks completed; ${failed.length} failed to produce timings`);
+const branchRevision = process.env.GITHUB_SHA ?? "local";
+const report = buildReport(results, branchRevision);
+await writeFile(reportPath, report);
+console.log("\n" + report);
+const failed = results.filter((result) => !result.passed);
+console.log(results.length - failed.length + "/" + results.length + " Arena cases passed; " + failed.length + " failed.");
 if (failed.length > 0) process.exitCode = 1;
