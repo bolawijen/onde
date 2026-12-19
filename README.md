@@ -47,7 +47,7 @@ Or run a group separately:
     bun run test:compile
     bun run test:codegen
 
-The GitHub Actions CI also runs a smoke test for the retained Stage0 compiler and a native source-bootstrap check. Stage0 is the separate legacy TypeScript-AST compiler path; its smoke test does not prove that the main native compiler is self-hosting.
+CI checks the main native compiler bootstrap and both Stage0 entry modes separately. `bin/stage0` (default) adapts the TypeScript parser AST to Onde's packed `AstTable` and delegates lowering and ELF emission to the current `node_modules/codegen`; `bin/stage0 --legacy` uses the older TypeScript-AST walker and legacy backend. Neither Stage0 smoke test proves that the main native compiler can compile its own source.
 
 ## Onde Arena
 
@@ -86,9 +86,10 @@ These are results for the listed workloads and CI environment, not a claim that 
 | `node_modules/parser`, `node_modules/ast`, `node_modules/syntax` | Native lexer/parser, AST tables, and syntax kinds |
 | `node_modules/compiler`, `node_modules/codegen` | Compiler orchestration, module linking, lowering, machine-code emission, and ELF output |
 | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin API modules exposed to compiled programs |
-| `stage0`, `bin/stage0` | Retained legacy TypeScript-AST compiler path |
+| `stage0/compat`, `bin/stage0` | TypeScript-parser compatibility bridge into current native codegen; `--legacy` selects the older backend |
 | `tests` | Unit, parser, compile, and codegen tests |
 | `arena` | Runtime benchmark cases and Arena runners |
+| `stage0/compiler`, `stage0/lib` | Retained TypeScript fork source and standard-library declarations used by the package's TypeScript API build; distinct from the native Onde compiler backend |
 | `docs` | Bootstrap checkpoint and compiler roadmap |
 
 ## Project direction
