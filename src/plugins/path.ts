@@ -307,7 +307,7 @@ export function extname(args: number, ctx: CompilerContext): number {
  * Resolve path segments against the process working directory.
  * Absolute segments reset the accumulated path; relative segments append.
  */
-export function resolve(args: number, ctx: CompilerContext): number {
+function resolvePath(args: number, ctx: CompilerContext, includeCwd: boolean): number {
   const count = readArgCount(args, ctx);
   if (count === undefined || count < 1)
     throw new TypeError("path.resolve requires at least one path");
@@ -338,25 +338,30 @@ export function resolve(args: number, ctx: CompilerContext): number {
   const R15 = 15; // temporary byte
   mmap(4096, R12, ctx);
 
-  // Start with cwd. A later absolute segment resets the cursor to the buffer.
-  ctx.instructs.push(0xb8, SYS_GETCWD, 0, 0, 0);
-  movReg(7, R12, ctx);
-  movImm(6, 4096, ctx);
-  ctx.instructs.push(0x0f, 0x05);
-  cmp({ reg: 0 }, { imm: 0 }, ctx);
-  const cwdOk = jccFalse(cmpJccFalse(CMP_GT), ctx);
-  ctx.instructs.push(0xbf, 1, 0, 0, 0, 0xb8, 0x3c, 0, 0, 0, 0x0f, 0x05);
-  patchJump(cwdOk, ctx.instructs.length, ctx);
-
-  movReg(R13, R12, ctx);
-  const cwdScan = ctx.instructs.length;
-  loadByte(R15, R13, 0, ctx);
-  cmp({ reg: R15 }, { imm: 0 }, ctx);
-  const cwdEnd = jccFalse(cmpJccFalse(CMP_EQ), ctx);
-  addImm(R13, 1, ctx);
-  const cwdNext = jmp(ctx);
-  patchJump(cwdNext, cwdScan, ctx);
-  patchJump(cwdEnd, ctx.instructs.length, ctx);
+  if (includeCwd) {
+    // Start with cwd. A later absolute segment resets the cursor to the buffer.
+    ctx.instructs.push(0xb8, SYS_GETCWD, 0, 0, 0);
+    movReg(7, R12, ctx);
+    movImm(6, 4096, ctx);
+    ctx.instructs.push(0x0f, 0x05);
+    cmp({ reg: 0 }, { imm: 0 }, ctx);
+    const cwdOk = jccFalse(cmpJccFalse(CMP_GT), ctx);
+    ctx.instructs.push(0xbf, 1, 0, 0, 0, 0xb8, 0x3c, 0, 0, 0, 0x0f, 0x05);
+    patchJump(cwdOk, ctx.instructs.length, ctx);
+  
+    movReg(R13, R12, ctx);
+    const cwdScan = ctx.instructs.length;
+    loadByte(R15, R13, 0, ctx);
+    cmp({ reg: R15 }, { imm: 0 }, ctx);
+    const cwdEnd = jccFalse(cmpJccFalse(CMP_EQ), ctx);
+    addImm(R13, 1, ctx);
+    const cwdNext = jmp(ctx);
+    patchJump(cwdNext, cwdScan, ctx);
+    patchJump(cwdEnd, ctx.instructs.length, ctx);
+  } else {
+    // path.join starts with an empty output; path.resolve starts with cwd.
+    movReg(R13, R12, ctx);
+  }
 
   for (const segment of segments) {
     if (segment.offset >= 0) movPatch(R14, segment.offset, ctx);
@@ -405,3 +410,14 @@ export function resolve(args: number, ctx: CompilerContext): number {
   return RAX;
 }
 
+
+
+/** Join path segments without prepending the process working directory. */
+export function join(args: number, ctx: CompilerContext): number {
+  return resolvePath(args, ctx, false);
+}
+
+/** Resolve path segments against the process working directory. */
+export function resolve(args: number, ctx: CompilerContext): number {
+  return resolvePath(args, ctx, true);
+}

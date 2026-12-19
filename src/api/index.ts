@@ -3,7 +3,7 @@ import type { OndeModule } from "../plugin";
 import * as ConsoleAPI from "../plugins/console";
 import * as ProcessAPI from "../plugins/process";
 import * as PathAPI from "../plugins/path";
-import * as FsAPI from "../plugins/fs";
+import * as FsAPI from "../node_modules/fs";
 import * as BunAPI from "../plugins/bun";
 import * as MathAPI from "./Math";
 import * as ArrayAPI from "./Array";
@@ -16,8 +16,8 @@ import * as TextEncoderAPI from "./TextEncoder";
 export const modules: OndeModule[] = [
   ["console", "object", ["log", "error"], [ConsoleAPI.log, ConsoleAPI.error]],
   ["process", "object", ["exit", "cwd"], [ProcessAPI.exit, ProcessAPI.cwd]],
-  ["path", "object", ["basename", "dirname", "extname", "resolve"],
-    [PathAPI.basename, PathAPI.dirname, PathAPI.extname, PathAPI.resolve]],
+  ["path", "object", ["basename", "dirname", "extname", "join", "resolve"],
+    [PathAPI.basename, PathAPI.dirname, PathAPI.extname, PathAPI.join, PathAPI.resolve]],
   ["fs", "object",
     ["openSync", "closeSync", "readSync", "readFileSync", "readdirSync", "existsSync", "chmodSync", "writeSync", "writevSync"],
     [FsAPI.openSync, FsAPI.closeSync, FsAPI.readSync, FsAPI.readFileSync, FsAPI.readdirSync, FsAPI.existsSync, FsAPI.chmodSync, FsAPI.writeSync, FsAPI.writevSync]],
