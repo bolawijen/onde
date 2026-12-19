@@ -34,6 +34,10 @@ function parseFlags(s: string): number | undefined {
 // Keep the syscall result in rax; the compiler moves it to the destination
 // variable register after the plugin emitter returns.
 const REG_RAX = 0;
+const REG_R8 = 8;
+const REG_R9 = 9;
+const REG_R10 = 10;
+const REG_R11 = 11;
 // Special permission bits (setuid, setgid, sticky) are deliberately excluded.
 const MAX_MODE = 0o777;
 const MAX_FD = 0x7fffffff;
