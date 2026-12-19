@@ -15,7 +15,7 @@ import { nameValueRegister } from "./eval-storage";
 import { objectReturnLayout } from "./eval-object-layout";
 import { sourceUserCall } from "./calls";
 import { pluginProperty } from "./source-plugin-calls";
-import { MAP_KIND, setApiResult } from "../api/runtime";
+import { MAP_KIND, setApiResult } from "./builtin-values";
 
 /**
  * Canonical createContext() slot order. Cross-module CompilerContext access

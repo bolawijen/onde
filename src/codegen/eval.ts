@@ -10,7 +10,7 @@ import { BIN_ADD, BIN_SUB, BIN_MUL, BIN_MOD, BIN_AND, BIN_OR, BIN_XOR, BIN_SHL, 
 import { evalSourceString, allocBlob, evalString, stringAddr, PROP_UNDEFINED, PROP_NUMBER, getBufferById, allocArrayById, objectPropertySlot, objectPropertySlotById } from "./tables";
 import { byteInstanceCapacity, allocBytesFromCStringById, allocDynamicBytesById, allocTypedArray, allocTypedArrayByIds, typedArrayConstruction, bytesTableCall } from "./bytes";
 import { pluginConstruct } from "./source-plugin-calls";
-import { clearApiResult, registerApiResultById } from "../api/runtime";
+import { clearApiResult, registerApiResultById } from "./builtin-values";
 import { loadNameLocation } from "./local-storage";
 import { addWarning, warnUnsupported } from "../diagnostic";
 import { floatAssignment, floatExpressionStep, floatTableAssignment, floatTableStep, floatTableValue, floatValue, isFloatExpression, isFloatTableExpression } from "./arith";

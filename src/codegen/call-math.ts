@@ -4,7 +4,7 @@ import { identifierText } from "../parser/identifier";
 import { typeScriptCallArguments } from "./call-spread";
 import type { CompilerContext } from "./context";
 import { warnUnsupported } from "../diagnostic";
-import { maxExpressions } from "../plugins/math";
+import { maxExpressions } from "./math-max";
 import { typeofExpression } from "./call-types";
 import { resolveMember } from "../plugin";
 

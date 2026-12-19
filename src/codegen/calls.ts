@@ -26,7 +26,7 @@ import { allocTypedArray } from "./bytes";
 import { funcIndex, funcIndexById, funcIndexInSource, readNameArg } from "./functions";
 import { pluginCall } from "./source-plugin-calls";
 import { warnUnsupported } from "../diagnostic";
-import { maxTableExpressions } from "../plugins/math";
+import { maxTableExpressions } from "./math-max";
 import { isIntegerExpression } from "./eval-integers";
 import { cStringStartsWith } from "./string";
 import { tableTypeof, typeofExpression } from "./call-types";
