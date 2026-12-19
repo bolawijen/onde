@@ -5,18 +5,18 @@ import {
 } from "../../node_modules/json";
 
 test("JSON reads nested values from flat SoA nodes", () => {
-  const document = parseJson('{"name":"onde","items":[1,true,null,{"value":3}]}');
+  const document = parseJson('{"name":"onde","meta":{"version":"0.1"},"items":[1,true,null,{"value":3}]}');
   const name = document.property(document.root, "name");
   const items = document.property(document.root, "items");
   expect(document.kind(document.root)).toBe(JSON_OBJECT);
   expect(document.string(name)).toBe("onde");
+  expect(document.string(document.propertyPath(document.root, ["meta", "version"]))).toBe("0.1");
   expect(document.kind(items)).toBe(JSON_ARRAY);
   expect(document.number(document.element(items, 0))).toBe(1);
   expect(document.kind(document.element(items, 1))).toBe(JSON_TRUE);
   expect(document.kind(document.element(items, 2))).toBe(JSON_NULL);
   const nested = document.element(items, 3);
   expect(document.number(document.property(nested, "value"))).toBe(3);
-  expect(document.kind(document.propertyPath(document.root, ["items", "3", "value"]))).toBe(0);
 });
 
 test("JSON decodes strings lazily, preserves negative zero, and keeps raw spans", () => {

@@ -46,10 +46,11 @@ test("JSON5 accepts Unicode identifiers and extended whitespace", () => {
 });
 
 test("JSON5 rejects malformed numeric and string forms", () => {
-  for (const source of ["01", "0x", "1e", "'unterminated", String.raw`'\\xQ0'`,
+  const invalidHexEscape = "'" + String.fromCharCode(0x5c) + "xQ0'";
+  for (const source of ["01", "0x", "1e", "'unterminated", invalidHexEscape,
     "'line" + String.fromCharCode(0x2028) + "break'"]) {
     expect(() => parseJson5(source)).toThrow(SyntaxError);
   }
   expect(() => parseJson5("/* missing end")).toThrow(SyntaxError);
-  expect(() => parseJson5("'\\01'")).toThrow(SyntaxError);
+  expect(() => parseJson5("'" + String.fromCharCode(0x5c) + "01'")).toThrow(SyntaxError);
 });
