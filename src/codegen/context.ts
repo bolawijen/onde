@@ -28,7 +28,7 @@ export type CompilerContext = {
   internLengths: number[],
   astNameIds: number[],
   dataOffsets: number[],
-  runtimeArrayRegistryHeadOffset: number,
+  arrayRegistryHeadOffset: number,
 
   builtins: Function[],
   namedImports: number[],
@@ -224,7 +224,7 @@ export function createContext(): CompilerContext {
     internLengths: [],
     astNameIds: [],
     dataOffsets: [],
-    runtimeArrayRegistryHeadOffset: -1,
+    arrayRegistryHeadOffset: -1,
     builtins: [],
     namedImports: [],
     importOffsets: [],

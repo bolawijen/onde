@@ -7,7 +7,7 @@ import { astLiteralText, astLiteralIsValid, astNameId } from "./ast-text";
 import { readU32, writeU32 } from "./args";
 import { readNameId, readNameLocation, readIntern, readInternText, writeIntern, writeNameLocation } from "../name";
 import { mmap } from "./syscall";
-import { registerRuntimeArray } from "./runtime-array-registry";
+import { registerArray } from "./array-registry";
 import { addImm, popReg, pushReg, storeElemImm } from "./control-flow";
 import { movPatch } from "./patch";
 import { loadNameLocation, storeNameLocation } from "./local-storage";
@@ -187,7 +187,7 @@ export function allocArrayValue(
   storeElemImm(reg, 0, len, 8, ctx);
   storeElemImm(reg, 8, capacity, 8, ctx);
   addImm(reg, 16, ctx);
-  registerRuntimeArray(reg, len, capacity, ctx);
+  registerArray(reg, len, capacity, ctx);
   for (let index = preserved.length - 1; index >= 0; index--)
     popReg(preserved[index], ctx);
   return reg;

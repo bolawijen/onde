@@ -23,20 +23,20 @@ const KINDS_OFFSET = POINTERS_OFFSET + CHUNK_ENTRIES * 8;
 const LENGTHS_OFFSET = KINDS_OFFSET + CHUNK_ENTRIES * 8;
 const CAPACITIES_OFFSET = LENGTHS_OFFSET + CHUNK_ENTRIES * 8;
 const CHUNK_BYTES = CAPACITIES_OFFSET + CHUNK_ENTRIES * 8;
-const RUNTIME_ARRAY_KIND = 1;
+const ARRAY_REGISTRY_KIND = 1;
 
 function registryHeadOffset(ctx: CompilerContext): number {
-  if (!Number.isSafeInteger(ctx.runtimeArrayRegistryHeadOffset) ||
-      ctx.runtimeArrayRegistryHeadOffset < 0) {
+  if (!Number.isSafeInteger(ctx.arrayRegistryHeadOffset) ||
+      ctx.arrayRegistryHeadOffset < 0) {
     const offset = ctx.internPool.length;
     ctx.internPool.push(new Uint8Array(8));
-    ctx.runtimeArrayRegistryHeadOffset = offset;
+    ctx.arrayRegistryHeadOffset = offset;
   }
-  return ctx.runtimeArrayRegistryHeadOffset;
+  return ctx.arrayRegistryHeadOffset;
 }
 
-/** Append one runtime allocation to the registry's SoA columns. */
-export function registerRuntimeArray(
+/** Append one array allocation to the registry's SoA columns. */
+export function registerArray(
   pointerRegister: number, length: number, capacity: number, ctx: CompilerContext,
 ): void {
   if (!Number.isInteger(pointerRegister) || pointerRegister < 0 || pointerRegister > 15)
@@ -77,7 +77,7 @@ export function registerRuntimeArray(
 
   movReg(R11, R8, ctx);
   addImm(R11, KINDS_OFFSET, ctx);
-  movImm(RAX, RUNTIME_ARRAY_KIND, ctx);
+  movImm(RAX, ARRAY_REGISTRY_KIND, ctx);
   storeElemIndexed(R11, R9, RAX, 8, ctx);
 
   movReg(R11, R8, ctx);
@@ -95,8 +95,8 @@ export function registerRuntimeArray(
   movReg(pointerRegister, R10, ctx);
 }
 
-/** Runtime identity check; arbitrary values are compared, never dereferenced. */
-export function runtimeArrayIdentityCheck(pointerRegister: number, ctx: CompilerContext): void {
+/** Array identity check; arbitrary values are compared, never dereferenced. */
+export function arrayIdentityCheck(pointerRegister: number, ctx: CompilerContext): void {
   if (!Number.isInteger(pointerRegister) || pointerRegister < 0 || pointerRegister > 15)
     throw new RangeError(`runtime array lookup register is invalid: ${pointerRegister}`);
   const headOffset = registryHeadOffset(ctx);
@@ -124,7 +124,7 @@ export function runtimeArrayIdentityCheck(pointerRegister: number, ctx: Compiler
   movReg(RDX, R8, ctx);
   addImm(RDX, KINDS_OFFSET, ctx);
   loadElemIndexed(RDX, RDX, R11, 8, false, ctx);
-  cmp({ reg: RDX }, { imm: RUNTIME_ARRAY_KIND }, ctx);
+  cmp({ reg: RDX }, { imm: ARRAY_REGISTRY_KIND }, ctx);
   const kindMismatch = jccFalse(cmpJccFalse(CMP_EQ), ctx);
   movImm(RAX, 1, ctx);
   const found = jmp(ctx);
