@@ -12,7 +12,7 @@ test("source function calls expand nested array literal spread arguments", () =>
     "const result = sum(1, ...[2, ...[3]], 4);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([4]);
   expect(ctx.callFuncs.length).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -25,7 +25,7 @@ test("source function spread expansion participates in object parameter layout i
     "const result = read(...[{ value: 42 }]);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.callFuncs.length).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
@@ -93,7 +93,7 @@ test("expanded source call arguments reserve stack slots after six ABI registers
     "const result = sum(1, ...[2, 3, 4, 5, 6, 7]);",
   );
 
-  expect(ctx.funcNames.length).toBe(1);
+  expect(ctx.funcIdentifierIndexes.length).toBe(1);
   expect(ctx.funcParamCounts).toEqual([7]);
   expect(ctx.callFuncs.length).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -107,7 +107,7 @@ test("nested calls inside expanded spread arguments preserve earlier ABI registe
     "const result = sum(1, ...[2, inner()]);",
   );
 
-  expect(ctx.funcNames.length).toBe(2);
+  expect(ctx.funcIdentifierIndexes.length).toBe(2);
   expect(ctx.callFuncs.length).toBe(2);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
