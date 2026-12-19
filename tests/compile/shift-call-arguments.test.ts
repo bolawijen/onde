@@ -78,3 +78,18 @@ test("binary computed shift count preserves the fourth argument value", async ()
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
 });
+
+test("function return keeps RAX while evaluating a nested shift-count call", async () => {
+  const result = await compileAndRun(`
+    function next(value: number): number {
+      return value + 1;
+    }
+    function shifted(left: number, count: number): number {
+      return left << next(count);
+    }
+    if (shifted(8, 1) !== 32) process.exit(1);
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});

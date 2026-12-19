@@ -20,6 +20,7 @@ function compileShift(op: number, right: { reg: number } | { imm: number }) {
     evaluate: () => false,
     resolveOperand: () => right,
     containsDivMod: () => false,
+    containsCall: () => false,
   });
   expect(result).toBe(true);
   return context.instructs.buffer.subarray(0, context.instructs.length);
@@ -163,6 +164,7 @@ test("computed TS-AST shift counts preserve RCX across nested evaluation", () =>
   const result = applyExpressionBinaryOperation(1, BIN_SHL, expression, context, {
     resolveOperand: () => undefined,
     containsDivMod: () => false,
+    containsCall: () => false,
     evaluate: (dest, _node, ctx) => {
       movImm(1, 99, ctx);
       movImm(dest, 2, ctx);
@@ -185,6 +187,76 @@ test("computed TS-AST shift counts preserve RCX across nested evaluation", () =>
   movReg(1, 10, expected);
 
   expect(result).toBe(true);
+  expect(Array.from(context.instructs.buffer.subarray(0, context.instructs.length))).toEqual(
+    Array.from(expected.instructs.buffer.subarray(0, expected.instructs.length)),
+  );
+});
+
+test("computed TS-AST shift count preserves RAX across nested calls", () => {
+  const context = createContext();
+  const expression = { kind: SyntaxKind.BinaryExpression } as ts.Expression;
+  const result = applyExpressionBinaryOperation(0, BIN_SHL, expression, context, {
+    resolveOperand: () => undefined,
+    containsDivMod: () => false,
+    containsCall: () => true,
+    evaluate: (dest, _node, ctx) => {
+      movImm(0, 99, ctx);
+      movImm(dest, 2, ctx);
+      return true;
+    },
+  });
+  const expected = createContext();
+  subImm(4, 8, expected);
+  pushReg(0, expected);
+  movImm(0, 99, expected);
+  movImm(11, 2, expected);
+  popReg(0, expected);
+  addImm(4, 8, expected);
+  pushReg(1, expected);
+  movReg(1, 11, expected);
+  shiftLeft32Cl(0, expected);
+  popReg(1, expected);
+  signExtend32To64(0, expected);
+
+  expect(result).toBe(true);
+  expect(Array.from(context.instructs.buffer.subarray(0, context.instructs.length))).toEqual(
+    Array.from(expected.instructs.buffer.subarray(0, expected.instructs.length)),
+  );
+});
+
+test("table shift preserves RAX while evaluating a nested call for its count", () => {
+  const table = parse("left << next(count);");
+  const index = table.kinds.findIndex((kind, node) =>
+    kind === SyntaxKind.BinaryExpression &&
+    table.operatorKinds[node] === SyntaxKind.LessThanLessThanToken,
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  const left = table.firstChildren[index];
+  const right = table.nextSiblings[left];
+  const context = createContext();
+  let evaluatedRegister = -1;
+
+  const result = applyBinaryOperation(0, BIN_SHL, table, right, context, (dest) => {
+    evaluatedRegister = dest;
+    movImm(0, 99, context);
+    movImm(dest, 2, context);
+    return true;
+  });
+  const expected = createContext();
+  subImm(4, 8, expected);
+  pushReg(0, expected);
+  movImm(0, 99, expected);
+  movImm(10, 2, expected);
+  popReg(0, expected);
+  addImm(4, 8, expected);
+  pushReg(1, expected);
+  movReg(1, 10, expected);
+  shiftLeft32Cl(0, expected);
+  popReg(1, expected);
+  signExtend32To64(0, expected);
+
+  expect(result).toBe(true);
+  expect(evaluatedRegister).toBe(10);
   expect(Array.from(context.instructs.buffer.subarray(0, context.instructs.length))).toEqual(
     Array.from(expected.instructs.buffer.subarray(0, expected.instructs.length)),
   );
