@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../bytes";
+import { Bytes } from "../../node_modules/bytes";
 
 test("Bytes wraps an existing Uint8Array without copying", () => {
   const buffer = Uint8Array.of(65, 66, 0, 0);
