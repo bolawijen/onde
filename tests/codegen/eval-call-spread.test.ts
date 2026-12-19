@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen";
 import { pluginCall } from "../../node_modules/codegen/source-plugin-calls";
 import { ARG_NUMBER, readArgKind, readArgNumber } from "../../node_modules/codegen/args";
-import { writeIntern } from "../../name";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { writeIntern } from "../../node_modules/codegen/name";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { compile, parse } from "../harness";
 
 test("source function calls expand nested array literal spread arguments", () => {

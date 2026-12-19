@@ -4,8 +4,8 @@ import { ensureByteInstanceLayout } from "../../../node_modules/codegen/bytes";
 import { collectFunctions } from "../../../node_modules/codegen/functions";
 import { objectReturnLayout, objectValueLayout } from "../../../node_modules/codegen/eval-object-layout";
 import { createObjectLayout, PROP_OBJECT, PROP_UNKNOWN } from "../../../node_modules/codegen/tables";
-import { writeIntern } from "../../../name";
-import { SyntaxKind } from "../../../node_modules/parser/syntax";
+import { writeIntern } from "../../../node_modules/codegen/name";
+import { SyntaxKind } from "../../../node_modules/syntax";
 import { parse } from "../../harness";
 
 test("byte instance layout is shared and rejects incompatible shapes", () => {

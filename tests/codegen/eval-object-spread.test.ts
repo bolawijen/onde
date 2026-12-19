@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 test("native parser represents object spread with SpreadAssignment", () => {
   const ast = parse("let state = { ...{ value: 7 } };");

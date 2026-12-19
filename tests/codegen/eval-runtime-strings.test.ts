@@ -6,7 +6,7 @@ import {
   isRuntimeStringExpression,
   isStringValueNode,
 } from "../../node_modules/codegen/eval-runtime-strings";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
 
 function node(source: string, kind: SyntaxKind): { ast: ReturnType<typeof parse>; index: number } {

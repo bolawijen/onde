@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import {
   objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED, PROP_UNKNOWN,
 } from "../../node_modules/codegen/tables";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 test("native parser emits string and numeric object property names", () => {
   const ast = parse('let state = { "display-name": 7, 0x10: 8, 1.5: 9 };');

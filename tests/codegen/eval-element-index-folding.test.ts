@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { canLowerTableElementIndex } from "../../node_modules/codegen/eval-element-access";
 import { createContext } from "../../node_modules/codegen/context";
 import { compile, parse } from "../harness";

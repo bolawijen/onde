@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import * as ts from "typescript";
 import createContext from "../../node_modules/codegen/context";
-import { writeIntern } from "../../name";
+import { writeIntern } from "../../node_modules/codegen/name";
 import { isIntegerExpression } from "../../node_modules/codegen/eval-integers";
 import {
   isBooleanConditionSupported,
@@ -10,7 +10,7 @@ import {
   knownTruthiness,
   literalNullishness,
 } from "../../node_modules/codegen/eval-predicates";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
 
 function expression(source: string, kind: SyntaxKind) {

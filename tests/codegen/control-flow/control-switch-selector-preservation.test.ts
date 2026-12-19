@@ -5,7 +5,7 @@ import { collectFunctions } from "../../../node_modules/codegen/functions";
 import { addImm, load, store, subImm } from "../../../node_modules/codegen/control-flow";
 import { parse } from "../../harness";
 import { functionReturnType } from "../../../node_modules/codegen/functions";
-import { SyntaxKind } from "../../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../../node_modules/syntax";
 
 function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>): boolean {
   for (let start = 0; start <= source.length - sequence.length; start++) {

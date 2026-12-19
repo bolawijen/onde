@@ -3,9 +3,9 @@ import { createSourceFile, ScriptTarget } from "typescript";
 import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";
-import { loadModules } from "../../plugin";
+import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
 

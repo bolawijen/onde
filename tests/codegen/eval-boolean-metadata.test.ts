@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../node_modules/codegen";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import { parse } from "../harness";
 
 type Context = ReturnType<typeof createContext>;

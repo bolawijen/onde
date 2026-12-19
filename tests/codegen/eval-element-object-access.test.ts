@@ -4,11 +4,11 @@ import { astNameId, astTextEquals } from "../../node_modules/codegen/ast-text";
 import createContext, { PARAM_LAYOUT_AST_TABLE } from "../../node_modules/codegen/context";
 import { tableObjectAccess, tablePropertyAccess } from "../../node_modules/codegen/eval-property-access";
 import { tableElementLoadWidth, tableElementStoreWidth, typedArrayElementWidth } from "../../node_modules/codegen/eval-element-access";
-import { readIntern, writeIntern, writeNameLocation } from "../../name";
+import { readIntern, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse as parseNative } from "../../node_modules/parser/parse";
-import { Bytes } from "../../bytes";
+import { Bytes } from "../../node_modules/bytes";
 
 test("AstTable property access falls back when a parameter has an incomplete inferred layout", () => {
   for (const [source, propertyName] of [

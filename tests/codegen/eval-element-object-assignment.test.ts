@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import { objectPropertySlot, PROP_FLOAT, PROP_NUMBER, PROP_STRING } from "../../node_modules/codegen/tables";
 
 test("computed object assignments update known own-property slots", () => {

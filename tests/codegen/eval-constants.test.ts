@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { constantNumber } from "../../node_modules/codegen/eval-constants";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
-import { writeIntern } from "../../name";
+import { SyntaxKind } from "../../node_modules/syntax";
+import { writeIntern } from "../../node_modules/codegen/name";
 import { parse } from "../harness";
 
 function evaluate(source: string): number[] {

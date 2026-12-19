@@ -3,14 +3,14 @@ import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "type
 import { bunArg, containsCall, containsDivMod } from "../../../node_modules/codegen/calls";
 import { createContext } from "../../../node_modules/codegen/context";
 import { tableTypeof } from "../../../node_modules/codegen/call-types";
-import { SyntaxKind } from "../../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../../node_modules/syntax";
 import { typeScriptAstTable } from "../../support/parser/typescript";
 import { generateModules } from "../../../node_modules/codegen";
 import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../node_modules/codegen/args";
 import { argvIndex } from "../../../node_modules/codegen/eval-strings";
 import { argRegister } from "../../../node_modules/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../node_modules/codegen/control-flow";
-import { readIntern, readInternText, writeIntern, writeNameLocation } from "../../../name";
+import { readIntern, readInternText, writeIntern, writeNameLocation } from "../../../node_modules/codegen/name";
 import { sourceUserCall } from "../../../node_modules/codegen/call-user";
 import { tableElementAccess } from "../../../node_modules/codegen/eval-element-access";
 import { sourceCall } from "../../../node_modules/codegen/call-source-dispatch";

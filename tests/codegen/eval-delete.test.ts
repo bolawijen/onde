@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import { objectPropertySlot, PROP_OBJECT, PROP_UNDEFINED } from "../../node_modules/codegen/tables";
 
 test("delete clears a known own object property and evaluates to true", () => {

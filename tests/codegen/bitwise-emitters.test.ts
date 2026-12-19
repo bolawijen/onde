@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import {
   bitwise32Reg, bitwise32Imm,
   shiftLeftImm, shiftRightArithmeticImm,

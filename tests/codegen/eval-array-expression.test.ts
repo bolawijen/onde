@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
 import { generateModules } from "../../node_modules/codegen";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import { compile } from "../harness";
 import { expr } from "../../node_modules/codegen/eval";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
 
 function arrayNode(source: string): { table: ReturnType<typeof parse>; index: number } {

@@ -3,9 +3,9 @@ import { createContext, generate } from "../../node_modules/codegen";
 import { parse } from "../harness";
 import { tableTypeof } from "../../node_modules/codegen/call-types";
 import { astInternId, astTextEquals } from "../../node_modules/codegen/ast-text";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { resetTables } from "../../node_modules/codegen/tables";
-import { loadModules } from "../../plugin";
+import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../bytes";
+import { Bytes } from "../../node_modules/bytes";
 import { parse } from "../../node_modules/parser/parse";
 import {
   moduleImportAt,

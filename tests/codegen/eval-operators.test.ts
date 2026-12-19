@@ -16,8 +16,8 @@ import { movImm } from "../../node_modules/codegen/control-flow";
 import { bitwise32Reg, bitwise32Imm, bitwiseReg, bitwiseImm } from "../../node_modules/codegen/bitwise";
 import { canLowerTableElementIndex } from "../../node_modules/codegen/eval-element-access";
 import { registerBuffer } from "../../node_modules/codegen/tables";
-import { writeIntern, writeNameLocation } from "../../name";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
 
 test("operator mapping preserves arithmetic token identities", () => {

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
-import { writeIntern } from "../../name";
+import { writeIntern } from "../../node_modules/codegen/name";
 import { safeIntegerCheck } from "../../node_modules/codegen/eval-safe-integer";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
 
 function call(source: string) {

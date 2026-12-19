@@ -4,8 +4,8 @@ import { generate } from "../../node_modules/codegen";
 import { movImm } from "../../node_modules/codegen/control-flow";
 import { unaryExpression } from "../../node_modules/codegen/eval-unary";
 import { PROP_FLOAT } from "../../node_modules/codegen/tables";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
-import { writeIntern, writeNameLocation } from "../../name";
+import { SyntaxKind } from "../../node_modules/syntax";
+import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 import { parse } from "../harness";
 
 function lower(source: string) {

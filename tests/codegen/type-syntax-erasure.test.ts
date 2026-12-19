@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 test("native parser represents interface and type alias as syntax-only nodes", () => {
   const ast = parse("interface Shape { value: number } type Count = number;");

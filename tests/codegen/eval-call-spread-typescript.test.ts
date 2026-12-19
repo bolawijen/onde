@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { numericLiteralValue } from "../../node_modules/ast";
 import { createContext } from "../../node_modules/codegen/context";
 import { generateModules } from "../../node_modules/codegen";

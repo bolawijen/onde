@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 test("native parser represents export clauses as ExportDeclaration", () => {
   const ast = parse("export { value as result }; export * from './dependency';");
