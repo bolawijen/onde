@@ -2,11 +2,15 @@ name: Onde Arena
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/native-compiler
 permissions:
   contents: read
 
 jobs:
   arena:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[arena]')
     name: Run benchmark arena
     runs-on: ubuntu-latest
     steps:
