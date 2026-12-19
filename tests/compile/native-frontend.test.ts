@@ -239,7 +239,7 @@ test("parseSourceText preserves AstTable parameter metadata for indexed property
 
 
 test("codegen visit AstTable fields lower from the real source declaration", async () => {
-  const moduleText = await Bun.file("src/node_modules/compiler/codegen.ts").text();
+  const moduleText = await Bun.file("node_modules/codegen/codegen.ts").text();
   const moduleAst = parseSourceText(moduleText);
   const visitDeclaration = moduleAst.kinds.findIndex((kind, index) => {
     if (kind !== SyntaxKind.FunctionDeclaration) return false;
@@ -280,7 +280,7 @@ test("codegen visit AstTable fields lower from the real source declaration", asy
 
 
 test("imported codegen visit keeps AstTable lowering when call-site layout is partial", async () => {
-  const moduleText = await Bun.file("src/node_modules/compiler/codegen.ts").text();
+  const moduleText = await Bun.file("node_modules/codegen/codegen.ts").text();
   const dependency = nativeAst("codegen.ts", moduleText);
   const entry = nativeAst(
     "entry.ts",
@@ -299,13 +299,13 @@ test("imported codegen visit keeps AstTable lowering when call-site layout is pa
 
 
 test("selfhost module chain preserves AstTable metadata through index re-export", async () => {
-  const codegenText = await Bun.file("src/node_modules/compiler/codegen.ts").text();
-  const entryId = "/src/onde.ts";
-  const indexId = "/src/node_modules/compiler/index.ts";
-  const codegenId = "/src/node_modules/compiler/codegen.ts";
+  const codegenText = await Bun.file("node_modules/codegen/codegen.ts").text();
+  const entryId = "/node_modules/compiler/index.ts";
+  const indexId = "/node_modules/codegen/index.ts";
+  const codegenId = "/node_modules/codegen/codegen.ts";
   const entry = nativeAst(
     entryId,
-    'import { generate } from "./codegen"; generate({}, {});',
+    'import { generate } from "../codegen"; generate({}, {});',
   );
   const index = nativeAst(
     indexId,
@@ -319,12 +319,12 @@ test("selfhost module chain preserves AstTable metadata through index re-export"
     entry,
     [
       { specifier: "./codegen", importerId: indexId, sourceId: codegenId, ast: codegen },
-      { specifier: "./codegen", importerId: entryId, sourceId: indexId, ast: index },
+      { specifier: "../codegen", importerId: entryId, sourceId: indexId, ast: index },
     ],
     ctx,
     entryId,
     [
-      { importerId: entryId, specifier: "./codegen", sourceId: indexId },
+      { importerId: entryId, specifier: "../codegen", sourceId: indexId },
       { importerId: indexId, specifier: "./codegen", sourceId: codegenId },
     ],
   );
@@ -335,17 +335,21 @@ test("selfhost module chain preserves AstTable metadata through index re-export"
 });
 
 
-test("actual onde -> codegen index -> codegen source chain lowers AstTable", async () => {
-  const [entryText, indexText, codegenText] = await Promise.all([
-    Bun.file("src/onde.ts").text(),
-    Bun.file("src/node_modules/compiler/index.ts").text(),
-    Bun.file("src/node_modules/compiler/codegen.ts").text(),
+test("actual Onde entry -> compiler -> codegen index -> codegen source chain lowers AstTable", async () => {
+  const [entryText, compilerText, codegenIndexText, codegenText] = await Promise.all([
+    Bun.file("node_modules/onde/index.ts").text(),
+    Bun.file("node_modules/compiler/index.ts").text(),
+    Bun.file("node_modules/codegen/index.ts").text(),
+    Bun.file("node_modules/codegen/codegen.ts").text(),
   ]);
-  const entryId = "/src/onde.ts";
-  const indexId = "/src/node_modules/compiler/index.ts";
-  const codegenId = "/src/node_modules/compiler/codegen.ts";
+  const root = process.cwd();
+  const entryId = root + "/node_modules/onde/index.ts";
+  const compilerId = root + "/node_modules/compiler/index.ts";
+  const codegenIndexId = root + "/node_modules/codegen/index.ts";
+  const codegenId = root + "/node_modules/codegen/codegen.ts";
   const entry = nativeAst(entryId, entryText);
-  const index = nativeAst(indexId, indexText);
+  const compiler = nativeAst(compilerId, compilerText);
+  const codegenIndex = nativeAst(codegenIndexId, codegenIndexText);
   const codegen = nativeAst(codegenId, codegenText);
   const ctx = createContext();
   configureSelfhostContext(ctx);
@@ -353,14 +357,16 @@ test("actual onde -> codegen index -> codegen source chain lowers AstTable", asy
   generateModules(
     entry,
     [
-      { specifier: "./codegen", importerId: indexId, sourceId: codegenId, ast: codegen },
-      { specifier: "./codegen", importerId: entryId, sourceId: indexId, ast: index },
+      { specifier: "./codegen", importerId: codegenIndexId, sourceId: codegenId, ast: codegen },
+      { specifier: "../codegen", importerId: compilerId, sourceId: codegenIndexId, ast: codegenIndex },
+      { specifier: "../compiler/index.ts", importerId: entryId, sourceId: compilerId, ast: compiler },
     ],
     ctx,
     entryId,
     [
-      { importerId: entryId, specifier: "./codegen", sourceId: indexId },
-      { importerId: indexId, specifier: "./codegen", sourceId: codegenId },
+      { importerId: entryId, specifier: "../compiler/index.ts", sourceId: compilerId },
+      { importerId: compilerId, specifier: "../codegen", sourceId: codegenIndexId },
+      { importerId: codegenIndexId, specifier: "./codegen", sourceId: codegenId },
     ],
   );
 
@@ -369,8 +375,9 @@ test("actual onde -> codegen index -> codegen source chain lowers AstTable", asy
   )).toBe(false);
 });
 
+
 test("actual selfhost dependency graph preserves AstTable visit metadata", async () => {
-  const entryId = process.cwd() + "/src/onde.ts";
+  const entryId = process.cwd() + "/node_modules/onde/index.ts";
   const entryText = await Bun.file(entryId).text();
   const entry = nativeAst(entryId, entryText);
   const modules = [];
@@ -426,7 +433,7 @@ test("actual selfhost dependency graph preserves AstTable visit metadata", async
   generateModules(entry, modules, ctx, entryId, imports);
 
   expect(modules.length).toBeGreaterThan(10);
-  const codegenModule = modules.find(module => module.sourceId.endsWith("/src/node_modules/compiler/codegen.ts"));
+  const codegenModule = modules.find(module => module.sourceId.endsWith("/node_modules/codegen/codegen.ts"));
   expect(codegenModule).toBeDefined();
 
   const visitIndices = ctx.funcNames.map((id, index) => index).filter(index =>
