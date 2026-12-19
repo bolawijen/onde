@@ -1,10 +1,10 @@
 // Static API registry. Each spec is defined here from exported TypeScript emitters.
 import type { OndeModule } from "../plugin";
-import * as ConsoleAPI from "../api/Console";
-import * as ProcessAPI from "../api/Process";
-import * as PathAPI from "../api/Path";
-import * as FsAPI from "../api/Fs";
-import * as BunAPI from "../api/Bun";
+import * as ConsoleAPI from "./console";
+import * as ProcessAPI from "./process";
+import * as PathAPI from "./path";
+import * as FsAPI from "./fs";
+import * as BunAPI from "./bun";
 import * as MathAPI from "../api/Math";
 import * as ArrayAPI from "../api/Array";
 import * as ArrayBufferAPI from "../api/ArrayBuffer";
@@ -16,8 +16,8 @@ import * as TextEncoderAPI from "../api/TextEncoder";
 export const modules: OndeModule[] = [
   ["console", "object", ["log", "error"], [ConsoleAPI.log, ConsoleAPI.error]],
   ["process", "object", ["exit", "cwd"], [ProcessAPI.exit, ProcessAPI.cwd]],
-  ["path", "object", ["basename", "dirname", "extname", "join", "resolve"],
-    [PathAPI.basename, PathAPI.dirname, PathAPI.extname, PathAPI.resolve, PathAPI.resolve]],
+  ["path", "object", ["basename", "dirname", "extname", "resolve"],
+    [PathAPI.basename, PathAPI.dirname, PathAPI.extname, PathAPI.resolve]],
   ["fs", "object",
     ["openSync", "closeSync", "readSync", "readFileSync", "existsSync", "chmodSync", "writeSync", "writevSync"],
     [FsAPI.openSync, FsAPI.closeSync, FsAPI.readSync, FsAPI.readFileSync, FsAPI.existsSync, FsAPI.chmodSync, FsAPI.writeSync, FsAPI.writevSync]],
