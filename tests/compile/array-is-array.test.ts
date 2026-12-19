@@ -54,7 +54,7 @@ test("Array.isArray resolves runtime array parameters through the SoA registry",
     let result = isArrayValue(values);
   `, { modules: loadModules(apiModules) });
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -66,6 +66,6 @@ test("Array.isArray recognizes a child of a multidimensional runtime array", () 
     let result = Array.isArray(matrix[2][1]);
   `, { modules: loadModules(apiModules) });
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.runtimeArrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
+  expect(ctx.arrayRegistryHeadOffset).toBeGreaterThanOrEqual(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
