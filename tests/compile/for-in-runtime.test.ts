@@ -71,3 +71,24 @@ test("for-in iterates runtime object own keys", async () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("nested runtime for-in loops keep independent iterator state", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-for-in-nested-"));
+  try {
+    const result = await compileAndRun(`
+      const outer = [1, 2];
+      const inner = [3, 4, 5];
+      let count = 0;
+      for (const outerKey in outer) {
+        for (const innerKey in inner) {
+          count++;
+        }
+      }
+      process.exit(count === 6 ? 61 : 62);
+    `, directory);
+    expect(result.exitCode).toBe(61);
+    expect(result.stderr).toBe("");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
