@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../../src/codegen/context";
-import { collectFunctions, functionBlobs } from "../../../src/codegen/functions";
-import { sourceUserCall } from "../../../src/codegen/calls";
-import { SyntaxKind } from "../../../src/parser/syntax";
+import { createContext } from "../../../src/node_modules/compiler/context";
+import { collectFunctions, functionBlobs } from "../../../src/node_modules/compiler/functions";
+import { sourceUserCall } from "../../../src/node_modules/compiler/calls";
+import { SyntaxKind } from "../../../src/node_modules/parser/syntax";
 import { readIntern, writeNameId } from "../../../src/name";
 import { parse } from "../../harness";
 

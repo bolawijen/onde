@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { createContext, generate } from "../../src/codegen";
+import { createContext, generate } from "../../src/node_modules/compiler";
 import { parse } from "../harness";
-import { tableTypeof } from "../../src/codegen/call-types";
-import { astInternId, astTextEquals } from "../../src/codegen/ast-text";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { resetTables } from "../../src/codegen/tables";
+import { tableTypeof } from "../../src/node_modules/compiler/call-types";
+import { astInternId, astTextEquals } from "../../src/node_modules/compiler/ast-text";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
+import { resetTables } from "../../src/node_modules/compiler/tables";
 import { loadModules } from "../../src/plugin";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {

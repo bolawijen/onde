@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../../src/codegen/context";
+import { createContext } from "../../../src/node_modules/compiler/context";
 import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../src/name";
-import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadNameLocation, storeNameLocation } from "../../../src/codegen/local-storage";
+import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadNameLocation, storeNameLocation } from "../../../src/node_modules/compiler/local-storage";
 import {
   createFunctionFrameLayout,
   localFrameOffset,
   spillFrameSlotOffset,
-} from "../../../src/codegen/frame-layout";
+} from "../../../src/node_modules/compiler/frame-layout";
 
 test("local and spill slots occupy disjoint rbp-relative ranges", () => {
   const frame = createFunctionFrameLayout(3, 2);

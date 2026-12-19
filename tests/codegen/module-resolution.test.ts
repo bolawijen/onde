@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../src/bytes";
-import { parse } from "../../src/parser/parse";
+import { parse } from "../../src/node_modules/parser/parse";
 import {
   moduleImportAt,
   moduleImportCount,
   moduleImports,
-} from "../../src/codegen/module-resolution";
-import { resolveExportBinding } from "../../src/codegen/module-linking";
-import { resolveModulePath } from "../../src/codegen/module-resolver";
+} from "../../src/node_modules/compiler/module-resolution";
+import { resolveExportBinding } from "../../src/node_modules/compiler/module-linking";
+import { resolveModulePath } from "../../src/node_modules/compiler/module-resolver";
 
 function sourceTable(source: string) {
   const bytes = new Bytes();
@@ -46,9 +46,9 @@ test("filesystem resolver reads candidate strings from caller-owned arrays", () 
   const resolved = resolveModulePath(
     "/repo/src/main.ts",
     "./parser",
-    candidate => candidate === "/repo/src/parser.ts",
+    candidate => candidate === "/repo/src/node_modules/parser.ts",
   );
-  expect(resolved).toBe("/repo/src/parser.ts");
+  expect(resolved).toBe("/repo/src/node_modules/parser.ts");
 });
 
 test("module export aliases resolve local declarations through packed AST byte comparisons", () => {
