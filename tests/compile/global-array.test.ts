@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
-test("global Array.push and Array.pop lower through the registered Array module", () => {
+test("global Array.pop and Array.push use args[0] as their instance thisArg", () => {
   const ctx = compile(`
     let values = [7];
     let length = Array.push(values, 12, 1.5, "tail");
@@ -32,12 +32,12 @@ test("global Array.push without items returns the current length", () => {
 
 test("global Array.push rejects a non-Array receiver", () => {
   expect(() => compile("Array.push(1, 2);"))
-    .toThrow("Array.push requires a native Array as its first argument");
+    .toThrow("Array.push requires a native Array thisArg in args[0]");
 });
 
 test("global Array.pop rejects an invalid argument count", () => {
   expect(() => compile("let values = [1]; Array.pop(values, 2);"))
-    .toThrow("Array.pop expects exactly one Array argument");
+    .toThrow("Array.pop expects exactly one Array thisArg in args[0]");
 });
 
 test("global Array.push preserves the receiver while lowering computed values", () => {
@@ -49,4 +49,9 @@ test("global Array.push preserves the receiver while lowering computed values", 
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("global Array.pop rejects a non-Array thisArg in args[0]", () => {
+  expect(() => compile("Array.pop(1);"))
+    .toThrow("Array.pop requires a native Array thisArg in args[0]");
 });
