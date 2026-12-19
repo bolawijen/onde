@@ -62,3 +62,34 @@ test("typed-array set emits a runtime guard for an overflowing destination range
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("typed arrays expose copy and mutation APIs", () => {
+  const ctx = compile(`
+    const values = new Uint8Array(5);
+    values.set([1, 2, 3]);
+    values.copyWithin(1, 0, 2);
+    values.fill(4, 2, 4);
+    values.reverse();
+    const copy = values.slice(1, 4);
+    const reversed = copy.toReversed();
+    const width = values.BYTES_PER_ELEMENT;
+    const selected = reversed[0];
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("typed-array subarray views retain the concrete element type", () => {
+  const ctx = compile(`
+    const values = new Uint16Array(6);
+    const view = values.subarray(1, 4);
+    view.set([10, 20]);
+    view.fill(7, 1, 2);
+    const first = values[1];
+    const last = view[2];
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
