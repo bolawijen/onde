@@ -14,7 +14,7 @@ test("dispatches mixed top-level declarations, control flow, and expression stat
     "if (first) read(first);",
     "switch (first) { case 1: break; default: break; }",
     "while (false) break;",
-    "for (;;) break;",
+    "for (;;) { break; }",
     "try { read(first); } catch (error) { read(0); }",
     "read(first);",
   ].join("\n");
