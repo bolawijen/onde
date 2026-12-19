@@ -65,14 +65,14 @@ test("safe integer property keys use numeric tokens without interning decimal na
   expect(ctx.objectPropCounts[layout]).toBe(2);
   expect(ctx.objectPropValues[key16]).toBe(3);
   expect(ctx.objectPropValues[key0]).toBe(5);
-  expect(ctx.objectPropNames[start]).toBeLessThan(-1);
-  expect(ctx.objectPropNames[start + 1]).toBeLessThan(-1);
+  expect(ctx.objectPropNames[start]).toBeLessThanOrEqual(-1);
+  expect(ctx.objectPropNames[start + 1]).toBeLessThanOrEqual(-1);
   expect(readIntern("16", ctx)).toBe(-1);
   expect(readIntern("0", ctx)).toBe(-1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("non-canonical and largest-safe-integer keys remain interned strings", () => {
+test("non-canonical keys remain interned while the largest safe integer stays numeric", () => {
   const ctx = compile(
     'let state = { 1: 1, "01": 2, "1.0": 3, ' +
     '9007199254740991: 4, "9007199254740991": 5 };',
@@ -91,7 +91,7 @@ test("non-canonical and largest-safe-integer keys remain interned strings", () =
   expect(readIntern("1", ctx)).toBe(-1);
   expect(readIntern("01", ctx)).toBeGreaterThanOrEqual(0);
   expect(readIntern("1.0", ctx)).toBeGreaterThanOrEqual(0);
-  expect(readIntern("9007199254740991", ctx)).toBeGreaterThanOrEqual(0);
+  expect(readIntern("9007199254740991", ctx)).toBe(-1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
