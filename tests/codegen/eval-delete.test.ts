@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { readIntern } from "../../src/name";
-import { objectPropertySlot, PROP_OBJECT, PROP_UNDEFINED } from "../../src/codegen/tables";
+import { objectPropertySlot, PROP_OBJECT, PROP_UNDEFINED } from "../../src/node_modules/compiler/tables";
 
 test("delete clears a known own object property and evaluates to true", () => {
   const ctx = compile("let state = { value: 17 }; delete state.value;");

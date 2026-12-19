@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import createContext from "../../src/codegen/context";
-import { constantNumber } from "../../src/codegen/eval-constants";
-import { SyntaxKind } from "../../src/parser/syntax";
+import createContext from "../../src/node_modules/compiler/context";
+import { constantNumber } from "../../src/node_modules/compiler/eval-constants";
+import { SyntaxKind } from "../../src/node_modules/parser/syntax";
 import { writeIntern } from "../../src/name";
 import { parse } from "../harness";
 
