@@ -93,3 +93,13 @@ test("typed-array subarray views retain the concrete element type", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("typed-array constructor exposes static BYTES_PER_ELEMENT", () => {
+  const ctx = compile(`
+    const byteWidth = Uint8Array.BYTES_PER_ELEMENT;
+    const wordWidth = Int32Array.BYTES_PER_ELEMENT;
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
