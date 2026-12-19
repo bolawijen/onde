@@ -1,8 +1,8 @@
 import { test, expect } from "bun:test";
 import * as ts from "../../../lib/typescript.js";
 import { typeScriptAstTable } from "../../support/parser/typescript";
-import { createContext } from "../../../src/codegen/context";
-import { generateModules } from "../../../src/codegen";
+import { createContext } from "../../../src/node_modules/compiler/context";
+import { generateModules } from "../../../src/node_modules/compiler";
 
 function compileTypeScript(source: string) {
   const file = ts.createSourceFile("switch.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);

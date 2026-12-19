@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../../src/codegen/context";
+import { createContext } from "../../../src/node_modules/compiler/context";
 import {
   PATCH_ABS32,
   PATCH_ABS32_SIGNED,
@@ -7,7 +7,7 @@ import {
   movPatchKind,
   patchImm32,
   patchImm32Kind,
-} from "../../../src/codegen/patch";
+} from "../../../src/node_modules/compiler/patch";
 
 test("patchImm32 defaults to an unsigned absolute relocation", () => {
   const ctx = createContext();

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import createContext from "../../../src/codegen/context";
-import { leaScaleAdd } from "../../../src/codegen/control-flow";
+import createContext from "../../../src/node_modules/compiler/context";
+import { leaScaleAdd } from "../../../src/node_modules/compiler/control-flow";
 
 function encode(reg: number, scale: 2 | 4 | 8): number[] {
   const ctx = createContext();

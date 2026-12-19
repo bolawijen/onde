@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../../harness";
-import { SyntaxKind } from "../../../src/parser/syntax";
+import { SyntaxKind } from "../../../src/node_modules/parser/syntax";
 
 test("native parser stores try/catch without a binding as a catch block", () => {
   const ast = parse('try { throw "stop"; } catch { let recovered = 1; }');

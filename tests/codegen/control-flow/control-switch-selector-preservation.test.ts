@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { createContext, generateModules } from "../../../src/codegen";
-import { expr } from "../../../src/codegen/eval";
-import { collectFunctions } from "../../../src/codegen/functions";
-import { addImm, load, store, subImm } from "../../../src/codegen/control-flow";
+import { createContext, generateModules } from "../../../src/node_modules/compiler";
+import { expr } from "../../../src/node_modules/compiler/eval";
+import { collectFunctions } from "../../../src/node_modules/compiler/functions";
+import { addImm, load, store, subImm } from "../../../src/node_modules/compiler/control-flow";
 import { parse } from "../../harness";
-import { functionReturnType } from "../../../src/codegen/functions";
-import { SyntaxKind } from "../../../src/parser/syntax";
+import { functionReturnType } from "../../../src/node_modules/compiler/functions";
+import { SyntaxKind } from "../../../src/node_modules/parser/syntax";
 
 function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>): boolean {
   for (let start = 0; start <= source.length - sequence.length; start++) {
