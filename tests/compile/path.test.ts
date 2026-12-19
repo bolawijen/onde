@@ -112,15 +112,15 @@ test("source path.extname and join are registered for module resolution", () => 
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-
 test("path.resolve routes getcwd failures through the active exception handler", () => {
-  const ctx = compileNative(\`
-    import { resolve } from "path";
-    function resolveEntry() {
-      try { return resolve("."); }
-      catch (error) { return error; }
-    }
-  \`);
+  const source = [
+    'import { resolve } from "path";',
+    "function resolveEntry() {",
+    '  try { return resolve("."); }',
+    "  catch (error) { return error; }",
+    "}",
+  ].join("\n");
+  const ctx = compileNative(source);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);

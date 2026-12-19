@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { compile, compileAndRun } from "../harness";
 
 test("Bun.nanoseconds returns its clock value in the result register", async () => {
-  const result = await compileAndRun(\`
-    const currentTime = Bun.nanoseconds();
-    if (currentTime > 0) process.exit(31);
-    process.exit(32);
-  \`);
+  const result = await compileAndRun(
+    "const currentTime = Bun.nanoseconds();\n" +
+    "if (currentTime > 0) process.exit(31);\n" +
+    "process.exit(32);\n",
+  );
   expect(result.exitCode).toBe(31);
   expect(result.stderr).toBe("");
 });
