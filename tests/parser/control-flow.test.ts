@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { nodeLength } from "../../src/parser/ast";
-import { parse } from "../../src/parser/parse";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { nodeLength } from "../../node_modules/ast";
+import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
 
 test("stores for initializer, condition, increment, and block rows", () => {

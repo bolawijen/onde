@@ -1,6 +1,6 @@
-import { nodeLength } from "../../src/parser/ast";
+import { nodeLength } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { parse, statementIndices } from "../harness";
 
 test("stores a side-effect import as a source span", () => {
