@@ -50,10 +50,10 @@ test("Arena string result validation checks exact stdout for concatenated and in
   `);
 
   expect(concatenated.exitCode).toBe(0);
-  expect(concatenated.stdout).toBe("hello onde\\n");
+  expect(concatenated.stdout).toBe("hello onde\n");
   expect(concatenated.stderr).toBe("");
   expect(indexed.exitCode).toBe(0);
-  expect(indexed.stdout).toBe("n\\n");
+  expect(indexed.stdout).toBe("n\n");
   expect(indexed.stderr).toBe("");
 });
 
@@ -62,12 +62,12 @@ test("Arena runtime string result validation checks exact stdout", async () => {
   const target = join(directory, "payload.txt");
   writeFileSync(target, "payload");
   try {
-    const source = 'import { readFileSync } from "fs";\\n' +
-      'const result = readFileSync(' + JSON.stringify(target) + ', "utf8");\\n' +
+    const source = 'import { readFileSync } from "fs";\n' +
+      'const result = readFileSync(' + JSON.stringify(target) + ', "utf8");\n' +
       'console.log(result);';
     const result = await compileAndRun(source);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe("payload\\n");
+    expect(result.stdout).toBe("payload\n");
     expect(result.stderr).toBe("");
   } finally {
     rmSync(directory, { recursive: true, force: true });
