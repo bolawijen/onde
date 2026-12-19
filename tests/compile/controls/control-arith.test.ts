@@ -1,8 +1,8 @@
 // import { test, expect } from "bun:test";
 // import { compile } from "../../harness";
 // import { readFileSync, rmSync } from "fs";
-// import { createContext } from "../../../src/codegen/context";
-// import { movImm } from "../../../src/codegen/control-flow";
+// import { createContext } from "../../../src/node_modules/compiler/context";
+// import { movImm } from "../../../src/node_modules/compiler/control-flow";
 
 // async function run(src: string, name: string): Promise<string> {
 //   const out = await compile(src, `tests/bin/${name}`);
