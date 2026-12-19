@@ -1,6 +1,6 @@
 import type { CompilerContext } from "../codegen/context";
 import { collectionCall, collectionSize, constructCollection } from "../codegen/collection";
-import { MAP_KIND } from "../codegen/api-runtime";
+import { MAP_KIND } from "../codegen/builtin-values";
 
 export function construct(args: number, ctx: CompilerContext): number {
   return constructCollection(args, ctx, MAP_KIND);

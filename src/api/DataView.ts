@@ -11,7 +11,7 @@ import { exitProcess } from "../codegen/syscall";
 import {
   apiBufferId, apiBufferLength, loadApiFloat64, loadApiInteger, loadApiValue, readApiNumber,
 } from "../codegen/api-arguments";
-import { ARRAY_BUFFER_KIND, DATA_VIEW_KIND, clearApiResult, setApiResult } from "../codegen/api-runtime";
+import { ARRAY_BUFFER_KIND, DATA_VIEW_KIND, clearApiResult, setApiResult } from "../codegen/builtin-values";
 
 const RAX = 0;
 const R8 = 8;

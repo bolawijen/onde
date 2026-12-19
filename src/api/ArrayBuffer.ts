@@ -5,7 +5,7 @@ import type { CompilerContext } from "../codegen/context";
 import { movImm } from "../codegen/control-flow";
 import { mmapPreservingRegisters } from "../codegen/syscall";
 import { apiBufferId } from "../codegen/api-arguments";
-import { ARRAY_BUFFER_KIND, clearApiResult, setApiResult } from "../codegen/api-runtime";
+import { ARRAY_BUFFER_KIND, clearApiResult, setApiResult } from "../codegen/builtin-values";
 
 const RAX = 0;
 

@@ -10,7 +10,7 @@ import {
 import { CMP_EQ, CMP_LT, CMP_NE } from "./ops";
 import { exitProcess, mmapPreservingRegisters } from "./syscall";
 import { loadApiValue } from "./api-arguments";
-import { clearApiResult, MAP_KIND, SET_KIND, setApiResult } from "./api-runtime";
+import { clearApiResult, MAP_KIND, SET_KIND, setApiResult } from "./builtin-values";
 
 const RAX = 0;
 const RCX = 1;

@@ -11,7 +11,7 @@ import { stringAddr } from "../codegen/tables";
 import { bunArg } from "../codegen/calls";
 import { CMP_LT, CMP_NE } from "../codegen/ops";
 import { mmapRegister } from "../codegen/syscall";
-import { setApiResult, TEXT_ENCODER_KIND, BYTE_ARRAY_KIND } from "../codegen/api-runtime";
+import { setApiResult, TEXT_ENCODER_KIND, BYTE_ARRAY_KIND } from "../codegen/builtin-values";
 
 const RAX = 0;
 const R8 = 8;
