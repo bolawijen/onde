@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { parse } from "../../src/parser/parse";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../../node_modules/parser/parse";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { toBytes } from "../harness";
 
 test("parses parenthesized and single-parameter arrow functions", () => {

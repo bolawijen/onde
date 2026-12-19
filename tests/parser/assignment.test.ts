@@ -1,9 +1,9 @@
 
 import { test, expect } from "bun:test";
-import { lex } from "../../src/parser/lexer";
+import { lex } from "../../node_modules/parser/lexer";
 import { toBytes } from "../harness";
-import { parse } from "../../src/parser/parse";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { parse } from "../../node_modules/parser/parse";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { parentIndices } from "../harness";
 
 test("stores token kinds and source spans", () => {

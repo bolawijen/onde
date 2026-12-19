@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../src/bytes";
+import { Bytes } from "../../internal/bytes";
 import {
   appendNode, astLiteralIsValid, astLiteralText, attachChild, createAstTable,
   finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger, numericLiteralValue,
-} from "../../src/parser/ast";
-import { parse } from "../../src/parser/parse";
-import { SyntaxKind } from "../../src/parser/syntax";
-import { astInternId, astNameId } from "../../src/codegen/ast-text";
-import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../src/name";
-import type { CompilerContext } from "../../src/codegen/context";
+} from "../../node_modules/ast";
+import { parse } from "../../node_modules/parser/parse";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { astInternId, astNameId } from "../../node_modules/codegen/ast-text";
+import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../internal/name";
+import type { CompilerContext } from "../../node_modules/codegen/context";
 
 test("AST storage stays in typed columns and grows past its initial capacity", () => {
   const ast = createAstTable(new Bytes(0));

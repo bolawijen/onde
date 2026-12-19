@@ -1,11 +1,11 @@
-import { modules } from "../src/api/index";
-import * as codegen from "../src/codegen";
-import createContext, { CompilerContext } from "../src/codegen/context";
-import { Bytes } from "../src/bytes";
-import { SyntaxKind } from "../src/parser/syntax";
-import { parse as parseImpl } from "../src/parser/parse";
-import { AstTable, nodeLength } from "../src/parser/ast";
-import { loadModules } from "../src/plugin";
+import { modules } from "../node_modules/index";
+import * as codegen from "../node_modules/codegen";
+import createContext, { CompilerContext } from "../node_modules/codegen/context";
+import { Bytes } from "../internal/bytes";
+import { SyntaxKind } from "../node_modules/parser/syntax";
+import { parse as parseImpl } from "../node_modules/parser/parse";
+import { AstTable, nodeLength } from "../node_modules/ast";
+import { loadModules } from "../internal/plugin";
 
 type AstTableProxy = AstTable & {
   identify: (search: string) => number;
@@ -94,5 +94,5 @@ export async function run(src: string) {
   Bun.argv[3] = src;
   Bun.argv[4] = '-o';
   Bun.argv[5] = 'tests/bin/' + Bun.nanoseconds();
-  await import("../src/onde")
+  await import("../node_modules/compiler/index")
 }

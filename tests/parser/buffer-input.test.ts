@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../src/bytes";
-import { nodeLength } from "../../src/parser/ast";
-import { parse, parseBuffer } from "../../src/parser/parse";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { Bytes } from "../../internal/bytes";
+import { nodeLength } from "../../node_modules/ast";
+import { parse, parseBuffer } from "../../node_modules/parser/parse";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 
 function utf8(text: string): Uint8Array {
   return new TextEncoder().encode(text);

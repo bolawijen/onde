@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { parse, parentIndices } from "../harness";
-import { SyntaxKind } from "../../src/parser/syntax";
+import { SyntaxKind } from "../../node_modules/parser/syntax";
 
 
 describe("assignment", () => {
