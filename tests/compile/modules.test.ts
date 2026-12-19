@@ -3,7 +3,7 @@ import { generate, generateModules, moduleImports, resolveLinkedSource } from ".
 import { visit } from "../../node_modules/codegen/codegen";
 import { createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
 import { loadModules } from "../../node_modules/compiler/plugin";
-import { bigIntModuleSpecs } from "../../node_modules/global/BigInt";
+import { bigIntModuleSpecs } from "../../node_modules/compiler/BigInt";
 import { parse } from "../harness";
 import { Bytes } from "../../node_modules/bytes";
 import { parse as parseSource } from "../../node_modules/parser/parse";
