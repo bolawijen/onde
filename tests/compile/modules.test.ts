@@ -417,6 +417,28 @@ test("linker accepts a named import of an exported numeric object", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("CompilerContext collection fields retain their Map and Set API kinds", () => {
+  const ctx = createContext();
+  ctx.modules = loadModules([
+    ["Map", "object", ["constructor", "has", "set"], [() => 0, () => 0, () => 0]],
+    ["Set", "object", ["constructor", "has", "add"], [() => 0, () => 0, () => 0]],
+  ]);
+  generate(parse(`
+    function inspect(ctx) {
+      const keys = ctx.warningKeys;
+      const imports = ctx.namespaceImports;
+      keys.add("warning");
+      keys.has("warning");
+      imports.set("item", 1);
+      imports.has("item");
+      ctx.warningKeys.has("direct");
+    }
+  `), ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("registered global function modules lower bare function calls", () => {
   const ctx = createContext();
   ctx.modules = loadModules([["BigInt", "function", ["call"], [bigInt]]]);
