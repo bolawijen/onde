@@ -7,7 +7,7 @@ import {
 } from "./control-flow";
 import { CMP_LE, CMP_GE, CMP_NE, CMP_LT } from "./ops";
 import { addWarning } from "../diagnostic";
-import { maxTableExpressions } from "../plugins/math";
+import { maxTableExpressions } from "./math-max";
 import { isIntegerExpression } from "./eval-integers";
 import { isFloatTableExpression } from "./arith";
 import { cStringEndsWith, cStringIncludes, cStringSliceWithoutSuffix, cStringStartsWith } from "./string";
