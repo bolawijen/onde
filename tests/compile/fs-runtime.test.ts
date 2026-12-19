@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-async function compileAndRun(source: string, directory: string): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+async function compileAndRun(source: string, directory: string, workingDirectory = directory): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const sourcePath = join(directory, "fs-runtime.ts");
   const executablePath = join(directory, "fs-runtime.elf");
   writeFileSync(sourcePath, source);
@@ -20,7 +20,7 @@ async function compileAndRun(source: string, directory: string): Promise<{ exitC
   if (compileCode !== 0)
     throw new Error(`Onde compilation failed (${compileCode})\n${compileOut}\n${compileErr}`);
 
-  const program = Bun.spawn([executablePath], { stdout: "pipe", stderr: "pipe" });
+  const program = Bun.spawn([executablePath], { stdout: "pipe", stderr: "pipe", cwd: workingDirectory });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(program.stdout).text(),
     new Response(program.stderr).text(),
@@ -60,12 +60,11 @@ test("readdirSync array elements are usable as runtime path strings", async () =
   try {
     const source = `
       import { readdirSync, existsSync } from "fs";
-      const entries = readdirSync(${JSON.stringify(entriesDirectory)});
-      const entryPath = ${JSON.stringify(entriesDirectory)} + "/" + entries[0];
-      if (existsSync(entryPath)) process.exit(21);
+      const entries = readdirSync(".");
+      if (entries.length === 1 && existsSync(entries[0])) process.exit(21);
       process.exit(22);
     `;
-    const result = await compileAndRun(source, directory);
+    const result = await compileAndRun(source, directory, entriesDirectory);
     expect(result.exitCode).toBe(21);
     expect(result.stderr).toBe("");
   } finally {
