@@ -1,11 +1,89 @@
 import { expect, test } from "bun:test";
 import { compileAndRun } from "../harness";
 
-test("for-in iterates runtime array indices", async () => {
+test("for-in over an empty runtime array does not iterate", async () => {
   const result = await compileAndRun(`
-    const values = [10, 20, 30];
+    const values = [];
     let count = 0;
     for (const key in values) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over a one-element runtime array iterates once", async () => {
+  const result = await compileAndRun(`
+    const values = [10];
+    let count = 0;
+    for (const key in values) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over a runtime array iterates every element", async () => {
+  const result = await compileAndRun(`
+    const values = [10, 20, 30, 40];
+    let count = 0;
+    for (const key in values) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(4);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in over a runtime array handles indices with two digits", async () => {
+  const result = await compileAndRun(`
+    const values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    let count = 0;
+    for (const key in values) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(12);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in iterates an object with one own key", async () => {
+  const result = await compileAndRun(`
+    const record = { first: 1 };
+    let count = 0;
+    for (const key in record) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in iterates every own key of an object", async () => {
+  const result = await compileAndRun(`
+    const record = { first: 1, second: 2, third: 3, fourth: 4 };
+    let count = 0;
+    for (const key in record) {
+      count++;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(4);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in iterates numeric and string object keys", async () => {
+  const result = await compileAndRun(`
+    const record = { 3: 1, 1: 2, name: 3 };
+    let count = 0;
+    for (const key in record) {
       count++;
     }
     process.exit(count);
@@ -14,20 +92,19 @@ test("for-in iterates runtime array indices", async () => {
   expect(result.stderr).toBe("");
 });
 
-test("for-in iterates object own keys", async () => {
+test("for-in over an empty object does not iterate", async () => {
   const result = await compileAndRun(`
-    const record = { first: 1, second: 2 };
     let count = 0;
-    for (const key in record) {
+    for (const key in {}) {
       count++;
     }
     process.exit(count);
   `);
-  expect(result.exitCode).toBe(2);
+  expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
 });
 
-test("nested for-in loops keep independent iterator state", async () => {
+test("nested runtime for-in loops keep independent iterator state", async () => {
   const result = await compileAndRun(`
     const outer = [1, 2];
     const inner = [3, 4, 5];
@@ -40,5 +117,114 @@ test("nested for-in loops keep independent iterator state", async () => {
     process.exit(count);
   `);
   expect(result.exitCode).toBe(6);
+  expect(result.stderr).toBe("");
+});
+
+test("three nested runtime for-in loops keep independent iterator state", async () => {
+  const result = await compileAndRun(`
+    const first = [1, 2];
+    const second = [3, 4];
+    const third = [5, 6];
+    let count = 0;
+    for (const firstKey in first) {
+      for (const secondKey in second) {
+        for (const thirdKey in third) {
+          count++;
+        }
+      }
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(8);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in break exits the runtime array loop", async () => {
+  const result = await compileAndRun(`
+    const values = [1, 2, 3];
+    let count = 0;
+    for (const key in values) {
+      count++;
+      break;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in continue advances to the next runtime array index", async () => {
+  const result = await compileAndRun(`
+    const values = [1, 2, 3, 4];
+    let count = 0;
+    for (const key in values) {
+      count++;
+      continue;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(4);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in break exits only the inner runtime array loop", async () => {
+  const result = await compileAndRun(`
+    const outer = [1, 2, 3];
+    const inner = [4, 5, 6];
+    let count = 0;
+    for (const outerKey in outer) {
+      for (const innerKey in inner) {
+        count++;
+        break;
+      }
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(3);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in continue advances the inner runtime array loop", async () => {
+  const result = await compileAndRun(`
+    const outer = [1, 2];
+    const inner = [3, 4, 5];
+    let count = 0;
+    for (const outerKey in outer) {
+      for (const innerKey in inner) {
+        count++;
+        continue;
+      }
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(6);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in break exits the runtime object loop", async () => {
+  const result = await compileAndRun(`
+    const record = { first: 1, second: 2, third: 3 };
+    let count = 0;
+    for (const key in record) {
+      count++;
+      break;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+});
+
+test("for-in continue advances through object keys", async () => {
+  const result = await compileAndRun(`
+    const record = { first: 1, second: 2, third: 3 };
+    let count = 0;
+    for (const key in record) {
+      count++;
+      continue;
+    }
+    process.exit(count);
+  `);
+  expect(result.exitCode).toBe(3);
   expect(result.stderr).toBe("");
 });
