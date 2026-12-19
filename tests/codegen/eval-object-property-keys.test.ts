@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
+import { staticElementPropertyKey } from "../../node_modules/codegen/element-property-key";
+import { objectPropertyIntegerKey } from "../../node_modules/codegen/tables";
+import { createContext } from "../../node_modules/codegen/context";
 import { readIntern } from "../../node_modules/codegen/name";
 import {
   objectPropertySlot, PROP_BOOLEAN, PROP_FLOAT, PROP_NUMBER, PROP_OBJECT, PROP_STRING, PROP_UNDEFINED, PROP_UNKNOWN,
@@ -242,4 +245,26 @@ test("string bracket reads normalize canonical integer keys without interning th
 
   expect(readIntern("16", ctx)).toBe(-1);
   expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("numeric element-access keys normalize to tagged integer keys", () => {
+  const ast = parse("state[16];");
+  const access = ast.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  const object = ast.firstChildren[access];
+  const argument = ast.nextSiblings[object];
+  const key = staticElementPropertyKey(ast, argument, createContext());
+
+  expect(key).toBe("16");
+  expect(objectPropertyIntegerKey(key!)).toBe(-17);
+});
+
+test("string element-access keys normalize to tagged integer keys", () => {
+  const ast = parse('state["16"];');
+  const access = ast.kinds.findIndex(kind => kind === SyntaxKind.ElementAccessExpression);
+  const object = ast.firstChildren[access];
+  const argument = ast.nextSiblings[object];
+  const key = staticElementPropertyKey(ast, argument, createContext());
+
+  expect(key).toBe("16");
+  expect(objectPropertyIntegerKey(key!)).toBe(-17);
 });
