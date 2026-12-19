@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  JSON_ARRAY, JSON_FALSE, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE,
+  JSON_ARRAY, JSON_FALSE, JSON_MISSING, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE,
   parseJson,
 } from "../../node_modules/json";
 
@@ -17,6 +17,9 @@ test("JSON reads nested values from flat SoA nodes", () => {
   expect(document.kind(document.element(items, 2))).toBe(JSON_NULL);
   const nested = document.element(items, 3);
   expect(document.number(document.property(nested, "value"))).toBe(3);
+  const missing = document.property(document.root, "missing");
+  expect(missing).toBe(JSON_MISSING);
+  expect(document.kind(missing)).toBe(JSON_MISSING);
 });
 
 test("JSON decodes strings lazily, preserves negative zero, and keeps raw spans", () => {
