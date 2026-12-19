@@ -3,7 +3,7 @@ import { compile } from "../harness";
 import { createContext } from "../../node_modules/codegen/context";
 import { updateNameByOne } from "../../node_modules/codegen/eval-storage";
 import { setIntegerVariable } from "../../node_modules/codegen/eval-integers";
-import { writeIntern, writeNameLocation } from "../../name";
+import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 
 test("Number predicates fold numeric literals", () => {
   const ctx = compile(`

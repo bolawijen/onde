@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 
 test("if conditions accept truthy value expressions", () => {
   const ctx = compile("if (1 + 2) { let value = 3; }");

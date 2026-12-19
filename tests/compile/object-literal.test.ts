@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import { objectLayoutForName, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
 
 test("source object literals allocate runtime storage and bind their layout", () => {

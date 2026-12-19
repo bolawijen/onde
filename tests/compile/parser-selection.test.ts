@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "fs";
 import { parseSourceText } from "../../node_modules/parser/source";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 test("ordinary programs and the compiler compiler source use the native parser", () => {
   for (const path of ["./tests/hi.ts", "./node_modules/compiler/index.ts"]) {

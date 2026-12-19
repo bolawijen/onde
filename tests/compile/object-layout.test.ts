@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../../node_modules/codegen/tables";
-import { readIntern } from "../../name";
+import { readIntern } from "../../node_modules/codegen/name";
 import * as ts from "typescript";
 import { objectAccess } from "../../node_modules/codegen/object";
 import { isStringValue } from "../../node_modules/codegen/eval-predicates";

@@ -1,8 +1,8 @@
 import { test, expect } from "bun:test";
 import { compile, parse } from "../harness";
-import { Bytes } from "../../bytes";
-import { bufferLength, bufferSize, getBuffer } from "../../tables";
-import { SyntaxKind } from "../../node_modules/parser/syntax";
+import { Bytes } from "../../node_modules/bytes";
+import { bufferLength, bufferSize, getBuffer } from "../../node_modules/codegen/tables";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../../node_modules/ast";
 import { tableElementLoadWidth } from "../../node_modules/codegen/eval-element-access";
 import { assignTableElement } from "../../node_modules/codegen/eval-buffer-assignment";
