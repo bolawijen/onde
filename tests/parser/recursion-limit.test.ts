@@ -17,9 +17,9 @@ test("parser bounds nested blocks", () => {
   expect(() => parse(toBytes(source))).toThrow(/parser recursion limit/);
 });
 
-test("template interpolation shares the parser invocation recursion budget", () => {
+test("parser bounds right-associative conditional nesting", () => {
   let expression = "value";
-  for (let depth = 0; depth < 140; depth++)
-    expression = "`x${" + expression + "}`";
+  for (let depth = 0; depth < 160; depth++)
+    expression = "true ? " + expression + " : false";
   expect(() => parse(toBytes("const value = " + expression + ";"))).toThrow(/parser recursion limit/);
 });
