@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { generate } from "../../node_modules/compiler";
+import { generate } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";

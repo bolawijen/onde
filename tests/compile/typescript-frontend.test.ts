@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
-import { generate, generateModules, createContext, moduleImports } from "../../node_modules/compiler";
+import { generate, generateModules, createContext, moduleImports } from "../../node_modules/codegen";
 import { readIntern, readInternText, readUtf8 } from "../../name";
 import { nodeLength } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/parser/syntax";

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseSourceText } from "../../node_modules/parser/source";
-import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../node_modules/compiler";
+import { generate, generateModules, createContext, configureSelfhostContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../node_modules/codegen";
 import { loadModules } from "../../plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { readIntern, readInternText, readUtf8 } from "../../name";

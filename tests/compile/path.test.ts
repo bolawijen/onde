@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { modules as apiModules } from "../../node_modules/global/index";
-import { generate } from "../../node_modules/compiler";
+import { generate } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
 import { loadModules } from "../../plugin";
 import { dirname as pathPluginDirname } from "../../node_modules/global/path";

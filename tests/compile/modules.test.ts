@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../node_modules/compiler";
+import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../node_modules/codegen";
 import { visit } from "../../node_modules/codegen/codegen";
 import { createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
 import { parse } from "../harness";

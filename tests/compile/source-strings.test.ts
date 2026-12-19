@@ -4,7 +4,7 @@ import { ARG_STRING, readArgKind, readArgString } from "../../node_modules/codeg
 import { loadModules } from "../../plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { createContext } from "../../node_modules/codegen/context";
-import * as codegen from "../../node_modules/compiler";
+import * as codegen from "../../node_modules/codegen";
 import { SyntaxKind } from "../../node_modules/parser/syntax";
 import { evalSourceString } from "../../node_modules/codegen/tables";
 
