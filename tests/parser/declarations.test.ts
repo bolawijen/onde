@@ -1,4 +1,4 @@
-import { nodeLength } from "../../node_modules/ast";
+import { AST_PARAMETER_BYTES, nodeLength } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../../node_modules/parser/parse";
@@ -200,6 +200,15 @@ test("parses typed function parameters with default initializers", () => {
   const secondParameter = ast.nextSiblings[firstParameter];
   expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Identifier);
   expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Identifier);
+});
+
+test("classifies Uint8Array parameters as byte-buffer storage", () => {
+  const ast = parse(toBytes("function writeByte(bytes: Uint8Array) {}"));
+  const declaration = ast.firstChildren[0];
+  const name = ast.firstChildren[declaration];
+  const parameter = ast.nextSiblings[name];
+
+  expect(ast.parameterTypes[parameter]).toBe(AST_PARAMETER_BYTES);
 });
 
 test("parses generic function declarations", () => {

@@ -41,6 +41,19 @@ test("typed-array constructors copy array-like input", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Uint8Array parameters support indexed writes in source functions", () => {
+  const ctx = compile(`
+    function writeByte(bytes: Uint8Array, offset: number, value: number): void {
+      bytes[offset] = value;
+    }
+    const bytes = new Uint8Array(4);
+    writeByte(bytes, 1, 0x5a);
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("typed-array static from and of allocate concrete typed arrays", () => {
   const ctx = compile(`
     const fromValues = Uint16Array.from([2, 4, 6]);
