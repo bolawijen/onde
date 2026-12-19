@@ -40,7 +40,11 @@ test("Stage0 TypeScript frontend uses node_modules/codegen for multi-module lowe
       import type { Scalar } from "./types";
       import { add } from "./math";
       const result: Scalar = add(20, 22);
-      console.log(result);
+      if (result === 42) {
+        console.log("42");
+      } else {
+        console.log("wrong result");
+      }
     `);
 
     const ctx = buildWithCodegen(entry, output);
