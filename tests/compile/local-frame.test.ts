@@ -219,6 +219,6 @@ test("function frames bind stack-passed parameters beside local slots", async ()
 
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
-  expect(result.stdout).toBe("36\\n");
+  expect(result.stdout).toBe("36\n");
 });
 
