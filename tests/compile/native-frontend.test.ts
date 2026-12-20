@@ -431,7 +431,7 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
     const diagnostics = Array.from(ctx.warnings)
       .filter(warning => warning.includes("recursion limit") || warning.includes("cannot be lowered"))
       .slice(0, 20);
-    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; candidates: ${JSON.stringify(visitCandidates)}; codegen source functions: ${JSON.stringify(codegenSourceFunctions.slice(0, 80))}; diagnostics: ${diagnostics.join(" | ")}`);
+    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; candidates: ${JSON.stringify(visitCandidates)}; codegen source functions: ${JSON.stringify(codegenSourceFunctions.slice(0, 80))}; all warnings: ${Array.from(ctx.warnings).slice(0, 60).join(" | ")}`);
   }
   expect(visitIndices.length).toBeGreaterThanOrEqual(2);
 
