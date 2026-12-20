@@ -54,7 +54,7 @@
 
 // test("compile: standalone mmap does not consume a variable register", async () => {
 //   const { compile } = await import("../harness");
-//   const ctx = compile("Bun.mmap(32);");
+//   const ctx = compile('import { mmap } from "mmap"; mmap(32);');
 //   expect(ctx.vars).toHaveLength(0);
 // });
 
