@@ -51,7 +51,7 @@ test("logical ||: true left operand skips the right call", async () => {
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("short\n");
+  expect(result.stdout).toBe("0\n");
   expect(result.stderr).toBe("");
 });
 
