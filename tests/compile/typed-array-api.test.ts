@@ -163,3 +163,40 @@ test("Uint32Array declarations preserve memory through indexed stores and reads"
   expect(program.stdout).toBe("42\\n");
   expect(program.stderr).toBe("");
 });
+
+async function expectUint32Stage(source: string, stdout: string): Promise<void> {
+  const program = await compileAndRun(source);
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe(stdout);
+  expect(program.stderr).toBe("");
+}
+
+test("Uint32Array allocation alone keeps later execution alive", async () => {
+  await expectUint32Stage(`
+    const values = new Uint32Array(4);
+    console.log(7);
+  `, "7\\n");
+});
+
+test("Uint32Array indexed stores keep later execution alive", async () => {
+  await expectUint32Stage(`
+    const values = new Uint32Array(4);
+    values[0] = 3;
+    values[1] = 5;
+    values[2] = 7;
+    values[3] = 42;
+    console.log(7);
+  `, "7\\n");
+});
+
+test("Uint32Array indexed loads keep later execution alive", async () => {
+  await expectUint32Stage(`
+    const values = new Uint32Array(4);
+    values[0] = 3;
+    values[1] = 5;
+    values[2] = 7;
+    values[3] = 42;
+    const result = values[3];
+    console.log(7);
+  `, "7\\n");
+});
