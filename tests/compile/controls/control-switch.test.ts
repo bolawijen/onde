@@ -50,3 +50,25 @@
 //   rmSync(out, { force: true });
 //   expect(result).toBe("body\nbody");
 // });
+
+
+import { expect, test } from "bun:test";
+import { compileAndRun } from "../../harness";
+
+test("switch statement selects the matching case at runtime", async () => {
+  const result = await compileAndRun(`
+    const value = 2;
+    switch (value) {
+      case 1:
+        console.log("one");
+        break;
+      case 2:
+        console.log("two");
+        break;
+    }
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("two\\n");
+  expect(result.stderr).toBe("");
+});
