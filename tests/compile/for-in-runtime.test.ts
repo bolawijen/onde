@@ -146,6 +146,7 @@ test("for-in break exits the runtime array loop", async () => {
       count++;
       break;
     }
+    console.log(count);
     process.exit(count);
   `);
   expect(result.exitCode).toBe(1);

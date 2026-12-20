@@ -403,15 +403,25 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
   const codegenModule = modules.find(module => module.sourceId.endsWith("/node_modules/codegen/codegen.ts"));
   expect(codegenModule).toBeDefined();
 
-  const visitIndices = ctx.funcIdentifierIndexes.map((_, index) => index).filter(index =>
-    readInternText(functionIdentifierId(index, ctx), ctx) === "visit" &&
-    ctx.funcSources[index] === codegenModule?.ast
+  const namedVisitIndices = ctx.funcIdentifierIndexes.map((_, index) => index).filter(index =>
+    readInternText(functionIdentifierId(index, ctx), ctx) === "visit"
   );
+  const visitCandidates = namedVisitIndices.map(index => ({
+    index,
+    sourceMatches: ctx.funcSources[index] === codegenModule?.ast,
+    ownerMatches: ctx.funcOwnerSources[index] === codegenModule?.ast,
+    sourceNodeCount: "nodeCount" in (ctx.funcSources[index] ?? {})
+      ? (ctx.funcSources[index] as AstTable).nodeCount : -1,
+    ownerNodeCount: "nodeCount" in (ctx.funcOwnerSources[index] ?? {})
+      ? (ctx.funcOwnerSources[index] as AstTable).nodeCount : -1,
+    parameterCount: ctx.funcParamCounts[index],
+  }));
+  const visitIndices = namedVisitIndices.filter(index => ctx.funcSources[index] === codegenModule?.ast);
   if (visitIndices.length < 2) {
     const diagnostics = Array.from(ctx.warnings)
       .filter(warning => warning.includes("recursion limit") || warning.includes("cannot be lowered"))
       .slice(0, 20);
-    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; diagnostics: ${diagnostics.join(" | ")}`);
+    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; candidates: ${JSON.stringify(visitCandidates)}; diagnostics: ${diagnostics.join(" | ")}`);
   }
   expect(visitIndices.length).toBeGreaterThanOrEqual(2);
 
