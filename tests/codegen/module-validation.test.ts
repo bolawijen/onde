@@ -74,8 +74,14 @@ test("module validation continues after duplicate exported top-level state", () 
 
   expect(validateLinkedDependencies(dependencies, ctx)).toBe(false);
   expect(ctx.warningMessages).toHaveLength(2);
-  expect(ctx.warningMessages[0]).toContain("/src/second.ts at byte 0");
-  expect(ctx.warningMessages[1]).toContain("/src/third.ts at byte 0");
+  const secondStatement = dependencies[1].ast.firstChildren[0];
+  const thirdStatement = dependencies[2].ast.firstChildren[0];
+  expect(ctx.warningMessages[0]).toContain(
+    "/src/second.ts at byte " + dependencies[1].ast.starts[secondStatement],
+  );
+  expect(ctx.warningMessages[1]).toContain(
+    "/src/third.ts at byte " + dependencies[2].ast.starts[thirdStatement],
+  );
 });
 
 test("module validation accepts supported constant state in linked modules", () => {

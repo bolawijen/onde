@@ -631,7 +631,7 @@ test("linker rejects duplicate module specifiers", () => {
     { specifier: "./dep", source },
   ]);
 
-  expect(Array.from(ctx.warnings)).toEqual(['duplicate linked module specifier']);
+  expect(Array.from(ctx.warnings)).toEqual(['duplicate linked module specifier: ./dep']);
 });
 
 test("linker erases explicit type-only named imports", () => {
