@@ -1,23 +1,32 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { SYS_MMAP } from "../../node_modules/codegen/syscall";
+import { SYS_CLOCK_GETTIME, SYS_MMAP } from "../../node_modules/codegen/syscall";
 
-function expectMmapEmitter(source: string): void {
+function expectSyscallEmitter(source: string, syscallNumber: number): void {
   const ctx = compile(source);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  const syscall = [0xb8, SYS_MMAP, 0, 0, 0];
+  const syscall = [0xb8, syscallNumber, 0, 0, 0];
   expect(code.some((_, index) =>
     index + syscall.length <= code.length &&
     syscall.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
 }
 
-test('bun is a registered builtin module imported by its bare package specifier', () => {
-  expectMmapEmitter('import { mmap } from "bun"; const memory = mmap(4096);');
+test('mmap is a registered builtin module imported by its bare package specifier', () => {
+  expectSyscallEmitter('import { mmap } from "mmap"; const memory = mmap(4096);', SYS_MMAP);
 });
 
-test("Bun is a registered global namespace backed by the same bun module emitter", () => {
-  expectMmapEmitter("const memory = Bun.mmap(4096);");
+test('bun remains a registered builtin module imported by its bare package specifier', () => {
+  expectSyscallEmitter('import { nanoseconds } from "bun"; const elapsed = nanoseconds();', SYS_CLOCK_GETTIME);
+});
+
+test("Bun remains a registered global namespace backed by its bun module emitters", () => {
+  expectSyscallEmitter("const elapsed = Bun.nanoseconds();", SYS_CLOCK_GETTIME);
+});
+
+test("Bun.mmap is no longer exported from the Bun namespace", () => {
+  const ctx = compile("const memory = Bun.mmap(4096);");
+  expect(Array.from(ctx.warnings)).toContain('plugin function "Bun.mmap" has no registered emitter');
 });
