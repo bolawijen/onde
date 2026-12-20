@@ -160,6 +160,6 @@ test("for statement skips the body when its initial condition is false", async (
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("after\\n");
+  expect(result.stdout).toBe("after\n");
   expect(result.stderr).toBe("");
 });
