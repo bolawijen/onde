@@ -51,7 +51,11 @@ jobs:
             bun ./node_modules/onde/index.ts build /tmp/ondering-kernel-smoke.ts \
               --target kernel -o /tmp/ondering.ko
           readelf -h /tmp/ondering.ko | grep -E "Type:.*REL"
-          readelf -W -S /tmp/ondering.ko | grep -F "__versions"
+          sections="$(readelf -W -S /tmp/ondering.ko)"
+          printf '%s\\n' "$sections" | grep -Eq "__versions|__version_ext_crcs"
+          if printf '%s\\n' "$sections" | grep -q "__version_ext_crcs"; then
+            printf '%s\\n' "$sections" | grep -q "__version_ext_names"
+          fi
           modinfo -F vermagic /tmp/ondering.ko | grep -F "$(uname -r)"
           modinfo -F license /tmp/ondering.ko | grep -Fx GPL
 
