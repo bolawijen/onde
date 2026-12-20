@@ -134,7 +134,7 @@ test("module linking still rejects namespace imports used as runtime values", ()
   );
 });
 
-test("module import enumeration excludes bootstrap-only imports", () => {
+test("module import enumeration retains the global registry dependency", () => {
   const table = sourceTable(`
     import { parseTypeScriptSource } from "./parser/typescript";
     import "../global/index";
@@ -144,13 +144,15 @@ test("module import enumeration excludes bootstrap-only imports", () => {
   `);
 
   expect(moduleImports(table)).toEqual([
+    "../global/index",
     "./codegen/module-resolver",
     "./codegen/module-linking",
   ]);
-  expect(moduleImportCount(table)).toBe(2);
-  expect(moduleImportAt(table, 0)).toBe("./codegen/module-resolver");
-  expect(moduleImportAt(table, 1)).toBe("./codegen/module-linking");
-  expect(moduleImportAt(table, 2)).toBeUndefined();
+  expect(moduleImportCount(table)).toBe(3);
+  expect(moduleImportAt(table, 0)).toBe("../global/index");
+  expect(moduleImportAt(table, 1)).toBe("./codegen/module-resolver");
+  expect(moduleImportAt(table, 2)).toBe("./codegen/module-linking");
+  expect(moduleImportAt(table, 3)).toBeUndefined();
 });
 
 test("module resolver accepts one legacy importer-scoped dependency", () => {
