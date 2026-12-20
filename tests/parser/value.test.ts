@@ -275,6 +275,14 @@ test("decimal byte parsing matches binary64 rounding for 17-digit values", () =>
   ]);
 });
 
+test("clamps large numeric exponents without a nested Math.min call", () => {
+  const ast = parse(toBytes("[1e999999, 1e-999999];"));
+  const values = Array.from(ast.kinds).flatMap((kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? [numericLiteralValue(ast, index)] : [],
+  );
+  expect(values[0]).toBe(Infinity);
+  expect(values[1]).toBe(0);
+});
 test("rejects misplaced numeric separators and incomplete exponents", () => {
   for (const literal of ["1__2", "1_", "1_.2", "1._2", "1e", "1e+", "1e_2", "0x_FF", "0b1_"]) {
     expect(() => parse(toBytes(`[${literal}];`))).toThrow();
