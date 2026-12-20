@@ -181,7 +181,7 @@ test("kernel codegen emits extended module_layout version metadata", () => {
     expect(names).toBeDefined();
     expect(u32(bytes, crcs!.offset)).toBe(0x87654321);
     expect(bytes.toString("utf8", names!.offset, names!.offset + names!.size))
-      .toBe("module_layout\\0");
+      .toBe("module_layout\0");
   } finally {
     rmSync(output, { force: true });
   }
