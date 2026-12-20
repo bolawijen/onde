@@ -3,7 +3,8 @@ import { Bytes } from "../../node_modules/bytes";
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
-import { createContext } from "../../node_modules/codegen/context";
+import { createContext, namespaceConstant } from "../../node_modules/codegen/context";
+import { readNumericConstant, writeIntern } from "../../node_modules/codegen/name";
 import {
   moduleImportAt,
   moduleImportCount,
@@ -51,6 +52,27 @@ test("module linking accepts namespace members exported by the linked dependency
   expect(ctx.warningMessages).toEqual([]);
 });
 
+test("module linking resolves exported namespace numeric constants", () => {
+  const entry = sourceTable('import * as elf from "./dep"; const offset = elf.ELF_CODE_OFFSET;');
+  const dependency = sourceTable("export const ELF_CODE_OFFSET = 0xe8;");
+  const ctx = linkedModuleContext();
+
+  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(true);
+  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("ELF_CODE_OFFSET", ctx), ctx);
+  expect(constant).toBeDefined();
+  expect(readNumericConstant(constant!, ctx)).toBe(0xe8);
+});
+
+test("module linking resolves aliased exported namespace numeric constants", () => {
+  const entry = sourceTable('import * as elf from "./dep"; const offset = elf.PUBLIC_OFFSET;');
+  const dependency = sourceTable("const localOffset = 0x1000; export { localOffset as PUBLIC_OFFSET };");
+  const ctx = linkedModuleContext();
+
+  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(true);
+  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("PUBLIC_OFFSET", ctx), ctx);
+  expect(constant).toBeDefined();
+  expect(readNumericConstant(constant!, ctx)).toBe(0x1000);
+});
 test("module linking rejects namespace members absent from the linked dependency", () => {
   const entry = sourceTable('import * as dep from "./dep"; const value = dep.missing;');
   const dependency = sourceTable("export const value = 1;");
