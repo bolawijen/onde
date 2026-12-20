@@ -9,8 +9,12 @@ permissions:
 
 jobs:
   test:
-    name: Test suites
-    runs-on: ubuntu-latest
+    name: Test suites (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04]
     timeout-minutes: 15
     steps:
       - name: Checkout
