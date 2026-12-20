@@ -5,6 +5,12 @@ import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global";
+import {
+  AST_PARAMETER_UINT8_ARRAY, AST_PARAMETER_INT8_ARRAY,
+  AST_PARAMETER_UINT16_ARRAY, AST_PARAMETER_INT16_ARRAY,
+  AST_PARAMETER_UINT32_ARRAY, AST_PARAMETER_INT32_ARRAY,
+  AST_PARAMETER_UINT64_ARRAY, AST_PARAMETER_FLOAT64_ARRAY,
+} from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
@@ -108,10 +114,15 @@ test("parser preserves each typed-array parameter annotation", () => {
     "function copy(u8: Uint8Array, i8: Int8Array, u16: Uint16Array, i16: Int16Array, " +
     "u32: Uint32Array, i32: Int32Array, u64: Uint64Array, f64: Float64Array) {}",
   );
-  const expected = [11, 12, 13, 14, 15, 16, 17, 18];
+  const expected = [
+    AST_PARAMETER_UINT8_ARRAY, AST_PARAMETER_INT8_ARRAY,
+    AST_PARAMETER_UINT16_ARRAY, AST_PARAMETER_INT16_ARRAY,
+    AST_PARAMETER_UINT32_ARRAY, AST_PARAMETER_INT32_ARRAY,
+    AST_PARAMETER_UINT64_ARRAY, AST_PARAMETER_FLOAT64_ARRAY,
+  ];
   const actual: number[] = [];
   for (let node = 0; node < table.kinds.length; node++)
-    if (table.kinds[node] === SyntaxKind.Parameter) actual.push(table.parameterTypes[node]);
+    if (table.parameterTypes[node] !== 0) actual.push(table.parameterTypes[node]);
   expect(actual).toEqual(expected);
 });
 
