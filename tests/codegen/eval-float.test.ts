@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../node_modules/codegen";
 import { expr as evaluateExpression } from "../../node_modules/codegen/eval";
-import * as ts from "../../lib/typescript.js";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global/index";
 import { readIntern } from "../../node_modules/codegen/name";
@@ -246,27 +245,20 @@ test("native Math.max calls retain the JavaScript number typeof result", () => {
 });
 
 
-test("TypeScript AST Math.max resolves through the global API registry", () => {
-  const source = ts.createSourceFile(
-    "math.ts", "Math.max(...[-1.5, 2.25]);", ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
-  );
-  const statement = source.statements[0];
-  if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression))
-    throw new Error("expected a Math.max call expression");
-
+test("AST-table Math.max resolves through the global primitive/API registry", () => {
+  const source = parse("Math.max(...[-1.5, 2.25]);");
+  const callIndex = source.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
   const ctx = createGlobalContext();
-  expect(evaluateExpression(0, statement.expression, ctx)).toBe(true);
+  expect(callIndex).toBeGreaterThanOrEqual(0);
+  expect(evaluateExpression(0, source, ctx, callIndex)).toBe(true);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(containsFloatOperation(ctx, 0x5f)).toBe(true);
 
-  const invalidSource = ts.createSourceFile(
-    "invalid-math.ts", 'Math.max("not a number", 2);', ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
-  );
-  const invalidStatement = invalidSource.statements[0];
-  if (!ts.isExpressionStatement(invalidStatement) || !ts.isCallExpression(invalidStatement.expression))
-    throw new Error("expected an invalid Math.max call expression");
+  const invalidSource = parse('Math.max("not a number", 2);');
+  const invalidCallIndex = invalidSource.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
   const invalidContext = createGlobalContext();
-  expect(evaluateExpression(0, invalidStatement.expression, invalidContext)).toBe(false);
+  expect(invalidCallIndex).toBeGreaterThanOrEqual(0);
+  expect(evaluateExpression(0, invalidSource, invalidContext, invalidCallIndex)).toBe(false);
   expect(invalidContext.instructs.length).toBe(0);
   expect(Array.from(invalidContext.warnings).some(warning =>
     warning.includes("Math.max arguments must be numeric expressions"),
