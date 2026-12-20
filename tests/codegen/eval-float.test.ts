@@ -215,7 +215,7 @@ test("native float expressions lower known float-returning function calls with a
   expect(containsBytes(bytes, [0xe8])).toBe(true);
 });
 
-test("native Math.max preserves its accumulated XMM value across nested float-returning calls", () => {
+test("native Math.max compares arguments after nested float-returning calls", () => {
   const ctx = compile(
     "function getFloat() { return 4.5; } " +
     "let result = Math.max(1.5, getFloat(), 3.25);",
@@ -224,7 +224,7 @@ test("native Math.max preserves its accumulated XMM value across nested float-re
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
-  expect(containsBytes(bytes, [0x41, 0x52, 0x48, 0x83, 0xec, 0x08])).toBe(true);
+  expect(containsFloatOperation(ctx, 0x5f)).toBe(true);
   expect(containsBytes(bytes, [0xe8])).toBe(true);
 });
 

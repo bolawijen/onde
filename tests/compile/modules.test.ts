@@ -39,7 +39,8 @@ test("Math global namespace exposes only the max API handler", () => {
 
 test("Math.max resolves through the registered global API module", () => {
   const ctx = createContext();
-  const result = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), loadModules(globalModules), ctx);
+  ctx.modules = loadModules(globalModules);
+  const result = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), [], ctx);
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
 });
