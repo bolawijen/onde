@@ -147,6 +147,6 @@ test("for statement runs its body while the condition holds", async () => {
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("x\\nx\\nx\\n");
+  expect(result.stdout).toBe("x\nx\nx\n");
   expect(result.stderr).toBe("");
 });
