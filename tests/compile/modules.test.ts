@@ -2096,7 +2096,7 @@ test("linker materializes multi-declarator constants before resolving multiple n
 
 test("namespace imports resolve identical public aliases from separate modules", () => {
   const ctx = link(
-    'import * as first from "./first"; import * as second from "./second"; let result = first.api() + second.api();',
+    'import * as first from "./first"; import * as second from "./second"; first.api(); second.api();',
     [
       {
         specifier: "./first",
