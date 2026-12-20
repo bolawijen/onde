@@ -414,6 +414,51 @@ test("linked compiler module lowers aliased path.resolve after guarded parameter
   expect(code.some((_, index) => code[index] === 0xb8 && code[index + 1] === 0x09)).toBe(true);
 });
 
+test("linked path plugin remains callable after earlier imported helper calls", () => {
+  const ctx = createContext();
+  configureBuildContext(ctx, loadModules(globalModules));
+
+  generateModules(
+    parse('import { build } from "./compiler"; const result = build("/src/main.ts", "/tmp/out");'),
+    [
+      {
+        specifier: "./compiler",
+        ast: parse(`
+          import { createContext } from "./context";
+          import { loadModules, configureBuildContext } from "./plugin";
+          import { resolve as pathResolve } from "path";
+          export function build(sourcePath: string, out: string) {
+            if (typeof sourcePath !== "string") throw new TypeError("invalid input");
+            if (sourcePath === "") throw new TypeError("invalid input");
+            if (typeof out !== "string") throw new TypeError("invalid output");
+            if (out === "") throw new TypeError("invalid output");
+            const context = createContext();
+            const pluginModules = loadModules();
+            configureBuildContext(context, pluginModules);
+            const entryId = pathResolve(sourcePath);
+            return entryId;
+          }
+        `),
+      },
+      {
+        specifier: "./context",
+        ast: parse("export function createContext() { return 1; }"),
+      },
+      {
+        specifier: "./plugin",
+        ast: parse("export function loadModules() { return 2; } export function configureBuildContext(context, modules) { return 0; }"),
+      },
+    ],
+    ctx,
+    "/src/entry.ts",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  expect(code.some((_, index) => code[index] === 0xb8 && code[index + 1] === 0x09)).toBe(true);
+});
+
 test("linked dependency resolves a named plugin import", () => {
   const ctx = createContext();
   ctx.modules = pluginModuleTable(
