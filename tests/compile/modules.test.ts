@@ -384,6 +384,36 @@ test("linker resolves function calls across transitive modules in either order",
   expect(ctx.callFuncs).toEqual([0, 1, 1]);
 });
 
+test("linked compiler module lowers aliased path.resolve after guarded parameters", () => {
+  const ctx = createContext();
+  ctx.modules = loadModules(globalModules);
+
+  generateModules(
+    parse('import { build } from "./compiler"; const result = build("/src/main.ts", "/tmp/out");'),
+    [{
+      specifier: "./compiler",
+      ast: parse(`
+        import { resolve as pathResolve } from "path";
+        export function build(sourcePath: string, out: string) {
+          if (typeof sourcePath !== "string") throw new TypeError("invalid input");
+          if (sourcePath === "") throw new TypeError("invalid input");
+          if (typeof out !== "string") throw new TypeError("invalid output");
+          if (out === "") throw new TypeError("invalid output");
+          const entryId = pathResolve(sourcePath);
+          return entryId;
+        }
+      `),
+    }],
+    ctx,
+    "/src/entry.ts",
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  expect(code.some((_, index) => code[index] === 0xb8 && code[index + 1] === 0x09)).toBe(true);
+});
+
 test("linked dependency resolves a named plugin import", () => {
   const ctx = createContext();
   ctx.modules = pluginModuleTable(
