@@ -7,6 +7,7 @@ import { createContext } from "../../node_modules/codegen/context";
 import * as codegen from "../../node_modules/codegen";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { evalSourceString } from "../../node_modules/codegen/tables";
+import { writeIntern } from "../../node_modules/codegen/name";
 
 function compileWithPlugins(source: string) {
   const ctx = createContext();
@@ -104,6 +105,40 @@ test("source templates stringify runtime integer interpolations", () => {
   ].join("\n"));
 
   expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("global String.fromCharCode folds constant code units and surrogate pairs", () => {
+  const ctx = compileWithPlugins([
+    "const value = String.fromCharCode(65, 0xd83d, 0xde00);",
+  ].join("\n"));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("global String.fromCharCode accepts runtime integer code units", () => {
+  const ctx = compileWithPlugins([
+    "let code = 65;",
+    "const value = String.fromCharCode(code);",
+  ].join("\n"));
+  const valueId = writeIntern("value", ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.runtimeStringVars[valueId]).toBe(1);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("global String.fromCharCode joins runtime surrogate pairs", () => {
+  const ctx = compileWithPlugins([
+    "let high = 0xd83d;",
+    "let low = 0xde00;",
+    "const value = String.fromCharCode(high, low);",
+  ].join("\n"));
+  const valueId = writeIntern("value", ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.runtimeStringVars[valueId]).toBe(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
