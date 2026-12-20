@@ -1,0 +1,4 @@
+*.o
+*.a
+/tests/abi_test
+/tests/scheduler_test
