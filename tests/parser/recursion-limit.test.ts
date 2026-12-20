@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 test("parser rejects deeply nested unary expressions before overflowing the stack", () => {
   const source = "!".repeat(160) + "true;";
