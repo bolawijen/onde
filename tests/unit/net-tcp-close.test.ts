@@ -70,16 +70,27 @@ test("TCP server sends FIN only after every response byte is acknowledged", () =
   const dataNext = s.table.sendNext[0];
   resetTCPActionBatch(s.actions);
 
-  const dataAck = packet(TCP_FLAG_ACK, 101, dataNext);
+  const firstAck = packet(TCP_FLAG_ACK, 101, dataNext);
   processTCPServerSegment(
-    s.table, dataAck.ip, 0, dataAck.tcp, 0,
+    s.table, firstAck.ip, 0, firstAck.tcp, 0,
     s.listener, s.actions, s.events, 20, s.queue,
   );
   expect(s.table.pendingPayloadLength[0]).toBe(0);
   expect(pollTCPTransmit(s.table, s.queue, 21, s.actions)).toBe(1);
+  expect(s.actions.flags[0] & TCP_FLAG_FIN).toBe(0);
+  const finalDataNext = s.table.sendNext[0];
+  resetTCPActionBatch(s.actions);
+
+  const finalAck = packet(TCP_FLAG_ACK, 101, finalDataNext);
+  processTCPServerSegment(
+    s.table, finalAck.ip, 0, finalAck.tcp, 0,
+    s.listener, s.actions, s.events, 30, s.queue,
+  );
+  expect(s.table.pendingPayloadLength[0]).toBe(0);
+  expect(pollTCPTransmit(s.table, s.queue, 31, s.actions)).toBe(1);
   expect(s.actions.flags[0] & TCP_FLAG_FIN).toBe(TCP_FLAG_FIN);
   expect(s.table.state[0]).toBe(TCP_STATE_FIN_WAIT_1);
-  expect(s.table.sendNext[0]).toBe(dataNext + 1);
+  expect(s.table.sendNext[0]).toBe(finalDataNext + 1);
 });
 
 test("TCP active close completes FIN_WAIT_1, FIN_WAIT_2, and TIME_WAIT", () => {
