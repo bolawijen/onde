@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen";
-import { pluginCall } from "../../node_modules/codegen/source-plugin-calls";
+import { pluginCall } from "../../node_modules/codegen/source-calls";
 import { ARG_NUMBER, readArgKind, readArgNumber } from "../../node_modules/codegen/args";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { SyntaxKind } from "../../node_modules/syntax";
