@@ -148,8 +148,7 @@ test("for-in break exits the runtime array loop", async () => {
     console.log(count);
     process.exit(count);
   `);
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toBe("");
+  expect(result).toEqual({ exitCode: 1, stdout: "1\n", stderr: "" });
 });
 
 test("for-in continue advances to the next runtime array index", async () => {
