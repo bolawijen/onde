@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
-import { Infinity as GLOBAL_INFINITY, NaN as GLOBAL_NAN } from "../../node_modules/global/index";
 
 const pluginModules = loadModules(apiModules);
 
@@ -67,15 +66,26 @@ test("Error family function calls and constructors lower with shared message han
   }
 });
 
-test("primitive numeric globals are exported as values, not API modules", () => {
-  expect(GLOBAL_NAN).toBeNaN();
-  expect(GLOBAL_INFINITY).toBe(Number.POSITIVE_INFINITY);
-  expect(pluginModules[0]).not.toContain("NaN");
-  expect(pluginModules[0]).not.toContain("Infinity");
-
+test("NaN and Infinity identifiers emit their IEEE-754 payloads", () => {
   const ctx = compile("const nan = NaN; const infinity = Infinity;");
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-  expect(ctx.floatVars.some(value => value === 1)).toBe(true);
+
+  const code = Array.from(ctx.instructs);
+  const hasImmediate = (high: number): boolean => {
+    for (let index = 0; index <= code.length - 12; index++) {
+      if (code[index] === 0x48 && code[index + 1] === 0xb8 &&
+          code[index + 2] === 0 && code[index + 3] === 0 &&
+          code[index + 4] === 0 && code[index + 5] === 0 &&
+          code[index + 6] === 0 && code[index + 7] === 0 &&
+          code[index + 8] === (high & 0xff) &&
+          code[index + 9] === ((high >>> 8) & 0xff) &&
+          code[index + 10] === ((high >>> 16) & 0xff) &&
+          code[index + 11] === ((high >>> 24) & 0xff))
+        return true;
+    }
+    return false;
+  };
+  expect(hasImmediate(0x7ff80000)).toBe(true);
+  expect(hasImmediate(0x7ff00000)).toBe(true);
 });
