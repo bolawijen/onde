@@ -107,3 +107,17 @@
 
 //   expect(result).toBe("a\nb\nc");
 // });
+
+
+import { expect, test } from "bun:test";
+import { compileAndRun } from "../../harness";
+
+test("for-of statement iterates array literal elements in order", async () => {
+  const result = await compileAndRun(
+    'for (const value of ["a", "b", "c"]) console.log(value);',
+  );
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe(["a", "b", "c", ""].join("\\n"));
+  expect(result.stderr).toBe("");
+});
