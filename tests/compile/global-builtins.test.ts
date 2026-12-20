@@ -68,7 +68,7 @@ test("Error family function calls and constructors lower with shared message han
 });
 
 test("NaN and Infinity identifiers emit their IEEE-754 payloads", () => {
-  const ctx = compile("let nan = NaN; let infinity = Infinity;");
+  const ctx = compile('let nan = NaN; let infinity = Infinity; if (nan === infinity) throw new Error("unreachable");');
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.primitiveRegistryLoaded).toBe(true);
