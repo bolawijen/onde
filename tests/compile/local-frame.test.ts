@@ -236,6 +236,6 @@ test("module arrow frames apply default parameters before local execution", asyn
 
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
-  expect(result.stdout).toBe("16\\n10\\n");
+  expect(result.stdout).toBe("16\n10\n");
 });
 
