@@ -374,6 +374,16 @@ test("packed string literals decode hexadecimal, Unicode, and identity escapes",
   expect(astLiteralText(ast, literal)).toBe("AB😀q");
 });
 
+test("packed empty string literals remain valid zero-byte segments", () => {
+  const ast = parseSource('const empty = "";');
+  const literal = ast.kinds.findIndex((kind) => kind === SyntaxKind.StringLiteral);
+
+  expect(literal).toBeGreaterThanOrEqual(0);
+  expect(astLiteralIsValid(ast, literal)).toBe(true);
+  expect(astLiteralText(ast, literal)).toBe("");
+  expect(ast.literalLengths[literal]).toBe(0);
+});
+
 test("packed string literals reject malformed hexadecimal and Unicode escapes", () => {
   for (const source of [
     'const message = "\\x4";',
