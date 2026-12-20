@@ -167,3 +167,21 @@ test("if comparisons accept typed-array element accumulation", () => {
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
+
+test("condition recursion depth is isolated per compiler context", () => {
+  const first = compile(`
+    let value = 3;
+    if ((value > 0 || value < -1) && value !== 2) {
+      if (!(value === 0)) { let result = 1; }
+    }
+  `);
+  const second = compile("if (2 < 3) { let result = 1; }");
+
+  expect(Array.from(first.warnings)).toEqual([]);
+  expect(Array.from(second.warnings)).toEqual([]);
+  expect(first.tableConditionDepth).toBe(0);
+  expect(first.conditionResolutionDepth).toBe(0);
+  expect(second.tableConditionDepth).toBe(0);
+  expect(second.conditionResolutionDepth).toBe(0);
+});
+
