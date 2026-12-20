@@ -137,5 +137,6 @@ test("TCP passive close sends FIN in LAST_ACK and frees the row after its ACK", 
     s.listener, s.actions, s.events, 12, s.queue,
   );
   expect(s.table.state[0]).toBe(TCP_STATE_CLOSED);
-  expect(s.events.kinds[0]).toBe(TCP_EVENT_CLOSE);
+  expect(s.events.count).toBe(2);
+  expect(s.events.kinds[1]).toBe(TCP_EVENT_CLOSE);
 });
