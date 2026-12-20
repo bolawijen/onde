@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { serve, writeHTTPResponseForConnection } from "../../node_modules/http";
+import { serve } from "../../node_modules/http";
 import {
   createPacketBatch,
   createTCPServerNetwork,
@@ -183,18 +183,17 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
     backend,
     clock: () => 100,
     maxPolls: 6,
-    handler(parser, connectionId, output) {
-      const target = String.fromCharCode(...parser.data.subarray(
-        parser.targetOffsets[connectionId],
-        parser.targetOffsets[connectionId] + parser.targetLengths[connectionId],
-      ));
-      expect(target).toBe("/hello");
-      const body = new TextEncoder().encode("hello from serve");
-      const written = writeHTTPResponseForConnection(
-        parser, output, connectionId, 200, body,
-        { contentType: "text/plain", close: true },
-      );
-      expect(written).toBeGreaterThan(0);
+    fetch(request) {
+      expect(request.method).toBe("GET");
+      expect(request.target).toBe("/hello");
+      expect(request.host).toBe("example.test");
+      expect(request.header("connection")).toBe("close");
+      return {
+        status: 200,
+        body: "hello from serve",
+        contentType: "text/plain",
+        close: true,
+      };
     },
   });
 
@@ -225,5 +224,5 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
 });
 
 test("http.serve rejects missing backend/handler and closes on stop predicate", () => {
-  expect(() => serve({} as any)).toThrow("http.serve requires network, backend, handler, and clock");
+  expect(() => serve({} as any)).toThrow("http.serve requires network, backend, exactly one handler or fetch, and clock");
 });
