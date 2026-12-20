@@ -13,6 +13,7 @@ import { exportedLocalName, exportedNames } from "../../node_modules/codegen/mod
 import { loadModuleGraph } from "../../node_modules/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 import type * as ts from "typescript";
+import { modules as globalModules } from "../../node_modules/global/index";
 
 function pluginModuleTable(
   specifier: string,
@@ -27,6 +28,20 @@ function parseNativeSource(source: string) {
   bytes.writeUtf8(source);
   return parseSource(bytes);
 }
+
+
+test("Math runtime plugin exposes only max, not compiler lowering hooks", () => {
+  const math = globalModules.find(module => module[0] === "Math");
+  expect(math).toBeDefined();
+  expect(math?.[2]).toEqual(["max"]);
+  expect(math?.[3]).toHaveLength(1);
+});
+
+test("Math.max lowers through named compiler hooks without module mutations", () => {
+  const ctx = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), [], createContext());
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
 
 test("named export aliases resolve to their local symbol", () => {
   const source = parse("function internal() { return 1; } export { internal as public };");
