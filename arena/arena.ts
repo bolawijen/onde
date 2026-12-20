@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { arenaRunSource, expectedResultExitCode, expectedResultStdout } from "./result-validation";
+import { arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
 
 interface ArenaCase {
   file: string;
@@ -159,7 +159,7 @@ function validateOutput(
   if (result.exitCode !== expectedExit)
     return stage + " exit code mismatch: expected " + expectedExit + ", received " +
       result.exitCode + (result.stderr ? "\nstderr:\n" + result.stderr : "");
-  if (result.stdout !== expectedOutput)
+  if (!matchesExpectedResultStdout(arenaCase!.resultType, result.stdout, expectedOutput))
     return stage + " stdout mismatch: expected " + JSON.stringify(expectedOutput) +
       ", received " + JSON.stringify(result.stdout);
   if (result.stderr.trim().length > 0)
