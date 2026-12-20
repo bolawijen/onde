@@ -53,6 +53,6 @@ test("Onde builds and runs http.serve with the SoA packet backend contract", asy
 
   const result = await compileAndRun(source);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n");
+  expect(result.stdout).toBe("0\n");
   expect(result.stderr).toBe("");
 });
