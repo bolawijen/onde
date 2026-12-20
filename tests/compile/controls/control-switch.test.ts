@@ -69,6 +69,6 @@ test("switch statement selects the matching case at runtime", async () => {
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("two\\n");
+  expect(result.stdout).toBe(["two", ""].join(String.fromCharCode(10)));
   expect(result.stderr).toBe("");
 });
