@@ -99,7 +99,7 @@ static struct onde_task *injection_pop(struct onde_injection_queue *queue)
     } else if (difference < 0) {
       return NULL;
     } else {
-      position = atomic_load_explicit(&queue->enqueue_position, memory_order_relaxed);
+      position = atomic_load_explicit(&queue->dequeue_position, memory_order_relaxed);
     }
   }
 
@@ -110,15 +110,6 @@ static struct onde_task *injection_pop(struct onde_injection_queue *queue)
   return task;
 }
 
-int onde_task_park(struct onde_task *task)
-{
-  if (!task)
-    return -EINVAL;
-  uint32_t expected = ONDE_TASK_RUNNING;
-  return atomic_compare_exchange_strong_explicit(&task->state, &expected, ONDE_TASK_WAITING,
-    memory_order_acq_rel, memory_order_acquire) ? 0 : -EALREADY;
-}
-
 void onde_task_init(struct onde_task *task, onde_task_resume_fn resume, void *context)
 {
   if (!task)
@@ -127,6 +118,15 @@ void onde_task_init(struct onde_task *task, onde_task_resume_fn resume, void *co
   task->context = context;
   task->owner = 0;
   atomic_init(&task->state, ONDE_TASK_NEW);
+}
+
+int onde_task_park(struct onde_task *task)
+{
+  if (!task)
+    return -EINVAL;
+  uint32_t expected = ONDE_TASK_RUNNING;
+  return atomic_compare_exchange_strong_explicit(&task->state, &expected,
+      ONDE_TASK_WAITING, memory_order_acq_rel, memory_order_acquire) ? 0 : -EALREADY;
 }
 
 int onde_executor_init(struct onde_executor *executor, uint32_t worker_count)
@@ -227,8 +227,6 @@ int onde_executor_run_one(struct onde_executor *executor, uint32_t worker)
     return 1;
   }
   if (action == ONDE_TASK_WAIT) {
-    /* The task may have been woken after onde_task_park() but before this
-     * callback returned. Do not overwrite READY or enqueue it a second time. */
     expected = ONDE_TASK_RUNNING;
     atomic_compare_exchange_strong_explicit(&task->state, &expected, ONDE_TASK_WAITING,
       memory_order_acq_rel, memory_order_acquire);
@@ -241,10 +239,9 @@ int onde_executor_run_one(struct onde_executor *executor, uint32_t worker)
 
   expected = ONDE_TASK_RUNNING;
   if (!atomic_compare_exchange_strong_explicit(&task->state, &expected, ONDE_TASK_READY,
-        memory_order_acq_rel, memory_order_acquire)) {
-    /* A concurrent completion may already have queued this task. */
+        memory_order_acq_rel, memory_order_acquire))
     return expected == ONDE_TASK_READY ? 1 : -EALREADY;
-  }
+
   task->owner = worker;
   if (deque_push(&executor->workers[worker].ready, task) != 0 &&
       injection_push(&executor->injection, task) != 0) {

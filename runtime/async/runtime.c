@@ -170,87 +170,112 @@ int onde_async_read(struct onde_async_runtime *runtime, uint32_t fd_slot,
                   buffer, length, request_id);
 }
 
-int onde_async_write(struct onde_async_runtime
-œ[[YKZ[Ì—Ý™ÜÛÝˆZ[Ýš[WÛÙ™œÙ]ÛÛœÝ›ÚY
-˜Y™™\‹Z[Ì—Ý[™ÝˆZ[Ý
-œ™\]Y\ÝÚY
-HÂˆ™]\›ˆ]Y]YWÚ[Ê[[YKÓ‘WÐTÖS×ÓÔÕÔ’UK™ÜÛÝš[WÛÙ™œÙ]ˆ
-›ÚY
-ŠXY™™\‹[™Ý™\]Y\ÝÚY
-NÂŸB‚š[Û™WØ\Þ[˜×ÜÝX›Z]Ø˜]Ú
-ÝXÝÛ™WØ\Þ[˜×Ü[[YH
-œ[[YJHÂˆYˆ
-\[[YH\[[YKOœÚ\™Y
-H™]\›ˆQRS•SÂˆZ[Ì—ÝX›\ÚYH×Ø]ÛZX×ÛØYÛŠ	œ[[YKOœÚ\™YOœÜWÝZ[×ÐUÓRP×ÐPÔURT‘JNÂˆZ[Ì—ÝÛÝ[H[[YKOœÝYÙYÝZ[HX›\ÚYÂˆYˆ
-XÛÝ[
-H™]\›ˆÂˆYˆ
-ÛÝ[ˆÓ‘WÐTÖS×Ô’S‘×ÑS•’QTÊH™]\›ˆQSÕ‘T‘“ÕÎÂ‚ˆ×Ø]ÛZX×ÜÝÜ™WÛŠ	œ[[YKOœÚ\™YOœÜWÝZ[[[YKOœÝYÙYÝZ[×ÐUÓRP×Ô‘SPTÑJNÂˆYˆ
-J[[YKO˜Ø\Ë™›YÜÈ	ˆÓ‘WÐTÖS×ÐÐTÐ•TÖWÔÓ
-JHÂˆ[\œ›ÜˆH]šXÙWÚ[ØÝ
-[[YKÓ‘WÐTÖS×ÒSÐÕÒÒPÒË
-NÂˆYˆ
-\œ›ÜŠH™]\›ˆ\œ›ÜŽÂˆBˆ™]\›ˆ
-[
-XÛÝ[ÂŸB‚š[Û™WØ\Þ[˜×ÜÛ
-ÝXÝÛ™WØ\Þ[˜×Ü[[YH
-œ[[YKˆÝXÝÛ™WØ\Þ[˜×Ü™\Ý[
-œ™\Ý[ËZ[Ì—ÝØ\XÚ]JHÂˆYˆ
-\[[YH\[[YKOœÚ\™Y
-Ø\XÚ]H	‰ˆ\™\Ý[ÊJH™]\›ˆQRS•SÂˆYˆ
-XØ\XÚ]JH™]\›ˆÂ‚ˆZ[Ì—ÝXYH×Ø]ÛZX×ÛØYÛŠ	œ[[YKOœÚ\™YO˜ÜWÚXY×ÐUÓRP×Ô‘SVQ
-NÂˆZ[Ì—ÝZ[H×Ø]ÛZX×ÛØYÛŠ	œ[[YKOœÚ\™YO˜ÜWÝZ[×ÐUÓRP×ÐPÔURT‘JNÂˆZ[Ì—ÝÛÛ\]YHÂˆ[›ÝØÛÛÙ\œ›ÜˆHÂ‚ˆÚ[H
-XYOHZ[	‰ˆÛÛ\]YØ\XÚ]JHÂˆÝXÝÛ™WØ\Þ[˜×ØÛÛ\][ÛˆÛÛ\][ÛˆBˆ[[YKOœÚ\™YO˜ÜVÛÛ™WØ\Þ[˜×Üš[™×Ú[™^
-XY
-WNÂˆZ[Ì—Ý[™^H
-Z[Ì—Ý
-XÛÛ\][Û‹\Ù\—Ù]H	ˆÓ‘WÐTÖS×Ô’S‘×ÓPTÒÎÂˆÝXÝÛ™WØ\Þ[˜×Ü[™[™È
-œ[™[™ÈH	œ[[YKOœ[™[™ÖÚ[™^NÂˆYˆ
-\[™[™ËO˜XÝ]™H[™[™ËOšYOHÛÛ\][Û‹\Ù\—Ù]JHÂˆ›ÝØÛÛÙ\œ›ÜˆHQT“ÕÎÂˆœ™XZÎÂˆB‚ˆYˆ
-[™[™ËO›Ü\˜][ÛˆOHÓ‘WÐTÖS×ÓÔÔ‘PQ	‰ˆÛÛ\][Û‹œ™\Ý[ˆ
-HÂˆZ[Ýž]\ÈH
-Z[Ý
-XÛÛ\][Û‹œ™\Ý[ÂˆYˆ
-ž]\Èˆ[™[™ËO›[™Ý
-Hž]\ÈH[™[™ËO›[™ÝÂˆž]\×ØÛÜJ[™[™ËO˜Y™™\‹ˆ[[YKOœÚ\™YO™]H
-È[™[™ËO˜Y™™\—ÛÙ™œÙ]
-Ú^™WÝ
-Xž]\ÊNÂˆB‚ˆ™\Ý[ÖØÛÛ\]YKšYHÛÛ\][Û‹\Ù\—Ù]NÂˆ™\Ý[ÖØÛÛ\]YKœ™\Ý[HÛÛ\][Û‹œ™\Ý[Âˆ[™[™ËO˜XÝ]™HHÂˆ[™[™ËO˜Y™™\ˆHÂˆ[[YKOœ[™[™×ØÛÝ[KNÂˆÛÛ\]Y
-ÊÎÂˆXY
-ÊÎÂˆB‚ˆYˆ
-ÛÛ\]Y
-HÂˆ×Ø]ÛZX×ÜÝÜ™WÛŠ	œ[[YKOœÚ\™YO˜ÜWÚXYXY×ÐUÓRP×Ô‘SPTÑJNÂˆYˆ
-J[[YKO˜Ø\Ë™›YÜÈ	ˆÓ‘WÐTÖS×ÐÐTÐ•TÖWÔÓ
-JHÂˆ[\œ›ÜˆH]šXÙWÚ[ØÝ
-[[YKÓ‘WÐTÖS×ÒSÐÕÒÒPÒË
-NÂˆYˆ
-\œ›ÜŠH™]\›ˆ\œ›ÜŽÂˆBˆBˆ™]\›ˆ›ÝØÛÛÙ\œ›ÜˆÈ›ÝØÛÛÙ\œ›Üˆˆ
-[
-XÛÛ\]YÂŸB‚š[Û™WØ\Þ[˜×Ø\ÞWÜÛ
-ÝXÝÛ™WØ\Þ[˜×Ü[[YH
-œ[[YKˆÝXÝÛ™WØ\Þ[˜×Ü™\Ý[
-œ™\Ý[ËZ[Ì—ÝØ\XÚ]KˆZ[Ì—ÝÜ[—ØÛÝ[
-HÂˆYˆ
-\[[YH\[[YKOœÚ\™Y\™\Ý[ÈXØ\XÚ]JH™]\›ˆQRS•SÂˆ›Üˆ
-Z[Ì—ÝÜ[ˆHÈÜ[ˆHÜ[—ØÛÝ[ÈÜ[ŠÊÊHÂˆ[ÛÛ\]YHÛ™WØ\Þ[˜×ÜÛ
-[[YK™\Ý[ËØ\XÚ]JNÂˆYˆ
-ÛÛ\]YOH
-H™]\›ˆÛÛ\]YÂˆ×Ø\ÛW×È›Û][Jœ]\ÙHˆŽŽˆ›Y[[ÜžHŠNÂˆBˆ™]\›ˆÂŸB‚š[Û™WØ\Þ[˜×ÝØZ]
-ÝXÝÛ™WØ\Þ[˜×Ü[[YH
-œ[[YK[[Y[Ý]Û\ÊHÂˆYˆ
-\[[YH[[YKO™]šXÙWÙ™[Y[Ý]Û\ÈLJH™]\›ˆQRS•SÂˆÝXÝÛ™WÜÛ™\ØÜš\ÜˆHÂˆ™™H[[YKO™]šXÙWÙ™ˆ™]™[ÈHÓ‘WÔÓS‹ˆœ™]™[ÈHˆNÂˆÛ™È™\Ý[HÛ™WÜÞ\ØØ[ÊÓ‘WÔÖT×ÔÓ
-Û™ÊI™\ØÜš\Ü‹K[Y[Ý]Û\ÊNÂˆ™]\›ˆÞ\ØØ[Ù\œ›ÜŠ™\Ý[
-HÈÞ\ØØ[Ù\œ›ÜŠ™\Ý[
-Hˆ
-[
-\™\Ý[ÂŸB‚š[Û™WØ\Þ[˜×ØÛÜÙJÝXÝÛ™WØ\Þ[˜×Ü[[YH
-œ[[YJHÂˆYˆ
-\[[YH[[YKO™]šXÙWÙ™
-H™]\›ˆQRS•SÂˆYˆ
-[[YKOœ[™[™×ØÛÝ[ˆ[[YKOœÝYÙYÝZ[OH×Ø]ÛZX×ÛØYÛŠ	œ[[YKOœÚ\™YOœÜWÝZ[×ÐUÓRP×ÐPÔURT‘JJBˆ™]\›ˆQP•TÖNÂ‚ˆÛ™È[›X\HÛ™WÜÞ\ØØ[ŠÓ‘WÔÖT×ÓUS“PT
-Û™Ê\[[YKOœÚ\™Yˆ
-Û™Ê\[[YKO›X\[™×Û[™Ý
-NÂˆ[\œ›ÜˆHÞ\ØØ[Ù\œ›ÜŠ[›X\
-NÂˆYˆ
-\œ›ÜŠH™]\›ˆ\œ›ÜŽÂˆÛ™ÈÛÜÙWÜ™\Ý[HÛ™WÜÞ\ØØ[ÊÓ‘WÔÖT×ÐÓÔÑK[[YKO™]šXÙWÙ™
-NÂˆ\œ›ÜˆHÞ\ØØ[Ù\œ›ÜŠÛÜÙWÜ™\Ý[
-NÂˆ[[YKO™]šXÙWÙ™HLNÂˆ[[YKOœÚ\™YLÂˆ[[YKO›X\[™×Û[™ÝHÂˆ™]\›ˆ\œ›ÜŽÂŸB
+int onde_async_write(struct onde_async_runtime *runtime, uint32_t fd_slot,
+                     uint64_t file_offset, const void *buffer, uint32_t length,
+                     uint64_t *request_id) {
+  return queue_io(runtime, ONDE_ASYNC_OP_WRITE, fd_slot, file_offset,
+                  (void *)buffer, length, request_id);
+}
+
+int onde_async_submit_batch(struct onde_async_runtime *runtime) {
+  if (!runtime || !runtime->shared) return -EINVAL;
+  uint32_t published = __atomic_load_n(&runtime->shared->sq_tail, __ATOMIC_ACQUIRE);
+  uint32_t count = runtime->staged_tail - published;
+  if (!count) return 0;
+  if (count > ONDE_ASYNC_RING_ENTRIES) return -EOVERFLOW;
+
+  __atomic_store_n(&runtime->shared->sq_tail, runtime->staged_tail, __ATOMIC_RELEASE);
+  if (!(runtime->caps.flags & ONDE_ASYNC_CAP_BUSY_POLL)) {
+    int error = device_ioctl(runtime, ONDE_ASYNC_IOCTL_KICK, 0);
+    if (error) return error;
+  }
+  return (int)count;
+}
+
+int onde_async_poll(struct onde_async_runtime *runtime,
+                    struct onde_async_result *results, uint32_t capacity) {
+  if (!runtime || !runtime->shared || (capacity && !results)) return -EINVAL;
+  if (!capacity) return 0;
+
+  uint32_t head = __atomic_load_n(&runtime->shared->cq_head, __ATOMIC_RELAXED);
+  uint32_t tail = __atomic_load_n(&runtime->shared->cq_tail, __ATOMIC_ACQUIRE);
+  uint32_t completed = 0;
+  int protocol_error = 0;
+
+  while (head != tail && completed < capacity) {
+    struct onde_async_completion completion =
+      runtime->shared->cq[onde_async_ring_index(head)];
+    uint32_t index = (uint32_t)completion.user_data & ONDE_ASYNC_RING_MASK;
+    struct onde_async_pending *pending = &runtime->pending[index];
+    if (!pending->active || pending->id != completion.user_data) {
+      protocol_error = -EPROTO;
+      break;
+    }
+
+    if (pending->operation == ONDE_ASYNC_OP_READ && completion.result > 0) {
+      uint64_t bytes = (uint64_t)completion.result;
+      if (bytes > pending->length) bytes = pending->length;
+      bytes_copy(pending->buffer,
+                 runtime->shared->data + pending->buffer_offset, (size_t)bytes);
+    }
+
+    results[completed].id = completion.user_data;
+    results[completed].result = completion.result;
+    pending->active = 0;
+    pending->buffer = 0;
+    runtime->pending_count--;
+    completed++;
+    head++;
+  }
+
+  if (completed) {
+    __atomic_store_n(&runtime->shared->cq_head, head, __ATOMIC_RELEASE);
+    if (!(runtime->caps.flags & ONDE_ASYNC_CAP_BUSY_POLL)) {
+      int error = device_ioctl(runtime, ONDE_ASYNC_IOCTL_KICK, 0);
+      if (error) return error;
+    }
+  }
+  return protocol_error ? protocol_error : (int)completed;
+}
+
+int onde_async_busy_poll(struct onde_async_runtime *runtime,
+                         struct onde_async_result *results, uint32_t capacity,
+                         uint32_t spin_count) {
+  if (!runtime || !runtime->shared || !results || !capacity) return -EINVAL;
+  for (uint32_t spin = 0; spin <= spin_count; spin++) {
+    int completed = onde_async_poll(runtime, results, capacity);
+    if (completed != 0) return completed;
+    __asm__ volatile("pause" ::: "memory");
+  }
+  return 0;
+}
+
+int onde_async_wait(struct onde_async_runtime *runtime, int timeout_ms) {
+  if (!runtime || runtime->device_fd < 0 || timeout_ms < -1) return -EINVAL;
+  struct onde_pollfd descriptor = {
+    .fd = runtime->device_fd,
+    .events = ONDE_POLLIN,
+    .revents = 0,
+  };
+  long result = onde_syscall3(ONDE_SYS_POLL, (long)&descriptor, 1, timeout_ms);
+  int error = syscall_error(result);
+  return error ? error : (int)result;
+}
+
+int onde_async_close(struct onde_async_runtime *runtime) {
+  if (!runtime || runtime->device_fd < 0) return -EINVAL;
+  if (runtime->pending_count ||
+      runtime->staged_tail != __atomic_load_n(&runtime->shared->sq_tail, __ATOMIC_ACQUIRE))
+    return -EBUSY;
+
+  long unmap = onde_syscall2(ONDE_SYS_MUNMAP, (long)runtime->shared,
+                             (long)runtime->mapping_length);
+  int error = syscall_error(unmap);
+  if (error) return error;
+  long close_result = onde_syscall3(ONDE_SYS_CLOSE, runtime->device_fd, 0, 0);
+  error = syscall_error(close_result);
+  runtime->device_fd = -1;
+  runtime->shared = 0;
+  runtime->mapping_length = 0;
+  return error;
+}
