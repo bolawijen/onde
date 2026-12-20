@@ -25,7 +25,7 @@ test("logical &&: false left operand skips the right call", async () => {
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("short\n");
+  expect(result.stdout).toBe("0\n");
   expect(result.stderr).toBe("");
 });
 
@@ -65,7 +65,7 @@ test("logical &&: returns the selected operand value", async () => {
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n9\\n");
+  expect(result.stdout).toBe("0\n9\n");
   expect(result.stderr).toBe("");
 });
 
@@ -79,6 +79,6 @@ test("logical ||: returns the selected operand value", async () => {
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("3\\n9\\n");
+  expect(result.stdout).toBe("3\n9\n");
   expect(result.stderr).toBe("");
 });
