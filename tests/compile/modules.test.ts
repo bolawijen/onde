@@ -16,16 +16,18 @@ import type * as ts from "typescript";
 import { modules as globalModules } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
-import { parseBuffer } from "../../node_modules/parser/parse";
 
-test("function lookup recognises ASTs parsed from the same backing byte buffer", () => {
-  const owner = parse("function visitModuleGraph() {} visitModuleGraph();");
-  const view = parseBuffer(owner.source.buffer, owner.source.length);
+test("function lookup uses the canonical name for a separately parsed module view", () => {
+  const owner = parse("function visitModuleGraph() {}");
+  const view = parse("visitModuleGraph();");
   const ctx = createContext();
 
   collectFunctions(owner, ctx);
-  const declaration = view.firstChildren[0];
-  const statement = view.nextSiblings[declaration];
+  ctx.moduleSources.push(owner);
+  ctx.moduleSourceNames.push("/src/module-graph.ts");
+  ctx.currentSourceFileName = "/src/module-graph.ts";
+
+  const statement = view.firstChildren[0];
   const expression = view.firstChildren[statement];
   const callee = view.firstChildren[expression];
   const id = astInternId(view, callee, ctx);
@@ -33,8 +35,7 @@ test("function lookup recognises ASTs parsed from the same backing byte buffer",
   expect(ctx.funcIdentifierIndexes).toHaveLength(1);
   expect(functionIdentifierId(0, ctx)).toBe(id);
   expect(ctx.funcOwnerSources[0]).toBe(owner);
-  expect(view.source).not.toBe(owner.source);
-  expect(view.source.buffer).toBe(owner.source.buffer);
+  expect(view.source.buffer).not.toBe(owner.source.buffer);
   expect(funcIndexInSourceById(id, view, ctx)).toBe(0);
 });
 
