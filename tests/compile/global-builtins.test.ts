@@ -4,6 +4,26 @@ import { modules as apiModules } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { readIntern } from "../../node_modules/codegen/name";
 
+test("Number is registered as a global conversion function", () => {
+  const module = apiModules.find(entry => entry[0] === "Number");
+  expect(module).toBeDefined();
+  expect(module?.[1]).toBe("function");
+  expect(module?.[2]).toEqual(["call"]);
+
+  for (const source of [
+    "const value = Number(42);",
+    "const value = Number(BigInt(42));",
+    "const value = Number();",
+  ]) {
+    const ctx = compile(source);
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(ctx.pluginErrors).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+  }
+});
+
+
+
 const pluginModules = loadModules(apiModules);
 
 function members(name: string): string[] {
