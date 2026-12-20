@@ -30,17 +30,18 @@ function parseNativeSource(source: string) {
 }
 
 
-test("Math runtime plugin exposes only max, not compiler lowering hooks", () => {
+test("Math global namespace exposes only the max API handler", () => {
   const math = globalModules.find(module => module[0] === "Math");
   expect(math).toBeDefined();
   expect(math?.[2]).toEqual(["max"]);
   expect(math?.[3]).toHaveLength(1);
 });
 
-test("Math.max lowers through named compiler hooks without module mutations", () => {
-  const ctx = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), [], createContext());
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("Math.max resolves through the registered global API module", () => {
+  const ctx = createContext();
+  const result = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), loadModules(globalModules), ctx);
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
 });
 
 test("named export aliases resolve to their local symbol", () => {

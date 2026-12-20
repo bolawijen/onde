@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../node_modules/codegen";
+import { loadModules } from "../../node_modules/compiler/plugin";
+import { modules as globalModules } from "../../node_modules/global/index";
 import { readIntern } from "../../node_modules/codegen/name";
 import { floatTableValue } from "../../node_modules/codegen/arith";
 import { tableTypeof } from "../../node_modules/codegen/call-types";
@@ -9,8 +11,14 @@ import { parse } from "../harness";
 
 type Context = ReturnType<typeof createContext>;
 
-function compile(source: string): Context {
+function createGlobalContext(): Context {
   const ctx = createContext();
+  ctx.modules = loadModules(globalModules);
+  return ctx;
+}
+
+function compile(source: string): Context {
+  const ctx = createGlobalContext();
   generate(parse(source), ctx);
   return ctx;
 }
@@ -224,7 +232,7 @@ test("native Math.max calls retain the JavaScript number typeof result", () => {
   const table = parse(
     "const value = Math.max(1.5, 2); const kind = typeof Math.max(3, 4.5);",
   );
-  const ctx = createContext();
+  const ctx = createGlobalContext();
   generate(table, ctx);
   const calls: number[] = [];
   for (let index = 0; index < table.nodeCount; index++)
