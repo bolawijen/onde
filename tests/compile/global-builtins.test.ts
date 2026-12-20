@@ -71,7 +71,7 @@ test("NaN and Infinity identifiers emit their IEEE-754 payloads", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
 
-  const code = Array.from(ctx.instructs);
+  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const hasImmediate = (high: number): boolean => {
     for (let index = 0; index <= code.length - 12; index++) {
       if (code[index] === 0x48 && code[index + 1] === 0xb8 &&
