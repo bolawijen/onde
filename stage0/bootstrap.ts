@@ -202,11 +202,10 @@ async function bootstrap(): Promise<void> {
   // Stage 3 and stage 4 must converge to the same compiler artifact.
   await requireSameArtifact(stage3, stage4);
   console.log(`bootstrap artifacts: ${tempRoot}`);
+  console.log("source bootstrap passed: bootstrap -> stage 2 -> stage 3 -> stage 4 (fixed point)");
 }
 
-void bootstrap().then(() => {
-  console.log("source bootstrap passed: bootstrap -> stage 2 -> stage 3 -> stage 4 (fixed point)");
-}).catch((error: unknown) => {
+void bootstrap().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 });
