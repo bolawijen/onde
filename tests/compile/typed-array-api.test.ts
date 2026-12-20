@@ -200,3 +200,14 @@ test("Uint32Array indexed loads keep later execution alive", async () => {
     console.log(7);
   `, "7\\n");
 });
+
+test("Uint32Array allocation exits normally without later output", async () => {
+  const program = await compileAndRun("const values = new Uint32Array(4);");
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("");
+  expect(program.stderr).toBe("");
+});
+
+test("literal console output runs without typed-array allocation", async () => {
+  await expectUint32Stage("console.log(7);", "7\\n");
+});
