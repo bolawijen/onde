@@ -16,7 +16,7 @@ test("logical &&: both true operands take the branch", async () => {
 test("logical &&: false left operand skips the right call", async () => {
   const result = await compileAndRun(`
     let calls = 0;
-    function stop() {
+    function stop(): number {
       calls += 1;
       return 1;
     }
@@ -43,7 +43,7 @@ test("logical ||: false left operand evaluates the right operand", async () => {
 test("logical ||: true left operand skips the right call", async () => {
   const result = await compileAndRun(`
     let calls = 0;
-    function stop() {
+    function stop(): number {
       calls += 1;
       return 1;
     }
