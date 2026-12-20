@@ -72,3 +72,20 @@ test("switch statement selects the matching case at runtime", async () => {
   expect(result.stdout).toBe(["two", ""].join(String.fromCharCode(10)));
   expect(result.stderr).toBe("");
 });
+
+test("switch statement selects default when no case matches", async () => {
+  const result = await compileAndRun(`
+    const value = 4;
+    switch (value) {
+      case 1:
+        console.log("one");
+        break;
+      default:
+        console.log("default");
+    }
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe(["default", ""].join(String.fromCharCode(10)));
+  expect(result.stderr).toBe("");
+});
