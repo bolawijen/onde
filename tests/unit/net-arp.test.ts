@@ -30,7 +30,7 @@ function arpRequest(): Uint8Array {
   bytes[arp + 5] = 4;
   bytes[arp + 7] = ARP_OPERATION_REQUEST;
   bytes[arp + 8] = 0x02;
-  bytes[arp + 12] = 0x0b;
+  bytes[arp + 13] = 0x0b;
   bytes[arp + 14] = (REMOTE_IP >>> 24) & 0xff;
   bytes[arp + 15] = (REMOTE_IP >>> 16) & 0xff;
   bytes[arp + 16] = (REMOTE_IP >>> 8) & 0xff;
