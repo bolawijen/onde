@@ -10,6 +10,7 @@ test("packet batches allocate SoA descriptor columns and fixed packet slots", ()
   const batch = createPacketBatch(3, 2048);
 
   expect(batch.capacity).toBe(3);
+  expect(batch.slotSize).toBe(2048);
   expect(batch.count).toBe(0);
   expect(batch.data.length).toBe(6144);
   expect(batch.bufferIds).toBeInstanceOf(Uint32Array);
@@ -41,11 +42,11 @@ test("packet batches reject ranges outside the shared packet memory", () => {
   expect(batch.lengths[0]).toBe(0);
 });
 
-test("packet batches reject invalid packet metadata without partial row updates", () => {
-  const batch = createPacketBatch(1, 64);
+test("packet batches reject slot overflow and non-contiguous row insertion", () => {
+  const batch = createPacketBatch(2, 64);
 
-  expect(() => setPacketRange(batch, 0, -1, 0, 10)).toThrow(RangeError);
-  expect(() => setPacketRange(batch, 0, 1, 0, -1)).toThrow(RangeError);
+  expect(() => setPacketRange(batch, 0, 1, 0, 65)).toThrow(RangeError);
+  expect(() => setPacketRange(batch, 1, 2, 64, 12)).toThrow(RangeError);
   expect(batch.count).toBe(0);
   expect(batch.bufferIds[0]).toBe(0);
   expect(batch.lengths[0]).toBe(0);
