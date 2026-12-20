@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 const constructors = [
   "Int8Array",
@@ -146,4 +146,20 @@ test("TypedArray exposes at, search, sort, toSorted and with methods", () => {
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Uint32Array declarations preserve memory through indexed stores and reads", async () => {
+  const program = await compileAndRun(`
+    const values = new Uint32Array(4);
+    values[0] = 3;
+    values[1] = 5;
+    values[2] = 7;
+    values[3] = 42;
+    const result = values[3];
+    console.log(result);
+  `);
+
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("42\\n");
+  expect(program.stderr).toBe("");
 });
