@@ -164,13 +164,27 @@ test("native warning keys use a lightweight stable identity", () => {
 });
 
 
-test("native bootstrap gate rejects warnings with a static failure message", () => {
+test("native bootstrap gate prints every warning before failing", () => {
   const ctx = createContext();
-  addNativeWarning(ctx, "source CallExpression cannot be lowered");
+  addNativeWarning(ctx, "first unsupported construct");
+  addNativeWarning(ctx, "second unsupported construct");
+  const originalError = console.error;
+  const output: string[] = [];
+  console.error = (...values: unknown[]) => {
+    output.push(values.map(value => String(value)).join(" "));
+  };
+  try {
+    expect(() => assertBuildHasNoWarnings(ctx)).toThrow(
+      "native lowering reported unsupported constructs",
+    );
+  } finally {
+    console.error = originalError;
+  }
 
-  expect(() => assertBuildHasNoWarnings(ctx)).toThrow(
-    "native lowering reported unsupported constructs",
-  );
+  expect(output).toEqual([
+    "first unsupported construct",
+    "second unsupported construct",
+  ]);
 });
 
 test("native bootstrap gate accepts a clean lowering context", () => {
