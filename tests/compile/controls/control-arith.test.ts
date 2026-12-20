@@ -48,8 +48,9 @@ test("arith: divides two variables", async () => {
   await expectOutput(`
     let dividend = 20;
     let divisor = 4;
-    console.log(dividend / divisor);
-  `, "5\n");
+    if (dividend / divisor === 5) console.log("five");
+    else console.log("wrong");
+  `, "five\n");
 });
 
 test("arith: takes the remainder of two variables", async () => {
