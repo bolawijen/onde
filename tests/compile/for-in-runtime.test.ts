@@ -23,8 +23,7 @@ test("for-in over a one-element runtime array iterates once", async () => {
     }
     process.exit(count);
   `);
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toBe("");
+  expect(result).toEqual({ exitCode: 1, stdout: "", stderr: "" });
 });
 
 test("for-in over a runtime array iterates every element", async () => {

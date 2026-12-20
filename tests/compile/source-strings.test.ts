@@ -42,7 +42,7 @@ test("source template Arena case folds interpolation, indexing, and conditional 
     'const who = "onde";',
     'const msg = `hello ${who} from arena\\n`;',
     'const c = msg[0];',
-    'if (c == 104) console.log(msg);',
+    'if (c == "h") console.log(msg);',
   ].join("\n"));
 
   expect(Array.from(ctx.warnings)).toEqual([]);

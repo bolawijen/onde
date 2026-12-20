@@ -23,8 +23,7 @@ test("readdirSync capacity overflow enters the caller catch handler", async () =
       "readEntries();",
     ].join("\n");
     const result = await compileAndRun(source);
-    expect(result.exitCode).toBe(41);
-    expect(result.stderr).toBe("");
+    expect(result).toEqual({ exitCode: 41, stdout: "", stderr: "" });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
