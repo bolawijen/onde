@@ -36,6 +36,7 @@ test("kernel data addresses use RIP-relative relocations", () => {
   const path = `/tmp/onde-kernel-reloc-${process.pid}-${Date.now()}.o`;
   const ctx = createContext();
   ctx.kernelMode = true;
+  ctx.internPool.push(0, 0, 0);
   movPatch(0, 2, ctx);
   expect(ctx.patchKinds[0]).toBe(PATCH_PC32);
   try {
