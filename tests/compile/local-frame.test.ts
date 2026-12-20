@@ -200,6 +200,8 @@ test("module function expressions execute with their own locals and switch state
     console.log(calculate(0, 9));
   `);
 
-  expect(result).toEqual({ exitCode: 0, stdout: "30\n0\n", stderr: "" });
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout.trimEnd().split(/\r?\n/)).toEqual(["30", "0"]);
 });
 
