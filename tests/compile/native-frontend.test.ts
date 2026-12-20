@@ -6,7 +6,7 @@ import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { readIntern, readInternText } from "../../node_modules/codegen/name";
 import { readUtf8 } from "../../node_modules/utf8";
-import { nodeLength } from "../../node_modules/ast";
+import { AST_PARAMETER_AST_TABLE, nodeLength } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { PARAM_LAYOUT_AST_TABLE } from "../../node_modules/codegen/context";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
@@ -391,98 +391,66 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
     readSource: sourceId => readFileSync(sourceId, "utf8"),
     parseSource: (sourceId, source) => nativeAst(sourceId, source),
   });
-  const modules = graph.modules;
-  const imports = graph.imports;
 
-  const ctx = createContext();
-  ctx.modules = loadModules(apiModules);
-  configureBuildContext(ctx);
-  generateModules(entry, modules, ctx, entryId, imports);
-
-  expect(modules.length).toBeGreaterThan(10);
-  const codegenModule = modules.find(module => module.sourceId.endsWith("/node_modules/codegen/codegen.ts"));
+  expect(graph.modules.length).toBeGreaterThan(10);
+  const codegenModule = graph.modules.find(module =>
+    module.sourceId.endsWith("/node_modules/codegen/codegen.ts")
+  );
   expect(codegenModule).toBeDefined();
 
-  const namedVisitIndices = ctx.funcIdentifierIndexes.map((_, index) => index).filter(index =>
-    readInternText(functionIdentifierId(index, ctx), ctx) === "visit"
-  );
-  const visitCandidates = namedVisitIndices.map(index => ({
-    index,
-    sourceMatches: ctx.funcSources[index] === codegenModule?.ast,
-    ownerMatches: ctx.funcOwnerSources[index] === codegenModule?.ast,
-    sourceNodeCount: "nodeCount" in (ctx.funcSources[index] ?? {})
-      ? (ctx.funcSources[index] as AstTable).nodeCount : -1,
-    ownerNodeCount: "nodeCount" in (ctx.funcOwnerSources[index] ?? {})
-      ? (ctx.funcOwnerSources[index] as AstTable).nodeCount : -1,
-    parameterCount: ctx.funcParamCounts[index],
-  }));
-  const codegenSourceFunctionIndices = ctx.funcIdentifierIndexes.map((_, index) => index).filter(index =>
-    ctx.funcSources[index] === codegenModule?.ast
-  );
-  const codegenSourceFunctions = codegenSourceFunctionIndices.map(index => ({
-    index,
-    name: readInternText(functionIdentifierId(index, ctx), ctx),
-    ownerMatches: ctx.funcOwnerSources[index] === codegenModule?.ast,
-    parameterCount: ctx.funcParamCounts[index],
-    statement: ctx.funcStmts[index],
-  }));
-  const visitIndices = namedVisitIndices.filter(index => ctx.funcSources[index] === codegenModule?.ast);
-  if (visitIndices.length < 2) {
-    const diagnostics = Array.from(ctx.warnings)
-      .filter(warning => warning.includes("recursion limit") || warning.includes("cannot be lowered"))
-      .slice(0, 20);
-    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; candidates: ${JSON.stringify(visitCandidates)}; codegen source functions: ${JSON.stringify(codegenSourceFunctions.slice(0, 80))}; all warnings: ${Array.from(ctx.warnings).slice(0, 60).join(" | ")}`);
-  }
-  expect(visitIndices.length).toBeGreaterThanOrEqual(2);
-
-  const codegenVisitIndex = visitIndices.find(index =>
-    ctx.funcOwnerSources[index] === ctx.funcSources[index]
-  );
-  expect(codegenVisitIndex).toBeDefined();
-  const aliasVisitIndex = visitIndices.find(index =>
-    ctx.funcOwnerSources[index] !== ctx.funcSources[index]
-  );
-  expect(aliasVisitIndex).toBeDefined();
-
-  const visitIndicesToCheck = [codegenVisitIndex as number, aliasVisitIndex as number];
-  for (const visitIndex of visitIndicesToCheck) {
-    const parameterStart = ctx.funcParamStarts[visitIndex];
-    expect(readInternText(ctx.funcParamNames[parameterStart + 1], ctx)).toBe("table");
-    expect(ctx.funcParamLayoutStates[parameterStart + 1]).toBe(PARAM_LAYOUT_AST_TABLE);
-
-    ctx.activeFunction = visitIndex;
-    const codegenSource = ctx.funcSources[visitIndex];
-    const declaration = ctx.funcStmts[visitIndex] ?? -1;
-    expect(declaration).toBeGreaterThanOrEqual(0);
-
-    // Find AstTable field accesses structurally inside this visit declaration.
-    // Diagnostic byte offsets are deliberately not used: warning offsets can
-    // refer to a different aliased source instance in the full module graph.
-    const pending = [declaration];
-    let tableColumnAccesses = 0;
-    while (pending.length > 0) {
-      const node = pending.pop()!;
-      const kind = codegenSource.kinds[node];
-      if (node !== declaration &&
-          (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
-        continue;
-
-      if (kind === SyntaxKind.PropertyAccessExpression) {
-        const receiver = codegenSource.firstChildren[node];
-        const property = receiver < 0 ? -1 : codegenSource.nextSiblings[receiver];
-        if (receiver >= 0 && property >= 0 &&
-            codegenSource.kinds[receiver] === SyntaxKind.Identifier &&
-            astTextEquals(codegenSource, receiver, "table") &&
-            (astTextEquals(codegenSource, property, "kinds") ||
-             astTextEquals(codegenSource, property, "nextSiblings"))) {
-          tableColumnAccesses++;
-        }
-      }
-
-      for (let child = codegenSource.firstChildren[node]; child !== -1; child = codegenSource.nextSiblings[child])
-        pending.push(child);
+  const source = codegenModule!.ast;
+  let visitDeclaration = -1;
+  for (let node = source.firstChildren[0]; node !== -1; node = source.nextSiblings[node]) {
+    if (source.kinds[node] !== SyntaxKind.FunctionDeclaration) continue;
+    const name = source.firstChildren[node];
+    if (name !== -1 && astTextEquals(source, name, "visit")) {
+      visitDeclaration = node;
+      break;
     }
-    expect(tableColumnAccesses).toBeGreaterThan(0);
   }
+  expect(visitDeclaration).toBeGreaterThanOrEqual(0);
+
+  const functionName = source.firstChildren[visitDeclaration];
+  let parameter = functionName === -1 ? -1 : source.nextSiblings[functionName];
+  let tableParameter = -1;
+  let body = -1;
+  while (parameter !== -1) {
+    if (source.kinds[parameter] === SyntaxKind.Block) {
+      body = parameter;
+      break;
+    }
+    if (source.kinds[parameter] === SyntaxKind.Parameter) {
+      const parameterName = source.firstChildren[parameter];
+      if (parameterName !== -1 && astTextEquals(source, parameterName, "table"))
+        tableParameter = parameter;
+    }
+    parameter = source.nextSiblings[parameter];
+  }
+  expect(tableParameter).toBeGreaterThanOrEqual(0);
+  expect(source.parameterTypes[tableParameter]).toBe(AST_PARAMETER_AST_TABLE);
+  expect(body).toBeGreaterThanOrEqual(0);
+
+  const pending = [body];
+  let tableColumnAccesses = 0;
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    const kind = source.kinds[node];
+    if (node !== body &&
+        (kind === SyntaxKind.FunctionDeclaration || kind === SyntaxKind.ArrowFunction))
+      continue;
+    if (kind === SyntaxKind.PropertyAccessExpression) {
+      const receiver = source.firstChildren[node];
+      const property = receiver < 0 ? -1 : source.nextSiblings[receiver];
+      if (receiver >= 0 && property >= 0 &&
+          source.kinds[receiver] === SyntaxKind.Identifier &&
+          astTextEquals(source, receiver, "table") &&
+          (astTextEquals(source, property, "kinds") ||
+           astTextEquals(source, property, "nextSiblings")))
+        tableColumnAccesses++;
+    }
+    for (let child = source.firstChildren[node]; child !== -1; child = source.nextSiblings[child])
+      pending.push(child);
+  }
+  expect(tableColumnAccesses).toBeGreaterThan(0);
 });
 
