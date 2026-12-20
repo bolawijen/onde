@@ -52,5 +52,5 @@ test("HTTP application handler rejects a connection without a ready request", ()
   const parser = createHTTPParserState(1, 256, 128, 128);
   const responses = createHTTPResponseBuffer(1, 256);
   const handler = createHTTPApplicationHandler(() => ({ body: "unused" }));
-  expect(() => handler(parser, 0, responses)).toThrow("request is not ready");
+  expect(() => handler(parser, 0, responses)).toThrow("received a request that is not ready");
 });
