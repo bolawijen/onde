@@ -361,7 +361,7 @@ test("for-in runtime array keys are exact strings", async () => {
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stdout).toBe("0\n1\n2\n");
   expect(result.stderr).toBe("");
 });
 
@@ -373,7 +373,7 @@ test("for-in runtime array keys format two-digit indices", async () => {
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\\n10\\n11\\n");
+  expect(result.stdout).toBe("0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n");
   expect(result.stderr).toBe("");
 });
 
@@ -385,7 +385,7 @@ test("for-in object keys preserve their names", async () => {
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("first\\nsecond\\nthird\\n");
+  expect(result.stdout).toBe("first\nsecond\nthird\n");
   expect(result.stderr).toBe("");
 });
 
@@ -397,7 +397,7 @@ test("for-in object keys enumerate numeric keys before string keys", async () =>
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\\n4\\nlabel\\n");
+  expect(result.stdout).toBe("1\n4\nlabel\n");
   expect(result.stderr).toBe("");
 });
 
@@ -408,7 +408,7 @@ test("for-in inline array literal keys are exact strings", async () => {
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stdout).toBe("0\n1\n2\n");
   expect(result.stderr).toBe("");
 });
 
@@ -419,7 +419,7 @@ test("for-in inline object literal keys are exact strings", async () => {
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("first\\nsecond\\n");
+  expect(result.stdout).toBe("first\nsecond\n");
   expect(result.stderr).toBe("");
 });
 
@@ -435,7 +435,7 @@ test("nested for-in runtime array keys stay independent", async () => {
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n0\\n1\\n1\\n0\\n1\\n");
+  expect(result.stdout).toBe("0\n0\n1\n1\n0\n1\n");
   expect(result.stderr).toBe("");
 });
 test("three nested runtime for-in loops preserve every key", async () => {
@@ -451,7 +451,7 @@ test("three nested runtime for-in loops preserve every key", async () => {
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n0\\n0\\n1\\n1\\n0\\n1\\n1\\n0\\n0\\n1\\n1\\n0\\n1\\n");
+  expect(result.stdout).toBe("0\n0\n0\n1\n1\n0\n1\n1\n0\n0\n1\n1\n0\n1\n");
   expect(result.stderr).toBe("");
 });
 

@@ -715,7 +715,7 @@ test("linker rejects named imports made ambiguous by star re-exports", () => {
   );
 
   expect(Array.from(ctx.warnings)).toEqual([
-    'linked module "./barrel" imported by "<entry>" does not export member "answer"',
+    'linked module "./barrel" imported by "/src/entry.ts" does not export member "answer"',
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
