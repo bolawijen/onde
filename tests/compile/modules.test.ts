@@ -14,7 +14,7 @@ import { loadModuleGraph } from "../../node_modules/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 import type * as ts from "typescript";
 import { modules as globalModules } from "../../node_modules/global/index";
-import { collectFunctions, funcIndexInSourceById } from "../../node_modules/codegen/functions";
+import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
 import { parseBuffer } from "../../node_modules/parser/parse";
 
@@ -29,6 +29,9 @@ test("function lookup recognises ASTs parsed from the same backing byte buffer",
   const callee = view.firstChildren[expression];
   const id = astInternId(view, callee, ctx);
 
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
+  expect(functionIdentifierId(0, ctx)).toBe(id);
+  expect(ctx.funcOwnerSources[0]).toBe(owner);
   expect(view.source).not.toBe(owner.source);
   expect(view.source.buffer).toBe(owner.source.buffer);
   expect(funcIndexInSourceById(id, view, ctx)).toBe(0);
