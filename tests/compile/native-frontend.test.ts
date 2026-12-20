@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseSourceText } from "../../node_modules/parser/source";
+import { readFileSync } from "fs";
 import { generate, generateModules, createContext, configureBuildContext, moduleImports, moduleImportCount, moduleImportAt, resolveModulePathSync } from "../../node_modules/codegen";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
@@ -382,58 +383,16 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
   const entryId = process.cwd() + "/node_modules/onde/index.ts";
   const entryText = await Bun.file(entryId).text();
   const entry = nativeAst(entryId, entryText);
-  const modules = [];
-  const imports = [];
-  const loadedIds = [entryId];
-  const stackSources = [entryId];
-  const stackAsts = [entry];
-  const stackIndexes = [0];
-
-  while (stackSources.length > 0) {
-    const depth = stackSources.length - 1;
-    const sourceId = stackSources[depth];
-    const sourceAst = stackAsts[depth];
-    const next = stackIndexes[depth];
-    if (next >= moduleImportCount(sourceAst)) {
-      stackSources.pop();
-      stackAsts.pop();
-      stackIndexes.pop();
-      continue;
-    }
-    const specifier = moduleImportAt(sourceAst, next);
-    stackIndexes[depth] = next + 1;
-    if (specifier === undefined) continue;
-    const targetId = resolveModulePathSync(sourceId, specifier);
-    let edgeIndex = -1;
-    for (let i = 0; i < imports.length; i++) {
-      if (imports[i].importerId === sourceId && imports[i].specifier === specifier) {
-        edgeIndex = i;
-        break;
-      }
-    }
-    if (edgeIndex !== -1) continue;
-    if (targetId === undefined) continue;
-    imports.push({ importerId: sourceId, specifier, sourceId: targetId });
-    let isLoaded = false;
-    for (let i = 0; i < loadedIds.length; i++) {
-      if (loadedIds[i] === targetId) { isLoaded = true; break; }
-    }
-    if (isLoaded) continue;
-
-    const text = await Bun.file(targetId).text();
-    let ast;
-    try {
-      ast = nativeAst(targetId, text);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`native frontend failed to parse ${targetId}: ${message}`);
-    }
-    loadedIds.push(targetId);
-    modules.push({ specifier, sourceId: targetId, ast });
-    stackSources.push(targetId);
-    stackAsts.push(ast);
-    stackIndexes.push(0);
-  }
+  const graph = loadModuleGraph({
+    entryId,
+    entry,
+    getImports: moduleImports,
+    resolve: resolveModulePathSync,
+    readSource: sourceId => readFileSync(sourceId, "utf8"),
+    parseSource: (sourceId, source) => nativeAst(sourceId, source),
+  });
+  const modules = graph.modules;
+  const imports = graph.imports;
 
   const ctx = createContext();
   ctx.modules = loadModules(apiModules);
@@ -446,7 +405,7 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
 
   const visitIndices = ctx.funcIdentifierIndexes.map((_, index) => index).filter(index =>
     readInternText(functionIdentifierId(index, ctx), ctx) === "visit" &&
-    ctx.funcSources[index]?.source.length === codegenModule?.ast.source.length
+    ctx.funcSources[index] === codegenModule?.ast
   );
   if (visitIndices.length < 2) {
     const diagnostics = Array.from(ctx.warnings)
