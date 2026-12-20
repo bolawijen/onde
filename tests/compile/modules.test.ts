@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../node_modules/codegen";
 import { visit } from "../../node_modules/codegen/codegen";
-import { createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
+import { configureBuildContext, createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { call as bigInt } from "../../node_modules/global/BigInt";
 import { parse } from "../harness";
@@ -386,7 +386,7 @@ test("linker resolves function calls across transitive modules in either order",
 
 test("linked compiler module lowers aliased path.resolve after guarded parameters", () => {
   const ctx = createContext();
-  ctx.modules = loadModules(globalModules);
+  configureBuildContext(ctx, loadModules(globalModules));
 
   generateModules(
     parse('import { build } from "./compiler"; const result = build("/src/main.ts", "/tmp/out");'),
