@@ -228,13 +228,14 @@ test("dynamic Uint32Array declarations keep their length header in the mapping",
 
 test("typed-array expression allocations keep their header inside the mapping", async () => {
   const program = await compileAndRun(`
-    function consume(values: Uint32Array) {
-      return;
+    function lengthOf(values: Uint32Array) {
+      return values.length;
     }
-    consume(new Uint32Array(4));
+    const result = lengthOf(new Uint32Array(4));
+    console.log(result);
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("");
+  expect(program.stdout).toBe("4\n");
   expect(program.stderr).toBe("");
 });
