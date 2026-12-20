@@ -150,3 +150,16 @@ test("for statement runs its body while the condition holds", async () => {
   expect(result.stdout).toBe("x\nx\nx\n");
   expect(result.stderr).toBe("");
 });
+
+test("for statement skips the body when its initial condition is false", async () => {
+  const result = await compileAndRun(`
+    for (let i = 5; i < 3; i++) {
+      console.log("wrong");
+    }
+    console.log("after");
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("after\\n");
+  expect(result.stderr).toBe("");
+});
