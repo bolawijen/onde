@@ -19,7 +19,7 @@ test("io module exposes direct file-descriptor syscalls", async () => {
     `;
     const result = await compileAndRun(source, { cwd: directory });
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe("10\\n");
+    expect(result.stdout).toBe("10\n");
     expect(result.stderr).toBe("");
     expect(readFileSync(target, "utf8")).toBe("io backend");
   } finally {
