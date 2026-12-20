@@ -561,6 +561,20 @@ test("linker does not merge duplicate exported constants", () => {
   expect(ctx.instructs.length).toBe(0);
 });
 
+
+test("linked dependency diagnostics identify unsupported source locations", () => {
+  const ctx = generateModules(parse(""), [{
+    specifier: "./side",
+    sourceId: "/project/side.ts",
+    ast: parseNativeSource("console.log(1);"),
+  }], createContext());
+
+  expect(Array.from(ctx.warnings)).toEqual([
+    "linked module has unsupported top-level state in /project/side.ts at byte 0 (kind 224)",
+  ]);
+  expect(ctx.instructs.length).toBe(0);
+});
+
 test("linker rejects top-level statements that are not declarations", () => {
   const ctx = link("let result = 1;", [
     { specifier: "./side", source: "console.log(1);" },
