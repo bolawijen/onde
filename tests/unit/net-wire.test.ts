@@ -73,7 +73,7 @@ test("TCP action serializer writes Ethernet, IPv4, TCP and checksums", () => {
     s.actions, s.connections, s.queue, s.neighbors, s.config, s.output,
   )).toBe(1);
   expect(s.output.count).toBe(1);
-  expect(s.output.lengths[0]).toBe(14 + 20 + 20 + payload.length);
+  expect(s.output.lengths[0]).toBe(Math.max(60, 14 + 20 + 20 + payload.length));
 
   const ethernet = createEthernetColumns(1);
   parseEthernetFrame(
