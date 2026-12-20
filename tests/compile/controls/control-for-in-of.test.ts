@@ -118,6 +118,6 @@ test("for-of statement iterates array literal elements in order", async () => {
   );
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe(["a", "b", "c", ""].join("\\n"));
+  expect(result.stdout).toBe(["a", "b", "c", ""].join(String.fromCharCode(10)));
   expect(result.stderr).toBe("");
 });
