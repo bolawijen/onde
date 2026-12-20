@@ -160,7 +160,7 @@ test("Uint32Array declarations preserve memory through indexed stores and reads"
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("42\\n");
+  expect(program.stdout).toBe("42\n");
   expect(program.stderr).toBe("");
 });
 
@@ -175,7 +175,7 @@ test("Uint32Array allocation alone keeps later execution alive", async () => {
   await expectUint32Stage(`
     const values = new Uint32Array(4);
     console.log(7);
-  `, "7\\n");
+  `, "7\n");
 });
 
 test("Uint32Array indexed stores keep later execution alive", async () => {
@@ -186,7 +186,7 @@ test("Uint32Array indexed stores keep later execution alive", async () => {
     values[2] = 7;
     values[3] = 42;
     console.log(7);
-  `, "7\\n");
+  `, "7\n");
 });
 
 test("Uint32Array indexed loads keep later execution alive", async () => {
@@ -198,7 +198,7 @@ test("Uint32Array indexed loads keep later execution alive", async () => {
     values[3] = 42;
     const result = values[3];
     console.log(7);
-  `, "7\\n");
+  `, "7\n");
 });
 
 test("Uint32Array allocation exits normally without later output", async () => {
@@ -209,5 +209,33 @@ test("Uint32Array allocation exits normally without later output", async () => {
 });
 
 test("literal console output runs without typed-array allocation", async () => {
-  await expectUint32Stage("console.log(7);", "7\\n");
+  await expectUint32Stage("console.log(7);", "7\n");
+});
+
+test("dynamic Uint32Array declarations keep their length header in the mapping", async () => {
+  const program = await compileAndRun(`
+    function lengthOf(count: number) {
+      const values = new Uint32Array(count);
+      return values.length;
+    }
+    console.log(lengthOf(4));
+  `);
+
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("4\\n");
+  expect(program.stderr).toBe("");
+});
+
+test("typed-array expression allocations keep their length header in the mapping", async () => {
+  const program = await compileAndRun(`
+    function lengthOf(values: Uint32Array) {
+      return values.length;
+    }
+    const result = lengthOf(new Uint32Array(4));
+    console.log(result);
+  `);
+
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("4\\n");
+  expect(program.stderr).toBe("");
 });
