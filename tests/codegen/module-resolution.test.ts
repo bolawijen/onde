@@ -14,7 +14,7 @@ import {
   checkImports,
   resolveExportBinding,
 } from "../../node_modules/codegen/module-linking";
-import { resolveModulePath, resolveModulePathSync } from "../../node_modules/codegen/module-resolver";
+import { resolveModulePath, resolveSelfHostModulePath } from "../../node_modules/codegen/module-resolver";
 
 function sourceTable(source: string) {
   const bytes = new Bytes();
@@ -151,7 +151,7 @@ test("filesystem resolver reads candidate strings from caller-owned arrays", () 
 
 test("self-host filesystem resolver accepts explicit .ts specifiers only", () => {
   const checked: string[] = [];
-  const resolved = resolveModulePathSync("/repo/src/main.ts", "./model.ts", candidate => {
+  const resolved = resolveSelfHostModulePath("/repo/src/main.ts", "./model.ts", candidate => {
     checked.push(candidate);
     return candidate === "/repo/src/model.ts";
   });
@@ -162,7 +162,7 @@ test("self-host filesystem resolver accepts explicit .ts specifiers only", () =>
 
 test("self-host filesystem resolver tries only .ts and index.ts for extensionless specifiers", () => {
   const checked: string[] = [];
-  const resolved = resolveModulePathSync("/repo/src/main.ts", "./model", candidate => {
+  const resolved = resolveSelfHostModulePath("/repo/src/main.ts", "./model", candidate => {
     checked.push(candidate);
     return candidate === "/repo/src/model/index.ts";
   });
@@ -177,7 +177,7 @@ test("self-host filesystem resolver tries only .ts and index.ts for extensionles
 for (const extension of [".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json"]) {
   test(`self-host filesystem resolver rejects ${extension} specifiers for plugin handling`, () => {
     const checked: string[] = [];
-    const resolved = resolveModulePathSync("/repo/src/main.ts", `./model${extension}`, candidate => {
+    const resolved = resolveSelfHostModulePath("/repo/src/main.ts", `./model${extension}`, candidate => {
       checked.push(candidate);
       return true;
     });
@@ -190,7 +190,7 @@ for (const extension of [".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", 
 for (const importerExtension of [".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs"]) {
   test(`self-host filesystem resolver rejects ${importerExtension} importers`, () => {
     const checked: string[] = [];
-    const resolved = resolveModulePathSync(`/repo/src/main${importerExtension}`, "./model.ts", candidate => {
+    const resolved = resolveSelfHostModulePath(`/repo/src/main${importerExtension}`, "./model.ts", candidate => {
       checked.push(candidate);
       return true;
     });
