@@ -222,7 +222,7 @@ test("dynamic Uint32Array declarations keep their length header in the mapping",
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("4\\n");
+  expect(program.stdout).toBe("4\n");
   expect(program.stderr).toBe("");
 });
 
@@ -236,6 +236,6 @@ test("typed-array expression allocations keep their length header in the mapping
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("4\\n");
+  expect(program.stdout).toBe("4\n");
   expect(program.stderr).toBe("");
 });
