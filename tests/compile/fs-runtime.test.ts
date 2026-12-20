@@ -99,7 +99,7 @@ test("writeSync returns the number of UTF-8 bytes written", async () => {
       console.log(emptyWritten);
     `;
     const result = await compileAndRun(source, { cwd: directory });
-    expect(result.stdout).toBe("5\\n0\\n");
+    expect(result.stdout).toBe("5\n0\n");
     expect(result.stderr).toBe("");
     expect(readFileSync(target, "utf8")).toBe("café");
   } finally {
