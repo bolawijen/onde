@@ -14,6 +14,7 @@ test("new AST tables initialize index columns with complete -1 sentinels", () =>
   const ast = createAstTable(new Bytes(0));
 
   expect(ast.nodeCount).toBe(0);
+  expect(ast.capacity).toBe(16);
   expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nameIds).toEqual(new Int32Array(16).fill(-1));
@@ -37,6 +38,7 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.operatorKinds).toBeInstanceOf(Uint16Array);
   expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
   expect(ast.nodeCount).toBe(33);
+  expect(ast.capacity).toBe(64);
   expect(ast.firstChildren[root]).toBe(1);
   expect(lastChild(ast, root)).toBe(32);
   // Newly allocated Int32 columns preserve the -1 sentinel outside nodeCount.
@@ -57,6 +59,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   finalizeAstTable(ast);
 
   expect(ast.kinds.length).toBe(3);
+  expect(ast.capacity).toBe(3);
   expect(ast.firstChildren.length).toBe(3);
   expect(ast.nextSiblings.length).toBe(3);
   expect(ast.starts.length).toBe(3);
