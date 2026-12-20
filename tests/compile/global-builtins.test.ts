@@ -87,28 +87,27 @@ test("Error family function calls and constructors lower with shared message han
   }
 });
 
-test("NaN and Infinity identifiers emit their IEEE-754 payloads", () => {
+function identifierOffset(ctx: ReturnType<typeof compile>, name: string): number {
+  const id = readIntern(name, ctx);
+  const index = ctx.identifiers.indexOf(id);
+  if (index < 0) throw new Error(`identifier "${name}" was not recorded`);
+  const offset = ctx.identifierOffsets[index];
+  if (offset === undefined || offset < 0) throw new Error(`identifier "${name}" has no data offset`);
+  return offset;
+}
+
+test("NaN and Infinity values live in their identifier data slots", () => {
   const ctx = compile("function getNaN() { return NaN; } function getInfinity() { return Infinity; } getNaN(); getInfinity();");
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
-  expect(ctx.primitiveRegistryLoaded).toBe(true);
-  expect(ctx.primitiveNameIds).toContain(readIntern("NaN", ctx));
-  expect(ctx.primitiveNameIds).toContain(readIntern("Infinity", ctx));
 
-  const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  const hasImmediate = (high: number): boolean => {
-    for (let index = 0; index <= code.length - 10; index++) {
-      if (code[index] === 0x48 && code[index + 1] === 0xb8 &&
-          code[index + 2] === 0 && code[index + 3] === 0 &&
-          code[index + 4] === 0 && code[index + 5] === 0 &&
-          code[index + 6] === (high & 0xff) &&
-          code[index + 7] === ((high >>> 8) & 0xff) &&
-          code[index + 8] === ((high >>> 16) & 0xff) &&
-          code[index + 9] === ((high >>> 24) & 0xff))
-        return true;
-    }
-    return false;
-  };
-  expect(hasImmediate(0x7ff80000)).toBe(true);
-  expect(hasImmediate(0x7ff00000)).toBe(true);
+  const nanOffset = identifierOffset(ctx, "NaN");
+  const infinityOffset = identifierOffset(ctx, "Infinity");
+  expect(nanOffset).not.toBe(infinityOffset);
+  expect(Array.from(ctx.internPool.buffer.subarray(nanOffset, nanOffset + 8)))
+    .toEqual([0, 0, 0, 0, 0, 0, 0xf8, 0x7f]);
+  expect(Array.from(ctx.internPool.buffer.subarray(infinityOffset, infinityOffset + 8)))
+    .toEqual([0, 0, 0, 0, 0, 0, 0xf0, 0x7f]);
+  expect(ctx.patchIndexes).toContain(nanOffset);
+  expect(ctx.patchIndexes).toContain(infinityOffset);
 });
