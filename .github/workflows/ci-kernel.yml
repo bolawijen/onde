@@ -51,9 +51,16 @@ jobs:
 
       - name: Load and unload the generated module
         run: |
+          sudo dmesg --clear
           if ! sudo insmod /tmp/ondering.ko; then
-            echo "Kernel rejected the Onde module; recent kernel diagnostics:"
-            sudo dmesg | tail -n 100 || true
+            echo "Kernel rejected the Onde module; ELF section headers:"
+            readelf -W -S /tmp/ondering.ko || true
+            echo "ELF symbols:"
+            readelf -W -s /tmp/ondering.ko || true
+            echo "ELF relocations:"
+            readelf -W -r /tmp/ondering.ko || true
+            echo "Kernel diagnostics:"
+            sudo dmesg --color=never || true
             exit 1
           fi
           test -d /sys/module/ondering
