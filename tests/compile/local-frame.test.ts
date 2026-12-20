@@ -205,3 +205,20 @@ test("module function expressions execute with their own locals and switch state
   expect(result.stdout.trimEnd().split(/\r?\n/)).toEqual(["30", "0"]);
 });
 
+
+test("function frames bind stack-passed parameters beside local slots", async () => {
+  const result = await compileAndRun(`
+    function sum(a: number, b: number, c: number, d: number,
+                 e: number, f: number, g: number, h: number) {
+      let first = a + b + c + d;
+      let second = e + f + g + h;
+      return first + second;
+    }
+    console.log(sum(1, 2, 3, 4, 5, 6, 7, 8));
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toBe("36\\n");
+});
+
