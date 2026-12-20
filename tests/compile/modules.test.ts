@@ -381,6 +381,33 @@ test("linked dependency resolves a named plugin import", () => {
   expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
 });
 
+test("linked plugin import is not shadowed by a same-named function in another module", () => {
+  const ctx = createContext();
+  ctx.modules = pluginModuleTable(
+    "probe",
+    ["ping"],
+    [(_args, state) => { state.instructs.push(0x90); }],
+  );
+
+  generateModules(
+    parse('import { run } from "./runner"; import { other } from "./other"; run(); other();'),
+    [
+      {
+        specifier: "./runner",
+        ast: parse('import { ping } from "probe"; export function run() { ping(); }'),
+      },
+      {
+        specifier: "./other",
+        ast: parse('function ping() { return 7; } export function other() { return ping(); }'),
+      },
+    ],
+    ctx,
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.buffer.subarray(0, ctx.instructs.length)).toContain(0x90);
+});
+
 test("linked dependency accepts a plugin side-effect import", () => {
   const ctx = createContext();
   ctx.modules = pluginModuleTable(
