@@ -465,7 +465,7 @@ test("for-in enumerates a number-array function parameter", async () => {
     printKeys([10, 20, 30]);
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stdout).toBe("0\n1\n2\n");
   expect(result.stderr).toBe("");
 });
 
@@ -478,6 +478,6 @@ test("for-in assigns each runtime array key to an existing identifier", async ()
     }
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stdout).toBe("0\n1\n2\n");
   expect(result.stderr).toBe("");
 });
