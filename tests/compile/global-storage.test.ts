@@ -1,17 +1,30 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
+import { readIntern } from "../../node_modules/codegen/name";
+
+function globalOffset(ctx: ReturnType<typeof compile>, name: string): number {
+  const index = ctx.identifiers.indexOf(readIntern(name, ctx));
+  const offset = ctx.identifierOffsets[index];
+  if (index < 0 || offset === undefined || offset < 0)
+    throw new Error(`global "${name}" has no identifier data offset`);
+  return offset;
+}
+
+function addressableOffsetCount(ctx: ReturnType<typeof compile>): number {
+  return ctx.identifierOffsets.filter((offset) => offset >= 0).length;
+}
 
 test("global variables beyond six register aliases use addressable data slots", () => {
   const declarations = Array.from({ length: 8 }, (_value, index) => `let global${index} = ${index};`).join("\n");
   const ctx = compile(`${declarations}\nlet result = global7;`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.identifiers).toHaveLength(9);
-  expect(ctx.identifierOffsets).toHaveLength(9);
+  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
+  expect(addressableOffsetCount(ctx)).toBe(9);
   expect(ctx.vars).toHaveLength(6);
-  expect(new Set(ctx.identifierOffsets).size).toBe(9);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[7]);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[8]);
+  expect(new Set(ctx.identifierOffsets.filter((offset) => offset >= 0)).size).toBe(9);
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "global7"));
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "result"));
 });
 
 test("global arrays beyond six register aliases reload their data-slot pointer", () => {
@@ -19,11 +32,11 @@ test("global arrays beyond six register aliases reload their data-slot pointer",
   const ctx = compile(`${declarations}\nlet values = [3, 4];\nlet result = values[1];`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.identifiers).toHaveLength(9);
+  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
+  expect(addressableOffsetCount(ctx)).toBe(9);
   expect(ctx.vars).toHaveLength(6);
-  expect(ctx.identifierOffsets).toHaveLength(9);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[7]);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[8]);
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "values"));
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "result"));
 });
 
 test("global object pointers beyond six register aliases use data slots", () => {
@@ -31,11 +44,11 @@ test("global object pointers beyond six register aliases use data slots", () => 
   const ctx = compile(`${declarations}\nlet value = { count: 4 };\nlet result = value.count;`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.identifiers).toHaveLength(9);
+  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
+  expect(addressableOffsetCount(ctx)).toBe(9);
   expect(ctx.vars).toHaveLength(6);
-  expect(ctx.identifierOffsets).toHaveLength(9);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[7]);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[8]);
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "value"));
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "result"));
 });
 
 test("functions read and update module globals through data slots", () => {
@@ -48,9 +61,9 @@ test("functions read and update module globals through data slots", () => {
   `);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.identifiers).toHaveLength(1);
-  expect(ctx.identifierOffsets).toHaveLength(1);
-  expect(ctx.patchIndexes.filter((offset) => offset === ctx.identifierOffsets[0]).length).toBeGreaterThanOrEqual(3);
+  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
+  expect(addressableOffsetCount(ctx)).toBe(1);
+  expect(ctx.patchIndexes.filter((offset) => offset === globalOffset(ctx, "shared")).length).toBeGreaterThanOrEqual(3);
 });
 
 test("global typed-array pointers beyond six register aliases use data slots", () => {
@@ -58,11 +71,11 @@ test("global typed-array pointers beyond six register aliases use data slots", (
   const ctx = compile(`${declarations}\nlet bytes = new Uint8Array(4);\nlet result = bytes[0];`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.identifiers).toHaveLength(9);
+  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
+  expect(addressableOffsetCount(ctx)).toBe(9);
   expect(ctx.vars).toHaveLength(6);
-  expect(ctx.identifierOffsets).toHaveLength(9);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[7]);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[8]);
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "bytes"));
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "result"));
 });
 
 test("function mutations read and write module globals through data slots", () => {
@@ -77,9 +90,9 @@ test("function mutations read and write module globals through data slots", () =
   `);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.identifiers).toHaveLength(2);
-  expect(ctx.identifierOffsets).toHaveLength(2);
-  expect(ctx.patchIndexes).toContain(ctx.identifierOffsets[0]);
+  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
+  expect(addressableOffsetCount(ctx)).toBe(2);
+  expect(ctx.patchIndexes).toContain(globalOffset(ctx, "count"));
 });
 
 test("functions do not use rbp's module-global cache while rbp is the frame pointer", () => {
@@ -94,6 +107,6 @@ test("functions do not use rbp's module-global cache while rbp is the frame poin
   `);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const globalOffset = ctx.identifierOffsets[5];
-  expect(ctx.patchIndexes.filter((offset) => offset === globalOffset).length).toBeGreaterThanOrEqual(2);
+  const slotOffset = globalOffset(ctx, "global5");
+  expect(ctx.patchIndexes.filter((offset) => offset === slotOffset).length).toBeGreaterThanOrEqual(2);
 });
