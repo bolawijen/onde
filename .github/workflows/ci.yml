@@ -32,12 +32,15 @@ jobs:
         run: bun test --preload ./tests/preload.ts tests/unit
 
       - name: Run parser tests
+        if: always()
         run: bun test --preload ./tests/preload.ts tests/parser
 
       - name: Run codegen tests
+        if: always()
         run: bun test --preload ./tests/preload.ts tests/codegen
 
       - name: Run compile tests
+        if: always()
         run: bun test --preload ./tests/preload.ts tests/compile
 
       - name: Verify Bunx bootstrap launcher
