@@ -69,3 +69,16 @@ test("parses immediately invoked function expressions", () => {
   expect(ast.kinds).toContain(SyntaxKind.FunctionExpression);
   expect(ast.kinds).toContain(SyntaxKind.CallExpression);
 });
+
+test("arrow parameters retain type and default initializer metadata", () => {
+  const ast = parse(toBytes("const calculate = (value: number = 7) => value;"));
+  const arrow = Array.from(ast.kinds).findIndex(kind => kind === SyntaxKind.ArrowFunction);
+  expect(arrow).toBeGreaterThanOrEqual(0);
+  const parameter = ast.firstChildren[arrow];
+  expect(ast.kinds[parameter]).toBe(SyntaxKind.Parameter);
+  expect(ast.parameterTypes[parameter]).toBe(2);
+  const initializer = ast.parameterInitializers[parameter];
+  expect(initializer).toBeGreaterThanOrEqual(0);
+  expect(ast.kinds[initializer]).toBe(SyntaxKind.NumericLiteral);
+});
+
