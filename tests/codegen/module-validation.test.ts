@@ -94,3 +94,33 @@ test("module validation accepts supported constant state in linked modules", () 
   expect(validateLinkedDependencies(dependencies, ctx)).toBe(true);
   expect(ctx.warningMessages).toEqual([]);
 });
+
+
+test("module validation scans duplicate source identities for unsupported statements", () => {
+  const dependencies = [
+    linkedDependency("./first", "/src/shared.ts", "if (true) {}"),
+    linkedDependency("./second", "/src/shared.ts", "\nif (false) {}"),
+  ];
+  const ctx = createContext();
+
+  expect(validateLinkedDependencies(dependencies, ctx)).toBe(false);
+  expect(ctx.warningMessages).toHaveLength(3);
+  expect(ctx.warningMessages[0]).toContain("/src/shared.ts at byte 0");
+  expect(ctx.warningMessages[1]).toBe("duplicate linked module identity: /src/shared.ts");
+  expect(ctx.warningMessages[2]).toContain("/src/shared.ts at byte 1");
+});
+
+test("module validation scans duplicate specifiers for unsupported statements", () => {
+  const dependencies = [
+    { specifier: "./shared", ast: sourceTable("if (true) {}") },
+    { specifier: "./shared", ast: sourceTable("\nif (false) {}") },
+  ];
+  const ctx = createContext();
+
+  expect(validateLinkedDependencies(dependencies, ctx)).toBe(false);
+  expect(ctx.warningMessages).toHaveLength(3);
+  expect(ctx.warningMessages[0]).toContain("./shared at byte 0");
+  expect(ctx.warningMessages[1]).toBe("duplicate linked module specifier: ./shared");
+  expect(ctx.warningMessages[2]).toContain("./shared at byte 1");
+  expect(ctx.localModuleSpecs).toEqual(["./shared"]);
+});
