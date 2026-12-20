@@ -1,0 +1,57 @@
+name: CI Kernel
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    name: Build and load Onde kernel module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Install matching kernel headers and module tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "linux-headers-$(uname -r)" kmod binutils
+
+      - name: Verify running kernel ABI inputs
+        run: |
+          release="$(uname -r)"
+          build="/lib/modules/$release/build"
+          test -r /sys/kernel/btf/vmlinux
+          test -f "$build/include/generated/utsrelease.h"
+          grep -F "#define UTS_RELEASE \"$release\"" "$build/include/generated/utsrelease.h"
+
+      - name: Run kernel ELF codegen tests
+        run: bun test --preload ./tests/preload.ts tests/codegen/elf/kernel-elf.test.ts
+
+      - name: Generate a loadable module directly from Onde codegen
+        run: |
+          : > /tmp/ondering-kernel-smoke.ts
+          KDIR="/lib/modules/$(uname -r)/build" \
+            ONDE_KERNEL_BTF=/sys/kernel/btf/vmlinux \
+            bun ./node_modules/onde/index.ts build /tmp/ondering-kernel-smoke.ts \
+              --target kernel -o /tmp/ondering.ko
+          readelf -h /tmp/ondering.ko | grep -E "Type:.*REL"
+          modinfo -F vermagic /tmp/ondering.ko | grep -F "$(uname -r)"
+          modinfo -F license /tmp/ondering.ko | grep -Fx GPL
+
+      - name: Load and unload the generated module
+        run: |
+          sudo insmod /tmp/ondering.ko
+          test -d /sys/module/ondering
+          sudo rmmod ondering
+          test ! -d /sys/module/ondering
