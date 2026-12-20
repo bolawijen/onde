@@ -26,5 +26,5 @@ test("async.poll observes a writable file descriptor", async () => {
 });
 
 test("async.poll rejects an invalid timeout before emitting code", () => {
-  expect(() => compile('import { poll } from "async"; poll(0, 1, -2);')).toThrow(RangeError);
+  expect(() => compile('import { poll } from "async"; poll(0, 1, 2147483648);')).toThrow(RangeError);
 });
