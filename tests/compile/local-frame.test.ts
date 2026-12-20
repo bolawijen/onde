@@ -222,3 +222,20 @@ test("function frames bind stack-passed parameters beside local slots", async ()
   expect(result.stdout).toBe("36\n");
 });
 
+
+test("module arrow frames apply default parameters before local execution", async () => {
+  const result = await compileAndRun(`
+    const calculate = (value = 7) => {
+      let first = value + 1;
+      let second = first * 2;
+      return second;
+    };
+    console.log(calculate());
+    console.log(calculate(4));
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toBe("16\\n10\\n");
+});
+
