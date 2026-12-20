@@ -64,6 +64,24 @@ test("source path.resolve lowers importer-relative resolution with a runtime spe
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("path.resolve lowers a function parameter after runtime string guards", () => {
+  const ctx = compileNative(`
+    import { resolve as pathResolve } from "path";
+    function build(sourcePath: string, out: string) {
+      if (typeof sourcePath !== "string") throw new TypeError("invalid input");
+      if (sourcePath === "") throw new TypeError("invalid input");
+      if (typeof out !== "string") throw new TypeError("invalid output");
+      if (out === "") throw new TypeError("invalid output");
+      const entryId = pathResolve(sourcePath);
+      return entryId;
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("module resolver uses dirname from the registered path plugin", () => {
   const modules = loadModules(apiModules);
   const specifiers = modules[0];
