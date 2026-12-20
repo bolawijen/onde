@@ -141,6 +141,52 @@ test("kernel codegen writes the final module ELF directly to a .ko path", () => 
   }
 });
 
+test("kernel codegen emits the basic module_layout CRC required by CONFIG_MODVERSIONS", () => {
+  const output = `/tmp/onde-kernel-versions-${process.pid}-${Date.now()}.ko`;
+  const ctx = createContext();
+  ctx.kernelMode = true;
+  try {
+    writeKernelModule(output, ctx, {
+      ...ABI,
+      moduleLayoutCrc: 0x12345678,
+    });
+    const bytes = readFileSync(output);
+    const sections = sectionTable(bytes);
+    const versions = sections.get("__versions");
+    expect(versions).toBeDefined();
+    expect(versions!.size).toBe(64);
+    expect(u64(bytes, versions!.offset)).toBe(0x12345678n);
+    expect(bytes.toString("utf8", versions!.offset + 8, versions!.offset + 8 + 13))
+      .toBe("module_layout");
+  } finally {
+    rmSync(output, { force: true });
+  }
+});
+
+test("kernel codegen emits extended module_layout version metadata", () => {
+  const output = `/tmp/onde-kernel-ext-versions-${process.pid}-${Date.now()}.ko`;
+  const ctx = createContext();
+  ctx.kernelMode = true;
+  try {
+    writeKernelModule(output, ctx, {
+      ...ABI,
+      moduleLayoutCrc: 0x87654321,
+      extendedModversions: true,
+    });
+    const bytes = readFileSync(output);
+    const sections = sectionTable(bytes);
+    const crcs = sections.get("__version_ext_crcs");
+    const names = sections.get("__version_ext_names");
+    expect(crcs).toBeDefined();
+    expect(names).toBeDefined();
+    expect(u32(bytes, crcs!.offset)).toBe(0x87654321);
+    expect(bytes.toString("utf8", names!.offset, names!.offset + names!.size))
+      .toBe("module_layout\\0");
+  } finally {
+    rmSync(output, { force: true });
+  }
+});
+
 test("kernel data addresses use RIP-relative data relocations", () => {
   const output = `/tmp/onde-kernel-reloc-${process.pid}-${Date.now()}.ko`;
   const ctx = createContext();
