@@ -237,7 +237,7 @@ test("typed-array expression allocations keep their header inside the mapping", 
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("4\\n");
+  expect(program.stdout).toBe("4\n");
   expect(program.stderr).toBe("");
 });
 
@@ -253,6 +253,6 @@ test("typed-array parameters read the header from a named allocation", async () 
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("4\\n");
+  expect(program.stdout).toBe("4\n");
   expect(program.stderr).toBe("");
 });
