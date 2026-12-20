@@ -7,7 +7,7 @@ test("Uint32Array allocation exits normally", async () => {
     console.log("allocated");
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("allocated\\n");
+  expect(result.stdout).toBe("allocated\n");
   expect(result.stderr).toBe("");
 });
 
@@ -18,7 +18,7 @@ test("Uint32Array fixed-index word store exits normally", async () => {
     console.log("stored");
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("stored\\n");
+  expect(result.stdout).toBe("stored\n");
   expect(result.stderr).toBe("");
 });
 
@@ -30,7 +30,7 @@ test("Uint32Array fixed-index word load returns the stored value", async () => {
     console.log(result);
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("42\\n");
+  expect(result.stdout).toBe("42\n");
   expect(result.stderr).toBe("");
 });
 
@@ -45,6 +45,6 @@ test("Uint32Array sequential indexed words preserve the last value", async () =>
     console.log(result);
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("42\\n");
+  expect(result.stdout).toBe("42\n");
   expect(result.stderr).toBe("");
 });
