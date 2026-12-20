@@ -18,15 +18,18 @@ test('mmap is a registered builtin module imported by its bare package specifier
   expectSyscallEmitter('import { mmap } from "mmap"; const memory = mmap(4096);', SYS_MMAP);
 });
 
+test('bun re-exports mmap from the dedicated mmap module', () => {
+  expectSyscallEmitter('import { mmap } from "bun"; const memory = mmap(4096);', SYS_MMAP);
+});
+
 test('bun remains a registered builtin module imported by its bare package specifier', () => {
   expectSyscallEmitter('import { nanoseconds } from "bun"; const elapsed = nanoseconds();', SYS_CLOCK_GETTIME);
 });
 
-test("Bun remains a registered global namespace backed by its bun module emitters", () => {
+test("Bun remains a registered global namespace for its own APIs", () => {
   expectSyscallEmitter("const elapsed = Bun.nanoseconds();", SYS_CLOCK_GETTIME);
 });
 
-test("Bun.mmap is no longer exported from the Bun namespace", () => {
-  const ctx = compile("const memory = Bun.mmap(4096);");
-  expect(Array.from(ctx.warnings)).toContain('plugin function "Bun.mmap" has no registered emitter');
+test("Bun.mmap delegates to the imported mmap module emitter", () => {
+  expectSyscallEmitter("const memory = Bun.mmap(4096);", SYS_MMAP);
 });
