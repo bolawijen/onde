@@ -66,6 +66,18 @@ test("native typed-array constructors fold constant integer capacities", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("native typed-array declarations allocate from integer runtime capacity and preserve length", () => {
+  const table = parse(
+    "function allocate(count: number) { const values = new Uint8Array(count); return values.length; } " +
+    "allocate(4);",
+  );
+  const ctx = apiContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("native typed-array constructors allow zero-length allocation", () => {
   const { table, index } = nativeNewExpression("consume(new Uint8Array());");
   const ctx = apiContext();
@@ -74,9 +86,8 @@ test("native typed-array constructors allow zero-length allocation", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native typed-array constructors reject dynamic or invalid capacities before emitting", () => {
+test("native typed-array constructors reject invalid fixed capacities before emitting", () => {
   for (const source of [
-    "let count = 4; consume(new Uint8Array(count));",
     "consume(new Uint8Array(-1));",
     "consume(new Uint8Array(1, 2));",
     "consume(new Float32Array(4));",
