@@ -76,6 +76,8 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("statements" in ast).toBe(false);
   expect(lastChild(ast, root)).toBe(child);
   expect(() => attachChild(ast, root, child)).toThrow("cannot modify a finalized AST");
+  expect(() => appendNode(ast, SyntaxKind.Identifier, -1, 12, 1))
+    .toThrow("cannot modify a finalized AST");
 });
 
 test("finalized AST copies every typed column and preserves values and sentinels", () => {
