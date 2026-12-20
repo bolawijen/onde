@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 function includesBytes(bytes: Uint8Array, needle: number[]): boolean {
   for (let start = 0; start <= bytes.length - needle.length; start++) {
@@ -178,5 +178,28 @@ test("module function expressions receive independent function frames", () => {
   expect(ctx.funcLocalCounts[0]).toBe(7);
   expect(ctx.funcControlFlowSlotCounts[0]).toBe(1);
   expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
+});
+
+
+test("module function expressions execute with their own locals and switch state", async () => {
+  const result = await compileAndRun(`
+    const calculate = function(value: number, fallback = 2): number {
+      let a = 1;
+      let b = 2;
+      let c = 3;
+      let d = 4;
+      let e = 5;
+      let f = 6;
+      let g = 7;
+      switch (value) {
+        case 1: return a + b + c + d + e + f + g + fallback;
+        default: return value;
+      }
+    };
+    console.log(calculate(1));
+    console.log(calculate(0, 9));
+  `);
+
+  expect(result).toEqual({ exitCode: 0, stdout: "30\\n0\\n", stderr: "" });
 });
 
