@@ -34,6 +34,18 @@ test("BigInt is registered through the global API rather than compiler injection
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("os is registered from the global module tree", () => {
+  const moduleIndex = pluginModules[0].indexOf("os");
+  expect(moduleIndex).toBeGreaterThanOrEqual(0);
+  expect(pluginModules[1][moduleIndex]).toBe("object");
+  expect(members("os")).toEqual(["release"]);
+
+  const ctx = compile('import { release } from "os"; const value = release();');
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("Error family function calls and constructors lower with shared message handling", () => {
   const sources = [
     'const value = Error("error"); console.log(value);',
