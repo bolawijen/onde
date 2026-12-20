@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { getBuffer } from "../../node_modules/codegen/tables";
+import { createContext, generateModules } from "../../node_modules/codegen";
+import { loadModules } from "../../node_modules/compiler/plugin";
+import { modules as globalModules } from "../../node_modules/global/index";
+import { Bytes } from "../../node_modules/bytes";
+import { parse as parseSource } from "../../node_modules/parser/parse";
 
 test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {
   const ctx = compile(
@@ -26,4 +31,27 @@ test("TextEncoder plugin accepts string literals", () => {
   expect(id).toBeGreaterThanOrEqual(0);
   expect(ctx.bufferSizes[id]).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("TextEncoder plugin accepts a string returned from an imported function", () => {
+  const source = new Bytes();
+  source.writeUtf8(
+    'import { read } from "./text-source"; ' +
+    'const encoded = new TextEncoder().encode(read()); const first = encoded[0];',
+  );
+  const dependency = new Bytes();
+  dependency.writeUtf8('export function read(): string { return "hello"; }');
+
+  const ctx = createContext();
+  ctx.modules = loadModules(globalModules);
+  const result = generateModules(
+    parseSource(source),
+    [{ specifier: "./text-source", ast: parseSource(dependency) }],
+    ctx,
+  );
+
+  expect(Array.from(result.warnings)).toEqual([]);
+  const id = getBuffer("encoded", result);
+  expect(id).toBeGreaterThanOrEqual(0);
+  expect(result.bufferSizes[id]).toBe(1);
 });

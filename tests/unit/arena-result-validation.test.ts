@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  arenaRunSource, expectedResultExitCode, expectedResultStdout,
+  arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout,
 } from "../../arena/result-validation";
 
 const source = "const result = value.includes(\"compiler\");";
@@ -39,9 +39,28 @@ test("computed results exit normally while direct cases keep their expected stat
 
 test("validation compares captured output with the expected result", () => {
   expect(expectedResultStdout("validation", "number", "42\n")).toBe("42\n");
-  expect(expectedResultStdout("validation", "boolean", "true\n")).toBe("1\n");
-  expect(expectedResultStdout("validation", "boolean", "false\n")).toBe("0\n");
+  expect(expectedResultStdout("validation", "boolean", "true\n")).toBe("true\n");
+  expect(expectedResultStdout("validation", "boolean", "false\n")).toBe("false\n");
   expect(expectedResultStdout("validation", "string", "hello onde\n")).toBe("hello onde\n");
+});
+
+test("boolean validation accepts native and JavaScript representations without conflating values", () => {
+  expect(matchesExpectedResultStdout("boolean", "true\n", "true\n")).toBe(true);
+  expect(matchesExpectedResultStdout("boolean", "1\n", "true\n")).toBe(true);
+  expect(matchesExpectedResultStdout("boolean", "false\n", "false\n")).toBe(true);
+  expect(matchesExpectedResultStdout("boolean", "0\n", "false\n")).toBe(true);
+  expect(matchesExpectedResultStdout("boolean", "false\n", "true\n")).toBe(false);
+  expect(matchesExpectedResultStdout("boolean", "0\n", "true\n")).toBe(false);
+  expect(matchesExpectedResultStdout("boolean", "true\n", "false\n")).toBe(false);
+  expect(matchesExpectedResultStdout("boolean", "1\n", "false\n")).toBe(false);
+  expect(matchesExpectedResultStdout("boolean", "", "")).toBe(true);
+});
+
+test("non-boolean validation remains byte-exact", () => {
+  expect(matchesExpectedResultStdout("number", "42\n", "42\n")).toBe(true);
+  expect(matchesExpectedResultStdout("number", "42\n", "41\n")).toBe(false);
+  expect(matchesExpectedResultStdout("string", "hello\n", "hello\n")).toBe(true);
+  expect(matchesExpectedResultStdout("string", "hello\n", "world\n")).toBe(false);
 });
 
 test("benchmark ignores computed-value output while direct cases retain exact output", () => {

@@ -16,17 +16,28 @@ export function expectedResultExitCode(
   return resultType === "direct" ? expectedExitCode : 0;
 }
 
-/** Convert the manifest expectation to the runtime's captured output format. */
+/** Return the manifest's canonical output expectation for the selected run stage. */
 export function expectedResultStdout(
   stage: ArenaRunStage, resultType: ArenaResultType, expectedOutput: string,
 ): string {
   if (resultType === "direct") return expectedOutput;
   if (stage !== "validation") return "";
-  if (resultType === "boolean") {
-    const value = expectedOutput.trim();
-    if (value === "true") return "1\n";
-    if (value === "false") return "0\n";
-    throw new Error("Invalid boolean Arena expectation: " + expectedOutput);
-  }
   return expectedOutput;
+}
+
+/**
+ * Boolean results have equivalent native (1/0) and JavaScript (true/false)
+ * console representations. All other result types remain byte-exact.
+ */
+export function matchesExpectedResultStdout(
+  resultType: ArenaResultType, actualOutput: string, expectedOutput: string,
+): boolean {
+  if (resultType !== "boolean" || expectedOutput === "")
+    return actualOutput === expectedOutput;
+
+  if (expectedOutput === "true\n")
+    return actualOutput === "true\n" || actualOutput === "1\n";
+  if (expectedOutput === "false\n")
+    return actualOutput === "false\n" || actualOutput === "0\n";
+  return false;
 }

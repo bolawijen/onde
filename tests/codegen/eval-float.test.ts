@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../node_modules/codegen";
+import { expr as evaluateExpression } from "../../node_modules/codegen/eval";
+import * as ts from "../../lib/typescript.js";
+import { loadModules } from "../../node_modules/compiler/plugin";
+import { modules as globalModules } from "../../node_modules/global/index";
 import { readIntern } from "../../node_modules/codegen/name";
 import { floatTableValue } from "../../node_modules/codegen/arith";
 import { tableTypeof } from "../../node_modules/codegen/call-types";
@@ -9,8 +13,14 @@ import { parse } from "../harness";
 
 type Context = ReturnType<typeof createContext>;
 
-function compile(source: string): Context {
+function createGlobalContext(): Context {
   const ctx = createContext();
+  ctx.modules = loadModules(globalModules);
+  return ctx;
+}
+
+function compile(source: string): Context {
+  const ctx = createGlobalContext();
   generate(parse(source), ctx);
   return ctx;
 }
@@ -207,7 +217,7 @@ test("native float expressions lower known float-returning function calls with a
   expect(containsBytes(bytes, [0xe8])).toBe(true);
 });
 
-test("native Math.max preserves its accumulated XMM value across nested float-returning calls", () => {
+test("native Math.max compares arguments after nested float-returning calls", () => {
   const ctx = compile(
     "function getFloat() { return 4.5; } " +
     "let result = Math.max(1.5, getFloat(), 3.25);",
@@ -216,7 +226,7 @@ test("native Math.max preserves its accumulated XMM value across nested float-re
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.floatVars[readIntern("result", ctx)]).toBe(1);
-  expect(containsBytes(bytes, [0x41, 0x52, 0x48, 0x83, 0xec, 0x08])).toBe(true);
+  expect(containsFloatOperation(ctx, 0x5f)).toBe(true);
   expect(containsBytes(bytes, [0xe8])).toBe(true);
 });
 
@@ -224,7 +234,7 @@ test("native Math.max calls retain the JavaScript number typeof result", () => {
   const table = parse(
     "const value = Math.max(1.5, 2); const kind = typeof Math.max(3, 4.5);",
   );
-  const ctx = createContext();
+  const ctx = createGlobalContext();
   generate(table, ctx);
   const calls: number[] = [];
   for (let index = 0; index < table.nodeCount; index++)
@@ -233,6 +243,34 @@ test("native Math.max calls retain the JavaScript number typeof result", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(calls.length).toBe(2);
   expect(calls.map(index => tableTypeof(table, index, ctx))).toEqual(["number", "number"]);
+});
+
+
+test("TypeScript AST Math.max resolves through the global API registry", () => {
+  const source = ts.createSourceFile(
+    "math.ts", "Math.max(...[-1.5, 2.25]);", ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
+  );
+  const statement = source.statements[0];
+  if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression))
+    throw new Error("expected a Math.max call expression");
+
+  const ctx = createGlobalContext();
+  expect(evaluateExpression(0, statement.expression, ctx)).toBe(true);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(containsFloatOperation(ctx, 0x5f)).toBe(true);
+
+  const invalidSource = ts.createSourceFile(
+    "invalid-math.ts", 'Math.max("not a number", 2);', ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
+  );
+  const invalidStatement = invalidSource.statements[0];
+  if (!ts.isExpressionStatement(invalidStatement) || !ts.isCallExpression(invalidStatement.expression))
+    throw new Error("expected an invalid Math.max call expression");
+  const invalidContext = createGlobalContext();
+  expect(evaluateExpression(0, invalidStatement.expression, invalidContext)).toBe(false);
+  expect(invalidContext.instructs.length).toBe(0);
+  expect(Array.from(invalidContext.warnings).some(warning =>
+    warning.includes("Math.max arguments must be numeric expressions"),
+  )).toBe(true);
 });
 
 test("native float expression rollback removes partial nested-call relocations", () => {

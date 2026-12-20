@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
-import { addWarning as addNativeWarning, assertCompleteLowering, recordWarning as recordNativeWarning, warnUnsupported, warningKey } from "../../node_modules/compiler/diagnostic";
+import { addWarning as addNativeWarning, assertBuildHasNoWarnings, assertCompleteLowering, recordWarning as recordNativeWarning, warnUnsupported, warningKey } from "../../node_modules/compiler/diagnostic";
 import { addWarning, assertNoUnsupported, recordWarning } from "../../node_modules/compiler/diagnostic-utils";
 import { SyntaxKind } from "../../node_modules/syntax";
 
@@ -161,4 +161,32 @@ test("native warning keys use a lightweight stable identity", () => {
   const warning = "src/a.ts: warning: unsupported CallExpression at byte 12";
   expect(warningKey(warning)).toBe(warning);
   expect(warningKey(warning)).toBe(warningKey(warning));
+});
+
+
+test("native bootstrap gate prints every warning before failing", () => {
+  const ctx = createContext();
+  addNativeWarning(ctx, "first unsupported construct");
+  addNativeWarning(ctx, "second unsupported construct");
+  const originalError = console.error;
+  const output: string[] = [];
+  console.error = (...values: unknown[]) => {
+    output.push(values.map(value => String(value)).join(" "));
+  };
+  try {
+    expect(() => assertBuildHasNoWarnings(ctx)).toThrow(
+      "native lowering reported unsupported constructs",
+    );
+  } finally {
+    console.error = originalError;
+  }
+
+  expect(output).toEqual([
+    "first unsupported construct",
+    "second unsupported construct",
+  ]);
+});
+
+test("native bootstrap gate accepts a clean lowering context", () => {
+  expect(() => assertBuildHasNoWarnings(createContext())).not.toThrow();
 });

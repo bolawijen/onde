@@ -3,7 +3,9 @@ import { Bytes } from "../../node_modules/bytes";
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
-import { createContext } from "../../node_modules/codegen/context";
+import { createContext, namespaceConstant } from "../../node_modules/codegen/context";
+import { readNumericConstant, writeIntern } from "../../node_modules/codegen/name";
+import { generateModules } from "../../node_modules/codegen";
 import {
   moduleImportAt,
   moduleImportCount,
@@ -51,6 +53,43 @@ test("module linking accepts namespace members exported by the linked dependency
   expect(ctx.warningMessages).toEqual([]);
 });
 
+test("module namespace constants distinguish same aliases in separate source files", () => {
+  const ctx = createContext();
+  const namespaceId = writeIntern("dep", ctx);
+  const memberId = writeIntern("value", ctx);
+  ctx.namespaceConstantIds.push(namespaceId, namespaceId);
+  ctx.namespaceConstantOwners.push("/src/first.ts", "/src/second.ts");
+  ctx.namespaceConstantStarts.push(0, 1);
+  ctx.namespaceConstantCounts.push(1, 1);
+  ctx.namespaceConstantMemberIds.push(memberId, memberId);
+  ctx.namespaceConstantValueIds.push(101, 202);
+
+  expect(namespaceConstant(namespaceId, memberId, ctx, "/src/first.ts")).toBe(101);
+  expect(namespaceConstant(namespaceId, memberId, ctx, "/src/second.ts")).toBe(202);
+  expect(namespaceConstant(namespaceId, memberId, ctx, "/src/missing.ts")).toBeUndefined();
+});
+
+test("module linking resolves exported namespace numeric constants", () => {
+  const entry = sourceTable('import * as elf from "./dep"; const offset = elf.ELF_CODE_OFFSET;');
+  const dependency = sourceTable("export const ELF_CODE_OFFSET = 0xe8;");
+  const ctx = linkedModuleContext();
+
+  generateModules(entry, linkedDependency(dependency), ctx, "/src/entry.ts", ctx.moduleImports);
+  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("ELF_CODE_OFFSET", ctx), ctx, "/src/entry.ts");
+  expect(constant).toBeDefined();
+  expect(readNumericConstant(constant!, ctx)).toBe(0xe8);
+});
+
+test("module linking resolves aliased exported namespace numeric constants", () => {
+  const entry = sourceTable('import * as elf from "./dep"; const offset = elf.PUBLIC_OFFSET;');
+  const dependency = sourceTable("const localOffset = 0x1000; export { localOffset as PUBLIC_OFFSET };");
+  const ctx = linkedModuleContext();
+
+  generateModules(entry, linkedDependency(dependency), ctx, "/src/entry.ts", ctx.moduleImports);
+  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("PUBLIC_OFFSET", ctx), ctx, "/src/entry.ts");
+  expect(constant).toBeDefined();
+  expect(readNumericConstant(constant!, ctx)).toBe(0x1000);
+});
 test("module linking rejects namespace members absent from the linked dependency", () => {
   const entry = sourceTable('import * as dep from "./dep"; const value = dep.missing;');
   const dependency = sourceTable("export const value = 1;");

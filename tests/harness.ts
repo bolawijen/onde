@@ -52,10 +52,45 @@ export function parse(src: string): AstTableProxy {
   return ast;
 }
 
+type AstColumnArray = Uint8Array | Uint16Array | Int32Array | Uint32Array | Float64Array;
+
+function reserveAstColumn<T extends AstColumnArray>(
+  source: T, nodeCount: number, capacity: number, sentinel = false,
+): T {
+  const Constructor = source.constructor as new (length: number) => T;
+  const column = new Constructor(capacity);
+  for (let index = 0; index < nodeCount; index++) column[index] = source[index];
+  if (sentinel) column.fill(-1, nodeCount);
+  return column;
+}
+
 /** Re-enable AST construction for tests that append synthetic deep nodes. */
 export function makeAstTableMutableForTest<T extends AstTable>(ast: T): T {
   if (ast.building && ast.tails !== undefined) return ast;
-  const tails = new Int32Array(ast.kinds.length);
+
+  // Finalization trims each typed column to nodeCount. Restore the same
+  // power-of-two reserve used by createAstTable before synthetic appends.
+  let capacity = 16;
+  while (capacity < ast.nodeCount) capacity *= 2;
+  ast.kinds = reserveAstColumn(ast.kinds, ast.nodeCount, capacity);
+  ast.firstChildren = reserveAstColumn(ast.firstChildren, ast.nodeCount, capacity, true);
+  ast.nextSiblings = reserveAstColumn(ast.nextSiblings, ast.nodeCount, capacity, true);
+  ast.starts = reserveAstColumn(ast.starts, ast.nodeCount, capacity);
+  ast.operatorKinds = reserveAstColumn(ast.operatorKinds, ast.nodeCount, capacity);
+  ast.numericValues = reserveAstColumn(ast.numericValues, ast.nodeCount, capacity);
+  ast.numericLiteralSafeIntegers = reserveAstColumn(ast.numericLiteralSafeIntegers, ast.nodeCount, capacity);
+  ast.nameIds = reserveAstColumn(ast.nameIds, ast.nodeCount, capacity, true);
+  ast.literalStarts = reserveAstColumn(ast.literalStarts, ast.nodeCount, capacity);
+  ast.literalLengths = reserveAstColumn(ast.literalLengths, ast.nodeCount, capacity);
+  ast.literalValid = reserveAstColumn(ast.literalValid, ast.nodeCount, capacity);
+  ast.parameterTypes = reserveAstColumn(ast.parameterTypes, ast.nodeCount, capacity);
+  ast.parameterInitializers = reserveAstColumn(ast.parameterInitializers, ast.nodeCount, capacity, true);
+  ast.returnTypes = reserveAstColumn(ast.returnTypes, ast.nodeCount, capacity);
+  ast.flags = reserveAstColumn(ast.flags, ast.nodeCount, capacity);
+  ast.owners = reserveAstColumn(ast.owners, ast.nodeCount, capacity, true);
+  ast.ends = reserveAstColumn(ast.ends, ast.nodeCount, capacity);
+
+  const tails = new Int32Array(capacity);
   tails.fill(-1);
   for (let parent = 0; parent < ast.nodeCount; parent++) {
     for (let child = ast.firstChildren[parent]; child !== -1; child = ast.nextSiblings[child])

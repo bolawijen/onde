@@ -76,6 +76,8 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("statements" in ast).toBe(false);
   expect(lastChild(ast, root)).toBe(child);
   expect(() => attachChild(ast, root, child)).toThrow("cannot modify a finalized AST");
+  expect(() => appendNode(ast, SyntaxKind.Identifier, -1, 12, 1))
+    .toThrow("cannot modify a finalized AST");
 });
 
 test("finalized AST copies every typed column and preserves values and sentinels", () => {
@@ -370,6 +372,16 @@ test("packed string literals decode hexadecimal, Unicode, and identity escapes",
   expect(literal).toBeGreaterThanOrEqual(0);
   expect(astLiteralIsValid(ast, literal)).toBe(true);
   expect(astLiteralText(ast, literal)).toBe("AB😀q");
+});
+
+test("packed empty string literals remain valid zero-byte segments", () => {
+  const ast = parseSource('const empty = "";');
+  const literal = ast.kinds.findIndex((kind) => kind === SyntaxKind.StringLiteral);
+
+  expect(literal).toBeGreaterThanOrEqual(0);
+  expect(astLiteralIsValid(ast, literal)).toBe(true);
+  expect(astLiteralText(ast, literal)).toBe("");
+  expect(ast.literalLengths[literal]).toBe(0);
 });
 
 test("packed string literals reject malformed hexadecimal and Unicode escapes", () => {

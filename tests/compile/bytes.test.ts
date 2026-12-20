@@ -5,6 +5,9 @@ import { bufferLoad } from "../../node_modules/codegen/array";
 import { createContext } from "../../node_modules/codegen/context";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
 import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
+import { movImm } from "../../node_modules/codegen/control-flow";
+import { numericLiteralValue } from "../../node_modules/ast";
+import { allocBytesFromSourceLengthById } from "../../node_modules/codegen/bytes";
 import { parse } from "../harness";
 
 function capacity(source: string): number | undefined {
@@ -64,6 +67,59 @@ test("Bytes(source.length) emits a runtime-sized byte buffer", () => {
 });
 
 
+test("Bytes.push appends one byte when the source-sized capacity is available", () => {
+  const ctx = createContext();
+  const bytesId = writeIntern("bytes", ctx);
+  ctx.vars.push(bytesId);
+  writeNameLocation(bytesId, ctx);
+  ctx.bufferSizes[bytesId] = 1;
+  ctx.arrayVars[bytesId] = 1;
+
+  const ast = parse("bytes.push(42);");
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+  const evaluated = bytesTableCall(0, ast, call, ctx, (dest, table, context, index) => {
+    const value = numericLiteralValue(table, index);
+    if (!Number.isSafeInteger(value)) return false;
+    movImm(dest, value, context);
+    return true;
+  });
+  expect(evaluated).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Bytes.setUint32 appends four little-endian bytes", () => {
+  const ctx = createContext();
+  const bytesId = writeIntern("bytes", ctx);
+  ctx.vars.push(bytesId);
+  writeNameLocation(bytesId, ctx);
+  ctx.bufferSizes[bytesId] = 1;
+  ctx.arrayVars[bytesId] = 1;
+
+  const ast = parse("bytes.setUint32(42);");
+  const call = ast.kinds.findIndex((kind) => kind === SyntaxKind.CallExpression);
+  const evaluated = bytesTableCall(0, ast, call, ctx, (dest, table, context, index) => {
+    const value = numericLiteralValue(table, index);
+    if (!Number.isSafeInteger(value)) return false;
+    movImm(dest, value, context);
+    return true;
+  });
+  expect(evaluated).toBe(true);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Bytes capacities can scale from a runtime source length", () => {
+  const ctx = createContext();
+  const sourceId = writeIntern("source", ctx);
+  const bytesId = writeIntern("bytes", ctx);
+  ctx.vars.push(sourceId, bytesId);
+  writeNameLocation(sourceId, ctx);
+  const ast = parse("const bytes = new Bytes((source.length + 1) * 4);");
+  const initializer = ast.kinds.findIndex((kind) => kind === SyntaxKind.NewExpression);
+
+  expect(allocBytesFromSourceLengthById(bytesId, ast, initializer, ctx)).toBe(true);
+  expect(ctx.bufferSizes[bytesId]).toBe(1);
+  expect(ctx.arrayVars[bytesId]).toBe(1);
+});
 test("Bytes.writeUtf8 copies a runtime C string and publishes its logical length", () => {
   const ctx = createContext();
   const sourceId = writeIntern("source", ctx);

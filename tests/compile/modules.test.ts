@@ -3,7 +3,7 @@ import { generate, generateModules, moduleImports, resolveLinkedSource } from ".
 import { visit } from "../../node_modules/codegen/codegen";
 import { createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
 import { loadModules } from "../../node_modules/compiler/plugin";
-import { call as bigInt } from "../../node_modules/compiler/BigInt";
+import { call as bigInt } from "../../node_modules/global/BigInt";
 import { parse } from "../harness";
 import { Bytes } from "../../node_modules/bytes";
 import { parse as parseSource } from "../../node_modules/parser/parse";
@@ -30,17 +30,26 @@ function parseNativeSource(source: string) {
 }
 
 
-test("Math runtime plugin exposes only max, not compiler lowering hooks", () => {
+test("Math global namespace exposes max and min API handlers", () => {
   const math = globalModules.find(module => module[0] === "Math");
   expect(math).toBeDefined();
-  expect(math?.[2]).toEqual(["max"]);
-  expect(math?.[3]).toHaveLength(1);
+  expect(math?.[2]).toEqual(["max", "min"]);
+  expect(math?.[3]).toHaveLength(2);
 });
 
-test("Math.max lowers through named compiler hooks without module mutations", () => {
-  const ctx = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), [], createContext());
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("Math.min resolves through the registered global API module", () => {
+  const ctx = createContext();
+  ctx.modules = loadModules(globalModules);
+  const result = generateModules(parseNativeSource("const answer = Math.min(3, 1);"), [], ctx);
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
+});
+test("Math.max resolves through the registered global API module", () => {
+  const ctx = createContext();
+  ctx.modules = loadModules(globalModules);
+  const result = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), [], ctx);
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
 });
 
 test("named export aliases resolve to their local symbol", () => {

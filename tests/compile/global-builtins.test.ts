@@ -1,0 +1,55 @@
+import { expect, test } from "bun:test";
+import { compile } from "../harness";
+import { modules as apiModules } from "../../node_modules/global/index";
+import { loadModules } from "../../node_modules/compiler/plugin";
+
+const pluginModules = loadModules(apiModules);
+
+function members(name: string): string[] {
+  const moduleIndex = pluginModules[0].indexOf(name);
+  if (moduleIndex < 0) return [];
+  const start = pluginModules[2][moduleIndex];
+  const count = pluginModules[3][moduleIndex];
+  return pluginModules[4].slice(start, start + count);
+}
+
+test("kernel Error globals are registered as callable function modules", () => {
+  for (const name of ["Error", "TypeError", "RangeError"]) {
+    const moduleIndex = pluginModules[0].indexOf(name);
+    expect(moduleIndex).toBeGreaterThanOrEqual(0);
+    expect(pluginModules[1][moduleIndex]).toBe("function");
+    expect(members(name)).toEqual(["call", "constructor"]);
+  }
+});
+
+test("BigInt is registered through the global API rather than compiler injection", () => {
+  const moduleIndex = pluginModules[0].indexOf("BigInt");
+  expect(moduleIndex).toBeGreaterThanOrEqual(0);
+  expect(pluginModules[1][moduleIndex]).toBe("function");
+  expect(members("BigInt")).toEqual(["call"]);
+
+  const ctx = compile("const value = BigInt(42);");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Error family function calls and constructors lower with shared message handling", () => {
+  const sources = [
+    'const value = Error("error"); console.log(value);',
+    'const value = new Error("error"); console.log(value);',
+    'const value = TypeError("type"); console.log(value);',
+    'const value = new TypeError("type"); console.log(value);',
+    'const value = RangeError("range"); console.log(value);',
+    'const value = new RangeError("range"); console.log(value);',
+    'const value = new Error(); console.log(value);',
+    'const message = Bun.argv[2]; const value = new RangeError(message); console.log(value);',
+  ];
+
+  for (const source of sources) {
+    const ctx = compile(source);
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(ctx.pluginErrors).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+  }
+});

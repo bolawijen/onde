@@ -5,7 +5,7 @@ import {
   buildLiveIntervals,
   spillFrameOffset,
   SYSV_CALLEE_SAVED_ALLOCATABLE,
-  type RegisterBlock,
+  type RegisterProgram,
 } from "../../../node_modules/codegen/register-allocation";
 import { createFunctionFrameLayout, spillFrameSlotOffset } from "../../../node_modules/codegen/frame-layout";
 
@@ -44,21 +44,40 @@ test("dead virtual values release physical registers for reuse", () => {
   expect(allocation.spillSlots.size).toBe(0);
 });
 
-test("liveness reaches a fixed point across branches and loop backedges", () => {
-  const blocks: RegisterBlock[] = [
-    { id: 0, instructions: [{ uses: [], defs: [7] }], successors: [1, 2] },
-    { id: 1, instructions: [{ uses: [7], defs: [8] }], successors: [3] },
-    { id: 2, instructions: [{ uses: [7], defs: [] }], successors: [3] },
-    { id: 3, instructions: [{ uses: [8], defs: [] }], successors: [1, 4] },
-    { id: 4, instructions: [{ uses: [7], defs: [] }], successors: [] },
-  ];
-  const live = analyzeLiveness(blocks);
-  const intervals = buildLiveIntervals(blocks, live);
+test("liveness reaches a fixed point across branches and loop backedges using SoA operands", () => {
+  const program: RegisterProgram = {
+    blockIds: [0, 1, 2, 3, 4],
+    blockInstructionOffsets: [0, 1, 2, 3, 4, 5],
+    blockSuccessorOffsets: [0, 2, 3, 4, 6, 6],
+    successors: [1, 2, 3, 3, 1, 4],
+    instructionUseOffsets: [0, 0, 1, 2, 3, 4],
+    uses: [7, 7, 8, 7],
+    instructionDefOffsets: [0, 1, 2, 2, 2, 2],
+    defs: [7, 8],
+  };
+  const live = analyzeLiveness(program);
+  const intervals = buildLiveIntervals(program, live);
 
   expect(live.get(1)!.liveIn.has(7)).toBe(true);
   expect(live.get(3)!.liveIn.has(8)).toBe(true);
   expect(live.get(1)!.liveOut.has(8)).toBe(true);
   expect(intervals.get(7)!.end).toBeGreaterThan(intervals.get(7)!.start);
+});
+
+test("SoA offset validation rejects misaligned operand ranges", () => {
+  const invalidProgram: RegisterProgram = {
+    blockIds: [0],
+    blockInstructionOffsets: [0, 2],
+    blockSuccessorOffsets: [0, 0],
+    successors: [],
+    instructionUseOffsets: [0, 2, 1],
+    uses: [1],
+    instructionDefOffsets: [0, 0, 0],
+    defs: [],
+  };
+  expect(() => analyzeLiveness(invalidProgram)).toThrow(
+    "invalid register program instruction use offsets",
+  );
 });
 
 test("System V allocation excludes frame pointer and caller scratch registers", () => {

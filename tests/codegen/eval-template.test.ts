@@ -45,7 +45,8 @@ test("template literals fold constant numbers and primitive values", () => {
   expect(ctx.warnings.size).toBe(0);
 });
 
-test("runtime templates reject unsupported dynamic numeric coercion", () => {
+test("runtime templates stringify dynamic integer coercion", () => {
   const ctx = compileTemplate("let value = 42; const message = `value=${value}`;");
-  expect(ctx.warnings.size).toBeGreaterThan(0);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });

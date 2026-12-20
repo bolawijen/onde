@@ -38,50 +38,69 @@ test("function frame prologue saves all callee-saved registers and epilogue rest
   ])).toBe(true);
 });
 
-test("functions store more than six scalar locals in rbp stack slots", () => {
-  const ctx = compile(`
-    function many() {
-      let a = 1;
-      let b = 2;
-      let c = 3;
-      let d = 4;
-      let e = 5;
-      let f = 6;
-      let g = 7;
-      let h = 8;
-      h += g;
-      return h;
-    }
-    let result = many();
-  `);
-
+test("function bindings beyond the register pool use rbp-relative spill slots", async () => {
+  const source = [
+    "function many() {",
+    "  let a = 1;",
+    "  let b = 2;",
+    "  let c = 3;",
+    "  let d = 4;",
+    "  let e = 5;",
+    "  let f = 6;",
+    "  let g = 7;",
+    "  let h = 8;",
+    "  h += g;",
+    "  return h;",
+    "}",
+    "console.log(many());",
+  ].join("\n");
+  const ctx = compile(source);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  const entry = ctx.funcOffsets[0];
-  expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
-  expect(includesBytes(bytes.subarray(entry), [0x48, 0x8b, 0x45]));
-  expect(includesBytes(bytes.subarray(entry), [0x48, 0x89, 0x4d]));
+  expect(ctx.funcRegisterAllocations[0].registers.size).toBe(5);
+  expect(ctx.funcRegisterAllocations[0].spillSlots.size).toBe(3);
+  expect(ctx.funcRegisterAllocations[0].frameSpillSlots).toBe(3);
+
+  const result = await compileAndRun(source);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toBe("15\n");
 });
 
-test("function local stack slots remain distinct across nested shadowing", () => {
-  const ctx = compile(`
-    function shadow(value) {
-      let result = value;
-      if (true) {
-        let value = 9;
-        result = value;
-      }
-      return result + value;
-    }
-    let output = shadow(3);
-  `);
+test("function register homes remain distinct across nested shadowing", async () => {
+  const source = [
+    "function shadow(value) {",
+    "  let result = value;",
+    "  if (true) {",
+    "    let value = 9;",
+    "    result = value;",
+    "  }",
+    "  return result + value;",
+    "}",
+    "let output = shadow(3);",
+  ].join("\n");
+  const ctx = compile(source);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  const entry = ctx.funcOffsets[0];
-  expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
-  expect(includesBytes(bytes.subarray(entry), [0x48, 0x89, 0x4d]));
-  expect(includesBytes(bytes.subarray(entry), [0x48, 0x8b, 0x45]));
+  const allocation = ctx.funcRegisterAllocations[0];
+  expect(allocation.registers.size).toBe(3);
+  expect(allocation.spillSlots.size).toBe(0);
+  expect(new Set(allocation.registers.values()).size).toBe(3);
+
+  const runSource = [
+    "function shadow(value) {",
+    "  let result = value;",
+    "  if (true) {",
+    "    let value = 9;",
+    "    result = value;",
+    "  }",
+    "  return result + value;",
+    "}",
+    "console.log(shadow(3));",
+  ].join("\n");
+  const result = await compileAndRun(runSource);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toBe("12\n");
 });
 
 test("function frame capacity counts local declarations rather than expression nodes", () => {
@@ -136,22 +155,46 @@ test("function local array and object pointers can be read independently", () =>
   expect(Array.from(object.warnings)).toEqual([]);
 });
 
-test("function aggregate pointers are stored in local frame slots", () => {
-  const ctx = compile(`
-    function aggregate() {
-      let values = [3, 4];
-      let bytes = new Uint8Array(4);
-      let item = { count: 5 };
-      return values[1] + item.count;
-    }
-    let result = aggregate();
-  `);
+test("function array pointers use allocated register homes", () => {
+  const ctx = compile([
+    "function arrayValue() {",
+    "  let values = [3, 4];",
+    "  return values[1];",
+    "}",
+    "let result = arrayValue();",
+  ].join("\n"));
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  const entry = ctx.funcOffsets[0];
-  expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
-  expect(includesBytes(bytes.subarray(entry), [0x48, 0x89, 0x4d]));
+  expect(ctx.funcRegisterAllocations[0].registers.size).toBe(1);
+  expect(ctx.funcRegisterAllocations[0].spillSlots.size).toBe(0);
+});
+
+test("function typed-array pointers use allocated register homes", () => {
+  const ctx = compile([
+    "function bytesValue() {",
+    "  let bytes = new Uint8Array(4);",
+    "  return 0;",
+    "}",
+    "let result = bytesValue();",
+  ].join("\n"));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcRegisterAllocations[0].registers.size).toBe(1);
+  expect(ctx.funcRegisterAllocations[0].spillSlots.size).toBe(0);
+});
+
+test("function object pointers use allocated register homes", () => {
+  const ctx = compile([
+    "function objectValue() {",
+    "  let item = { count: 5 };",
+    "  return item.count;",
+    "}",
+    "let result = objectValue();",
+  ].join("\n"));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcRegisterAllocations[0].registers.size).toBe(1);
+  expect(ctx.funcRegisterAllocations[0].spillSlots.size).toBe(0);
 });
 
 test("module function expressions receive independent function frames", () => {
@@ -239,3 +282,22 @@ test("module arrow frames apply default parameters before local execution", asyn
   expect(result.stdout).toBe("16\n10\n");
 });
 
+
+
+test("function register allocation keeps globals in their data slots", async () => {
+  const source = [
+    "let total = 4;",
+    "function update() {",
+    "  let increment = 3;",
+    "  total += increment;",
+    "  return total;",
+    "}",
+    "console.log(update());",
+    "console.log(total);",
+  ].join("\n");
+  const result = await compileAndRun(source);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout).toBe("7\n7\n");
+});
