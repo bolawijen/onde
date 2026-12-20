@@ -5,6 +5,7 @@ import { SyntaxKind } from "../../node_modules/syntax";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
 import { createContext, namespaceConstant } from "../../node_modules/codegen/context";
 import { readNumericConstant, writeIntern } from "../../node_modules/codegen/name";
+import { generateModules } from "../../node_modules/codegen";
 import {
   moduleImportAt,
   moduleImportCount,
@@ -57,7 +58,7 @@ test("module linking resolves exported namespace numeric constants", () => {
   const dependency = sourceTable("export const ELF_CODE_OFFSET = 0xe8;");
   const ctx = linkedModuleContext();
 
-  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(true);
+  generateModules(entry, linkedDependency(dependency), ctx, "/src/entry.ts", ctx.moduleImports);
   const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("ELF_CODE_OFFSET", ctx), ctx);
   expect(constant).toBeDefined();
   expect(readNumericConstant(constant!, ctx)).toBe(0xe8);
@@ -68,7 +69,7 @@ test("module linking resolves aliased exported namespace numeric constants", () 
   const dependency = sourceTable("const localOffset = 0x1000; export { localOffset as PUBLIC_OFFSET };");
   const ctx = linkedModuleContext();
 
-  expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(true);
+  generateModules(entry, linkedDependency(dependency), ctx, "/src/entry.ts", ctx.moduleImports);
   const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("PUBLIC_OFFSET", ctx), ctx);
   expect(constant).toBeDefined();
   expect(readNumericConstant(constant!, ctx)).toBe(0x1000);
