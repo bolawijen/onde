@@ -427,6 +427,7 @@ test("linked path plugin remains callable after earlier imported helper calls", 
           import { createContext } from "./context";
           import { loadModules, configureBuildContext } from "./plugin";
           import { resolve as pathResolve } from "path";
+          import { resolveEntry } from "./resolver";
           export function build(sourcePath: string, out: string) {
             if (typeof sourcePath !== "string") throw new TypeError("invalid input");
             if (sourcePath === "") throw new TypeError("invalid input");
@@ -436,6 +437,7 @@ test("linked path plugin remains callable after earlier imported helper calls", 
             const pluginModules = loadModules();
             configureBuildContext(context, pluginModules);
             const entryId = pathResolve(sourcePath);
+            const resolvedEntry = resolveEntry(sourcePath, "./index.ts");
             return entryId;
           }
         `),
@@ -447,6 +449,15 @@ test("linked path plugin remains callable after earlier imported helper calls", 
       {
         specifier: "./plugin",
         ast: parse("export function loadModules() { return 2; } export function configureBuildContext(context, modules) { return 0; }"),
+      },
+      {
+        specifier: "./resolver",
+        ast: parse(`
+          import { resolve as pathResolve } from "path";
+          export function resolveEntry(importerPath: string, specifier: string) {
+            return pathResolve(importerPath, specifier);
+          }
+        `),
       },
     ],
     ctx,
