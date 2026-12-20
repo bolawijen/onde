@@ -15,12 +15,13 @@ test("logical &&: both true operands take the branch", async () => {
 
 test("logical &&: false left operand skips the right call", async () => {
   const result = await compileAndRun(`
+    let calls = 0;
     function stop() {
-      console.log("right");
+      calls += 1;
       return 1;
     }
     if (false && stop()) console.log("wrong");
-    else console.log("short");
+    else console.log(calls);
   `);
 
   expect(result.exitCode).toBe(0);
@@ -41,11 +42,12 @@ test("logical ||: false left operand evaluates the right operand", async () => {
 
 test("logical ||: true left operand skips the right call", async () => {
   const result = await compileAndRun(`
+    let calls = 0;
     function stop() {
-      console.log("right");
+      calls += 1;
       return 1;
     }
-    if (true || stop()) console.log("short");
+    if (true || stop()) console.log(calls);
   `);
 
   expect(result.exitCode).toBe(0);
