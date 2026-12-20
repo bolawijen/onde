@@ -51,7 +51,11 @@ jobs:
 
       - name: Load and unload the generated module
         run: |
-          sudo insmod /tmp/ondering.ko
+          if ! sudo insmod /tmp/ondering.ko; then
+            echo "Kernel rejected the Onde module; recent kernel diagnostics:"
+            sudo dmesg | tail -n 100 || true
+            exit 1
+          fi
           test -d /sys/module/ondering
           sudo rmmod ondering
           test ! -d /sys/module/ondering
