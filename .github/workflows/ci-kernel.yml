@@ -35,13 +35,10 @@ jobs:
           test -f "$build/include/generated/utsrelease.h"
           grep -F "#define UTS_RELEASE \"$release\"" "$build/include/generated/utsrelease.h"
 
-      - name: Inspect module_layout CRC source
+      - name: Verify module_layout CRC is available
         run: |
           build="/lib/modules/$(uname -r)/build"
-          echo "Kernel build directory: $build"
-          ls -l "$build/Module.symvers"
-          grep -n -w module_layout "$build/Module.symvers" || true
-          find -L /usr/src -maxdepth 3 -name Module.symvers -print
+          grep -n -w module_layout "$build/Module.symvers"
 
       - name: Run kernel ELF codegen tests
         run: bun test --preload ./tests/preload.ts tests/codegen/elf/kernel-elf.test.ts
@@ -54,6 +51,7 @@ jobs:
             bun ./node_modules/onde/index.ts build /tmp/ondering-kernel-smoke.ts \
               --target kernel -o /tmp/ondering.ko
           readelf -h /tmp/ondering.ko | grep -E "Type:.*REL"
+          readelf -W -S /tmp/ondering.ko | grep -F "__versions"
           modinfo -F vermagic /tmp/ondering.ko | grep -F "$(uname -r)"
           modinfo -F license /tmp/ondering.ko | grep -Fx GPL
 
