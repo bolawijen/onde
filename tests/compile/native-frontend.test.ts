@@ -416,12 +416,22 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
       ? (ctx.funcOwnerSources[index] as AstTable).nodeCount : -1,
     parameterCount: ctx.funcParamCounts[index],
   }));
+  const codegenSourceFunctionIndices = ctx.funcIdentifierIndexes.map((_, index) => index).filter(index =>
+    ctx.funcSources[index] === codegenModule?.ast
+  );
+  const codegenSourceFunctions = codegenSourceFunctionIndices.map(index => ({
+    index,
+    name: readInternText(functionIdentifierId(index, ctx), ctx),
+    ownerMatches: ctx.funcOwnerSources[index] === codegenModule?.ast,
+    parameterCount: ctx.funcParamCounts[index],
+    statement: ctx.funcStmts[index],
+  }));
   const visitIndices = namedVisitIndices.filter(index => ctx.funcSources[index] === codegenModule?.ast);
   if (visitIndices.length < 2) {
     const diagnostics = Array.from(ctx.warnings)
       .filter(warning => warning.includes("recursion limit") || warning.includes("cannot be lowered"))
       .slice(0, 20);
-    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; candidates: ${JSON.stringify(visitCandidates)}; diagnostics: ${diagnostics.join(" | ")}`);
+    throw new Error(`expected both codegen visit functions, found ${visitIndices.length}; candidates: ${JSON.stringify(visitCandidates)}; codegen source functions: ${JSON.stringify(codegenSourceFunctions.slice(0, 80))}; diagnostics: ${diagnostics.join(" | ")}`);
   }
   expect(visitIndices.length).toBeGreaterThanOrEqual(2);
 

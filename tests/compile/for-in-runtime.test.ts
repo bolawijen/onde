@@ -61,8 +61,7 @@ test("for-in iterates an object with one own key", async () => {
     }
     process.exit(count);
   `);
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toBe("");
+  expect(result).toEqual({ exitCode: 1, stdout: "1\\n", stderr: "" });
 });
 
 test("for-in iterates every own key of an object", async () => {
