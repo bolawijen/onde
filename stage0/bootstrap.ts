@@ -93,6 +93,46 @@ async function requireArtifact(path: string): Promise<void> {
   }
 }
 
+async function requireSource(path: string): Promise<void> {
+  try {
+    await access(path);
+  } catch {
+    throw new Error(`bootstrap smoke source not found: ${path}`);
+  }
+}
+
+async function runSmokeExecutable(label: string, executable: string): Promise<void> {
+  await new Promise<void>((resolveRun, rejectRun) => {
+    const child = spawn(executable, [], {
+      cwd: repoRoot,
+      stdio: ["ignore", "pipe", "inherit"],
+      windowsHide: true,
+    });
+    let stdout = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.once("error", (error) => rejectRun(new Error(`${label} could not start: ${error.message}`)));
+    child.once("close", (code, signal) => {
+      if (code !== 0) {
+        const status = signal === null ? `exit code ${code}` : `signal ${signal}`;
+        rejectRun(new Error(`${label} failed with ${status}`));
+        return;
+      }
+      const actual = stdout.trim();
+      const expected = "native compiler bootstrap smoke passed";
+      if (actual !== expected) {
+        rejectRun(new Error(
+          `${label} produced unexpected stdout: ${JSON.stringify(actual)} (expected ${JSON.stringify(expected)})`,
+        ));
+        return;
+      }
+      resolveRun();
+    });
+  });
+}
+
 async function requireSameArtifact(left: string, right: string): Promise<void> {
   const [leftBytes, rightBytes] = await Promise.all([readFile(left), readFile(right)]);
   if (!leftBytes.equals(rightBytes)) {
@@ -113,6 +153,7 @@ async function bootstrap(): Promise<void> {
   }
 
   assertNativeHostSupported();
+  await requireSource(smokeSource);
   const tempRoot = await mkdtemp(join(tmpdir(), "onde-bootstrap-"));
   const stage2 = join(tempRoot, "stage2");
   const stage2Smoke = join(tempRoot, "stage2-smoke");
@@ -132,7 +173,7 @@ async function bootstrap(): Promise<void> {
     "build", smokeSource, "-o", stage2Smoke,
   ]);
   await requireArtifact(stage2Smoke);
-  await runCompiler("stage 2 smoke executable", stage2Smoke, []);
+  await runSmokeExecutable("stage 2 smoke executable", stage2Smoke);
 
   // Stage 2 must also compile the compiler again. Stage 3 must be executable
   // and retain the ability to compile and run the same smoke program.
@@ -144,7 +185,7 @@ async function bootstrap(): Promise<void> {
     "build", smokeSource, "-o", stage3Smoke,
   ]);
   await requireArtifact(stage3Smoke);
-  await runCompiler("stage 3 smoke executable", stage3Smoke, []);
+  await runSmokeExecutable("stage 3 smoke executable", stage3Smoke);
 
   // A stable stage 3 must compile the compiler once more, not only ordinary
   // programs. Stage 4 must remain executable and preserve that behavior.
@@ -156,7 +197,7 @@ async function bootstrap(): Promise<void> {
     "build", smokeSource, "-o", stage4Smoke,
   ]);
   await requireArtifact(stage4Smoke);
-  await runCompiler("stage 4 smoke executable", stage4Smoke, []);
+  await runSmokeExecutable("stage 4 smoke executable", stage4Smoke);
 
   // Stage 3 and stage 4 must converge to the same compiler artifact.
   await requireSameArtifact(stage3, stage4);
