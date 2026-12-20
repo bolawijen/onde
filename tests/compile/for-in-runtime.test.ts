@@ -454,3 +454,30 @@ test("three nested runtime for-in loops preserve every key", async () => {
   expect(result.stderr).toBe("");
 });
 
+
+test("for-in enumerates a number-array function parameter", async () => {
+  const result = await compileAndRun(`
+    function printKeys(values: number[]) {
+      for (const key in values) {
+        console.log(key);
+      }
+    }
+    printKeys([10, 20, 30]);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stderr).toBe("");
+});
+
+test("for-in assigns each runtime array key to an existing identifier", async () => {
+  const result = await compileAndRun(`
+    const values = [10, 20, 30];
+    let key = "";
+    for (key in values) {
+      console.log(key);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\\n1\\n2\\n");
+  expect(result.stderr).toBe("");
+});
