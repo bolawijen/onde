@@ -16,6 +16,7 @@ import type * as ts from "typescript";
 import { modules as globalModules } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
+import { readIntern } from "../../node_modules/codegen/name";
 
 test("function lookup uses the canonical name for a separately parsed module view", () => {
   const owner = parse("function visitModuleGraph() {}");
@@ -344,6 +345,21 @@ test("linker keeps imported aliases separate from same-named symbols in other mo
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcOwnerSources).toHaveLength(ctx.funcIdentifierIndexes.length);
   expect(ctx.callFuncs).toEqual(expect.arrayContaining([1, 2, 3]));
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("named value import resolves the dependency array storage", () => {
+  const ctx = link(
+    'import { items } from "./state"; import { consume } from "./consumer"; consume(items);',
+    [
+      { specifier: "./state", source: "export const items = [];" },
+      { specifier: "./consumer", source: "export function consume(values) { return values; }" },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.globalNameIds).toContain(readIntern("items", ctx));
+  expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
