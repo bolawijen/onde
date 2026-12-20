@@ -153,3 +153,30 @@ test("function aggregate pointers are stored in local frame slots", () => {
   expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
   expect(includesBytes(bytes.subarray(entry), [0x48, 0x89, 0x4d]));
 });
+
+test("module function expressions receive independent function frames", () => {
+  const ctx = compile(`
+    const calculate = function(value: number) {
+      let a = 1;
+      let b = 2;
+      let c = 3;
+      let d = 4;
+      let e = 5;
+      let f = 6;
+      let g = 7;
+      switch (value) {
+        case 1: return a + b + c + d + e + f + g;
+        default: return value;
+      }
+    };
+    let result = calculate(1);
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
+  expect(ctx.funcParamCounts).toEqual([1]);
+  expect(ctx.funcLocalCounts[0]).toBe(7);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(1);
+  expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
+});
+
