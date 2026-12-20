@@ -46,7 +46,8 @@ test("parses anonymous and named function expressions with frame metadata", () =
     "const calculate = function(value: number, fallback = 2): number { return value + fallback; }; " +
     "const named = function named(value: string) { return value; };",
   ));
-  const expressions = ast.kinds.map((kind, index) => kind === SyntaxKind.FunctionExpression ? index : -1)
+  const expressions = Array.from(ast.kinds)
+    .map((kind, index) => kind === SyntaxKind.FunctionExpression ? index : -1)
     .filter(index => index !== -1);
   expect(expressions).toHaveLength(2);
   const anonymous = expressions[0];
