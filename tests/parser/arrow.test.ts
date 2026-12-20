@@ -40,3 +40,27 @@ test("rejects malformed arrow parameters and missing bodies", () => {
     expect(() => parse(toBytes(source))).toThrow(SyntaxError);
   }
 });
+
+test("parses anonymous and named function expressions with frame metadata", () => {
+  const ast = parse(toBytes(
+    "const calculate = function(value: number, fallback = 2): number { return value + fallback; }; " +
+    "const named = function named(value: string) { return value; };",
+  ));
+  const expressions = ast.kinds.map((kind, index) => kind === SyntaxKind.FunctionExpression ? index : -1)
+    .filter(index => index !== -1);
+  expect(expressions).toHaveLength(2);
+  const anonymous = expressions[0];
+  const firstParameter = ast.firstChildren[anonymous];
+  expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Parameter);
+  expect(ast.kinds[ast.firstChildren[firstParameter]]).toBe(SyntaxKind.Identifier);
+  expect(ast.parameterTypes[firstParameter]).toBe(2);
+  expect(ast.parameterInitializers[firstParameter + 1]).toBeUndefined();
+  const named = expressions[1];
+  expect(ast.kinds[ast.firstChildren[named]]).toBe(SyntaxKind.Identifier);
+});
+
+test("parses immediately invoked function expressions", () => {
+  const ast = parse(toBytes("(function(value: number) { return value; })(1);"));
+  expect(ast.kinds).toContain(SyntaxKind.FunctionExpression);
+  expect(ast.kinds).toContain(SyntaxKind.CallExpression);
+});
