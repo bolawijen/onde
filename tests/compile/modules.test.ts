@@ -19,12 +19,13 @@ import { astInternId } from "../../node_modules/codegen/ast-text";
 import { parseBuffer } from "../../node_modules/parser/parse";
 
 test("function lookup recognises ASTs parsed from the same backing byte buffer", () => {
-  const owner = parse("function visitModuleGraph() {}");
+  const owner = parse("function visitModuleGraph() {} visitModuleGraph();");
   const view = parseBuffer(owner.source.buffer, owner.source.length);
   const ctx = createContext();
 
   collectFunctions(owner, ctx);
-  const statement = view.firstChildren[0];
+  const declaration = view.firstChildren[0];
+  const statement = view.nextSiblings[declaration];
   const expression = view.firstChildren[statement];
   const callee = view.firstChildren[expression];
   const id = astInternId(view, callee, ctx);
