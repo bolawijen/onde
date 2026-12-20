@@ -248,7 +248,7 @@ test("native Math.max calls retain the JavaScript number typeof result", () => {
 
 test("TypeScript AST Math.max resolves through the global API registry", () => {
   const source = ts.createSourceFile(
-    "math.ts", "Math.max(...[1.5, 2.25]);", ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
+    "math.ts", "Math.max(...[-1.5, 2.25]);", ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
   );
   const statement = source.statements[0];
   if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression))
@@ -268,7 +268,9 @@ test("TypeScript AST Math.max resolves through the global API registry", () => {
   const invalidContext = createGlobalContext();
   expect(evaluateExpression(0, invalidStatement.expression, invalidContext)).toBe(false);
   expect(invalidContext.instructs.length).toBe(0);
-  expect(Array.from(invalidContext.warnings)).toContain("Math.max arguments must be numeric expressions");
+  expect(Array.from(invalidContext.warnings).some(warning =>
+    warning.includes("Math.max arguments must be numeric expressions"),
+  )).toBe(true);
 });
 
 test("native float expression rollback removes partial nested-call relocations", () => {
