@@ -500,7 +500,11 @@ test("linker folds imported bitwise numeric constants without global registers",
   ]);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.vars).toHaveLength(1);
+  // Modules with functions keep globals in addressable data slots.
+  // The unreferenced CmpOp object must not allocate an additional slot.
+  expect(ctx.globalNameIds).toHaveLength(1);
+  expect(ctx.globalOffsets).toHaveLength(1);
+  expect(ctx.vars).toHaveLength(0);
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(3);
 });
 
