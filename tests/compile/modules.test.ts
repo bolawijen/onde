@@ -358,7 +358,10 @@ test("named value import resolves the dependency array storage", () => {
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.globalNameIds).toContain(readIntern("items", ctx));
+  const itemsId = readIntern("items", ctx);
+  const itemsIndex = ctx.identifiers.indexOf(itemsId);
+  expect(itemsIndex).toBeGreaterThanOrEqual(0);
+  expect(ctx.identifierOffsets[itemsIndex]).toBeGreaterThanOrEqual(0);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
