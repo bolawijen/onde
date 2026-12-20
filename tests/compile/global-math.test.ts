@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
-test("Math.max source-table calls use the registered global API", () => {
+test("global Math.max source-table calls use the global implementation", () => {
   const ctx = compile("const best = Math.max(1.25, 2.5);");
 
   expect(Array.from(ctx.warnings)).toEqual([]);
