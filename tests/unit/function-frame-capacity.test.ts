@@ -183,3 +183,49 @@ test("unused catch bindings do not consume function-local frame slots", () => {
   expect(nodesOfKind(table, SyntaxKind.CatchClause)).toHaveLength(1);
   expect(ctx.funcLocalCounts[0]).toBe(0);
 });
+
+
+test("production function bindings use callee-saved register homes", () => {
+  const source = [
+    "export function homes(input: number): number {",
+    "  const first = 1;",
+    "  const second = 2;",
+    "  const third = 3;",
+    "  const fourth = 4;",
+    "  return input + first + second + third + fourth;",
+    "}",
+  ].join("\n");
+  const { ctx } = compile(source);
+
+  const allocation = ctx.funcRegisterAllocations[0];
+  expect(allocation).toBeDefined();
+  expect(Array.from(allocation.registers.entries())).toEqual([
+    [0, 3], [1, 12], [2, 13], [3, 14], [4, 15],
+  ]);
+  expect(allocation.spillSlots.size).toBe(0);
+  expect(ctx.funcLocalCounts[0]).toBe(4);
+});
+
+test("production function bindings beyond the register pool use unique spill homes", () => {
+  const source = [
+    "export function homes(): number {",
+    "  const first = 1;",
+    "  const second = 2;",
+    "  const third = 3;",
+    "  const fourth = 4;",
+    "  const fifth = 5;",
+    "  const sixth = 6;",
+    "  const seventh = 7;",
+    "  return seventh;",
+    "}",
+  ].join("\n");
+  const { ctx } = compile(source);
+
+  const allocation = ctx.funcRegisterAllocations[0];
+  expect(allocation.registers.size).toBe(5);
+  expect(Array.from(allocation.registers.values())).toEqual([3, 12, 13, 14, 15]);
+  expect(allocation.spillSlots.size).toBe(2);
+  expect(Array.from(allocation.spillSlots.values()).sort((left, right) => left - right)).toEqual([0, 1]);
+  expect(allocation.frameSpillSlots).toBe(2);
+  expect(ctx.funcLocalCounts[0]).toBe(7);
+});
