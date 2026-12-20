@@ -9,12 +9,66 @@ permissions:
 
 jobs:
   test:
-    name: Test suites (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04]
+    name: Test suites (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build retained TypeScript API namespace
+        run: bun run build:typescript-api
+
+      - name: Verify Arena syntax isolation
+        run: bun ./arena/run-all.ts --check-only
+
+      - name: Run unit tests
+        run: bun test --preload ./tests/preload.ts tests/unit
+
+      - name: Run parser tests
+        if: always()
+        run: bun test --preload ./tests/preload.ts tests/parser
+
+      - name: Run codegen tests
+        if: always()
+        run: bun test --preload ./tests/preload.ts tests/codegen
+
+      - name: Run compile tests
+        if: always()
+        run: bun test --preload ./tests/preload.ts tests/compile
+
+      - name: Verify Bunx bootstrap launcher
+        run: bunx tsx ./stage0/bootstrap.ts --check-runtime
+
+      - name: Verify Npx bootstrap launcher
+        run: npx --yes tsx ./stage0/bootstrap.ts --check-runtime
+
+      - name: Smoke-test Stage0 TypeScript frontend with node_modules/codegen
+        run: |
+          chmod +x ./bin/stage0
+          ./bin/stage0 ./arena/cases/console.ts -o /tmp/stage0-codegen-hello
+          test "$(/tmp/stage0-codegen-hello)" = "hello, world"
+
+      - name: Smoke-test retained Stage0 legacy backend
+        run: |
+          ./bin/stage0 --legacy ./arena/cases/console.ts -o /tmp/stage0-legacy-hello
+          test "$(/tmp/stage0-legacy-hello)" = "hello, world"
+
+      - name: Make bootstrap executable
+        run: chmod +x ./bin/onde
+
+      - name: Verify compiler bootstrap
+        run: bun run bootstrap
+
+  test-ubuntu-24-04:
+    name: Test suites (ubuntu-24.04)
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout
