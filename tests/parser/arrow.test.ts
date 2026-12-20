@@ -54,7 +54,11 @@ test("parses anonymous and named function expressions with frame metadata", () =
   expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Parameter);
   expect(ast.kinds[ast.firstChildren[firstParameter]]).toBe(SyntaxKind.Identifier);
   expect(ast.parameterTypes[firstParameter]).toBe(2);
-  expect(ast.parameterInitializers[firstParameter + 1]).toBeUndefined();
+  const secondParameter = ast.nextSiblings[firstParameter];
+  expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Parameter);
+  const defaultValue = ast.parameterInitializers[secondParameter];
+  expect(defaultValue).toBeGreaterThan(0);
+  expect(ast.kinds[defaultValue]).toBe(SyntaxKind.NumericLiteral);
   const named = expressions[1];
   expect(ast.kinds[ast.firstChildren[named]]).toBe(SyntaxKind.Identifier);
 });
