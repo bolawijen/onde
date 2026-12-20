@@ -121,3 +121,11 @@ test("for-of statement iterates array literal elements in order", async () => {
   expect(result.stdout).toBe(["a", "b", "c", ""].join(String.fromCharCode(10)));
   expect(result.stderr).toBe("");
 });
+
+test("for-of statement iterates string literal characters in order", async () => {
+  const result = await compileAndRun('for (const character of "hi") console.log(character);');
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe(["h", "i", ""].join(String.fromCharCode(10)));
+  expect(result.stderr).toBe("");
+});
