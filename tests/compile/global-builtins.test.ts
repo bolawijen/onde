@@ -5,10 +5,13 @@ import { loadModules } from "../../node_modules/compiler/plugin";
 import { readIntern } from "../../node_modules/codegen/name";
 
 test("Number is registered as a global conversion function", () => {
-  const module = apiModules.find(entry => entry[0] === "Number");
-  expect(module).toBeDefined();
-  expect(module?.[1]).toBe("function");
-  expect(module?.[2]).toEqual(["call"]);
+  const moduleIndex = apiModules[0].indexOf("Number");
+  expect(moduleIndex).not.toBe(-1);
+  expect(apiModules[1][moduleIndex]).toBe("function");
+  const memberStart = apiModules[2][moduleIndex];
+  const memberCount = apiModules[3][moduleIndex];
+  expect(apiModules[4].slice(memberStart, memberStart + memberCount)).toEqual(["call"]);
+  expect(apiModules[5].slice(memberStart, memberStart + memberCount)).toHaveLength(1);
 
   for (const source of [
     "const value = Number(42);",

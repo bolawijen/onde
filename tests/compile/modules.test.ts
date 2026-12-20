@@ -56,10 +56,13 @@ function parseNativeSource(source: string) {
 
 
 test("Math global namespace exposes max and min API handlers", () => {
-  const math = globalModules.find(module => module[0] === "Math");
-  expect(math).toBeDefined();
-  expect(math?.[2]).toEqual(["max", "min"]);
-  expect(math?.[3]).toHaveLength(2);
+  const mathIndex = globalModules[0].indexOf("Math");
+  expect(mathIndex).not.toBe(-1);
+  expect(globalModules[1][mathIndex]).toBe("object");
+  const memberStart = globalModules[2][mathIndex];
+  const memberCount = globalModules[3][mathIndex];
+  expect(globalModules[4].slice(memberStart, memberStart + memberCount)).toEqual(["max", "min"]);
+  expect(globalModules[5].slice(memberStart, memberStart + memberCount)).toHaveLength(2);
 });
 
 test("Math.min resolves through the registered global API module", () => {
