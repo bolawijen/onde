@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
+import { readIntern } from "../../node_modules/codegen/name";
 
 const pluginModules = loadModules(apiModules);
 
@@ -70,6 +71,9 @@ test("NaN and Infinity identifiers emit their IEEE-754 payloads", () => {
   const ctx = compile("let nan = NaN; let infinity = Infinity;");
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.primitiveRegistryLoaded).toBe(true);
+  expect(ctx.primitiveNameIds).toContain(readIntern("NaN", ctx));
+  expect(ctx.primitiveNameIds).toContain(readIntern("Infinity", ctx));
 
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const hasImmediate = (high: number): boolean => {
