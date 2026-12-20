@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../node_modules/codegen";
+import { expr as evaluateExpression } from "../../node_modules/codegen/eval";
+import * as ts from "../../lib/typescript.js";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global/index";
 import { readIntern } from "../../node_modules/codegen/name";
@@ -241,6 +243,32 @@ test("native Math.max calls retain the JavaScript number typeof result", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(calls.length).toBe(2);
   expect(calls.map(index => tableTypeof(table, index, ctx))).toEqual(["number", "number"]);
+});
+
+
+test("TypeScript AST Math.max resolves through the global API registry", () => {
+  const source = ts.createSourceFile(
+    "math.ts", "Math.max(...[1.5, 2.25]);", ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
+  );
+  const statement = source.statements[0];
+  if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression))
+    throw new Error("expected a Math.max call expression");
+
+  const ctx = createGlobalContext();
+  expect(evaluateExpression(0, statement.expression, ctx)).toBe(true);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(containsFloatOperation(ctx, 0x5f)).toBe(true);
+
+  const invalidSource = ts.createSourceFile(
+    "invalid-math.ts", 'Math.max("not a number", 2);', ts.ScriptTarget.Latest, true, ts.ScriptKind.TS,
+  );
+  const invalidStatement = invalidSource.statements[0];
+  if (!ts.isExpressionStatement(invalidStatement) || !ts.isCallExpression(invalidStatement.expression))
+    throw new Error("expected an invalid Math.max call expression");
+  const invalidContext = createGlobalContext();
+  expect(evaluateExpression(0, invalidStatement.expression, invalidContext)).toBe(false);
+  expect(invalidContext.instructs.length).toBe(0);
+  expect(Array.from(invalidContext.warnings)).toContain("Math.max arguments must be numeric expressions");
 });
 
 test("native float expression rollback removes partial nested-call relocations", () => {
