@@ -113,3 +113,19 @@ test("integer analysis recognizes activeFunction on a CompilerContext parameter"
   expect(index).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, index, ctx)).toBe(true);
 });
+
+test("integer analysis accepts nullish coalescing of safe integers", () => {
+  const { ast, index } = expressionIndex("const value = 0 ?? 5;", SyntaxKind.BinaryExpression);
+  const ctx = createContext();
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, index, ctx)).toBe(true);
+});
+
+test("integer analysis rejects nullish coalescing with a fractional fallback", () => {
+  const { ast, index } = expressionIndex("const value = 0 ?? 5.5;", SyntaxKind.BinaryExpression);
+  const ctx = createContext();
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, index, ctx)).toBe(false);
+});
