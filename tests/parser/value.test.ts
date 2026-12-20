@@ -7,6 +7,13 @@ import { readUtf8 } from "../../node_modules/utf8";
 import { toBytes } from "../harness";
 import { parentIndices } from "../harness";
 
+test("accepts uppercase hexadecimal and binary prefixes", () => {
+  const ast = parse(toBytes("[0Xff, 0B101];"));
+  const values = Array.from(ast.kinds).flatMap((kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? [numericLiteralValue(ast, index)] : [],
+  );
+  expect(values).toEqual([255, 5]);
+});
 test("keeps a hexadecimal literal in one numeric token", () => {
   const { tokens, tokenLengths } = lex(toBytes("0x400000"));
   expect(Array.from(tokens.kinds)).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
