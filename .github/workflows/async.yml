@@ -1,0 +1,23 @@
+name: async runtime
+
+on:
+  push:
+    branches: [async]
+    paths:
+      - "runtime/async/**"
+      - ".github/workflows/async.yml"
+  pull_request:
+    branches: [async]
+    paths:
+      - "runtime/async/**"
+      - ".github/workflows/async.yml"
+
+jobs:
+  userspace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build runtime
+        run: make -C runtime/async clean check all
+      - name: Verify runtime has no unresolved symbols
+        run: test -z "$(nm -u runtime/async/runtime.o)"
