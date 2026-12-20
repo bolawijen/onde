@@ -4,8 +4,10 @@ import {
   createPacketBatch,
   createTCPServerNetwork,
   TCP_FLAG_ACK,
+  TCP_FLAG_FIN,
   TCP_FLAG_PSH,
   TCP_FLAG_SYN,
+  TCP_STATE_TIME_WAIT,
   createIPv4Columns,
   createTCPColumns,
   parseIPv4Packet,
@@ -125,11 +127,12 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
     },
   );
 
+  const request = requestBytes();
   const incoming = [
     arpRequest(),
     frame(TCP_FLAG_SYN, 100, 0, new Uint8Array(0)),
     frame(TCP_FLAG_ACK, 101, 5001, new Uint8Array(0)),
-    frame(TCP_FLAG_ACK | TCP_FLAG_PSH, 101, 5001, requestBytes()),
+    frame(TCP_FLAG_ACK | TCP_FLAG_PSH, 101, 5001, request),
   ];
   const sent: Uint8Array[] = [];
   let receiveIndex = 0;
@@ -137,11 +140,29 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
 
   const backend = {
     receive(batch: typeof receiveBatch, maxPackets: number) {
-      if (receiveIndex >= incoming.length || maxPackets === 0) {
+      if (maxPackets === 0 || receiveIndex >= incoming.length + 2) {
         batch.count = 0;
         return 0;
       }
-      const bytes = incoming[receiveIndex++];
+      let bytes: Uint8Array;
+      if (receiveIndex < incoming.length) {
+        bytes = incoming[receiveIndex];
+      } else if (receiveIndex === incoming.length) {
+        bytes = frame(
+          TCP_FLAG_ACK,
+          101 + request.length,
+          network.connections.sendNext[0],
+          new Uint8Array(0),
+        );
+      } else {
+        bytes = frame(
+          TCP_FLAG_ACK | TCP_FLAG_FIN,
+          101 + request.length,
+          network.connections.sendNext[0],
+          new Uint8Array(0),
+        );
+      }
+      receiveIndex++;
       batch.data.set(bytes, batch.offsets[0]);
       batch.bufferIds[0] = receiveIndex;
       batch.lengths[0] = bytes.length;
@@ -161,7 +182,7 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
     network,
     backend,
     clock: () => 100,
-    maxPolls: 4,
+    maxPolls: 6,
     handler(parser, connectionId, output) {
       const target = String.fromCharCode(...parser.data.subarray(
         parser.targetOffsets[connectionId],
@@ -177,9 +198,10 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
     },
   });
 
-  expect(server.pollCount).toBe(4);
+  expect(server.pollCount).toBe(6);
   expect(server.requestCount).toBe(1);
   expect(server.running).toBe(true);
+  expect(network.connections.state[0]).toBe(TCP_STATE_TIME_WAIT);
   expect(sent.length).toBeGreaterThanOrEqual(4);
 
   let foundResponse = false;
