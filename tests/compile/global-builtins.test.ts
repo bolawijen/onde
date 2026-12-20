@@ -72,4 +72,10 @@ test("primitive numeric globals are exported as values, not API modules", () => 
   expect(GLOBAL_INFINITY).toBe(Number.POSITIVE_INFINITY);
   expect(pluginModules[0]).not.toContain("NaN");
   expect(pluginModules[0]).not.toContain("Infinity");
+
+  const ctx = compile("const nan = NaN; const infinity = Infinity;");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  expect(ctx.floatVars.some(value => value === 1)).toBe(true);
 });
