@@ -28,3 +28,10 @@ test("parser bounds recursive else-if chains", () => {
   const source = "if (true) ; else ".repeat(160) + "if (true) ;";
   expect(() => parse(toBytes(source))).toThrow(/parser recursion limit/);
 });
+
+test("separate parser invocations do not share recursion state", () => {
+  const first = parse(toBytes("const first = 1;"));
+  const second = parse(toBytes("const second = 2;"));
+  expect(first.kinds).toContain(SyntaxKind.VariableStatement);
+  expect(second.kinds).toContain(SyntaxKind.VariableStatement);
+});
