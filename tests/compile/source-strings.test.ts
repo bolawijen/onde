@@ -96,6 +96,17 @@ test("constant string indexing produces a one-character string", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+
+test("source templates stringify runtime integer interpolations", () => {
+  const ctx = compileWithPlugins([
+    "let offset = 42;",
+    "let message = `offset ${offset}`;",
+  ].join("\n"));
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("source string methods fold startsWith, includes, and endsWith on const bindings", () => {
   const ctx = compileWithPlugins(`
     const value = "native compiler arena";
