@@ -38,7 +38,7 @@ test("HTTP parser handles pipelined requests by retaining bytes after consume", 
   const state = createHTTPParserState(1, 1024, 512, 512);
   const bytes = new TextEncoder().encode(
     "GET /one HTTP/1.1\r\nHost: example.test\r\n\r\n" +
-    "GET /two HTTP/1.1\r\nHost: example.test\r\nConnection: close\r\n\r\n",
+    "GET /two HTTP/1.1\r\nHost: example.test\r\nConnection: keep-alive, close\r\n\r\n",
   );
   appendHTTPData(state, 0, bytes, 0, bytes.length);
 
