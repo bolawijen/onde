@@ -268,7 +268,7 @@ test("Uint32Array.of allocations retain their length header", async () => {
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("3\\n");
+  expect(program.stdout).toBe("3\n");
   expect(program.stderr).toBe("");
 });
 
@@ -284,6 +284,6 @@ test("Uint32Array slice allocations retain their length header", async () => {
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("2\\n");
+  expect(program.stdout).toBe("2\n");
   expect(program.stderr).toBe("");
 });
