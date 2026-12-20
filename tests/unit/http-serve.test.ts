@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { serve } from "../../node_modules/http";
+import { serve, writeHTTPResponseForConnection } from "../../node_modules/http";
 import {
   createPacketBatch,
   createTCPServerNetwork,
@@ -18,6 +18,31 @@ const LOCAL_IP = 0xc000020a;
 const REMOTE_IP = 0xc000020b;
 const LOCAL_MAC = [0x02, 0x00, 0x00, 0x00, 0x00, 0x0a];
 const REMOTE_MAC = [0x02, 0x00, 0x00, 0x00, 0x00, 0x0b];
+
+function arpRequest(): Uint8Array {
+  const bytes = new Uint8Array(60);
+  bytes.fill(0xff, 0, 6);
+  bytes.set(REMOTE_MAC, 6);
+  bytes[12] = 0x08;
+  bytes[13] = 0x06;
+  const arp = 14;
+  bytes[arp + 1] = 1;
+  bytes[arp + 2] = 0x08;
+  bytes[arp + 3] = 0x00;
+  bytes[arp + 4] = 6;
+  bytes[arp + 5] = 4;
+  bytes[arp + 7] = 1;
+  bytes.set(REMOTE_MAC, arp + 8);
+  bytes[arp + 14] = (REMOTE_IP >>> 24) & 0xff;
+  bytes[arp + 15] = (REMOTE_IP >>> 16) & 0xff;
+  bytes[arp + 16] = (REMOTE_IP >>> 8) & 0xff;
+  bytes[arp + 17] = REMOTE_IP & 0xff;
+  bytes[arp + 24] = (LOCAL_IP >>> 24) & 0xff;
+  bytes[arp + 25] = (LOCAL_IP >>> 16) & 0xff;
+  bytes[arp + 26] = (LOCAL_IP >>> 8) & 0xff;
+  bytes[arp + 27] = LOCAL_IP & 0xff;
+  return bytes;
+}
 
 function frame(flags: number, sequence: number, acknowledgment: number, payload: Uint8Array): Uint8Array {
   const ipLength = 20 + 20 + payload.length;
@@ -101,6 +126,7 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
   );
 
   const incoming = [
+    arpRequest(),
     frame(TCP_FLAG_SYN, 100, 0, new Uint8Array(0)),
     frame(TCP_FLAG_ACK, 101, 5001, new Uint8Array(0)),
     frame(TCP_FLAG_ACK | TCP_FLAG_PSH, 101, 5001, requestBytes()),
@@ -135,7 +161,7 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
     network,
     backend,
     clock: () => 100,
-    maxPolls: 3,
+    maxPolls: 4,
     handler(parser, connectionId, output) {
       const target = String.fromCharCode(...parser.data.subarray(
         parser.targetOffsets[connectionId],
@@ -143,10 +169,6 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
       ));
       expect(target).toBe("/hello");
       const body = new TextEncoder().encode("hello from serve");
-      const base = output.bufferOffsets[connectionId];
-      const length = output.data.length;
-      const response = new Uint8Array(length);
-      const { writeHTTPResponseForConnection } = require("../../node_modules/http");
       const written = writeHTTPResponseForConnection(
         parser, output, connectionId, 200, body,
         { contentType: "text/plain", close: true },
@@ -155,14 +177,14 @@ test("http.serve accepts a TCP connection and returns an HTTP response", () => {
     },
   });
 
-  expect(server.pollCount).toBe(3);
+  expect(server.pollCount).toBe(4);
   expect(server.requestCount).toBe(1);
   expect(server.running).toBe(true);
-  expect(sent.length).toBeGreaterThanOrEqual(2);
+  expect(sent.length).toBeGreaterThanOrEqual(4);
 
   let foundResponse = false;
   for (const packet of sent) {
-    if (packet.length < 54 || packet[23] !== 6) continue;
+    if (packet.length < 54 || packet[12] !== 0x08 || packet[13] !== 0x00 || packet[23] !== 6) continue;
     const ip = createIPv4Columns(1);
     parseIPv4Packet(packet, 14, packet.length - 14, ip, 0);
     const tcp = createTCPColumns(1);
