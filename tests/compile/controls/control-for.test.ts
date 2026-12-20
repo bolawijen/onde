@@ -134,3 +134,19 @@
 //   const rel = bytes.readInt32LE(jmp + 1);
 //   expect(rel).toBeLessThan(0);
 // });
+
+
+import { expect, test } from "bun:test";
+import { compileAndRun } from "../../harness";
+
+test("for statement runs its body while the condition holds", async () => {
+  const result = await compileAndRun(`
+    for (let i = 0; i < 3; i++) {
+      console.log("x");
+    }
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("x\\nx\\nx\\n");
+  expect(result.stderr).toBe("");
+});
