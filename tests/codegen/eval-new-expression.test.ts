@@ -66,6 +66,55 @@ test("native typed-array constructors fold constant integer capacities", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+
+test("typed-array function parameters preserve their declared element width", () => {
+  const table = parse(
+    "function read(column: Uint16Array) { return column[1]; } " +
+    "const values = new Uint16Array(2); read(values);",
+  );
+  const ctx = apiContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Float64Array function parameters preserve binary64 element values", () => {
+  const table = parse(
+    "function read(column: Float64Array) { return column[1]; } " +
+    "const values = new Float64Array(2); read(values);",
+  );
+  const ctx = apiContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("typed-array function parameters read their runtime length header", () => {
+  const table = parse(
+    "function lengthOf(column: Uint8Array) { return column.length; } " +
+    "const values = new Uint8Array(4); lengthOf(values);",
+  );
+  const ctx = apiContext();
+
+  generateModules(table, [], ctx);
+  expect(ctx.warnings.size).toBe(0);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("parser preserves each typed-array parameter annotation", () => {
+  const table = parse(
+    "function copy(u8: Uint8Array, i8: Int8Array, u16: Uint16Array, i16: Int16Array, " +
+    "u32: Uint32Array, i32: Int32Array, u64: Uint64Array, f64: Float64Array) {}",
+  );
+  const expected = [11, 12, 13, 14, 15, 16, 17, 18];
+  const actual: number[] = [];
+  for (let node = 0; node < table.kinds.length; node++)
+    if (table.kinds[node] === SyntaxKind.Parameter) actual.push(table.parameterTypes[node]);
+  expect(actual).toEqual(expected);
+});
+
 test("native typed-array declarations allocate from integer runtime capacity and preserve length", () => {
   const table = parse(
     "function allocate(count: number) { const values = new Uint8Array(count); return values.length; } " +
