@@ -9,6 +9,7 @@ import {
   createTCPConnectionTable,
   createTCPEventBatch,
   createTCPTransmitQueue,
+  pollTCPRetransmissions,
   pollTCPTransmit,
   processTCPServerSegment,
   queueTCPData,
@@ -111,10 +112,13 @@ test("TCP retransmission repeats the same outstanding payload range", () => {
   resetTCPActionBatch(s.actions);
 
   expect(s.table.retransmitAt[0]).toBe(1100);
-  expect(pollTCPTransmit(s.table, s.queue, 1200, s.actions)).toBe(0);
-  expect(s.actions.count).toBe(0);
-  // Data retransmits are polled by the common timer path.
-  // The retransmit action keeps the original sequence and payload pointer.
+  expect(pollTCPRetransmissions(s.table, 1100, s.actions)).toBe(1);
+  expect(s.actions.flags[0]).toBe(TCP_FLAG_ACK | TCP_FLAG_PSH);
+  expect(s.actions.sequenceNumbers[0]).toBe(5001);
+  expect(s.actions.payloadOffsets[0]).toBe(s.queue.bufferOffsets[0]);
+  expect(s.actions.payloadLengths[0]).toBe(4);
+  expect(s.table.retransmitCount[0]).toBe(1);
+  expect(s.table.retransmitAt[0]).toBe(3100);
 });
 
 test("TCP transmit queue enforces per-connection capacity and source range", () => {
