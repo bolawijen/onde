@@ -4,7 +4,7 @@
 
 // // ─── Bytecode structure
 // test("mmap: emits the anonymous mmap syscall and parks the pointer in r12", async () => {
-//   const bin = await compile(`const buf = Bun.mmap(4096);`);
+//   const bin = await compile(`import { mmap } from "mmap"; const buf = mmap(4096);`);
 //   const bytes = readFileSync(bin);
 //   rmSync(bin, { force: true });
 
@@ -31,11 +31,11 @@
 // });
 
 // test("mmap: rejects negative sizes before emitting instructions", () => {
-//   expect(() => compile(`const buf = Bun.mmap(-1);`)).toThrow(RangeError);
+//   expect(() => compile(`import { mmap } from "mmap"; const buf = mmap(-1);`)).toThrow(RangeError);
 // });
 
 // test("mmap: rejects sizes above the supported imm32 allocation limit", () => {
-//   expect(() => compile(`const buf = Bun.mmap(4294967296);`)).toThrow(RangeError);
+//   expect(() => compile(`import { mmap } from "mmap"; const buf = mmap(4294967296);`)).toThrow(RangeError);
 // });
 
 // test("mmap: rejects typed-array byte-size overflow before emitting instructions", () => {
@@ -43,13 +43,14 @@
 // });
 
 // test("mmap: rejects an unresolved size expression instead of defaulting it", () => {
-//   expect(() => compile(`let n = 8; const buf = Bun.mmap(n * 2);`)).toThrow(TypeError);
+//   expect(() => compile(`import { mmap } from "mmap"; let n = 8; const buf = mmap(n * 2);`)).toThrow(TypeError);
 // });
 
 // // ─── End-to-End
 // test("mmap: mapping succeeds and the program keeps running", async () => {
 //   const src = `
-//     const buf = Bun.mmap(4096);
+//     import { mmap } from "mmap";
+//     const buf = mmap(4096);
 //     console.log("mmap ok");
 //   `;
 //   const out = await compile(src);
