@@ -2092,3 +2092,24 @@ test("linker materializes multi-declarator constants before resolving multiple n
   expect(Array.from(ctx.constantValues)).toEqual(expect.arrayContaining([4, 5]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+
+test("namespace imports resolve identical public aliases from separate modules", () => {
+  const ctx = link(
+    'import * as first from "./first"; import * as second from "./second"; let result = first.api() + second.api();',
+    [
+      {
+        specifier: "./first",
+        source: "function firstApi() { return 1; } export { firstApi as api };",
+      },
+      {
+        specifier: "./second",
+        source: "function secondApi() { return 2; } export { secondApi as api };",
+      },
+    ],
+  );
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.callFuncs).toHaveLength(2);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
