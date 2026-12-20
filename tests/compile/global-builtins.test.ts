@@ -35,7 +35,7 @@ test("BigInt is registered through the global API rather than compiler injection
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("os is registered from the global module tree", () => {
+test("os is registered from the global module", () => {
   const moduleIndex = pluginModules[0].indexOf("os");
   expect(moduleIndex).toBeGreaterThanOrEqual(0);
   expect(pluginModules[1][moduleIndex]).toBe("object");
