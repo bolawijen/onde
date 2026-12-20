@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
+import { Infinity as GLOBAL_INFINITY, NaN as GLOBAL_NAN } from "../../node_modules/global/index";
 
 const pluginModules = loadModules(apiModules);
 
@@ -64,4 +65,11 @@ test("Error family function calls and constructors lower with shared message han
     expect(ctx.pluginErrors).toEqual([]);
     expect(ctx.instructs.length).toBeGreaterThan(0);
   }
+});
+
+test("primitive numeric globals are exported as values, not API modules", () => {
+  expect(GLOBAL_NAN).toBeNaN();
+  expect(GLOBAL_INFINITY).toBe(Number.POSITIVE_INFINITY);
+  expect(pluginModules[0]).not.toContain("NaN");
+  expect(pluginModules[0]).not.toContain("Infinity");
 });
