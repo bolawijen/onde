@@ -53,13 +53,29 @@ test("module linking accepts namespace members exported by the linked dependency
   expect(ctx.warningMessages).toEqual([]);
 });
 
+test("module namespace constants distinguish same aliases in separate source files", () => {
+  const ctx = createContext();
+  const namespaceId = writeIntern("dep", ctx);
+  const memberId = writeIntern("value", ctx);
+  ctx.namespaceConstantIds.push(namespaceId, namespaceId);
+  ctx.namespaceConstantOwners.push("/src/first.ts", "/src/second.ts");
+  ctx.namespaceConstantStarts.push(0, 1);
+  ctx.namespaceConstantCounts.push(1, 1);
+  ctx.namespaceConstantMemberIds.push(memberId, memberId);
+  ctx.namespaceConstantValueIds.push(101, 202);
+
+  expect(namespaceConstant(namespaceId, memberId, ctx, "/src/first.ts")).toBe(101);
+  expect(namespaceConstant(namespaceId, memberId, ctx, "/src/second.ts")).toBe(202);
+  expect(namespaceConstant(namespaceId, memberId, ctx, "/src/missing.ts")).toBeUndefined();
+});
+
 test("module linking resolves exported namespace numeric constants", () => {
   const entry = sourceTable('import * as elf from "./dep"; const offset = elf.ELF_CODE_OFFSET;');
   const dependency = sourceTable("export const ELF_CODE_OFFSET = 0xe8;");
   const ctx = linkedModuleContext();
 
   generateModules(entry, linkedDependency(dependency), ctx, "/src/entry.ts", ctx.moduleImports);
-  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("ELF_CODE_OFFSET", ctx), ctx);
+  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("ELF_CODE_OFFSET", ctx), ctx, "/src/entry.ts");
   expect(constant).toBeDefined();
   expect(readNumericConstant(constant!, ctx)).toBe(0xe8);
 });
@@ -70,7 +86,7 @@ test("module linking resolves aliased exported namespace numeric constants", () 
   const ctx = linkedModuleContext();
 
   generateModules(entry, linkedDependency(dependency), ctx, "/src/entry.ts", ctx.moduleImports);
-  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("PUBLIC_OFFSET", ctx), ctx);
+  const constant = namespaceConstant(writeIntern("elf", ctx), writeIntern("PUBLIC_OFFSET", ctx), ctx, "/src/entry.ts");
   expect(constant).toBeDefined();
   expect(readNumericConstant(constant!, ctx)).toBe(0x1000);
 });
