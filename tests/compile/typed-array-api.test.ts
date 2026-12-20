@@ -256,3 +256,34 @@ test("typed-array parameters read the header from a named allocation", async () 
   expect(program.stdout).toBe("4\n");
   expect(program.stderr).toBe("");
 });
+
+test("Uint32Array.of allocations retain their length header", async () => {
+  const program = await compileAndRun(`
+    let result = 0;
+    function readLength(values: Uint32Array) {
+      result = values.length;
+    }
+    readLength(Uint32Array.of(3, 5, 7));
+    console.log(result);
+  `);
+
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("3\\n");
+  expect(program.stderr).toBe("");
+});
+
+test("Uint32Array slice allocations retain their length header", async () => {
+  const program = await compileAndRun(`
+    let result = 0;
+    function readLength(values: Uint32Array) {
+      result = values.length;
+    }
+    const source = new Uint32Array(4);
+    readLength(source.slice(1, 3));
+    console.log(result);
+  `);
+
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("2\\n");
+  expect(program.stderr).toBe("");
+});
