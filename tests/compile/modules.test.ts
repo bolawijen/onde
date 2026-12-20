@@ -44,6 +44,15 @@ test("Math.min resolves through the registered global API module", () => {
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
 });
+test("String.charCodeAt resolves for typed runtime string parameters", () => {
+  const ctx = createContext();
+  ctx.modules = loadModules(globalModules);
+  const result = generateModules(parseNativeSource(
+    "function wordEquals(text: string, index: number) { return text.charCodeAt(index); }",
+  ), [], ctx);
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
+});
 test("Math.max resolves through the registered global API module", () => {
   const ctx = createContext();
   ctx.modules = loadModules(globalModules);
