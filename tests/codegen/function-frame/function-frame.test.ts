@@ -4,7 +4,7 @@ import { collectFunctions } from "../../../node_modules/codegen/functions";
 import { SyntaxKind } from "../../../node_modules/syntax";
 import { parse } from "../../harness";
 import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../node_modules/codegen/name";
-import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
+import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadSpillSlot, storeSpillSlot, loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
 import {
   controlFlowFrameOffset,
   createFunctionFrameLayout,
@@ -250,3 +250,18 @@ test("control-flow state loads and stores through rbp-relative function-frame sl
   expect(() => controlFlowFrameOffset(frame, 3)).toThrow("invalid control-flow slot");
 });
 
+
+test("spill loads and stores use the range after locals and control-flow state", () => {
+  const frame = createFunctionFrameLayout(2, 1, 3);
+  const loadContext = createContext();
+  const storeContext = createContext();
+
+  loadSpillSlot(0, 0, frame, loadContext);
+  storeSpillSlot(0, 1, frame, storeContext);
+
+  expect(spillFrameSlotOffset(frame, 0)).toBe(-88);
+  expect(Array.from(loadContext.instructs.buffer.slice(0, loadContext.instructs.length)))
+    .toEqual([0x48, 0x8b, 0x45, 0xa8]);
+  expect(Array.from(storeContext.instructs.buffer.slice(0, storeContext.instructs.length)))
+    .toEqual([0x48, 0x89, 0x4d, 0xa8]);
+});

@@ -7,6 +7,7 @@ import {
   SYSV_CALLEE_SAVED_ALLOCATABLE,
   type RegisterBlock,
 } from "../../../node_modules/codegen/register-allocation";
+import { createFunctionFrameLayout, spillFrameSlotOffset } from "../../../node_modules/codegen/frame-layout";
 
 test("6, 7, 8, 16, and 100 simultaneously-live locals allocate or spill", () => {
   for (const count of [6, 7, 8, 16, 100]) {
@@ -102,4 +103,19 @@ test("shorter intervals evict the farthest-ending active value", () => {
   expect(allocation.spillSlots.size).toBe(1);
   expect(allocation.spillSlots.has(0)).toBe(true);
   expect(allocation.registers.has(0)).toBe(false);
+});
+
+test("spill offsets account for the control-flow range before spills", () => {
+  const allocation = allocateLinearScan(Array.from({ length: 9 }, (_, value) => ({
+    value, start: 0, end: 10,
+  })));
+  const frame = createFunctionFrameLayout(2, allocation.frameSpillSlots, 3);
+
+  expect(allocation.frameSpillSlots).toBe(4);
+  expect(spillFrameOffset(0, frame.frameSize, frame.localSlots, frame.controlFlowSlots))
+    .toBe(spillFrameSlotOffset(frame, 0));
+  expect(spillFrameOffset(3, frame.frameSize, frame.localSlots, frame.controlFlowSlots))
+    .toBe(spillFrameSlotOffset(frame, 3));
+  expect(() => spillFrameOffset(0, frame.frameSize, frame.localSlots, -1))
+    .toThrow("invalid control-flow slot count");
 });
