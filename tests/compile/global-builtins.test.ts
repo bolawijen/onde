@@ -124,6 +124,22 @@ test("DataView.getUint32 lowers bounds-checked reads in both byte orders", () =>
   }
 });
 
+test("String.slice lowers runtime strings with full and bounded copies", () => {
+  const ctx = compile(`
+    function range(value: string, start: number, end: number) {
+      return value.slice(start, end);
+    }
+    function whole(value: string) {
+      return value.slice();
+    }
+    const selected = range("prefix-abcdef", 7, 9);
+    const copied = whole("hello");
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("BigInt is registered through the global API rather than compiler injection", () => {
   const moduleIndex = pluginModules[0].indexOf("BigInt");
   expect(moduleIndex).toBeGreaterThanOrEqual(0);
