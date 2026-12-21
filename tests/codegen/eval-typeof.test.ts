@@ -5,7 +5,10 @@ import { tableTypeof } from "../../node_modules/codegen/call-types";
 import { astInternId, astTextEquals } from "../../node_modules/codegen/ast-text";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { resetTables } from "../../node_modules/codegen/tables";
-import { modules as globalModules } from "../../node_modules/global";
+import { moduleDefinitions } from "../../node_modules/global";
+import { loadModules } from "../../node_modules/compiler/plugin";
+
+const globalModules = loadModules(moduleDefinitions);
 
 function internedText(ctx: ReturnType<typeof createContext>): string {
   return new TextDecoder().decode(
