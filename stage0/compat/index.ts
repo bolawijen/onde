@@ -1,7 +1,7 @@
 import { resolve as pathResolve } from "path";
 import { chmodSync, closeSync, openSync, readFileSync, writeSync } from "fs";
 import * as ts from "typescript";
-import { modules } from "../../node_modules/global/index";
+import { createModules } from "../../node_modules/global/index";
 import * as codegen from "../../node_modules/codegen";
 import { assertCompleteLowering } from "../../node_modules/compiler/diagnostic";
 import {
@@ -96,7 +96,7 @@ export function buildWithCodegen(sourcePath: string, outputPath: string) {
   const source = readFileSync(entryId, "utf8");
   const entry = parseTypeScriptSource(entryId, source);
   const ctx = codegen.createContext();
-  ctx.modules = modules;
+  ctx.modules = createModules();
   codegen.configureBuildContext(ctx);
 
   const graph = loadTypeScriptModuleGraph(entryId, entry);

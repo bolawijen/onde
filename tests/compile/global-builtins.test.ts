@@ -1,7 +1,23 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { modules as apiModules } from "../../node_modules/global/index";
+import { createModules, modules as apiModules } from "../../node_modules/global/index";
 import { readIntern } from "../../node_modules/codegen/name";
+
+test("global registry factory creates independent SoA columns", () => {
+  const first = createModules();
+  const second = createModules();
+
+  expect(first).toEqual(apiModules);
+  expect(second).toEqual(apiModules);
+  expect(first).not.toBe(apiModules);
+  expect(first[0]).not.toBe(apiModules[0]);
+  expect(second[4]).not.toBe(first[4]);
+
+  first[0].push("__isolated__");
+  expect(apiModules[0]).not.toContain("__isolated__");
+  expect(second[0]).not.toContain("__isolated__");
+});
+
 
 test("Number is registered as a global conversion function", () => {
   const moduleIndex = apiModules[0].indexOf("Number");
