@@ -14,6 +14,18 @@ function arrayNode(source: string): { table: ReturnType<typeof parse>; index: nu
   return { table, index };
 }
 
+test("array literal element classification handles nested spreads without Array.every", () => {
+  const ctx = compile(`
+    const numbers = [1, 2, ...[3, 4]];
+    const strings = ["first", "second"];
+  `);
+  const numbersId = readIntern("numbers", ctx);
+  const stringsId = readIntern("strings", ctx);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.integerArrayVars[numbersId]).toBe(1);
+  expect(ctx.bufferSigned[stringsId]).toBe(1);
+});
+
 test("array literal expressions allocate a runtime array value", () => {
   const { table, index } = arrayNode("consume([1, 2, 3]);");
   const ctx = createContext();
