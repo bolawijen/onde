@@ -79,6 +79,16 @@ test("Map construction accepts a const array literal binding", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Set construction accepts a const array literal binding", () => {
+  const ctx = compileNative(`
+    const labels: string[] = ["alpha", "beta"];
+    const values = new Set<string>(labels);
+    const present = values.has("beta");
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("Map construction accepts Object.entries from an object literal", () => {
   const ctx = compileNative(`
     const values = new Map<string, number>(Object.entries({ alpha: 1, beta: 2 }));
