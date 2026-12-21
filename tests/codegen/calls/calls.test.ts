@@ -6,7 +6,7 @@ import { tableTypeof } from "../../../node_modules/codegen/call-types";
 import { SyntaxKind } from "../../../node_modules/syntax";
 import { typeScriptAstTable } from "../../support/parser/typescript";
 import { generateModules } from "../../../node_modules/codegen";
-import { ARG_ARRAY, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString } from "../../../node_modules/codegen/args";
+import { ARG_ARRAY, ARG_BYTE_BUFFER, ARG_NUMBER, ARG_REGISTER, ARG_STRING, readArgKind, readArgNumber, readArgString, readArgValue } from "../../../node_modules/codegen/args";
 import { argvIndex } from "../../../node_modules/codegen/eval-strings";
 import { argRegister } from "../../../node_modules/codegen/functions";
 import { addImm, movFloatImm, movImm, subImm } from "../../../node_modules/codegen/control-flow";
@@ -178,7 +178,7 @@ test("source plugin calls lower identifier arguments without missing helpers", (
   expect(argumentValue).toBe(123);
 });
 
-test("source plugin byte-buffer args fall back to a register for spilled local buffers", () => {
+test("source plugin byte-buffer args keep the binding id for spilled local buffers", () => {
   const file = createSourceFile(
     "spilled-byte-buffer-plugin-call.ts",
     [
@@ -193,17 +193,20 @@ test("source plugin byte-buffer args fall back to a register for spilled local b
   );
   const ctx = createContext();
   let argumentKind = -1;
+  let argumentValue = -1;
   registerTestPluginModule(ctx, {
     specifier: "test",
     loader: "object",
     memberNames: ["accept"],
       memberFunctions: [function accept(args: number, context: import("../../../node_modules/codegen/context").CompilerContext) {
         argumentKind = readArgKind(args, 0, context);
+        argumentValue = readArgValue(args, 0, context) ?? -1;
       }],
   });
   generateModules(typeScriptAstTable(file), [], ctx);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(argumentKind).toBe(ARG_REGISTER);
+  expect(argumentKind).toBe(ARG_BYTE_BUFFER);
+  expect(argumentValue).toBe(readIntern("payload", ctx));
 });
 
 test("source plugin calls lower conditional arguments into runtime registers", () => {
