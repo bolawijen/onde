@@ -4,8 +4,9 @@ import { createModules, modules } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { readIntern } from "../../node_modules/codegen/name";
 
-const apiModules = loadModules(modules);
 import { typedArrayApi } from "../../node_modules/typed-array/methods";
+
+const apiModules = loadModules(modules);
 
 test("global registry factory creates independent SoA columns", () => {
   const first = loadModules(createModules());
