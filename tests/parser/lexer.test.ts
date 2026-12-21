@@ -149,3 +149,8 @@ test("lexer returns exact-length token columns for an empty source", () => {
   expect(Array.from(result.tokens.starts)).toEqual([0]);
   expect(Array.from(result.tokenLengths)).toEqual([]);
 });
+
+test("lexer reports malformed numeric exponents as SyntaxError instances", () => {
+  const source = new Bytes(new TextEncoder().encode("1e"));
+  expect(() => lex(source)).toThrow(SyntaxError);
+});
