@@ -20,7 +20,7 @@ All original Microsoft copyright notices and third-party notices are preserved i
 
 - **Frontend (Parser & AST):** Reuses Microsoft's TypeScript parser and AST engine.
 - **Backend (Emitter):** Custom bytecode and native ELF generator (targeting Linux x86_64).
-- **Current Status:** Active development of the native self-host compiler on the `feat/native-compiler` branch. The work is focused on making Onde compile its own compiler source, including the self-hosting frontend, code generation, module linking, and runtime/host interfaces. This path is experimental and is not yet the stable default compiler workflow.
+- **Active Development:** The self-hosting compiler is actively developed on [`feat/native-compiler`](https://github.com/bolawijen/onde/tree/feat/native-compiler). That is the working branch for selfhost frontend, AST, code generation, module linking, and bootstrap development. `main` is not the active selfhost development branch; the self-hosting pipeline is still in progress.
 - **Vision:** Evolve into a fast, native compiler alternative for TypeScript workflows.
 
 ---
@@ -70,10 +70,11 @@ Use that compiler to build a target:
 ./bin/hi.onde
 ```
 
-Native self-host compiler development is active on `feat/native-compiler`.
-Self-hosting is still experimental and remains under development; successful
-individual compiler tests do not by themselves mean the full bootstrap pipeline
-is complete. Use the Bun bootstrap command above to rebuild `bin/onde`.
+The active selfhost implementation is maintained on
+[`feat/native-compiler`](https://github.com/bolawijen/onde/tree/feat/native-compiler).
+Self-hosting remains under development; passing individual compiler tests does
+not by itself mean the full bootstrap pipeline is complete. Use the Bun
+bootstrap command above to rebuild `bin/onde`.
 
 ---
 
