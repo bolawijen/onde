@@ -1,4 +1,11 @@
 import { expect, test } from "bun:test";
+import { api as Int8ArrayApi } from "../../node_modules/global/Int8Array";
+import { api as Uint8ArrayApi } from "../../node_modules/global/Uint8Array";
+import { api as Int16ArrayApi } from "../../node_modules/global/Int16Array";
+import { api as Uint16ArrayApi } from "../../node_modules/global/Uint16Array";
+import { api as Int32ArrayApi } from "../../node_modules/global/Int32Array";
+import { api as Uint32ArrayApi } from "../../node_modules/global/Uint32Array";
+import { api as Uint64ArrayApi } from "../../node_modules/global/Uint64Array";
 import { compile, compileAndRun } from "../harness";
 
 const constructors = [
@@ -286,4 +293,26 @@ test("Uint32Array slice allocations retain their length header", async () => {
   expect(program.exitCode).toBe(0);
   expect(program.stdout).toBe("2\n");
   expect(program.stderr).toBe("");
+});
+
+
+test("typed-array APIs use named module-scope callbacks", () => {
+  const entries = [
+    [Int8ArrayApi, "int8ArrayConstructor", "int8ArrayFrom", "int8ArrayOf", "int8ArrayBytesPerElement"],
+    [Uint8ArrayApi, "uint8ArrayConstructor", "uint8ArrayFrom", "uint8ArrayOf", "uint8ArrayBytesPerElement"],
+    [Int16ArrayApi, "int16ArrayConstructor", "int16ArrayFrom", "int16ArrayOf", "int16ArrayBytesPerElement"],
+    [Uint16ArrayApi, "uint16ArrayConstructor", "uint16ArrayFrom", "uint16ArrayOf", "uint16ArrayBytesPerElement"],
+    [Int32ArrayApi, "int32ArrayConstructor", "int32ArrayFrom", "int32ArrayOf", "int32ArrayBytesPerElement"],
+    [Uint32ArrayApi, "uint32ArrayConstructor", "uint32ArrayFrom", "uint32ArrayOf", "uint32ArrayBytesPerElement"],
+    [Uint64ArrayApi, "uint64ArrayConstructor", "uint64ArrayFrom", "uint64ArrayOf", "uint64ArrayBytesPerElement"],
+  ] as const;
+
+  for (const [api, constructorName, fromName, ofName, bytesName] of entries) {
+    expect(api.constructor.name).toBe(constructorName);
+    expect(api.from.name).toBe(fromName);
+    expect(api.of.name).toBe(ofName);
+    expect(api.BYTES_PER_ELEMENT.name).toBe(bytesName);
+    expect(api.set.name).toBe("typedArraySetCallback");
+    expect(api.every.name).toBe("typedArrayEveryUnsupported");
+  }
 });
