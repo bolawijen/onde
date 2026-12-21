@@ -141,3 +141,11 @@ test("lexer reports the hexadecimal byte and offset for an unknown token", () =>
   const source = new Bytes(new TextEncoder().encode("@"));
   expect(() => lex(source)).toThrow(/unexpected byte 0x40 at 0/);
 });
+
+test("lexer returns exact-length token columns for an empty source", () => {
+  const result = lex(new Bytes(new Uint8Array(0)));
+
+  expect(Array.from(result.tokens.kinds)).toEqual([SyntaxKind.EndOfFileToken]);
+  expect(Array.from(result.tokens.starts)).toEqual([0]);
+  expect(Array.from(result.tokenLengths)).toEqual([]);
+});
