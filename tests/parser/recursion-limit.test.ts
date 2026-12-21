@@ -10,24 +10,24 @@ test("parser rejects deeply nested unary expressions before overflowing the stac
 
 test("parser rejects deeply nested grouping before overflowing the stack", () => {
   const source = "(".repeat(96) + "true" + ")".repeat(96) + ";";
-  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit/);
+  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit \(128\) exceeded at byte \d+/);
 });
 
 test("parser bounds nested blocks", () => {
   const source = "{".repeat(160) + "}".repeat(160);
-  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit/);
+  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit \(128\) exceeded at byte \d+/);
 });
 
 test("parser bounds right-associative conditional nesting", () => {
   let expression = "value";
   for (let depth = 0; depth < 160; depth++)
     expression = "true ? " + expression + " : false";
-  expect(() => parse(toBytes("const value = " + expression + ";"))).toThrow(/parser recursion limit/);
+  expect(() => parse(toBytes("const value = " + expression + ";"))).toThrow(/parser recursion limit \(128\) exceeded at byte \d+/);
 });
 
 test("parser bounds recursive else-if chains", () => {
   const source = "if (true) ; else ".repeat(160) + "if (true) ;";
-  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit/);
+  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit \(128\) exceeded at byte \d+/);
 });
 
 test("separate parser invocations do not share recursion state", () => {
