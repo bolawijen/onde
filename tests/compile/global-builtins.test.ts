@@ -19,6 +19,28 @@ test("global registry factory creates independent SoA columns", () => {
 });
 
 
+test("global registry keeps all SoA columns aligned and callable", () => {
+  const moduleCount = apiModules[0].length;
+  expect(apiModules[1]).toHaveLength(moduleCount);
+  expect(apiModules[2]).toHaveLength(moduleCount);
+  expect(apiModules[3]).toHaveLength(moduleCount);
+  expect(apiModules[4].length).toBe(apiModules[5].length);
+
+  const memberCount = apiModules[4].length;
+  for (let moduleIndex = 0; moduleIndex < moduleCount; moduleIndex++) {
+    const start = apiModules[2][moduleIndex];
+    const count = apiModules[3][moduleIndex];
+    expect(apiModules[0][moduleIndex].length).toBeGreaterThan(0);
+    expect(apiModules[1][moduleIndex]).toMatch(/^(object|function)$/);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(start + count).toBeLessThanOrEqual(memberCount);
+  }
+  for (let memberIndex = 0; memberIndex < memberCount; memberIndex++) {
+    expect(apiModules[4][memberIndex].length).toBeGreaterThan(0);
+    expect(typeof apiModules[5][memberIndex]).toBe("function");
+  }
+});
+
 test("typed-array registry keeps a stable member order across constructors", () => {
   const expected = [
     "constructor", "from", "of", "set", "fill", "subarray", "copyWithin",
