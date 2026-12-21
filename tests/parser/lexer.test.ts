@@ -7,7 +7,7 @@ test("lexer helpers preserve token indexes, starts, and variable token lengths",
   const sourceText = "const pattern = /a+/g; const count = 42;";
   const source = new Bytes(new TextEncoder().encode(sourceText));
   const result = lex(source);
-  const tokenCount = result.tokens.kinds.length;
+  const tokenCount = result.tokens.tokenCount;
 
   const regex = Array.from({ length: tokenCount }, (_, index) => index)
     .find((index) => result.tokens.kinds[index] === SyntaxKind.RegularExpressionLiteral);
@@ -47,7 +47,7 @@ test("lexer decodes longest-match operators without arithmetic coercion", () => 
   ] as const;
   for (const [operator, expectedKind] of cases) {
     const start = sourceText.indexOf(operator);
-    const token = Array.from(result.tokens.starts).indexOf(start);
+    const token = Array.from({ length: result.tokens.tokenCount }, (_, index) => result.tokens.starts[index]).indexOf(start);
     expect(token).toBeGreaterThanOrEqual(0);
     expect(result.tokens.kinds[token]).toBe(expectedKind);
     expect(tokenLength(result.tokens, result.tokenLengths, token)).toBe(operator.length);
@@ -57,7 +57,7 @@ test("lexer decodes longest-match operators without arithmetic coercion", () => 
 test("lexer distinguishes no-substitution templates from template heads", () => {
   const sourceText = "const plain = `plain`; const dynamic = `head ${value} tail`;";
   const result = lex(new Bytes(new TextEncoder().encode(sourceText)));
-  const kinds = Array.from(result.tokens.kinds);
+  const kinds = Array.from({ length: result.tokens.tokenCount }, (_, index) => result.tokens.kinds[index]);
   expect(kinds).toContain(SyntaxKind.NoSubstitutionTemplateLiteral);
   expect(kinds).toContain(SyntaxKind.TemplateHead);
 });
@@ -142,12 +142,13 @@ test("lexer reports the hexadecimal byte and offset for an unknown token", () =>
   expect(() => lex(source)).toThrow(/unexpected byte 0x40 at 0/);
 });
 
-test("lexer returns exact-length token columns for an empty source", () => {
+test("lexer tracks logical token and token-length counts for an empty source", () => {
   const result = lex(new Bytes(new Uint8Array(0)));
 
-  expect(Array.from(result.tokens.kinds)).toEqual([SyntaxKind.EndOfFileToken]);
-  expect(Array.from(result.tokens.starts)).toEqual([0]);
-  expect(Array.from(result.tokenLengths)).toEqual([]);
+  expect(result.tokens.tokenCount).toBe(1);
+  expect(result.tokens.kinds[0]).toBe(SyntaxKind.EndOfFileToken);
+  expect(result.tokens.starts[0]).toBe(0);
+  expect(result.tokens.tokenLengthCount).toBe(0);
 });
 
 test("lexer reports malformed numeric exponents as SyntaxError instances", () => {
