@@ -265,6 +265,18 @@ test("parses decimal, exponent, radix, and BigInt literal values from bytes", ()
   expect(values).toEqual([1234, 1.25, 0.5, 1, 5, 1000, 255, 5, 15, 123, 255]);
 });
 
+test("decimal exponent scaling handles positive and negative powers of ten", () => {
+  const ast = parse(toBytes("[1e20, 1e-20];"));
+  const values = Array.from(ast.kinds).flatMap((kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? [numericLiteralValue(ast, index)] : [],
+  );
+
+  expect(values).toEqual([1e20, 1e-20]);
+  expect(Array.from(ast.kinds).flatMap((kind, index) =>
+    kind === SyntaxKind.NumericLiteral ? [numericLiteralIsSafeInteger(ast, index)] : [],
+  )).toEqual([false, false]);
+});
+
 test("decimal byte parsing matches binary64 rounding for 17-digit values", () => {
   const ast = parse(toBytes(
     "[5.202476236914726e-258, 5.716221621001943e230, " +
