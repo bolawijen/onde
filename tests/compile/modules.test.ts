@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { generate, generateModules, moduleImports, resolveLinkedSource } from "../../node_modules/codegen";
 import { visit } from "../../node_modules/codegen/codegen";
-import { configureBuildContext, createContext, PARAM_LAYOUT_AST_TABLE, type PluginModuleTable } from "../../node_modules/codegen/context";
+import { configureBuildContext, createContext, PARAM_LAYOUT_AST_TABLE, type OndeFunction, type PluginModuleTable } from "../../node_modules/codegen/context";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { call as bigInt } from "../../node_modules/global/BigInt";
 import { parse } from "../harness";
@@ -55,6 +55,29 @@ function parseNativeSource(source: string) {
 }
 
 
+test("legacy module records are flattened into SoA registry columns", () => {
+  const read: OndeFunction = (args, ctx) => args + ctx.flags;
+  const write: OndeFunction = (args, ctx) => args - ctx.flags;
+  const result = loadModules([
+    ["first", "object", ["read", "write"], [read, write]],
+    ["second", "function", ["call"], [write]],
+  ]);
+
+  expect(result[0]).toEqual(["first", "second"]);
+  expect(result[1]).toEqual(["object", "function"]);
+  expect(result[2]).toEqual([0, 2]);
+  expect(result[3]).toEqual([2, 1]);
+  expect(result[4]).toEqual(["read", "write", "call"]);
+  expect(result[5]).toEqual([read, write, write]);
+});
+
+test("legacy module adapter rejects mismatched member and handler counts", () => {
+  expect(() => loadModules([
+    ["broken", "object", ["read"], []],
+  ])).toThrow('API module "broken" has mismatched member specs');
+});
+
+
 test("Math global namespace exposes max and min API handlers", () => {
   const mathIndex = globalModules[0].indexOf("Math");
   expect(mathIndex).not.toBe(-1);
@@ -67,14 +90,14 @@ test("Math global namespace exposes max and min API handlers", () => {
 
 test("Math.min resolves through the registered global API module", () => {
   const ctx = createContext();
-  ctx.modules = loadModules(globalModules);
+  ctx.modules = globalModules;
   const result = generateModules(parseNativeSource("const answer = Math.min(3, 1);"), [], ctx);
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
 });
 test("String.charCodeAt resolves for typed runtime string parameters", () => {
   const ctx = createContext();
-  ctx.modules = loadModules(globalModules);
+  ctx.modules = globalModules;
   const result = generateModules(parseNativeSource(
     "function wordEquals(text: string, index: number) { return text.charCodeAt(index); }",
   ), [], ctx);
@@ -83,7 +106,7 @@ test("String.charCodeAt resolves for typed runtime string parameters", () => {
 });
 test("Math.max resolves through the registered global API module", () => {
   const ctx = createContext();
-  ctx.modules = loadModules(globalModules);
+  ctx.modules = globalModules;
   const result = generateModules(parseNativeSource("const answer = Math.max(1, 2);"), [], ctx);
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
@@ -408,7 +431,7 @@ test("linker resolves function calls across transitive modules in either order",
 
 test("linked compiler module lowers aliased path.resolve after guarded parameters", () => {
   const ctx = createContext();
-  configureBuildContext(ctx, loadModules(globalModules));
+  configureBuildContext(ctx, globalModules);
 
   generateModules(
     parse('import { build } from "./compiler"; const result = build("/src/main.ts", "/tmp/out");'),
@@ -438,7 +461,7 @@ test("linked compiler module lowers aliased path.resolve after guarded parameter
 
 test("linked path plugin remains callable after earlier imported helper calls", () => {
   const ctx = createContext();
-  configureBuildContext(ctx, loadModules(globalModules));
+  configureBuildContext(ctx, globalModules);
 
   generateModules(
     parse('import { build } from "./compiler"; const result = build("/src/main.ts", "/tmp/out");'),

@@ -8,7 +8,6 @@ import { Bytes } from "../node_modules/bytes";
 import { SyntaxKind } from "../node_modules/syntax";
 import { parse as parseImpl } from "../node_modules/parser/parse";
 import { AstTable, nodeLength } from "../node_modules/ast";
-import { loadModules } from "../node_modules/compiler/plugin";
 
 type AstTableProxy = AstTable & {
   identify: (search: string) => number;
@@ -130,7 +129,7 @@ export function statementIndices(ast: AstTable): number[] {
 
 function testContext(initial = {}) {
   const ctx = createContext()
-  ctx.modules = loadModules(modules)
+  ctx.modules = modules
   Object.assign(ctx, initial)
   return ctx
 }

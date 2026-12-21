@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { modules as apiModules } from "../../node_modules/global/index";
-import { loadModules } from "../../node_modules/compiler/plugin";
 import { readIntern } from "../../node_modules/codegen/name";
 
 test("Number is registered as a global conversion function", () => {
@@ -27,7 +26,7 @@ test("Number is registered as a global conversion function", () => {
 
 
 
-const pluginModules = loadModules(apiModules);
+const pluginModules = apiModules;
 
 function members(name: string): string[] {
   const moduleIndex = pluginModules[0].indexOf(name);
