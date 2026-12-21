@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { createModules, moduleDefinitions } from "../../node_modules/global/index";
+import { createModules, moduleDefinitions, modules as runtimeModules } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { readIntern } from "../../node_modules/codegen/name";
 
@@ -25,6 +25,7 @@ test("global registry factory creates independent SoA columns", () => {
 
 
 test("global registry keeps all SoA columns aligned and callable", () => {
+  expect(runtimeModules).toEqual(apiModules);
   const moduleCount = apiModules[0].length;
   expect(apiModules[1]).toHaveLength(moduleCount);
   expect(apiModules[2]).toHaveLength(moduleCount);
