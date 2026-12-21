@@ -79,6 +79,16 @@ test("Map construction accepts a const array literal binding", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Set construction copies the CompilerContext warnings Set", () => {
+  const ctx = compileNative(`
+    function copyWarnings(ctx: { warnings: Set<string> }) {
+      const previous = new Set(ctx.warnings);
+    }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("Set construction accepts a const array literal binding", () => {
   const ctx = compileNative(`
     const labels: string[] = ["alpha", "beta"];
