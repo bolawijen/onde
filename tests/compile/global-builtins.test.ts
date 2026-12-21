@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { createModules, modules as apiModules } from "../../node_modules/global/index";
 import { readIntern } from "../../node_modules/codegen/name";
+import { typedArrayApi } from "../../node_modules/typed-array/methods";
 
 test("global registry factory creates independent SoA columns", () => {
   const first = createModules();
@@ -50,6 +51,7 @@ test("typed-array registry keeps a stable member order across constructors", () 
     "findLast", "findLastIndex", "forEach", "join", "keys", "map", "reduce",
     "reduceRight", "some", "toLocaleString", "toString", "values", "entries",
   ];
+  expect(expected).toEqual(Object.keys(typedArrayApi(0, 1)));
   for (const name of [
     "Int8Array", "Uint8Array", "Int16Array", "Uint16Array",
     "Int32Array", "Uint32Array", "Uint64Array",
