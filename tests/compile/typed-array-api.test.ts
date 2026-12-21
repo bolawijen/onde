@@ -30,6 +30,26 @@ for (const constructor of constructors) {
   });
 }
 
+test("stack-backed Uint8Array locals retain their identity for subarray", () => {
+  const ctx = compile(`
+    function readViewLength() {
+      const first = new Uint8Array(8);
+      const second = new Uint8Array(8);
+      const third = new Uint8Array(8);
+      const fourth = new Uint8Array(8);
+      const fifth = new Uint8Array(8);
+      const sixth = new Uint8Array(8);
+      const seventh = new Uint8Array(8);
+      return seventh.subarray(1, 3).length;
+    }
+    readViewLength();
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("typed-array constructors copy array-like input", () => {
   const ctx = compile(`
     const source = [3, 5, 8];
