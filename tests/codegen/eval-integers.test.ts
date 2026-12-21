@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { isIntegerExpression } from "../../node_modules/codegen/eval-integers";
-import { collectFunctions } from "../../node_modules/codegen/functions";
+import { collectFunctions, functionParameterType, functionReturnType } from "../../node_modules/codegen/functions";
+import { AST_PARAMETER_BIGINT } from "../../node_modules/ast";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
@@ -10,6 +11,19 @@ function expressionIndex(source: string, kind: SyntaxKind): { ast: ReturnType<ty
   const ast = parse(source);
   return { ast, index: ast.kinds.findIndex((nodeKind) => nodeKind === kind) };
 }
+
+test("BigInt function annotations retain their AST parameter and return types", () => {
+  const ast = parse("function identity(value: bigint): bigint { return value; }");
+  const declaration = ast.kinds.findIndex(kind => kind === SyntaxKind.FunctionDeclaration);
+  expect(declaration).toBeGreaterThanOrEqual(0);
+
+  const name = ast.firstChildren[declaration];
+  const parameter = ast.nextSiblings[name];
+  expect(ast.parameterTypes[parameter]).toBe(AST_PARAMETER_BIGINT);
+  expect(ast.returnTypes[declaration]).toBe(AST_PARAMETER_BIGINT);
+  expect(functionParameterType(ast, declaration, 0)).toBe("bigint");
+  expect(functionReturnType(ast, declaration)).toBe("bigint");
+});
 
 test("integer analysis accepts safe integer arithmetic", () => {
   const { ast, index } = expressionIndex("const value = 1 + 2 * 3;", SyntaxKind.BinaryExpression);
