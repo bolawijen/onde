@@ -1,11 +1,5 @@
 import { expect, test } from "bun:test";
-import { api as Int8ArrayApi } from "../../node_modules/global/Int8Array";
-import { api as Uint8ArrayApi } from "../../node_modules/global/Uint8Array";
-import { api as Int16ArrayApi } from "../../node_modules/global/Int16Array";
-import { api as Uint16ArrayApi } from "../../node_modules/global/Uint16Array";
-import { api as Int32ArrayApi } from "../../node_modules/global/Int32Array";
-import { api as Uint32ArrayApi } from "../../node_modules/global/Uint32Array";
-import { api as Uint64ArrayApi } from "../../node_modules/global/Uint64Array";
+import { createModules } from "../../node_modules/global";
 import { compile, compileAndRun } from "../harness";
 
 const constructors = [
@@ -296,23 +290,53 @@ test("Uint32Array slice allocations retain their length header", async () => {
 });
 
 
-test("typed-array APIs use named module-scope callbacks", () => {
+test("typed-array registry keeps stable member order and named callbacks", () => {
+  const properties = [
+    "constructor", "from", "of", "set", "fill", "subarray", "copyWithin",
+    "reverse", "slice", "toReversed", "toSorted", "with", "at", "includes",
+    "indexOf", "lastIndexOf", "sort", "buffer", "length", "byteLength",
+    "byteOffset", "BYTES_PER_ELEMENT", "every", "filter", "find", "findIndex",
+    "findLast", "findLastIndex", "forEach", "join", "keys", "map", "reduce",
+    "reduceRight", "some", "toLocaleString", "toString", "values", "entries",
+  ];
+  const sharedCallbacks = [
+    "typedArraySetCallback", "typedArrayFillCallback", "typedArraySubarrayCallback",
+    "typedArrayCopyWithinCallback", "typedArrayReverseCallback", "typedArraySliceCallback",
+    "typedArrayToReversedCallback", "typedArrayToSortedCallback", "typedArrayWithCallback",
+    "typedArrayAtCallback", "typedArrayIncludesCallback", "typedArrayIndexOfCallback",
+    "typedArrayLastIndexOfCallback", "typedArraySortCallback", "typedArrayBufferCallback",
+    "typedArrayLengthCallback", "typedArrayByteLengthCallback", "typedArrayByteOffsetCallback",
+    "typedArrayEveryUnsupported", "typedArrayFilterUnsupported", "typedArrayFindUnsupported",
+    "typedArrayFindIndexUnsupported", "typedArrayFindLastUnsupported",
+    "typedArrayFindLastIndexUnsupported", "typedArrayForEachUnsupported",
+    "typedArrayJoinUnsupported", "typedArrayKeysUnsupported", "typedArrayMapUnsupported",
+    "typedArrayReduceUnsupported", "typedArrayReduceRightUnsupported",
+    "typedArraySomeUnsupported", "typedArrayToLocaleStringUnsupported",
+    "typedArrayToStringUnsupported", "typedArrayValuesUnsupported",
+    "typedArrayEntriesUnsupported",
+  ];
   const entries = [
-    [Int8ArrayApi, "int8ArrayConstructor", "int8ArrayFrom", "int8ArrayOf", "int8ArrayBytesPerElement"],
-    [Uint8ArrayApi, "uint8ArrayConstructor", "uint8ArrayFrom", "uint8ArrayOf", "uint8ArrayBytesPerElement"],
-    [Int16ArrayApi, "int16ArrayConstructor", "int16ArrayFrom", "int16ArrayOf", "int16ArrayBytesPerElement"],
-    [Uint16ArrayApi, "uint16ArrayConstructor", "uint16ArrayFrom", "uint16ArrayOf", "uint16ArrayBytesPerElement"],
-    [Int32ArrayApi, "int32ArrayConstructor", "int32ArrayFrom", "int32ArrayOf", "int32ArrayBytesPerElement"],
-    [Uint32ArrayApi, "uint32ArrayConstructor", "uint32ArrayFrom", "uint32ArrayOf", "uint32ArrayBytesPerElement"],
-    [Uint64ArrayApi, "uint64ArrayConstructor", "uint64ArrayFrom", "uint64ArrayOf", "uint64ArrayBytesPerElement"],
+    ["Int8Array", "int8ArrayConstructor", "int8ArrayFrom", "int8ArrayOf", "int8ArrayBytesPerElement"],
+    ["Uint8Array", "uint8ArrayConstructor", "uint8ArrayFrom", "uint8ArrayOf", "uint8ArrayBytesPerElement"],
+    ["Int16Array", "int16ArrayConstructor", "int16ArrayFrom", "int16ArrayOf", "int16ArrayBytesPerElement"],
+    ["Uint16Array", "uint16ArrayConstructor", "uint16ArrayFrom", "uint16ArrayOf", "uint16ArrayBytesPerElement"],
+    ["Int32Array", "int32ArrayConstructor", "int32ArrayFrom", "int32ArrayOf", "int32ArrayBytesPerElement"],
+    ["Uint32Array", "uint32ArrayConstructor", "uint32ArrayFrom", "uint32ArrayOf", "uint32ArrayBytesPerElement"],
+    ["Uint64Array", "uint64ArrayConstructor", "uint64ArrayFrom", "uint64ArrayOf", "uint64ArrayBytesPerElement"],
   ] as const;
 
-  for (const [api, constructorName, fromName, ofName, bytesName] of entries) {
-    expect(api.constructor.name).toBe(constructorName);
-    expect(api.from.name).toBe(fromName);
-    expect(api.of.name).toBe(ofName);
-    expect(api.BYTES_PER_ELEMENT.name).toBe(bytesName);
-    expect(api.set.name).toBe("typedArraySetCallback");
-    expect(api.every.name).toBe("typedArrayEveryUnsupported");
+  const modules = createModules();
+  for (const [moduleName, constructorName, fromName, ofName, bytesName] of entries) {
+    const module = modules.find((entry) => entry[0] === moduleName);
+    expect(module).toBeDefined();
+    if (module === undefined) throw new Error(`missing typed-array module: ${moduleName}`);
+    expect(module[1]).toBe("object");
+    expect(module[2]).toEqual(properties);
+    expect(module[3].map((callback) => callback.name)).toEqual([
+      constructorName, fromName, ofName,
+      ...sharedCallbacks.slice(0, 18),
+      bytesName,
+      ...sharedCallbacks.slice(18),
+    ]);
   }
 });
