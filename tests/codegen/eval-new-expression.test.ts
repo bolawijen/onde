@@ -3,7 +3,6 @@ import { createSourceFile, ScriptTarget } from "typescript";
 import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";
-import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global";
 import {
   AST_PARAMETER_UINT8_ARRAY, AST_PARAMETER_INT8_ARRAY,
@@ -17,7 +16,7 @@ import { parse } from "../harness";
 
 function apiContext() {
   const ctx = createContext();
-  ctx.modules = loadModules(globalModules);
+  ctx.modules = globalModules;
   return ctx;
 }
 
