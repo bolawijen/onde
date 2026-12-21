@@ -19,6 +19,28 @@ test("global registry factory creates independent SoA columns", () => {
 });
 
 
+test("typed-array registry keeps a stable member order across constructors", () => {
+  const expected = [
+    "constructor", "from", "of", "set", "fill", "subarray", "copyWithin",
+    "reverse", "slice", "toReversed", "toSorted", "with", "at", "includes",
+    "indexOf", "lastIndexOf", "sort", "buffer", "length", "byteLength",
+    "byteOffset", "BYTES_PER_ELEMENT", "every", "filter", "find", "findIndex",
+    "findLast", "findLastIndex", "forEach", "join", "keys", "map", "reduce",
+    "reduceRight", "some", "toLocaleString", "toString", "values", "entries",
+  ];
+  for (const name of [
+    "Int8Array", "Uint8Array", "Int16Array", "Uint16Array",
+    "Int32Array", "Uint32Array", "Uint64Array",
+  ]) {
+    const moduleIndex = apiModules[0].indexOf(name);
+    expect(moduleIndex).not.toBe(-1);
+    const start = apiModules[2][moduleIndex];
+    const count = apiModules[3][moduleIndex];
+    expect(apiModules[4].slice(start, start + count)).toEqual(expected);
+    expect(apiModules[5].slice(start, start + count)).toHaveLength(expected.length);
+  }
+});
+
 test("Number is registered as a global conversion function", () => {
   const moduleIndex = apiModules[0].indexOf("Number");
   expect(moduleIndex).not.toBe(-1);
