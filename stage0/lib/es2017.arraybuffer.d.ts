@@ -1,0 +1,3 @@
+interface BytesConstructor {
+    new (): Bytes;
+}
