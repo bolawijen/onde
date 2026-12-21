@@ -50,6 +50,7 @@ test("lexer decodes longest-match operators without arithmetic coercion", () => 
     const token = Array.from(result.tokens.starts).indexOf(start);
     expect(token).toBeGreaterThanOrEqual(0);
     expect(result.tokens.kinds[token]).toBe(expectedKind);
+    expect(tokenLength(result.tokens, result.tokenLengths, token)).toBe(operator.length);
   }
 });
 
@@ -115,4 +116,28 @@ test("lexer recognizes identifier-start bytes and leading-dot decimals", () => {
   const numberToken = Array.from(result.tokens.starts).indexOf(numberStart);
   expect(result.tokens.kinds[numberToken]).toBe(SyntaxKind.NumericLiteral);
   expect(tokenLength(result.tokens, result.tokenLengths, numberToken)).toBe(2);
+});
+
+test("lexer distinguishes single dots, repeated dots, and ellipsis", () => {
+  const sourceText = ". .. ...";
+  const result = lex(new Bytes(new TextEncoder().encode(sourceText)));
+  const punctuation = Array.from(result.tokens.kinds)
+    .map((kind, index) => ({ kind, start: result.tokens.starts[index] }))
+    .filter(({ kind }) => kind === SyntaxKind.DotToken || kind === SyntaxKind.DotDotDotToken);
+
+  expect(punctuation).toEqual([
+    { kind: SyntaxKind.DotToken, start: 0 },
+    { kind: SyntaxKind.DotToken, start: 2 },
+    { kind: SyntaxKind.DotToken, start: 3 },
+    { kind: SyntaxKind.DotDotDotToken, start: 5 },
+  ]);
+  expect(punctuation.map(({ kind }, index) => tokenLength(result.tokens, result.tokenLengths,
+    Array.from(result.tokens.kinds).findIndex((candidate, tokenIndex) =>
+      candidate === kind && result.tokens.starts[tokenIndex] === punctuation[index].start))))
+    .toEqual([1, 1, 1, 3]);
+});
+
+test("lexer reports the hexadecimal byte and offset for an unknown token", () => {
+  const source = new Bytes(new TextEncoder().encode("@"));
+  expect(() => lex(source)).toThrow(/unexpected byte 0x40 at 0/);
 });
