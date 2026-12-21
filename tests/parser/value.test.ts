@@ -37,10 +37,10 @@ test("preserves a string literal and its source span", () => {
 
 test("keeps binary, octal, decimal, and hexadecimal literals as numeric tokens", () => {
   const { tokens, tokenLengths } = lex(toBytes("0b101010 0o755 42 0x2a"));
-  expect(Array.from(tokens.kinds)).toEqual([
+  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.kinds[index])).toEqual([
     SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken,
   ]);
-  expect(Array.from(tokenLengths)).toEqual([0, 8, 1, 5, 2, 2, 3, 4]);
+  expect(Array.from({ length: tokens.tokenLengthCount }, (_, index) => tokenLengths[index])).toEqual([0, 8, 1, 5, 2, 2, 3, 4]);
 });
 
 test("parses numeric values in an array literal", () => {
