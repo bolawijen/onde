@@ -384,6 +384,16 @@ test("packed empty string literals remain valid zero-byte segments", () => {
   expect(ast.literalLengths[literal]).toBe(0);
 });
 
+test("packed no-substitution template literals retain their content", () => {
+  const ast = parseSource("const message = `template text`;");
+  const literal = ast.kinds.findIndex((kind) => kind === SyntaxKind.NoSubstitutionTemplateLiteral);
+
+  expect(literal).toBeGreaterThanOrEqual(0);
+  expect(astLiteralIsValid(ast, literal)).toBe(true);
+  expect(astLiteralText(ast, literal)).toBe("template text");
+});
+
+
 test("packed string literals reject malformed hexadecimal and Unicode escapes", () => {
   for (const source of [
     'const message = "\\x4";',
