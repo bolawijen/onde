@@ -19,12 +19,12 @@ test("stores token kinds and source spans", () => {
 
 test("stores token kinds and source spans", () => {
   const { tokens, tokenLengths } = lex(toBytes("const y = 8;"));
-  expect(Array.from(tokens.kinds)).toEqual([
+  expect(Array.from(tokens.kinds).slice(0, tokens.tokenCount)).toEqual([
     SyntaxKind.ConstKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
-  expect(Array.from(tokens.starts)).toEqual([0, 6, 8, 10, 11, 12]);
-  expect(Array.from(tokenLengths)).toEqual([1, 1, 3, 1]);
+  expect(Array.from(tokens.starts).slice(0, tokens.tokenCount)).toEqual([0, 6, 8, 10, 11, 12]);
+  expect(Array.from(tokenLengths).slice(0, tokens.tokenLengthCount)).toEqual([1, 1, 3, 1]);
 });
 
 test("stores a property assignment expression", () => {
