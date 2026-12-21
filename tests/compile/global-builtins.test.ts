@@ -112,6 +112,18 @@ test("kernel Error globals are registered as callable function modules", () => {
   }
 });
 
+test("DataView.getUint32 lowers bounds-checked reads in both byte orders", () => {
+  for (const source of [
+    "const bytes = new ArrayBuffer(8); const view = new DataView(bytes); const value = view.getUint32(0, true);",
+    "const bytes = new ArrayBuffer(8); const view = new DataView(bytes); const value = view.getUint32(0);",
+  ]) {
+    const ctx = compile(source);
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(ctx.pluginErrors).toEqual([]);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
+  }
+});
+
 test("BigInt is registered through the global API rather than compiler injection", () => {
   const moduleIndex = pluginModules[0].indexOf("BigInt");
   expect(moduleIndex).toBeGreaterThanOrEqual(0);
