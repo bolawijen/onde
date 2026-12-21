@@ -13,7 +13,7 @@ import { exportedLocalName, exportedNames } from "../../node_modules/codegen/mod
 import { loadModuleGraph } from "../../node_modules/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 import type * as ts from "typescript";
-import { modules as globalModuleDefinitions } from "../../node_modules/global/index";
+import { moduleDefinitions as globalModuleDefinitions } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
 import { readIntern } from "../../node_modules/codegen/name";
