@@ -138,7 +138,13 @@ const jsxOptionMap = new Map(Object.entries({
 }));
 
 /** @internal */
-export const inverseJsxOptionMap: Map<string, string> = new Map(mapIterator(jsxOptionMap.entries(), ([key, value]: [string, JsxEmit]) => ["" + value, key] as const));
+export const inverseJsxOptionMap: Map<string, string> = new Map([
+    ["1", "preserve"],
+    ["3", "react-native"],
+    ["4", "react-jsx"],
+    ["5", "react-jsxdev"],
+    ["2", "react"],
+]);
 
 // NOTE: The order here is important to default lib ordering as entries will have the same
 //       order in the generated program (see `getDefaultLibFilePriority` in program.ts). This
