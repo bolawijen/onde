@@ -1,12 +1,15 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { createModules, modules as apiModules } from "../../node_modules/global/index";
+import { createModules, modules } from "../../node_modules/global/index";
+import { loadModules } from "../../node_modules/compiler/plugin";
 import { readIntern } from "../../node_modules/codegen/name";
+
+const apiModules = loadModules(modules);
 import { typedArrayApi } from "../../node_modules/typed-array/methods";
 
 test("global registry factory creates independent SoA columns", () => {
-  const first = createModules();
-  const second = createModules();
+  const first = loadModules(createModules());
+  const second = loadModules(createModules());
 
   expect(first).toEqual(apiModules);
   expect(second).toEqual(apiModules);
