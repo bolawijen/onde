@@ -5,7 +5,7 @@ import { SyntaxKind } from "../../node_modules/syntax";
 
 test("parser rejects deeply nested unary expressions before overflowing the stack", () => {
   const source = "!".repeat(160) + "true;";
-  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit/);
+  expect(() => parse(toBytes(source))).toThrow(/parser recursion limit \(128\) exceeded at byte \d+/);
 });
 
 test("parser rejects deeply nested grouping before overflowing the stack", () => {
