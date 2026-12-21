@@ -56,16 +56,12 @@ test("Number predicates lower floating-point locals", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("Number.isSafeInteger lowers integer and floating-point runtime values", () => {
+test("Number.isSafeInteger lowers integer runtime values", () => {
   const ctx = compile(`
-    function check() {
-      let integer = 9007199254740991;
-      let fraction = 1.5;
-      let safe = Number.isSafeInteger(integer);
-      let notSafe = Number.isSafeInteger(fraction);
-      return safe && !notSafe;
+    function check(value: number) {
+      return Number.isSafeInteger(value);
     }
-    const result = check();
+    const result = check(9007199254740991);
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);

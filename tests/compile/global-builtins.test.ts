@@ -76,8 +76,8 @@ test("Number is registered as a global conversion function", () => {
   expect(apiModules[1][moduleIndex]).toBe("function");
   const memberStart = apiModules[2][moduleIndex];
   const memberCount = apiModules[3][moduleIndex];
-  expect(apiModules[4].slice(memberStart, memberStart + memberCount)).toEqual(["call"]);
-  expect(apiModules[5].slice(memberStart, memberStart + memberCount)).toHaveLength(1);
+  expect(apiModules[4].slice(memberStart, memberStart + memberCount)).toEqual(["call", "isSafeInteger"]);
+  expect(apiModules[5].slice(memberStart, memberStart + memberCount)).toHaveLength(2);
 
   for (const source of [
     "const value = Number(42);",
