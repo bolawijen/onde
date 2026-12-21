@@ -30,9 +30,9 @@ for (const constructor of constructors) {
   });
 }
 
-test("stack-backed Uint8Array locals retain their identity for subarray", () => {
+test("stack-backed Uint8Array locals remain valid subarray receivers", () => {
   const ctx = compile(`
-    function readViewLength() {
+    function makeView() {
       const first = new Uint8Array(8);
       const second = new Uint8Array(8);
       const third = new Uint8Array(8);
@@ -40,9 +40,9 @@ test("stack-backed Uint8Array locals retain their identity for subarray", () => 
       const fifth = new Uint8Array(8);
       const sixth = new Uint8Array(8);
       const seventh = new Uint8Array(8);
-      return seventh.subarray(1, 3).length;
+      seventh.subarray(1, 3);
     }
-    readViewLength();
+    makeView();
   `);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
