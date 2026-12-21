@@ -57,24 +57,10 @@ the currently implemented compiler and runtime behavior.
 
 ### Development
 
-Build the standalone bootstrap compiler with Bun:
-
-```bash
-bun build --compile ./src/onde.ts --outfile ./bin/onde
-```
-
-Use that compiler to build a target:
-
-```bash
-./bin/onde ./tests/hi.ts -o ./bin/hi.onde
-./bin/hi.onde
-```
-
 The active selfhost implementation is maintained on
 [`feat/native-compiler`](https://github.com/bolawijen/onde/tree/feat/native-compiler).
 Self-hosting remains under development; passing individual compiler tests does
-not by itself mean the full bootstrap pipeline is complete. Use the Bun
-bootstrap command above to rebuild `bin/onde`.
+not by itself mean the full bootstrap pipeline is complete.
 
 ---
 
