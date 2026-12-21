@@ -3,6 +3,8 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { createContext } from "../../node_modules/codegen/context";
+import { loadCompilerModuleGraph } from "../../node_modules/codegen/module-graph";
+import type { LinkedImport, LinkedSource } from "../../node_modules/codegen/module-resolution";
 import { loadModuleGraph as loadCompilerModuleGraph } from "../../node_modules/compiler/build-internals";
 import { parse } from "../harness";
 
@@ -31,6 +33,28 @@ test("compiler module graph adapter uses shared traversal for transitive shared 
     expect(Array.from(context.warnings)).toEqual([]);
     expect(context.callFuncs).toHaveLength(4);
     expect(context.instructs.length).toBeGreaterThan(0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("compiler filesystem module graph fills separate module and import columns", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "onde-module-graph-columns-"));
+  try {
+    const entryId = path.join(root, "entry.ts");
+    const dependency = path.join(root, "shared.ts");
+    fs.writeFileSync(dependency, "export function value() { return 7; }");
+
+    const modules: LinkedSource[] = [];
+    const imports: LinkedImport[] = [];
+    loadCompilerModuleGraph(entryId, parse('import "./shared";'), modules, imports);
+
+    expect(modules.map((module) => module.sourceId)).toEqual([dependency]);
+    expect(imports).toEqual([{
+      importerId: entryId,
+      specifier: "./shared",
+      sourceId: dependency,
+    }]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
