@@ -14,7 +14,7 @@ test("UTF-8 two-byte code point uses masks and shifts", async () => {
       return ((lead & 0x1f) << 6) | (tail & 0x3f);
     }
     console.log(decodeTwo(0xc3, 0xa9));
-  `, "233\\n");
+  `, "233\n");
 });
 
 test("UTF-8 three-byte code point uses masks and shifts", async () => {
@@ -23,7 +23,7 @@ test("UTF-8 three-byte code point uses masks and shifts", async () => {
       return ((lead & 0x0f) << 12) | ((middle & 0x3f) << 6) | (tail & 0x3f);
     }
     console.log(decodeThree(0xe2, 0x82, 0xac));
-  `, "8364\\n");
+  `, "8364\n");
 });
 
 test("UTF-8 four-byte code point uses masks and shifts", async () => {
@@ -33,7 +33,7 @@ test("UTF-8 four-byte code point uses masks and shifts", async () => {
         ((third & 0x3f) << 6) | (tail & 0x3f);
     }
     console.log(decodeFour(0xf0, 0x9f, 0x98, 0x80));
-  `, "128512\\n");
+  `, "128512\n");
 });
 
 test("UTF-8 surrogate splitting uses subtraction, shift, and mask", async () => {
@@ -47,5 +47,5 @@ test("UTF-8 surrogate splitting uses subtraction, shift, and mask", async () => 
       return 0xdc00 + (adjusted & 0x3ff);
     }
     console.log(highSurrogate(0x1f600), lowSurrogate(0x1f600));
-  `, "55357 56832\\n");
+  `, "55357 56832\n");
 });
