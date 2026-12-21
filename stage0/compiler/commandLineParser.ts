@@ -2797,10 +2797,10 @@ export function convertToTSConfig(configParseResult: ParsedCommandLine, configFi
         compileOnSave: !!configParseResult.compileOnSave ? true : undefined,
     };
 
-    // Map.has avoids materializing a Set from the Map keys iterator.
+    const providedKeys = new Set(optionMap.keys());
     const impliedCompilerOptions: Record<string, CompilerOptionsValue> = {};
     for (const option in computedOptions) {
-        if (!optionMap.has(option) && optionDependsOn(option, optionMap)) {
+        if (!providedKeys.has(option) && optionDependsOn(option, providedKeys)) {
             const implied = computedOptions[option].computeValue(configParseResult.options);
             const defaultValue = computedOptions[option].computeValue({});
             if (implied !== defaultValue) {
@@ -2812,7 +2812,7 @@ export function convertToTSConfig(configParseResult: ParsedCommandLine, configFi
     return config;
 }
 
-function optionDependsOn(option: string, dependsOn: { has(value: string): boolean }): boolean {
+function optionDependsOn(option: string, dependsOn: Set<string>): boolean {
     const seen = new Set<string>();
     return optionDependsOnRecursive(option);
 
