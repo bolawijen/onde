@@ -13,7 +13,7 @@ test("runtime string compound addition appends one BMP code unit", async () => {
     let text = "";
     text += String.fromCharCode(0xe9);
     console.log(text);
-  `, "é\\n");
+  `, "é\n");
 });
 
 test("runtime string compound addition appends a surrogate pair", async () => {
@@ -21,7 +21,7 @@ test("runtime string compound addition appends a surrogate pair", async () => {
     let text = "";
     text += String.fromCharCode(0xd83d, 0xde00);
     console.log(text);
-  `, "😀\\n");
+  `, "😀\n");
 });
 
 test("runtime string compound addition preserves a prior append", async () => {
@@ -30,5 +30,5 @@ test("runtime string compound addition preserves a prior append", async () => {
     text += String.fromCharCode(0x41);
     text += String.fromCharCode(0x42);
     console.log(text);
-  `, "AB\\n");
+  `, "AB\n");
 });
