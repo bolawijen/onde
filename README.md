@@ -55,12 +55,6 @@ bun test tests/compile
 The compile tests are kept in focused cases under `tests/compile`; they cover
 the currently implemented compiler and runtime behavior.
 
-### Development
-
-The active selfhost implementation is maintained on
-[`feat/native-compiler`](https://github.com/bolawijen/onde/tree/feat/native-compiler).
-Self-hosting remains under development; passing individual compiler tests does
-not by itself mean the full bootstrap pipeline is complete.
 
 ---
 
