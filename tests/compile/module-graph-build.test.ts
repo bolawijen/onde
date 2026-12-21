@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { createContext } from "../../node_modules/codegen/context";
-import { loadModuleGraph as loadCodegenModuleGraph } from "../../node_modules/codegen/module-graph";
+import { loadCompilerModuleGraph as loadCodegenModuleGraph } from "../../node_modules/codegen/module-graph";
 import type { LinkedImport, LinkedSource } from "../../node_modules/codegen/module-resolution";
 import { loadModuleGraph as loadCompilerModuleGraph } from "../../node_modules/compiler/build-internals";
 import { parse } from "../harness";
