@@ -64,6 +64,24 @@ test("array push stores object references", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("byte array copy: copies a dynamically sized Uint8Array by indexed access", () => {
+  const ctx = compile(`
+    function copyIntegerFlags(ctx: { integerVars: Uint8Array }, nameId: number) {
+      if (nameId >= ctx.integerVars.length) {
+        let nextLength = ctx.integerVars.length * 2;
+        if (nextLength < 16) nextLength = 16;
+        if (nextLength < nameId + 1) nextLength = nameId + 1;
+        const next = new Uint8Array(nextLength);
+        for (let index = 0; index < ctx.integerVars.length; index++)
+          next[index] = ctx.integerVars[index];
+        ctx.integerVars = next;
+      }
+    }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array literal: allocates eight bytes per element", () => {
   const ctx = compile(`let values = [7, 12];`);
   const id = getBuffer("values", ctx);
