@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import "../../node_modules/global/index";
 import { generate } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
-import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
@@ -10,7 +9,7 @@ import { SYS_CLOCK_GETTIME } from "../../node_modules/codegen/syscall";
 
 function compileNative(source: string) {
   const ctx = createContext();
-  ctx.modules = loadModules(apiModules);
+  ctx.modules = apiModules;
   return generate(parse(toBytes(source)), ctx);
 }
 

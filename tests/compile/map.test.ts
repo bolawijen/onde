@@ -3,12 +3,11 @@ import { generate } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
-import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 
 function compileNative(source: string) {
   const ctx = createContext();
-  ctx.modules = loadModules(apiModules);
+  ctx.modules = apiModules;
   return generate(parse(toBytes(source)), ctx);
 }
 

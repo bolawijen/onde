@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { getBuffer } from "../../node_modules/codegen/tables";
 import { createContext, generateModules } from "../../node_modules/codegen";
-import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global/index";
 import { Bytes } from "../../node_modules/bytes";
 import { parse as parseSource } from "../../node_modules/parser/parse";
@@ -43,7 +42,7 @@ test("TextEncoder plugin accepts a string returned from an imported function", (
   dependency.writeUtf8('export function read(): string { return "hello"; }');
 
   const ctx = createContext();
-  ctx.modules = loadModules(globalModules);
+  ctx.modules = globalModules;
   const result = generateModules(
     parseSource(source),
     [{ specifier: "./text-source", ast: parseSource(dependency) }],

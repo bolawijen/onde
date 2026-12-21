@@ -5,7 +5,6 @@ import { tableTypeof } from "../../node_modules/codegen/call-types";
 import { astInternId, astTextEquals } from "../../node_modules/codegen/ast-text";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { resetTables } from "../../node_modules/codegen/tables";
-import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as globalModules } from "../../node_modules/global";
 
 function internedText(ctx: ReturnType<typeof createContext>): string {
@@ -111,7 +110,7 @@ test("module table reset clears derived undefined binding metadata", () => {
 
 test("recursive fib keeps packed parameter annotations safe during native lowering", () => {
   const ctx = createContext();
-  ctx.modules = loadModules(globalModules);
+  ctx.modules = globalModules;
   generate(parse(
     "function fib(n: number): number { " +
     "if (n < 2) return n; " +

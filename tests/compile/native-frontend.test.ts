@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { parseSourceText } from "../../node_modules/parser/source";
 import { readFileSync } from "fs";
 import { generate, generateModules, createContext, configureBuildContext, loadModuleGraph, moduleImports, resolveModulePathSync } from "../../node_modules/codegen";
-import { loadModules } from "../../node_modules/compiler/plugin";
 import { modules as apiModules } from "../../node_modules/global/index";
 import { readIntern, readInternText } from "../../node_modules/codegen/name";
 import { readUtf8 } from "../../node_modules/utf8";
@@ -102,7 +101,7 @@ test("native frontend table offsets are UTF-8 byte offsets", () => {
 
 test("native frontend tables preserve plugin imports and argv output paths", async () => {
   const ctx = createContext();
-  ctx.modules = loadModules(apiModules);
+  ctx.modules = apiModules;
   const entry = nativeAst(
     "cli.ts",
     'import { openSync } from "fs";\nconst out = Bun.argv[4];\nopenSync(out, "w");',
