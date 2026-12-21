@@ -79,6 +79,16 @@ test("Map construction accepts Object.entries from an object literal", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Map construction resolves Object.entries from an unaliased const object", () => {
+  const ctx = compileNative(`
+    const entries = { alpha: 1, beta: 2 };
+    const values = new Map<string, number>(Object.entries(entries));
+    const first = values.get("alpha");
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("Map construction accepts nested Maps in Object.entries values", () => {
   const ctx = compileNative(`
     const values = new Map<string, Map<string, number>>(Object.entries({
