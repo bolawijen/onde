@@ -56,6 +56,21 @@ test("Number predicates lower floating-point locals", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+test("Number.isSafeInteger lowers integer and floating-point runtime values", () => {
+  const ctx = compile(`
+    function check() {
+      let integer = 9007199254740991;
+      let fraction = 1.5;
+      let safe = Number.isSafeInteger(integer);
+      let notSafe = Number.isSafeInteger(fraction);
+      return safe && !notSafe;
+    }
+    const result = check();
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("identifier numeric updates invalidate stale primitive metadata", () => {
   for (const metadata of ["undefined", "null", "boolean", "string"] as const) {
     const ctx = createContext();
