@@ -69,6 +69,16 @@ test("Map and Set constructors initialize from array literal iterables", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Map construction accepts a const array literal binding", () => {
+  const ctx = compileNative(`
+    const entries: [string, number][] = [["alpha", 1], ["beta", 2]];
+    const values = new Map<string, number>(entries);
+    const first = values.get("alpha");
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("Map construction accepts Object.entries from an object literal", () => {
   const ctx = compileNative(`
     const values = new Map<string, number>(Object.entries({ alpha: 1, beta: 2 }));
