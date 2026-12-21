@@ -155,6 +155,28 @@ test("context warning-message arrays lower nested-receiver push", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Array.slice copies a runtime array without bounds", () => {
+  const ctx = compile(`
+    function copy(values: number[]) {
+      return values.slice();
+    }
+    const result = copy([11, 23, 37]);
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Array.slice copies a runtime array with start and end indices", () => {
+  const ctx = compile(`
+    function prefix(values: number[], end: number) {
+      return values.slice(0, end);
+    }
+    const result = prefix([11, 23, 37], 2);
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("Array.indexOf searches native numeric arrays", () => {
   const ctx = compile("const values = [11, 23, 37]; const found = values.indexOf(23);");
   expect(Array.from(ctx.warnings)).toEqual([]);
