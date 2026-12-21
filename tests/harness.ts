@@ -1,4 +1,5 @@
-import { modules } from "../node_modules/global/index";
+import { moduleDefinitions } from "../node_modules/global/index";
+import { loadModules } from "../node_modules/compiler/plugin";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -129,7 +130,7 @@ export function statementIndices(ast: AstTable): number[] {
 
 function testContext(initial = {}) {
   const ctx = createContext()
-  ctx.modules = modules
+  ctx.modules = loadModules(moduleDefinitions)
   Object.assign(ctx, initial)
   return ctx
 }
