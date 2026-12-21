@@ -1,0 +1,269 @@
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import * as ts from "typescript";
+
+interface ArenaCase {
+  file: string;
+  feature: string;
+  controlFlow: "none" | "if" | "switch" | "loop";
+}
+interface TargetResult {
+  key: string;
+  label: string;
+  version: string;
+  validation: "passed" | "failed";
+  validationError?: string;
+  meanMs?: number;
+  medianMs?: number;
+  stddevMs?: number;
+}
+interface CaseResult {
+  file: string;
+  feature: string;
+  passed: boolean;
+  missingRequired: string[];
+  targets: TargetResult[];
+  hyperfineError?: string;
+}
+
+const arenaDir = import.meta.dir;
+const casesDir = join(arenaDir, "cases");
+const binDir = join(arenaDir, "bin");
+const resultDir = join(binDir, "case-results");
+const reportPath = join(binDir, "arena-report.md");
+const manifest = JSON.parse(await Bun.file(join(arenaDir, "manifest.json")).text()) as {
+  version: number;
+  methodology: { timedMetric: string; warmups: number; runs: number; output: string; note: string };
+  cases: ArenaCase[];
+};
+
+function validateSyntaxIsolation(entry: ArenaCase, source: string): void {
+  const parsed = ts.createSourceFile(entry.file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  if (parsed.parseDiagnostics.length > 0) {
+    const messages = parsed.parseDiagnostics.map((diagnostic) =>
+      ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+    );
+    throw new Error(entry.file + " has TypeScript parse errors: " + messages.join("; "));
+  }
+
+  const counts = { if: 0, switch: 0, loop: 0, conditional: 0 };
+  const visit = (node: ts.Node): void => {
+    if (ts.isIfStatement(node)) counts.if++;
+    else if (ts.isSwitchStatement(node)) counts.switch++;
+    else if (
+      ts.isForStatement(node) ||
+      ts.isForInStatement(node) ||
+      ts.isForOfStatement(node) ||
+      ts.isWhileStatement(node) ||
+      ts.isDoStatement(node)
+    ) counts.loop++;
+    else if (ts.isConditionalExpression(node)) counts.conditional++;
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+
+  const expected = entry.controlFlow;
+  const unexpected = [
+    ...(expected !== "if" && counts.if > 0 ? ["if"] : []),
+    ...(expected !== "switch" && counts.switch > 0 ? ["switch"] : []),
+    ...(expected !== "loop" && counts.loop > 0 ? ["loop"] : []),
+    ...(counts.conditional > 0 ? ["conditional expression"] : []),
+  ];
+  if (unexpected.length > 0)
+    throw new Error(entry.file + " mixes unrelated control syntax: " + unexpected.join(", "));
+
+  const expectedCount = expected === "none" ? 0 : 1;
+  const actualCount = counts.if + counts.switch + counts.loop;
+  if (actualCount !== expectedCount)
+    throw new Error(entry.file + " must contain exactly " + expectedCount + " " +
+      (expected === "none" ? "control-flow construct" : expected + " construct") +
+      "; found if=" + counts.if + ", switch=" + counts.switch + ", loop=" + counts.loop);
+}
+
+function fmt(value: number | undefined): string {
+  return value === undefined ? "—" : value.toFixed(3);
+}
+
+function ratio(target: TargetResult, onde: TargetResult | undefined): number | undefined {
+  if (target.meanMs === undefined || onde?.meanMs === undefined || onde.meanMs <= 0)
+    return undefined;
+  return target.meanMs / onde.meanMs;
+}
+
+function buildReport(results: CaseResult[], revision: string): string {
+  const passedCases = results.filter((result) => result.passed).length;
+  const lines = [
+    "# Onde Arena Report",
+    "",
+    "- Revision: " + revision,
+    "- Cases: " + passedCases + "/" + results.length + " passed",
+    "- Metric: " + manifest.methodology.timedMetric,
+    "- Hyperfine: " + manifest.methodology.warmups + " warmups, " + manifest.methodology.runs + " measured runs",
+    "- Correctness: validation prints computed results; the runner compares captured stdout with manifest expectations outside the program; filesystem cases compare exact contents before timing",
+    "- Syntax isolation: TypeScript AST rejects if/switch/loop outside their dedicated case; ternary is rejected everywhere",
+    "- Validation instrumentation: computed values are printed only in validation builds; benchmark builds use the original case source without assertions, output instrumentation, or process-exit sinks",
+    "",
+    manifest.methodology.output,
+    manifest.methodology.note,
+    "",
+  ];
+
+  const targetNames = new Map<string, string>();
+  for (const result of results) {
+    for (const target of result.targets) targetNames.set(target.key, target.label + " (" + target.version + ")");
+  }
+  const keys = [...targetNames.keys()];
+  const aggregate = new Map<string, { ratios: number[]; faster: number; slower: number; ties: number }>();
+  for (const key of keys) {
+    if (key === "onde") continue;
+    aggregate.set(key, { ratios: [], faster: 0, slower: 0, ties: 0 });
+  }
+
+  for (const result of results) {
+    lines.push("## " + result.file + " — " + result.feature, "");
+    const onde = result.targets.find((target) => target.key === "onde");
+    lines.push(
+      "| Target | Validation | Mean (ms) | Median (ms) | Stddev (ms) | Relative to Onde |",
+      "| --- | --- | ---: | ---: | ---: | ---: |",
+    );
+    for (const target of result.targets) {
+      const value = ratio(target, onde);
+      const renderedRatio = value === undefined ? "—" : value.toFixed(2) + "x";
+      lines.push(
+        "| " + target.label + " (" + target.version + ") | " + target.validation + " | " +
+        fmt(target.meanMs) + " | " + fmt(target.medianMs) + " | " + fmt(target.stddevMs) +
+        " | " + renderedRatio + " |",
+      );
+      if (value !== undefined && target.key !== "onde") {
+        const item = aggregate.get(target.key);
+        if (item) {
+          item.ratios.push(value);
+          if (value > 1) item.faster++;
+          else if (value < 1) item.slower++;
+          else item.ties++;
+        }
+      }
+    }
+    if (result.missingRequired.length > 0)
+      lines.push("", "**Missing required CI targets:** " + result.missingRequired.join(", "));
+    if (result.hyperfineError)
+      lines.push("", "**Hyperfine error:**", "", "\x60\x60\x60text", result.hyperfineError, "\x60\x60\x60");
+    const failures = result.targets.filter((target) => target.validation === "failed");
+    for (const target of failures) {
+      lines.push(
+        "",
+        "**" + target.label + " validation/build failure:**",
+        "",
+        "\x60\x60\x60text",
+        target.validationError ?? "No details captured",
+        "\x60\x60\x60",
+      );
+    }
+    lines.push("");
+  }
+
+  lines.push("## Aggregate comparison", "");
+  lines.push("Geometric mean of per-case process-latency ratios. A ratio above 1.00x means the competitor took longer than Onde; it is not a claim about pure steady-state throughput.", "");
+  lines.push("| Competitor | Geometric mean (competitor / Onde) | Cases Onde faster | Cases competitor faster | Ties |", "| --- | ---: | ---: | ---: | ---: |");
+  for (const key of keys) {
+    const item = aggregate.get(key);
+    if (!item || item.ratios.length === 0) continue;
+    const geo = Math.exp(item.ratios.reduce((sum, value) => sum + Math.log(value), 0) / item.ratios.length);
+    lines.push("| " + targetNames.get(key) + " | " + geo.toFixed(2) + "x | " +
+      item.faster + " | " + item.slower + " | " + item.ties + " |");
+  }
+  lines.push("");
+  return lines.join("\n") + "\n";
+}
+
+await mkdir(binDir, { recursive: true });
+await mkdir(resultDir, { recursive: true });
+await rm(reportPath, { force: true });
+
+const manifestNames = manifest.cases.map((entry) => entry.file);
+if (new Set(manifestNames).size !== manifestNames.length)
+  throw new Error("Arena manifest contains duplicate case names");
+
+const diskNames = (await readdir(casesDir)).filter((name) => name.endsWith(".ts")).sort();
+const listedNames = [...manifestNames].sort();
+const unlisted = diskNames.filter((name) => !listedNames.includes(name));
+const missing = listedNames.filter((name) => !diskNames.includes(name));
+if (unlisted.length || missing.length)
+  throw new Error("Arena cases and manifest differ. Unlisted: " + unlisted.join(", ") + "; missing: " + missing.join(", "));
+
+// CI runs this mode on every push/PR so syntax isolation is enforced even
+// though the full multi-runtime Arena benchmark remains manual-only.
+if (Bun.argv.includes("--check-only")) {
+  const errors: string[] = [];
+  for (const entry of manifest.cases) {
+    try {
+      validateSyntaxIsolation(entry, await readFile(join(casesDir, entry.file), "utf8"));
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (errors.length > 0)
+    throw new Error("Arena syntax isolation failed:\n" + errors.join("\n"));
+  console.log("Arena syntax isolation passed for " + manifest.cases.length + " isolated cases.");
+  process.exit(0);
+}
+
+const results: CaseResult[] = [];
+for (let index = 0; index < manifest.cases.length; index++) {
+  const entry = manifest.cases[index];
+  const sourcePath = join(casesDir, entry.file);
+  const source = await readFile(sourcePath, "utf8");
+  try {
+    validateSyntaxIsolation(entry, source);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    results.push({
+      file: entry.file,
+      feature: entry.feature,
+      passed: false,
+      missingRequired: [],
+      targets: [],
+      hyperfineError: "Syntax isolation failed: " + message,
+    });
+    console.error("FAIL syntax isolation: " + message);
+    continue;
+  }
+
+  console.log("[" + (index + 1) + "/" + manifest.cases.length + "] " + entry.file + " — " + entry.feature);
+  const resultPath = join(resultDir, entry.file.replace(/\.ts$/, ".json"));
+  await rm(resultPath, { force: true });
+  const child = Bun.spawn(["bun", join(arenaDir, "arena.ts"), sourcePath], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  if (stdout.trim()) console.log(stdout.trim());
+  if (stderr.trim()) console.error(stderr.trim());
+
+  if (!await Bun.file(resultPath).exists()) {
+    results.push({
+      file: entry.file,
+      feature: entry.feature,
+      passed: false,
+      missingRequired: [],
+      targets: [],
+      hyperfineError: "Arena case runner exited " + exitCode + " without writing a result file",
+    });
+    continue;
+  }
+
+  const caseResult = await Bun.file(resultPath).json() as CaseResult;
+  results.push(caseResult);
+}
+
+const branchRevision = process.env.GITHUB_SHA ?? "local";
+const report = buildReport(results, branchRevision);
+await writeFile(reportPath, report);
+console.log("\n" + report);
+const failed = results.filter((result) => !result.passed);
+console.log(results.length - failed.length + "/" + results.length + " Arena cases passed; " + failed.length + " failed.");
+if (failed.length > 0) process.exitCode = 1;
