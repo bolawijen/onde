@@ -2797,10 +2797,10 @@ export function convertToTSConfig(configParseResult: ParsedCommandLine, configFi
         compileOnSave: !!configParseResult.compileOnSave ? true : undefined,
     };
 
-    const providedKeys = new Set(optionMap.keys());
+    // Map.has avoids materializing a Set from the Map keys iterator.
     const impliedCompilerOptions: Record<string, CompilerOptionsValue> = {};
     for (const option in computedOptions) {
-        if (!providedKeys.has(option) && optionDependsOn(option, providedKeys)) {
+        if (!optionMap.has(option) && optionDependsOn(option, providedKeys)) {
             const implied = computedOptions[option].computeValue(configParseResult.options);
             const defaultValue = computedOptions[option].computeValue({});
             if (implied !== defaultValue) {
