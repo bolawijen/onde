@@ -30,6 +30,29 @@ for (const constructor of constructors) {
   });
 }
 
+test("writeSync accepts a stack-backed Uint8Array", async () => {
+  const program = await compileAndRun(`
+    import { writeSync } from "fs";
+    function writePayload() {
+      const first = new Uint8Array(2);
+      const second = new Uint8Array(2);
+      const third = new Uint8Array(2);
+      const fourth = new Uint8Array(2);
+      const fifth = new Uint8Array(2);
+      const sixth = new Uint8Array(2);
+      const seventh = new Uint8Array(2);
+      seventh[0] = 65;
+      seventh[1] = 66;
+      writeSync(1, seventh);
+    }
+    writePayload();
+  `);
+
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("AB");
+  expect(program.stderr).toBe("");
+});
+
 test("stack-backed Uint8Array locals remain valid subarray receivers", () => {
   const ctx = compile(`
     function makeView() {
