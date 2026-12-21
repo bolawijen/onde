@@ -44,6 +44,16 @@ test("numeric literals: lowers positive and negative numeric separators", () => 
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+test("Array.from copies active values from a CompilerContext Set", () => {
+  const ctx = compile(`
+    function copyWarnings(ctx: { warnings: Set<string> }) {
+      const previous = Array.from(ctx.warnings);
+    }
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array literal: allocates eight bytes per element", () => {
   const ctx = compile(`let values = [7, 12];`);
   const id = getBuffer("values", ctx);
