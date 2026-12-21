@@ -16,9 +16,9 @@ test("accepts uppercase hexadecimal and binary prefixes", () => {
 });
 test("keeps a hexadecimal literal in one numeric token", () => {
   const { tokens, tokenLengths } = lex(toBytes("0x400000"));
-  expect(Array.from(tokens.kinds)).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
-  expect(Array.from(tokens.starts)).toEqual([0, 8]);
-  expect(Array.from(tokenLengths)).toEqual([0, 8]);
+  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.kinds[index])).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
+  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.starts[index])).toEqual([0, 8]);
+  expect(Array.from({ length: tokens.tokenLengthCount }, (_, index) => tokenLengths[index])).toEqual([0, 8]);
 });
 
 test("preserves a string literal and its source span", () => {

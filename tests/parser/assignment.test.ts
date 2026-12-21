@@ -8,12 +8,12 @@ import { parentIndices } from "../harness";
 
 test("stores token kinds and source spans", () => {
   const { tokens, tokenLengths } = lex(toBytes("let x=7;"));
-  expect(Array.from(tokens.kinds)).toEqual([
+  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.kinds[index])).toEqual([
     SyntaxKind.LetKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
-  expect(Array.from(tokens.starts)).toEqual([0, 4, 5, 6, 7, 8]);
-  expect(Array.from(tokenLengths)).toEqual([1, 1, 3, 1]);
+  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.starts[index])).toEqual([0, 4, 5, 6, 7, 8]);
+  expect(Array.from({ length: tokens.tokenLengthCount }, (_, index) => tokenLengths[index])).toEqual([1, 1, 3, 1]);
 });
 
 
