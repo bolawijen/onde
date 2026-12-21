@@ -54,6 +54,16 @@ test("Array.from copies active values from a CompilerContext Set", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("array push stores object references", () => {
+  const ctx = compile(`
+    const values = [0];
+    const scope = { nameIds: [], slots: [] };
+    values.push(scope);
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("array literal: allocates eight bytes per element", () => {
   const ctx = compile(`let values = [7, 12];`);
   const id = getBuffer("values", ctx);
