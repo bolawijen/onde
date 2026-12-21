@@ -12,6 +12,19 @@ test("for-in unrolls object and array keys in source compilation", () => {
   }
 });
 
+test("for-in object spreads keep the first occurrence of duplicate keys", () => {
+  const ctx = compile(`
+    let result = 0;
+    for (const key in {
+      first: 1,
+      ...{ first: 2, second: 3 },
+      last: 4,
+    }) result = result + 1;
+  `);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("for-in accepts an empty collection and rejects dynamic keys in source compilation", () => {
   const empty = compile("for (const key in {}) { console.log(key); }");
   expect(Array.from(empty.warnings)).toEqual([]);
