@@ -155,6 +155,20 @@ test("context warning-message arrays lower nested-receiver push", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Array.indexOf searches native numeric arrays", () => {
+  const ctx = compile("const values = [11, 23, 37]; const found = values.indexOf(23);");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Array.indexOf searches aliased CompilerContext word arrays", () => {
+  const ctx = compile(
+    "function findVariable(ctx, id) { const values = ctx.vars; return values.indexOf(id); }",
+  );
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
 test("compiler context word elements participate in integer binary expressions", () => {
   const ctx = compile(
     "function address(ctx, patchIndex, dataOffset) { " +
