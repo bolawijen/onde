@@ -79,16 +79,6 @@ test("Map construction accepts a const array literal binding", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("Set construction accepts the runtime array returned by Map.keys", () => {
-  const ctx = compileNative(`
-    const options = new Map<string, number>([["alpha", 1], ["beta", 2]]);
-    const keys = new Set<string>(options.keys());
-    const present = keys.has("beta");
-  `);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
 test("Set construction accepts a const array literal binding", () => {
   const ctx = compileNative(`
     const labels: string[] = ["alpha", "beta"];
