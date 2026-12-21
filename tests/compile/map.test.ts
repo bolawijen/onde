@@ -85,7 +85,6 @@ test("Map construction accepts nested Maps in Object.entries values", () => {
       nested: new Map<string, number>(Object.entries({ alpha: 1 })),
     }));
     const nested = values.get("nested");
-    const first = nested.get("alpha");
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
