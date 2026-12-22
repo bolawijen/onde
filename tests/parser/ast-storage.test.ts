@@ -374,6 +374,16 @@ test("packed string literals decode hexadecimal, Unicode, and identity escapes",
   expect(astLiteralText(ast, literal)).toBe("AB😀q");
 });
 
+
+test("packed string literals remove CRLF line continuations", () => {
+  const ast = parseSource('const message = "left\\\r\nright";');
+  const literal = ast.kinds.findIndex((kind) => kind === SyntaxKind.StringLiteral);
+
+  expect(literal).toBeGreaterThanOrEqual(0);
+  expect(astLiteralIsValid(ast, literal)).toBe(true);
+  expect(astLiteralText(ast, literal)).toBe("leftright");
+});
+
 test("packed empty string literals remain valid zero-byte segments", () => {
   const ast = parseSource('const empty = "";');
   const literal = ast.kinds.findIndex((kind) => kind === SyntaxKind.StringLiteral);
