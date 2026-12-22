@@ -419,3 +419,16 @@ test("AstTable source parameter declaration is authoritative when cached layout 
   expect(astNameId(ast, parameterName, ctx)).toBe(rootId);
   expect(tableObjectAccess(ast, propertyAccess, ctx, () => false)?.offset).toBe(4 * 8);
 });
+
+
+test("AstTable numeric-literal safe-integer column uses byte element width", () => {
+  const ast = parse(
+    "function read(table, index) { return table.numericLiteralSafeIntegers[index]; }",
+  );
+  const access = ast.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  const object = ast.firstChildren[access];
+
+  expect(access).toBeGreaterThanOrEqual(0);
+  expect(typedArrayElementWidth(ast, object)).toBe(1);
+  expect(tableElementLoadWidth(ast, object)).toBe(1);
+});

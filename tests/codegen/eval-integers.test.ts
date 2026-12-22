@@ -143,3 +143,23 @@ test("integer analysis rejects nullish coalescing with a fractional fallback", (
   expect(index).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, index, ctx)).toBe(false);
 });
+
+
+test("integer analysis recognizes AstTable numeric-literal metadata columns", () => {
+  const ast = parse(
+    "function inspect(table, node) { return table.numericLiteralSafeIntegers[node]; }",
+  );
+  const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  const ctx = createContext();
+  const tableId = writeIntern("table", ctx);
+  const nodeId = writeIntern("node", ctx);
+
+  ctx.activeFunction = 0;
+  ctx.funcParamStarts[0] = 0;
+  ctx.funcParamCounts[0] = 2;
+  ctx.funcParamNames[0] = tableId;
+  ctx.funcParamNames[1] = nodeId;
+
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(isIntegerExpression(ast, index, ctx)).toBe(true);
+});
