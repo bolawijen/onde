@@ -3,7 +3,8 @@ import { mkdirSync, rmSync } from "fs";
 import * as ts from "typescript";
 import * as codegen from "../../node_modules/codegen";
 import { buildWithCodegen } from "../../stage0/compat";
-import { typeScriptAstTable } from "../../stage0/compat/typescript";
+import { typeScriptAstTable, parserKind } from "../../stage0/compat/typescript";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 function tempRoot(): string {
   const root = `/tmp/onde-stage0-compat-${Bun.nanoseconds()}`;
@@ -104,4 +105,16 @@ test("Stage0 TypeScript frontend links imported functions and patches their rel3
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+
+test("Stage0 translates upstream node kinds before storing byte-sized AST tags", () => {
+  const source = ts.createSourceFile("entry.ts", "function f() { let x = 0; x++; x--; }", ts.ScriptTarget.Latest, true);
+  const table = typeScriptAstTable(source);
+  expect(table.kinds).toBeInstanceOf(Uint8Array);
+  expect(table.kinds[0]).toBe(SyntaxKind.SourceFile);
+  for (const kind of [SyntaxKind.FunctionDeclaration, SyntaxKind.VariableDeclaration, SyntaxKind.PostfixIncrement, SyntaxKind.PostfixDecrement])
+    expect(table.kinds.includes(kind)).toBe(true);
+  expect(parserKind(ts.SyntaxKind.FunctionDeclaration)).toBe(SyntaxKind.FunctionDeclaration);
+  expect(parserKind(ts.SyntaxKind.JsxElement)).toBe(SyntaxKind.Unknown);
 });

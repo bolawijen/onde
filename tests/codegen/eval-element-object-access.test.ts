@@ -209,7 +209,7 @@ test("fixed CompilerContext exposes exception and finalizer runtime arrays", () 
 
 test("typed-array element access preserves AstTable column widths and signedness", () => {
   const fields = [
-    ["kinds", 2],
+    ["kinds", 1],
     ["firstChildren", -4],
     ["nextSiblings", -4],
     ["starts", 4],

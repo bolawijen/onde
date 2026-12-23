@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { SyntaxKind, syntaxKindName } from "../../node_modules/syntax";
+import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../../node_modules/syntax";
 import { parseBuffer } from "../../node_modules/parser/parse";
 
 test("native syntax IDs resolve through Onde's syntax-name table", () => {
@@ -88,4 +88,15 @@ test("type assertions are skipped before parenthesized postfix access", () => {
   expect(access).toBeDefined();
   const property = ast.nextSiblings[ast.firstChildren[access!]];
   expect(ast.kinds[property]).toBe(SyntaxKind.Identifier);
+});
+
+
+test("all native syntax kinds are unique uint8 IDs with matching names", () => {
+  const entries = Object.entries(SyntaxKind);
+  expect(new Set(entries.map(([, kind]) => kind)).size).toBe(entries.length);
+  for (const [name, kind] of entries) {
+    expect(Number.isInteger(kind) && kind >= 0 && kind <= 255).toBe(true);
+    expect(syntaxKindName(kind)).toBe(name);
+    expect(syntaxKindNames[kind]).toBe(name);
+  }
 });

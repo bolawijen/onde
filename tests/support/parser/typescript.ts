@@ -75,7 +75,8 @@ export function parserKind(kind: number): number {
   for (const name of Object.keys(kinds))
     if (upstream[name] === kind) return kinds[name];
   const name = (ts.SyntaxKind as unknown as Record<number, string>)[kind];
-  return kinds[name] ?? kind;
+  // Unrepresented upstream nodes must never alias a valid compact AST tag.
+  return kinds[name] ?? SyntaxKind.Unknown;
 }
 
 function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {

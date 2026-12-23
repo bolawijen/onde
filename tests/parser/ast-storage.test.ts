@@ -20,7 +20,7 @@ test("new AST tables initialize index columns with complete -1 sentinels", () =>
   expect(ast.parameterInitializers).toEqual(new Int32Array(16).fill(-1));
   expect(ast.tails).toEqual(new Int32Array(16).fill(-1));
   expect(ast.owners).toEqual(new Int32Array(16).fill(-1));
-  expect(ast.kinds).toEqual(new Uint16Array(16));
+  expect(ast.kinds).toEqual(new Uint8Array(16));
   expect(ast.starts).toEqual(new Uint32Array(16));
 });
 
@@ -30,7 +30,7 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
 
   for (let i = 0; i < 32; i++) appendNode(ast, SyntaxKind.Identifier, root, i, 1);
 
-  expect(ast.kinds).toBeInstanceOf(Uint16Array);
+  expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
@@ -146,7 +146,7 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.ends.length,
   ]).toEqual(Array(17).fill(2));
 
-  expect(ast.kinds).toBeInstanceOf(Uint16Array);
+  expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
@@ -440,4 +440,12 @@ test("computed class and type alias spans ignore delimiters inside nested bodies
     .toBe('class Example { value = "}"; method() { return "{"; } }');
   expect(source.slice(ast.starts[typeNode], ast.starts[typeNode] + nodeLength(ast, typeNode)))
     .toBe('type Alias = { value: "a;b"; nested: Array<{ x: number }> };');
+});
+
+
+test("appendNode rejects out-of-range kind IDs without mutating the AST", () => {
+  const ast = createAstTable(new Bytes(0));
+  for (const kind of [-1, 256, 1.5, NaN])
+    expect(() => appendNode(ast, kind, -1, 0, 0)).toThrow("AST kind must fit in uint8");
+  expect(ast.nodeCount).toBe(0);
 });
