@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { SyntaxKind, syntaxKindName, syntaxKindNames, UpstreamSyntaxKind, upstreamSyntaxKindName } from "../../node_modules/syntax";
+import { SyntaxKind, syntaxKindName, syntaxKindNames } from "../../node_modules/syntax";
 import { parseBuffer } from "../../node_modules/parser/parse";
 
 test("native syntax IDs resolve through Onde's syntax-name table", () => {
@@ -102,10 +102,11 @@ test("all native syntax kinds are unique uint8 IDs with matching names", () => {
 });
 
 
-test("upstream object-AST IDs and native packed IDs use distinct named kinds", () => {
-  for (const [name, kind] of Object.entries(UpstreamSyntaxKind)) {
-    expect(upstreamSyntaxKindName(kind)).toBe(name);
-    expect(SyntaxKind[name as keyof typeof SyntaxKind]).not.toBe(kind);
-    expect(syntaxKindName(SyntaxKind[name as keyof typeof SyntaxKind])).toBe(name);
+test("unused packed kind IDs do not resolve to foreign syntax names", () => {
+  const assigned = new Set(Object.values(SyntaxKind));
+  for (let kind = 0; kind < syntaxKindNames.length; kind++) {
+    if (assigned.has(kind)) continue;
+    expect(syntaxKindNames[kind]).toBe("");
+    expect(syntaxKindName(kind)).toBe(`SyntaxKind(${kind})`);
   }
 });
