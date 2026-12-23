@@ -17,7 +17,6 @@ test("new AST tables initialize index columns with complete -1 sentinels", () =>
   expect(ast.nodeCount).toBe(0);
   expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
-  expect(ast.nameIds).toEqual(new Int32Array(16).fill(-1));
   expect(ast.parameterTypes).toEqual(new Int32Array(16).fill(-1));
   expect(ast.parameterInitializers).toEqual(new Int32Array(16).fill(-1));
   expect(ast.returnTypes).toEqual(new Int32Array(16).fill(-1));
@@ -43,7 +42,6 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   // Newly allocated Int32 columns preserve the -1 sentinel outside nodeCount.
   expect(ast.firstChildren[33]).toBe(-1);
   expect(ast.nextSiblings[33]).toBe(-1);
-  expect(ast.nameIds[33]).toBe(-1);
   expect(ast.parameterInitializers[33]).toBe(-1);
 });
 
@@ -69,6 +67,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("operatorLengths" in ast).toBe(false);
   expect("parents" in ast).toBe(false);
   expect("owners" in ast).toBe(false);
+  expect("nameIds" in ast).toBe(false);
   expect("lastChildren" in ast).toBe(false);
   expect("statements" in ast).toBe(false);
   expect(lastChild(ast, root)).toBe(child);
@@ -94,8 +93,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.numericValues[child] = -3.25;
   ast.numericLiteralSafeIntegers[root] = 1;
   ast.numericLiteralSafeIntegers[child] = 0;
-  ast.nameIds[root] = 21;
-  ast.nameIds[child] = -1;
   ast.literalStarts[root] = 7;
   ast.literalStarts[child] = 11;
   ast.literalLengths[root] = 2;
@@ -127,7 +124,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.starts.length,
     ast.numericValues.length,
     ast.numericLiteralSafeIntegers.length,
-    ast.nameIds.length,
     ast.literalStarts.length,
     ast.literalLengths.length,
     ast.literalValid.length,
@@ -136,7 +132,7 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.returnTypes.length,
     ast.modifiers.length,
     ast.ends.length,
-  ]).toEqual(Array(15).fill(2));
+  ]).toEqual(Array(14).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
@@ -144,7 +140,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(ast.starts).toBeInstanceOf(Uint32Array);
   expect(ast.numericValues).toBeInstanceOf(Float64Array);
   expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
-  expect(ast.nameIds).toBeInstanceOf(Int32Array);
   expect(ast.literalStarts).toBeInstanceOf(Uint32Array);
   expect(ast.literalLengths).toBeInstanceOf(Uint32Array);
   expect(ast.literalValid).toBeInstanceOf(Uint8Array);
@@ -159,7 +154,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(Array.from(ast.starts)).toEqual([4, 9]);
   expect(Array.from(ast.numericValues)).toEqual([12.5, -3.25]);
   expect(Array.from(ast.numericLiteralSafeIntegers)).toEqual([1, 0]);
-  expect(Array.from(ast.nameIds)).toEqual([21, -1]);
   expect(Array.from(ast.literalStarts)).toEqual([7, 11]);
   expect(Array.from(ast.literalLengths)).toEqual([2, 3]);
   expect(Array.from(ast.literalValid)).toEqual([1, 0]);

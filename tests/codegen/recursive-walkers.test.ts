@@ -151,12 +151,10 @@ function appendNestedObjectProperties(table: ReturnType<typeof parse>, root: num
   const propertyLength = nodeLength(table, property);
   const nestedStart = table.starts[nested];
   const nestedLength = nodeLength(table, nested);
-  const nameId = table.nameIds[name];
   let current = nested;
   for (let depth = 0; depth < count; depth++) {
     const nextProperty = appendNode(table, SyntaxKind.PropertyAssignment, -1, propertyStart, propertyLength, false);
     const nextName = appendNode(table, SyntaxKind.Identifier, -1, nameStart, nameLength, false);
-    table.nameIds[nextName] = nameId;
     const nextObject = appendNode(table, SyntaxKind.ObjectLiteralExpression, -1, nestedStart, nestedLength, false);
     attachChild(table, nextProperty, nextName);
     attachChild(table, nextProperty, nextObject);
