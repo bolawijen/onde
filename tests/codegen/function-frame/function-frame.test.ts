@@ -144,8 +144,8 @@ test("name locations preserve local slots separately from global registers", () 
   expect(ctx.vars).toEqual([globalId]);
   const identifierIndex = ctx.identifiers.indexOf(globalId);
   expect(identifierIndex).toBeGreaterThanOrEqual(0);
-  expect(ctx.identifierOffsets[identifierIndex]).toBe(11);
-  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
+  expect(ctx.identifierValues[identifierIndex]).toBe(11);
+  expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
   expect(ctx.internPool.length).toBe(52);
   expect(ctx.localNames).toHaveLength(7);
 });
@@ -179,8 +179,8 @@ test("global data slots grow beyond the legacy register set", () => {
     location?.kind === "global" && (index === 0 || location.offset >= (locations[index - 1] as { kind: "global"; offset: number }).offset + 8),
   )).toBe(true);
   expect(locations[6]?.kind === "global" ? locations[6].register : -1).toBeUndefined();
-  expect(ctx.identifierOffsets).toHaveLength(ctx.identifiers.length);
-  expect(ctx.identifierOffsets.filter((offset) => offset >= 0)).toHaveLength(100);
+  expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
+  expect(ctx.identifierValues.filter((offset) => offset >= 0)).toHaveLength(100);
   expect(ctx.internPool.length).toBeGreaterThanOrEqual(800);
   expect(ctx.vars).toHaveLength(6);
 });

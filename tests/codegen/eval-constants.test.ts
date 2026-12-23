@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { constantNumber } from "../../node_modules/codegen/eval-constants";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { readNumericConstant, writeGlobalNameOffset, writeIntern, writeNumericConstant } from "../../node_modules/codegen/name";
+import { readGlobalNameOffset, readNumericConstant, writeGlobalNameOffset, writeIntern, writeNumericConstant } from "../../node_modules/codegen/name";
 import { functionIdentifierId, registerFunctionIdentifier } from "../../node_modules/codegen/functions";
 import { parse } from "../harness";
 
@@ -60,10 +60,13 @@ test("numeric constants share identifier rows with globals and functions", () =>
     ids.push(id);
     registerFunctionIdentifier(id, ctx);
   }
-  for (const index of [0, 31, 32, 63, 64, 69]) {
+  for (const index of [1, 31, 32, 63, 64, 69]) {
     writeNumericConstant(ids[index], index, ctx);
     expect(readNumericConstant(ids[index], ctx)).toBe(index);
   }
+  writeNumericConstant(ids[1], 0, ctx);
+  expect(readNumericConstant(ids[1], ctx)).toBe(0);
+  expect(readNumericConstant(global, ctx)).toBeUndefined();
   expect(readNumericConstant(ids[30], ctx)).toBeUndefined();
   expect(readNumericConstant(ids[33], ctx)).toBeUndefined();
   writeNumericConstant(ids[32], NaN, ctx);
@@ -71,9 +74,26 @@ test("numeric constants share identifier rows with globals and functions", () =>
   registerFunctionIdentifier(ids[32], ctx);
   expect(functionIdentifierId(ctx.funcIdentifierIndexes.length - 1, ctx)).toBe(ids[32]);
   expect(ctx.identifiers).toEqual(ids);
-  expect(ctx.identifierOffsets.length).toBe(ids.length);
-  expect(ctx.identifierOffsets[0]).toBe(offset);
-  expect(ctx.constantValues.length).toBe(ids.length);
+  expect(ctx.identifierValues.length).toBe(ids.length);
+  expect(ctx.identifierValues[0]).toBe(offset);
+  expect(readGlobalNameOffset(global, ctx)).toBe(offset);
   expect(ctx.constantBits.length).toBe(Math.ceil(ids.length / 32));
   expect(readNumericConstant(-1, ctx)).toBeUndefined();
+});
+
+
+test("distinct bindings with the same spelling share the table without overwriting payloads", () => {
+  const ctx = createContext();
+  const first = writeIntern("first", ctx);
+  const second = writeIntern("second", ctx);
+  const firstOffset = writeGlobalNameOffset(first, ctx);
+  writeNumericConstant(first, -1, ctx);
+  writeNumericConstant(second, 0, ctx);
+  const secondOffset = writeGlobalNameOffset(second, ctx);
+  expect(readGlobalNameOffset(first, ctx)).toBe(firstOffset);
+  expect(readGlobalNameOffset(second, ctx)).toBe(secondOffset);
+  expect(readNumericConstant(first, ctx)).toBe(-1);
+  expect(readNumericConstant(second, ctx)).toBe(0);
+  expect(ctx.identifiers).toEqual([first, first, second, second]);
+  expect(ctx.identifierValues).toEqual([firstOffset, -1, 0, secondOffset]);
 });
