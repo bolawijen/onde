@@ -3,7 +3,7 @@ import { createContext } from "../../../node_modules/codegen/context";
 import { collectFunctions } from "../../../node_modules/codegen/functions";
 import { SyntaxKind } from "../../../node_modules/syntax";
 import { parse } from "../../harness";
-import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readNameLocation, writeNameLocation, writeIntern } from "../../../node_modules/codegen/name";
+import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readGlobalNameOffset, readNameLocation, writeNameLocation, writeIntern } from "../../../node_modules/codegen/name";
 import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadSpillSlot, storeSpillSlot, loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
 import {
   controlFlowFrameOffset,
@@ -102,7 +102,7 @@ test("global register bindings and local slot identities use separate storage", 
   expect(readGlobalNameRegister(localId, ctx)).toBeUndefined();
   expect(readLocalNameSlot(globalId, ctx)).toBeUndefined();
   expect(readLocalNameSlot(localId, ctx)).toBe(0);
-  expect(ctx.vars).toEqual([globalId]);
+  expect(ctx.identifiers).toContain(globalId);
   expect(ctx.localNames).toEqual([localId]);
 });
 
@@ -141,10 +141,10 @@ test("name locations preserve local slots separately from global registers", () 
   }
 
   expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", offset: 11, register: 12 });
-  expect(ctx.vars).toEqual([globalId]);
+  expect(ctx.identifiers).toContain(globalId);
   const identifierIndex = ctx.identifiers.indexOf(globalId);
   expect(identifierIndex).toBeGreaterThanOrEqual(0);
-  expect(ctx.identifierValues[identifierIndex]).toBe(11);
+  expect(readGlobalNameOffset(globalId, ctx)).toBe(11);
   expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
   expect(ctx.internPool.length).toBe(52);
   expect(ctx.localNames).toHaveLength(7);
@@ -180,9 +180,9 @@ test("global data slots grow beyond the legacy register set", () => {
   )).toBe(true);
   expect(locations[6]?.kind === "global" ? locations[6].register : -1).toBeUndefined();
   expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
-  expect(ctx.identifierValues.filter((offset) => offset >= 0)).toHaveLength(100);
+  expect(ctx.identifiers.filter((id) => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
   expect(ctx.internPool.length).toBeGreaterThanOrEqual(800);
-  expect(ctx.vars).toHaveLength(6);
+  expect(ctx.identifiers.filter((id) => readGlobalNameRegister(id, ctx) !== undefined)).toHaveLength(6);
 });
 
 test("canonical name locations load and store through their actual storage", () => {
@@ -266,4 +266,17 @@ test("spill loads and stores use the range after locals and control-flow state",
     .toEqual([0x48, 0x8b, 0x45, 0xa8]);
   expect(Array.from(storeContext.instructs.buffer.slice(0, storeContext.instructs.length)))
     .toEqual([0x48, 0x89, 0x4d, 0xa8]);
+});
+
+
+test("global register cache shares identifier payloads with constants and functions", () => {
+  const ctx = createContext();
+  const name = writeIntern("registerOnly", ctx);
+  expect(writeGlobalNameRegister(name, ctx)).toBe(12);
+  expect(readGlobalNameOffset(name, ctx)).toBeUndefined();
+  const location = writeNameLocation(name, ctx);
+  expect(location?.kind).toBe("global");
+  expect(readGlobalNameRegister(name, ctx)).toBe(12);
+  expect(ctx.identifiers).toEqual([name]);
+  expect(ctx.identifierValues).toHaveLength(1);
 });
