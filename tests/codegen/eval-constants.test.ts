@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { constantNumber } from "../../node_modules/codegen/eval-constants";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { AST_FLAG_CONST } from "../../node_modules/ast";
 import { readGlobalNameOffset, readNumericConstant, resetNumericConstants, writeGlobalNameOffset, writeIntern, writeNumericConstant } from "../../node_modules/codegen/name";
 import { functionIdentifierId, registerFunctionIdentifier } from "../../node_modules/codegen/functions";
 import { parse } from "../harness";
@@ -78,8 +77,8 @@ test("numeric constants share identifier rows with globals and functions", () =>
   expect(ctx.identifierValues.length).toBe(ids.length);
   expect(readGlobalNameOffset(global, ctx)).toBe(offset);
   expect(ctx.identifierModifiers.length).toBe(ids.length);
-  expect(ctx.identifierModifiers[0] & AST_FLAG_CONST).toBe(0);
-  expect(ctx.identifierModifiers[32] & AST_FLAG_CONST).toBe(AST_FLAG_CONST);
+  expect(ctx.identifierModifiers[0]).toBe(SyntaxKind.Unknown);
+  expect(ctx.identifierModifiers[32]).toBe(SyntaxKind.ConstKeyword);
   expect(readNumericConstant(-1, ctx)).toBeUndefined();
 });
 
