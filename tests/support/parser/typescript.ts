@@ -1,5 +1,5 @@
 import * as ts from "../../../lib/typescript.js";
-import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_FLAG_OPTIONAL_ACCESS, AST_FLAG_LOGICAL_AND, AST_FLAG_LOGICAL_OR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable } from "../../../node_modules/ast";
+import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable } from "../../../node_modules/ast";
 import type { AstTable } from "../../../node_modules/ast";
 import { parse } from "../../../node_modules/parser/parse";
 import { Bytes } from "../../../node_modules/bytes";
@@ -297,10 +297,6 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
         case ts.SyntaxKind.BinaryExpression: {
           const operator = parserKind((node as ts.BinaryExpression).operatorToken.kind);
           table.operatorKinds[index] = operator;
-          if (operator === SyntaxKind.AmpersandAmpersandToken)
-            table.flags[index] |= AST_FLAG_LOGICAL_AND;
-          else if (operator === SyntaxKind.BarBarToken)
-            table.flags[index] |= AST_FLAG_LOGICAL_OR;
           break;
         }
         case ts.SyntaxKind.PrefixUnaryExpression:
@@ -313,14 +309,12 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
         case ts.SyntaxKind.PropertyAccessExpression: {
           const optional = (node as ts.PropertyAccessExpression).questionDotToken;
           table.operatorKinds[index] = optional ? parserKind(optional.kind) : SyntaxKind.DotToken;
-          if (optional) table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
           break;
         }
         case ts.SyntaxKind.ElementAccessExpression: {
           const optional = (node as ts.ElementAccessExpression).questionDotToken;
           if (optional) {
             table.operatorKinds[index] = parserKind(optional.kind);
-            table.flags[index] |= AST_FLAG_OPTIONAL_ACCESS;
           }
           break;
         }
