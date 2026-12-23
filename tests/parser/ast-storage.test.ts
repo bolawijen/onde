@@ -3,6 +3,7 @@ import { Bytes } from "../../node_modules/bytes";
 import {
   appendNode, astLiteralIsValid, astLiteralText, attachChild, createAstTable,
   finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger, numericLiteralValue,
+  setNodeModifier, declarationModifierKind, exportModifierKind,
 } from "../../node_modules/ast";
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
@@ -113,8 +114,9 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.parameterInitializers[child] = root;
   ast.returnTypes[root] = 3;
   ast.returnTypes[child] = 4;
-  ast.flags[root] = 1;
-  ast.flags[child] = 9;
+  setNodeModifier(ast, root, SyntaxKind.ExportKeyword);
+  setNodeModifier(ast, child, SyntaxKind.ConstKeyword);
+  setNodeModifier(ast, child, SyntaxKind.ExportKeyword);
   ast.owners[root] = -1;
   ast.owners[child] = root;
   ast.ends[root] = 9;
@@ -141,7 +143,7 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.parameterTypes.length,
     ast.parameterInitializers.length,
     ast.returnTypes.length,
-    ast.flags.length,
+    ast.modifiers.length,
     ast.owners.length,
     ast.ends.length,
   ]).toEqual(Array(17).fill(2));
@@ -160,7 +162,7 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(ast.parameterTypes).toBeInstanceOf(Uint8Array);
   expect(ast.parameterInitializers).toBeInstanceOf(Int32Array);
   expect(ast.returnTypes).toBeInstanceOf(Uint8Array);
-  expect(ast.flags).toBeInstanceOf(Uint8Array);
+  expect(ast.modifiers).toBeInstanceOf(Uint16Array);
   expect(ast.owners).toBeInstanceOf(Int32Array);
   expect(ast.ends).toBeInstanceOf(Uint32Array);
 
@@ -177,7 +179,10 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(Array.from(ast.parameterTypes)).toEqual([2, 5]);
   expect(Array.from(ast.parameterInitializers)).toEqual([-1, root]);
   expect(Array.from(ast.returnTypes)).toEqual([3, 4]);
-  expect(Array.from(ast.flags)).toEqual([1, 9]);
+  expect(declarationModifierKind(ast.modifiers[root])).toBe(SyntaxKind.Unknown);
+  expect(exportModifierKind(ast.modifiers[root])).toBe(SyntaxKind.ExportKeyword);
+  expect(declarationModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ConstKeyword);
+  expect(exportModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ExportKeyword);
   expect(Array.from(ast.owners)).toEqual([-1, root]);
   expect(Array.from(ast.ends)).toEqual([9, 12]);
   expect(ast.tails).toBeUndefined();
@@ -440,4 +445,19 @@ test("computed class and type alias spans ignore delimiters inside nested bodies
     .toBe('class Example { value = "}"; method() { return "{"; } }');
   expect(source.slice(ast.starts[typeNode], ast.starts[typeNode] + nodeLength(ast, typeNode)))
     .toBe('type Alias = { value: "a;b"; nested: Array<{ x: number }> };');
+});
+
+
+test("native parser stores declaration and export syntax kinds together", () => {
+  const source = new Bytes(0);
+  source.writeUtf8("export const value = 1; let next = 2; var last = 3;");
+  const ast = parse(source);
+  const first = ast.firstChildren[0];
+  const second = ast.nextSiblings[first];
+  const third = ast.nextSiblings[second];
+  expect(declarationModifierKind(ast.modifiers[first])).toBe(SyntaxKind.ConstKeyword);
+  expect(exportModifierKind(ast.modifiers[first])).toBe(SyntaxKind.ExportKeyword);
+  expect(declarationModifierKind(ast.modifiers[second])).toBe(SyntaxKind.LetKeyword);
+  expect(exportModifierKind(ast.modifiers[second])).toBe(SyntaxKind.Unknown);
+  expect(declarationModifierKind(ast.modifiers[third])).toBe(SyntaxKind.VarKeyword);
 });

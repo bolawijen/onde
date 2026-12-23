@@ -76,11 +76,11 @@ test("native frontend ignores default export assignments while linking named exp
 test("native frontend links exported AST flag constants", () => {
   const entry = nativeAst(
     "entry.ts",
-    'import { AST_FLAG_EXPORTED } from "./ast";\nlet result = AST_FLAG_EXPORTED;',
+    'import { EXPORTED_KIND } from "./ast";\nlet result = EXPORTED_KIND;',
   );
   const dependency = nativeAst(
     "ast.ts",
-    "export const AST_FLAG_EXPORTED = 1;",
+    "export const EXPORTED_KIND = 1;",
   );
   const ctx = generateModules(entry, [{ specifier: "./ast", ast: dependency }], createContext());
 

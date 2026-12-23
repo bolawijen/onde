@@ -1,5 +1,5 @@
 import * as ts from "../../../lib/typescript.js";
-import { AST_FLAG_CONST, AST_FLAG_DEFAULT_EXPORT, AST_FLAG_EXPORTED, AST_FLAG_LET, AST_FLAG_VAR, AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable } from "../../../node_modules/ast";
+import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable, setNodeModifier } from "../../../node_modules/ast";
 import type { AstTable } from "../../../node_modules/ast";
 import { parse } from "../../../node_modules/parser/parse";
 import { Bytes } from "../../../node_modules/bytes";
@@ -347,14 +347,14 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       }
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
       if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
-        table.flags[index] |= AST_FLAG_EXPORTED;
+        setNodeModifier(table, index, SyntaxKind.ExportKeyword);
       if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword))
-        table.flags[index] |= AST_FLAG_DEFAULT_EXPORT;
+        setNodeModifier(table, index, SyntaxKind.DefaultKeyword);
       if (node.kind === ts.SyntaxKind.VariableStatement) {
         const declarationFlags = (node as ts.VariableStatement).declarationList.flags;
-        if (declarationFlags & ts.NodeFlags.Const) table.flags[index] |= AST_FLAG_CONST;
-        else if (declarationFlags & ts.NodeFlags.Let) table.flags[index] |= AST_FLAG_LET;
-        else table.flags[index] |= AST_FLAG_VAR;
+        if (declarationFlags & ts.NodeFlags.Const) setNodeModifier(table, index, SyntaxKind.ConstKeyword);
+        else if (declarationFlags & ts.NodeFlags.Let) setNodeModifier(table, index, SyntaxKind.LetKeyword);
+        else setNodeModifier(table, index, SyntaxKind.VarKeyword);
       }
     }
     const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);

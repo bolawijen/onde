@@ -68,11 +68,11 @@ test("TypeScript frontend ignores default export assignments while linking named
 test("TypeScript frontend links exported AST flag constants", () => {
   const entry = typeScriptAstTable(parseTypeScriptSource(
     "entry.ts",
-    'import { AST_FLAG_EXPORTED } from "./ast";\nlet result = AST_FLAG_EXPORTED;',
+    'import { EXPORTED_KIND } from "./ast";\nlet result = EXPORTED_KIND;',
   ) as import("typescript").SourceFile);
   const dependency = typeScriptAstTable(parseTypeScriptSource(
     "ast.ts",
-    "export const AST_FLAG_EXPORTED = 1;",
+    "export const EXPORTED_KIND = 1;",
   ) as import("typescript").SourceFile);
   const ctx = generateModules(entry, [{ specifier: "./ast", ast: dependency }], createContext());
 
