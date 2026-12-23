@@ -45,9 +45,9 @@ test("stores an indexed access with its index child", () => {
 
 test("parses ??", () => {
   const ast = parse(toBytes("left ?? right;"));
-  const expression = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
+  const expression = ast.kinds.indexOf(SyntaxKind.QuestionQuestionToken);
   expect(expression).toBeGreaterThan(0);
-  expect(ast.operatorKinds[expression]).toBe(SyntaxKind.QuestionQuestionToken);
+  expect(ast.kinds[expression]).toBe(SyntaxKind.QuestionQuestionToken);
 });
 
 test("parses `${str}`", () => {
@@ -72,7 +72,6 @@ test("parses str!", () => {
   const expression = ast.kinds.indexOf(SyntaxKind.NonNullExpression);
   expect(expression).toBeGreaterThan(0);
   expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.Identifier);
-  expect(ast.operatorKinds[expression]).toBe(SyntaxKind.ExclamationToken);
 });
 
 

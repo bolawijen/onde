@@ -1,7 +1,7 @@
 import { nodeLength, numericLiteralIsSafeInteger, numericLiteralValue } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
 import { lex } from "../../node_modules/parser/lexer";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { SyntaxKind, isPrefixKind } from "../../node_modules/syntax";
 import { parse } from "../../node_modules/parser/parse";
 import { readUtf8 } from "../../node_modules/utf8";
 import { toBytes } from "../harness";
@@ -186,14 +186,14 @@ test("lexes regular expressions without confusing division", () => {
   expect(nodeLength(regex, literal)).toBe("/[_\\d]+/gi".length);
 
   const division = parse(toBytes("const ratio = 10 / 2;"));
-  expect(division.kinds).toContain(SyntaxKind.BinaryExpression);
+  expect(division.kinds).toContain(SyntaxKind.SlashToken);
   expect(division.kinds).not.toContain(SyntaxKind.RegularExpressionLiteral);
 });
 
 test("lexes a regular expression after a prefix negation", () => {
   const ast = parse(toBytes("const valid = !/^[\\da-f]+$/.test(text);"));
   expect(ast.kinds).toContain(SyntaxKind.RegularExpressionLiteral);
-  expect(ast.kinds).toContain(SyntaxKind.PrefixUnaryExpression);
+  expect(ast.kinds).toContain(SyntaxKind.ExclamationToken);
 });
 
 test("rejects an unterminated regular expression", () => {
@@ -214,9 +214,8 @@ test("rejects a call spread without a value", () => {
 
 test("parses bitwise-not as a prefix operator", () => {
   const ast = parse(toBytes("const mask = ~flags;"));
-  const expression = ast.kinds.indexOf(SyntaxKind.PrefixUnaryExpression);
+  const expression = ast.kinds.indexOf(SyntaxKind.TildeToken);
   expect(expression).toBeGreaterThanOrEqual(0);
-  expect(ast.operatorKinds[expression]).toBe(SyntaxKind.TildeToken);
 });
 
 test("rejects bitwise-not without an operand", () => {
@@ -232,7 +231,8 @@ test("parses other scalar values in array and object literals", () => {
     SyntaxKind.FalseKeyword,
     SyntaxKind.NullKeyword,
     SyntaxKind.Identifier,
-    SyntaxKind.PrefixUnaryExpression,
+    SyntaxKind.UnaryMinus,
+    SyntaxKind.UnaryPlus,
     SyntaxKind.NumericLiteral,
   ];
 
@@ -243,13 +243,9 @@ test("parses other scalar values in array and object literals", () => {
         ? [numericLiteralValue(ast, index)]
         : [],
     );
-    const unaryOperators = Array.from(ast.kinds).flatMap((kind, index) =>
-      kind === SyntaxKind.PrefixUnaryExpression
-        ? [ast.operatorKinds[index]]
-        : [],
-    );
+    const unaryOperators = Array.from(ast.kinds).filter(isPrefixKind);
     expect(numericValues).toEqual([1244, 121, 1.5, 1200]);
-    expect(unaryOperators).toEqual([SyntaxKind.MinusToken, SyntaxKind.PlusToken]);
+    expect(unaryOperators).toEqual([SyntaxKind.UnaryMinus, SyntaxKind.UnaryPlus]);
   }
   expect(array.kinds).toContain(SyntaxKind.ArrayLiteralExpression);
   expect(object.kinds.filter((kind) => kind === SyntaxKind.PropertyAssignment)).toHaveLength(9);

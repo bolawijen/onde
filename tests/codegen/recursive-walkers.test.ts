@@ -86,8 +86,7 @@ test("boolean condition inference rejects excessive logical nesting without over
   let expression = literal;
   for (let depth = 0; depth < 256; depth++) {
     const right = appendNode(table, SyntaxKind.TrueKeyword, -1, table.starts[literal], 4);
-    const parent = appendNode(table, SyntaxKind.BinaryExpression, -1, table.starts[literal], 8);
-    table.operatorKinds[parent] = SyntaxKind.BarBarToken;
+    const parent = appendNode(table, SyntaxKind.BarBarToken, -1, table.starts[literal], 8);
     attachChild(table, parent, expression);
     attachChild(table, parent, right);
     expression = parent;
@@ -116,8 +115,7 @@ test("literal nullishness shares its depth budget with truthiness analysis", () 
   let expression = nil;
   for (let depth = 0; depth < 160; depth++) {
     const right = appendNode(table, SyntaxKind.NullKeyword, -1, table.starts[nil], 4);
-    const parent = appendNode(table, SyntaxKind.BinaryExpression, -1, table.starts[nil], 8);
-    table.operatorKinds[parent] = SyntaxKind.QuestionQuestionToken;
+    const parent = appendNode(table, SyntaxKind.QuestionQuestionToken, -1, table.starts[nil], 8);
     attachChild(table, parent, expression);
     attachChild(table, parent, right);
     expression = parent;

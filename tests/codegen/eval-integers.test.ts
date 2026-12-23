@@ -26,13 +26,13 @@ test("BigInt function annotations retain their AST parameter and return types", 
 });
 
 test("integer analysis accepts safe integer arithmetic", () => {
-  const { ast, index } = expressionIndex("const value = 1 + 2 * 3;", SyntaxKind.BinaryExpression);
+  const { ast, index } = expressionIndex("const value = 1 + 2 * 3;", SyntaxKind.PlusToken);
   expect(index).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, index, createContext())).toBe(true);
 });
 
 test("integer analysis rejects fractional arithmetic", () => {
-  const { ast, index } = expressionIndex("const value = 1.5 + 2;", SyntaxKind.BinaryExpression);
+  const { ast, index } = expressionIndex("const value = 1.5 + 2;", SyntaxKind.PlusToken);
   expect(index).toBeGreaterThanOrEqual(0);
   expect(isIntegerExpression(ast, index, createContext())).toBe(false);
 });
@@ -129,7 +129,7 @@ test("integer analysis recognizes activeFunction on a CompilerContext parameter"
 });
 
 test("integer analysis accepts nullish coalescing of safe integers", () => {
-  const { ast, index } = expressionIndex("const value = 0 ?? 5;", SyntaxKind.BinaryExpression);
+  const { ast, index } = expressionIndex("const value = 0 ?? 5;", SyntaxKind.QuestionQuestionToken);
   const ctx = createContext();
 
   expect(index).toBeGreaterThanOrEqual(0);
@@ -137,7 +137,7 @@ test("integer analysis accepts nullish coalescing of safe integers", () => {
 });
 
 test("integer analysis rejects nullish coalescing with a fractional fallback", () => {
-  const { ast, index } = expressionIndex("const value = 0 ?? 5.5;", SyntaxKind.BinaryExpression);
+  const { ast, index } = expressionIndex("const value = 0 ?? 5.5;", SyntaxKind.QuestionQuestionToken);
   const ctx = createContext();
 
   expect(index).toBeGreaterThanOrEqual(0);

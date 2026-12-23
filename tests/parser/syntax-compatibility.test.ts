@@ -68,7 +68,7 @@ test("while statements retain condition and body", () => {
   expect(loop).toBeDefined();
   const condition = ast.firstChildren[loop!];
   const body = ast.nextSiblings[condition];
-  expect(ast.kinds[condition]).toBe(SyntaxKind.BinaryExpression);
+  expect(ast.kinds[condition]).toBe(SyntaxKind.LessThanToken);
   expect(ast.kinds[body]).toBe(SyntaxKind.ExpressionStatement);
 });
 

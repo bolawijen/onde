@@ -264,7 +264,7 @@ test("AstTable Math.max calls resolve through the global API registry", () => {
 
 test("native float expression rollback removes partial nested-call relocations", () => {
   const table = parse("const result = 1.5 + 2;");
-  const expression = table.kinds.findIndex(kind => kind === SyntaxKind.BinaryExpression);
+  const expression = table.kinds.findIndex(kind => kind === SyntaxKind.PlusToken);
   const ctx = createContext();
   ctx.instructs.push(0xcc);
   ctx.callFuncs.push(7);

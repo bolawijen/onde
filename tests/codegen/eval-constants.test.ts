@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { constantNumber } from "../../node_modules/codegen/eval-constants";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { SyntaxKind, isBinaryKind } from "../../node_modules/syntax";
 import { readGlobalNameOffset, readNumericConstant, resetNumericConstants, writeGlobalNameOffset, writeIntern, writeNumericConstant } from "../../node_modules/codegen/name";
 import { functionIdentifierId, registerFunctionIdentifier } from "../../node_modules/codegen/functions";
 import { parse } from "../harness";
@@ -10,7 +10,7 @@ function evaluate(source: string): number[] {
   const ast = parse(source);
   const values: number[] = [];
   for (let expression = 0; expression < ast.nodeCount; expression++) {
-    if (ast.kinds[expression] !== SyntaxKind.BinaryExpression) continue;
+    if (!isBinaryKind(ast.kinds[expression])) continue;
     const value = constantNumber(ast, expression, createContext());
     if (value !== undefined) values.push(value);
   }

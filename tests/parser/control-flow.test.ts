@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { SyntaxKind, isBinaryKind } from "../../node_modules/syntax";
 import { nodeLength } from "../../node_modules/ast";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
@@ -13,7 +13,7 @@ test("stores for initializer, condition, increment, and block rows", () => {
   const body = ast.nextSiblings[increment];
   expect(ast.kinds[loop]).toBe(SyntaxKind.ForStatement);
   expect(ast.kinds[init]).toBe(SyntaxKind.VariableStatement);
-  expect(ast.kinds[condition]).toBe(SyntaxKind.BinaryExpression);
+  expect(ast.kinds[condition]).toBe(SyntaxKind.LessThanToken);
   expect(ast.kinds[increment]).toBe(SyntaxKind.PostfixIncrement);
   expect(ast.kinds[body]).toBe(SyntaxKind.Block);
   expect(ast.firstChildren[body]).toBe(-1);
@@ -22,9 +22,9 @@ test("stores for initializer, condition, increment, and block rows", () => {
 test("parses assignment in a for initializer", () => {
   const ast = parse(toBytes("for (fd = 0; fd < 2; fd++) {}"));
   expect(ast.kinds.filter((kind) => kind === SyntaxKind.ForStatement)).toHaveLength(1);
-  const assignments = Array.from(ast.kinds).flatMap((kind, index) => kind === SyntaxKind.BinaryExpression ? [index] : []);
+  const assignments = Array.from(ast.kinds).flatMap((kind, index) => isBinaryKind(kind) ? [index] : []);
   expect(assignments).toHaveLength(2);
-  expect(ast.operatorKinds[assignments[0]]).toBe(SyntaxKind.EqualsToken);
+  expect(ast.kinds[assignments[0]]).toBe(SyntaxKind.EqualsToken);
 });
 
 test("stores an empty loop body", () => {

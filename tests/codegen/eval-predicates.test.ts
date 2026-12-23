@@ -48,25 +48,25 @@ test("boolean operand analysis accepts proven integer property reads", () => {
 });
 
 test("packed boolean operands resolve built-in constants from AST spans", () => {
-  const undefinedValue = expression("const value = undefined === 0;", SyntaxKind.BinaryExpression);
+  const undefinedValue = expression("const value = undefined === 0;", SyntaxKind.EqualsEqualsEqualsToken);
   expect(isBooleanConditionSupported(undefinedValue.ast, undefinedValue.index, createContext())).toBe(true);
 
-  const nanValue = expression("const value = NaN > 0;", SyntaxKind.BinaryExpression);
+  const nanValue = expression("const value = NaN > 0;", SyntaxKind.GreaterThanToken);
   expect(isBooleanConditionSupported(nanValue.ast, nanValue.index, createContext())).toBe(true);
 
-  const infinityKey = expression("const value = Infinity in {};", SyntaxKind.BinaryExpression);
+  const infinityKey = expression("const value = Infinity in {};", SyntaxKind.InKeyword);
   expect(isBooleanConditionSupported(infinityKey.ast, infinityKey.index, createContext())).toBe(true);
 });
 
 test("boolean condition analysis accepts null comparison operands", () => {
-  const comparison = expression("const value = null === 0;", SyntaxKind.BinaryExpression);
+  const comparison = expression("const value = null === 0;", SyntaxKind.EqualsEqualsEqualsToken);
   expect(isBooleanConditionSupported(comparison.ast, comparison.index, createContext())).toBe(true);
 });
 
 test("boolean condition analysis accepts comparisons and short-circuit logic", () => {
-  const comparison = expression("const value = 1 < 2;", SyntaxKind.BinaryExpression);
+  const comparison = expression("const value = 1 < 2;", SyntaxKind.LessThanToken);
   expect(isBooleanConditionSupported(comparison.ast, comparison.index, createContext())).toBe(true);
-  const logical = expression("const value = (1 < 2) && (2 !== 0);", SyntaxKind.BinaryExpression);
+  const logical = expression("const value = (1 < 2) && (2 !== 0);", SyntaxKind.AmpersandAmpersandToken);
   expect(isBooleanConditionSupported(logical.ast, logical.index, createContext())).toBe(true);
 });
 
@@ -88,26 +88,26 @@ test("string value analysis recognizes literals", () => {
 });
 
 test("boolean condition analysis accepts decimal integer property keys", () => {
-  const numericKey = expression("const value = 10 in { 10: 1 };", SyntaxKind.BinaryExpression);
+  const numericKey = expression("const value = 10 in { 10: 1 };", SyntaxKind.InKeyword);
   expect(isBooleanConditionSupported(numericKey.ast, numericKey.index, createContext())).toBe(true);
 });
 
 test("boolean condition analysis recognizes statically resolvable in expressions", () => {
-  const literalObject = expression('const value = "name" in { name: 1 };', SyntaxKind.BinaryExpression);
+  const literalObject = expression('const value = "name" in { name: 1 };', SyntaxKind.InKeyword);
   expect(isBooleanConditionSupported(literalObject.ast, literalObject.index, createContext())).toBe(true);
 
-  const unknownKey = expression('const value = key in { name: 1 };', SyntaxKind.BinaryExpression);
+  const unknownKey = expression('const value = key in { name: 1 };', SyntaxKind.InKeyword);
   expect(isBooleanConditionSupported(unknownKey.ast, unknownKey.index, createContext())).toBe(false);
 });
 
 test("in condition support rejects dynamic object property keys", () => {
-  const dynamicKey = expression('const value = getKey() in { name: 1 };', SyntaxKind.BinaryExpression);
+  const dynamicKey = expression('const value = getKey() in { name: 1 };', SyntaxKind.InKeyword);
   expect(isBooleanConditionSupported(dynamicKey.ast, dynamicKey.index, createContext())).toBe(false);
 });
 
 test("boolean conditions accept numeric namespace property operands", () => {
   const ast = parse("const value = 0 === SyntaxKind.Identifier;");
-  const comparison = ast.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  const comparison = ast.kinds.findIndex((kind) => kind === SyntaxKind.EqualsEqualsEqualsToken);
   const property = ast.kinds.findIndex((kind) => kind === SyntaxKind.PropertyAccessExpression);
   const ctx = createContext();
   const namespaceId = writeIntern("SyntaxKind", ctx);

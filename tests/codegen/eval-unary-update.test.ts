@@ -4,14 +4,14 @@ import { generate } from "../../node_modules/codegen";
 import { movImm } from "../../node_modules/codegen/control-flow";
 import { unaryExpression } from "../../node_modules/codegen/eval-unary";
 import { PROP_FLOAT } from "../../node_modules/codegen/tables";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { SyntaxKind, isPrefixKind } from "../../node_modules/syntax";
 import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 import { parse } from "../harness";
 
 function lower(source: string) {
   const table = parse(source);
   const index = table.kinds.findIndex((kind) =>
-    kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.PostfixIncrement || kind === SyntaxKind.PostfixDecrement);
+    isPrefixKind(kind) || kind === SyntaxKind.PostfixIncrement || kind === SyntaxKind.PostfixDecrement);
   expect(index).toBeGreaterThanOrEqual(0);
   const ctx = createContext();
   const nameId = writeIntern("value", ctx);

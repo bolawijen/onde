@@ -89,8 +89,7 @@ test("fourth user-call argument lowers a register-count shift in RCX", () => {
 test("table shift evaluates a computed count without losing an RCX destination", () => {
   const table = parse("left << (count + 1);");
   const index = table.kinds.findIndex((kind, node) =>
-    kind === SyntaxKind.BinaryExpression &&
-    table.operatorKinds[node] === SyntaxKind.LessThanLessThanToken,
+    kind === SyntaxKind.LessThanLessThanToken,
   );
   expect(index).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[index];
@@ -227,8 +226,7 @@ test("call-expression shift count preserves RAX across nested calls", () => {
 test("table shift preserves RAX while evaluating a nested call for its count", () => {
   const table = parse("left << next(count);");
   const index = table.kinds.findIndex((kind, node) =>
-    kind === SyntaxKind.BinaryExpression &&
-    table.operatorKinds[node] === SyntaxKind.LessThanLessThanToken,
+    kind === SyntaxKind.LessThanLessThanToken,
   );
   expect(index).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[index];

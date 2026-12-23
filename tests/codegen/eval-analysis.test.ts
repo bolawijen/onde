@@ -15,10 +15,10 @@ test("register-save analysis detects calls", () => {
 });
 
 test("register-save analysis detects division and modulo", () => {
-  expect(analyze("const value = left / right;", SyntaxKind.BinaryExpression)).toBe(true);
-  expect(analyze("const value = left % right;", SyntaxKind.BinaryExpression)).toBe(true);
+  expect(analyze("const value = left / right;", SyntaxKind.SlashToken)).toBe(true);
+  expect(analyze("const value = left % right;", SyntaxKind.PercentToken)).toBe(true);
 });
 
 test("register-save analysis skips simple arithmetic", () => {
-  expect(analyze("const value = left + right;", SyntaxKind.BinaryExpression)).toBe(false);
+  expect(analyze("const value = left + right;", SyntaxKind.PlusToken)).toBe(false);
 });

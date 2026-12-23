@@ -3,7 +3,7 @@ import { appendNode, createAstTable, setNodeModifier, internIdentifierText } fro
 import type { AstTable } from "../../../node_modules/ast";
 import { parse } from "../../../node_modules/parser/parse";
 import { Bytes } from "../../../node_modules/bytes";
-import { SyntaxKind } from "../../../node_modules/syntax";
+import { SyntaxKind, prefixKind } from "../../../node_modules/syntax";
 
 type NormalizedChild = ts.Node | {
   kind: number;
@@ -278,57 +278,28 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
         (node as ts.SignatureDeclaration).type,
       );
     if (!isSynthetic) {
-      // Preserve operator metadata from TypeScript AST nodes for the compatibility frontend.
       switch (node.kind) {
-        case ts.SyntaxKind.BinaryExpression: {
-          const operator = parserKind((node as ts.BinaryExpression).operatorToken.kind);
-          table.operatorKinds[index] = operator;
+        case ts.SyntaxKind.BinaryExpression:
+          table.kinds[index] = parserKind((node as ts.BinaryExpression).operatorToken.kind);
           break;
-        }
         case ts.SyntaxKind.PrefixUnaryExpression:
-          table.operatorKinds[index] = parserKind((node as ts.PrefixUnaryExpression).operator);
+          table.kinds[index] = prefixKind(parserKind((node as ts.PrefixUnaryExpression).operator));
           break;
         case ts.SyntaxKind.PostfixUnaryExpression:
           table.kinds[index] = parserKind((node as ts.PostfixUnaryExpression).operator) === SyntaxKind.PlusPlusToken
             ? SyntaxKind.PostfixIncrement : SyntaxKind.PostfixDecrement;
           break;
-        case ts.SyntaxKind.PropertyAccessExpression: {
-          const optional = (node as ts.PropertyAccessExpression).questionDotToken;
-          table.operatorKinds[index] = optional ? parserKind(optional.kind) : SyntaxKind.DotToken;
+        case ts.SyntaxKind.PropertyAccessExpression:
+          if ((node as ts.PropertyAccessExpression).questionDotToken)
+            table.kinds[index] = SyntaxKind.OptionalPropertyAccessExpression;
           break;
-        }
-        case ts.SyntaxKind.ElementAccessExpression: {
-          const optional = (node as ts.ElementAccessExpression).questionDotToken;
-          if (optional) {
-            table.operatorKinds[index] = parserKind(optional.kind);
-          }
+        case ts.SyntaxKind.ElementAccessExpression:
+          if ((node as ts.ElementAccessExpression).questionDotToken)
+            table.kinds[index] = SyntaxKind.OptionalElementAccessExpression;
           break;
-        }
-        case ts.SyntaxKind.BindingElement: {
-          const binding = node as ts.BindingElement;
-          if (binding.propertyName !== undefined)
-            table.operatorKinds[index] = SyntaxKind.ColonToken;
-          else if (binding.initializer !== undefined)
-            table.operatorKinds[index] = SyntaxKind.EqualsToken;
-          break;
-        }
-        case ts.SyntaxKind.NonNullExpression:
-          table.operatorKinds[index] = SyntaxKind.ExclamationToken;
-          break;
-        case ts.SyntaxKind.ConditionalExpression:
-          table.operatorKinds[index] = SyntaxKind.QuestionToken;
-          break;
-        case ts.SyntaxKind.NewExpression:
-          table.operatorKinds[index] = SyntaxKind.NewKeyword;
-          break;
-        case ts.SyntaxKind.AwaitExpression:
-          table.operatorKinds[index] = SyntaxKind.AwaitKeyword;
-          break;
-        case ts.SyntaxKind.TypeOfExpression:
-          table.operatorKinds[index] = SyntaxKind.TypeOfKeyword;
-          break;
-        case ts.SyntaxKind.DeleteExpression:
-          table.operatorKinds[index] = SyntaxKind.DeleteKeyword;
+        case ts.SyntaxKind.BindingElement:
+          if ((node as ts.BindingElement).propertyName !== undefined)
+            table.kinds[index] = SyntaxKind.BindingAlias;
           break;
       }
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;

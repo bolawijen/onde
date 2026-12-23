@@ -64,7 +64,7 @@ test("nested source element access can be used as an array index", () => {
 
 test("source unary logical-not expressions lower to boolean values", () => {
   const ast = parse("!false;");
-  const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.PrefixUnaryExpression);
+  const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.ExclamationToken);
   const ctx = createContext();
 
   expect(index).toBeGreaterThanOrEqual(0);
@@ -264,7 +264,7 @@ test("native codegen lowers in across literal objects and safe literal spreads",
 
 test("packed in support and condition resolution agree for a literal object", () => {
   const table = parse('"foo" in { foo: 1 };');
-  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.BinaryExpression);
+  const index = table.kinds.findIndex((kind) => kind === SyntaxKind.InKeyword);
   const ctx = createContext();
 
   expect(index).toBeGreaterThanOrEqual(0);

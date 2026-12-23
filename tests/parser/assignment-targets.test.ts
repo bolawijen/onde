@@ -15,10 +15,10 @@ describe("assignment", () => {
       SyntaxKind.Identifier,
       SyntaxKind.ElementAccessExpression,
       SyntaxKind.Identifier,
-      SyntaxKind.BinaryExpression,
+      SyntaxKind.EqualsToken,
     ]);
     expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
-    expect(ast.operatorKinds[6]).toBe(SyntaxKind.EqualsToken);
+    expect(ast.kinds[6]).toBe(SyntaxKind.EqualsToken);
     expect(indexOf.Identifier("value")).toBe(19);
   });
 
@@ -32,7 +32,7 @@ describe("assignment", () => {
       SyntaxKind.Identifier,
       SyntaxKind.PropertyAccessExpression,
       SyntaxKind.NumericLiteral,
-      SyntaxKind.BinaryExpression,
+      SyntaxKind.EqualsToken,
     ]);
     expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
     expect(indexOf.Identifier("value")).toBe(6);
@@ -48,7 +48,7 @@ describe("assignment", () => {
       SyntaxKind.NumericLiteral,
       SyntaxKind.ElementAccessExpression,
       SyntaxKind.NumericLiteral,
-      SyntaxKind.BinaryExpression,
+      SyntaxKind.EqualsToken,
     ]);
     expect(parentIndices(ast)).toEqual([-1, 0, 4, 4, 6, 6, 1]);
   });
@@ -63,7 +63,7 @@ describe("assignment", () => {
       SyntaxKind.Identifier,
       SyntaxKind.Identifier,
       SyntaxKind.Identifier,
-      SyntaxKind.BinaryExpression,
+      SyntaxKind.EqualsToken,
     ]);
     expect(parentIndices(ast)).toEqual([-1, 0, 6, 2, 2, 6, 1]);
   });
@@ -80,7 +80,7 @@ describe("assignment", () => {
       SyntaxKind.ShorthandPropertyAssignment,
       SyntaxKind.Identifier,
       SyntaxKind.Identifier,
-      SyntaxKind.BinaryExpression,
+      SyntaxKind.EqualsToken,
       SyntaxKind.ParenthesizedExpression,
     ]);
     expect(parentIndices(ast)).toEqual([-1, 0, 8, 2, 3, 2, 5, 8, 9, 1]);

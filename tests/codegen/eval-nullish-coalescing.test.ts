@@ -6,7 +6,7 @@ import { parse } from "../harness";
 function compileNullish(source: string) {
   const table = parse(source);
   expect(table.kinds.some((kind, node) =>
-    kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === SyntaxKind.QuestionQuestionToken,
+    kind === SyntaxKind.QuestionQuestionToken,
   )).toBe(true);
   const ctx = createContext();
   generate(table, ctx);

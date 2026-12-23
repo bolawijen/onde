@@ -37,7 +37,6 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.operatorKinds).toBeInstanceOf(Uint16Array);
   expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
   expect(ast.nodeCount).toBe(33);
   expect(ast.firstChildren[root]).toBe(1);
@@ -63,7 +62,6 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.firstChildren.length).toBe(3);
   expect(ast.nextSiblings.length).toBe(3);
   expect(ast.starts.length).toBe(3);
-  expect(ast.operatorKinds.length).toBe(3);
   expect(ast.parameterInitializers.length).toBe(3);
   expect(ast.numericLiteralSafeIntegers.length).toBe(3);
   expect(ast.parameterInitializers[child]).toBe(initializer);
@@ -96,8 +94,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.nextSiblings[child] = -1;
   ast.starts[root] = 4;
   ast.starts[child] = 9;
-  ast.operatorKinds[root] = SyntaxKind.PlusToken;
-  ast.operatorKinds[child] = SyntaxKind.MinusToken;
   ast.numericValues[root] = 12.5;
   ast.numericValues[child] = -3.25;
   ast.numericLiteralSafeIntegers[root] = 1;
@@ -135,7 +131,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.firstChildren.length,
     ast.nextSiblings.length,
     ast.starts.length,
-    ast.operatorKinds.length,
     ast.numericValues.length,
     ast.numericLiteralSafeIntegers.length,
     ast.nameIds.length,
@@ -148,13 +143,12 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.modifiers.length,
     ast.owners.length,
     ast.ends.length,
-  ]).toEqual(Array(17).fill(2));
+  ]).toEqual(Array(16).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.operatorKinds).toBeInstanceOf(Uint16Array);
   expect(ast.numericValues).toBeInstanceOf(Float64Array);
   expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
   expect(ast.nameIds).toBeInstanceOf(Int32Array);
@@ -171,7 +165,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
   expect(Array.from(ast.starts)).toEqual([4, 9]);
-  expect(Array.from(ast.operatorKinds)).toEqual([SyntaxKind.PlusToken, SyntaxKind.MinusToken]);
   expect(Array.from(ast.numericValues)).toEqual([12.5, -3.25]);
   expect(Array.from(ast.numericLiteralSafeIntegers)).toEqual([1, 0]);
   expect(Array.from(ast.nameIds)).toEqual([21, -1]);
@@ -255,7 +248,7 @@ test("BigInt token safe-integer metadata uses the exact integer value", () => {
 test("binding aliases record the colon delimiter in AST metadata", () => {
   const ast = parseSource("const { original: local, shorthand } = source;");
   const alias = Array.from(ast.kinds, (kind, index) =>
-    kind === SyntaxKind.BindingElement && ast.operatorKinds[index] === SyntaxKind.ColonToken ? index : -1)
+    kind === SyntaxKind.BindingAlias ? index : -1)
     .find(index => index !== -1) ?? -1;
   expect(alias).toBeGreaterThanOrEqual(0);
 });

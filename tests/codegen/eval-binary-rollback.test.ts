@@ -8,7 +8,7 @@ import { parse } from "../harness";
 function logicalNode(source: string, operator: number) {
   const table = parse(source);
   const index = table.kinds.findIndex((kind, node) =>
-    kind === SyntaxKind.BinaryExpression && table.operatorKinds[node] === operator,
+    kind === operator,
   );
   expect(index).toBeGreaterThanOrEqual(0);
   return { table, index };

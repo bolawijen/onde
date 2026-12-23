@@ -3,7 +3,7 @@ import { test, expect } from "bun:test";
 import { lex } from "../../node_modules/parser/lexer";
 import { toBytes } from "../harness";
 import { parse } from "../../node_modules/parser/parse";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { SyntaxKind, isBinaryKind } from "../../node_modules/syntax";
 import { parentIndices } from "../harness";
 
 test("stores token kinds and source spans", () => {
@@ -29,30 +29,29 @@ test("stores token kinds and source spans", () => {
 
 test("stores a property assignment expression", () => {
   const ast = parse(toBytes("context.modules = Modules;"));
-  const assignment = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
+  const assignment = ast.kinds.indexOf(SyntaxKind.EqualsToken);
   expect(assignment).toBeGreaterThan(0);
   expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.PropertyAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
-  expect(ast.operatorKinds[assignment]).toBe(SyntaxKind.EqualsToken);
+  expect(ast.kinds[assignment]).toBe(SyntaxKind.EqualsToken);
 });
 
 
 
 test("stores an indexed assignment expression", () => {
   const ast = parse(toBytes("modules[2] = Module;"));
-  const assignment = ast.kinds.indexOf(SyntaxKind.BinaryExpression);
+  const assignment = ast.kinds.indexOf(SyntaxKind.EqualsToken);
   expect(assignment).toBeGreaterThan(0);
   expect(parentIndices(ast)[assignment]).toBe(1);
   expect(ast.kinds[ast.firstChildren[assignment]]).toBe(SyntaxKind.ElementAccessExpression);
   expect(ast.kinds[ast.nextSiblings[ast.firstChildren[assignment]]]).toBe(SyntaxKind.Identifier);
-  expect(ast.operatorKinds[assignment]).toBe(SyntaxKind.EqualsToken);
+  expect(ast.kinds[assignment]).toBe(SyntaxKind.EqualsToken);
 });
 
 test("parses bitwise and logical compound assignments", () => {
   const ast = parse(toBytes("flags |= mask; ready &&= enabled; value ??= fallback;"));
-  const operators = Array.from(ast.kinds, (kind, node) => kind === SyntaxKind.BinaryExpression
-    ? ast.operatorKinds[node] : undefined).filter((operator) => operator !== undefined);
+  const operators = Array.from(ast.kinds).filter(isBinaryKind);
   expect(operators).toEqual([
     SyntaxKind.BarEqualsToken,
     SyntaxKind.AmpersandAmpersandEqualsToken,
@@ -64,9 +63,8 @@ test("parses chained assignment from right to left", () => {
   const ast = parse(toBytes("a |= b &= c;"));
   const root = ast.firstChildren[ast.firstChildren[0]];
   const right = ast.nextSiblings[ast.firstChildren[root]];
-  expect(ast.operatorKinds[root]).toBe(SyntaxKind.BarEqualsToken);
-  expect(ast.kinds[right]).toBe(SyntaxKind.BinaryExpression);
-  expect(ast.operatorKinds[right]).toBe(SyntaxKind.AmpersandEqualsToken);
+  expect(ast.kinds[root]).toBe(SyntaxKind.BarEqualsToken);
+  expect(ast.kinds[right]).toBe(SyntaxKind.AmpersandEqualsToken);
 });
 
 test("rejects a compound assignment without a value", () => {

@@ -6,8 +6,7 @@ import { parse } from "../harness";
 function compileLogical(source: string) {
   const table = parse(source);
   const index = table.kinds.findIndex((kind, node) =>
-    kind === SyntaxKind.BinaryExpression &&
-    [SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken].includes(table.operatorKinds[node]),
+    [SyntaxKind.AmpersandAmpersandToken, SyntaxKind.BarBarToken].includes(kind),
   );
   expect(index).toBeGreaterThanOrEqual(0);
   const ctx = createContext();
