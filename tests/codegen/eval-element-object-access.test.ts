@@ -63,7 +63,7 @@ test("AstTable SoA columns and Bytes fields expose their runtime lengths", () =>
     "function countAstColumns(table) { " +
     "return table.kinds.length + table.firstChildren.length + table.nextSiblings.length + " +
     "table.starts.length + " +
-    "table.modifiers.length + table.tails.length + " +
+    "table.tails.length + " +
     "table.source.length; }",
   );
 
@@ -212,7 +212,6 @@ test("typed-array element access preserves AstTable column widths and signedness
     ["firstChildren", -4],
     ["nextSiblings", -4],
     ["starts", 4],
-    ["modifiers", 2],
     ["tails", -4],
   ] as const;
   const declarations = fields.map(([field], index) =>

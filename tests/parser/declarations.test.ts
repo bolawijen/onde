@@ -9,11 +9,11 @@ test("records declaration nodes and source spans", () => {
   const ast = parse(toBytes("const x=7;"));
   expect(Array.from(ast.kinds)).toEqual([
     SyntaxKind.SourceFile, SyntaxKind.VariableStatement, SyntaxKind.VariableDeclaration,
-    SyntaxKind.Identifier, SyntaxKind.NumericLiteral,
+    SyntaxKind.Identifier, SyntaxKind.NumericLiteral, SyntaxKind.ConstKeyword,
   ]);
-  expect(Array.from(ast.starts)).toEqual([0, 0, 6, 6, 8]);
-  expect(Array.from(ast.firstChildren)).toEqual([1, 2, 3, -1, -1]);
-  expect(lastChildIndices(ast)).toEqual([1, 2, 4, -1, -1]);
+  expect(Array.from(ast.starts)).toEqual([0, 0, 6, 6, 8, 0]);
+  expect(Array.from(ast.firstChildren)).toEqual([1, 2, 3, -1, -1, -1]);
+  expect(lastChildIndices(ast)).toEqual([1, 5, 4, -1, -1, -1]);
 });
 
 test("uses a line break as a variable statement terminator", () => {

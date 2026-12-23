@@ -3,7 +3,7 @@ import { Bytes } from "../../node_modules/bytes";
 import {
   appendNode, astLiteralIsValid, astLiteralText, attachChild, createAstTable,
   finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger, numericLiteralValue,
-  setNodeModifier, declarationModifierKind, exportModifierKind,
+  declarationModifierKind, exportModifierKind,
 } from "../../node_modules/ast";
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
@@ -57,6 +57,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("parameterInitializers" in ast).toBe(false);
   expect("parameterTypes" in ast).toBe(false);
   expect("returnTypes" in ast).toBe(false);
+  expect("modifiers" in ast).toBe(false);
   expect(ast.tails).toBeUndefined();
   expect("lengths" in ast).toBe(false);
   expect("operatorStarts" in ast).toBe(false);
@@ -92,9 +93,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.nextSiblings[child] = -1;
   ast.starts[root] = 4;
   ast.starts[child] = 9;
-  setNodeModifier(ast, root, SyntaxKind.ExportKeyword);
-  setNodeModifier(ast, child, SyntaxKind.ConstKeyword);
-  setNodeModifier(ast, child, SyntaxKind.ExportKeyword);
 
   const previousKinds = ast.kinds;
   finalizeAstTable(ast);
@@ -107,22 +105,16 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.firstChildren.length,
     ast.nextSiblings.length,
     ast.starts.length,
-    ast.modifiers.length,
-  ]).toEqual(Array(5).fill(2));
+  ]).toEqual(Array(4).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.modifiers).toBeInstanceOf(Uint16Array);
 
   expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
   expect(Array.from(ast.starts)).toEqual([4, 9]);
-  expect(declarationModifierKind(ast.modifiers[root])).toBe(SyntaxKind.Unknown);
-  expect(exportModifierKind(ast.modifiers[root])).toBe(SyntaxKind.ExportKeyword);
-  expect(declarationModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ConstKeyword);
-  expect(exportModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ExportKeyword);
   expect(ast.tails).toBeUndefined();
   expect("building" in ast).toBe(false);
 });
@@ -392,9 +384,15 @@ test("native parser stores declaration and export syntax kinds together", () => 
   const first = ast.firstChildren[0];
   const second = ast.nextSiblings[first];
   const third = ast.nextSiblings[second];
-  expect(declarationModifierKind(ast.modifiers[first])).toBe(SyntaxKind.ConstKeyword);
-  expect(exportModifierKind(ast.modifiers[first])).toBe(SyntaxKind.ExportKeyword);
-  expect(declarationModifierKind(ast.modifiers[second])).toBe(SyntaxKind.LetKeyword);
-  expect(exportModifierKind(ast.modifiers[second])).toBe(SyntaxKind.Unknown);
-  expect(declarationModifierKind(ast.modifiers[third])).toBe(SyntaxKind.VarKeyword);
+  expect(declarationModifierKind(ast, first)).toBe(SyntaxKind.ConstKeyword);
+  const declaration = ast.firstChildren[first];
+  const constNode = ast.nextSiblings[declaration];
+  const exportNode = ast.nextSiblings[constNode];
+  expect(ast.kinds[constNode]).toBe(SyntaxKind.ConstKeyword);
+  expect(ast.kinds[exportNode]).toBe(SyntaxKind.ExportKeyword);
+  expect(ast.nextSiblings[exportNode]).toBe(-1);
+  expect(exportModifierKind(ast, first)).toBe(SyntaxKind.ExportKeyword);
+  expect(declarationModifierKind(ast, second)).toBe(SyntaxKind.LetKeyword);
+  expect(exportModifierKind(ast, second)).toBe(SyntaxKind.Unknown);
+  expect(declarationModifierKind(ast, third)).toBe(SyntaxKind.VarKeyword);
 });

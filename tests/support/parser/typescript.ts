@@ -1,5 +1,5 @@
 import * as ts from "../../../lib/typescript.js";
-import { appendNode, createAstTable, setNodeModifier } from "../../../node_modules/ast";
+import { appendNode, createAstTable } from "../../../node_modules/ast";
 import type { AstTable } from "../../../node_modules/ast";
 import { parse } from "../../../node_modules/parser/parse";
 import { lex, tokenLength } from "../../../node_modules/parser/lexer";
@@ -303,20 +303,23 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
             table.kinds[index] = SyntaxKind.BindingAlias;
           break;
       }
-      const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
-      if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
-        setNodeModifier(table, index, SyntaxKind.ExportKeyword);
-      if (modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword))
-        setNodeModifier(table, index, SyntaxKind.DefaultKeyword);
-      if (node.kind === ts.SyntaxKind.VariableStatement) {
-        const declarationFlags = (node as ts.VariableStatement).declarationList.flags;
-        if (declarationFlags & ts.NodeFlags.Const) setNodeModifier(table, index, SyntaxKind.ConstKeyword);
-        else if (declarationFlags & ts.NodeFlags.Let) setNodeModifier(table, index, SyntaxKind.LetKeyword);
-        else setNodeModifier(table, index, SyntaxKind.VarKeyword);
-      }
+
     }
     const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
     for (const child of children) add(child, index);
+    if (!isSynthetic) {
+      const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
+      for (const modifier of modifiers ?? []) {
+        if (modifier.kind === ts.SyntaxKind.ExportKeyword || modifier.kind === ts.SyntaxKind.DefaultKeyword)
+          appendNode(table, parserKind(modifier.kind), index, byteOffsets[modifier.getStart(sourceFile)], 0);
+      }
+      if (ts.isVariableStatement(node)) {
+        const declarationList = node.declarationList;
+        const kind = declarationList.flags & ts.NodeFlags.Const ? SyntaxKind.ConstKeyword :
+          declarationList.flags & ts.NodeFlags.Let ? SyntaxKind.LetKeyword : SyntaxKind.VarKeyword;
+        appendNode(table, kind, index, byteOffsets[declarationList.getStart(sourceFile)], 0);
+      }
+    }
   };
 
   add(sourceFile, -1);
