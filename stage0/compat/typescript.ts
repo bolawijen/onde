@@ -117,9 +117,13 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const fn = node as ts.FunctionDeclaration;
     return [
       ...(fn.name ? [fn.name] : []),
-      ...fn.parameters.map((parameter) => parameter.name),
+      ...fn.parameters,
       ...(fn.body ? [fn.body] : []),
     ];
+  }
+  if (kind === ts.SyntaxKind.Parameter) {
+    const parameter = node as ts.ParameterDeclaration;
+    return [parameter.name, ...(parameter.initializer ? [parameter.initializer] : [])];
   }
   if (kind === ts.SyntaxKind.ImportDeclaration) {
     const declaration = node as ts.ImportDeclaration;
@@ -226,17 +230,6 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   const bytes = new Bytes(text.length);
   bytes.writeUtf8(text);
   const table = createAstTable(bytes);
-  const parameterTypes = new Map<number, number>();
-  const collectParameterTypes = (node: ts.Node): void => {
-    if (ts.isFunctionLike(node)) {
-      for (const parameter of node.parameters) {
-        if (ts.isIdentifier(parameter.name))
-          parameterTypes.set(sourceNodeStart(text, parameter.name.pos, parameter.name.end), parameterTypeId(parameter.type));
-      }
-    }
-    ts.forEachChild(node, collectParameterTypes);
-  };
-  collectParameterTypes(sourceFile);
   const byteOffsets = new Uint32Array(text.length + 1);
   let byteOffset = 0;
   for (let i = 0; i < text.length; i++) {
@@ -271,8 +264,8 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const kind = isSynthetic ? node.kind : parserKind(node.kind);
     const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
-    if (!isSynthetic && node.kind === ts.SyntaxKind.Identifier)
-      table.parameterTypes[index] = parameterTypes.get(rawStart) ?? -1;
+    if (!isSynthetic && ts.isParameter(node))
+      table.parameterTypes[index] = parameterTypeId(node.type);
     if (!isSynthetic && ts.isFunctionLike(node))
       table.returnTypes[index] = parameterTypeId(
         (node as ts.SignatureDeclaration).type,

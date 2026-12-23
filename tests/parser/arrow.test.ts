@@ -58,7 +58,7 @@ test("parses anonymous and named function expressions with frame metadata", () =
   expect(identifierTextForId(ast.parameterTypes[firstParameter])).toBe("number");
   const secondParameter = ast.nextSiblings[firstParameter];
   expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Parameter);
-  const defaultValue = ast.parameterInitializers[secondParameter];
+  const defaultValue = ast.nextSiblings[ast.firstChildren[secondParameter]];
   expect(defaultValue).toBeGreaterThan(0);
   expect(ast.kinds[defaultValue]).toBe(SyntaxKind.NumericLiteral);
   const named = expressions[1];
@@ -78,7 +78,7 @@ test("arrow parameters retain type and default initializer metadata", () => {
   const parameter = ast.firstChildren[arrow];
   expect(ast.kinds[parameter]).toBe(SyntaxKind.Parameter);
   expect(identifierTextForId(ast.parameterTypes[parameter])).toBe("number");
-  const initializer = ast.parameterInitializers[parameter];
+  const initializer = ast.nextSiblings[ast.firstChildren[parameter]];
   expect(initializer).toBeGreaterThanOrEqual(0);
   expect(ast.kinds[initializer]).toBe(SyntaxKind.NumericLiteral);
 });

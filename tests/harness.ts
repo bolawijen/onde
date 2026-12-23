@@ -77,7 +77,6 @@ export function makeAstTableMutableForTest<T extends AstTable>(ast: T): T {
   ast.nextSiblings = reserveAstColumn(ast.nextSiblings, ast.nodeCount, capacity, true);
   ast.starts = reserveAstColumn(ast.starts, ast.nodeCount, capacity);
   ast.parameterTypes = reserveAstColumn(ast.parameterTypes, ast.nodeCount, capacity, true);
-  ast.parameterInitializers = reserveAstColumn(ast.parameterInitializers, ast.nodeCount, capacity, true);
   ast.returnTypes = reserveAstColumn(ast.returnTypes, ast.nodeCount, capacity, true);
   ast.modifiers = reserveAstColumn(ast.modifiers, ast.nodeCount, capacity);
 

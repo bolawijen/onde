@@ -21,7 +21,7 @@ describe("function calls", () => {
     const declaration = ast.kinds.indexOf(SyntaxKind.FunctionDeclaration);
     const name = ast.firstChildren[declaration];
     const parameter = ast.nextSiblings[name];
-    const initializer = ast.parameterInitializers[parameter];
+    const initializer = ast.nextSiblings[ast.firstChildren[parameter]];
 
     expect(initializer).toBeGreaterThan(0);
     expect(ast.kinds[initializer]).toBe(SyntaxKind.NumericLiteral);

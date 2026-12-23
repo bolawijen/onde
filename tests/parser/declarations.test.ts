@@ -198,8 +198,9 @@ test("parses typed function parameters with default initializers", () => {
   const name = ast.firstChildren[declaration];
   const firstParameter = ast.nextSiblings[name];
   const secondParameter = ast.nextSiblings[firstParameter];
-  expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Identifier);
-  expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Parameter);
+  expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Parameter);
+  expect(ast.kinds[ast.nextSiblings[ast.firstChildren[secondParameter]]]).toBe(SyntaxKind.NumericLiteral);
 });
 
 test("classifies Uint8Array parameters as byte-buffer storage", () => {

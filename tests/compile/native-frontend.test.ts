@@ -418,8 +418,8 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
       body = parameter;
       break;
     }
-    if (source.kinds[parameter] === SyntaxKind.Identifier &&
-        astTextEquals(source, parameter, "table"))
+    if (source.kinds[parameter] === SyntaxKind.Parameter &&
+        astTextEquals(source, source.firstChildren[parameter], "table"))
       tableParameter = parameter;
     parameter = source.nextSiblings[parameter];
   }

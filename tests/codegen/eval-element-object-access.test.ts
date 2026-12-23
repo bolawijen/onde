@@ -63,7 +63,7 @@ test("AstTable SoA columns and Bytes fields expose their runtime lengths", () =>
     "function countAstColumns(table) { " +
     "return table.kinds.length + table.firstChildren.length + table.nextSiblings.length + " +
     "table.starts.length + " +
-    "table.parameterTypes.length + table.parameterInitializers.length + table.returnTypes.length + " +
+    "table.parameterTypes.length + table.returnTypes.length + " +
     "table.modifiers.length + table.tails.length + " +
     "table.source.length; }",
   );
@@ -214,7 +214,6 @@ test("typed-array element access preserves AstTable column widths and signedness
     ["nextSiblings", -4],
     ["starts", 4],
     ["parameterTypes", -4],
-    ["parameterInitializers", -4],
     ["returnTypes", -4],
     ["modifiers", 2],
     ["tails", -4],
@@ -396,7 +395,7 @@ test("AstTable source parameter declaration is authoritative when cached layout 
   let parameter = ast.firstChildren[declaration];
   parameter = ast.nextSiblings[parameter];
   const propertyAccess = ast.kinds.findIndex(kind => kind === SyntaxKind.PropertyAccessExpression);
-  const parameterName = parameter;
+  const parameterName = ast.firstChildren[parameter];
 
   ctx.activeFunction = 0;
   ctx.funcSources[0] = ast;

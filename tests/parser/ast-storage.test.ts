@@ -18,7 +18,6 @@ test("new AST tables initialize index columns with complete -1 sentinels", () =>
   expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
   expect(ast.parameterTypes).toEqual(new Int32Array(16).fill(-1));
-  expect(ast.parameterInitializers).toEqual(new Int32Array(16).fill(-1));
   expect(ast.returnTypes).toEqual(new Int32Array(16).fill(-1));
   expect(ast.tails).toEqual(new Int32Array(16).fill(-1));
   expect(ast.kinds).toEqual(new Uint8Array(16));
@@ -41,7 +40,6 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   // Newly allocated Int32 columns preserve the -1 sentinel outside nodeCount.
   expect(ast.firstChildren[33]).toBe(-1);
   expect(ast.nextSiblings[33]).toBe(-1);
-  expect(ast.parameterInitializers[33]).toBe(-1);
 });
 
 test("finalized AST trims columns and rejects mutation", () => {
@@ -49,7 +47,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   const root = appendNode(ast, SyntaxKind.SourceFile, -1, 0, 0);
   const child = appendNode(ast, SyntaxKind.Parameter, root, 0, 0);
   const initializer = appendNode(ast, SyntaxKind.NumericLiteral, -1, 0, 0);
-  ast.parameterInitializers[child] = initializer;
+  attachChild(ast, child, initializer);
 
   finalizeAstTable(ast);
 
@@ -57,8 +55,8 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.firstChildren.length).toBe(3);
   expect(ast.nextSiblings.length).toBe(3);
   expect(ast.starts.length).toBe(3);
-  expect(ast.parameterInitializers.length).toBe(3);
-  expect(ast.parameterInitializers[child]).toBe(initializer);
+  expect(ast.firstChildren[child]).toBe(initializer);
+  expect("parameterInitializers" in ast).toBe(false);
   expect(ast.tails).toBeUndefined();
   expect("lengths" in ast).toBe(false);
   expect("operatorStarts" in ast).toBe(false);
@@ -96,8 +94,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.starts[child] = 9;
   ast.parameterTypes[root] = 2;
   ast.parameterTypes[child] = 5;
-  ast.parameterInitializers[root] = -1;
-  ast.parameterInitializers[child] = root;
   ast.returnTypes[root] = 3;
   ast.returnTypes[child] = 4;
   setNodeModifier(ast, root, SyntaxKind.ExportKeyword);
@@ -116,17 +112,15 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.nextSiblings.length,
     ast.starts.length,
     ast.parameterTypes.length,
-    ast.parameterInitializers.length,
     ast.returnTypes.length,
     ast.modifiers.length,
-  ]).toEqual(Array(8).fill(2));
+  ]).toEqual(Array(7).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
   expect(ast.parameterTypes).toBeInstanceOf(Int32Array);
-  expect(ast.parameterInitializers).toBeInstanceOf(Int32Array);
   expect(ast.returnTypes).toBeInstanceOf(Int32Array);
   expect(ast.modifiers).toBeInstanceOf(Uint16Array);
 
@@ -134,7 +128,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
   expect(Array.from(ast.starts)).toEqual([4, 9]);
   expect(Array.from(ast.parameterTypes)).toEqual([2, 5]);
-  expect(Array.from(ast.parameterInitializers)).toEqual([-1, root]);
   expect(Array.from(ast.returnTypes)).toEqual([3, 4]);
   expect(declarationModifierKind(ast.modifiers[root])).toBe(SyntaxKind.Unknown);
   expect(exportModifierKind(ast.modifiers[root])).toBe(SyntaxKind.ExportKeyword);
