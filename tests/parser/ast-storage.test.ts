@@ -17,7 +17,6 @@ test("new AST tables initialize index columns with complete -1 sentinels", () =>
   expect(ast.nodeCount).toBe(0);
   expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
-  expect(ast.tails).toEqual(new Int32Array(16).fill(-1));
   expect(ast.kinds).toEqual(new Uint8Array(16));
   expect(ast.starts).toEqual(new Uint32Array(16));
 });
@@ -40,7 +39,7 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.nextSiblings[33]).toBe(-1);
 });
 
-test("finalized AST trims columns and rejects mutation", () => {
+test("finalized AST compacts columns and supports subsequent appends", () => {
   const ast = createAstTable(new Bytes(0));
   const root = appendNode(ast, SyntaxKind.SourceFile, -1, 0, 0);
   const child = appendNode(ast, SyntaxKind.Parameter, root, 0, 0);
@@ -58,7 +57,6 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("parameterTypes" in ast).toBe(false);
   expect("returnTypes" in ast).toBe(false);
   expect("modifiers" in ast).toBe(false);
-  expect(ast.tails).toBeUndefined();
   expect("lengths" in ast).toBe(false);
   expect("operatorStarts" in ast).toBe(false);
   expect("operatorLengths" in ast).toBe(false);
@@ -75,9 +73,15 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("lastChildren" in ast).toBe(false);
   expect("statements" in ast).toBe(false);
   expect(lastChild(ast, root)).toBe(child);
-  expect(() => attachChild(ast, root, child)).toThrow("cannot modify a finalized AST");
-  expect(() => appendNode(ast, SyntaxKind.Identifier, -1, 12, 1))
-    .toThrow("cannot modify a finalized AST");
+  expect("tails" in ast).toBe(false);
+  attachChild(ast, root, child);
+  expect(ast.nextSiblings[child]).toBe(-1);
+  const added = appendNode(ast, SyntaxKind.Identifier, root, 12, 1);
+  expect(ast.nextSiblings[child]).toBe(added);
+  expect(lastChild(ast, root)).toBe(added);
+  finalizeAstTable(ast);
+  expect(ast.kinds.length).toBe(4);
+  expect(ast.firstChildren[root]).toBe(child);
 });
 
 test("finalized AST copies every typed column and preserves values and sentinels", () => {
@@ -115,8 +119,8 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
   expect(Array.from(ast.starts)).toEqual([4, 9]);
-  expect(ast.tails).toBeUndefined();
   expect("building" in ast).toBe(false);
+  expect(Object.keys(ast)).toEqual(["source", "nodeCount", "kinds", "firstChildren", "nextSiblings", "starts"]);
 });
 
 test("empty AST parent has no last child", () => {

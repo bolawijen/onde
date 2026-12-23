@@ -52,41 +52,6 @@ export function parse(src: string): AstTableProxy {
   return ast;
 }
 
-type AstColumnArray = Uint8Array | Uint16Array | Int32Array | Uint32Array | Float64Array;
-
-function reserveAstColumn<T extends AstColumnArray>(
-  source: T, nodeCount: number, capacity: number, sentinel = false,
-): T {
-  const Constructor = source.constructor as new (length: number) => T;
-  const column = new Constructor(capacity);
-  for (let index = 0; index < nodeCount; index++) column[index] = source[index];
-  if (sentinel) column.fill(-1, nodeCount);
-  return column;
-}
-
-/** Re-enable AST construction for tests that append synthetic deep nodes. */
-export function makeAstTableMutableForTest<T extends AstTable>(ast: T): T {
-  if (ast.tails !== undefined) return ast;
-
-  // Finalization trims each typed column to nodeCount. Restore the same
-  // power-of-two reserve used by createAstTable before synthetic appends.
-  let capacity = 16;
-  while (capacity < ast.nodeCount) capacity *= 2;
-  ast.kinds = reserveAstColumn(ast.kinds, ast.nodeCount, capacity);
-  ast.firstChildren = reserveAstColumn(ast.firstChildren, ast.nodeCount, capacity, true);
-  ast.nextSiblings = reserveAstColumn(ast.nextSiblings, ast.nodeCount, capacity, true);
-  ast.starts = reserveAstColumn(ast.starts, ast.nodeCount, capacity);
-
-  const tails = new Int32Array(capacity);
-  tails.fill(-1);
-  for (let parent = 0; parent < ast.nodeCount; parent++) {
-    for (let child = ast.firstChildren[parent]; child !== -1; child = ast.nextSiblings[child])
-      tails[parent] = child;
-  }
-  ast.tails = tails;
-  return ast;
-}
-
 // Test-only views reconstruct the old convenience columns from the packed
 // child links. The production AST keeps only first-child and next-sibling.
 export function parentIndices(ast: AstTable): number[] {
