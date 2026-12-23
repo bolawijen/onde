@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { constantNumber } from "../../node_modules/codegen/eval-constants";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { readGlobalNameOffset, readNumericConstant, writeGlobalNameOffset, writeIntern, writeNumericConstant } from "../../node_modules/codegen/name";
+import { readGlobalNameOffset, readNumericConstant, resetNumericConstants, writeGlobalNameOffset, writeIntern, writeNumericConstant } from "../../node_modules/codegen/name";
 import { functionIdentifierId, registerFunctionIdentifier } from "../../node_modules/codegen/functions";
 import { parse } from "../harness";
 
@@ -96,4 +96,18 @@ test("distinct bindings with the same spelling share the table without overwriti
   expect(readNumericConstant(second, ctx)).toBe(0);
   expect(ctx.identifiers).toEqual([first, first, second, second]);
   expect(ctx.identifierValues).toEqual([firstOffset, -1, 0, secondOffset]);
+});
+
+
+test("reset clears constants but preserves global storage rows", () => {
+  const ctx = createContext();
+  const id = writeIntern("shared", ctx);
+  writeNumericConstant(id, 42, ctx);
+  const offset = writeGlobalNameOffset(id, ctx);
+  resetNumericConstants(ctx);
+  expect(readNumericConstant(id, ctx)).toBeUndefined();
+  expect(readGlobalNameOffset(id, ctx)).toBe(offset);
+  writeNumericConstant(id, 7, ctx);
+  expect(readNumericConstant(id, ctx)).toBe(7);
+  expect(readGlobalNameOffset(id, ctx)).toBe(offset);
 });
