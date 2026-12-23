@@ -69,6 +69,10 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("ends" in ast).toBe(false);
   expect("numericValues" in ast).toBe(false);
   expect("numericLiteralSafeIntegers" in ast).toBe(false);
+  expect("literalStarts" in ast).toBe(false);
+  expect("literalLengths" in ast).toBe(false);
+  expect("literalValid" in ast).toBe(false);
+  expect("literalBytes" in ast).toBe(false);
   expect("lastChildren" in ast).toBe(false);
   expect("statements" in ast).toBe(false);
   expect(lastChild(ast, root)).toBe(child);
@@ -90,12 +94,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.nextSiblings[child] = -1;
   ast.starts[root] = 4;
   ast.starts[child] = 9;
-  ast.literalStarts[root] = 7;
-  ast.literalStarts[child] = 11;
-  ast.literalLengths[root] = 2;
-  ast.literalLengths[child] = 3;
-  ast.literalValid[root] = 1;
-  ast.literalValid[child] = 0;
   ast.parameterTypes[root] = 2;
   ast.parameterTypes[child] = 5;
   ast.parameterInitializers[root] = -1;
@@ -117,22 +115,16 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.firstChildren.length,
     ast.nextSiblings.length,
     ast.starts.length,
-    ast.literalStarts.length,
-    ast.literalLengths.length,
-    ast.literalValid.length,
     ast.parameterTypes.length,
     ast.parameterInitializers.length,
     ast.returnTypes.length,
     ast.modifiers.length,
-  ]).toEqual(Array(11).fill(2));
+  ]).toEqual(Array(8).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.literalStarts).toBeInstanceOf(Uint32Array);
-  expect(ast.literalLengths).toBeInstanceOf(Uint32Array);
-  expect(ast.literalValid).toBeInstanceOf(Uint8Array);
   expect(ast.parameterTypes).toBeInstanceOf(Int32Array);
   expect(ast.parameterInitializers).toBeInstanceOf(Int32Array);
   expect(ast.returnTypes).toBeInstanceOf(Int32Array);
@@ -141,9 +133,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
   expect(Array.from(ast.starts)).toEqual([4, 9]);
-  expect(Array.from(ast.literalStarts)).toEqual([7, 11]);
-  expect(Array.from(ast.literalLengths)).toEqual([2, 3]);
-  expect(Array.from(ast.literalValid)).toEqual([1, 0]);
   expect(Array.from(ast.parameterTypes)).toEqual([2, 5]);
   expect(Array.from(ast.parameterInitializers)).toEqual([-1, root]);
   expect(Array.from(ast.returnTypes)).toEqual([3, 4]);
@@ -362,7 +351,6 @@ test("packed empty string literals remain valid zero-byte segments", () => {
   expect(literal).toBeGreaterThanOrEqual(0);
   expect(astLiteralIsValid(ast, literal)).toBe(true);
   expect(astLiteralText(ast, literal)).toBe("");
-  expect(ast.literalLengths[literal]).toBe(0);
 });
 
 test("packed no-substitution template literals retain their content", () => {

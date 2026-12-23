@@ -63,10 +63,9 @@ test("AstTable SoA columns and Bytes fields expose their runtime lengths", () =>
     "function countAstColumns(table) { " +
     "return table.kinds.length + table.firstChildren.length + table.nextSiblings.length + " +
     "table.starts.length + " +
-    "table.literalStarts.length + table.literalLengths.length + " +
-    "table.literalValid.length + table.parameterTypes.length + table.parameterInitializers.length + table.returnTypes.length + " +
+    "table.parameterTypes.length + table.parameterInitializers.length + table.returnTypes.length + " +
     "table.modifiers.length + table.tails.length + " +
-    "table.source.length + table.literalBytes.length; }",
+    "table.source.length; }",
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -214,9 +213,6 @@ test("typed-array element access preserves AstTable column widths and signedness
     ["firstChildren", -4],
     ["nextSiblings", -4],
     ["starts", 4],
-    ["literalStarts", 4],
-    ["literalLengths", 4],
-    ["literalValid", 1],
     ["parameterTypes", -4],
     ["parameterInitializers", -4],
     ["returnTypes", -4],
@@ -417,9 +413,9 @@ test("AstTable source parameter declaration is authoritative when cached layout 
 });
 
 
-test("AstTable literal validity column uses byte element width", () => {
+test("AstTable kind column uses byte element width", () => {
   const ast = parse(
-    "function read(table, index) { return table.literalValid[index]; }",
+    "function read(table, index) { return table.kinds[index]; }",
   );
   const access = ast.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   const object = ast.firstChildren[access];
