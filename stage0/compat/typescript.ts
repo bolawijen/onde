@@ -303,8 +303,11 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
           break;
         }
         case ts.SyntaxKind.PrefixUnaryExpression:
+          table.operatorKinds[index] = parserKind((node as ts.PrefixUnaryExpression).operator);
+          break;
         case ts.SyntaxKind.PostfixUnaryExpression:
-          table.operatorKinds[index] = parserKind((node as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression).operator);
+          table.kinds[index] = parserKind((node as ts.PostfixUnaryExpression).operator) === SyntaxKind.PlusPlusToken
+            ? SyntaxKind.PostfixIncrement : SyntaxKind.PostfixDecrement;
           break;
         case ts.SyntaxKind.PropertyAccessExpression: {
           const optional = (node as ts.PropertyAccessExpression).questionDotToken;

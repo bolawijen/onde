@@ -14,7 +14,7 @@ test("stores for initializer, condition, increment, and block rows", () => {
   expect(ast.kinds[loop]).toBe(SyntaxKind.ForStatement);
   expect(ast.kinds[init]).toBe(SyntaxKind.VariableStatement);
   expect(ast.kinds[condition]).toBe(SyntaxKind.BinaryExpression);
-  expect(ast.kinds[increment]).toBe(SyntaxKind.PostfixUnaryExpression);
+  expect(ast.kinds[increment]).toBe(SyntaxKind.PostfixIncrement);
   expect(ast.kinds[body]).toBe(SyntaxKind.Block);
   expect(ast.firstChildren[body]).toBe(-1);
 });

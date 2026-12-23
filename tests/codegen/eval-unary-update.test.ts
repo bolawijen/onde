@@ -11,7 +11,7 @@ import { parse } from "../harness";
 function lower(source: string) {
   const table = parse(source);
   const index = table.kinds.findIndex((kind) =>
-    kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.PostfixUnaryExpression);
+    kind === SyntaxKind.PrefixUnaryExpression || kind === SyntaxKind.PostfixIncrement || kind === SyntaxKind.PostfixDecrement);
   expect(index).toBeGreaterThanOrEqual(0);
   const ctx = createContext();
   const nameId = writeIntern("value", ctx);
