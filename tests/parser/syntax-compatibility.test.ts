@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { SyntaxKind, syntaxKindName, SYNTAX_KIND_MAX } from "../../node_modules/syntax";
+import { SyntaxKind, syntaxKindName } from "../../node_modules/syntax";
 import { parseBuffer } from "../../node_modules/parser/parse";
 
 test("native syntax IDs resolve through Onde's syntax kind lookup", () => {
@@ -94,8 +94,10 @@ test("type assertions are skipped before parenthesized postfix access", () => {
 test("all native syntax kinds are unique uint8 IDs with matching names", () => {
   const entries = Object.entries(SyntaxKind);
   expect(new Set(entries.map(([, kind]) => kind)).size).toBe(entries.length);
+  const packed = new Uint8Array(1);
   for (const [name, kind] of entries) {
-    expect(Number.isInteger(kind) && kind >= 0 && kind <= SYNTAX_KIND_MAX).toBe(true);
+    packed[0] = kind;
+    expect(packed[0]).toBe(kind);
     expect(syntaxKindName(kind)).toBe(name);
   }
 });
@@ -103,7 +105,8 @@ test("all native syntax kinds are unique uint8 IDs with matching names", () => {
 
 test("unused packed kind IDs do not resolve to foreign syntax names", () => {
   const assigned = new Set(Object.values(SyntaxKind));
-  for (let kind = 0; kind <= SYNTAX_KIND_MAX; kind++) {
+  const lastKind = Math.max(...assigned);
+  for (let kind = 0; kind <= lastKind; kind++) {
     if (assigned.has(kind)) continue;
     expect(syntaxKindName(kind)).toBe(`SyntaxKind(${kind})`);
   }

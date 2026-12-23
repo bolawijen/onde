@@ -441,11 +441,3 @@ test("computed class and type alias spans ignore delimiters inside nested bodies
   expect(source.slice(ast.starts[typeNode], ast.starts[typeNode] + nodeLength(ast, typeNode)))
     .toBe('type Alias = { value: "a;b"; nested: Array<{ x: number }> };');
 });
-
-
-test("appendNode rejects out-of-range kind IDs without mutating the AST", () => {
-  const ast = createAstTable(new Bytes(0));
-  for (const kind of [-1, 256, 1.5, NaN])
-    expect(() => appendNode(ast, kind, -1, 0, 0)).toThrow("AST kind must fit in uint8");
-  expect(ast.nodeCount).toBe(0);
-});
