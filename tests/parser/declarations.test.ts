@@ -1,4 +1,4 @@
-import { AST_PARAMETER_UINT8_ARRAY, nodeLength } from "../../node_modules/ast";
+import { nodeLength, identifierTextForId } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../../node_modules/parser/parse";
@@ -208,7 +208,7 @@ test("classifies Uint8Array parameters as byte-buffer storage", () => {
   const name = ast.firstChildren[declaration];
   const parameter = ast.nextSiblings[name];
 
-  expect(ast.parameterTypes[parameter]).toBe(AST_PARAMETER_UINT8_ARRAY);
+  expect(identifierTextForId(ast.parameterTypes[parameter])).toBe("Uint8Array");
 });
 
 test("parses generic function declarations", () => {

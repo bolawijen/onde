@@ -5,7 +5,7 @@ import { generate, generateModules, createContext, configureBuildContext, loadMo
 import { modules as apiModules } from "../../node_modules/global/index";
 import { readIntern, readInternText } from "../../node_modules/codegen/name";
 import { readUtf8 } from "../../node_modules/utf8";
-import { AST_PARAMETER_AST_TABLE, nodeLength } from "../../node_modules/ast";
+import { nodeLength, identifierTextForId } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { PARAM_LAYOUT_AST_TABLE } from "../../node_modules/codegen/context";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
@@ -424,7 +424,7 @@ test("actual compiler dependency graph preserves AstTable visit metadata", async
     parameter = source.nextSiblings[parameter];
   }
   expect(tableParameter).toBeGreaterThanOrEqual(0);
-  expect(source.parameterTypes[tableParameter]).toBe(AST_PARAMETER_AST_TABLE);
+  expect(identifierTextForId(source.parameterTypes[tableParameter])).toBe("AstTable");
   expect(body).toBeGreaterThanOrEqual(0);
 
   const pending = [body];

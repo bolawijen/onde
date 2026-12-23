@@ -18,7 +18,9 @@ test("new AST tables initialize index columns with complete -1 sentinels", () =>
   expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nameIds).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.parameterTypes).toEqual(new Int32Array(16).fill(-1));
   expect(ast.parameterInitializers).toEqual(new Int32Array(16).fill(-1));
+  expect(ast.returnTypes).toEqual(new Int32Array(16).fill(-1));
   expect(ast.tails).toEqual(new Int32Array(16).fill(-1));
   expect(ast.owners).toEqual(new Int32Array(16).fill(-1));
   expect(ast.kinds).toEqual(new Uint8Array(16));
@@ -159,9 +161,9 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(ast.literalStarts).toBeInstanceOf(Uint32Array);
   expect(ast.literalLengths).toBeInstanceOf(Uint32Array);
   expect(ast.literalValid).toBeInstanceOf(Uint8Array);
-  expect(ast.parameterTypes).toBeInstanceOf(Uint8Array);
+  expect(ast.parameterTypes).toBeInstanceOf(Int32Array);
   expect(ast.parameterInitializers).toBeInstanceOf(Int32Array);
-  expect(ast.returnTypes).toBeInstanceOf(Uint8Array);
+  expect(ast.returnTypes).toBeInstanceOf(Int32Array);
   expect(ast.modifiers).toBeInstanceOf(Uint16Array);
   expect(ast.owners).toBeInstanceOf(Int32Array);
   expect(ast.ends).toBeInstanceOf(Uint32Array);

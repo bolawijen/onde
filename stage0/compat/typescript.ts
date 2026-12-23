@@ -1,5 +1,5 @@
 import * as ts from "typescript";
-import { AST_PARAMETER_ARRAY, AST_PARAMETER_BOOLEAN, AST_PARAMETER_BYTES, AST_PARAMETER_NUMBER, AST_PARAMETER_STRING, AST_PARAMETER_STRING_ARRAY, AST_PARAMETER_UNDEFINED, appendNode, createAstTable, setNodeModifier } from "../../node_modules/ast";
+import { appendNode, createAstTable, setNodeModifier, internIdentifierText } from "../../node_modules/ast";
 import type { AstTable } from "../../node_modules/ast";
 import { parse } from "../../node_modules/parser/parse";
 import { Bytes } from "../../node_modules/bytes";
@@ -216,23 +216,9 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   });
 }
 
-function parameterTypeKind(type: ts.TypeNode | undefined): number {
-  if (!type) return 0;
-  if (type.kind === ts.SyntaxKind.BooleanKeyword) return AST_PARAMETER_BOOLEAN;
-  if (type.kind === ts.SyntaxKind.NumberKeyword) return AST_PARAMETER_NUMBER;
-  if (type.kind === ts.SyntaxKind.StringKeyword) return AST_PARAMETER_STRING;
-  if (type.kind === ts.SyntaxKind.UndefinedKeyword) return AST_PARAMETER_UNDEFINED;
-  if (ts.isArrayTypeNode(type))
-    return type.elementType.kind === ts.SyntaxKind.StringKeyword
-      ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
-  if (ts.isTypeReferenceNode(type)) {
-    const name = ts.isIdentifier(type.typeName) ? type.typeName.escapedText : "";
-    if (name === "Bytes") return AST_PARAMETER_BYTES;
-    if (name === "Array" || name === "ReadonlyArray")
-      return type.typeArguments?.[0]?.kind === ts.SyntaxKind.StringKeyword
-        ? AST_PARAMETER_STRING_ARRAY : AST_PARAMETER_ARRAY;
-  }
-  return 0;
+function parameterTypeId(type: ts.TypeNode | undefined): number {
+  if (!type) return -1;
+  return internIdentifierText(type.getText().replace(/\s+/g, ""));
 }
 
 export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
@@ -245,7 +231,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     if (ts.isFunctionLike(node)) {
       for (const parameter of node.parameters) {
         if (ts.isIdentifier(parameter.name))
-          parameterTypes.set(sourceNodeStart(text, parameter.name.pos, parameter.name.end), parameterTypeKind(parameter.type));
+          parameterTypes.set(sourceNodeStart(text, parameter.name.pos, parameter.name.end), parameterTypeId(parameter.type));
       }
     }
     ts.forEachChild(node, collectParameterTypes);
@@ -286,9 +272,9 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
     if (!isSynthetic && node.kind === ts.SyntaxKind.Identifier)
-      table.parameterTypes[index] = parameterTypes.get(rawStart) ?? 0;
+      table.parameterTypes[index] = parameterTypes.get(rawStart) ?? -1;
     if (!isSynthetic && ts.isFunctionLike(node))
-      table.returnTypes[index] = parameterTypeKind(
+      table.returnTypes[index] = parameterTypeId(
         (node as ts.SignatureDeclaration).type,
       );
     if (!isSynthetic) {

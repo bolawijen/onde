@@ -1,3 +1,4 @@
+import { identifierTextForId } from "../../node_modules/ast";
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { astNameId, astTextEquals } from "../../node_modules/codegen/ast-text";
@@ -219,10 +220,10 @@ test("typed-array element access preserves AstTable column widths and signedness
     ["literalStarts", 4],
     ["literalLengths", 4],
     ["literalValid", 1],
-    ["parameterTypes", 1],
+    ["parameterTypes", -4],
     ["parameterInitializers", -4],
-    ["returnTypes", 1],
-    ["flags", 1],
+    ["returnTypes", -4],
+    ["modifiers", 2],
     ["tails", -4],
     ["owners", -4],
     ["ends", 4],
@@ -415,7 +416,7 @@ test("AstTable source parameter declaration is authoritative when cached layout 
   ctx.funcParamLayoutStates = new Uint8Array([0]);
   writeNameLocation(rootId, ctx);
 
-  expect(ast.parameterTypes[parameter]).toBe(9);
+  expect(identifierTextForId(ast.parameterTypes[parameter])).toBe("AstTable");
   expect(astNameId(ast, parameterName, ctx)).toBe(rootId);
   expect(tableObjectAccess(ast, propertyAccess, ctx, () => false)?.offset).toBe(4 * 8);
 });
