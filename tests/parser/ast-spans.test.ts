@@ -64,3 +64,14 @@ test("typed variable spans skip comments around the type annotation", () => {
   expect(nodeSource(source, SyntaxKind.VariableDeclaration))
     .toBe("value /* annotation */ : /* { ignored */ number");
 });
+
+
+test("numeric spans follow source tokens without storing end offsets", () => {
+  const source = "const values = [.5e-2, 1_000.25, 0xFF, 0b1010n, 42n, 5e+2];";
+  const ast = parseSource(source);
+  const spans = Array.from(ast.kinds, (kind, node) =>
+    kind === SyntaxKind.NumericLiteral || kind === SyntaxKind.BigIntLiteral
+      ? source.slice(ast.starts[node], ast.starts[node] + nodeLength(ast, node)) : ""
+  ).filter(Boolean);
+  expect(spans).toEqual([".5e-2", "1_000.25", "0xFF", "0b1010n", "42n", "5e+2"]);
+});

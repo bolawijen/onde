@@ -68,6 +68,7 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("parents" in ast).toBe(false);
   expect("owners" in ast).toBe(false);
   expect("nameIds" in ast).toBe(false);
+  expect("ends" in ast).toBe(false);
   expect("lastChildren" in ast).toBe(false);
   expect("statements" in ast).toBe(false);
   expect(lastChild(ast, root)).toBe(child);
@@ -108,8 +109,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   setNodeModifier(ast, root, SyntaxKind.ExportKeyword);
   setNodeModifier(ast, child, SyntaxKind.ConstKeyword);
   setNodeModifier(ast, child, SyntaxKind.ExportKeyword);
-  ast.ends[root] = 9;
-  ast.ends[child] = 12;
 
   const previousKinds = ast.kinds;
   finalizeAstTable(ast);
@@ -131,8 +130,7 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.parameterInitializers.length,
     ast.returnTypes.length,
     ast.modifiers.length,
-    ast.ends.length,
-  ]).toEqual(Array(14).fill(2));
+  ]).toEqual(Array(13).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
@@ -147,7 +145,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(ast.parameterInitializers).toBeInstanceOf(Int32Array);
   expect(ast.returnTypes).toBeInstanceOf(Int32Array);
   expect(ast.modifiers).toBeInstanceOf(Uint16Array);
-  expect(ast.ends).toBeInstanceOf(Uint32Array);
 
   expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
@@ -164,7 +161,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(exportModifierKind(ast.modifiers[root])).toBe(SyntaxKind.ExportKeyword);
   expect(declarationModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ConstKeyword);
   expect(exportModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ExportKeyword);
-  expect(Array.from(ast.ends)).toEqual([9, 12]);
   expect(ast.tails).toBeUndefined();
   expect(ast.building).toBe(false);
 });

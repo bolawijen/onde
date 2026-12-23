@@ -65,7 +65,7 @@ test("AstTable SoA columns and Bytes fields expose their runtime lengths", () =>
     "table.starts.length + table.numericValues.length + " +
     "table.literalStarts.length + table.literalLengths.length + " +
     "table.literalValid.length + table.parameterTypes.length + table.parameterInitializers.length + table.returnTypes.length + " +
-    "table.modifiers.length + table.tails.length + table.ends.length + " +
+    "table.modifiers.length + table.tails.length + " +
     "table.source.length + table.literalBytes.length; }",
   );
 
@@ -223,7 +223,6 @@ test("typed-array element access preserves AstTable column widths and signedness
     ["returnTypes", -4],
     ["modifiers", 2],
     ["tails", -4],
-    ["ends", 4],
   ] as const;
   const declarations = fields.map(([field], index) =>
     "const value" + index + " = table." + field + "[index];"

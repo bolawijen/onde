@@ -85,7 +85,6 @@ export function makeAstTableMutableForTest<T extends AstTable>(ast: T): T {
   ast.parameterInitializers = reserveAstColumn(ast.parameterInitializers, ast.nodeCount, capacity, true);
   ast.returnTypes = reserveAstColumn(ast.returnTypes, ast.nodeCount, capacity, true);
   ast.modifiers = reserveAstColumn(ast.modifiers, ast.nodeCount, capacity);
-  ast.ends = reserveAstColumn(ast.ends, ast.nodeCount, capacity);
 
   const tails = new Int32Array(capacity);
   tails.fill(-1);
