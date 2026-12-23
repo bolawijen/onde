@@ -3,7 +3,7 @@ import { validateAstTable } from "../../node_modules/ast";
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
 
-test("validates a well-formed AST child and owner graph", () => {
+test("validates a well-formed AST child graph", () => {
   const ast = parse(toBytes("const value = 1;"));
   expect(() => validateAstTable(ast)).not.toThrow();
 });
@@ -25,4 +25,12 @@ test("rejects a fractional AST node count before traversal", () => {
   const ast = parse(toBytes("const value = 1;"));
   ast.nodeCount = 1.5;
   expect(() => validateAstTable(ast)).toThrow("AST table has invalid structural columns");
+});
+
+
+test("rejects cycles without a parent column", () => {
+  const ast = parse(toBytes("const value = 1;"));
+  const child = ast.firstChildren[0];
+  ast.firstChildren[child] = 0;
+  expect(() => validateAstTable(ast)).toThrow(/cycle|linked more than once/);
 });

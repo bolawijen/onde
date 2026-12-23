@@ -1,3 +1,4 @@
+import { nodeParent } from "../../node_modules/ast";
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
 import { parse } from "../../node_modules/parser/parse";
@@ -110,7 +111,7 @@ test("module linking treats type-query namespace references as type-only", () =>
   for (let node = 0; node < entry.kinds.length; node++) {
     if (entry.kinds[node] !== SyntaxKind.Identifier) continue;
     if (!astTextEquals(entry, node, "dep")) continue;
-    const owner = entry.owners[node];
+    const owner = nodeParent(entry, node);
     if (owner !== -1 && entry.kinds[owner] === SyntaxKind.ExpressionStatement) {
       reference = node;
       entry.kinds[owner] = 187; // TypeQuery in the parser's SyntaxKind table.

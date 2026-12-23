@@ -1,3 +1,4 @@
+import { nodeParent } from "../../node_modules/ast";
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { generate } from "../../node_modules/codegen";
@@ -15,7 +16,7 @@ function conditional(source: string): { ast: AstTable; index: number } {
   const ast = parse(source);
   const index = ast.kinds.findIndex((kind, node) =>
     kind === SyntaxKind.ConditionalExpression &&
-    (ast.owners[node] < 0 || ast.kinds[ast.owners[node]] !== SyntaxKind.ConditionalExpression));
+    (nodeParent(ast, node) < 0 || ast.kinds[nodeParent(ast, node)] !== SyntaxKind.ConditionalExpression));
   expect(index).toBeGreaterThanOrEqual(0);
   return { ast, index };
 }
