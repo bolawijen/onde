@@ -66,7 +66,7 @@ function reserveAstColumn<T extends AstColumnArray>(
 
 /** Re-enable AST construction for tests that append synthetic deep nodes. */
 export function makeAstTableMutableForTest<T extends AstTable>(ast: T): T {
-  if (ast.building && ast.tails !== undefined) return ast;
+  if (ast.tails !== undefined) return ast;
 
   // Finalization trims each typed column to nodeCount. Restore the same
   // power-of-two reserve used by createAstTable before synthetic appends.
@@ -88,7 +88,6 @@ export function makeAstTableMutableForTest<T extends AstTable>(ast: T): T {
       tails[parent] = child;
   }
   ast.tails = tails;
-  ast.building = true;
   return ast;
 }
 

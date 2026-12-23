@@ -141,7 +141,7 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(declarationModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ConstKeyword);
   expect(exportModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ExportKeyword);
   expect(ast.tails).toBeUndefined();
-  expect(ast.building).toBe(false);
+  expect("building" in ast).toBe(false);
 });
 
 test("empty AST parent has no last child", () => {
