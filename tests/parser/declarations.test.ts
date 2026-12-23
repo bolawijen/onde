@@ -1,4 +1,4 @@
-import { nodeLength, identifierTextForId } from "../../node_modules/ast";
+import { nodeLength, typeAnnotationText } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../../node_modules/parser/parse";
@@ -200,7 +200,9 @@ test("parses typed function parameters with default initializers", () => {
   const secondParameter = ast.nextSiblings[firstParameter];
   expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Parameter);
   expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Parameter);
-  expect(ast.kinds[ast.nextSiblings[ast.firstChildren[secondParameter]]]).toBe(SyntaxKind.NumericLiteral);
+  const annotation = ast.nextSiblings[ast.firstChildren[secondParameter]];
+  expect(ast.kinds[annotation]).toBe(SyntaxKind.TypeReference);
+  expect(ast.kinds[ast.nextSiblings[annotation]]).toBe(SyntaxKind.NumericLiteral);
 });
 
 test("classifies Uint8Array parameters as byte-buffer storage", () => {
@@ -209,7 +211,7 @@ test("classifies Uint8Array parameters as byte-buffer storage", () => {
   const name = ast.firstChildren[declaration];
   const parameter = ast.nextSiblings[name];
 
-  expect(identifierTextForId(ast.parameterTypes[parameter])).toBe("Uint8Array");
+  expect(typeAnnotationText(ast, parameter)).toBe("Uint8Array");
 });
 
 test("parses generic function declarations", () => {
@@ -301,4 +303,16 @@ test("parses mixed top-level declaration dispatch after type-only exports", () =
     SyntaxKind.TypeAliasDeclaration,
     SyntaxKind.FunctionDeclaration,
   ]) expect(kinds).toContain(kind);
+});
+
+
+test("type annotations use source-token children without an ID pool", () => {
+  const ast = parse(toBytes("function read(values: Map<string, Array<number>>, count: number = 1): number { return count; }"));
+  const fn = ast.firstChildren[0];
+  const name = ast.firstChildren[fn];
+  const first = ast.nextSiblings[name];
+  const second = ast.nextSiblings[first];
+  expect(typeAnnotationText(ast, first)).toBe("Map<string,Array<number>>");
+  expect(typeAnnotationText(ast, second)).toBe("number");
+  expect(typeAnnotationText(ast, fn)).toBe("number");
 });

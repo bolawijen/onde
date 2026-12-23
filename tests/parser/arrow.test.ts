@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { identifierTextForId } from "../../node_modules/ast";
+import { typeAnnotationText } from "../../node_modules/ast";
 import { toBytes } from "../harness";
 
 test("parses parenthesized and single-parameter arrow functions", () => {
@@ -55,7 +55,7 @@ test("parses anonymous and named function expressions with frame metadata", () =
   const firstParameter = ast.firstChildren[anonymous];
   expect(ast.kinds[firstParameter]).toBe(SyntaxKind.Parameter);
   expect(ast.kinds[ast.firstChildren[firstParameter]]).toBe(SyntaxKind.Identifier);
-  expect(identifierTextForId(ast.parameterTypes[firstParameter])).toBe("number");
+  expect(typeAnnotationText(ast, firstParameter)).toBe("number");
   const secondParameter = ast.nextSiblings[firstParameter];
   expect(ast.kinds[secondParameter]).toBe(SyntaxKind.Parameter);
   const defaultValue = ast.nextSiblings[ast.firstChildren[secondParameter]];
@@ -77,8 +77,10 @@ test("arrow parameters retain type and default initializer metadata", () => {
   expect(arrow).toBeGreaterThanOrEqual(0);
   const parameter = ast.firstChildren[arrow];
   expect(ast.kinds[parameter]).toBe(SyntaxKind.Parameter);
-  expect(identifierTextForId(ast.parameterTypes[parameter])).toBe("number");
-  const initializer = ast.nextSiblings[ast.firstChildren[parameter]];
+  expect(typeAnnotationText(ast, parameter)).toBe("number");
+  const annotation = ast.nextSiblings[ast.firstChildren[parameter]];
+  expect(ast.kinds[annotation]).toBe(SyntaxKind.TypeReference);
+  const initializer = ast.nextSiblings[annotation];
   expect(initializer).toBeGreaterThanOrEqual(0);
   expect(ast.kinds[initializer]).toBe(SyntaxKind.NumericLiteral);
 });

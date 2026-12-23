@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { isIntegerExpression } from "../../node_modules/codegen/eval-integers";
 import { collectFunctions, functionParameterType, functionReturnType } from "../../node_modules/codegen/functions";
-import { identifierTextForId } from "../../node_modules/ast";
+import { typeAnnotationText } from "../../node_modules/ast";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
@@ -19,8 +19,8 @@ test("BigInt function annotations retain their AST parameter and return types", 
 
   const name = ast.firstChildren[declaration];
   const parameter = ast.nextSiblings[name];
-  expect(identifierTextForId(ast.parameterTypes[parameter])).toBe("bigint");
-  expect(identifierTextForId(ast.returnTypes[declaration])).toBe("bigint");
+  expect(typeAnnotationText(ast, parameter)).toBe("bigint");
+  expect(typeAnnotationText(ast, declaration)).toBe("bigint");
   expect(functionParameterType(ast, declaration, 0)).toBe("bigint");
   expect(functionReturnType(ast, declaration)).toBe("bigint");
 });

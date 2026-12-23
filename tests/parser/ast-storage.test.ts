@@ -17,8 +17,6 @@ test("new AST tables initialize index columns with complete -1 sentinels", () =>
   expect(ast.nodeCount).toBe(0);
   expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
-  expect(ast.parameterTypes).toEqual(new Int32Array(16).fill(-1));
-  expect(ast.returnTypes).toEqual(new Int32Array(16).fill(-1));
   expect(ast.tails).toEqual(new Int32Array(16).fill(-1));
   expect(ast.kinds).toEqual(new Uint8Array(16));
   expect(ast.starts).toEqual(new Uint32Array(16));
@@ -57,6 +55,8 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.starts.length).toBe(3);
   expect(ast.firstChildren[child]).toBe(initializer);
   expect("parameterInitializers" in ast).toBe(false);
+  expect("parameterTypes" in ast).toBe(false);
+  expect("returnTypes" in ast).toBe(false);
   expect(ast.tails).toBeUndefined();
   expect("lengths" in ast).toBe(false);
   expect("operatorStarts" in ast).toBe(false);
@@ -92,10 +92,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.nextSiblings[child] = -1;
   ast.starts[root] = 4;
   ast.starts[child] = 9;
-  ast.parameterTypes[root] = 2;
-  ast.parameterTypes[child] = 5;
-  ast.returnTypes[root] = 3;
-  ast.returnTypes[child] = 4;
   setNodeModifier(ast, root, SyntaxKind.ExportKeyword);
   setNodeModifier(ast, child, SyntaxKind.ConstKeyword);
   setNodeModifier(ast, child, SyntaxKind.ExportKeyword);
@@ -111,24 +107,18 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.firstChildren.length,
     ast.nextSiblings.length,
     ast.starts.length,
-    ast.parameterTypes.length,
-    ast.returnTypes.length,
     ast.modifiers.length,
-  ]).toEqual(Array(7).fill(2));
+  ]).toEqual(Array(5).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.parameterTypes).toBeInstanceOf(Int32Array);
-  expect(ast.returnTypes).toBeInstanceOf(Int32Array);
   expect(ast.modifiers).toBeInstanceOf(Uint16Array);
 
   expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
   expect(Array.from(ast.starts)).toEqual([4, 9]);
-  expect(Array.from(ast.parameterTypes)).toEqual([2, 5]);
-  expect(Array.from(ast.returnTypes)).toEqual([3, 4]);
   expect(declarationModifierKind(ast.modifiers[root])).toBe(SyntaxKind.Unknown);
   expect(exportModifierKind(ast.modifiers[root])).toBe(SyntaxKind.ExportKeyword);
   expect(declarationModifierKind(ast.modifiers[child])).toBe(SyntaxKind.ConstKeyword);

@@ -1,7 +1,8 @@
 import * as ts from "typescript";
-import { appendNode, createAstTable, setNodeModifier, internIdentifierText } from "../../node_modules/ast";
+import { appendNode, createAstTable, setNodeModifier } from "../../node_modules/ast";
 import type { AstTable } from "../../node_modules/ast";
 import { parse } from "../../node_modules/parser/parse";
+import { lex, tokenLength } from "../../node_modules/parser/lexer";
 import { Bytes } from "../../node_modules/bytes";
 import { SyntaxKind, prefixKind } from "../../node_modules/syntax";
 
@@ -113,17 +114,21 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const expression = node as ts.ConditionalExpression;
     return [expression.condition, expression.whenTrue, expression.whenFalse];
   }
-  if (kind === ts.SyntaxKind.FunctionDeclaration) {
-    const fn = node as ts.FunctionDeclaration;
+  if (kind === ts.SyntaxKind.FunctionDeclaration || kind === ts.SyntaxKind.FunctionExpression ||
+      kind === ts.SyntaxKind.ArrowFunction) {
+    const fn = node as ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction;
+    const name = "name" in fn ? fn.name : undefined;
     return [
-      ...(fn.name ? [fn.name] : []),
+      ...(name ? [name] : []),
       ...fn.parameters,
+      ...(fn.type ? [fn.type] : []),
       ...(fn.body ? [fn.body] : []),
     ];
   }
   if (kind === ts.SyntaxKind.Parameter) {
     const parameter = node as ts.ParameterDeclaration;
-    return [parameter.name, ...(parameter.initializer ? [parameter.initializer] : [])];
+    return [parameter.name, ...(parameter.type ? [parameter.type] : []),
+      ...(parameter.initializer ? [parameter.initializer] : [])];
   }
   if (kind === ts.SyntaxKind.ImportDeclaration) {
     const declaration = node as ts.ImportDeclaration;
@@ -220,11 +225,6 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   });
 }
 
-function parameterTypeId(type: ts.TypeNode | undefined): number {
-  if (!type) return -1;
-  return internIdentifierText(type.getText().replace(/\s+/g, ""));
-}
-
 export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   const text = sourceFile.text;
   const bytes = new Bytes(text.length);
@@ -258,18 +258,26 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const isSynthetic = "__ondeSynthetic" in node && node.__ondeSynthetic === true;
     const rawStart = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
     const end = node.end;
+    if (!isSynthetic && ts.isTypeNode(node)) {
+      const typeStart = byteOffsets[rawStart];
+      const typeBytes = new Bytes(0);
+      typeBytes.writeUtf8(text.slice(rawStart, end));
+      const lexical = lex(typeBytes);
+      const annotation = appendNode(table, SyntaxKind.TypeReference, parent, typeStart, 0);
+      for (let token = 0; token < lexical.tokens.tokenCount; token++) {
+        const tokenKind = lexical.tokens.kinds[token];
+        if (tokenKind === SyntaxKind.EndOfFileToken) break;
+        appendNode(table, tokenKind, annotation, typeStart + lexical.tokens.starts[token],
+          tokenLength(lexical.tokens, lexical.tokenLengths, token));
+      }
+      return;
+    }
     const isDeclaration = !isSynthetic &&
       (node.kind === ts.SyntaxKind.FunctionDeclaration || node.kind === ts.SyntaxKind.VariableStatement);
     const start = isDeclaration ? declarationStart(text, rawStart, end) : rawStart;
     const kind = isSynthetic ? node.kind : parserKind(node.kind);
     const index = appendNode(table, kind, parent, byteOffsets[start] ?? 0,
       (byteOffsets[end] ?? byteOffset) - (byteOffsets[start] ?? 0));
-    if (!isSynthetic && ts.isParameter(node))
-      table.parameterTypes[index] = parameterTypeId(node.type);
-    if (!isSynthetic && ts.isFunctionLike(node))
-      table.returnTypes[index] = parameterTypeId(
-        (node as ts.SignatureDeclaration).type,
-      );
     if (!isSynthetic) {
       switch (node.kind) {
         case ts.SyntaxKind.BinaryExpression:

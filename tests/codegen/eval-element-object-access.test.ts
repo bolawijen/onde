@@ -1,4 +1,4 @@
-import { identifierTextForId } from "../../node_modules/ast";
+import { typeAnnotationText } from "../../node_modules/ast";
 import { expect, test } from "bun:test";
 import { compile, parse } from "../harness";
 import { astNameId, astTextEquals } from "../../node_modules/codegen/ast-text";
@@ -63,7 +63,6 @@ test("AstTable SoA columns and Bytes fields expose their runtime lengths", () =>
     "function countAstColumns(table) { " +
     "return table.kinds.length + table.firstChildren.length + table.nextSiblings.length + " +
     "table.starts.length + " +
-    "table.parameterTypes.length + table.returnTypes.length + " +
     "table.modifiers.length + table.tails.length + " +
     "table.source.length; }",
   );
@@ -213,8 +212,6 @@ test("typed-array element access preserves AstTable column widths and signedness
     ["firstChildren", -4],
     ["nextSiblings", -4],
     ["starts", 4],
-    ["parameterTypes", -4],
-    ["returnTypes", -4],
     ["modifiers", 2],
     ["tails", -4],
   ] as const;
@@ -406,7 +403,7 @@ test("AstTable source parameter declaration is authoritative when cached layout 
   ctx.funcParamLayoutStates = new Uint8Array([0]);
   writeNameLocation(rootId, ctx);
 
-  expect(identifierTextForId(ast.parameterTypes[parameter])).toBe("AstTable");
+  expect(typeAnnotationText(ast, parameter)).toBe("AstTable");
   expect(astNameId(ast, parameterName, ctx)).toBe(rootId);
   expect(tableObjectAccess(ast, propertyAccess, ctx, () => false)?.offset).toBe(4 * 8);
 });
