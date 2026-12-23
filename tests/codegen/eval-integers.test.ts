@@ -145,9 +145,9 @@ test("integer analysis rejects nullish coalescing with a fractional fallback", (
 });
 
 
-test("integer analysis recognizes AstTable numeric-literal metadata columns", () => {
+test("integer analysis recognizes AstTable literal validity column", () => {
   const ast = parse(
-    "function inspect(table, node) { return table.numericLiteralSafeIntegers[node]; }",
+    "function inspect(table, node) { return table.literalValid[node]; }",
   );
   const index = ast.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
   const ctx = createContext();

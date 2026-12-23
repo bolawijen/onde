@@ -35,7 +35,6 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
   expect(ast.nodeCount).toBe(33);
   expect(ast.firstChildren[root]).toBe(1);
   expect(lastChild(ast, root)).toBe(32);
@@ -59,7 +58,6 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect(ast.nextSiblings.length).toBe(3);
   expect(ast.starts.length).toBe(3);
   expect(ast.parameterInitializers.length).toBe(3);
-  expect(ast.numericLiteralSafeIntegers.length).toBe(3);
   expect(ast.parameterInitializers[child]).toBe(initializer);
   expect(ast.tails).toBeUndefined();
   expect("lengths" in ast).toBe(false);
@@ -69,6 +67,8 @@ test("finalized AST trims columns and rejects mutation", () => {
   expect("owners" in ast).toBe(false);
   expect("nameIds" in ast).toBe(false);
   expect("ends" in ast).toBe(false);
+  expect("numericValues" in ast).toBe(false);
+  expect("numericLiteralSafeIntegers" in ast).toBe(false);
   expect("lastChildren" in ast).toBe(false);
   expect("statements" in ast).toBe(false);
   expect(lastChild(ast, root)).toBe(child);
@@ -90,10 +90,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   ast.nextSiblings[child] = -1;
   ast.starts[root] = 4;
   ast.starts[child] = 9;
-  ast.numericValues[root] = 12.5;
-  ast.numericValues[child] = -3.25;
-  ast.numericLiteralSafeIntegers[root] = 1;
-  ast.numericLiteralSafeIntegers[child] = 0;
   ast.literalStarts[root] = 7;
   ast.literalStarts[child] = 11;
   ast.literalLengths[root] = 2;
@@ -121,8 +117,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.firstChildren.length,
     ast.nextSiblings.length,
     ast.starts.length,
-    ast.numericValues.length,
-    ast.numericLiteralSafeIntegers.length,
     ast.literalStarts.length,
     ast.literalLengths.length,
     ast.literalValid.length,
@@ -130,14 +124,12 @@ test("finalized AST copies every typed column and preserves values and sentinels
     ast.parameterInitializers.length,
     ast.returnTypes.length,
     ast.modifiers.length,
-  ]).toEqual(Array(13).fill(2));
+  ]).toEqual(Array(11).fill(2));
 
   expect(ast.kinds).toBeInstanceOf(Uint8Array);
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.numericValues).toBeInstanceOf(Float64Array);
-  expect(ast.numericLiteralSafeIntegers).toBeInstanceOf(Uint8Array);
   expect(ast.literalStarts).toBeInstanceOf(Uint32Array);
   expect(ast.literalLengths).toBeInstanceOf(Uint32Array);
   expect(ast.literalValid).toBeInstanceOf(Uint8Array);
@@ -149,8 +141,6 @@ test("finalized AST copies every typed column and preserves values and sentinels
   expect(Array.from(ast.firstChildren)).toEqual([child, -1]);
   expect(Array.from(ast.nextSiblings)).toEqual([-1, -1]);
   expect(Array.from(ast.starts)).toEqual([4, 9]);
-  expect(Array.from(ast.numericValues)).toEqual([12.5, -3.25]);
-  expect(Array.from(ast.numericLiteralSafeIntegers)).toEqual([1, 0]);
   expect(Array.from(ast.literalStarts)).toEqual([7, 11]);
   expect(Array.from(ast.literalLengths)).toEqual([2, 3]);
   expect(Array.from(ast.literalValid)).toEqual([1, 0]);
@@ -172,7 +162,7 @@ test("empty AST parent has no last child", () => {
   expect(lastChild(ast, root)).toBe(-1);
 });
 
-test("numeric literal safe-integer classification is stored in the AST column", () => {
+test("numeric literal safe-integer classification is derived from source", () => {
   const ast = parseSource(
     "const safe = 9007199254740991; const tooLarge = 9007199254740992; " +
     "const fraction = 1.25; const exponent = 1e3; const hex = 0x10;",

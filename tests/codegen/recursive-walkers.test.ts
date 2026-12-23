@@ -128,10 +128,10 @@ test("table typeof inference is bounded on deep acyclic conditional trees", () =
   const literal = table.kinds.findIndex(kind => kind === SyntaxKind.TrueKeyword);
   const start = table.starts[literal];
   const length = nodeLength(table, literal);
-  const makeTrue = () => appendNode(table, SyntaxKind.TrueKeyword, -1, start, length, false);
+  const makeTrue = () => appendNode(table, SyntaxKind.TrueKeyword, -1, start, length);
   let expression = makeTrue();
   for (let depth = 0; depth < 160; depth++) {
-    const parent = appendNode(table, SyntaxKind.ConditionalExpression, -1, start, length, false);
+    const parent = appendNode(table, SyntaxKind.ConditionalExpression, -1, start, length);
     attachChild(table, parent, makeTrue());
     attachChild(table, parent, expression);
     attachChild(table, parent, makeTrue());
@@ -153,9 +153,9 @@ function appendNestedObjectProperties(table: ReturnType<typeof parse>, root: num
   const nestedLength = nodeLength(table, nested);
   let current = nested;
   for (let depth = 0; depth < count; depth++) {
-    const nextProperty = appendNode(table, SyntaxKind.PropertyAssignment, -1, propertyStart, propertyLength, false);
-    const nextName = appendNode(table, SyntaxKind.Identifier, -1, nameStart, nameLength, false);
-    const nextObject = appendNode(table, SyntaxKind.ObjectLiteralExpression, -1, nestedStart, nestedLength, false);
+    const nextProperty = appendNode(table, SyntaxKind.PropertyAssignment, -1, propertyStart, propertyLength);
+    const nextName = appendNode(table, SyntaxKind.Identifier, -1, nameStart, nameLength);
+    const nextObject = appendNode(table, SyntaxKind.ObjectLiteralExpression, -1, nestedStart, nestedLength);
     attachChild(table, nextProperty, nextName);
     attachChild(table, nextProperty, nextObject);
     attachChild(table, current, nextProperty);
