@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { compileAndRun } from "../harness";
 
+test("console.log writes a source-backed string literal", async () => {
+  const result = await compileAndRun('console.log("hello, world");\\n');
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("hello, world\\n");
+  expect(result.stderr).toBe("");
+});
+
 test("console.log formats a positive runtime integer", async () => {
   const result = await compileAndRun("let value = 0;\nvalue = value + 42;\nconsole.log(value);\n");
   expect(result.exitCode).toBe(0);
