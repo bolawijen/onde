@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { lex, lexEach, tokenLength } from "../../node_modules/parser/lexer";
+import { lex, lexInto, tokenLength } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 
 test("lexer helpers preserve token indexes, starts, and variable token lengths", () => {
@@ -182,21 +182,17 @@ test("source windows stop comments and identifiers at file boundaries", () => {
   expect(comment.tokens.starts[0]).toBe(17);
 });
 
-test("lexer streams each token without retaining full token columns", () => {
+test("lexer writes token triples directly into a caller-owned buffer", () => {
   const sourceText = 'const value = /a+/g; console.log("ready", 42);';
   const source = new Bytes(new TextEncoder().encode(sourceText));
   const retained = lex(source);
-  const streamed: { kind: number; start: number; length: number }[] = [];
-  const count = lexEach(source, (kind, start, length) => {
-    streamed.push({ kind, start, length });
-  });
+  const output = new Uint32Array((source.length + 1) * 3);
+  const count = lexInto(source, output);
 
   expect(count).toBe(retained.tokens.tokenCount);
-  expect(streamed.map((token) => token.kind))
-    .toEqual(Array.from(retained.tokens.kinds.slice(0, retained.tokens.tokenCount)));
-  expect(streamed.map((token) => token.start))
-    .toEqual(Array.from(retained.tokens.starts.slice(0, retained.tokens.tokenCount)));
-  expect(streamed.map((token) => token.length))
-    .toEqual(Array.from({ length: retained.tokens.tokenCount }, (_, index) =>
-      tokenLength(retained.tokens, retained.tokenLengths, index)));
+  for (let index = 0; index < count; index++) {
+    expect(output[index * 3]).toBe(retained.tokens.kinds[index]);
+    expect(output[index * 3 + 1]).toBe(retained.tokens.starts[index]);
+    expect(output[index * 3 + 2]).toBe(tokenLength(retained.tokens, retained.tokenLengths, index));
+  }
 });
