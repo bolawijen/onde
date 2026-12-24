@@ -1,30 +1,40 @@
 
 import { test, expect } from "bun:test";
-import { lex } from "../../node_modules/parser/lexer";
+import { lexIntoColumns } from "../../node_modules/parser/lexer";
 import { toBytes } from "../harness";
 import { parse } from "../../node_modules/parser/parse";
 import { SyntaxKind, isBinaryKind } from "../../node_modules/syntax";
 import { parentIndices } from "../harness";
 
-test("stores token kinds and source spans", () => {
-  const { tokens, tokenLengths } = lex(toBytes("let x=7;"));
-  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.kinds[index])).toEqual([
+test("stores token kinds and source spans in caller-owned columns", () => {
+  const source = toBytes("let x=7;");
+  const capacity = source.length + 1;
+  const kinds = new Uint8Array(capacity);
+  const starts = new Uint32Array(capacity);
+  const lengths = new Uint32Array(capacity);
+  const tokenCount = lexIntoColumns(source, kinds, starts, lengths);
+  expect(Array.from(kinds.slice(0, tokenCount))).toEqual([
     SyntaxKind.LetKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
-  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.starts[index])).toEqual([0, 4, 5, 6, 7, 8]);
-  expect(Array.from({ length: tokens.tokenLengthCount }, (_, index) => tokenLengths[index])).toEqual([1, 1, 3, 1]);
+  expect(Array.from(starts.slice(0, tokenCount))).toEqual([0, 4, 5, 6, 7, 8]);
+  expect(Array.from(lengths.slice(0, tokenCount))).toEqual([3, 1, 1, 1, 1, 0]);
 });
 
 
-test("stores token kinds and source spans", () => {
-  const { tokens, tokenLengths } = lex(toBytes("const y = 8;"));
-  expect(Array.from(tokens.kinds).slice(0, tokens.tokenCount)).toEqual([
+test("stores dense token lengths for keywords, identifiers, and literals", () => {
+  const source = toBytes("const y = 8;");
+  const capacity = source.length + 1;
+  const kinds = new Uint8Array(capacity);
+  const starts = new Uint32Array(capacity);
+  const lengths = new Uint32Array(capacity);
+  const tokenCount = lexIntoColumns(source, kinds, starts, lengths);
+  expect(Array.from(kinds.slice(0, tokenCount))).toEqual([
     SyntaxKind.ConstKeyword, SyntaxKind.Identifier, SyntaxKind.EqualsToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken, SyntaxKind.EndOfFileToken,
   ]);
-  expect(Array.from(tokens.starts).slice(0, tokens.tokenCount)).toEqual([0, 6, 8, 10, 11, 12]);
-  expect(Array.from(tokenLengths).slice(0, tokens.tokenLengthCount)).toEqual([1, 1, 3, 1]);
+  expect(Array.from(starts.slice(0, tokenCount))).toEqual([0, 6, 8, 10, 11, 12]);
+  expect(Array.from(lengths.slice(0, tokenCount))).toEqual([5, 1, 1, 1, 1, 0]);
 });
 
 test("stores a property assignment expression", () => {
