@@ -155,3 +155,29 @@ test("lexer reports malformed numeric exponents as SyntaxError instances", () =>
   const source = new Bytes(new TextEncoder().encode("1e"));
   expect(() => lex(source)).toThrow(SyntaxError);
 });
+
+
+test("lexes a source window with absolute offsets and bounded lookahead", () => {
+  const source = new Bytes(0);
+  source.writeUtf8("prefixalpha>>=suffix");
+  const result = lex(source, 6, 12);
+  expect(Array.from(result.tokens.kinds.slice(0, result.tokens.tokenCount))).toEqual([
+    SyntaxKind.Identifier, SyntaxKind.GreaterThanToken, SyntaxKind.EndOfFileToken,
+  ]);
+  expect(Array.from(result.tokens.starts.slice(0, result.tokens.tokenCount))).toEqual([6, 11, 12]);
+  expect(tokenLength(result.tokens, result.tokenLengths, 0)).toBe(5);
+  const empty = lex(source, 12, 12);
+  expect(empty.tokens.tokenCount).toBe(1);
+  expect(empty.tokens.starts[0]).toBe(12);
+  expect(() => lex(source, 12, 11)).toThrow(RangeError);
+});
+
+test("source windows stop comments and identifiers at file boundaries", () => {
+  const source = new Bytes(0);
+  source.writeUtf8("wordnext//commentconst x = 1;");
+  const word = lex(source, 0, 4);
+  expect(tokenLength(word.tokens, word.tokenLengths, 0)).toBe(4);
+  const comment = lex(source, 8, 17);
+  expect(comment.tokens.tokenCount).toBe(1);
+  expect(comment.tokens.starts[0]).toBe(17);
+});
