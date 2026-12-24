@@ -14,7 +14,7 @@ test("function overload signatures do not consume the implementation body", () =
   const ast = parseBuffer(new TextEncoder().encode(
     "function format(value: string): string; function format(value: number): number; function format(value: any): any { return value; }",
   ));
-  const declarations = Array.from({ length: ast.nodeCount }, (_, index) => index)
+  const declarations = Array.from({ length: ast.nodeCount[0] }, (_, index) => index)
     .filter((index) => ast.kinds[index] === SyntaxKind.FunctionDeclaration);
 
   expect(declarations).toHaveLength(3);
@@ -27,7 +27,7 @@ test("function overload signatures do not consume the implementation body", () =
 
 test("if statements accept a single return statement body", () => {
   const ast = parseBuffer(new TextEncoder().encode("function read(value: string) { if (value) return value; }"));
-  const branch = Array.from({ length: ast.nodeCount }, (_, index) => index)
+  const branch = Array.from({ length: ast.nodeCount[0] }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.IfStatement);
 
   expect(branch).toBeDefined();
@@ -38,7 +38,7 @@ test("if statements accept a single return statement body", () => {
 
 test("postfix access continues after a parenthesized expression", () => {
   const ast = parseBuffer(new TextEncoder().encode('const launcher = (argv[1] ?? "").replaceAll("\\\\", "/");'));
-  const access = Array.from({ length: ast.nodeCount }, (_, index) => index)
+  const access = Array.from({ length: ast.nodeCount[0] }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
 
   expect(access).toBeDefined();
@@ -48,7 +48,7 @@ test("postfix access continues after a parenthesized expression", () => {
 
 test("new expressions retain their constructor call and arguments in the AST", () => {
   const ast = parseBuffer(new TextEncoder().encode("const value = new Bytes(32);"));
-  const expression = Array.from({ length: ast.nodeCount }, (_, index) => index)
+  const expression = Array.from({ length: ast.nodeCount[0] }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.NewExpression);
 
   expect(expression).toBeDefined();
@@ -62,7 +62,7 @@ test("new expressions retain their constructor call and arguments in the AST", (
 
 test("while statements retain condition and body", () => {
   const ast = parseBuffer(new TextEncoder().encode("while (cursor < end) cursor++;"));
-  const loop = Array.from({ length: ast.nodeCount }, (_, index) => index)
+  const loop = Array.from({ length: ast.nodeCount[0] }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.WhileStatement);
 
   expect(loop).toBeDefined();
@@ -74,7 +74,7 @@ test("while statements retain condition and body", () => {
 
 test("contextual type keyword can be used as an expression identifier", () => {
   const ast = parseBuffer(new TextEncoder().encode("const type = 1; const result = type === 1;"));
-  const identifiers = Array.from({ length: ast.nodeCount }, (_, index) => index)
+  const identifiers = Array.from({ length: ast.nodeCount[0] }, (_, index) => index)
     .filter((index) => ast.kinds[index] === SyntaxKind.Identifier);
 
   expect(identifiers.length).toBeGreaterThanOrEqual(3);
@@ -82,7 +82,7 @@ test("contextual type keyword can be used as an expression identifier", () => {
 
 test("type assertions are skipped before parenthesized postfix access", () => {
   const ast = parseBuffer(new TextEncoder().encode("const size = (value as ts.StringLiteral).length;"));
-  const access = Array.from({ length: ast.nodeCount }, (_, index) => index)
+  const access = Array.from({ length: ast.nodeCount[0] }, (_, index) => index)
     .find((index) => ast.kinds[index] === SyntaxKind.PropertyAccessExpression);
 
   expect(access).toBeDefined();

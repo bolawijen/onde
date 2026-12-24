@@ -607,7 +607,7 @@ test("conditional expression validates destination before inspecting malformed A
   let thrown: unknown;
 
   try {
-    conditionalExpression(16, ast, ctx, ast.nodeCount, {
+    conditionalExpression(16, ast, ctx, ast.nodeCount[0], {
       resolveCondition: () => {
         throw new Error("resolver must not run");
       },

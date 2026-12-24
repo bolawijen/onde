@@ -17,7 +17,7 @@ test("parser reads only the logical length of a wrapped buffer", () => {
 
   expect(ast.source).toBe(bytes);
   expect(ast.kinds[0]).toBe(SyntaxKind.SourceFile);
-  expect(ast.nodeCount).toBe(5);
+  expect(ast.nodeCount[0]).toBe(5);
   expect(nodeLength(ast, 0)).toBe(source.length);
 });
 
@@ -50,7 +50,7 @@ test("parser handles empty and exact-capacity wrapped buffers", () => {
   const text = "value;";
   const exact = parse(new Bytes(utf8(text)));
 
-  expect(empty.nodeCount).toBe(1);
+  expect(empty.nodeCount[0]).toBe(1);
   expect(nodeLength(empty, 0)).toBe(0);
   expect(exact.source.length).toBe(text.length);
   expect(nodeLength(exact, 0)).toBe(text.length);

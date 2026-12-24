@@ -292,7 +292,7 @@ test("parses mixed top-level declaration dispatch after type-only exports", () =
     "function run() {}",
   ].join("\n");
   const ast = parse(toBytes(source));
-  const kinds = Array.from(ast.kinds.slice(0, ast.nodeCount));
+  const kinds = Array.from(ast.kinds.slice(0, ast.nodeCount[0]));
 
   for (const kind of [
     SyntaxKind.ExportDeclaration,

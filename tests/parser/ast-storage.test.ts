@@ -14,7 +14,9 @@ import type { CompilerContext } from "../../node_modules/codegen/context";
 test("new AST tables initialize index columns with complete -1 sentinels", () => {
   const ast = createAstTable(new Bytes(0));
 
-  expect(ast.nodeCount).toBe(0);
+  expect(ast.nodeCount).toBeInstanceOf(Int32Array);
+  expect(ast.nodeCount).toHaveLength(1);
+  expect(Atomics.load(ast.nodeCount, 0)).toBe(0);
   expect(ast.firstChildren).toEqual(new Int32Array(16).fill(-1));
   expect(ast.nextSiblings).toEqual(new Int32Array(16).fill(-1));
   expect(ast.kinds).toEqual(new Uint8Array(16));
@@ -31,7 +33,7 @@ test("AST storage stays in typed columns and grows past its initial capacity", (
   expect(ast.firstChildren).toBeInstanceOf(Int32Array);
   expect(ast.nextSiblings).toBeInstanceOf(Int32Array);
   expect(ast.starts).toBeInstanceOf(Uint32Array);
-  expect(ast.nodeCount).toBe(33);
+  expect(ast.nodeCount[0]).toBe(33);
   expect(ast.firstChildren[root]).toBe(1);
   expect(lastChild(ast, root)).toBe(32);
   // Newly allocated Int32 columns preserve the -1 sentinel outside nodeCount.
@@ -410,7 +412,7 @@ test("multiple files append directly into one AST arena with global node IDs", (
   const ast = createAstTable(source);
   const first = parseInto(ast, 0, secondStart);
   const firstDeclaration = ast.firstChildren[ast.firstChildren[first]];
-  const count = ast.nodeCount;
+  const count = ast.nodeCount[0];
   const second = parseInto(ast, secondStart, source.length);
   expect(first).toBe(0);
   expect(second).toBe(count);
@@ -422,7 +424,7 @@ test("multiple files append directly into one AST arena with global node IDs", (
   expect(ast.firstChildren[ast.firstChildren[first]]).toBe(firstDeclaration);
   expect(ast.starts[ast.firstChildren[secondDeclaration]]).toBe(secondStart + 6);
   finalizeAstTable(ast);
-  expect(ast.kinds.length).toBe(ast.nodeCount);
+  expect(ast.kinds.length).toBe(ast.nodeCount[0]);
   expect(ast.kinds[secondDeclaration]).toBe(SyntaxKind.VariableDeclaration);
 });
 
@@ -443,6 +445,15 @@ test("template expressions allocate in the caller's global arena", () => {
   expect(ast.starts[expression]).toBe(start + "const message = `result: ${".length);
   expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.Identifier);
   expect(ast.kinds[ast.nextSiblings[expression]]).toBe(SyntaxKind.TemplateTail);
-  expect(Array.from(ast.kinds.slice(root, ast.nodeCount)).filter(k => k === SyntaxKind.SourceFile)).toHaveLength(1);
+  expect(Array.from(ast.kinds.slice(root, ast.nodeCount[0])).filter(k => k === SyntaxKind.SourceFile)).toHaveLength(1);
   finalizeAstTable(ast);
+});
+
+
+test("appendNode reserves IDs through the arena's single atomic counter", () => {
+  const arena = createAstTable(new Bytes(0));
+  expect(appendNode(arena, SyntaxKind.SourceFile, -1, 0, 0)).toBe(0);
+  expect(appendNode(arena, SyntaxKind.SourceFile, -1, 0, 0)).toBe(1);
+  expect(Atomics.load(arena.nodeCount, 0)).toBe(2);
+  expect(finalizeAstTable(arena).kinds.length).toBe(2);
 });

@@ -174,7 +174,7 @@ test("TypeScript frontend omits nested type nodes from runtime AST tables", () =
     `type Callback = (value: string | undefined) => string;\nfunction identity(value: string | undefined) { return value; }\nconst wrap = (value: string | undefined) => value;`,
   ) as import("typescript").SourceFile);
   const identifiers: string[] = [];
-  for (let node = 0; node < source.nodeCount; node++) {
+  for (let node = 0; node < source.nodeCount[0]; node++) {
     if (source.kinds[node] !== SyntaxKind.Identifier) continue;
     identifiers.push(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
   }

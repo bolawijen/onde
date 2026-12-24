@@ -17,13 +17,13 @@ test("rejects a cyclic sibling link before compiler traversal", () => {
 
 test("rejects a child index outside the AST node table", () => {
   const ast = parse(toBytes("const value = 1;"));
-  ast.firstChildren[0] = ast.nodeCount;
+  ast.firstChildren[0] = ast.nodeCount[0];
   expect(() => validateAstTable(ast)).toThrow(/outside the node table/);
 });
 
-test("rejects a fractional AST node count before traversal", () => {
+test("rejects a negative AST node count before traversal", () => {
   const ast = parse(toBytes("const value = 1;"));
-  ast.nodeCount = 1.5;
+  ast.nodeCount[0] = -1;
   expect(() => validateAstTable(ast)).toThrow("AST table has invalid structural columns");
 });
 

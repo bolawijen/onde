@@ -55,8 +55,8 @@ export function parse(src: string): AstTableProxy {
 // Test-only views reconstruct the old convenience columns from the packed
 // child links. The production AST keeps only first-child and next-sibling.
 export function parentIndices(ast: AstTable): number[] {
-  const parents = new Array<number>(ast.nodeCount).fill(-1);
-  for (let parent = 0; parent < ast.nodeCount; parent++) {
+  const parents = new Array<number>(ast.nodeCount[0]).fill(-1);
+  for (let parent = 0; parent < ast.nodeCount[0]; parent++) {
     for (let child = ast.firstChildren[parent]; child !== -1; child = ast.nextSiblings[child])
       parents[child] = parent;
   }
