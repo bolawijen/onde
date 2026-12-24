@@ -5,7 +5,7 @@ import {
   finalizeAstTable, lastChild, nodeLength, numericLiteralIsSafeInteger, numericLiteralValue,
   declarationModifierKind, exportModifierKind,
 } from "../../node_modules/ast";
-import { parse } from "../../node_modules/parser/parse";
+import { parse, parseInto } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { astInternId, astNameId } from "../../node_modules/codegen/ast-text";
 import { internTextEquals, readInternText, readQualifiedInternId, writeIntern } from "../../node_modules/codegen/name";
@@ -399,4 +399,29 @@ test("native parser stores declaration and export syntax kinds together", () => 
   expect(declarationModifierKind(ast, second)).toBe(SyntaxKind.LetKeyword);
   expect(exportModifierKind(ast, second)).toBe(SyntaxKind.Unknown);
   expect(declarationModifierKind(ast, third)).toBe(SyntaxKind.VarKeyword);
+});
+
+
+test("multiple files append directly into one AST arena with global node IDs", () => {
+  const source = new Bytes(0);
+  source.writeUtf8("const first = 1;\n");
+  const secondStart = source.length;
+  source.writeUtf8("const second = 2;\n");
+  const ast = createAstTable(source);
+  const first = parseInto(ast, 0, secondStart);
+  const firstDeclaration = ast.firstChildren[ast.firstChildren[first]];
+  const count = ast.nodeCount;
+  const second = parseInto(ast, secondStart, source.length);
+  expect(first).toBe(0);
+  expect(second).toBe(count);
+  expect(ast.kinds[first]).toBe(SyntaxKind.SourceFile);
+  expect(ast.kinds[second]).toBe(SyntaxKind.SourceFile);
+  expect(ast.starts[second]).toBe(secondStart);
+  const secondDeclaration = ast.firstChildren[ast.firstChildren[second]];
+  expect(secondDeclaration).toBeGreaterThan(second);
+  expect(ast.firstChildren[ast.firstChildren[first]]).toBe(firstDeclaration);
+  expect(ast.starts[ast.firstChildren[secondDeclaration]]).toBe(secondStart + 6);
+  finalizeAstTable(ast);
+  expect(ast.kinds.length).toBe(ast.nodeCount);
+  expect(ast.kinds[secondDeclaration]).toBe(SyntaxKind.VariableDeclaration);
 });
