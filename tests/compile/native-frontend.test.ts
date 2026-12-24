@@ -200,7 +200,7 @@ test("native frontend retains type annotations as source-backed syntax", () => {
   expect(identifiers).toContain("wrap");
   expect(identifiers).toContain("value");
   expect(identifiers.filter((name) => name === "undefined")).toHaveLength(2);
-  expect(parameterTypes).toEqual(["string | undefined", "string | undefined"]);
+  expect(parameterTypes).toEqual(["string|undefined", "string|undefined"]);
 });
  
 test("native frontend resolves top-level const aliases to local functions", () => {

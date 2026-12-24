@@ -16,7 +16,7 @@ import type * as ts from "typescript";
 import { moduleDefinitions as globalModuleDefinitions } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
-import { readGlobalNameOffset, readIntern } from "../../node_modules/codegen/name";
+import { readGlobalNameOffset, readGlobalNameRegister, readIntern, readNumericConstant } from "../../node_modules/codegen/name";
 
 const globalModules = loadModules(globalModuleDefinitions);
 
@@ -701,7 +701,10 @@ test("linker folds imported bitwise numeric constants without global registers",
   ]);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.vars).toHaveLength(1);
+  const maskId = readIntern("MASK", ctx);
+  expect(readNumericConstant(maskId, ctx)).toBe(3);
+  expect(readGlobalNameRegister(maskId, ctx)).toBeUndefined();
+  expect(readGlobalNameRegister(readIntern("result", ctx), ctx)).toBeDefined();
   expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toContain(3);
 });
 
@@ -711,7 +714,8 @@ test("linker skips unreferenced exported object constants", () => {
   ]);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.vars).toHaveLength(1);
+  expect(readGlobalNameRegister(readIntern("CmpOp", ctx), ctx)).toBeUndefined();
+  expect(readGlobalNameRegister(readIntern("result", ctx), ctx)).toBeDefined();
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
