@@ -17,7 +17,7 @@ test("parser reads only the logical length of a wrapped buffer", () => {
 
   expect(ast.source).toBe(bytes);
   expect(ast.kinds[0]).toBe(SyntaxKind.SourceFile);
-  expect(ast.nodeCount[0]).toBe(5);
+  expect(ast.nodeCount[0]).toBe(6);
   expect(nodeLength(ast, 0)).toBe(source.length);
 });
 

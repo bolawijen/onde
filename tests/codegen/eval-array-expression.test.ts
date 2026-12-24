@@ -197,7 +197,7 @@ test("Array.indexOf searches native numeric arrays", () => {
 
 test("Array.indexOf searches aliased CompilerContext word arrays", () => {
   const ctx = compile(
-    "function findVariable(ctx, id) { const values = ctx.vars; return values.indexOf(id); }",
+    "function findVariable(ctx, id) { const values = ctx.namespaceImportIds; return values.indexOf(id); }",
   );
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);

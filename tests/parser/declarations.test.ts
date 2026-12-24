@@ -155,16 +155,24 @@ test("parses contextual keywords as variable references", () => {
   expect(() => parse(toBytes("const from = 1, of = from;"))).not.toThrow();
 });
 
-test("parses object and array binding declarations", () => {
-  for (const source of [
-    "const { line, character, } = position;",
-    "let [first, , [nested]] = values;",
-    "const { value: renamed } = record;",
-  ]) {
-    const ast = parse(toBytes(source));
-    expect(ast.kinds).toContain(SyntaxKind.BindingElement);
-    expect(ast.kinds).toContain(source.includes("{") ? SyntaxKind.ObjectBindingPattern : SyntaxKind.ArrayBindingPattern);
-  }
+test("parses object binding declarations", () => {
+  const ast = parse(toBytes("const { line, character, } = position;"));
+  expect(ast.kinds).toContain(SyntaxKind.ObjectBindingPattern);
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.Identifier)).toHaveLength(3);
+});
+
+test("parses array binding declarations", () => {
+  const ast = parse(toBytes("let [first, , [nested]] = values;"));
+  expect(ast.kinds).toContain(SyntaxKind.ArrayBindingPattern);
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.Identifier)).toHaveLength(3);
+});
+
+test("parses object binding aliases", () => {
+  const ast = parse(toBytes("const { value: renamed } = record;"));
+  const alias = ast.kinds.indexOf(SyntaxKind.BindingAlias);
+  expect(ast.kinds).toContain(SyntaxKind.ObjectBindingPattern);
+  expect(alias).toBeGreaterThanOrEqual(0);
+  expect(ast.kinds.filter((kind) => kind === SyntaxKind.Identifier)).toHaveLength(3);
 });
 
 test("rejects incomplete object binding declarations", () => {

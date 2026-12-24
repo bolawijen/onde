@@ -4,7 +4,7 @@ import { allocBytesFromCString, byteInstanceCapacity, bytesTableCall } from "../
 import { bufferLoad } from "../../node_modules/codegen/array";
 import { createContext } from "../../node_modules/codegen/context";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
+import { writeGlobalNameRegister, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 import { movImm } from "../../node_modules/codegen/control-flow";
 import { numericLiteralValue } from "../../node_modules/ast";
 import { allocBytesFromSourceLengthById } from "../../node_modules/codegen/bytes";
@@ -36,7 +36,8 @@ test("buffer lowering resolves dynamic index names through the active compiler c
   const ctx = createContext();
   const bufferName = writeIntern("buffer", ctx);
   const indexName = writeIntern("index", ctx);
-  ctx.vars.push(bufferName, indexName);
+  writeGlobalNameRegister(bufferName, ctx);
+  writeGlobalNameRegister(indexName, ctx);
   ctx.bufferSizes[bufferName] = 1;
   ctx.bufferSigned[bufferName] = 0;
 
@@ -54,7 +55,7 @@ test("buffer lowering resolves dynamic index names through the active compiler c
 test("Bytes(source.length) emits a runtime-sized byte buffer", () => {
   const ctx = createContext();
   const sourceId = writeIntern("source", ctx);
-  ctx.vars.push(sourceId);
+  writeGlobalNameRegister(sourceId, ctx);
   const sourceLocation = writeNameLocation(sourceId, ctx);
   expect(sourceLocation).toBeDefined();
 
@@ -70,7 +71,7 @@ test("Bytes(source.length) emits a runtime-sized byte buffer", () => {
 test("Bytes.push appends one byte when the source-sized capacity is available", () => {
   const ctx = createContext();
   const bytesId = writeIntern("bytes", ctx);
-  ctx.vars.push(bytesId);
+  writeGlobalNameRegister(bytesId, ctx);
   writeNameLocation(bytesId, ctx);
   ctx.bufferSizes[bytesId] = 1;
   ctx.arrayVars[bytesId] = 1;
@@ -90,7 +91,7 @@ test("Bytes.push appends one byte when the source-sized capacity is available", 
 test("Bytes.setUint32 appends four little-endian bytes", () => {
   const ctx = createContext();
   const bytesId = writeIntern("bytes", ctx);
-  ctx.vars.push(bytesId);
+  writeGlobalNameRegister(bytesId, ctx);
   writeNameLocation(bytesId, ctx);
   ctx.bufferSizes[bytesId] = 1;
   ctx.arrayVars[bytesId] = 1;
@@ -111,7 +112,8 @@ test("Bytes capacities can scale from a runtime source length", () => {
   const ctx = createContext();
   const sourceId = writeIntern("source", ctx);
   const bytesId = writeIntern("bytes", ctx);
-  ctx.vars.push(sourceId, bytesId);
+  writeGlobalNameRegister(sourceId, ctx);
+  writeGlobalNameRegister(bytesId, ctx);
   writeNameLocation(sourceId, ctx);
   const ast = parse("const bytes = new Bytes((source.length + 1) * 4);");
   const initializer = ast.kinds.findIndex((kind) => kind === SyntaxKind.NewExpression);
@@ -124,7 +126,8 @@ test("Bytes.writeUtf8 copies a runtime C string and publishes its logical length
   const ctx = createContext();
   const sourceId = writeIntern("source", ctx);
   const bytesId = writeIntern("bytes", ctx);
-  ctx.vars.push(sourceId, bytesId);
+  writeGlobalNameRegister(sourceId, ctx);
+  writeGlobalNameRegister(bytesId, ctx);
   writeNameLocation(sourceId, ctx);
   writeNameLocation(bytesId, ctx);
   ctx.bufferSizes[bytesId] = 1;

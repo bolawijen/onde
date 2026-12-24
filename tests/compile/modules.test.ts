@@ -16,7 +16,7 @@ import type * as ts from "typescript";
 import { moduleDefinitions as globalModuleDefinitions } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
-import { readIntern } from "../../node_modules/codegen/name";
+import { readGlobalNameOffset, readIntern } from "../../node_modules/codegen/name";
 
 const globalModules = loadModules(globalModuleDefinitions);
 
@@ -387,9 +387,8 @@ test("named value import resolves the dependency array storage", () => {
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   const itemsId = readIntern("items", ctx);
-  const itemsIndex = ctx.identifiers.indexOf(itemsId);
-  expect(itemsIndex).toBeGreaterThanOrEqual(0);
-  expect(ctx.identifierOffsets[itemsIndex]).toBeGreaterThanOrEqual(0);
+  expect(itemsId).toBeGreaterThanOrEqual(0);
+  expect(readGlobalNameOffset(itemsId, ctx)).toBeGreaterThanOrEqual(0);
   expect(ctx.callFuncs).toEqual([0]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });

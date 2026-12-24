@@ -18,11 +18,11 @@ test("links nested property access nodes", () => {
   expect(nodeLength(ast, 6)).toBe(20);
 });
 
-test("links nested property access nodes", () => {
+test("links optional nested property access nodes", () => {
   const ast = parse(toBytes("process.env?.NODE_ENV;"));
   expect(Array.from(ast.kinds.slice(-5))).toEqual([
     SyntaxKind.Identifier, SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
-    SyntaxKind.Identifier, SyntaxKind.PropertyAccessExpression,
+    SyntaxKind.Identifier, SyntaxKind.OptionalPropertyAccessExpression,
   ]);
   expect(parentIndices(ast).slice(-5)).toEqual([4, 4, 6, 6, 1]);
   expect(ast.starts[4]).toBe(0);

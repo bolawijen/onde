@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import * as ts from "typescript";
 import createContext from "../../node_modules/codegen/context";
-import { writeIntern } from "../../node_modules/codegen/name";
+import { writeIntern, writeNumericConstant } from "../../node_modules/codegen/name";
 import { isIntegerExpression } from "../../node_modules/codegen/eval-integers";
 import {
   isBooleanConditionSupported,
@@ -119,8 +119,7 @@ test("boolean conditions accept numeric namespace property operands", () => {
   ctx.namespaceConstantCounts.push(1);
   ctx.namespaceConstantMemberIds.push(memberId);
   ctx.namespaceConstantValueIds.push(constantId);
-  ctx.constantIds.push(constantId);
-  ctx.constantValues.push(SyntaxKind.Identifier);
+  writeNumericConstant(constantId, SyntaxKind.Identifier, ctx);
 
   expect(isIntegerExpression(ast, property, ctx)).toBe(true);
   expect(isBooleanConditionSupported(ast, comparison, ctx)).toBe(true);

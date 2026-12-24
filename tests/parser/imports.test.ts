@@ -98,13 +98,13 @@ test("rejects anonymous default export expressions until expression exports are 
 
 test("erases type-only named re-exports from the runtime AST", () => {
   const ast = parse('export type { LinkedImport, LinkedSource as Source } from "./module-resolution";');
-  expect(ast.nodeCount).toBe(1);
+  expect(ast.nodeCount[0]).toBe(1);
   expect(ast.kinds[0]).toBe(SyntaxKind.SourceFile);
 });
 
 test("erases type-only namespace re-exports from the runtime AST", () => {
   const ast = parse('export type * as Types from "./types";');
-  expect(ast.nodeCount).toBe(1);
+  expect(ast.nodeCount[0]).toBe(1);
   expect(ast.kinds[0]).toBe(SyntaxKind.SourceFile);
 });
 

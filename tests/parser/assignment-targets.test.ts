@@ -95,12 +95,14 @@ describe("assignment", () => {
       SyntaxKind.VariableDeclaration,
       SyntaxKind.Identifier,
       SyntaxKind.NumericLiteral,
+      SyntaxKind.ConstKeyword,
       SyntaxKind.VariableStatement,
       SyntaxKind.VariableDeclaration,
       SyntaxKind.Identifier,
       SyntaxKind.NumericLiteral,
+      SyntaxKind.LetKeyword,
     ]);
-    expect(parentIndices(ast)).toEqual([-1, 0, 1, 2, 2, 0, 5, 6, 6]);
+    expect(parentIndices(ast)).toEqual([-1, 0, 1, 2, 2, 1, 0, 6, 7, 7, 6]);
     expect(indexOf.Identifier("fixed")).toBe(6);
     expect(indexOf.Identifier("mutable")).toBe(21);
   });

@@ -2,8 +2,8 @@ import { test, expect } from "bun:test";
 import { compile, parse } from "../harness";
 import { Bytes } from "../../node_modules/bytes";
 import { bufferLength, bufferSize, getBuffer } from "../../node_modules/codegen/tables";
-import { SyntaxKind } from "../../node_modules/syntax";
-import { AST_FLAG_OPTIONAL_ACCESS, numericLiteralValue } from "../../node_modules/ast";
+import { SyntaxKind, isOptionalAccessKind } from "../../node_modules/syntax";
+import { numericLiteralValue } from "../../node_modules/ast";
 import { tableElementLoadWidth } from "../../node_modules/codegen/eval-element-access";
 import { assignTableElement } from "../../node_modules/codegen/eval-buffer-assignment";
 import { sourceCall } from "../../node_modules/codegen/calls";
@@ -455,17 +455,17 @@ test("source-table ElementAccessExpression: accepts numeric separators in litera
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("source-table parser preserves optional ElementAccess metadata", () => {
+test("source-table parser represents optional ElementAccess with its syntax kind", () => {
   const table = parse(`values?.[index];`);
-  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.OptionalElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
-  expect(table.flags[access] & AST_FLAG_OPTIONAL_ACCESS).toBe(AST_FLAG_OPTIONAL_ACCESS);
+  expect(isOptionalAccessKind(table.kinds[access])).toBe(true);
 });
 
 test("source-table ElementAccessExpression: rejects optional access before emitting instructions", () => {
   const ctx = compile(`let values = [3, 4, 5]; let index = 1;`);
   const table = parse(`values?.[index];`);
-  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  const access = table.kinds.findIndex((kind) => kind === SyntaxKind.OptionalElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
   const before = ctx.instructs.length;
 
@@ -740,7 +740,7 @@ test("native AST array literal numeric folding preserves signed separators", () 
   const table = parse("[-9_000];");
   const unary = table.kinds.findIndex((kind) => kind === SyntaxKind.PrefixUnaryExpression);
   expect(unary).toBeGreaterThanOrEqual(0);
-  expect(table.operatorKinds[unary]).toBe(SyntaxKind.MinusToken);
+  expect(table.source.getUint8(table.starts[unary])).toBe(0x2d);
   const literal = table.firstChildren[unary];
   expect(table.kinds[literal]).toBe(SyntaxKind.NumericLiteral);
   expect(-numericLiteralValue(table, literal)).toBe(-9_000);

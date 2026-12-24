@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { createModules, moduleDefinitions, modules as runtimeModules } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
-import { readIntern } from "../../node_modules/codegen/name";
+import { readGlobalNameOffset, readIntern } from "../../node_modules/codegen/name";
 
 import { typedArrayApi } from "../../node_modules/typed-array/methods";
 
@@ -186,10 +186,8 @@ test("Error family function calls and constructors lower with shared message han
 
 function identifierOffset(ctx: ReturnType<typeof compile>, name: string): number {
   const id = readIntern(name, ctx);
-  const index = ctx.identifiers.indexOf(id);
-  if (index < 0) throw new Error(`identifier "${name}" was not recorded`);
-  const offset = ctx.identifierOffsets[index];
-  if (offset === undefined || offset < 0) throw new Error(`identifier "${name}" has no data offset`);
+  const offset = readGlobalNameOffset(id, ctx);
+  if (id < 0 || offset === undefined) throw new Error(`identifier "${name}" has no data offset`);
   return offset;
 }
 

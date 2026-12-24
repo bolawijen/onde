@@ -4,12 +4,7 @@ import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";
 import { modules as globalModules } from "../../node_modules/global";
-import {
-  AST_PARAMETER_UINT8_ARRAY, AST_PARAMETER_INT8_ARRAY,
-  AST_PARAMETER_UINT16_ARRAY, AST_PARAMETER_INT16_ARRAY,
-  AST_PARAMETER_UINT32_ARRAY, AST_PARAMETER_INT32_ARRAY,
-  AST_PARAMETER_UINT64_ARRAY, AST_PARAMETER_FLOAT64_ARRAY,
-} from "../../node_modules/ast";
+import { typeAnnotationText } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
 import { parse } from "../harness";
@@ -114,14 +109,15 @@ test("parser preserves each typed-array parameter annotation", () => {
     "u32: Uint32Array, i32: Int32Array, u64: Uint64Array, f64: Float64Array) {}",
   );
   const expected = [
-    AST_PARAMETER_UINT8_ARRAY, AST_PARAMETER_INT8_ARRAY,
-    AST_PARAMETER_UINT16_ARRAY, AST_PARAMETER_INT16_ARRAY,
-    AST_PARAMETER_UINT32_ARRAY, AST_PARAMETER_INT32_ARRAY,
-    AST_PARAMETER_UINT64_ARRAY, AST_PARAMETER_FLOAT64_ARRAY,
+    "Uint8Array", "Int8Array", "Uint16Array", "Int16Array",
+    "Uint32Array", "Int32Array", "Uint64Array", "Float64Array",
   ];
-  const actual: number[] = [];
-  for (let node = 0; node < table.kinds.length; node++)
-    if (table.parameterTypes[node] !== 0) actual.push(table.parameterTypes[node]);
+  const actual: string[] = [];
+  for (let node = 0; node < table.nodeCount[0]; node++) {
+    if (table.kinds[node] !== SyntaxKind.Parameter) continue;
+    const annotation = typeAnnotationText(table, node);
+    if (annotation !== undefined) actual.push(annotation);
+  }
   expect(actual).toEqual(expected);
 });
 

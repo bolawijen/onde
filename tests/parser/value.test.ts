@@ -95,7 +95,7 @@ test("parses type assertions after array and object literals", () => {
 
 test("parses optional element access", () => {
   const ast = parse(toBytes("const count = newExpr.arguments?.[0];"));
-  expect(ast.kinds).toContain(SyntaxKind.ElementAccessExpression);
+  expect(ast.kinds).toContain(SyntaxKind.OptionalElementAccessExpression);
 });
 
 test("parses comma expressions inside parentheses", () => {
@@ -110,7 +110,8 @@ test("rejects a trailing comma in a parenthesized expression", () => {
 test("includes empty element-access brackets in the source span", () => {
   for (const source of ["values[];", "values?.[];"]) {
     const ast = parse(toBytes(source));
-    const access = Array.from(ast.kinds).findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+    const access = Array.from(ast.kinds).findIndex((kind) =>
+      kind === SyntaxKind.ElementAccessExpression || kind === SyntaxKind.OptionalElementAccessExpression);
     expect(access).toBeGreaterThanOrEqual(0);
     expect(nodeLength(ast, access)).toBe(source.slice(0, -1).length);
   }
@@ -133,7 +134,7 @@ test("keeps nested and chained element-access source spans", () => {
 
 test("preserves optional element access without an index for compiler diagnostics", () => {
   const ast = parse(toBytes("const count = values?.[];"));
-  const access = Array.from(ast.kinds).findIndex((kind) => kind === SyntaxKind.ElementAccessExpression);
+  const access = Array.from(ast.kinds).findIndex((kind) => kind === SyntaxKind.OptionalElementAccessExpression);
   expect(access).toBeGreaterThanOrEqual(0);
   const base = ast.firstChildren[access];
   expect(base).toBeGreaterThanOrEqual(0);

@@ -3,7 +3,7 @@ import { parseSourceText } from "../../node_modules/parser/source";
 import { readFileSync } from "fs";
 import { generate, generateModules, createContext, configureBuildContext, loadModuleGraph, moduleImports, resolveModulePathSync } from "../../node_modules/codegen";
 import { modules as apiModules } from "../../node_modules/global/index";
-import { readIntern, readInternText } from "../../node_modules/codegen/name";
+import { readGlobalNameRegister, readIntern, readInternText, readNumericConstant } from "../../node_modules/codegen/name";
 import { readUtf8 } from "../../node_modules/utf8";
 import { nodeLength, typeAnnotationText } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
@@ -115,7 +115,7 @@ test("native frontend tables preserve plugin imports and argv output paths", asy
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native frontend retains only the Bytes class identity needed by compiler", () => {
+test("native frontend preserves the Bytes class identity and its members", () => {
   const source = nativeAst(
     "bytes.ts",
     "export class Bytes { buffer: Uint8Array; length = 0; constructor() {} push(value: number) {} }",
@@ -124,7 +124,8 @@ test("native frontend retains only the Bytes class identity needed by compiler",
   expect(source.kinds[classNode]).toBe(SyntaxKind.ClassDeclaration);
   const name = source.firstChildren[classNode];
   expect(source.kinds[name]).toBe(SyntaxKind.Identifier);
-  expect(source.nextSiblings[name]).toBe(-1);
+  expect(readUtf8(source.source, source.starts[name], nodeLength(source, name))).toBe("Bytes");
+  expect(source.nextSiblings[name]).toBeGreaterThanOrEqual(0);
 });
 
 test("native frontend preserves type-only declaration kinds", () => {
@@ -168,27 +169,38 @@ test("native frontend inlines linked numeric constants without consuming variabl
   const ctx = generateModules(entry, [{ specifier: "./constants", ast: dependency }], createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.vars.length).toBe(1);
-  expect(ctx.constantIds.length).toBe(8);
+  const aliases = ["First", "B", "C", "D", "E", "F", "G"];
+  for (let index = 0; index < aliases.length; index++) {
+    const id = readIntern(aliases[index], ctx);
+    expect(readNumericConstant(id, ctx)).toBe(index + 1);
+    expect(readGlobalNameRegister(id, ctx)).toBeUndefined();
+  }
+  expect(readGlobalNameRegister(readIntern("total", ctx), ctx)).toBeDefined();
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("native frontend omits nested type nodes from runtime AST tables", () => {
+test("native frontend retains type annotations as source-backed syntax", () => {
   const source = nativeAst(
     "typed-callback.ts",
     `type Callback = (value: string | undefined) => string;\nfunction identity(value: string | undefined) { return value; }\nconst wrap = (value: string | undefined) => value;`,
   );
   const identifiers: string[] = [];
+  const parameterTypes: string[] = [];
   for (let node = 0; node < source.nodeCount[0]; node++) {
-    if (source.kinds[node] !== SyntaxKind.Identifier) continue;
-    identifiers.push(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
+    if (source.kinds[node] === SyntaxKind.Identifier)
+      identifiers.push(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
+    if (source.kinds[node] === SyntaxKind.Parameter) {
+      const annotation = typeAnnotationText(source, node);
+      if (annotation !== undefined) parameterTypes.push(annotation);
+    }
   }
 
   expect(identifiers).toContain("Callback");
   expect(identifiers).toContain("identity");
   expect(identifiers).toContain("wrap");
   expect(identifiers).toContain("value");
-  expect(identifiers).not.toContain("undefined");
+  expect(identifiers.filter((name) => name === "undefined")).toHaveLength(2);
+  expect(parameterTypes).toEqual(["string | undefined", "string | undefined"]);
 });
  
 test("native frontend resolves top-level const aliases to local functions", () => {
