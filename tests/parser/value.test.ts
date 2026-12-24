@@ -1,6 +1,6 @@
 import { nodeLength, numericLiteralIsSafeInteger, numericLiteralValue } from "../../node_modules/ast";
 import { test, expect } from "bun:test";
-import { lex } from "../../node_modules/parser/lexer";
+import { lexIntoColumns } from "../../node_modules/parser/lexer";
 import { SyntaxKind, isPrefixKind } from "../../node_modules/syntax";
 import { parse } from "../../node_modules/parser/parse";
 import { readUtf8 } from "../../node_modules/utf8";
@@ -15,10 +15,15 @@ test("accepts uppercase hexadecimal and binary prefixes", () => {
   expect(values).toEqual([255, 5]);
 });
 test("keeps a hexadecimal literal in one numeric token", () => {
-  const { tokens, tokenLengths } = lex(toBytes("0x400000"));
-  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.kinds[index])).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
-  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.starts[index])).toEqual([0, 8]);
-  expect(Array.from({ length: tokens.tokenLengthCount }, (_, index) => tokenLengths[index])).toEqual([0, 8]);
+  const source = toBytes("0x400000");
+  const capacity = source.length + 1;
+  const kinds = new Uint8Array(capacity);
+  const starts = new Uint32Array(capacity);
+  const lengths = new Uint32Array(capacity);
+  const tokenCount = lexIntoColumns(source, kinds, starts, lengths);
+  expect(Array.from(kinds.slice(0, tokenCount))).toEqual([SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken]);
+  expect(Array.from(starts.slice(0, tokenCount))).toEqual([0, 8]);
+  expect(Array.from(lengths.slice(0, tokenCount))).toEqual([8, 0]);
 });
 
 test("preserves a string literal and its source span", () => {
@@ -36,11 +41,17 @@ test("preserves a string literal and its source span", () => {
 });
 
 test("keeps binary, octal, decimal, and hexadecimal literals as numeric tokens", () => {
-  const { tokens, tokenLengths } = lex(toBytes("0b101010 0o755 42 0x2a"));
-  expect(Array.from({ length: tokens.tokenCount }, (_, index) => tokens.kinds[index])).toEqual([
-    SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken,
+  const source = toBytes("0b101010 0o755 42 0x2a");
+  const capacity = source.length + 1;
+  const kinds = new Uint8Array(capacity);
+  const starts = new Uint32Array(capacity);
+  const lengths = new Uint32Array(capacity);
+  const tokenCount = lexIntoColumns(source, kinds, starts, lengths);
+  expect(Array.from(kinds.slice(0, tokenCount))).toEqual([
+    SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral, SyntaxKind.NumericLiteral,
+    SyntaxKind.NumericLiteral, SyntaxKind.EndOfFileToken,
   ]);
-  expect(Array.from({ length: tokens.tokenLengthCount }, (_, index) => tokenLengths[index])).toEqual([0, 8, 1, 5, 2, 2, 3, 4]);
+  expect(Array.from(lengths.slice(0, tokenCount))).toEqual([8, 5, 2, 4, 0]);
 });
 
 test("parses numeric values in an array literal", () => {
