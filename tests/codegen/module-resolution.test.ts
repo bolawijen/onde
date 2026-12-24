@@ -1,7 +1,7 @@
-import { nodeParent } from "../../node_modules/ast";
+import { createAstTable, nodeParent } from "../../node_modules/ast";
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { parse } from "../../node_modules/parser/parse";
+import { parse, parseInto } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
 import { createContext, namespaceConstant } from "../../node_modules/codegen/context";
@@ -249,4 +249,19 @@ test("module export aliases resolve local declarations through packed AST byte c
     source: table,
     localName: "local",
   });
+});
+
+
+test("module import discovery follows global file roots independently", () => {
+  const source = new Bytes(0);
+  source.writeUtf8('import { first } from "./first";\n');
+  const secondStart = source.length;
+  source.writeUtf8('import { second } from "./second";\nimport "./side";\n');
+  const arena = createAstTable(source);
+  const first = parseInto(arena, 0, secondStart);
+  const second = parseInto(arena, secondStart, source.length);
+  expect(moduleImports(arena, first)).toEqual(["./first"]);
+  expect(moduleImports(arena, second)).toEqual(["./second", "./side"]);
+  expect(moduleImportCount(arena, second)).toBe(2);
+  expect(moduleImportAt(arena, 1, second)).toBe("./side");
 });
