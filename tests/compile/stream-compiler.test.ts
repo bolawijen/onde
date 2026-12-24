@@ -35,3 +35,22 @@ test("compiler entry streams static console expressions to a native executable",
   expect(result.stdout).toBe("first second\ndone\n");
   expect(result.stderr).toBe("");
 });
+
+test("stream compiler emits arithmetic instructions with operator precedence", () => {
+  const source = new Bytes(0);
+  source.writeUtf8("console.log(1 + 2 * 3);");
+  const context = createContext();
+
+  expect(compileStream(source, context)).toBe(1);
+  const instructions = context.instructs.buffer.subarray(0, context.instructs.length);
+  expect(Array.from(instructions)).toContain(0x01);
+  expect(Array.from(instructions)).toContain(0xaf);
+  expect(context.internPool.length).toBeGreaterThan(0);
+});
+
+test("compiler entry executes streamed integer expressions", async () => {
+  const result = await compileAndRun("console.log(1 + 2 * 3); console.log((10 - 4) * 2);");
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("7\\n12\\n");
+  expect(result.stderr).toBe("");
+});
