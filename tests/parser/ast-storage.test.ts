@@ -425,3 +425,24 @@ test("multiple files append directly into one AST arena with global node IDs", (
   expect(ast.kinds.length).toBe(ast.nodeCount);
   expect(ast.kinds[secondDeclaration]).toBe(SyntaxKind.VariableDeclaration);
 });
+
+
+test("template expressions allocate in the caller's global arena", () => {
+  const source = new Bytes(0);
+  source.writeUtf8("const first = 1;\n");
+  const start = source.length;
+  source.writeUtf8("const message = `result: ${first + 2}`;\n");
+  const ast = createAstTable(source);
+  parseInto(ast, 0, start);
+  const root = parseInto(ast, start, source.length);
+  const template = ast.kinds.indexOf(SyntaxKind.TemplateExpression, root);
+  const head = ast.firstChildren[template];
+  const span = ast.nextSiblings[head];
+  const expression = ast.firstChildren[span];
+  expect(ast.kinds[expression]).toBe(SyntaxKind.PlusToken);
+  expect(ast.starts[expression]).toBe(start + "const message = `result: ${".length);
+  expect(ast.kinds[ast.firstChildren[expression]]).toBe(SyntaxKind.Identifier);
+  expect(ast.kinds[ast.nextSiblings[expression]]).toBe(SyntaxKind.TemplateTail);
+  expect(Array.from(ast.kinds.slice(root, ast.nodeCount)).filter(k => k === SyntaxKind.SourceFile)).toHaveLength(1);
+  finalizeAstTable(ast);
+});
