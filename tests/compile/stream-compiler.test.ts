@@ -51,6 +51,6 @@ test("stream compiler emits arithmetic instructions with operator precedence", (
 test("compiler entry executes streamed integer expressions", async () => {
   const result = await compileAndRun("console.log(1 + 2 * 3); console.log((10 - 4) * 2);");
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("7\\n12\\n");
+  expect(result.stdout).toBe("7\n12\n");
   expect(result.stderr).toBe("");
 });
