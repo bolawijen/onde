@@ -2,7 +2,7 @@ import * as ts from "typescript";
 import { appendNode, createAstTable } from "../../node_modules/ast";
 import type { AstTable } from "../../node_modules/ast";
 import { parse } from "../../node_modules/parser/parse";
-import { lex, tokenLength } from "../../node_modules/parser/lexer";
+import { eat, skipWhitespaceAndComments } from "../../node_modules/parser/lexer";
 import { Bytes } from "../../node_modules/bytes";
 import { SyntaxKind, prefixKind } from "../../node_modules/syntax";
 
@@ -262,13 +262,14 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       const typeStart = byteOffsets[rawStart];
       const typeBytes = new Bytes(0);
       typeBytes.writeUtf8(text.slice(rawStart, end));
-      const lexical = lex(typeBytes);
+      const cursor = { source: typeBytes, index: 0 };
       const annotation = appendNode(table, SyntaxKind.TypeReference, parent, typeStart, 0);
-      for (let token = 0; token < lexical.tokens.tokenCount; token++) {
-        const tokenKind = lexical.tokens.kinds[token];
+      while (true) {
+        skipWhitespaceAndComments(cursor);
+        const start = cursor.index;
+        const tokenKind = eat(cursor);
         if (tokenKind === SyntaxKind.EndOfFileToken) break;
-        appendNode(table, tokenKind, annotation, typeStart + lexical.tokens.starts[token],
-          tokenLength(lexical.tokens, lexical.tokenLengths, token));
+        appendNode(table, tokenKind, annotation, typeStart + start, cursor.index - start);
       }
       return;
     }
