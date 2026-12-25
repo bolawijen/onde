@@ -222,7 +222,8 @@ test("eat returns only a kind and source spans need no cursor metadata", () => {
     [SyntaxKind.EndOfFileToken, ""],
   ] as const;
   for (const [kind, spelling] of expected) {
-    const start = skipWhitespaceAndComments(source, cursor.index);
+    skipWhitespaceAndComments(cursor);
+    const start = cursor.index;
     expect(eat(cursor)).toBe(kind);
     expect(text.slice(start, cursor.index)).toBe(spelling);
   }
@@ -239,4 +240,15 @@ test("eat reads slash operators without a previous token parameter", () => {
     SyntaxKind.SlashToken, SyntaxKind.Identifier, SyntaxKind.EndOfFileToken];
   for (const token of expected) expect(eat(cursor)).toBe(token);
   expect(Object.keys(cursor)).toEqual(["source", "index"]);
+});
+
+
+test("skipWhitespaceAndComments advances only the source cursor", () => {
+  const source = new Bytes(new TextEncoder().encode(" \t/* x */ // y\n  hello"));
+  const ast = { source, index: 0 };
+  skipWhitespaceAndComments(ast);
+  expect(ast.index).toBe(source.length - 5);
+  expect(eat(ast)).toBe(SyntaxKind.Identifier);
+  expect(ast.index).toBe(source.length);
+  expect(Object.keys(ast)).toEqual(["source", "index"]);
 });
