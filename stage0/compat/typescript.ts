@@ -257,17 +257,19 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const rawStart = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
     const end = node.end;
     if (!isSynthetic && ts.isTypeNode(node)) {
-      const scanner = ts.createScanner(
-        ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text.slice(rawStart, end),
-      );
       const annotation = appendNode(table, SyntaxKind.TypeReference, parent, byteOffsets[rawStart], 0);
-      while (true) {
-        const kind = scanner.scan();
-        if (kind === ts.SyntaxKind.EndOfFileToken) break;
-        const start = byteOffsets[rawStart + scanner.getTokenPos()];
-        const tokenEnd = byteOffsets[rawStart + scanner.getTextPos()];
-        appendNode(table, parserKind(kind), annotation, start, tokenEnd - start);
-      }
+      const addToken = (child: ts.Node): void => {
+        if (child.kind >= ts.SyntaxKind.FirstToken && child.kind <= ts.SyntaxKind.LastToken) {
+          const start = byteOffsets[child.getStart(sourceFile)];
+          const tokenEnd = byteOffsets[child.end];
+          if (tokenEnd > start)
+            appendNode(table, parserKind(child.kind), annotation, start, tokenEnd - start);
+          return;
+        }
+        if (child.kind === ts.SyntaxKind.JSDocComment) return;
+        for (const nested of child.getChildren(sourceFile)) addToken(nested);
+      };
+      addToken(node);
       return;
     }
     const isDeclaration = !isSynthetic &&

@@ -3,8 +3,8 @@ import * as ts from "typescript";
 import { typeScriptAstTable } from "../../stage0/compat/typescript";
 import { SyntaxKind } from "../../node_modules/syntax";
 
-test("Stage0 scans type annotations with TypeScript and preserves UTF-8 offsets", () => {
-  const text = 'const label = "é"; let item: Map<string, Array<number>>;';
+test("Stage0 traverses parsed type annotations and preserves UTF-8 offsets", () => {
+  const text = 'const label = "é"; function f(item: Map<string, /* comment */ Array<number>>) {}';
   const file = ts.createSourceFile("entry.ts", text, ts.ScriptTarget.Latest, true);
   const table = typeScriptAstTable(file);
   const annotation = table.kinds.indexOf(SyntaxKind.TypeReference);
