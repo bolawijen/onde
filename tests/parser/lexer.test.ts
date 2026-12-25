@@ -211,7 +211,7 @@ test("lexer writes token triples directly into a caller-owned buffer", () => {
 test("eat returns only a kind and source spans need no cursor metadata", () => {
   const text = ' /* comment */ console . log ( "hello" ) ';
   const source = new Bytes(new TextEncoder().encode(text));
-  const cursor = { source, index: 0, kind: SyntaxKind.EndOfFileToken };
+  const cursor = { source, index: 0 };
   const expected = [
     [SyntaxKind.Identifier, "console"],
     [SyntaxKind.DotToken, "."],
@@ -221,10 +221,27 @@ test("eat returns only a kind and source spans need no cursor metadata", () => {
     [SyntaxKind.CloseParenToken, ")"],
     [SyntaxKind.EndOfFileToken, ""],
   ] as const;
+  let previousKind: number = SyntaxKind.EndOfFileToken;
   for (const [kind, spelling] of expected) {
     const start = skipTrivia(source, cursor.index);
-    expect(eat(cursor)).toBe(kind);
+    previousKind = eat(cursor, previousKind);
+    expect(previousKind).toBe(kind);
     expect(text.slice(start, cursor.index)).toBe(spelling);
   }
-  expect(Object.keys(cursor)).toEqual(["source", "index", "kind"]);
+  expect(Object.keys(cursor)).toEqual(["source", "index"]);
+});
+
+
+test("eat distinguishes division from regex using the caller's previous return value", () => {
+  const source = new Bytes(new TextEncoder().encode("8 / 2; /a+/g"));
+  const cursor = { source, index: 0 };
+  const expected = [SyntaxKind.NumericLiteral, SyntaxKind.SlashToken,
+    SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken,
+    SyntaxKind.RegularExpressionLiteral, SyntaxKind.EndOfFileToken];
+  let kind: number = SyntaxKind.EndOfFileToken;
+  for (const token of expected) {
+    kind = eat(cursor, kind);
+    expect(kind).toBe(token);
+  }
+  expect(Object.keys(cursor)).toEqual(["source", "index"]);
 });
