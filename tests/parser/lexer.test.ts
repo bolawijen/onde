@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { eat, lexInto, lexIntoColumns, skipTrivia } from "../../node_modules/parser/lexer";
+import { eat, lexInto, lexIntoColumns, skipWhitespaceAndComments } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 
 function lexForTest(source: Bytes, sourceStart = 0, sourceEnd = source.length) {
@@ -222,7 +222,7 @@ test("eat returns only a kind and source spans need no cursor metadata", () => {
     [SyntaxKind.EndOfFileToken, ""],
   ] as const;
   for (const [kind, spelling] of expected) {
-    const start = skipTrivia(source, cursor.index);
+    const start = skipWhitespaceAndComments(source, cursor.index);
     expect(eat(cursor)).toBe(kind);
     expect(text.slice(start, cursor.index)).toBe(spelling);
   }
