@@ -221,27 +221,22 @@ test("eat returns only a kind and source spans need no cursor metadata", () => {
     [SyntaxKind.CloseParenToken, ")"],
     [SyntaxKind.EndOfFileToken, ""],
   ] as const;
-  let previousKind: number = SyntaxKind.EndOfFileToken;
   for (const [kind, spelling] of expected) {
     const start = skipTrivia(source, cursor.index);
-    previousKind = eat(cursor, previousKind);
-    expect(previousKind).toBe(kind);
+    expect(eat(cursor)).toBe(kind);
     expect(text.slice(start, cursor.index)).toBe(spelling);
   }
   expect(Object.keys(cursor)).toEqual(["source", "index"]);
 });
 
 
-test("eat distinguishes division from regex using the caller's previous return value", () => {
+test("eat reads slash operators without a previous token parameter", () => {
   const source = new Bytes(new TextEncoder().encode("8 / 2; /a+/g"));
   const cursor = { source, index: 0 };
   const expected = [SyntaxKind.NumericLiteral, SyntaxKind.SlashToken,
     SyntaxKind.NumericLiteral, SyntaxKind.SemicolonToken,
-    SyntaxKind.RegularExpressionLiteral, SyntaxKind.EndOfFileToken];
-  let kind: number = SyntaxKind.EndOfFileToken;
-  for (const token of expected) {
-    kind = eat(cursor, kind);
-    expect(kind).toBe(token);
-  }
+    SyntaxKind.SlashToken, SyntaxKind.Identifier, SyntaxKind.PlusToken,
+    SyntaxKind.SlashToken, SyntaxKind.Identifier, SyntaxKind.EndOfFileToken];
+  for (const token of expected) expect(eat(cursor)).toBe(token);
   expect(Object.keys(cursor)).toEqual(["source", "index"]);
 });
