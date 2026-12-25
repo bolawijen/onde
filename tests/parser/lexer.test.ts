@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { lexInto, lexIntoColumns } from "../../node_modules/parser/lexer";
+import { eat, lexInto, lexIntoColumns } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 
 function lexForTest(source: Bytes, sourceStart = 0, sourceEnd = source.length) {
@@ -204,5 +204,25 @@ test("lexer writes token triples directly into a caller-owned buffer", () => {
     expect(output[index * 3]).toBe(retained.kinds[index]);
     expect(output[index * 3 + 1]).toBe(retained.starts[index]);
     expect(output[index * 3 + 2]).toBe(retained.lengths[index]);
+  }
+});
+
+
+test("eat returns only a kind and preserves the current source span", () => {
+  const text = ' /* comment */ console . log ( "hello" ) ';
+  const source = new Bytes(new TextEncoder().encode(text));
+  const cursor = { source, index: 0, kind: SyntaxKind.EndOfFileToken, start: 0 };
+  const expected = [
+    [SyntaxKind.Identifier, "console"],
+    [SyntaxKind.DotToken, "."],
+    [SyntaxKind.Identifier, "log"],
+    [SyntaxKind.OpenParenToken, "("],
+    [SyntaxKind.StringLiteral, '"hello"'],
+    [SyntaxKind.CloseParenToken, ")"],
+    [SyntaxKind.EndOfFileToken, ""],
+  ] as const;
+  for (const [kind, spelling] of expected) {
+    expect(eat(cursor)).toBe(kind);
+    expect(text.slice(cursor.start, cursor.index)).toBe(spelling);
   }
 });
