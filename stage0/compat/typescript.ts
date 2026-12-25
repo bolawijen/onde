@@ -1,8 +1,6 @@
 import * as ts from "typescript";
 import { appendNode, createAstTable } from "../../node_modules/ast";
 import type { AstTable } from "../../node_modules/ast";
-import { parse } from "../../node_modules/parser/parse";
-import { eat, skipWhitespaceAndComments } from "../../node_modules/parser/lexer";
 import { Bytes } from "../../node_modules/bytes";
 import { SyntaxKind, prefixKind } from "../../node_modules/syntax";
 
@@ -259,17 +257,16 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
     const rawStart = isSynthetic ? node.start : sourceNodeStart(text, node.pos, node.end);
     const end = node.end;
     if (!isSynthetic && ts.isTypeNode(node)) {
-      const typeStart = byteOffsets[rawStart];
-      const typeBytes = new Bytes(0);
-      typeBytes.writeUtf8(text.slice(rawStart, end));
-      const cursor = { source: typeBytes, index: 0 };
-      const annotation = appendNode(table, SyntaxKind.TypeReference, parent, typeStart, 0);
+      const scanner = ts.createScanner(
+        ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text.slice(rawStart, end),
+      );
+      const annotation = appendNode(table, SyntaxKind.TypeReference, parent, byteOffsets[rawStart], 0);
       while (true) {
-        skipWhitespaceAndComments(cursor);
-        const start = cursor.index;
-        const tokenKind = eat(cursor);
-        if (tokenKind === SyntaxKind.EndOfFileToken) break;
-        appendNode(table, tokenKind, annotation, typeStart + start, cursor.index - start);
+        const kind = scanner.scan();
+        if (kind === ts.SyntaxKind.EndOfFileToken) break;
+        const start = byteOffsets[rawStart + scanner.getTokenPos()];
+        const tokenEnd = byteOffsets[rawStart + scanner.getTextPos()];
+        appendNode(table, parserKind(kind), annotation, start, tokenEnd - start);
       }
       return;
     }
@@ -327,24 +324,8 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   return table;
 }
 
-export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
-  if (typeof fileOrSource === "string")
-    return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
-  return parse(fileOrSource);
-}
-
 export function identifierText(identifier: { escapedText: string }): string {
   const text = identifier.escapedText;
   return text.startsWith("__") && !text.startsWith("___") ? text.slice(1) : text;
 }
 
-export function parseCompilerSource(
-  fileName: string,
-  text: string,
-  useNative: boolean,
-): ts.SourceFile | AstTable {
-  if (!useNative) return parseTypeScriptSource(fileName, text);
-  const source = new Bytes(text.length);
-  source.writeUtf8(text);
-  return parseTypeScriptSource(source);
-}
