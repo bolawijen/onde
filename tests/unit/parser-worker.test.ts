@@ -43,10 +43,11 @@ test("parser worker export scan returns public function identifiers", () => {
   const source = new Bytes(new TextEncoder().encode(
     'import * as shared from "./shared"; export function value() { return 1; }',
   ));
-  expect(scanModuleExports(source)).toEqual({
-    names: ["value"],
-    targets: ["value"],
-  });
+  const names: string[] = [];
+  const targets: string[] = [];
+  scanModuleExports(source, names, targets);
+  expect(names).toEqual(["value"]);
+  expect(targets).toEqual(["value"]);
 });
 
 
@@ -54,8 +55,9 @@ test("parser worker export scan preserves local targets for public aliases", () 
   const source = new Bytes(new TextEncoder().encode(
     "function local() { return 1; } export { local as value };",
   ));
-  expect(scanModuleExports(source)).toEqual({
-    names: ["value"],
-    targets: ["local"],
-  });
+  const names: string[] = [];
+  const targets: string[] = [];
+  scanModuleExports(source, names, targets);
+  expect(names).toEqual(["value"]);
+  expect(targets).toEqual(["local"]);
 });
