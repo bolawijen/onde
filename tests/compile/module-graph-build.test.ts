@@ -5,7 +5,7 @@ import * as path from "path";
 import { createContext } from "../../node_modules/codegen/context";
 import { loadCompilerModuleGraph as loadCodegenModuleGraph } from "../../node_modules/codegen/module-graph";
 import type { LinkedImport, LinkedSource } from "../../node_modules/codegen/module-resolution";
-import { loadModuleGraph as loadCompilerModuleGraph } from "../../node_modules/compiler/build-internals";
+import { loadModuleGraph as loadCompilerModuleGraph } from "../../node_modules/compiler/module-graph-build";
 import { parse } from "../harness";
 
 test("compiler module graph adapter uses shared traversal for transitive shared modules", () => {
