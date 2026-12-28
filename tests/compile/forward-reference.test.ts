@@ -50,7 +50,7 @@ test("selfhost rejects an unresolved global function reference", async () => {
   const output = join(directory, "entry");
   writeFileSync(input, "missing();");
   try {
-    await expect(build(input, output)).rejects.toThrow('unresolved function "missing"');
+    await expect(build(input, output)).rejects.toThrow("unresolved function missing");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

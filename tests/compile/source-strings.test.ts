@@ -6,7 +6,6 @@ import { loadModules } from "../../node_modules/compiler/plugin";
 import { createContext } from "../../node_modules/codegen/context";
 import * as codegen from "../../node_modules/codegen";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { evalSourceString } from "../../node_modules/codegen/tables";
 import { writeIntern } from "../../node_modules/codegen/name";
 
 const apiModules = loadModules(moduleDefinitions);
@@ -19,11 +18,14 @@ function compileWithPlugins(source: string) {
 
 
 test("source template evaluator resolves native spans using compile-time bindings", () => {
-  const ctx = compileWithPlugins('const who = "onde";');
-  const ast = parse('const msg = `hello ${who} from arena\\n`;');
-  const template = ast.kinds.findIndex((kind) => kind === SyntaxKind.TemplateExpression);
-  expect(template).toBeGreaterThan(0);
-  expect(evalSourceString(ast, template, ctx)).toBe("hello onde from arena\n");
+  const ctx = compileWithPlugins([
+    'const who = "onde";',
+    'const msg = `hello ${who} from arena\\n`;',
+    "console.log(msg);",
+  ].join("\n"));
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(readArgKind(0, 0, ctx)).toBe(ARG_STRING);
+  expect(readArgString(0, 0, ctx)).toBe("hello onde from arena\n");
 });
 
 test("source call folds chained compile-time string concatenation", () => {
