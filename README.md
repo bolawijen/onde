@@ -31,8 +31,8 @@ The `bunx` and `npx` forms use `tsx` to run the orchestration script. **Bun must
 
 ## Build a program
 
-    bun ./bin/onde build ./tests/hi.ts -o /tmp/onde-hi
-    /tmp/onde-hi
+    bun ./bin/onde build ./tests/hi.ts -o bin/hi.onde
+    ./bin/hi.onde
 
 Show CLI usage:
 
