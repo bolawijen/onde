@@ -4,12 +4,29 @@ import { eat, type ParseContext } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { createContext, type CompileContext } from "../../node_modules/codegen/context";
 
-test("ParseContext carries source bytes and a cursor", () => {
-  const source = new Bytes(1);
-  source.push(0x31);
-  const parseCtx: ParseContext = { source, index: 0 };
+function sourceBytes(source: string): Bytes {
+  const bytes = new Bytes();
+  bytes.writeUtf8(source);
+  return bytes;
+}
+
+test("ParseContext carries lexer and scanner state", () => {
+  const parseCtx: ParseContext = {
+    source: sourceBytes("  1"),
+    index: 0,
+    tokenStart: 0,
+    token: SyntaxKind.EndOfFileToken,
+    braceDepth: 0,
+    parenDepth: 0,
+    bracketDepth: 0,
+    scanIndex: 0,
+    specifierStart: 0,
+    moduleSpecifier: "",
+    moduleSpecifiers: [],
+  };
   expect(eat(parseCtx)).toBe(SyntaxKind.NumericLiteral);
-  expect(parseCtx.index).toBe(1);
+  expect(parseCtx.tokenStart).toBe(2);
+  expect(parseCtx.index).toBe(3);
 });
 
 test("createContext returns CompileContext", () => {
