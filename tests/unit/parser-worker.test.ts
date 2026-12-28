@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
+import { scanModuleExports } from "../../node_modules/parser/modules";
 import { parseModuleGraph } from "../../node_modules/compiler/modules";
 
 test("import declarations start parser workers and load cyclic shared dependencies once", async () => {
@@ -34,4 +36,12 @@ test("import declarations start parser workers and load cyclic shared dependenci
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+
+test("parser worker export scan returns public function identifiers", () => {
+  const source = new Bytes(new TextEncoder().encode(
+    'import * as shared from "./shared"; export function value() { return 1; }',
+  ));
+  expect(scanModuleExports(source)).toEqual(["value"]);
 });
