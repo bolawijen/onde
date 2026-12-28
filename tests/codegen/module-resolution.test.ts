@@ -1,7 +1,6 @@
-import { createAstTable, nodeParent } from "../../node_modules/ast";
 import { expect, test } from "bun:test";
-import { Bytes } from "../../node_modules/bytes";
-import { parse, parseInto } from "../../node_modules/parser/parse";
+import * as ts from "../../lib/typescript.js";
+import { typeScriptAstTable } from "../support/parser/typescript";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
 import { createContext, namespaceConstant } from "../../node_modules/codegen/context";
@@ -20,9 +19,7 @@ import {
 import { resolveModulePath, resolveSelfHostModulePath } from "../../node_modules/codegen/module-resolver";
 
 function sourceTable(source: string) {
-  const bytes = new Bytes();
-  bytes.writeUtf8(source);
-  return parse(bytes);
+  return typeScriptAstTable(ts.createSourceFile("module.ts", source, ts.ScriptTarget.Latest, true));
 }
 
 
@@ -252,16 +249,11 @@ test("module export aliases resolve local declarations through packed AST byte c
 });
 
 
-test("module import discovery follows global file roots independently", () => {
-  const source = new Bytes(0);
-  source.writeUtf8('import { first } from "./first";\n');
-  const secondStart = source.length;
-  source.writeUtf8('import { second } from "./second";\nimport "./side";\n');
-  const arena = createAstTable(source);
-  const first = parseInto(arena, 0, secondStart);
-  const second = parseInto(arena, secondStart, source.length);
-  expect(moduleImports(arena, first)).toEqual(["./first"]);
-  expect(moduleImports(arena, second)).toEqual(["./second", "./side"]);
-  expect(moduleImportCount(arena, second)).toBe(2);
-  expect(moduleImportAt(arena, 1, second)).toBe("./side");
+test("module import discovery keeps each source table independent", () => {
+  const first = sourceTable('import { first } from "./first";');
+  const second = sourceTable('import { second } from "./second"; import "./side";');
+  expect(moduleImports(first)).toEqual(["./first"]);
+  expect(moduleImports(second)).toEqual(["./second", "./side"]);
+  expect(moduleImportCount(second)).toBe(2);
+  expect(moduleImportAt(second, 1)).toBe("./side");
 });
