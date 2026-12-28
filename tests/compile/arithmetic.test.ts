@@ -34,7 +34,7 @@ function hasRexWOpcodeRange(ctx: ReturnType<typeof compile>, min: number, max: n
 }
 
 test("arithmetic compiles 2 + 3", () => {
-  const ctx = compile("let result = 2 + 3;");
+  const ctx = compile("2 + 3;");
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
