@@ -6,10 +6,8 @@ import { join } from "node:path";
 import * as codegen from "../node_modules/codegen";
 import createContext, { CompilerContext } from "../node_modules/codegen/context";
 import { Bytes } from "../node_modules/bytes";
-import * as ts from "../lib/typescript.js";
 import { SyntaxKind } from "../node_modules/syntax";
-import { parseSource } from "../node_modules/parser/parse";
-import { typeScriptAstTable } from "./support/parser/typescript";
+import { parseAstSource } from "./support/parser/typescript";
 import { appendNode, AstTable, createAstTable, nodeLength } from "../node_modules/ast";
 
 type AstTableProxy = AstTable & {
@@ -31,10 +29,7 @@ export function toBytes(ascii: string): Bytes {
 }
 
 export function parse(src: string): AstTableProxy {
-  const source = toBytes(src);
-  parseSource(source);
-  const sourceFile = ts.createSourceFile("test.ts", src, ts.ScriptTarget.Latest, true);
-  const ast = typeScriptAstTable(sourceFile) as any;
+  const ast = parseAstSource(src) as any;
 
   ast.identify = (search: string) => {
     const s = toBytes(search);

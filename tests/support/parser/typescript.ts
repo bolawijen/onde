@@ -325,12 +325,22 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   return table;
 }
 
+export function parseAstBytes(source: Bytes): AstTable {
+  parseSource(source);
+  const text = new TextDecoder().decode(source.buffer.subarray(0, source.length));
+  return typeScriptAstTable(ts.createSourceFile("source.ts", text, ts.ScriptTarget.Latest, true));
+}
+
+export function parseAstSource(source: string): AstTable {
+  const bytes = new Bytes(0);
+  bytes.writeUtf8(source);
+  return parseAstBytes(bytes);
+}
+
 export function parseTypeScriptSource(fileOrSource: string | Bytes, text?: string): ts.SourceFile | AstTable {
   if (typeof fileOrSource === "string")
     return ts.createSourceFile(fileOrSource, text ?? "", ts.ScriptTarget.Latest, true);
-  parseSource(fileOrSource);
-  const sourceText = new TextDecoder().decode(fileOrSource.buffer.subarray(0, fileOrSource.length));
-  return typeScriptAstTable(ts.createSourceFile("source.ts", sourceText, ts.ScriptTarget.Latest, true));
+  return parseAstBytes(fileOrSource);
 }
 
 export function identifierText(identifier: { escapedText: string }): string {
