@@ -80,6 +80,20 @@ export function parserKind(kind: number): number {
   return kinds[name] ?? SyntaxKind.Unknown;
 }
 
+function typeAnnotationTokens(node: ts.Node, text: string): NormalizedChild[] {
+  const children = node.getChildren(node.getSourceFile());
+  if (children.length === 0) {
+    const name = ts.SyntaxKind[node.kind] as string;
+    const kind = node.kind === ts.SyntaxKind.Identifier || /Keyword$/.test(name)
+      ? SyntaxKind.Identifier
+      : parserKind(node.kind);
+    return [synthetic(kind, node, text)];
+  }
+  const result: NormalizedChild[] = [];
+  for (const child of children) result.push(...typeAnnotationTokens(child, text));
+  return result;
+}
+
 function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   const kind = node.kind;
   if (kind === ts.SyntaxKind.SourceFile)
@@ -150,7 +164,11 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
   }
   if (kind === ts.SyntaxKind.Parameter) {
     const parameter = node as ts.ParameterDeclaration;
-    return [parameter.name, ...(parameter.type ? [parameter.type] : []),
+    const annotation = parameter.type
+      ? synthetic(SyntaxKind.TypeReference, parameter.type, text,
+          typeAnnotationTokens(parameter.type, text))
+      : undefined;
+    return [parameter.name, ...(annotation ? [annotation] : []),
       ...(parameter.initializer ? [parameter.initializer] : [])];
   }
   if (kind === ts.SyntaxKind.ImportDeclaration) {
