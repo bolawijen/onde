@@ -3,6 +3,7 @@ import { createContext } from "../../node_modules/codegen/context";
 import { Bytes } from "../../node_modules/bytes";
 import { parse, parseSource } from "../../node_modules/parser/parse";
 import { eat } from "../../node_modules/parser/lexer";
+import { SyntaxKind } from "../../node_modules/syntax";
 
 function bytes(text: string): Bytes {
   const source = new Bytes(text.length);
@@ -30,12 +31,12 @@ test("parseSource returns source-positioned token columns", () => {
   const source = bytes("const value = 12; // trailing comment");
   const parsed = parseSource(source);
   expect(parsed.tokenKinds).toEqual([
-    85, // ConstKeyword
-    1,  // Identifier
-    64, // EqualsToken
-    2,  // NumericLiteral
-    58, // SemicolonToken
-    0,  // EndOfFileToken
+    SyntaxKind.ConstKeyword,
+    SyntaxKind.Identifier,
+    SyntaxKind.EqualsToken,
+    SyntaxKind.NumericLiteral,
+    SyntaxKind.SemicolonToken,
+    SyntaxKind.EndOfFileToken,
   ]);
   expect(parsed.tokenKinds.length).toBe(parsed.tokenStarts.length);
   expect(parsed.tokenKinds.length).toBe(parsed.tokenEnds.length);
@@ -61,14 +62,14 @@ test("pre-tokenized input supports cursor rewind during lowering", () => {
   while (true) {
     const kind = eat(parseCtx);
     firstPass.push(kind);
-    if (kind === 0) break;
+    if (kind === SyntaxKind.EndOfFileToken) break;
   }
   parseCtx.index = 0;
   const secondPass: number[] = [];
   while (true) {
     const kind = eat(parseCtx);
     secondPass.push(kind);
-    if (kind === 0) break;
+    if (kind === SyntaxKind.EndOfFileToken) break;
   }
   expect(secondPass).toEqual(firstPass);
 });
