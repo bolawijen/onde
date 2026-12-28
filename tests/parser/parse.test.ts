@@ -30,7 +30,7 @@ test("parse reports lexical errors without building an AST", () => {
 test("parseSource returns source-positioned token columns", () => {
   const source = bytes("const value = 12; // trailing comment");
   const parsed = parseSource(source);
-  expect(parsed.tokenKinds).toEqual([
+  expect(Array.from(parsed.tokenKinds)).toEqual([
     SyntaxKind.ConstKeyword,
     SyntaxKind.Identifier,
     SyntaxKind.EqualsToken,
