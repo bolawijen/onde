@@ -3,7 +3,7 @@ import {
   createGlobalSymbolTable, ensureGlobalSymbol, defineGlobalFunction,
   globalFunctionOffset, recordGlobalFunctionReference, patchGlobalFunctionReferences,
   firstUnresolvedGlobalSymbol,
-} from "../../node_modules/global/symbols";
+} from "../../node_modules/symbols";
 
 test("global symbol columns store identity, kind, and code offset separately", () => {
   const symbols = createGlobalSymbolTable();
