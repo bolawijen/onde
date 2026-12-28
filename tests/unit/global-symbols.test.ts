@@ -35,7 +35,7 @@ test("global function definition resolves every recorded call operand", () => {
 test("unresolved global function references remain discoverable", () => {
   const symbols = createGlobalSymbolTable();
   const symbol = ensureGlobalSymbol(31, symbols);
-  recordGlobalFunctionReference(symbol, 7, symbols);
+  recordGlobalFunctionReference(symbol, 7, 0, symbols);
 
   expect(firstUnresolvedGlobalSymbol(symbols)).toBe(symbol);
 });
