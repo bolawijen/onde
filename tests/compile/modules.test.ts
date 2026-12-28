@@ -10,7 +10,8 @@ import { resolveModulePath } from "../../node_modules/codegen/module-resolver";
 import { checkImports, exportsFor, importInfo, resolveExportBinding, sourceIdFor } from "../../node_modules/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../node_modules/codegen/module-symbols";
 import { loadModuleGraph } from "../../node_modules/codegen/module-graph";
-import { parseAstSource, parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
+import { parseAstBytes, parseAstSource, parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
+import { SyntaxKind } from "../../node_modules/syntax";
 import { moduleDefinitions as globalModuleDefinitions } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
@@ -1577,7 +1578,7 @@ test("linker rejects TypeScript namespace re-exports until module namespace stor
   const ctx = generateModules(parse(""), [{ specifier: "./barrel", ast }], createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([
-    'linked module uses unsupported namespace re-export in ./barrel at byte 0 (kind 279)',
+    `linked module uses unsupported namespace re-export in ./barrel at byte 0 (kind ${SyntaxKind.ExportDeclaration})`,
   ]);
   expect(ctx.instructs.length).toBe(0);
 });
@@ -1609,7 +1610,10 @@ test("module graph decodes all JavaScript line continuation characters", () => {
   // the ASCII-only convenience parser used by most compile tests.
   const source = new Bytes(128);
   source.writeUtf8('import "./line\\\nfeed"; import "./paragraph\\\u2028separator"; import "./line\\\r\nending";');
-  const ast = parseSource(source);
+  const text = new TextDecoder().decode(source.buffer.subarray(0, source.length));
+  const ast = typeScriptAstTable(
+    parseTypeScriptSource("continuations.ts", text) as import("typescript").SourceFile,
+  );
 
   expect(moduleImports(ast)).toEqual(["./linefeed", "./paragraphseparator", "./lineending"]);
 });
@@ -2120,7 +2124,7 @@ test("linker materializes multi-declarator constants before resolving multiple n
   );
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(Array.from(ctx.constantValues)).toEqual(expect.arrayContaining([4, 5]));
+  expect(ctx.identifierValues).toEqual(expect.arrayContaining([4, 5]));
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 

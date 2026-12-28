@@ -5,12 +5,17 @@ import * as path from "path";
 import { createContext } from "../../node_modules/codegen/context";
 import { loadCompilerModuleGraph as loadCodegenModuleGraph } from "../../node_modules/codegen/module-graph";
 import type { LinkedImport, LinkedSource } from "../../node_modules/codegen/module-resolution";
-import { loadModuleGraph as loadCompilerModuleGraph } from "../../node_modules/compiler/module-graph-build";
+import { parseModuleGraph } from "../../node_modules/compiler/modules";
 import { parse } from "../harness";
 
-test("compiler module graph adapter uses shared traversal for transitive shared modules", () => {
+test("compiler worker module graph resolves transitive shared modules", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "onde-module-graph-"));
   try {
+    const entryPath = path.join(root, "entry.ts");
+    fs.writeFileSync(
+      entryPath,
+      'import { runA } from "./a"; import { runB } from "./b"; runA(); runB();',
+    );
     fs.writeFileSync(
       path.join(root, "a.ts"),
       'import { value } from "./shared"; export function runA() { return value(); }',
@@ -24,11 +29,8 @@ test("compiler module graph adapter uses shared traversal for transitive shared 
       "export function value() { return 7; }",
     );
 
-    const entry = parse(
-      'import { runA } from "./a"; import { runB } from "./b"; runA(); runB();',
-    );
     const context = createContext();
-    loadCompilerModuleGraph(path.join(root, "entry.ts"), entry, context);
+    await parseModuleGraph(entryPath, context);
 
     expect(Array.from(context.warnings)).toEqual([]);
     expect(context.callFuncs).toHaveLength(4);
