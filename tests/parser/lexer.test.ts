@@ -13,7 +13,7 @@ function expectTokens(text: string, expected: readonly (readonly [number, string
   }
   expect(eat(ast)).toBe(SyntaxKind.EndOfFileToken);
   expect(ast.index).toBe(ast.source.length);
-  expect(Object.keys(ast)).toEqual(["source", "index"]);
+  expect(Object.keys(ast)).toEqual(["source", "index", "tokenStart"]);
 }
 
 test("eat returns a kind and advances through source without token storage", () => {
@@ -105,7 +105,7 @@ test("skipWhitespaceAndComments advances only the source index", () => {
   expect(ast.index).toBe(source.length - 5);
   expect(eat(ast)).toBe(SyntaxKind.Identifier);
   expect(ast.index).toBe(source.length);
-  expect(Object.keys(ast)).toEqual(["source", "index"]);
+  expect(Object.keys(ast)).toEqual(["source", "index", "tokenStart"]);
 });
 
 test("eat reaches EOF on empty and comment-only input", () => {
