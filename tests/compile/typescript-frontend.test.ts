@@ -3,7 +3,7 @@ import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typ
 import { generate, generateModules, createContext, moduleImports } from "../../node_modules/codegen";
 import { readIntern, readInternText } from "../../node_modules/codegen/name";
 import { readUtf8 } from "../../node_modules/utf8";
-import { nodeLength } from "../../node_modules/ast";
+import { nodeLength, nodeParent } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { moduleDefinitions } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
@@ -172,19 +172,30 @@ test("TypeScript frontend inlines linked numeric constants without consuming var
       count + (modifier === SyntaxKind.ConstKeyword && ctx.identifierValues[index] !== -1 ? 1 : 0),
     0,
   );
-  expect(numericConstants).toBe(7);
+  expect(numericConstants).toBe(8);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("TypeScript frontend omits nested type nodes from runtime AST tables", () => {
+test("TypeScript frontend keeps nested type tokens in source-backed annotation nodes", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(
     "typed-callback.ts",
     `type Callback = (value: string | undefined) => string;\nfunction identity(value: string | undefined) { return value; }\nconst wrap = (value: string | undefined) => value;`,
   ) as import("typescript").SourceFile);
   const identifiers: string[] = [];
+  const typeIdentifiers: string[] = [];
   for (let node = 0; node < source.nodeCount; node++) {
     if (source.kinds[node] !== SyntaxKind.Identifier) continue;
-    identifiers.push(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
+    const name = readUtf8(source.source, source.starts[node], nodeLength(source, node));
+    let parent = nodeParent(source, node);
+    let typeOnly = false;
+    while (parent !== -1) {
+      if (source.kinds[parent] === SyntaxKind.TypeReference) {
+        typeOnly = true;
+        break;
+      }
+      parent = nodeParent(source, parent);
+    }
+    (typeOnly ? typeIdentifiers : identifiers).push(name);
   }
 
   expect(identifiers).toContain("Callback");
@@ -192,6 +203,7 @@ test("TypeScript frontend omits nested type nodes from runtime AST tables", () =
   expect(identifiers).toContain("wrap");
   expect(identifiers).toContain("value");
   expect(identifiers).not.toContain("undefined");
+  expect(typeIdentifiers.filter(name => name === "undefined")).toHaveLength(2);
 });
  
 test("TypeScript frontend resolves top-level const aliases to local functions", () => {

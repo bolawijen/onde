@@ -189,7 +189,7 @@ test("native frontend retains type annotations as source-backed syntax", () => {
   );
   const identifiers: string[] = [];
   const parameterTypes: string[] = [];
-  for (let node = 0; node < source.nodeCount[0]; node++) {
+  for (let node = 0; node < source.nodeCount; node++) {
     if (source.kinds[node] === SyntaxKind.Identifier)
       identifiers.push(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
     if (source.kinds[node] === SyntaxKind.Parameter) {
