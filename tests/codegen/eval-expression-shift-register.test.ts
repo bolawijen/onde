@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import type * as ts from "typescript";
 import { createContext } from "../../node_modules/codegen/context";
 import { generate } from "../../node_modules/codegen";
 import { parse } from "../harness";

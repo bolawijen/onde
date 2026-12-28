@@ -12,7 +12,6 @@ import { checkImports, exportsFor, importInfo, resolveExportBinding, sourceIdFor
 import { exportedLocalName, exportedNames } from "../../node_modules/codegen/module-symbols";
 import { loadModuleGraph } from "../../node_modules/codegen/module-graph";
 import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
-import type * as ts from "typescript";
 import { moduleDefinitions as globalModuleDefinitions } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";

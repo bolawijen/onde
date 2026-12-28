@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import type * as ts from "typescript";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { initializeArray } from "../../node_modules/codegen/array";
 import { createContext } from "../../node_modules/codegen/context";
