@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import * as ts from "../../../lib/typescript.js";
+import * as ts from "../../lib/typescript.js";
 import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";

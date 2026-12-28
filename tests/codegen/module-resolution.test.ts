@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseAstSource } from "../support/parser/typescript";
+import { nodeParent } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
 import { createContext, namespaceConstant } from "../../node_modules/codegen/context";
@@ -141,15 +142,19 @@ test("module import enumeration retains the global registry dependency", () => {
   `);
 
   expect(moduleImports(table)).toEqual([
+    "./parser/typescript",
     "../global/index",
+    "typescript",
     "./codegen/module-resolver",
     "./codegen/module-linking",
   ]);
-  expect(moduleImportCount(table)).toBe(3);
-  expect(moduleImportAt(table, 0)).toBe("../global/index");
-  expect(moduleImportAt(table, 1)).toBe("./codegen/module-resolver");
-  expect(moduleImportAt(table, 2)).toBe("./codegen/module-linking");
-  expect(moduleImportAt(table, 3)).toBeUndefined();
+  expect(moduleImportCount(table)).toBe(5);
+  expect(moduleImportAt(table, 0)).toBe("./parser/typescript");
+  expect(moduleImportAt(table, 1)).toBe("../global/index");
+  expect(moduleImportAt(table, 2)).toBe("typescript");
+  expect(moduleImportAt(table, 3)).toBe("./codegen/module-resolver");
+  expect(moduleImportAt(table, 4)).toBe("./codegen/module-linking");
+  expect(moduleImportAt(table, 5)).toBeUndefined();
 });
 
 test("module resolver accepts one legacy importer-scoped dependency", () => {

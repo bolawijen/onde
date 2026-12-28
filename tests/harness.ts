@@ -55,7 +55,7 @@ export function parse(src: string): AstTableProxy {
 /** Copy compact AST columns into a separately growable table for mutation tests. */
 export function makeAstTableMutableForTest(ast: AstTable): AstTable {
   const table = createAstTable(ast.source);
-  const count = ast.nodeCount[0];
+  const count = ast.nodeCount;
   for (let node = 0; node < count; node++)
     appendNode(table, ast.kinds[node], -1, ast.starts[node], 0);
   for (let node = 0; node < count; node++) {
