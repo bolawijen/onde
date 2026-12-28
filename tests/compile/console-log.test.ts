@@ -22,6 +22,11 @@ test("console.log still prints a string literal", async () => {
   expect(result).toEqual({ exitCode: 0, stdout: "hello\n", stderr: "" });
 });
 
+test("console.error writes to stderr", async () => {
+  const result = await compileAndRun('console.error("failure");');
+  expect(result).toEqual({ exitCode: 0, stdout: "", stderr: "failure\\n" });
+});
+
 test("registered dispatch accepts a nested receiver path without AST intermediates", () => {
   const ctx = createContext();
   let called = false;
@@ -33,7 +38,7 @@ test("registered dispatch accepts a nested receiver path without AST intermediat
   expect(called).toBe(true);
 });
 
-test("selfhost console.log uses API dispatch without legacy object layouts", () => {
+test("selfhost console.log calls the exposed API without registering its method", () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-console-selfhost-"));
   try {
     const sourcePath = join(directory, "entry.ts");
@@ -44,7 +49,7 @@ test("selfhost console.log uses API dispatch without legacy object layouts", () 
 
     expect(context.objectLayouts).toEqual([]);
     expect(context.builtins).toEqual([]);
-    expect(resolveMember("console", "log", context)).toBeFunction();
+    expect(resolveMember("console", "log", context)).toBeUndefined();
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
