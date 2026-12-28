@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
 import { IDENTIFIER_KIND_FUNCTION } from "../../node_modules/codegen/name";
 
-test("selfhost lowers a namespace import to an exported module function", () => {
+test("selfhost lowers a namespace import to an exported module function", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-namespace-"));
   try {
     const dependencyPath = join(directory, "math.ts");
@@ -21,7 +21,7 @@ test("selfhost lowers a namespace import to an exported module function", () => 
       'import * as math from "./math"; math.double(21);',
     );
 
-    const context = build(entryPath, outputPath);
+    const context = await build(entryPath, outputPath);
     const functions = context.identifierKinds.filter(
       (kind) => kind === IDENTIFIER_KIND_FUNCTION,
     );
@@ -35,7 +35,7 @@ test("selfhost lowers a namespace import to an exported module function", () => 
   }
 });
 
-test("selfhost keeps identical namespace members distinct across modules", () => {
+test("selfhost keeps identical namespace members distinct across modules", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-namespace-"));
   try {
     const firstPath = join(directory, "first.ts");
@@ -50,7 +50,7 @@ test("selfhost keeps identical namespace members distinct across modules", () =>
       'import * as first from "./first"; import * as second from "./second"; first.api(); second.api();',
     );
 
-    const context = build(entryPath, outputPath);
+    const context = await build(entryPath, outputPath);
     const functions = context.identifierKinds.filter(
       (kind) => kind === IDENTIFIER_KIND_FUNCTION,
     );
@@ -63,7 +63,7 @@ test("selfhost keeps identical namespace members distinct across modules", () =>
   }
 });
 
-test("selfhost namespace aliases also resolve registered global APIs", () => {
+test("selfhost namespace aliases also resolve registered global APIs", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-namespace-"));
   try {
     const entryPath = join(directory, "entry.ts");
@@ -73,11 +73,58 @@ test("selfhost namespace aliases also resolve registered global APIs", () => {
       'import * as math from "Math"; math.max(3, 1);',
     );
 
-    const context = build(entryPath, outputPath);
+    const context = await build(entryPath, outputPath);
     expect(context.warnings.size).toBe(0);
     expect(context.objectLayouts).toEqual([]);
     expect(context.modules[0]).toEqual([]);
     expect(context.instructs.length).toBeGreaterThan(0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("selfhost resolves named import aliases through parent childIdentifiers", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-named-import-"));
+  try {
+    const dependencyPath = join(directory, "math.ts");
+    const entryPath = join(directory, "entry.ts");
+    const outputPath = join(directory, "entry");
+
+    writeFileSync(
+      dependencyPath,
+      "export function double(value: number) { return value * 2; }",
+    );
+    writeFileSync(
+      entryPath,
+      'import { double as twice } from "./math"; twice(21);',
+    );
+
+    const context = await build(entryPath, outputPath);
+    const functions = context.identifierKinds.filter(
+      (kind) => kind === IDENTIFIER_KIND_FUNCTION,
+    );
+
+    expect(functions).toHaveLength(1);
+    expect(context.functionReferenceIdentifiers).toEqual([]);
+    expect(context.instructs.length).toBeGreaterThan(0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("selfhost rejects a named import absent from the child export columns", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-missing-export-"));
+  try {
+    const dependencyPath = join(directory, "math.ts");
+    const entryPath = join(directory, "entry.ts");
+    const outputPath = join(directory, "entry");
+
+    writeFileSync(dependencyPath, "export function double() { return 2; }");
+    writeFileSync(entryPath, 'import { triple as value } from "./math"; value();');
+
+    await expect(build(entryPath, outputPath)).rejects.toThrow(
+      'does not export "triple"',
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
