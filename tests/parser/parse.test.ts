@@ -27,36 +27,16 @@ test("parse reports lexical errors without building an AST", () => {
   }
 });
 
-test("parseSource returns source-positioned token columns", () => {
-  const source = bytes("const value = 12; // trailing comment");
-  const parsed = parseSource(source);
-  expect(Array.from(parsed.tokenKinds)).toEqual([
-    SyntaxKind.ConstKeyword,
-    SyntaxKind.Identifier,
-    SyntaxKind.EqualsToken,
-    SyntaxKind.NumericLiteral,
-    SyntaxKind.SemicolonToken,
-    SyntaxKind.EndOfFileToken,
-  ]);
-  expect(parsed.tokenKinds.length).toBe(parsed.tokenStarts.length);
-  expect(parsed.tokenKinds.length).toBe(parsed.tokenEnds.length);
-  for (let index = 0; index < parsed.tokenKinds.length; index++) {
-    expect(parsed.tokenStarts[index]).toBeLessThanOrEqual(parsed.tokenEnds[index]);
-    if (index > 0)
-      expect(parsed.tokenStarts[index]).toBeGreaterThanOrEqual(parsed.tokenEnds[index - 1]);
-  }
+test("parseSource validates without retaining token columns", () => {
+  expect(parseSource(bytes("const value = 12; // trailing comment"))).toBeUndefined();
 });
 
-test("pre-tokenized input supports cursor rewind during lowering", () => {
+test("source lexer supports cursor rewind", () => {
   const source = bytes("first(); second();");
-  const parsed = parseSource(source);
   const parseCtx = {
-    source,
-    index: 0,
-    tokenStart: 0,
-    tokenKinds: parsed.tokenKinds,
-    tokenStarts: parsed.tokenStarts,
-    tokenEnds: parsed.tokenEnds,
+    source, index: 0, tokenStart: 0, token: SyntaxKind.EndOfFileToken,
+    braceDepth: 0, parenDepth: 0, bracketDepth: 0, scanIndex: 0,
+    specifierStart: 0, moduleSpecifier: "", moduleSpecifiers: [],
   };
   const firstPass: number[] = [];
   while (true) {
