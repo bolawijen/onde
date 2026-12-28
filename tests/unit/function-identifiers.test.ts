@@ -43,9 +43,10 @@ test("function definition resolves every recorded call operand", () => {
 test("unresolved function references remain discoverable", () => {
   const ctx = createContext();
   const identifier = ensureFunctionIdentifier(31, ctx);
+  const unresolvedIdentifiers = [identifier];
   recordFunctionReference(identifier, 7, 0, ctx);
 
-  expect(firstUnresolvedFunctionIdentifier(ctx)).toBe(identifier);
+  expect(firstUnresolvedFunctionIdentifier(unresolvedIdentifiers, ctx)).toBe(identifier);
 });
 
 test("function identifiers reject a duplicate definition", () => {
