@@ -204,7 +204,7 @@ test("array indexed write: computed index and value use the scaled slot address"
 test("source-table array assignment: rejects runtime modulo divisors before evaluating operands", () => {
   const ctx = compile(`let values = [1, 2]; let index = 1; let divisor = 2; let value = 9;`);
   const table = parse(`values[index % divisor] = value;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -223,7 +223,7 @@ test("source-table array assignment: rejects runtime modulo divisors before eval
 test("array indexed assignment: evaluates the index before the assigned value", () => {
   const ctx = compile(`let values = [1, 2]; let index = 0; let value = 9;`);
   const table = parse(`values[index] = value;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -499,7 +499,7 @@ test("source-table ElementAccessExpression: rejects modulo divisors with unsafe 
 test("source-table array assignment: rejects modulo divisors with unsafe intermediate arithmetic before emitting", () => {
   const ctx = compile(`let values = [1, 2, 3, 4]; let index = 7;`);
   const table = parse(`values[index % ((9007199254740991 * 2) - 9007199254740991)] = 9;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -516,7 +516,7 @@ test("source-table array assignment: rejects unsafe numeric values before emitti
   for (const expression of ["values[1] = 9007199254740992;", "values[index] = 9007199254740992;"]) {
     const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
     const table = parse(expression);
-    const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+    const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
     expect(assignment).toBeGreaterThanOrEqual(0);
     const left = table.firstChildren[assignment];
@@ -534,7 +534,7 @@ test("source-table array assignment: rejects unsafe negative numeric values befo
   for (const expression of ["values[1] = -9007199254740992;", "values[index] = -9007199254740992;"]) {
     const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
     const table = parse(expression);
-    const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+    const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
     expect(assignment).toBeGreaterThanOrEqual(0);
     const left = table.firstChildren[assignment];
@@ -552,7 +552,7 @@ test("source-table array assignment: accepts numeric separators in indexes and v
   for (const expression of ["values[1_0] = 9_000;", "values[index] = 9_000;"]) {
     const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
     const table = parse(expression);
-    const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+    const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
     expect(assignment).toBeGreaterThanOrEqual(0);
     const left = table.firstChildren[assignment];
@@ -569,7 +569,7 @@ test("source-table array assignment: accepts numeric separators in indexes and v
 test("source-table array assignment: uses an immediate store for a literal index and value", () => {
   const ctx = compile(`let values = [1, 2, 3, 4];`);
   const table = parse(`values[1] = 9;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -585,7 +585,7 @@ test("source-table array assignment: uses an immediate store for a literal index
 test("source-table array assignment: preserves the buffer base for a variable value at a literal index", () => {
   const ctx = compile(`let values = [1, 2, 3, 4]; let value = 9;`);
   const table = parse(`values[1] = value;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -604,7 +604,7 @@ test("source-table array assignment: preserves the buffer base for a variable va
 test("source-table array assignment: preserves operands through nested unary and binary indexes", () => {
   const ctx = compile(`let values = [1, 2, 3, 4]; let index = 2;`);
   const table = parse(`values[(2 + ~index) * (index - 1)] = 9;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -620,7 +620,7 @@ test("source-table array assignment: preserves operands through nested unary and
 test("source-table array assignment: lowers computed bitwise indexes", () => {
   const ctx = compile(`let values = [1, 2, 3, 4]; let index = 1;`);
   const table = parse(`values[(index | 1) & 3] = 9;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -637,7 +637,7 @@ test("source-table array assignment: lowers computed bitwise indexes", () => {
 test("source-table array assignment: accepts signed numeric separators in indexes and values", () => {
   const ctx = compile(`let values = [1, 2, 3, 4];`);
   const table = parse(`values[-1_0] = -9_000;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -654,7 +654,7 @@ test("source-table array assignment: accepts signed numeric separators in indexe
 test("source-table array assignment: rejects unsafe unary-positive numeric values before emitting", () => {
   const ctx = compile(`let values = [1, 2, 3, 4];`);
   const table = parse(`values[1] = +9007199254740992;`);
-  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.BinaryExpression &&
+  const assignment = table.kinds.findIndex((kind, index) => kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -813,7 +813,7 @@ test("source-table array assignment lowers safe modulo indexes", () => {
   const ctx = compile("let values = [3, 4, 5, 6]; let index = 7;");
   const table = parse("values[index % 2] = 9;");
   const assignment = table.kinds.findIndex((kind, index) =>
-    kind === SyntaxKind.BinaryExpression &&
+    kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];
@@ -839,7 +839,7 @@ test("source-table array assignment rejects a literal index outside signed displ
   const ctx = compile("let values = [1, 2, 3, 4];");
   const table = parse("values[0x40000000] = 9;");
   const assignment = table.kinds.findIndex((kind, index) =>
-    kind === SyntaxKind.BinaryExpression &&
+    kind === SyntaxKind.EqualsToken &&
     table.kinds[table.firstChildren[index]] === SyntaxKind.ElementAccessExpression);
   expect(assignment).toBeGreaterThanOrEqual(0);
   const left = table.firstChildren[assignment];

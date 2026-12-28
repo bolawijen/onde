@@ -166,7 +166,7 @@ test("TypeScript frontend inlines linked numeric constants without consuming var
   const ctx = generateModules(entry, [{ specifier: "./constants", ast: dependency }], createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.vars.length).toBe(1);
+  expect(ctx.identifierModifiers.filter(kind => kind !== SyntaxKind.ConstKeyword)).toHaveLength(1);
   expect(ctx.constantIds.length).toBe(8);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
@@ -177,7 +177,7 @@ test("TypeScript frontend omits nested type nodes from runtime AST tables", () =
     `type Callback = (value: string | undefined) => string;\nfunction identity(value: string | undefined) { return value; }\nconst wrap = (value: string | undefined) => value;`,
   ) as import("typescript").SourceFile);
   const identifiers: string[] = [];
-  for (let node = 0; node < source.nodeCount[0]; node++) {
+  for (let node = 0; node < source.nodeCount; node++) {
     if (source.kinds[node] !== SyntaxKind.Identifier) continue;
     identifiers.push(readUtf8(source.source, source.starts[node], nodeLength(source, node)));
   }
