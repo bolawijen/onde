@@ -403,7 +403,9 @@ test("conditional branches compose with resolver-owned short-circuit jumps", () 
     const { ast, index } = conditional(`const value = flag ${operator} other ? 1 : 2;`);
     const ctx = createContext();
     const conditionIndex = ast.firstChildren[index];
-    expect(ast.kinds[conditionIndex]).toBe(SyntaxKind.BinaryExpression);
+    expect(ast.kinds[conditionIndex]).toBe(
+      operator === "&&" ? SyntaxKind.AmpersandAmpersandToken : SyntaxKind.BarBarToken,
+    );
 
     const lowered = conditionalExpression(12, ast, ctx, index, {
       resolveCondition: (_expression, context, childIndex) => {
@@ -462,7 +464,9 @@ test("conditional expression rolls back resolver short-circuit jumps when fallba
     ctx.instructs.push(0xcc);
     const checkpoint = ctx.instructs.length;
     const conditionIndex = ast.firstChildren[index];
-    expect(ast.kinds[conditionIndex]).toBe(SyntaxKind.BinaryExpression);
+    expect(ast.kinds[conditionIndex]).toBe(
+      operator === "&&" ? SyntaxKind.AmpersandAmpersandToken : SyntaxKind.BarBarToken,
+    );
 
     const lowered = conditionalExpression(12, ast, ctx, index, {
       resolveCondition: (_expression, context, childIndex) => {

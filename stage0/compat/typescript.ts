@@ -174,6 +174,20 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     if (declaration.moduleSpecifier) result.push(declaration.moduleSpecifier);
     return result;
   }
+  if (kind === ts.SyntaxKind.ForInStatement || kind === ts.SyntaxKind.ForOfStatement) {
+    const loop = node as ts.ForInStatement | ts.ForOfStatement;
+    const initializer = ts.isVariableDeclarationList(loop.initializer)
+      ? synthetic(SyntaxKind.VariableStatement, loop.initializer, text, [...loop.initializer.declarations])
+      : synthetic(SyntaxKind.ExpressionStatement, loop.initializer, text, [loop.initializer]);
+    return [initializer, loop.expression, loop.statement];
+  }
+  if (kind === ts.SyntaxKind.CatchClause) {
+    const clause = node as ts.CatchClause;
+    return [
+      ...(clause.variableDeclaration ? [clause.variableDeclaration.name] : []),
+      clause.block,
+    ];
+  }
   if (kind === ts.SyntaxKind.ForStatement) {
     const loop = node as ts.ForStatement;
     const pos = sourceNodeStart(text, loop.pos, loop.end);
