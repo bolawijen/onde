@@ -47,7 +47,7 @@ test("runtime string analysis recognizes argv values and comparisons", () => {
   const argv = node("const value = Bun.argv[2];", SyntaxKind.ElementAccessExpression);
   expect(isArgvRuntimeString(argv.ast, argv.index)).toBe(true);
   expect(isRuntimeStringExpression(argv.ast, argv.index)).toBe(true);
-  const comparison = node('const value = Bun.argv[2] === "run";', SyntaxKind.BinaryExpression);
+  const comparison = node('const value = Bun.argv[2] === "run";', SyntaxKind.EqualsEqualsEqualsToken);
   expect(isArgvRuntimeString(comparison.ast, comparison.index)).toBe(true);
 });
 

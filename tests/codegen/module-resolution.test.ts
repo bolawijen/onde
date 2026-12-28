@@ -100,29 +100,16 @@ test("module linking rejects namespace members absent from the linked dependency
 });
 
 test("module linking treats type-query namespace references as type-only", () => {
-  const entry = sourceTable('import * as dep from "./dep"; dep;');
+  const entry = sourceTable('import * as dep from "./dep"; type Alias = typeof dep;');
   const dependency = sourceTable("export const value = 1;");
   const ctx = linkedModuleContext();
-
-  let reference = -1;
-  for (let node = 0; node < entry.kinds.length; node++) {
-    if (entry.kinds[node] !== SyntaxKind.Identifier) continue;
-    if (!astTextEquals(entry, node, "dep")) continue;
-    const owner = nodeParent(entry, node);
-    if (owner !== -1 && entry.kinds[owner] === SyntaxKind.ExpressionStatement) {
-      reference = node;
-      entry.kinds[owner] = 187; // TypeQuery in the parser's SyntaxKind table.
-      break;
-    }
-  }
-  expect(reference).not.toBe(-1);
 
   expect(checkImports(entry, entry, linkedDependency(dependency), ctx)).toBe(true);
   expect(ctx.warningMessages).toEqual([]);
 });
 
 test("module linking still rejects namespace imports used as runtime values", () => {
-  const entry = sourceTable('import * as dep from "./dep"; dep;');
+  const entry = sourceTable('import * as dep from "./dep"; const value = dep;');
   const dependency = sourceTable("export const value = 1;");
   const ctx = linkedModuleContext();
 
