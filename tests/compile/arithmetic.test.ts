@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import { build } from "../../node_modules/compiler";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { compile } from "../harness";
 
 function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean {
@@ -33,10 +37,18 @@ function hasRexWOpcodeRange(ctx: ReturnType<typeof compile>, min: number, max: n
   return false;
 }
 
-test("arithmetic compiles 2 + 3", () => {
-  const ctx = compile("2 + 3;");
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("arithmetic evaluates 2 + 3 to 5", () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-arithmetic-"));
+  const sourcePath = join(directory, "expression.ts");
+  const outputPath = join(directory, "expression.elf");
+  try {
+    writeFileSync(sourcePath, "2 + 3");
+    const ctx = build(sourcePath, outputPath);
+    expect(Array.from(ctx.warnings)).toEqual([]);
+    expect(Array.from(ctx.instructs.buffer.subarray(0, 5))).toEqual([0xb8, 5, 0, 0, 0]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("negative signed-32-bit constants use sign-extending immediate MOV", () => {
