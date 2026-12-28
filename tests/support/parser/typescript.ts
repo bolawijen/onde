@@ -100,8 +100,16 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
       }
       return true;
     });
-  if (kind === ts.SyntaxKind.VariableStatement)
-    return [...(node as ts.VariableStatement).declarationList.declarations];
+  if (kind === ts.SyntaxKind.VariableStatement) {
+    const statement = node as ts.VariableStatement;
+    const flags = statement.declarationList.flags;
+    const modifier = flags & ts.NodeFlags.Const ? SyntaxKind.ConstKeyword
+      : flags & ts.NodeFlags.Let ? SyntaxKind.LetKeyword : SyntaxKind.VarKeyword;
+    return [
+      synthetic(modifier, statement, text),
+      ...statement.declarationList.declarations,
+    ];
+  }
   if (kind === ts.SyntaxKind.VariableDeclaration) {
     const declaration = node as ts.VariableDeclaration;
     return [declaration.name, ...(declaration.initializer ? [declaration.initializer] : [])];

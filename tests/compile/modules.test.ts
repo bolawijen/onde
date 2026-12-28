@@ -15,6 +15,7 @@ import { moduleDefinitions as globalModuleDefinitions } from "../../node_modules
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
 import { readGlobalNameOffset, readGlobalNameRegister, readIntern, readNumericConstant } from "../../node_modules/codegen/name";
+import { Bytes } from "../../node_modules/bytes";
 
 const globalModules = loadModules(globalModuleDefinitions);
 
