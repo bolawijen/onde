@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build } from "../../node_modules/compiler";
 import { createContext } from "../../node_modules/codegen/context";
 import { resolveMember } from "../../node_modules/compiler/plugin";
 import { compileAndRun } from "../harness";
@@ -27,4 +31,21 @@ test("registered dispatch accepts a nested receiver path without AST intermediat
   expect(member).toBeFunction();
   expect(member?.(0, ctx)).toBe(23);
   expect(called).toBe(true);
+});
+
+test("selfhost console.log uses API dispatch without legacy object layouts", () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-console-selfhost-"));
+  try {
+    const sourcePath = join(directory, "entry.ts");
+    const outputPath = join(directory, "entry");
+    writeFileSync(sourcePath, 'console.log("selfhost");');
+
+    const context = build(sourcePath, outputPath);
+
+    expect(context.objectLayouts).toEqual([]);
+    expect(context.builtins).toEqual([]);
+    expect(resolveMember("console", "log", context)).toBeFunction();
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
