@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean {
   for (let start = 0; start <= ctx.instructs.length - expected.length; start++) {
@@ -32,6 +32,11 @@ function hasRexWOpcodeRange(ctx: ReturnType<typeof compile>, min: number, max: n
   }
   return false;
 }
+
+test("arithmetic evaluates 2 + 3", async () => {
+  const result = await compileAndRun("console.log(2 + 3);");
+  expect(result).toEqual({ exitCode: 0, stdout: "5\n", stderr: "" });
+});
 
 test("negative signed-32-bit constants use sign-extending immediate MOV", () => {
   for (const value of [-1, -127, -128, -129, -2147483648]) {
