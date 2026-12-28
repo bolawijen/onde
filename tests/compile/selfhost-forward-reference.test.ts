@@ -151,3 +151,43 @@ test("selfhost folds each numeric argument expression before assigning ABI regis
     rmSync(result.directory, { recursive: true, force: true });
   }
 });
+
+test("selfhost returns the sum of two function parameters", () => {
+  const result = compileTemporarySource(
+    "function sum(left: number, right: number) { return left + right; } sum(20, 22);",
+  );
+  try {
+    expect(Array.from(result.context.instructs.buffer.slice(5, 12))).toEqual([
+      0x48, 0x89, 0xf8, 0x48, 0x01, 0xf0, 0xc3,
+    ]);
+  } finally {
+    rmSync(result.directory, { recursive: true, force: true });
+  }
+});
+
+test("selfhost returns the difference of two function parameters", () => {
+  const result = compileTemporarySource(
+    "function difference(left: number, right: number) { return left - right; } difference(20, 22);",
+  );
+  try {
+    expect(Array.from(result.context.instructs.buffer.slice(5, 12))).toEqual([
+      0x48, 0x89, 0xf8, 0x48, 0x29, 0xf0, 0xc3,
+    ]);
+  } finally {
+    rmSync(result.directory, { recursive: true, force: true });
+  }
+});
+
+test("selfhost returns the product of two function parameters", () => {
+  const result = compileTemporarySource(
+    "function product(left: number, right: number) { return left * right; } product(6, 7);",
+  );
+  try {
+    expect(Array.from(result.context.instructs.buffer.slice(5, 12))).toEqual([
+      0x48, 0x89, 0xf8, 0x48, 0x0f, 0xaf, 0xc6,
+    ]);
+    expect(result.context.instructs.getUint8(12)).toBe(0xc3);
+  } finally {
+    rmSync(result.directory, { recursive: true, force: true });
+  }
+});
