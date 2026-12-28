@@ -52,7 +52,7 @@ test("function identifiers reject a duplicate definition", () => {
   const ctx = createContext();
   defineFunction(41, 10, [], ctx);
 
-  expect(() => defineFunction(41, 20, [], ctx)).toThrow("duplicate function declaration");
+  expect(() => defineFunction(41, 20, [], ctx)).toThrow("duplicate global function declaration");
 });
 
 test("function parameter identity and register are stored in separate columns", () => {
