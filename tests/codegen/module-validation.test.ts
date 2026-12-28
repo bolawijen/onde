@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseAstSource } from "../../support/parser/typescript";
+import { parseAstSource } from "../support/parser/typescript";
 import { createContext } from "../../node_modules/codegen/context";
 import { validateLinkedDependencies } from "../../node_modules/codegen/module-validation";
 

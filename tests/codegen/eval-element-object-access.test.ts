@@ -8,7 +8,7 @@ import { tableElementLoadWidth, tableElementStoreWidth, typedArrayElementWidth }
 import { readIntern, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 import { createObjectLayout, objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { parse as parseNative } from "../../node_modules/parser/parse";
+import { parseAstBytes as parseNative } from "../support/parser/typescript";
 import { Bytes } from "../../node_modules/bytes";
 
 test("AstTable property access falls back when a parameter has an incomplete inferred layout", () => {

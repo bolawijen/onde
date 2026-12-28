@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import * as ts from "../../lib/typescript.js";
-import { typeScriptAstTable } from "../support/parser/typescript";
+import { parseAstSource } from "../support/parser/typescript";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { astTextEquals } from "../../node_modules/codegen/ast-text";
 import { createContext, namespaceConstant } from "../../node_modules/codegen/context";
@@ -19,7 +18,7 @@ import {
 import { resolveModulePath, resolveSelfHostModulePath } from "../../node_modules/codegen/module-resolver";
 
 function sourceTable(source: string) {
-  return typeScriptAstTable(ts.createSourceFile("module.ts", source, ts.ScriptTarget.Latest, true));
+  return parseAstSource(source);
 }
 
 
