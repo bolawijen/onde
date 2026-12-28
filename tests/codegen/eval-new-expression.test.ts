@@ -3,7 +3,8 @@ import { createSourceFile, ScriptTarget } from "typescript";
 import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";
-import { modules as globalModules } from "../../node_modules/global";
+import { moduleDefinitions } from "../../node_modules/global";
+import { loadModules } from "../../node_modules/compiler/plugin";
 import { typeAnnotationText } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { typeScriptAstTable } from "../support/parser/typescript";
@@ -11,7 +12,7 @@ import { parse } from "../harness";
 
 function apiContext() {
   const ctx = createContext();
-  ctx.modules = globalModules;
+  ctx.modules = loadModules(moduleDefinitions);
   return ctx;
 }
 

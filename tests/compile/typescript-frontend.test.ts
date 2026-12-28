@@ -5,7 +5,10 @@ import { readIntern, readInternText } from "../../node_modules/codegen/name";
 import { readUtf8 } from "../../node_modules/utf8";
 import { nodeLength } from "../../node_modules/ast";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { modules as apiModules } from "../../node_modules/global/index";
+import { moduleDefinitions } from "../../node_modules/global/index";
+import { loadModules } from "../../node_modules/compiler/plugin";
+
+const apiModules = loadModules(moduleDefinitions);
 
 test("TypeScript frontend normalizes nodes before shared packed-AST codegen", () => {
   const source = typeScriptAstTable(parseTypeScriptSource(

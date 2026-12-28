@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import "../../node_modules/global/index";
 import { generate } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
-import { modules as apiModules } from "../../node_modules/global/index";
+import { moduleDefinitions } from "../../node_modules/global/index";
+import { loadModules } from "../../node_modules/compiler/plugin";
+
+const apiModules = loadModules(moduleDefinitions);
 import { parse } from "../../node_modules/parser/parse";
 import { toBytes } from "../harness";
 import { SYS_CLOCK_GETTIME } from "../../node_modules/codegen/syscall";
