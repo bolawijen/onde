@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import {
   createGlobalSymbolTable, ensureGlobalSymbol, defineGlobalFunction,
-  globalFunctionOffset, globalFunctionParameterCount, recordGlobalFunctionReference, patchGlobalFunctionReferences,
+  globalFunctionOffset, globalFunctionParameterCount, globalFunctionParameterRegister,
+  recordGlobalFunctionReference, patchGlobalFunctionReferences,
   firstUnresolvedGlobalSymbol,
 } from "../../node_modules/symbols";
 
@@ -49,11 +50,13 @@ test("global symbol table rejects a duplicate function definition", () => {
 
 test("global function parameter identity and register are stored in separate columns", () => {
   const symbols = createGlobalSymbolTable();
-  const symbol = defineGlobalFunction(53, 72, [61], symbols);
+  const symbol = defineGlobalFunction(53, 72, [61, 62], symbols);
 
-  expect(globalFunctionParameterCount(symbol, symbols)).toBe(1);
-  expect(symbols.parameterNameIds).toEqual([61]);
-  expect(symbols.parameterRegisters).toEqual([7]);
+  expect(globalFunctionParameterCount(symbol, symbols)).toBe(2);
+  expect(symbols.parameterNameIds).toEqual([61, 62]);
+  expect(symbols.parameterRegisters).toEqual([7, 6]);
+  expect(globalFunctionParameterRegister(symbol, 61, symbols)).toBe(7);
+  expect(globalFunctionParameterRegister(symbol, 62, symbols)).toBe(6);
 });
 
 test("global function patching rejects a deferred call with the wrong argument count", () => {

@@ -107,14 +107,47 @@ test("selfhost rejects wrong argument count for a forward function call", () => 
   }
 });
 
-test("selfhost rejects unsupported multiple function arguments", () => {
+test("selfhost rejects more than two function arguments", () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-many-args-"));
   const input = join(directory, "entry.ts");
   const output = join(directory, "entry");
-  writeFileSync(input, "identity(1, 2); function identity(value: number) { return value; }");
+  writeFileSync(input, "identity(1, 2, 3); function identity(value: number, other: number) { return value; }");
   try {
-    expect(() => build(input, output)).toThrow();
+    expect(() => build(input, output)).toThrow("at most two numeric arguments");
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("selfhost passes two numeric arguments in ABI order to a forward-declared function", () => {
+  const result = compileTemporarySource(
+    "second(42, 24); function second(first: number, last: number) { return last; }",
+  );
+  try {
+    expect(Array.from(result.context.instructs.buffer.slice(0, 15))).toEqual([
+      0xbf, 42, 0, 0, 0,
+      0xbe, 24, 0, 0, 0,
+      0xe8, 5, 0, 0, 0,
+    ]);
+    expect(Array.from(result.context.instructs.buffer.slice(20, 24))).toEqual([
+      0x48, 0x89, 0xf0, 0xc3,
+    ]);
+    expect(Bun.spawnSync([result.output]).exitCode).toBe(0);
+  } finally {
+    rmSync(result.directory, { recursive: true, force: true });
+  }
+});
+
+test("selfhost folds each numeric argument expression before assigning ABI registers", () => {
+  const result = compileTemporarySource(
+    "second(40 + 2, 20 + 4); function second(first: number, last: number) { return last; }",
+  );
+  try {
+    expect(Array.from(result.context.instructs.buffer.slice(0, 10))).toEqual([
+      0xbf, 42, 0, 0, 0,
+      0xbe, 24, 0, 0, 0,
+    ]);
+  } finally {
+    rmSync(result.directory, { recursive: true, force: true });
   }
 });
