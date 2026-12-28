@@ -114,7 +114,7 @@ test("parser preserves each typed-array parameter annotation", () => {
     "Uint32Array", "Int32Array", "Uint64Array", "Float64Array",
   ];
   const actual: string[] = [];
-  for (let node = 0; node < table.nodeCount[0]; node++) {
+  for (let node = 0; node < table.nodeCount; node++) {
     if (table.kinds[node] !== SyntaxKind.Parameter) continue;
     const annotation = typeAnnotationText(table, node);
     if (annotation !== undefined) actual.push(annotation);
