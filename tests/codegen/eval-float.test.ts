@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../node_modules/codegen";
 import { expr as evaluateExpression } from "../../node_modules/codegen/eval";
-import { moduleDefinitions as globalModules } from "../../node_modules/global/index";
+import { moduleDefinitions } from "../../node_modules/global/index";
+import { loadModules } from "../../node_modules/compiler/plugin";
 import { readIntern } from "../../node_modules/codegen/name";
 import { floatTableValue } from "../../node_modules/codegen/arith";
 import { tableTypeof } from "../../node_modules/codegen/call-types";
@@ -10,6 +11,8 @@ import { SyntaxKind } from "../../node_modules/syntax";
 import { parse } from "../harness";
 
 type Context = ReturnType<typeof createContext>;
+
+const globalModules = loadModules(moduleDefinitions);
 
 function createGlobalContext(): Context {
   const ctx = createContext();

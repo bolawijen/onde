@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createSourceFile, ScriptTarget } from "typescript";
+import * as ts from "../../../lib/typescript.js";
 import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { generateModules } from "../../node_modules/codegen";
@@ -192,10 +192,10 @@ test("selfhost throw lowers built-in error constructors to their message payload
 });
 
 test("TypeScript AST typed-array constructors use the same expression lowering", () => {
-  const source = createSourceFile(
+  const source = ts.createSourceFile(
     "new-typed-array.ts",
     "consume(new Int32Array(3));",
-    ScriptTarget.Latest,
+    ts.ScriptTarget.Latest,
     true,
   );
   const table = typeScriptAstTable(source);
