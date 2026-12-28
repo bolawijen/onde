@@ -106,6 +106,21 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const declaration = node as ts.VariableDeclaration;
     return [declaration.name, ...(declaration.initializer ? [declaration.initializer] : [])];
   }
+  if (kind === ts.SyntaxKind.NewExpression) {
+    const expression = node as ts.NewExpression;
+    return [expression.expression, ...(expression.arguments ?? [])];
+  }
+  if (kind === ts.SyntaxKind.CallExpression) {
+    const expression = node as ts.CallExpression;
+    return [expression.expression, ...expression.arguments];
+  }
+  if (kind === ts.SyntaxKind.TypeOfExpression) {
+    return [(node as ts.TypeOfExpression).expression];
+  }
+  if (kind === ts.SyntaxKind.SwitchStatement) {
+    const statement = node as ts.SwitchStatement;
+    return [statement.expression, ...statement.caseBlock.clauses];
+  }
   if (kind === ts.SyntaxKind.BinaryExpression) {
     const expression = node as ts.BinaryExpression;
     return [expression.left, expression.right];
