@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 import { generate } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
-import { parse } from "../../node_modules/parser/parse";
-import { toBytes } from "../harness";
+import { parseAstSource } from "../support/parser/typescript";
 import { moduleDefinitions } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
 
@@ -11,7 +10,7 @@ const apiModules = loadModules(moduleDefinitions);
 function compileNative(source: string) {
   const ctx = createContext();
   ctx.modules = apiModules;
-  return generate(parse(toBytes(source)), ctx);
+  return generate(parseAstSource(source), ctx);
 }
 
 test("Map construction, methods, and size lower through the native source path", () => {

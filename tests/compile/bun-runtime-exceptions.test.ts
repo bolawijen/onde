@@ -6,14 +6,13 @@ import { moduleDefinitions } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
 
 const apiModules = loadModules(moduleDefinitions);
-import { parse } from "../../node_modules/parser/parse";
-import { toBytes } from "../harness";
+import { parseAstSource } from "../support/parser/typescript";
 import { SYS_CLOCK_GETTIME } from "../../node_modules/codegen/syscall";
 
 function compileNative(source: string) {
   const ctx = createContext();
   ctx.modules = apiModules;
-  return generate(parse(toBytes(source)), ctx);
+  return generate(parseAstSource(source), ctx);
 }
 
 test("Bun.nanoseconds restores its stack allocation before catch on syscall failure", () => {
