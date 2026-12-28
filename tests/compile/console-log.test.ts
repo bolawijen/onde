@@ -24,7 +24,7 @@ test("console.log still prints a string literal", async () => {
 
 test("console.error writes to stderr", async () => {
   const result = await compileAndRun('console.error("failure");');
-  expect(result).toEqual({ exitCode: 0, stdout: "", stderr: "failure\\n" });
+  expect(result).toEqual({ exitCode: 0, stdout: "", stderr: "failure\n" });
 });
 
 test("registered dispatch accepts a nested receiver path without AST intermediates", () => {
