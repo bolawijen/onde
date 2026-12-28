@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { CompilerContext, OndeModule } from "./internals/context";
+import { CompilerContext, PluginModule } from "./internals/context";
 
 // ─── onde extensions ─────────────────────────────────────────────────────
 // An onde extension is a Bun plugin: it registers once with
@@ -10,20 +10,20 @@ import { CompilerContext, OndeModule } from "./internals/context";
 // call to it. Extensions live in src/extensions/ and self-register on import.
 
 // A module member: the codegen function behind one exported name.
-export type OndeFunction = OndeModule["members"][string];
+export type PluginFunction = PluginModule["members"][string];
 
 export type Build = {
-  module(specifier: string, loader: string, contents: { [name: string]: OndeFunction }): void;
+  module(specifier: string, loader: string, contents: { [name: string]: PluginFunction }): void;
 };
 
-export type OndePlugin = {
+export type PluginDefinition = {
   name: string;
   setup: (build: Build) => void;
 };
 
-const registry: OndePlugin[] = [];
+const registry: PluginDefinition[] = [];
 
-export function plugin(p: OndePlugin): void {
+export function plugin(p: PluginDefinition): void {
   registry.push(p);
 }
 
@@ -39,9 +39,9 @@ function enabledNames(): string[] | undefined {
 }
 
 // Run the enabled plugins setups and collect the modules they contribute.
-export function loadModules(): OndeModule[] {
+export function loadModules(): PluginModule[] {
   const names = enabledNames();
-  const modules: OndeModule[] = [];
+  const modules: PluginModule[] = [];
   const build: Build = {
     module(specifier, loader, contents) {
       modules.push({ specifier, loader, members: contents });
@@ -63,6 +63,6 @@ export function isModule(specifier: string, ctx: CompilerContext): boolean {
 
 // The member a `<specifier>.<member>(...)` call resolves to, or undefined when
 // no enabled extension contributed it.
-export function resolveMember(specifier: string, member: string, ctx: CompilerContext): OndeFunction | undefined {
+export function resolveMember(specifier: string, member: string, ctx: CompilerContext): PluginFunction | undefined {
   return ctx.modules.find((m) => m.specifier === specifier)?.members[member];
 }

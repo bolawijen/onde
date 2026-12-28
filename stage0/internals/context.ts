@@ -4,7 +4,7 @@ import { Bytes } from "./bytes";
 // is the name the module is imported under and the namespace it is called
 // through (`<specifier>.<member>(...)`); `members` maps each exported name to
 // its codegen function.
-export type OndeModule = {
+export type PluginModule = {
   specifier: string,
   loader: string,
   members: { [name: string]: (argList: number, ctx: CompilerContext) => any },
@@ -77,7 +77,7 @@ export type CompilerContext = {
 
   // Modules registered by the enabled extensions. Module resolution
   // (`import ... from "<spec>"` and `<spec>.<member>(...)`) consults this list.
-  modules: OndeModule[],
+  modules: PluginModule[],
 }
 
 export default function create(): CompilerContext {
