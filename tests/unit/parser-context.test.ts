@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
 import { eat, type ParseCtx } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { createContext, type CompileCtx } from "../../node_modules/codegen/context";
+import { createContext, type CompileContext } from "../../node_modules/codegen/context";
 
 test("ParseCtx carries source bytes and a cursor", () => {
   const source = new Bytes(1);
@@ -12,7 +12,7 @@ test("ParseCtx carries source bytes and a cursor", () => {
   expect(parseCtx.index).toBe(1);
 });
 
-test("createContext returns CompileCtx", () => {
-  const compileCtx: CompileCtx = createContext();
+test("createContext returns CompileContext", () => {
+  const compileCtx: CompileContext = createContext();
   expect(compileCtx.identifiers).toEqual([]);
 });
