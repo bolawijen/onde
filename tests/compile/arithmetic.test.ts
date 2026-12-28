@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { build } from "../../node_modules/compiler";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { compile } from "../harness";
+import createContext from "../../node_modules/codegen/context";
+import { expr } from "../../node_modules/codegen/eval";
+import { constantNumber } from "../../node_modules/codegen/eval-constants";
+import { SyntaxKind } from "../../node_modules/syntax";
+import { parse } from "../harness";
 
 function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean {
   for (let start = 0; start <= ctx.instructs.length - expected.length; start++) {
@@ -37,18 +38,26 @@ function hasRexWOpcodeRange(ctx: ReturnType<typeof compile>, min: number, max: n
   return false;
 }
 
-test("arithmetic evaluates 2 + 3 to 5", () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-arithmetic-"));
-  const sourcePath = join(directory, "expression.ts");
-  const outputPath = join(directory, "expression.elf");
-  try {
-    writeFileSync(sourcePath, "2 + 3");
-    const ctx = build(sourcePath, outputPath);
-    expect(Array.from(ctx.warnings)).toEqual([]);
-    expect(Array.from(ctx.instructs.buffer.subarray(0, 5))).toEqual([0xb8, 5, 0, 0, 0]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+test("arithmetic compile-time evaluation resolves 2 + 3 to 5", () => {
+  const ast = parse("2 + 3;");
+  const expression = ast.kinds.findIndex((kind) => kind === SyntaxKind.PlusToken);
+
+  expect(expression).toBeGreaterThanOrEqual(0);
+  expect(constantNumber(ast, expression, createContext())).toBe(5);
+});
+
+test("arithmetic runtime evaluation emits computation for 2 + 3", () => {
+  const ast = parse("2 + 3;");
+  const expression = ast.kinds.findIndex((kind) => kind === SyntaxKind.PlusToken);
+  const ctx = createContext();
+
+  expect(expression).toBeGreaterThanOrEqual(0);
+  expect(expr(0, ast, ctx, expression)).toBe(true);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual([
+    0xb8, 2, 0, 0, 0,
+    0x48, 0x83, 0xc0, 3,
+  ]);
 });
 
 test("negative signed-32-bit constants use sign-extending immediate MOV", () => {
