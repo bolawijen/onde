@@ -30,7 +30,7 @@ test("import declarations start parser workers and load cyclic shared dependenci
     await parseModuleGraph(entry, context);
 
     expect(context.instructs.length).toBeGreaterThan(0);
-    expect(context.funcOffsets.length).toBeGreaterThanOrEqual(3);
+    expect(context.identifierCodeOffsets.filter((offset) => offset >= 0)).toHaveLength(3);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
