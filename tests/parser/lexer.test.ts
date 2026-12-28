@@ -1,15 +1,13 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { eat, skipWhitespaceAndComments } from "../../node_modules/parser/lexer";
+import { eat, skipComments } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 
 function expectTokens(text: string, expected: readonly (readonly [number, string])[]): void {
-  const ast = { source: new Bytes(new TextEncoder().encode(text)), index: 0 };
+  const ast = { source: new Bytes(new TextEncoder().encode(text)), index: 0, tokenStart: 0 };
   for (const [kind, spelling] of expected) {
-    skipWhitespaceAndComments(ast);
-    const start = ast.index;
     expect(eat(ast)).toBe(kind);
-    expect(new TextDecoder().decode(ast.source.buffer.subarray(start, ast.index))).toBe(spelling);
+    expect(new TextDecoder().decode(ast.source.buffer.subarray(ast.tokenStart, ast.index))).toBe(spelling);
   }
   expect(eat(ast)).toBe(SyntaxKind.EndOfFileToken);
   expect(ast.index).toBe(ast.source.length);
@@ -17,7 +15,7 @@ function expectTokens(text: string, expected: readonly (readonly [number, string
 }
 
 test("eat returns a kind and advances through source without token storage", () => {
-  expectTokens(' /* comment */ console . log ( "hello" ) ', [
+  expectTokens(' /* comment */ console /* between */ . // between\n log /* before call */ ( "hello" ) ', [
     [SyntaxKind.Identifier, "console"], [SyntaxKind.DotToken, "."],
     [SyntaxKind.Identifier, "log"], [SyntaxKind.OpenParenToken, "("],
     [SyntaxKind.StringLiteral, '"hello"'], [SyntaxKind.CloseParenToken, ")"],
@@ -98,10 +96,10 @@ test("eat stops at the logical byte length, not backing capacity", () => {
   expect(ast.index).toBe(6);
 });
 
-test("skipWhitespaceAndComments advances only the source index", () => {
+test("skipComments advances only the source index", () => {
   const source = new Bytes(new TextEncoder().encode(" \t/* x */ // y\n  hello"));
-  const ast = { source, index: 0 };
-  skipWhitespaceAndComments(ast);
+  const ast = { source, index: 0, tokenStart: 0 };
+  skipComments(ast);
   expect(ast.index).toBe(source.length - 5);
   expect(eat(ast)).toBe(SyntaxKind.Identifier);
   expect(ast.index).toBe(source.length);
