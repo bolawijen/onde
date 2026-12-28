@@ -4,17 +4,21 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { build } from "../../node_modules/compiler";
 
-function compileTemporarySource(source: string): { directory: string; output: string; context: ReturnType<typeof build> } {
+async function compileTemporarySource(source: string): Promise<{
+  directory: string;
+  output: string;
+  context: Awaited<ReturnType<typeof build>>;
+}> {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-symbols-"));
   const input = join(directory, "entry.ts");
   const output = join(directory, "entry");
   writeFileSync(input, source);
-  const context = build(input, output);
+  const context = await build(input, output);
   return { directory, output, context };
 }
 
-test("selfhost patches a call made before its function declaration", () => {
-  const result = compileTemporarySource("later(); function later() { return 42; }");
+test("selfhost patches a call made before its function declaration", async () => {
+  const result = await compileTemporarySource("later(); function later() { return 42; }");
   try {
     expect(result.context.instructs.getUint8(0)).toBe(0xe8);
     expect(result.context.instructs.getUint32(1)).toBe(5);
@@ -26,8 +30,8 @@ test("selfhost patches a call made before its function declaration", () => {
   }
 });
 
-test("selfhost patches a call to a function declared earlier", () => {
-  const result = compileTemporarySource("function ready() { return 7; } ready();");
+test("selfhost patches a call to a function declared earlier", async () => {
+  const result = await compileTemporarySource("function ready() { return 7; } ready();");
   try {
     const operand = 12;
     const displacement = result.context.instructs.getUint32(operand);
@@ -40,32 +44,32 @@ test("selfhost patches a call to a function declared earlier", () => {
   }
 });
 
-test("selfhost rejects an unresolved global function reference", () => {
+test("selfhost rejects an unresolved global function reference", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-unresolved-"));
   const input = join(directory, "entry.ts");
   const output = join(directory, "entry");
   writeFileSync(input, "missing();");
   try {
-    expect(() => build(input, output)).toThrow('unresolved function "missing"');
+    await expect(build(input, output)).rejects.toThrow('unresolved function "missing"');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
 
-test("selfhost rejects duplicate global function declarations", () => {
+test("selfhost rejects duplicate global function declarations", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-duplicate-"));
   const input = join(directory, "entry.ts");
   const output = join(directory, "entry");
   writeFileSync(input, "function same() {} function same() {}");
   try {
-    expect(() => build(input, output)).toThrow("duplicate global function declaration");
+    await expect(build(input, output)).rejects.toThrow("duplicate global function declaration");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
 
-test("selfhost passes a numeric argument to a forward-declared function", () => {
-  const result = compileTemporarySource("identity(42); function identity(value: number) { return value; }");
+test("selfhost passes a numeric argument to a forward-declared function", async () => {
+  const result = await compileTemporarySource("identity(42); function identity(value: number) { return value; }");
   try {
     expect(Array.from(result.context.instructs.buffer.slice(0, 10))).toEqual([
       0xbf, 42, 0, 0, 0, 0xe8, 5, 0, 0, 0,
@@ -79,8 +83,8 @@ test("selfhost passes a numeric argument to a forward-declared function", () => 
   }
 });
 
-test("selfhost passes a numeric argument to an already-declared function", () => {
-  const result = compileTemporarySource("function identity(value: number) { return value; } identity(23);");
+test("selfhost passes a numeric argument to an already-declared function", async () => {
+  const result = await compileTemporarySource("function identity(value: number) { return value; } identity(23);");
   try {
     expect(result.context.instructs.getUint8(9)).toBe(0xbf);
     expect(result.context.instructs.getUint8(14)).toBe(0xe8);
@@ -95,32 +99,32 @@ test("selfhost passes a numeric argument to an already-declared function", () =>
   }
 });
 
-test("selfhost rejects wrong argument count for a forward function call", () => {
+test("selfhost rejects wrong argument count for a forward function call", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-arity-"));
   const input = join(directory, "entry.ts");
   const output = join(directory, "entry");
   writeFileSync(input, "identity(); function identity(value: number) { return value; }");
   try {
-    expect(() => build(input, output)).toThrow("function argument count mismatch");
+    await expect(build(input, output)).rejects.toThrow("function argument count mismatch");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
 
-test("selfhost rejects more than two function arguments", () => {
+test("selfhost rejects more than six register arguments", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-many-args-"));
   const input = join(directory, "entry.ts");
   const output = join(directory, "entry");
-  writeFileSync(input, "identity(1, 2, 3); function identity(value: number, other: number) { return value; }");
+  writeFileSync(input, "identity(1, 2, 3, 4, 5, 6, 7); function identity(a: number, b: number, c: number, d: number, e: number, f: number) { return a; }");
   try {
-    expect(() => build(input, output)).toThrow("at most two numeric arguments");
+    await expect(build(input, output)).rejects.toThrow("at most six register arguments");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
 
-test("selfhost passes two numeric arguments in ABI order to a forward-declared function", () => {
-  const result = compileTemporarySource(
+test("selfhost passes two numeric arguments in ABI order to a forward-declared function", async () => {
+  const result = await compileTemporarySource(
     "second(42, 24); function second(first: number, last: number) { return last; }",
   );
   try {
@@ -138,8 +142,8 @@ test("selfhost passes two numeric arguments in ABI order to a forward-declared f
   }
 });
 
-test("selfhost folds each numeric argument expression before assigning ABI registers", () => {
-  const result = compileTemporarySource(
+test("selfhost folds each numeric argument expression before assigning ABI registers", async () => {
+  const result = await compileTemporarySource(
     "second(40 + 2, 20 + 4); function second(first: number, last: number) { return last; }",
   );
   try {
@@ -152,8 +156,8 @@ test("selfhost folds each numeric argument expression before assigning ABI regis
   }
 });
 
-test("selfhost returns the sum of two function parameters", () => {
-  const result = compileTemporarySource(
+test("selfhost returns the sum of two function parameters", async () => {
+  const result = await compileTemporarySource(
     "function sum(left: number, right: number) { return left + right; } sum(20, 22);",
   );
   try {
@@ -165,8 +169,8 @@ test("selfhost returns the sum of two function parameters", () => {
   }
 });
 
-test("selfhost returns the difference of two function parameters", () => {
-  const result = compileTemporarySource(
+test("selfhost returns the difference of two function parameters", async () => {
+  const result = await compileTemporarySource(
     "function difference(left: number, right: number) { return left - right; } difference(20, 22);",
   );
   try {
@@ -178,8 +182,8 @@ test("selfhost returns the difference of two function parameters", () => {
   }
 });
 
-test("selfhost returns the product of two function parameters", () => {
-  const result = compileTemporarySource(
+test("selfhost returns the product of two function parameters", async () => {
+  const result = await compileTemporarySource(
     "function product(left: number, right: number) { return left * right; } product(6, 7);",
   );
   try {

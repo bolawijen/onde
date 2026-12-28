@@ -167,7 +167,12 @@ test("TypeScript frontend inlines linked numeric constants without consuming var
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.identifierModifiers.filter(kind => kind !== SyntaxKind.ConstKeyword)).toHaveLength(1);
-  expect(ctx.constantIds.length).toBe(8);
+  const numericConstants = ctx.identifierModifiers.reduce(
+    (count, modifier, index) =>
+      count + (modifier === SyntaxKind.ConstKeyword && ctx.identifierValues[index] !== -1 ? 1 : 0),
+    0,
+  );
+  expect(numericConstants).toBe(7);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 

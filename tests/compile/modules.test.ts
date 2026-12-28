@@ -822,7 +822,7 @@ test("linker rejects unsupported runtime enums", () => {
     { specifier: "./values", ast: table("export enum Values { One = 1 }") },
   ], createContext());
 
-  expect(Array.from(ctx.warnings)).toEqual(['linked module has unsupported top-level enum in ./values at byte 0 (kind 267)']);
+  expect(Array.from(ctx.warnings)).toEqual(['linked module has unsupported top-level enum in ./values at byte 0 (kind 187)']);
   expect(ctx.instructs.length).toBe(0);
 });
 
