@@ -5,13 +5,12 @@ import { configureBuildContext, createContext, PARAM_LAYOUT_AST_TABLE, type Onde
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { call as bigInt } from "../../node_modules/global/BigInt";
 import { parse } from "../harness";
-import { Bytes } from "../../node_modules/bytes";
-import { parse as parseSource } from "../../node_modules/parser/parse";
+
 import { resolveModulePath } from "../../node_modules/codegen/module-resolver";
 import { checkImports, exportsFor, importInfo, resolveExportBinding, sourceIdFor } from "../../node_modules/codegen/module-linking";
 import { exportedLocalName, exportedNames } from "../../node_modules/codegen/module-symbols";
 import { loadModuleGraph } from "../../node_modules/codegen/module-graph";
-import { parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
+import { parseAstSource, parseTypeScriptSource, typeScriptAstTable } from "../support/parser/typescript";
 import { moduleDefinitions as globalModuleDefinitions } from "../../node_modules/global/index";
 import { collectFunctions, functionIdentifierId, funcIndexInSourceById } from "../../node_modules/codegen/functions";
 import { astInternId } from "../../node_modules/codegen/ast-text";
@@ -50,9 +49,7 @@ function pluginModuleTable(
 }
 
 function parseNativeSource(source: string) {
-  const bytes = new Bytes(source.length);
-  bytes.writeUtf8(source);
-  return parseSource(bytes);
+  return parseAstSource(source);
 }
 
 

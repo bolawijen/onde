@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext, generate } from "../../node_modules/codegen";
 import { expr as evaluateExpression } from "../../node_modules/codegen/eval";
-import { modules as globalModules } from "../../node_modules/global/index";
+import { moduleDefinitions as globalModules } from "../../node_modules/global/index";
 import { readIntern } from "../../node_modules/codegen/name";
 import { floatTableValue } from "../../node_modules/codegen/arith";
 import { tableTypeof } from "../../node_modules/codegen/call-types";
