@@ -1,13 +1,10 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../node_modules/bytes";
+import { parseAstSource } from "../../support/parser/typescript";
 import { generateModules } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
-import { parse } from "../../node_modules/parser/parse";
 
 function sourceTable(source: string) {
-  const bytes = new Bytes();
-  bytes.writeUtf8(source);
-  return parse(bytes);
+  return parseAstSource(source);
 }
 
 test("native lowering compares linked module record string fields", () => {

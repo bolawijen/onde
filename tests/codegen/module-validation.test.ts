@@ -1,13 +1,10 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../node_modules/bytes";
-import { parse } from "../../node_modules/parser/parse";
+import { parseAstSource } from "../../support/parser/typescript";
 import { createContext } from "../../node_modules/codegen/context";
 import { validateLinkedDependencies } from "../../node_modules/codegen/module-validation";
 
 function sourceTable(source: string) {
-  const bytes = new Bytes();
-  bytes.writeUtf8(source);
-  return parse(bytes);
+  return parseAstSource(source);
 }
 
 function linkedDependency(specifier: string, sourceId: string, source: string) {

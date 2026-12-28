@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Bytes } from "../../node_modules/bytes";
+import { parseAstSource } from "../../support/parser/typescript";
 import { generateModules } from "../../node_modules/codegen";
 import { createContext } from "../../node_modules/codegen/context";
 import {
@@ -9,12 +9,9 @@ import {
   spillFrameSlotOffset,
 } from "../../node_modules/codegen/frame-layout";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { parse } from "../../node_modules/parser/parse";
 
 function sourceTable(source: string) {
-  const bytes = new Bytes();
-  bytes.writeUtf8(source);
-  return parse(bytes);
+  return parseAstSource(source);
 }
 
 function compile(source: string) {
