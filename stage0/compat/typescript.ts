@@ -260,7 +260,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       const annotation = appendNode(table, SyntaxKind.TypeReference, parent, byteOffsets[rawStart], 0);
       const addToken = (child: ts.Node): void => {
         if (child.kind >= ts.SyntaxKind.FirstToken && child.kind <= ts.SyntaxKind.LastToken) {
-          const start = byteOffsets[child.getStart(sourceFile)];
+          const start = byteOffsets[sourceNodeStart(text, child.pos, child.end)];
           const tokenEnd = byteOffsets[child.end];
           if (tokenEnd > start)
             appendNode(table, parserKind(child.kind), annotation, start, tokenEnd - start);
@@ -311,13 +311,13 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
       for (const modifier of modifiers ?? []) {
         if (modifier.kind === ts.SyntaxKind.ExportKeyword || modifier.kind === ts.SyntaxKind.DefaultKeyword)
-          appendNode(table, parserKind(modifier.kind), index, byteOffsets[modifier.getStart(sourceFile)], 0);
+          appendNode(table, parserKind(modifier.kind), index, byteOffsets[sourceNodeStart(text, modifier.pos, modifier.end)], 0);
       }
       if (ts.isVariableStatement(node)) {
         const declarationList = node.declarationList;
         const kind = declarationList.flags & ts.NodeFlags.Const ? SyntaxKind.ConstKeyword :
           declarationList.flags & ts.NodeFlags.Let ? SyntaxKind.LetKeyword : SyntaxKind.VarKeyword;
-        appendNode(table, kind, index, byteOffsets[declarationList.getStart(sourceFile)], 0);
+        appendNode(table, kind, index, byteOffsets[sourceNodeStart(text, declarationList.pos, declarationList.end)], 0);
       }
     }
   };

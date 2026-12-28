@@ -2,9 +2,12 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { getBuffer } from "../../node_modules/codegen/tables";
 import { createContext, generateModules } from "../../node_modules/codegen";
-import { modules as globalModules } from "../../node_modules/global/index";
+import { moduleDefinitions } from "../../node_modules/global/index";
+import { loadModules } from "../../node_modules/compiler/plugin";
 import { Bytes } from "../../node_modules/bytes";
-import { parse as parseSource } from "../../node_modules/parser/parse";
+import { parseAstBytes } from "../support/parser/typescript";
+
+const globalModules = loadModules(moduleDefinitions);
 
 test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {
   const ctx = compile(
@@ -44,8 +47,8 @@ test("TextEncoder plugin accepts a string returned from an imported function", (
   const ctx = createContext();
   ctx.modules = globalModules;
   const result = generateModules(
-    parseSource(source),
-    [{ specifier: "./text-source", ast: parseSource(dependency) }],
+    parseAstBytes(source),
+    [{ specifier: "./text-source", ast: parseAstBytes(dependency) }],
     ctx,
   );
 

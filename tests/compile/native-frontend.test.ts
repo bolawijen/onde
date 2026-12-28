@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
-import { parseSourceText } from "../../node_modules/parser/source";
+import { parseAstSource } from "../support/parser/typescript";
 import { readFileSync } from "fs";
 import { generate, generateModules, createContext, configureBuildContext, loadModuleGraph, moduleImports, resolveModulePathSync } from "../../node_modules/codegen";
-import { modules as apiModules } from "../../node_modules/global/index";
+import { moduleDefinitions } from "../../node_modules/global/index";
+import { loadModules } from "../../node_modules/compiler/plugin";
+
+const apiModules = loadModules(moduleDefinitions);
 import { readGlobalNameRegister, readIntern, readInternText, readNumericConstant } from "../../node_modules/codegen/name";
 import { readUtf8 } from "../../node_modules/utf8";
 import { nodeLength, typeAnnotationText } from "../../node_modules/ast";
@@ -12,10 +15,10 @@ import { astTextEquals } from "../../node_modules/codegen/ast-text";
 import { functionIdentifierId } from "../../node_modules/codegen/functions";
 
 function nativeAst(_fileName: string, source: string) {
-  return parseSourceText(source);
+  return parseAstSource(source);
 }
 
-test("native parser AST feeds the native code generator", () => {
+test("AST test adapter feeds source tables to the code generator", () => {
   const source = nativeAst(
     "bootstrap.ts",
     "function identity(value: number) { return value; }\nlet result = identity(42);",
@@ -254,7 +257,7 @@ test("parseSourceText preserves AstTable parameter metadata for indexed property
 
 test("codegen visit AstTable fields lower from the real source declaration", async () => {
   const moduleText = await Bun.file("node_modules/codegen/codegen.ts").text();
-  const moduleAst = parseSourceText(moduleText);
+  const moduleAst = parseAstSource(moduleText);
   const visitDeclaration = moduleAst.kinds.findIndex((kind, index) => {
     if (kind !== SyntaxKind.FunctionDeclaration) return false;
     const name = moduleAst.firstChildren[index];
