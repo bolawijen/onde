@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, parse } from "../harness";
 import createContext from "../../node_modules/codegen/context";
 import { expr } from "../../node_modules/codegen/eval";
 import { constantNumber } from "../../node_modules/codegen/eval-constants";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { parse } from "../harness";
 
 function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean {
   for (let start = 0; start <= ctx.instructs.length - expected.length; start++) {
