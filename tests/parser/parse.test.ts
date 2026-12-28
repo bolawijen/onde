@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
 import { Bytes } from "../../node_modules/bytes";
-import { parse } from "../../node_modules/parser/parse";
+import { parse, parseSource } from "../../node_modules/parser/parse";
+import { eat } from "../../node_modules/parser/lexer";
 
 function bytes(text: string): Bytes {
   const source = new Bytes(text.length);
@@ -23,4 +24,51 @@ test("parse reports lexical errors without building an AST", () => {
   for (const source of ["@", "/* unterminated", "'unterminated", "1e"]) {
     expect(() => parse(bytes(source), createContext())).toThrow(SyntaxError);
   }
+});
+
+test("parseSource returns source-positioned token columns", () => {
+  const source = bytes("const value = 12; // trailing comment");
+  const parsed = parseSource(source);
+  expect(parsed.tokenKinds).toEqual([
+    85, // ConstKeyword
+    1,  // Identifier
+    64, // EqualsToken
+    2,  // NumericLiteral
+    58, // SemicolonToken
+    0,  // EndOfFileToken
+  ]);
+  expect(parsed.tokenKinds.length).toBe(parsed.tokenStarts.length);
+  expect(parsed.tokenKinds.length).toBe(parsed.tokenEnds.length);
+  for (let index = 0; index < parsed.tokenKinds.length; index++) {
+    expect(parsed.tokenStarts[index]).toBeLessThanOrEqual(parsed.tokenEnds[index]);
+    if (index > 0)
+      expect(parsed.tokenStarts[index]).toBeGreaterThanOrEqual(parsed.tokenEnds[index - 1]);
+  }
+});
+
+test("pre-tokenized input supports cursor rewind during lowering", () => {
+  const source = bytes("first(); second();");
+  const parsed = parseSource(source);
+  const parseCtx = {
+    source,
+    index: 0,
+    tokenStart: 0,
+    tokenKinds: parsed.tokenKinds,
+    tokenStarts: parsed.tokenStarts,
+    tokenEnds: parsed.tokenEnds,
+  };
+  const firstPass: number[] = [];
+  while (true) {
+    const kind = eat(parseCtx);
+    firstPass.push(kind);
+    if (kind === 0) break;
+  }
+  parseCtx.index = 0;
+  const secondPass: number[] = [];
+  while (true) {
+    const kind = eat(parseCtx);
+    secondPass.push(kind);
+    if (kind === 0) break;
+  }
+  expect(secondPass).toEqual(firstPass);
 });
