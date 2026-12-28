@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   createGlobalSymbolTable, ensureGlobalSymbol, defineGlobalFunction,
-  globalFunctionOffset, recordGlobalFunctionReference, patchGlobalFunctionReferences,
+  globalFunctionOffset, globalFunctionParameterCount, recordGlobalFunctionReference, patchGlobalFunctionReferences,
   firstUnresolvedGlobalSymbol,
 } from "../../node_modules/symbols";
 
@@ -19,10 +19,10 @@ test("global function definition resolves every recorded call operand", () => {
   const symbols = createGlobalSymbolTable();
   const symbol = ensureGlobalSymbol(23, symbols);
   const patched: number[][] = [];
-  recordGlobalFunctionReference(symbol, 4, symbols);
-  recordGlobalFunctionReference(symbol, 19, symbols);
+  recordGlobalFunctionReference(symbol, 4, 0, symbols);
+  recordGlobalFunctionReference(symbol, 19, 0, symbols);
 
-  defineGlobalFunction(23, 48, symbols);
+  defineGlobalFunction(23, 48, [], symbols);
   patchGlobalFunctionReferences(symbol, 48, symbols,
     (operand, target) => patched.push([operand, target]));
 
@@ -42,7 +42,26 @@ test("unresolved global function references remain discoverable", () => {
 
 test("global symbol table rejects a duplicate function definition", () => {
   const symbols = createGlobalSymbolTable();
-  defineGlobalFunction(41, 10, symbols);
+  defineGlobalFunction(41, 10, [], symbols);
 
-  expect(() => defineGlobalFunction(41, 20, symbols)).toThrow("duplicate global function declaration");
+  expect(() => defineGlobalFunction(41, 20, [], symbols)).toThrow("duplicate global function declaration");
+});
+
+test("global function parameter identity and register are stored in separate columns", () => {
+  const symbols = createGlobalSymbolTable();
+  const symbol = defineGlobalFunction(53, 72, [61], symbols);
+
+  expect(globalFunctionParameterCount(symbol, symbols)).toBe(1);
+  expect(symbols.parameterNameIds).toEqual([61]);
+  expect(symbols.parameterRegisters).toEqual([7]);
+});
+
+test("global function patching rejects a deferred call with the wrong argument count", () => {
+  const symbols = createGlobalSymbolTable();
+  const symbol = ensureGlobalSymbol(71, symbols);
+  recordGlobalFunctionReference(symbol, 8, 0, symbols);
+
+  defineGlobalFunction(71, 24, [72], symbols);
+  expect(() => patchGlobalFunctionReferences(symbol, 24, symbols, () => {}))
+    .toThrow("function argument count mismatch");
 });
