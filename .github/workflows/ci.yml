@@ -52,13 +52,13 @@ jobs:
       - name: Smoke-test Stage0 TypeScript frontend with node_modules/codegen
         run: |
           chmod +x ./bin/stage0
-          ./bin/stage0 ./arena/cases/console.ts -o /tmp/stage0-codegen-hello
-          test "$(/tmp/stage0-codegen-hello)" = "hello, world"
+          ./bin/stage0 ./arena/cases/console.ts -o ./stage0/.ci-codegen-hello
+          test "$(./stage0/.ci-codegen-hello)" = "hello, world"
 
       - name: Smoke-test retained Stage0 legacy backend
         run: |
-          ./bin/stage0 --legacy ./arena/cases/console.ts -o /tmp/stage0-legacy-hello
-          test "$(/tmp/stage0-legacy-hello)" = "hello, world"
+          ./bin/stage0 --legacy ./arena/cases/console.ts -o ./stage0/.ci-legacy-hello
+          test "$(./stage0/.ci-legacy-hello)" = "hello, world"
 
       - name: Make bootstrap executable
         run: chmod +x ./bin/onde
