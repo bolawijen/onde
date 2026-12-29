@@ -31,7 +31,7 @@ The ordinary test suites pass their covered contracts. Compiler source still con
 The current CLI path is:
 
 1. `bin/onde` launches the CLI with Bun.
-2. `node_modules/onde/index.ts` parses the `build` command.
+2. `node_modules/onde/index.ts` reads the entry source and output path directly.
 3. `node_modules/compiler/index.ts` reads the entry source and resolves its module graph.
 4. `node_modules/parser/source.ts` parses source with Onde's own lexer/parser into an `AstTable`.
 5. `node_modules/codegen` links supported imports, lowers syntax, emits x86-64 instructions, and prepares ELF data/relocations.

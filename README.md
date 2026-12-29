@@ -10,7 +10,7 @@ The native compiler builds and runs its supported programs. Its compiler-source 
 - **Module handling:** source-relative module resolution, dependency graph construction, and native import/linking support for the implemented subset.
 - **Backend:** direct x86-64 instruction emission and Linux ELF output, with code and writable data placed in separate segments.
 - **Builtins:** compiler-provided modules for arrays, typed arrays, buffers, collections, Math, TextEncoder, console, filesystem, path, process, and Bun APIs, subject to the implemented call shapes.
-- **CLI:** the current command is `build`. Watch mode, a project test command, JavaScript output, and GTK/native UI output are future work.
+- **CLI:** pass an entry source and output path directly. Watch mode, a project test command, JavaScript output, and GTK/native UI output are future work.
 
 The produced executable currently targets **Linux x86-64**. The compiler launcher itself is a Bun script; the generated program is a native ELF executable.
 
@@ -32,7 +32,7 @@ The `bunx` and `npx` forms use `tsx` to run the orchestration script. The Node l
 
 ## Build a program
 
-    bun ./bin/onde build ./tests/hi.ts -o bin/hi.onde
+    bun ./bin/onde ./tests/hi.ts -o bin/hi.onde
     ./bin/hi.onde
 
 Show CLI usage:
@@ -41,7 +41,7 @@ Show CLI usage:
 
 The command shape is:
 
-    onde build <entry.ts> -o <output>
+    onde <entry.ts> -o <output>
 
 The output option may also be written as `--output`. The current CLI accepts one entry source, one output path, and no additional positional arguments.
 

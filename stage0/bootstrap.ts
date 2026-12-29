@@ -164,13 +164,13 @@ async function bootstrap(): Promise<void> {
 
   // Start the seed compiler through Bun itself, not through a POSIX shebang.
   await run("bootstrap compiling Onde", bunRuntime, [
-    bootstrapEntry, "build", compilerSource, "-o", stage2,
+    bootstrapEntry, compilerSource, "-o", stage2,
   ]);
   await requireArtifact(stage2);
 
   // Stage 2 must compile and run an ordinary program before it is trusted.
   await runCompiler("stage 2 compiling smoke test", stage2, [
-    "build", smokeSource, "-o", stage2Smoke,
+    smokeSource, "-o", stage2Smoke,
   ]);
   await requireArtifact(stage2Smoke);
   await runSmokeExecutable("stage 2 smoke executable", stage2Smoke);
@@ -178,11 +178,11 @@ async function bootstrap(): Promise<void> {
   // Stage 2 must also compile the compiler again. Stage 3 must be executable
   // and retain the ability to compile and run the same smoke program.
   await runCompiler("stage 2 compiling Onde", stage2, [
-    "build", compilerSource, "-o", stage3,
+    compilerSource, "-o", stage3,
   ]);
   await requireArtifact(stage3);
   await runCompiler("stage 3 compiling smoke test", stage3, [
-    "build", smokeSource, "-o", stage3Smoke,
+    smokeSource, "-o", stage3Smoke,
   ]);
   await requireArtifact(stage3Smoke);
   await runSmokeExecutable("stage 3 smoke executable", stage3Smoke);
@@ -190,11 +190,11 @@ async function bootstrap(): Promise<void> {
   // A stable stage 3 must compile the compiler once more, not only ordinary
   // programs. Stage 4 must remain executable and preserve that behavior.
   await runCompiler("stage 3 compiling Onde", stage3, [
-    "build", compilerSource, "-o", stage4,
+    compilerSource, "-o", stage4,
   ]);
   await requireArtifact(stage4);
   await runCompiler("stage 4 compiling smoke test", stage4, [
-    "build", smokeSource, "-o", stage4Smoke,
+    smokeSource, "-o", stage4Smoke,
   ]);
   await requireArtifact(stage4Smoke);
   await runSmokeExecutable("stage 4 smoke executable", stage4Smoke);

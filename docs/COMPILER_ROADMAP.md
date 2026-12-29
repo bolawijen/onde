@@ -22,7 +22,7 @@ Principles:
 
 | Layer | Current implementation | Boundary / status |
 | --- | --- | --- |
-| CLI | `bin/onde` and `node_modules/onde/index.ts` | The implemented command is `build`. |
+| CLI | `bin/onde` and `node_modules/onde/index.ts` | The CLI accepts the entry source directly; it has no subcommands. |
 | Frontend | `node_modules/parser`, `node_modules/syntax` | Onde source lexer and parser for the supported language subset. |
 | Module loading | `node_modules/compiler` and `node_modules/codegen/module-*` | Source-relative module graph and the implemented import/linking subset. |
 | Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
@@ -122,7 +122,7 @@ Svelte is planned as a component authoring model for both Browser UI and OS UI. 
 
 ### P5 — Developer workflow
 
-The CLI currently implements `build`. Planned commands:
+The CLI compiles a source path directly. Planned command modes:
 
 - `onde --watch`: watch source and dependencies, avoid duplicate rebuilds, and recover after a failed build.
 - `onde test`: discover project tests, run them, propagate exit status, and provide a stable summary.
