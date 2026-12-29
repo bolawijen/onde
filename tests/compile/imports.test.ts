@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
 import { IDENTIFIER_KIND_FUNCTION } from "../../node_modules/codegen/name";
 
-test("selfhost lowers a namespace import to an exported module function", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-namespace-"));
+test(" lowers a namespace import to an exported module function", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-namespace-"));
   try {
     const dependencyPath = join(directory, "math.ts");
     const entryPath = join(directory, "entry.ts");
@@ -35,8 +35,8 @@ test("selfhost lowers a namespace import to an exported module function", async 
   }
 });
 
-test("selfhost keeps identical namespace members distinct across modules", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-namespace-"));
+test(" keeps identical namespace members distinct across modules", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-namespace-"));
   try {
     const firstPath = join(directory, "first.ts");
     const secondPath = join(directory, "second.ts");
@@ -63,8 +63,8 @@ test("selfhost keeps identical namespace members distinct across modules", async
   }
 });
 
-test("selfhost namespace aliases also resolve registered global APIs", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-namespace-"));
+test(" namespace aliases also resolve registered global APIs", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-namespace-"));
   try {
     const entryPath = join(directory, "entry.ts");
     const outputPath = join(directory, "entry");
@@ -83,8 +83,8 @@ test("selfhost namespace aliases also resolve registered global APIs", async () 
   }
 });
 
-test("selfhost resolves named import aliases through parent childIdentifiers", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-named-import-"));
+test(" resolves named import aliases through parent childIdentifiers", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-named-import-"));
   try {
     const dependencyPath = join(directory, "math.ts");
     const entryPath = join(directory, "entry.ts");
@@ -112,8 +112,8 @@ test("selfhost resolves named import aliases through parent childIdentifiers", a
   }
 });
 
-test("selfhost rejects a named import absent from the child export columns", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-missing-export-"));
+test(" rejects a named import absent from the child export columns", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-missing-export-"));
   try {
     const dependencyPath = join(directory, "math.ts");
     const entryPath = join(directory, "entry.ts");
@@ -131,8 +131,8 @@ test("selfhost rejects a named import absent from the child export columns", asy
 });
 
 
-test("selfhost captures a result from a named plugin API import", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-api-result-"));
+test(" captures a result from a named plugin API import", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-api-result-"));
   try {
     const entryPath = join(directory, "entry.ts");
     const outputPath = join(directory, "entry");
