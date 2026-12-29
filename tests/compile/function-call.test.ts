@@ -137,6 +137,21 @@ test("String.startsWith folds compile-time string literals", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
+test("String.startsWith folds a constant string binding", () => {
+  const ctx = compile('const value = "onde"; let matched = value.startsWith("on");');
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("typed string parameters use the shared startsWith path", async () => {
+  const result = await compileAndRun(`
+    function hasPrefix(value: string) {
+      if (!value.startsWith("on")) process.exit(1);
+    }
+    hasPrefix("onde");
+  `);
+  expect(result.exitCode).toBe(0);
+});
+
 test("String.startsWith lowers runtime Bun.argv strings", () => {
   const ctx = compile('let matched = Bun.argv[2].startsWith("-e");');
   expect(Array.from(ctx.warnings)).toEqual([]);
@@ -144,48 +159,50 @@ test("String.startsWith lowers runtime Bun.argv strings", () => {
 
 test("runtime Bun.argv startsWith checks the supplied UTF-8 argument", async () => {
   const result = await compileAndRun(
-    'console.log(Bun.argv[2].startsWith("-e"));',
+    'if (!Bun.argv[2].startsWith("-e")) process.exit(1);',
     { args: ["-eval"] },
   );
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\n");
 });
 
 test("runtime string bindings retain startsWith after Bun.argv assignment", async () => {
   const result = await compileAndRun(
-    'const value = Bun.argv[2]; console.log(value.startsWith("-e"));',
+    'const value = Bun.argv[2]; if (value.startsWith("-e")) process.exit(1);',
     { args: ["other"] },
   );
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("0\n");
 });
 
-test("runtime strings compare exactly with literal values", async () => {
-  const matching = await compileAndRun(
-    'console.log(Bun.argv[2] === "--eval");',
+test("runtime string equals a matching literal", async () => {
+  const result = await compileAndRun(
+    'if (!(Bun.argv[2] === "--eval")) process.exit(1);',
     { args: ["--eval"] },
   );
-  const reversed = await compileAndRun(
-    'console.log("--eval" === Bun.argv[2]);',
-    { args: ["--eval"] },
-  );
-  const different = await compileAndRun(
-    'console.log(Bun.argv[2] === "--eval");',
-    { args: ["-e"] },
-  );
-  const unequal = await compileAndRun(
-    'console.log(Bun.argv[2] !== "--eval");',
-    { args: ["-e"] },
-  );
+  expect(result.exitCode).toBe(0);
+});
 
-  expect(matching.exitCode).toBe(0);
-  expect(matching.stdout).toBe("1\n");
-  expect(reversed.exitCode).toBe(0);
-  expect(reversed.stdout).toBe("1\n");
-  expect(different.exitCode).toBe(0);
-  expect(different.stdout).toBe("0\n");
-  expect(unequal.exitCode).toBe(0);
-  expect(unequal.stdout).toBe("1\n");
+test("literal equals a matching runtime string", async () => {
+  const result = await compileAndRun(
+    'if (!("--eval" === Bun.argv[2])) process.exit(1);',
+    { args: ["--eval"] },
+  );
+  expect(result.exitCode).toBe(0);
+});
+
+test("runtime string does not equal a different literal", async () => {
+  const result = await compileAndRun(
+    'if (Bun.argv[2] === "--eval") process.exit(1);',
+    { args: ["-e"] },
+  );
+  expect(result.exitCode).toBe(0);
+});
+
+test("runtime string inequality matches a different literal", async () => {
+  const result = await compileAndRun(
+    'if (!(Bun.argv[2] !== "--eval")) process.exit(1);',
+    { args: ["-e"] },
+  );
+  expect(result.exitCode).toBe(0);
 });
 
 test("CLI inline invocation helper lowers a runtime argv prefix", () => {
