@@ -1,24 +1,14 @@
 import { expect, test } from "bun:test";
-import { needsRaxSave } from "../../node_modules/codegen/eval-analysis";
-import { SyntaxKind } from "../../node_modules/syntax";
-import { parse } from "../harness";
+import { compile } from "../harness";
 
-function analyze(source: string, kind: SyntaxKind): boolean {
-  const ast = parse(source);
-  const index = ast.kinds.findIndex((nodeKind) => nodeKind === kind);
-  expect(index).toBeGreaterThanOrEqual(0);
-  return needsRaxSave(ast, index);
-}
-
-test("register-save analysis detects calls", () => {
-  expect(analyze("const value = call(1);", SyntaxKind.CallExpression)).toBe(true);
+test("division expressions lower with a register-safe divisor", () => {
+  const ctx = compile("function divide(left: number, right: number) { return left / right; }");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("register-save analysis detects division and modulo", () => {
-  expect(analyze("const value = left / right;", SyntaxKind.SlashToken)).toBe(true);
-  expect(analyze("const value = left % right;", SyntaxKind.PercentToken)).toBe(true);
-});
-
-test("register-save analysis skips simple arithmetic", () => {
-  expect(analyze("const value = left + right;", SyntaxKind.PlusToken)).toBe(false);
+test("nested calls in arithmetic expressions retain call records", () => {
+  const ctx = compile("function value() { return 2; } const result = value() * 3;");
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });

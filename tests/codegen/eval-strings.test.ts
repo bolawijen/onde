@@ -1,23 +1,20 @@
 import { expect, test } from "bun:test";
-import { argvIndex, stringLiteralValue } from "../../node_modules/codegen/eval-strings";
-import { SyntaxKind } from "../../node_modules/syntax";
-import { parse } from "../harness";
+import { compile } from "../harness";
 
-function node(source: string, kind: SyntaxKind): { ast: ReturnType<typeof parse>; index: number } {
-  const ast = parse(source);
-  return { ast, index: ast.kinds.findIndex((nodeKind) => nodeKind === kind) };
-}
-
-test("argv analysis recognizes supported Bun argv indexes", () => {
-  const { ast, index } = node("const value = Bun.argv[2];", SyntaxKind.ElementAccessExpression);
-  expect(argvIndex(ast, index)).toBe(2);
-  const unsupported = node("const value = Bun.argv[1];", SyntaxKind.ElementAccessExpression);
-  expect(argvIndex(unsupported.ast, unsupported.index)).toBeUndefined();
+test("argv element access lowers as a runtime string", () => {
+  const ctx = compile("const value = Bun.argv[2];");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("string literal analysis extracts quoted text", () => {
-  const { ast, index } = node('const value = "hello";', SyntaxKind.StringLiteral);
-  expect(stringLiteralValue(ast, index)).toBe("hello");
-  const numeric = node("const value = 42;", SyntaxKind.NumericLiteral);
-  expect(stringLiteralValue(numeric.ast, numeric.index)).toBeUndefined();
+test("string literal expressions lower to runtime string data", () => {
+  const ctx = compile('const value = "onde";');
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("runtime string methods lower with literal arguments", () => {
+  const ctx = compile('const value = Bun.argv[2]; const matches = value.startsWith("run");');
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });

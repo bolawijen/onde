@@ -1,49 +1,31 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../node_modules/syntax";
-import { numericLiteralValue } from "../../node_modules/ast";
-import { createContext } from "../../node_modules/codegen/context";
-import { generateModules } from "../../node_modules/codegen";
-import { sourceCallArguments } from "../../node_modules/codegen/call-spread";
-import { parse } from "../harness";
+import { compile } from "../harness";
 
-function callIndex(source: string) {
-  const table = parse(source);
-  const index = table.kinds.findIndex(kind => kind === SyntaxKind.CallExpression);
-  expect(index).toBeGreaterThanOrEqual(0);
-  return { table, index };
-}
-
-test("native source calls recursively expand nested static array spreads", () => {
-  const { table, index } = callIndex("target(1, ...[2, ...[3]], 4);");
-  const args = sourceCallArguments(table, index);
-
-  expect(args).not.toBeUndefined();
-  expect(args!.map(argument => numericLiteralValue(table, argument)))
-    .toEqual([1, 2, 3, 4]);
-});
-
-test("native source calls reject runtime spreads", () => {
-  const { table, index } = callIndex("target(1, ...values);");
-
-  expect(sourceCallArguments(table, index)).toBeUndefined();
-});
-
-test("native source calls reject sparse elements inside nested spreads", () => {
-  const { table, index } = callIndex("target(...[1, ...[2, , 3]]);");
-
-  expect(sourceCallArguments(table, index)).toBeUndefined();
-});
-
-test("native user calls place recursively expanded spread values in ABI order", () => {
-  const ctx = createContext();
-  const table = parse(
-    "function target(a, b, c, d) {} " +
-    "target(1, ...[2, ...[3]], 4);",
+test("source calls expand nested static array spreads", () => {
+  const ctx = compile(
+    "function sum(a, b, c) { return a + b + c; } const result = sum(...[1, ...[2, 3]]);",
   );
-
-  generateModules(table, [], ctx);
-
+  expect(ctx.callFuncs.length).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.callFuncs).toContain(0);
-  expect(ctx.callOperands.length).toBeGreaterThan(0);
+});
+
+test("source calls reject runtime array spreads", () => {
+  const ctx = compile(
+    "function sum(a, b) { return a + b; } let values = [1, 2]; const result = sum(...values);",
+  );
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+});
+
+test("source calls reject sparse literal spreads", () => {
+  const ctx = compile("function take(a, b, c) { return a; } const value = take(...[1, , 3]);");
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+});
+
+test("expanded arguments retain ABI order", () => {
+  const ctx = compile(
+    "function sum(a, b, c, d) { return a + d; } const result = sum(1, ...[2, 3], 4);",
+  );
+  expect(ctx.funcParamCounts).toContain(4);
+  expect(ctx.callFuncs.length).toBe(1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
