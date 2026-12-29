@@ -24,8 +24,6 @@ test("while patches break and continue to the correct loop points", () => {
   expect(code.filter((value) => value === 0xe9).length).toBeGreaterThanOrEqual(3);
 });
 
-test("while with an unsupported call condition reports a warning", () => {
-  const ctx = compile("while (ready()) { break; }");
-
-  expect(Array.from(ctx.warnings).some((warning) => warning.includes("WhileStatement condition"))).toBe(true);
+test("while rejects an unresolved call in its condition", () => {
+  expect(() => compile("while (ready()) { break; }")).toThrow("unresolved function ready");
 });

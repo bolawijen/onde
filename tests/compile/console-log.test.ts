@@ -39,14 +39,14 @@ test("registered dispatch accepts a nested receiver path without AST intermediat
   expect(called).toBe(true);
 });
 
-test("selfhost console.log resolves through the global registry, not context modules", () => {
+test("console.log resolves through the global registry", async () => {
   const directory = mkdtempSync(join(tmpdir(), "onde-console-selfhost-"));
   try {
     const sourcePath = join(directory, "entry.ts");
     const outputPath = join(directory, "entry");
     writeFileSync(sourcePath, 'console.log("selfhost");');
 
-    const context = build(sourcePath, outputPath);
+    const context = await build(sourcePath, outputPath);
 
     expect(context.objectLayouts).toEqual([]);
     expect(context.builtins).toEqual([]);

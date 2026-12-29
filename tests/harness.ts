@@ -3,8 +3,9 @@ import { loadModules } from "../node_modules/compiler/plugin";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import * as codegen from "../node_modules/codegen";
-import createContext, { CompilerContext } from "../node_modules/codegen/context";
+import { compileSource } from "../node_modules/compiler/parse";
+import { createParseContext } from "../node_modules/parser/parse";
+import createContext, { type CompileContext } from "../node_modules/codegen/context";
 import { Bytes } from "../node_modules/bytes";
 import { SyntaxKind } from "../node_modules/syntax";
 import { parseAstSource } from "./support/parser/typescript";
@@ -99,23 +100,29 @@ function testContext(initial = {}) {
   return ctx
 }
 
-export function compile(src: string, ctx: { vars?: any } = {}): CompilerContext {
-  if (typeof ctx === 'string') ctx = {}
-  const ast = parse(src);
-  return codegen.generate(ast, testContext(ctx));
+export function compile(src: string, initial: Partial<CompileContext> = {}): CompileContext {
+  const compileCtx = testContext(initial);
+  const source = new Bytes(new TextEncoder().encode(src));
+  const parseCtx = createParseContext(source);
+  compileSource(parseCtx, compileCtx);
+  return compileCtx;
 }
 
 export async function run(src: string) {
-  const id = Bun.nanoseconds().toString();
-  const sourcePath = `/tmp/onde-run-${id}.ts`;
-  const outputPath = `/tmp/onde-run-${id}.elf`;
-  await Bun.write(sourcePath, src);
-  const proc = Bun.spawn(
-    ["bun", "node_modules/onde/index.ts", "build", sourcePath, "-o", outputPath],
-    { stdio: ["inherit", "inherit", "inherit"] },
-  );
-  const code = await proc.exited;
-  if (code !== 0) throw new Error(`Onde build failed with exit code ${code}`);
+  const directory = mkdtempSync(join(tmpdir(), "onde-run-"));
+  try {
+    const sourcePath = join(directory, "entry.ts");
+    const outputPath = join(directory, "entry");
+    await Bun.write(sourcePath, src);
+    const proc = Bun.spawn(
+      ["bun", "node_modules/onde/index.ts", "build", sourcePath, "-o", outputPath],
+      { stdio: ["inherit", "inherit", "inherit"] },
+    );
+    const code = await proc.exited;
+    if (code !== 0) throw new Error(`Onde build failed with exit code ${code}`);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 /** Compile a source snippet and execute the resulting native program. */

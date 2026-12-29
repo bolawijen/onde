@@ -14,10 +14,9 @@ test("compiler lowers omitted classic for clauses", () => {
   }
 });
 
-test("compiler still rejects unresolved loop conditions", () => {
-  const ctx = compile("for (let index = 0; state.ready; index++) {}");
-
-  expect(Array.from(ctx.warnings).some((warning) => warning.includes("for-loop condition"))).toBe(true);
+test("for rejects an unresolved condition", () => {
+  expect(() => compile("for (let index = 0; state.ready; index++) {}"))
+    .toThrow("unresolved property state.ready");
 });
 
 test("an omitted condition emits an unconditional loop back-edge", () => {

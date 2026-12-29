@@ -29,8 +29,7 @@ test("source compiler preserves fallthrough and empty clauses", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("source switch reports a condition it cannot evaluate", () => {
-  const ctx = compile("switch (state.ready) { case 1: break; }");
-
-  expect(Array.from(ctx.warnings).some((warning) => warning.includes("cannot be lowered"))).toBe(true);
+test("switch rejects an unresolved selector", () => {
+  expect(() => compile("switch (state.ready) { case 1: break; }"))
+    .toThrow("unresolved property state.ready");
 });

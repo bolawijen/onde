@@ -3,10 +3,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { createContext } from "../../node_modules/codegen/context";
-import { loadCompilerModuleGraph as loadCodegenModuleGraph } from "../../node_modules/codegen/module-graph";
-import type { LinkedImport, LinkedSource } from "../../node_modules/codegen/module-resolution";
 import { parseModuleGraph } from "../../node_modules/compiler/modules";
-import { parse } from "../harness";
 
 test("compiler worker module graph resolves transitive shared modules", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "onde-module-graph-"));
@@ -40,23 +37,21 @@ test("compiler worker module graph resolves transitive shared modules", async ()
   }
 });
 
-test("compiler filesystem module graph fills separate module and import columns", () => {
+test("compiler filesystem module graph fills separate module and import columns", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "onde-module-graph-columns-"));
   try {
     const entryId = path.join(root, "entry.ts");
     const dependency = path.join(root, "shared.ts");
     fs.writeFileSync(dependency, "export function value() { return 7; }");
 
-    const modules: LinkedSource[] = [];
-    const imports: LinkedImport[] = [];
-    loadCodegenModuleGraph(entryId, parse('import "./shared";'), modules, imports);
+    fs.writeFileSync(entryId, 'import "./shared";');
+    const context = createContext();
+    await parseModuleGraph(entryId, context);
 
-    expect(modules.map((module) => module.sourceId)).toEqual([dependency]);
-    expect(imports).toEqual([{
-      importerId: entryId,
-      specifier: "./shared",
-      sourceId: dependency,
-    }]);
+    expect(context.moduleSourceNames).toEqual([entryId, dependency]);
+    expect(context.importOffsets[0]).toBe(0);
+    expect(context.localModuleSpecs).toEqual(["./shared"]);
+    expect(context.imports).toEqual([1]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
