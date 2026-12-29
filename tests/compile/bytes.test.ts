@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { compile } from "../harness";
+import { UINT8_ARRAY_KIND } from "../../node_modules/codegen/builtin-values";
 import { allocArrayBufferById, allocBytesFromCString, allocDynamicBytes, allocTypedArrayByName, ensureByteInstanceLayout } from "../../node_modules/codegen/bytes";
 import { createContext } from "../../node_modules/codegen/context";
 import { readIntern, writeGlobalNameRegister, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
@@ -65,4 +67,12 @@ test("Bytes allocation from a runtime C string registers byte storage", () => {
   expect(ctx.bufferSizes[bytesId]).toBe(1);
   expect(ctx.bufferLengths[bytesId]).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+ 
+test("Bytes buffer aliases retain Uint8Array indexing metadata", () => {
+  const ctx = compile("function read(bytes: Bytes): number { const buffer = bytes.buffer; return buffer[0]; }");
+  const bufferId = readIntern("buffer", ctx);
+  expect(ctx.arrayVars[bufferId]).toBe(UINT8_ARRAY_KIND);
+  expect(ctx.bufferSizes[bufferId]).toBe(1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
