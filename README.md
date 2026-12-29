@@ -99,7 +99,7 @@ These results apply to the listed workloads and CI environment.
 
 | Path | Purpose |
 | --- | --- |
-| `bin/onde` | Bun-launched entry point for the current Onde CLI |
+| `bin/onde` | Executable entry point for the current Onde CLI |
 | `node_modules/onde` | Current CLI implementation |
 | `node_modules/parser`, `node_modules/syntax` | Native lexer/parser and syntax kinds |
 | `node_modules/compiler`, `node_modules/codegen` | Compiler orchestration, module linking, lowering, machine-code emission, and ELF output |
