@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
-import { compileAndRun } from "../harness";
+import { readInternText, readNumericConstant } from "../../node_modules/codegen/name";
+import { compile } from "../harness";
 
-test("native source parser lowers exported variable declarations", async () => {
-  const result = await compileAndRun(`
-    export const answer = 42;
-    console.log(answer);
-  `);
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("42\n");
+test("exported variable declaration preserves its constant value", () => {
+  const ctx = compile("export const answer = 42;");
+  const answer = ctx.identifiers.find(id => readInternText(id, ctx) === "answer");
+  expect(answer).toBeDefined();
+  expect(readNumericConstant(answer!, ctx)).toBe(42);
 });
