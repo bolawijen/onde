@@ -45,6 +45,27 @@ test("default import calls an anonymous source module default function", async (
   expect(output).toBe("");
 });
 
+test("default import resolves an identifier default export", async () => {
+  const output = await run({
+    "math.ts": [
+      "function create(value: number) { return value + 1; }",
+      "export default create;",
+    ].join("\\n"),
+  }, 'import increment from "./math"; if (increment(41) !== 42) process.exit(1);');
+  expect(output).toBe("");
+});
+
+test("default re-export follows a local identifier default export", async () => {
+  const output = await run({
+    "middle.ts": 'export { default } from "./leaf";',
+    "leaf.ts": [
+      "function answer() { return 42; }",
+      "export default answer;",
+    ].join("\\n"),
+  }, 'import answer from "./middle"; if (answer() !== 42) process.exit(1);');
+  expect(output).toBe("");
+});
+
 test("default import follows a named default re-export", async () => {
   const output = await run({
     "middle.ts": 'export { default } from "./leaf";',
