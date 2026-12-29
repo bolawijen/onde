@@ -19,13 +19,13 @@ function stage0Tokens(source: string) {
   return { context, tokens };
 }
 
-test("Stage0 AST walk feeds all tokens to the shared selfhost cursor", () => {
+test("Stage0 AST walk feeds all tokens to the shared compiler cursor", () => {
   const source = "export function sum(a: number, b: number) { return a + b; }";
   const { context, tokens } = stage0Tokens(source);
-  const selfhost = createParseContext(new Bytes(new TextEncoder().encode(source)));
+  const compilerCursor = createParseContext(new Bytes(new TextEncoder().encode(source)));
   const kinds: number[] = [];
   while (true) {
-    const kind = eat(selfhost);
+    const kind = eat(compilerCursor);
     if (kind === SyntaxKind.EndOfFileToken) break;
     kinds.push(kind);
   }

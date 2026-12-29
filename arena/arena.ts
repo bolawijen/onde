@@ -169,7 +169,7 @@ function validateOutput(
 
 const bunVersion = "v" + Bun.version;
 const targets: Target[] = [
-  { key: "onde", label: "Onde native", version: "native x86_64 ELF", buildType: "onde" },
+  { key: "onde", label: "Onde", version: "x86_64 ELF", buildType: "onde" },
   { key: "bun-compile", label: "Bun --compile", version: bunVersion, buildType: "bun-compile" },
   { key: "bun-aot", label: "Bun --aot", version: bunVersion, buildType: "bun-aot" },
   { key: "bun-run", label: "Bun run", version: bunVersion },

@@ -10,24 +10,24 @@ import { eat, peek } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { readModule } from "../../stage0/parse";
 
-test("Stage0 tokens use the native byte cursor across trivia, Unicode, lookahead and rewinds", async () => {
+test("Stage0 tokens match the source byte cursor across trivia, Unicode, lookahead and rewinds", async () => {
   const dir = mkdtempSync(join(tmpdir(), "onde-tokens-"));
   try {
     const entry = join(dir, "main.ts");
     writeFileSync(entry, `/** 🌱 */ const n: number = 4; // α
       if (n >= 2) { console.log("🍡 café", n << 1); }`);
     const adapted = await readModule(entry);
-    const native = createParseContext(adapted.source);
+    const byteCursor = createParseContext(adapted.source);
     for (let pass = 0; pass < 2; pass++) {
-      native.index = adapted.index = 0;
+      byteCursor.index = adapted.index = 0;
       while (true) {
-        const kind = eat(native);
+        const kind = eat(byteCursor);
         const before = adapted.index;
         expect(peek(adapted)).toBe(kind);
         expect(adapted.index).toBe(before);
         expect(eat(adapted)).toBe(kind);
-        expect(adapted.tokenStart).toBe(native.tokenStart);
-        expect(adapted.index).toBe(native.index);
+        expect(adapted.tokenStart).toBe(byteCursor.tokenStart);
+        expect(adapted.index).toBe(byteCursor.index);
         if (kind === SyntaxKind.EndOfFileToken) break;
       }
     }
@@ -41,13 +41,13 @@ test("Stage0 tokens use the native byte cursor across trivia, Unicode, lookahead
   }
 });
 
-test("Stage0 and native parsing produce the same executable across a module graph", async () => {
+test("Stage0 and compiler parsing produce the same executable across a module graph", async () => {
   const dir = mkdtempSync(join(tmpdir(), "onde-stage0-"));
   try {
     const entry = join(dir, "main.ts");
     const helper = join(dir, "helper.ts");
     const out = join(dir, "seed");
-    const native = join(dir, "native");
+    const compilerOutput = join(dir, "compiler");
     writeFileSync(helper, "function twice(n: number) { return n * 2; } export { twice as double };");
     writeFileSync(entry, `import { double as scale } from "./helper";
       let n: number = 0;
@@ -66,12 +66,12 @@ test("Stage0 and native parsing produce the same executable across a module grap
       return readModule(path);
     });
     finishBuild(compileCtx, out);
-    const nativeCtx = createContext();
-    configureBuildContext(nativeCtx);
-    await parseModuleGraph(entry, nativeCtx);
-    finishBuild(nativeCtx, native);
+    const compilerContext = createContext();
+    configureBuildContext(compilerContext);
+    await parseModuleGraph(entry, compilerContext);
+    finishBuild(compilerContext, compilerOutput);
     expect(paths).toEqual([entry, helper]);
-    expect(readFileSync(out).equals(readFileSync(native))).toBe(true);
+    expect(readFileSync(out).equals(readFileSync(compilerOutput))).toBe(true);
     const run = Bun.spawnSync([out]);
     expect(run.exitCode).toBe(0);
     expect(run.stdout.toString()).toBe("🍡 10 6\n");

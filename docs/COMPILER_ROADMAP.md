@@ -4,9 +4,9 @@
 
 ## Project direction
 
-Onde is intended to become a self-hosted, multi-target compiler. The current compiler emits native Linux x86-64 ELF executables. Future JavaScript targets and UI integrations will share its language frontend and semantic contracts.
+Onde is intended to become a self-hosted, multi-target compiler. The current compiler emits Linux x86-64 ELF executables. Future JavaScript targets and UI integrations will share its language frontend and semantic contracts.
 
-The native self-host path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 converts parser tokens into UTF-8 byte ranges in `ParseContext`. Both frontends use `eat(parseCtx)` and the same instruction emitter.
+The main compiler path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 converts parser tokens into UTF-8 byte ranges in `ParseContext`. Both frontends use `eat(parseCtx)` and the same instruction emitter.
 
 Principles:
 
@@ -16,21 +16,21 @@ Principles:
 - **Performance with evidence:** use repeatable benchmarks and profiles to guide optimization.
 - **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout.
 - **Portable Stage0:** run Onde's seed and compatibility path on Bun and Node, with host runtime separate from the generated executable target.
-- **Bootstrap recovery:** keep the Stage0 compatibility/fallback paths while native self-build is blocked. Retire the old Stage0 backend only after native compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass; treat the TypeScript fork/API as a separate product decision.
+- **Bootstrap recovery:** keep the Stage0 compatibility/fallback paths while compiler bootstrap is blocked. Retire the old Stage0 backend only after compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass; treat the TypeScript fork/API as a separate product decision.
 
 ## Current architecture
 
 | Layer | Current implementation | Boundary / status |
 | --- | --- | --- |
 | CLI | `bin/onde` and `node_modules/onde/index.ts` | The implemented command is `build`. |
-| Frontend | `node_modules/parser`, `node_modules/syntax` | Native source lexer and parser for the supported language subset. |
+| Frontend | `node_modules/parser`, `node_modules/syntax` | Onde source lexer and parser for the supported language subset. |
 | Module loading | `node_modules/compiler` and `node_modules/codegen/module-*` | Source-relative module graph and the implemented import/linking subset. |
 | Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
 | Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
 | Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
 | Stage0 frontend adapter | `stage0`, default `bin/stage0` | Supplies token kinds and byte spans to the shared module graph and instruction reader. Bun and Node (`tsx`) emit Linux x86-64 ELF. |
-| Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Recovery path for building and validating Onde until native self-bootstrap passes. |
-| TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy native backend. |
+| Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Recovery path for building and validating Onde until compiler bootstrap passes. |
+| TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy Stage0 backend. |
 | Register allocator | `node_modules/codegen/register-allocation.ts` | Tests cover liveness and linear scan on flat CFG/use/def tables. Production gives bindings conservative whole-function homes; the next step is CFG-derived allocation. |
 
 ## Historical verified snapshot
@@ -39,8 +39,8 @@ On 19 December 2026, commit `44f8b8546fedd7f6036e46e2f9154045465e71d0` had these
 
 - Unit, parser, compile, and codegen suites passed in [CI #4799](https://github.com/bolawijen/onde/actions/runs/50458555649).
 - The retained Stage0 smoke test passed.
-- Native compiler bootstrap failed on the first compiler-source build with 320 unsupported lowering diagnostics. See [BOOTSTRAP.md](./BOOTSTRAP.md).
-- [Arena #183](https://github.com/bolawijen/onde/actions/runs/50458555633) completed 22/22 benchmark cases, including scriptc runtime checks and native filesystem syscall checks.
+- Compiler bootstrap failed on the first compiler-source build with 320 unsupported lowering diagnostics. See [BOOTSTRAP.md](./BOOTSTRAP.md).
+- [Arena #183](https://github.com/bolawijen/onde/actions/runs/50458555633) completed 22/22 benchmark cases, including scriptc runtime checks and filesystem syscall checks.
 
 Arena performance is tracked separately from compiler correctness and bootstrap. Its current measurement includes process startup.
 
@@ -48,20 +48,20 @@ This snapshot predates the current branch. Run bootstrap and regression gates on
 
 ## Roadmap phases
 
-### P0 — Native bootstrap and compiler-source coverage
+### P0 — Compiler bootstrap and compiler-source coverage
 
 1. Run both Stage0 CLI modes on Bun and Node for Onde bootstrap and smoke inputs.
 2. Keep the conversion from parser tokens to `ParseContext` in Stage0.
 3. Check that both hosts produce identical ELF files for the same Onde sources.
-4. Keep the bootstrap driver's runtime check portable, and report clearly when the full native bootstrap needs a Bun seed or a supported output target.
+4. Keep the bootstrap driver's runtime check portable, and report clearly when compiler bootstrap needs a Bun seed or a supported output target.
 5. Separate the bootstrap host runtime from the selected output target. Enable each executable format when its matching backend is available.
-6. Classify current native-lowering diagnostics by shared root cause.
+6. Classify current compiler-source lowering diagnostics by shared root cause.
 7. Implement and test the source parsing and direct lowering needed by compiler source, including expressions, calls, properties, and control flow.
 8. Report child-expression failures at their source location.
 9. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
 10. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
 
-**Exit criteria:** both Stage0 modes pass Onde smoke checks under Bun and Node; Stage0 feeds token columns to the shared instruction reader; codegen imports no Stage0 module; native compiler build, execution, rebuild, and fixed-point checks pass; and regression tests remain green.
+**Exit criteria:** both Stage0 modes pass Onde smoke checks under Bun and Node; Stage0 feeds token columns to the shared instruction reader; codegen imports no Stage0 module; compiler build, execution, rebuild, and fixed-point checks pass; and regression tests remain green.
 
 ### P1 — Storage, frames, CFG, and register allocation
 
@@ -158,13 +158,13 @@ A parser scenario may belong in compile tests when it validates the compiler's p
 
 ## Stage0 retirement policy
 
-Retire Stage0 modules by responsibility. Keep the seed and recovery paths through native bootstrap completion. Treat the TypeScript fork/API as a separate product decision. Check imports, scripts, tests, package outputs, and CI consumers before removing shared files.
+Retire Stage0 modules by responsibility. Keep the seed and recovery paths through compiler bootstrap completion. Treat the TypeScript fork/API as a separate product decision. Check imports, scripts, tests, package outputs, and CI consumers before removing shared files.
 
-## Native bootstrap definition of done
+## Compiler bootstrap definition of done
 
 Self-hosting is complete only when:
 
-1. The current compiler builds its own source through the native path.
+1. The current compiler builds its own source through the main compiler path.
 2. The generated compiler executes a known smoke program correctly.
 3. The generated compiler rebuilds the compiler source.
 4. The subsequent compiler produces a byte-for-byte stable artifact (or a documented deterministic equivalence).
