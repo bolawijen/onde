@@ -102,7 +102,7 @@ export async function run(src: string) {
     const outputPath = join(directory, "entry");
     await Bun.write(sourcePath, src);
     const proc = Bun.spawn(
-      ["bun", "node_modules/onde/index.ts", "build", sourcePath, "-o", outputPath],
+      ["bun", "node_modules/onde/index.ts", sourcePath, "-o", outputPath],
       { stdio: ["inherit", "inherit", "inherit"] },
     );
     const code = await proc.exited;
@@ -122,7 +122,7 @@ export async function compileAndRun(
   try {
     writeFileSync(sourcePath, src);
     const compiler = Bun.spawn(
-      ["bun", "node_modules/onde/index.ts", "build", sourcePath, "-o", executablePath],
+      ["bun", "node_modules/onde/index.ts", sourcePath, "-o", executablePath],
       { stdout: "pipe", stderr: "pipe" },
     );
     const [compileOut, compileErr, compileCode] = await Promise.all([
