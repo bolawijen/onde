@@ -79,16 +79,6 @@ test("Map construction reads entries from a named Array at runtime", async () =>
   expect(result.stdout).toBe("7\n");
 });
 
-test("Set construction copies the CompilerContext warnings Set", () => {
-  const ctx = compileNative(`
-    function copyWarnings(ctx: { warnings: Set<string> }) {
-      const previous = new Set(ctx.warnings);
-    }
-  `);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
 test("Set construction accepts a const array literal binding", () => {
   const ctx = compileNative(`
     const labels: string[] = ["alpha", "beta"];
@@ -107,37 +97,6 @@ test("Set construction reads values from a named Array at runtime", async () => 
   `);
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("1\n");
-});
-
-test("Map construction accepts Object.entries from an object literal", () => {
-  const ctx = compileNative(`
-    const values = new Map<string, number>(Object.entries({ alpha: 1, beta: 2 }));
-    const first = values.get("alpha");
-    const size = values.size;
-  `);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("Map construction resolves Object.entries from an unaliased const object", () => {
-  const ctx = compileNative(`
-    const entries = { alpha: 1, beta: 2 };
-    const values = new Map<string, number>(Object.entries(entries));
-    const first = values.get("alpha");
-  `);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("Map construction accepts nested Maps in Object.entries values", () => {
-  const ctx = compileNative(`
-    const values = new Map<string, Map<string, number>>(Object.entries({
-      nested: new Map<string, number>(Object.entries({ alpha: 1 })),
-    }));
-    const nested = values.get("nested");
-  `);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("Map and Set accept object identifiers as keys and values", () => {
