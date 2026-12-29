@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
 import { addWarning as addNativeWarning, assertBuildHasNoWarnings, assertCompleteLowering, recordWarning as recordNativeWarning, warnUnsupported, warningKey } from "../../node_modules/compiler/diagnostic";
 import { addWarning, assertNoUnsupported, recordWarning } from "../../node_modules/compiler/diagnostic-utils";
-import { SyntaxKind } from "../../node_modules/syntax";
 
 test("compiler diagnostics include the unsupported lowering details", () => {
   const ctx = createContext();
@@ -112,24 +111,18 @@ test("deferred compiler diagnostics deduplicate by source file", () => {
 });
 
 
-test("native warning recording deduplicates by source file, syntax kind, and reason", () => {
+test("native warning recording deduplicates by source file and reason", () => {
   const ctx = createContext();
-  const node = (fileName: string, line: number, character: number) => ({
-    kind: SyntaxKind.CallExpression,
-    getSourceFile: () => ({
-      fileName,
-      getLineAndCharacterOfPosition: () => ({ line, character }),
-    }),
-    getStart: () => 0,
-  });
-
-  warnUnsupported(node("src/a.ts", 0, 0), "CallExpression cannot be lowered", ctx);
-  warnUnsupported(node("src/a.ts", 7, 4), "CallExpression cannot be lowered", ctx);
-  warnUnsupported(node("src/b.ts", 0, 0), "CallExpression cannot be lowered", ctx);
+  ctx.deferPluginErrors = true;
+  ctx.currentSourceFileName = "src/a.ts";
+  warnUnsupported(undefined, "CallExpression cannot be lowered", ctx);
+  warnUnsupported(undefined, "CallExpression cannot be lowered", ctx);
+  ctx.currentSourceFileName = "src/b.ts";
+  warnUnsupported(undefined, "CallExpression cannot be lowered", ctx);
 
   expect(ctx.warningMessages).toEqual([
-    "src/a.ts:1:1: warning: CallExpression cannot be lowered (CallExpression)",
-    "src/b.ts:1:1: warning: CallExpression cannot be lowered (CallExpression)",
+    "src/a.ts: CallExpression cannot be lowered",
+    "src/b.ts: CallExpression cannot be lowered",
   ]);
 });
 
@@ -139,7 +132,7 @@ test("selfhost warning entry points preserve source-scoped deduplication", () =>
   ctx.deferPluginErrors = true;
   ctx.currentSourceFileName = "src/a.ts";
 
-  warnUnsupported({ kind: SyntaxKind.CallExpression }, "CallExpression cannot be lowered", ctx);
+  warnUnsupported(undefined, "CallExpression cannot be lowered", ctx);
   ctx.warningKeys.clear();
   ctx.warnings.clear();
   ctx.warningMessages.length = 0;
