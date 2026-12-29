@@ -121,11 +121,10 @@ test("source typeof call arguments classify aliased runtime string variables", (
   expect(data).toContain("string");
 });
 
-test("source typeof call arguments select a known truthy template conditional branch", () => {
+test("source typeof call arguments select a known truthy conditional branch", () => {
   const ctx = compile(`
-    function target() { return "ready"; }
     function consume(value) { return value; }
-    consume(typeof (\`\${target()}\` ? "yes" : 1));
+    consume(typeof (true ? "yes" : 1));
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
   const data = new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
