@@ -91,6 +91,22 @@ describe("compile:if statement jump patching", () => {
     expect(doneTargets[1]).toBe(bytes.length);
   });
 
+  test("conditional rollback retains statements after the discarded branch", () => {
+    const baseline = compile("let before = 7; let after = 9;");
+    const failed = compile(
+      "let before = 7; if (1 < 2) { if (3 < 4) { let inner = 2; missing(); } } let after = 9;"
+    );
+
+    expect(failed.instructs).toEqual(baseline.instructs);
+    expect(failed.vars).toEqual(baseline.vars);
+    expect(failed.warnings.size).toBeGreaterThan(0);
+  });
+
+  test("forward function references inside conditionals remain valid", () => {
+    const ctx = compile("if (1 < 2) { later(); } function later() {}");
+    expect(Array.from(ctx.warnings)).toEqual([]);
+  });
+
   test("jump patching rejects operands and targets outside emitted code", () => {
     const ctx = createContext();
     const operand = jmp(ctx);
