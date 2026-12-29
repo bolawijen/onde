@@ -1,4 +1,4 @@
-import * as ts from "../../../lib/typescript.js";
+import * as ts from "../../../stage0/compiler/_namespaces/ts.ts";
 import { appendNode, createAstTableFromSource } from "../../../node_modules/ast";
 import type { AstTable } from "../../../node_modules/ast";
 import { eat } from "../../../node_modules/parser/lexer";
