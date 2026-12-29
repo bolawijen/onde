@@ -1,4 +1,8 @@
-import * as ts from "typescript";
+import { createSourceFile, forEachChildRecursively } from "./compiler/parser";
+import { createScanner, getLineAndCharacterOfPosition, skipTrivia, tokenToString } from "./compiler/scanner";
+import { ScriptTarget, SyntaxKind as ParserKind } from "./compiler/types";
+import type { SourceFile } from "./compiler/types";
+import { flattenDiagnosticMessageText } from "./compiler/program";
 import { readFile } from "node:fs/promises";
 import { Bytes } from "../node_modules/bytes";
 import { createParseContext } from "../node_modules/parser/parse";
@@ -6,29 +10,29 @@ import { syntaxKindForText } from "../node_modules/parser/lexer";
 import type { ParseContext } from "../node_modules/parser/lexer";
 import { SyntaxKind } from "../node_modules/syntax";
 
-function tokenKind(kind: ts.SyntaxKind): number {
+function tokenKind(kind: ParserKind): number {
   switch (kind) {
-    case ts.SyntaxKind.Identifier: return SyntaxKind.Identifier;
-    case ts.SyntaxKind.NumericLiteral: return SyntaxKind.NumericLiteral;
-    case ts.SyntaxKind.BigIntLiteral: return SyntaxKind.BigIntLiteral;
-    case ts.SyntaxKind.StringLiteral: return SyntaxKind.StringLiteral;
-    case ts.SyntaxKind.RegularExpressionLiteral: return SyntaxKind.RegularExpressionLiteral;
-    case ts.SyntaxKind.NoSubstitutionTemplateLiteral: return SyntaxKind.NoSubstitutionTemplateLiteral;
-    case ts.SyntaxKind.TemplateHead: return SyntaxKind.TemplateHead;
-    case ts.SyntaxKind.TemplateMiddle: return SyntaxKind.TemplateMiddle;
-    case ts.SyntaxKind.TemplateTail: return SyntaxKind.TemplateTail;
-    case ts.SyntaxKind.DotDotDotToken: return SyntaxKind.DotDotDotToken;
-    case ts.SyntaxKind.DoKeyword: return SyntaxKind.DoKeyword;
+    case ParserKind.Identifier: return SyntaxKind.Identifier;
+    case ParserKind.NumericLiteral: return SyntaxKind.NumericLiteral;
+    case ParserKind.BigIntLiteral: return SyntaxKind.BigIntLiteral;
+    case ParserKind.StringLiteral: return SyntaxKind.StringLiteral;
+    case ParserKind.RegularExpressionLiteral: return SyntaxKind.RegularExpressionLiteral;
+    case ParserKind.NoSubstitutionTemplateLiteral: return SyntaxKind.NoSubstitutionTemplateLiteral;
+    case ParserKind.TemplateHead: return SyntaxKind.TemplateHead;
+    case ParserKind.TemplateMiddle: return SyntaxKind.TemplateMiddle;
+    case ParserKind.TemplateTail: return SyntaxKind.TemplateTail;
+    case ParserKind.DotDotDotToken: return SyntaxKind.DotDotDotToken;
+    case ParserKind.DoKeyword: return SyntaxKind.DoKeyword;
   }
-  const mapped = syntaxKindForText(ts.tokenToString(kind) ?? "");
+  const mapped = syntaxKindForText(tokenToString(kind) ?? "");
   if (mapped >= 0) return mapped;
-  if (kind >= ts.SyntaxKind.FirstKeyword && kind <= ts.SyntaxKind.LastKeyword)
+  if (kind >= ParserKind.FirstKeyword && kind <= ParserKind.LastKeyword)
     return SyntaxKind.Identifier;
-  throw new SyntaxError("unsupported token " + ts.SyntaxKind[kind]);
+  throw new SyntaxError("unsupported token " + kind);
 }
 
-/** Walk concrete tokens, including punctuation omitted by forEachChild. */
-export function adaptSourceFile(file: ts.SourceFile): ParseContext {
+/** Feed a Stage0 syntax tree into the byte-oriented selfhost reader. */
+export function adaptSourceFile(file: SourceFile): ParseContext {
   const text = file.text;
   const parseCtx = createParseContext(new Bytes(new TextEncoder().encode(text)));
   const kinds = parseCtx.tokenKinds = new Bytes();
@@ -48,31 +52,41 @@ export function adaptSourceFile(file: ts.SourceFile): ParseContext {
     return offset;
   }
 
-  const pending: ts.Node[] = [file];
-  while (pending.length) {
-    const node = pending.pop()!;
-    if (node.kind === ts.SyntaxKind.EndOfFileToken || ts.isJSDoc(node)) continue;
-    if (ts.isToken(node)) {
-      kinds.push(tokenKind(node.kind));
-      starts.push(byteOffset(node.getStart(file)));
-      ends.push(byteOffset(node.end));
-      continue;
-    }
-    const children = node.getChildren(file);
-    for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+  function append(kind: ParserKind, start: number, end: number): void {
+    kinds.push(tokenKind(kind));
+    starts.push(byteOffset(start));
+    ends.push(byteOffset(end));
   }
+
+  // The parser keeps identifiers, literals and operators as leaves. Keywords
+  // and delimiters such as "const", "(" and ";" can lie between those leaves.
+  const scanner = createScanner(file.languageVersion, true, file.languageVariant);
+  let cursor = 0;
+  function appendGap(end: number): void {
+    if (cursor >= end) return;
+    scanner.setText(text, cursor, end - cursor);
+    for (let kind = scanner.scan(); kind !== ParserKind.EndOfFileToken; kind = scanner.scan()) {
+      append(kind, scanner.getTokenStart(), scanner.getTokenEnd());
+    }
+  }
+
+  forEachChildRecursively(file, node => {
+    if (node.kind > ParserKind.LastToken || node.kind === ParserKind.EndOfFileToken) return;
+    appendGap(node.pos);
+    append(node.kind, skipTrivia(text, node.pos), node.end);
+    cursor = node.end;
+  });
+  appendGap(text.length);
   return parseCtx;
 }
 
 export async function readModule(path: string): Promise<ParseContext> {
   const source = await readFile(path, "utf8");
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false) as ts.SourceFile & {
-    readonly parseDiagnostics: readonly ts.Diagnostic[];
-  };
+  const file = createSourceFile(path, source, ScriptTarget.Latest);
   const first = file.parseDiagnostics[0];
   if (first) {
-    const pos = file.getLineAndCharacterOfPosition(first.start ?? 0);
-    const message = ts.flattenDiagnosticMessageText(first.messageText, "\n");
+    const pos = getLineAndCharacterOfPosition(file, first.start ?? 0);
+    const message = flattenDiagnosticMessageText(first.messageText, "\n");
     throw new SyntaxError(`${path}:${pos.line + 1}:${pos.character + 1}: ${message}`);
   }
   return adaptSourceFile(file);
