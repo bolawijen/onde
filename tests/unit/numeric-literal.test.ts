@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { parseNumericLiteralValue } from "../../node_modules/ast";
+import { parseNumericLiteralValue } from "../../node_modules/parser/number";
 
 function valueOf(text: string): number {
   const bytes = new Bytes(new TextEncoder().encode(text));
