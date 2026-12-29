@@ -21,6 +21,8 @@ This document tracks whether the current Onde compiler can compile its own sourc
 | Compiler-source bootstrap | **Stops at an exported class declaration** |
 | Stage 2 / Stage 3 / Stage 4 rebuild and fixed-point check | Pending |
 
+On `11e47e60`, the focused object-layout and object-spread tests passed 34/34 after nested runtime spreads stopped claiming a child layout.
+
 ## Compiler paths in the repository
 
 ### Main Onde compiler
