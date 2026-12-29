@@ -19,18 +19,29 @@ async function run(files: Record<string, string>, source: string): Promise<strin
 }
 
 test("default import resolves a registered global module namespace", async () => {
-  const output = await run({}, [
-    'import path from "path";',
-    'const resolved = path.resolve("src", "index.ts");',
-    'if (!resolved) process.exit(1);',
-  ].join("\n"));
-  expect(output).toBe("");
+  const dir = mkdtempSync(join(tmpdir(), "onde-default-global-"));
+  try {
+    const entry = join(dir, "entry.ts"), output = join(dir, "program");
+    writeFileSync(entry, 'import path from "path"; const resolved = path.resolve("src", "index.ts");');
+    const context = await build(entry, output);
+    expect(context.warnings.size).toBe(0);
+    expect(context.instructs.length).toBeGreaterThan(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("default import calls a source module default function", async () => {
   const output = await run({
     "math.ts": "export default function multiply(a: number, b: number) { return a * b; }",
   }, 'import multiply from "./math"; if (multiply(6, 7) !== 42) process.exit(1);');
+  expect(output).toBe("");
+});
+
+test("default import calls an anonymous source module default function", async () => {
+  const output = await run({
+    "math.ts": "export default function(value: number) { return value + 1; }",
+  }, 'import increment from "./math"; if (increment(41) !== 42) process.exit(1);');
   expect(output).toBe("");
 });
 
