@@ -17,6 +17,7 @@ The produced executable currently targets **Linux x86-64**. The compiler launche
 ## Requirements
 
 - [Bun](https://bun.sh/) to run the compiler and project scripts.
+- Node.js and `npx` to run Stage0 through `tsx` (`bun ./bin/stage0` also works).
 - Linux x86-64 to execute the generated ELF programs.
 
 ## Bootstrap
@@ -43,6 +44,13 @@ The command shape is:
     onde build <entry.ts> -o <output>
 
 The output option may also be written as `--output`. The current CLI accepts one entry source, one output path, and no additional positional arguments.
+
+Run the Stage0 compatibility compiler under Bun or Node:
+
+    bun ./bin/stage0 ./tests/hi.ts -o /tmp/hi-stage0
+    npx --yes tsx ./bin/stage0 ./tests/hi.ts -o /tmp/hi-stage0
+
+Both Stage0 modes currently emit Linux x86-64 ELF executables, so the output still requires that target to run.
 
 ## Tests
 

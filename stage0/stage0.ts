@@ -1,6 +1,7 @@
 import path from "path";
 import * as ts from "typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
+import { readFile } from "node:fs/promises";
 import "./plugins/console";
 import "./plugins/process";
 import "./plugins/fs";
@@ -16,7 +17,7 @@ import { parseStage0Args, STAGE0_USAGE } from "./args";
 
 let options;
 try {
-  options = parseStage0Args(Bun.argv.slice(2));
+  options = parseStage0Args(process.argv.slice(2));
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   console.error(message);
@@ -41,7 +42,7 @@ if (options.legacy) {
 }
 
 async function buildLegacy(sourcePath: string, outputPath: string): Promise<void> {
-  const src = await Bun.file(sourcePath).text();
+  const src = await readFile(sourcePath, "utf8");
   console.log("== STAGE0 LEGACY ==\nCompiling source...");
   const sf = ts.createSourceFile(path.basename(sourcePath), src, ts.ScriptTarget.Latest, true);
   const context = internals.createContext();

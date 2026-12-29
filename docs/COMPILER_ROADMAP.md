@@ -6,6 +6,8 @@
 
 Onde is intended to become a self-hosted language and multi-target compiler. The current compiler emits native Linux x86-64 ELF executables. Future JavaScript targets and UI platform integrations should reuse the same language frontend and semantic contracts rather than fork the parser.
 
+The native self-host path is intended to parse source directly into compiler-owned flat data and emit machine code without an `AstTable`, a general-purpose IR, or imports from the retained TypeScript compiler. A control-flow graph is still part of the plan: it records basic blocks, edges, and use/def facts for analysis; it does not represent syntax trees or expression objects. Stage0 remains the only boundary that may use the TypeScript parser and its AST adapter.
+
 Principles:
 
 - **Self-hosting:** the compiler must build itself, run the result, and rebuild to a stable output before the old parser path can be retired.
@@ -13,6 +15,7 @@ Principles:
 - **Explicit target contracts:** filesystem, process, browser, UI, and other host APIs belong to explicit target/runtime interfaces.
 - **Performance with evidence:** optimize from repeatable benchmarks and profiles, not isolated timing claims.
 - **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout; do not force it onto every data structure.
+- **Portable Stage0:** support Bun and Node as bootstrap hosts. Host runtime choice must be separate from the target executable format and backend.
 - **Bootstrap recovery:** keep the Stage0 compatibility/fallback paths while native self-build is blocked. Retire the old Stage0 backend only after native compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass; treat the TypeScript fork/API as a separate product decision.
 
 ## Current architecture
@@ -20,17 +23,17 @@ Principles:
 | Layer | Current implementation | Boundary / status |
 | --- | --- | --- |
 | CLI | `bin/onde` and `node_modules/onde/index.ts` | The implemented command is `build`. |
-| Frontend | `node_modules/parser`, `node_modules/ast`, `node_modules/syntax` | Onde lexer/parser builds byte-backed AST tables. |
+| Frontend | `node_modules/parser`, `node_modules/ast`, `node_modules/syntax` | Current code still has byte-backed AST tables. Removing `AstTable` from the native self-host graph is a required architecture change; Stage0's adapter stays isolated under `stage0/`. |
 | Module loading | `node_modules/compiler` and `node_modules/codegen/module-*` | Source-relative module graph and implemented import/linking subset; not a claim of full ESM/package resolution. |
 | Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
 | Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
 | Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
-| Stage0 compatibility bridge | `stage0/compat`, default `bin/stage0` | TypeScript parser AST is adapted to Onde's `AstTable` and lowered by the current native `node_modules/codegen`; a compatibility path, not the main CLI. |
+| Stage0 compatibility bridge | `stage0/compat`, default `bin/stage0` | TypeScript parser AST is adapted to Onde's `AstTable` and lowered by the current native `node_modules/codegen`; the entry now uses Node-compatible APIs and has Bun and Node (`tsx`) launch paths. Output remains Linux x86-64 ELF. |
 | Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Older TypeScript-AST traversal and native backend; retain as recovery until the main compiler passes native self-bootstrap. |
 | TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy native backend. |
-| Register allocator | `node_modules/codegen/register-allocation.ts` | Standalone allocator; not yet consumed by production lowering/emission. |
+| Register allocator | `node_modules/codegen/register-allocation.ts` | Liveness and linear scan operate on flat CFG/use/def tables in tests. Production currently gives bindings conservative whole-function homes; CFG-derived allocation is not integrated. |
 
-## Current verified snapshot
+## Historical verified snapshot
 
 On 19 December 2026, commit `44f8b8546fedd7f6036e46e2f9154045465e71d0` had these results:
 
@@ -41,29 +44,35 @@ On 19 December 2026, commit `44f8b8546fedd7f6036e46e2f9154045465e71d0` had these
 
 Arena performance is tracked separately from compiler correctness and bootstrap. Its current measurement includes process startup.
 
+This snapshot predates the current branch. It is historical evidence, not a status claim for the current revision. Re-run the bootstrap and regression gates before updating the verified status.
+
 ## Roadmap phases
 
 ### P0 — Native bootstrap and compiler-source coverage
 
-1. Classify the current native-lowering diagnostics by shared root cause.
-2. Implement and test missing expression, call, property, and control-flow lowering required by compiler source.
-3. Keep diagnostics precise: unsupported child expressions must not be hidden by parent-level failures.
-4. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
-5. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
+1. Make both Stage0 CLI modes run on Bun and Node; keep filesystem and process access on APIs supported by both runtimes.
+2. Keep the bootstrap driver's runtime check portable, and report clearly when the full native bootstrap needs a Bun seed or a supported output target.
+3. Separate the bootstrap host runtime from the selected output target. Do not claim executable portability until a matching target backend exists.
+4. Keep the native self-host dependency graph free of `stage0`, the retained TypeScript parser, `AstTable`, and a general-purpose IR; isolate compatibility conversion under Stage0.
+5. Classify current native-lowering diagnostics by shared root cause.
+6. Implement and test the source parsing and direct lowering needed by compiler source, including expressions, calls, properties, and control flow.
+7. Keep diagnostics precise: unsupported child expressions must not be hidden by parent-level failures.
+8. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
+9. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
 
-**Exit criteria:** native compiler source build and rebuild pass on one revision, generated smoke programs execute correctly, and regression tests remain green.
+**Exit criteria:** both Stage0 modes pass smoke checks under Bun and Node; the bootstrap runtime check passes under both; full native bootstrap succeeds on supported seed/target hosts; the self-host bundle has no Stage0, legacy TypeScript, AST-table, or general IR dependency; and regression tests remain green.
 
 ### P1 — Storage, frames, CFG, and register allocation
 
 1. Keep binding identity, global data, local stack slots, virtual values, physical registers, and spill slots as separate concepts.
-2. Audit every local/global read and write path across calls, assignments, objects, arrays, iteration, and conditions.
-3. Make frame sizing derive from the actual binding/local prepass rather than a loose AST-node upper bound.
-4. Produce virtual-register use/def records and a control-flow graph from production lowering.
-5. Run liveness and linear-scan allocation on that production IR.
-6. Make the emitter consume allocation locations and emit spill stores/reloads.
-7. Add integration pressure tests for nested scopes, calls, branches, loops, and large live-value sets.
+2. Build flat basic-block, successor, and instruction use/def tables as lowering emits code; do not create syntax-node or general expression-IR objects for this analysis.
+3. Audit every local/global read and write path across calls, assignments, objects, arrays, iteration, and conditions.
+4. Derive frame sizing from actual locals, control-flow temporaries, and spills rather than an AST-node upper bound.
+5. Run fixed-point liveness over the production CFG, then feed the resulting live ranges to linear scan.
+6. Make the emitter use allocated locations and emit spill stores/reloads at definitions and uses.
+7. Add generated-executable pressure tests for nested scopes, calls, branches, loops, joins, and large live-value sets.
 
-**Exit criteria:** no correctness dependence on the legacy direct-register path, and register/spill locations are validated by generated executable tests.
+**Exit criteria:** production allocation uses CFG-derived liveness; values remain correct across branches and loops; spill locations are validated by generated executable tests; and the path has no AST or general IR dependency.
 
 ### P2 — Language, module, and runtime completeness
 
@@ -154,7 +163,7 @@ Stage0 must be split by responsibility before cleanup. The old `--legacy` backen
 
 Self-hosting is complete only when:
 
-1. The current compiler builds its own source without the retained TypeScript parser path.
+1. The current compiler builds its own source without Stage0, the retained TypeScript parser, AST tables, or a general-purpose IR in the self-host dependency graph.
 2. The generated compiler executes a known smoke program correctly.
 3. The generated compiler rebuilds the compiler source.
 4. The subsequent compiler produces a byte-for-byte stable artifact (or a documented deterministic equivalence).
