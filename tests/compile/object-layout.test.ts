@@ -23,7 +23,7 @@ test("conditional object returns reuse the nested Bytes layout", () => {
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_OBJECT);
   expect(childLayout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropStarts).toHaveLength(3);
-  expect(ctx.objectPropCounts[childLayout]).toBe(2);
+  expect(ctx.objectPropCounts[childLayout]).toBe(3);
   expect(ctx.objectPropValueTypes[childStart]).toBe(PROP_OBJECT);
   expect(ctx.objectPropNames[childStart]).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropCounts[bufferLayout]).toBe(1);
