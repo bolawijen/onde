@@ -8,10 +8,11 @@ test("Stage0 parser preserves fractional numeric literals", () => {
   expect(value.text).toBe("1.5");
 });
 
-test("Stage0 parser preserves exponent numeric literals", () => {
+test("Stage0 parser normalizes exponent value but retains source spelling", () => {
   const file = parseStage0("const value = 1.25e2;");
   const value = (file.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer as ts.NumericLiteral;
-  expect(value.text).toBe("1.25e2");
+  expect(value.text).toBe("125");
+  expect(value.getText(file)).toBe("1.25e2");
 });
 
 test("Stage0 parser preserves floating compound assignments", () => {
