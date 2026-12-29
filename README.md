@@ -6,7 +6,7 @@ The project is **not self-hosting yet**. The native compiler can build and run s
 
 ## Current scope
 
-- **Frontend:** Onde's native lexer/parser and byte-backed AST tables. The main compiler path does not invoke the retained TypeScript parser.
+- **Frontend:** Onde's native lexer/parser for the supported source subset.
 - **Module handling:** source-relative module resolution, dependency graph construction, and native import/linking support for the implemented subset.
 - **Backend:** direct x86-64 instruction emission and Linux ELF output, with code and writable data placed in separate segments.
 - **Builtins:** compiler-provided modules for arrays, typed arrays, buffers, collections, Math, TextEncoder, console, filesystem, path, process, and Bun APIs, subject to the implemented call shapes.
@@ -65,7 +65,7 @@ Or run a group separately:
     bun run test:compile
     bun run test:codegen
 
-CI checks the main native compiler bootstrap and both Stage0 entry modes separately. `bin/stage0` (default) adapts the TypeScript parser AST to Onde's packed `AstTable` and delegates lowering and ELF emission to the current `node_modules/codegen`; `bin/stage0 --legacy` uses the older TypeScript-AST walker and legacy backend. Neither Stage0 smoke test proves that the main native compiler can compile its own source.
+CI checks the main native compiler bootstrap and Stage0's Onde seed and recovery paths separately.
 
 ## Onde Arena
 
@@ -101,10 +101,10 @@ These are results for the listed workloads and CI environment, not a claim that 
 | --- | --- |
 | `bin/onde` | Bun-launched entry point for the current Onde CLI |
 | `node_modules/onde` | Current CLI implementation |
-| `node_modules/parser`, `node_modules/ast`, `node_modules/syntax` | Native lexer/parser, AST tables, and syntax kinds |
+| `node_modules/parser`, `node_modules/syntax` | Native lexer/parser and syntax kinds |
 | `node_modules/compiler`, `node_modules/codegen` | Compiler orchestration, module linking, lowering, machine-code emission, and ELF output |
 | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin API modules exposed to compiled programs |
-| `stage0/compat`, `bin/stage0` | TypeScript-parser compatibility bridge into current native codegen; `--legacy` selects the older backend |
+| `stage0/compat`, `bin/stage0` | Onde seed and compatibility paths into current codegen; `--legacy` selects the recovery backend |
 | `tests` | Unit, parser, compile, and codegen tests |
 | `arena` | Runtime benchmark cases and Arena runners |
 | `stage0/compiler`, `stage0/lib` | Retained TypeScript fork source and standard-library declarations used by the package's TypeScript API build; distinct from the native Onde compiler backend |

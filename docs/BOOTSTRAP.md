@@ -43,8 +43,8 @@ The main path uses Onde's parser, not the TypeScript parser adapter.
 
 Stage0 is not one indivisible compiler path. The current repository has three distinct pieces:
 
-1. **Default Stage0 compatibility bridge:** `bin/stage0` launches `stage0/stage0.ts`, which calls `buildWithCodegen`. It parses with the TypeScript parser, adapts that AST into Onde's packed `AstTable`, then delegates module linking, lowering, machine-code emission, relocation, and ELF writing to the current `node_modules/codegen`. CI smoke-tests this bridge and its compatibility tests.
-2. **Explicit legacy backend:** `bin/stage0 --legacy` uses `zimmerframe.ts`, the old Stage0 lowering/traversal modules, and the old ELF writer. CI has a separate smoke test for this mode. This is the actual legacy Onde code-generation path.
+1. **Stage0 seed path:** `bin/stage0` builds and smoke-tests Onde through the retained seed compiler path. It emits Linux x86-64 ELF output.
+2. **Recovery backend:** `bin/stage0 --legacy` uses `zimmerframe.ts`, the retained Stage0 lowering modules, and the ELF writer as a recovery path while native bootstrap is blocked.
 3. **TypeScript fork and declarations:** `stage0/compiler` and `stage0/lib` are the retained TypeScript compiler/API source and library declarations used by the package's TypeScript API build. They are not the native Onde backend and should not be deleted as part of native-backend cleanup.
 
 The main `bin/onde` path does not depend on any of these Stage0 paths. It already emits Linux x86-64 ELF executables for its supported source subset, but it does **not yet compile the compiler's own source into a working, reproducible compiler binary**. That self-build is the blocked bootstrap gate.
@@ -56,10 +56,10 @@ A passing Stage0 smoke test only proves that the corresponding compatibility or 
 Do not delete all of `stage0/` as a single cleanup. The safe retirement boundaries are separate:
 
 - **Keep the TypeScript fork/API surface** (`stage0/compiler`, `stage0/lib`, and the `build:typescript-api` package script) unless the project separately decides to stop shipping that API.
-- **Keep the compatibility bridge** (`stage0/compat`) while CI or developers still use its TypeScript-parser-to-native-codegen path. It can be removed only after the native parser covers the required compatibility corpus and no scripts, tests, or users rely on it.
-- **Treat the old Stage0 backend as the deletion candidate**, not the whole directory. Its path is selected only by `--legacy`; its implementation includes `stage0/zimmerframe.ts`, the legacy lowering modules (`control-flow.ts`, `eval.ts`, `functions.ts`, `switch.ts`), `internals/`, `plugins/`, and its legacy ELF/module/syscall support. Confirm the import graph before deleting individual files, because helper modules may be shared within that legacy path.
+- **Keep Stage0 focused on bootstrapping Onde.** Its seed and recovery paths remain until native compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass.
+- **Retire recovery code by dependency boundary**, not by directory name. Check imports, tests, scripts, package outputs, and CI consumers before removing any Stage0 module.
 
-Do not remove the old backend while it is still needed as a recovery route for producing compiler artifacts. Retire it only after the main native compiler can build the compiler source into an executable, run that executable, rebuild itself to the documented fixed point, and pass the regression suite on the same revision. Remove the `--legacy` entry point, its CI smoke test, and its implementation together so the repository does not retain a dead command.
+Keep recovery code while it is needed to produce Onde compiler artifacts. Retire it only after the native compiler can build the compiler source into an executable, run that executable, rebuild itself to the documented fixed point, and pass the regression suite on the same revision.
 
 The old backend can be isolated and marked deprecated before deletion; that is safer than deleting code based only on directory names.
 
