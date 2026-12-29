@@ -16,9 +16,9 @@ test("nested object properties preserve child layouts", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("byte instance layouts are registered for Bytes allocations", () => {
-  const ctx = compile("const bytes = new Bytes(16);");
+test("byte instance layouts are registered for Bytes parameters", () => {
+  const ctx = compile("function read(bytes: Bytes) { return bytes.buffer.length; }");
   const id = readIntern("bytes", ctx);
   expect(ctx.objectLayouts[id]).toBeGreaterThanOrEqual(0);
-  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });

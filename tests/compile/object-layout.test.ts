@@ -15,16 +15,19 @@ test("conditional object returns reuse the nested Bytes layout", () => {
   const slot = objectPropertySlot(layout, "bytes", ctx);
   const childLayout = ctx.objectPropObjectIds[slot];
   const childStart = ctx.objectPropStarts[childLayout];
+  const bufferLayout = ctx.objectPropObjectIds[childStart];
+  const bufferStart = ctx.objectPropStarts[bufferLayout];
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(layout).toBeGreaterThanOrEqual(0);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_OBJECT);
   expect(childLayout).toBeGreaterThanOrEqual(0);
-  expect(ctx.objectPropStarts).toHaveLength(2);
+  expect(ctx.objectPropStarts).toHaveLength(3);
   expect(ctx.objectPropCounts[childLayout]).toBe(2);
   expect(ctx.objectPropValueTypes[childStart]).toBe(PROP_OBJECT);
   expect(ctx.objectPropNames[childStart]).toBeGreaterThanOrEqual(0);
-  expect(ctx.objectPropValueTypes[childStart + 1]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropCounts[bufferLayout]).toBe(1);
+  expect(ctx.objectPropValueTypes[bufferStart]).toBe(PROP_NUMBER);
 });
 
 
