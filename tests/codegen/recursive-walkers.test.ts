@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { appendNode, attachChild, nodeLength } from "../../node_modules/ast";
 import createContext from "../../node_modules/codegen/context";
-import { collectFunctions } from "../../node_modules/ast/functions";
+import { collectFunctions } from "../../node_modules/codegen/functions";
 import { tableTypeof } from "../../node_modules/codegen/call-types";
 import { registerObjectLiteral, materializeObjectLiteral } from "../../node_modules/codegen/object-literal";
 import { parse } from "../harness";

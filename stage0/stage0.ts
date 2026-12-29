@@ -2,8 +2,8 @@ import path from "path";
 import * as ts from "typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import { readFile } from "node:fs/promises";
-import { build as buildOnde } from "../node_modules/compiler";
-import { compileStage0Ast } from "./codegen";
+import { build } from "../node_modules/compiler";
+import { readModule } from "./parse";
 import "./plugins/console";
 import "./plugins/process";
 import "./plugins/fs";
@@ -15,7 +15,6 @@ import { emitExit } from "./syscall.ts";
 import * as internals from "./internals";
 import { validatePatches } from "./internals/patch";
 import { parseStage0Args, STAGE0_USAGE } from "./args";
-import { installNodeWorkerHost } from "./node-worker-host";
 
 let options;
 try {
@@ -30,34 +29,17 @@ try {
 const inputPath = path.resolve(options.inputPath);
 const out = options.outputPath;
 
-if (options.legacy) {
-  await buildLegacy(inputPath, out);
-} else {
-  console.log("== STAGE0 / ONDE ==\nCompiling through the native Onde compiler...");
-  try {
-    const source = await readFile(inputPath, "utf8");
-    const sourceFile = parseOndeSource(inputPath, source);
-    if (compileStage0Ast(sourceFile, out)) {
-      if (process.env.NODE_ENV !== "test") console.log("Stage0 direct-AST ELF written.");
-      process.exit(0);
-    }
-    if (process.versions.bun === undefined) installNodeWorkerHost();
-    await buildOnde(inputPath, out);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`Compile error: ${message}`);
-    process.exit(1);
-  }
+async function main(): Promise<void> {
+  if (options.legacy) return buildLegacy(inputPath, out);
+  await build(inputPath, out, readModule);
+  if (process.env.NODE_ENV !== "test") console.log("Stage0 ELF written.");
 }
 
-function parseOndeSource(sourcePath: string, source: string): ts.SourceFile {
-  const file = ts.createSourceFile(path.basename(sourcePath), source, ts.ScriptTarget.Latest, true);
-  if (file.parseDiagnostics.length === 0) return file;
-  const diagnostic = file.parseDiagnostics[0];
-  const position = file.getLineAndCharacterOfPosition(diagnostic.start ?? 0);
-  const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
-  throw new SyntaxError(`${sourcePath}:${position.line + 1}:${position.character + 1}: ${message}`);
-}
+main().catch(error => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`Compile error: ${message}`);
+  process.exitCode = 1;
+});
 
 async function buildLegacy(sourcePath: string, outputPath: string): Promise<void> {
   const src = await readFile(sourcePath, "utf8");

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../node_modules/codegen/context";
-import { collectFunctions, functionBlobs } from "../../../node_modules/ast/functions";
-import { sourceUserCall } from "../../../node_modules/codegen/call-user";
+import { collectFunctions, functionBlobs } from "../../../node_modules/codegen/functions";
+import { sourceUserCall } from "../../../node_modules/codegen/calls";
 import { SyntaxKind } from "../../../node_modules/syntax";
 import { readIntern, readNameArg, writeGlobalNameRegister, writeIntern, writeNameId } from "../../../node_modules/codegen/name";
 import { parse } from "../../harness";

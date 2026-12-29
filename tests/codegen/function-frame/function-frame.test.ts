@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../node_modules/codegen/context";
-import { collectFunctions } from "../../../node_modules/ast/functions";
+import { collectFunctions } from "../../../node_modules/codegen/functions";
 import { SyntaxKind } from "../../../node_modules/syntax";
 import { parse } from "../../harness";
 import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readGlobalNameOffset, readNameLocation, writeNameLocation, writeIntern } from "../../../node_modules/codegen/name";
