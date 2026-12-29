@@ -1,19 +1,11 @@
 import { expect, test } from "bun:test";
+import { compile as compileNative } from "../harness";
+import { dirname as pathPluginDirname } from "../../node_modules/global/path";
 import { moduleDefinitions } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
-
-const apiModules = loadModules(moduleDefinitions);
-import { generate } from "../../node_modules/codegen";
-import { createContext } from "../../node_modules/codegen/context";
-import { dirname as pathPluginDirname } from "../../node_modules/global/path";
-import { parseAstSource } from "../support/parser/typescript";
 import { SYS_GETCWD } from "../../node_modules/codegen/syscall";
 
-function compileNative(source: string) {
-  const ctx = createContext();
-  ctx.modules = apiModules;
-  return generate(parseAstSource(source), ctx);
-}
+const apiModules = loadModules(moduleDefinitions);
 
 test("source path.resolve is registered and lowers a relative runtime path", () => {
   const ctx = compileNative(`

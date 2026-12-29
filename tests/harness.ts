@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileSource } from "../node_modules/compiler/parse";
+import { scanModuleSpecifiers } from "../node_modules/parser/modules";
 import { createParseContext } from "../node_modules/parser/parse";
 import createContext, { type CompileContext } from "../node_modules/codegen/context";
 import { Bytes } from "../node_modules/bytes";
@@ -91,7 +92,8 @@ export function compile(src: string, initial: Partial<CompileContext> = {}): Com
   const compileCtx = testContext(initial);
   const source = new Bytes(new TextEncoder().encode(src));
   const parseCtx = createParseContext(source);
-  compileSource(parseCtx, compileCtx);
+  const importSpecifiers = scanModuleSpecifiers(source);
+  compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
   return compileCtx;
 }
 

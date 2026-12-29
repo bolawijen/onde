@@ -1,19 +1,10 @@
 import { test, expect } from "bun:test";
-import { parse } from "../harness";
+import { compile } from "../harness";
 import { ARG_STRING, readArgKind, readArgString } from "../../node_modules/codegen/args";
-import { moduleDefinitions } from "../../node_modules/global/index";
-import { loadModules } from "../../node_modules/compiler/plugin";
-import { createContext } from "../../node_modules/codegen/context";
-import * as codegen from "../../node_modules/codegen";
-import { SyntaxKind } from "../../node_modules/syntax";
 import { writeIntern } from "../../node_modules/codegen/name";
 
-const apiModules = loadModules(moduleDefinitions);
-
 function compileWithPlugins(source: string) {
-  const ctx = createContext();
-  ctx.modules = apiModules;
-  return codegen.generate(parse(source), ctx);
+  return compile(source);
 }
 
 

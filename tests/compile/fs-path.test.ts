@@ -1,20 +1,8 @@
 import { expect, test } from "bun:test";
 import "../../node_modules/global/index";
-import { generate } from "../../node_modules/codegen";
-import { createContext } from "../../node_modules/codegen/context";
-import { moduleDefinitions } from "../../node_modules/global/index";
-import { loadModules } from "../../node_modules/compiler/plugin";
-
-const apiModules = loadModules(moduleDefinitions);
-import { parseAstSource } from "../support/parser/typescript";
+import { compile as compileNative } from "../harness";
 import { SYS_ACCESS, SYS_MUNMAP, SYS_GETDENTS64 } from "../../node_modules/codegen/syscall";
 import { bufferSize, getBuffer } from "../../node_modules/codegen/tables";
-
-function compileNative(source: string) {
-  const ctx = createContext();
-  ctx.modules = apiModules;
-  return generate(parseAstSource(source), ctx);
-}
 
 
 test("source readdirSync lowers getdents64 and returns a runtime string array", () => {

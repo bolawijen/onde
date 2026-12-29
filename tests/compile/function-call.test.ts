@@ -2,9 +2,6 @@
 
 import { test, expect } from "bun:test";
 import { compile } from "../harness";
-import { createContext } from "../../node_modules/codegen/context";
-import * as codegen from "../../node_modules/codegen";
-import { parseAstSource } from "../support/parser/typescript";
 
 test("bare function return writes the undefined value to rax", () => {
   const ctx = compile("function empty() { return; }");
@@ -147,7 +144,7 @@ test("String.startsWith lowers runtime Bun.argv strings through the string plugi
 });
 
 test("CLI inline invocation helper lowers a runtime argv prefix", () => {
-  const source = parseAstSource(`
+  const ctx = compile(`
       function isInlineInvocation(): boolean { return Bun.argv[2].startsWith("-e") || Bun.argv[2] === "--eval"; }
       const out = isInlineInvocation() ? Bun.argv[5] : Bun.argv[4];
       if (isInlineInvocation()) {
@@ -155,7 +152,6 @@ test("CLI inline invocation helper lowers a runtime argv prefix", () => {
         let sourceText = Bun.argv[3];
       }
     `);
-  const ctx = codegen.generate(source, createContext());
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.funcIdentifierIndexes).toHaveLength(1);
