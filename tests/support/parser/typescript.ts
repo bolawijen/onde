@@ -1,7 +1,6 @@
 import * as ts from "../../../lib/typescript.js";
 import { appendNode, createAstTable } from "../../../node_modules/ast";
 import type { AstTable } from "../../../node_modules/ast";
-import { parseSource } from "../../../node_modules/parser/parse";
 import { eat } from "../../../node_modules/parser/lexer";
 import { Bytes } from "../../../node_modules/bytes";
 import { SyntaxKind, prefixKind } from "../../../node_modules/syntax";
@@ -363,7 +362,6 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
 }
 
 export function parseAstBytes(source: Bytes): AstTable {
-  parseSource(source);
   const text = new TextDecoder().decode(source.buffer.subarray(0, source.length));
   return typeScriptAstTable(ts.createSourceFile("source.ts", text, ts.ScriptTarget.Latest, true));
 }
