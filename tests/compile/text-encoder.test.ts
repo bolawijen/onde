@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { compile } from "../harness";
 import { getBuffer } from "../../node_modules/codegen/tables";
-import { createContext, generateModules } from "../../node_modules/codegen";
+import { configureBuildContext, createContext } from "../../node_modules/codegen/context";
+import { parseModuleGraph } from "../../node_modules/compiler/modules";
 import { moduleDefinitions } from "../../node_modules/global/index";
 import { loadModules } from "../../node_modules/compiler/plugin";
-import { Bytes } from "../../node_modules/bytes";
-import { parseAstBytes } from "../support/parser/typescript";
 
 const globalModules = loadModules(moduleDefinitions);
 
@@ -35,25 +37,26 @@ test("TextEncoder plugin accepts string literals", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("TextEncoder plugin accepts a string returned from an imported function", () => {
-  const source = new Bytes();
-  source.writeUtf8(
-    'import { read } from "./text-source"; ' +
-    'const encoded = new TextEncoder().encode(read()); const first = encoded[0];',
-  );
-  const dependency = new Bytes();
-  dependency.writeUtf8('export function read(): string { return "hello"; }');
+test("TextEncoder plugin accepts a string returned from an imported function", async () => {
+  const root = mkdtempSync(join(tmpdir(), "onde-text-encoder-"));
+  try {
+    const entryPath = join(root, "entry.ts");
+    writeFileSync(
+      entryPath,
+      'import { read } from "./text-source"; const encoded = new TextEncoder().encode(read()); const first = encoded[0];',
+    );
+    writeFileSync(join(root, "text-source.ts"), 'export function read(): string { return "hello"; }');
 
-  const ctx = createContext();
-  ctx.modules = globalModules;
-  const result = generateModules(
-    parseAstBytes(source),
-    [{ specifier: "./text-source", ast: parseAstBytes(dependency) }],
-    ctx,
-  );
+    const result = createContext();
+    result.modules = globalModules;
+    configureBuildContext(result);
+    await parseModuleGraph(entryPath, result);
 
-  expect(Array.from(result.warnings)).toEqual([]);
-  const id = getBuffer("encoded", result);
-  expect(id).toBeGreaterThanOrEqual(0);
-  expect(result.bufferSizes[id]).toBe(1);
+    expect(Array.from(result.warnings)).toEqual([]);
+    const id = getBuffer("encoded", result);
+    expect(id).toBeGreaterThanOrEqual(0);
+    expect(result.bufferSizes[id]).toBe(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
