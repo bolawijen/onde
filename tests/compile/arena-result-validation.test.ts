@@ -7,11 +7,11 @@ import { compileAndRun } from "../harness";
 test("Arena numeric result assertion accepts the expected value and rejects a mismatch", async () => {
   const valid = await compileAndRun(`
     const result = 42;
-    process.exit(result !== 42);
+    if (result !== 42) process.exit(1);
   `);
   const invalid = await compileAndRun(`
     const result = 41;
-    process.exit(result !== 42);
+    if (result !== 42) process.exit(1);
   `);
 
   expect(valid.exitCode).toBe(0);
