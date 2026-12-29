@@ -22,10 +22,10 @@ function stage0Tokens(source: string) {
 test("Stage0 AST walk feeds all tokens to the shared selfhost cursor", () => {
   const source = "export function sum(a: number, b: number) { return a + b; }";
   const { context, tokens } = stage0Tokens(source);
-  const native = createParseContext(new Bytes(new TextEncoder().encode(source)));
+  const selfhost = createParseContext(new Bytes(new TextEncoder().encode(source)));
   const kinds: number[] = [];
   while (true) {
-    const kind = eat(native);
+    const kind = eat(selfhost);
     if (kind === SyntaxKind.EndOfFileToken) break;
     kinds.push(kind);
   }
