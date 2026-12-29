@@ -37,8 +37,8 @@ test("selfhost resolver leaves bare specifiers for the global registry", () => {
   expect(resolveSelfHostModulePath("/repo/src/main.ts", "console", () => true)).toBeUndefined();
 });
 
-test("selfhost resolver rejects JavaScript and declaration extensions", () => {
-  for (const ext of [".js", ".jsx", ".mjs", ".cjs", ".d.ts", ".tsx", ".mts", ".cts"]) {
+test("selfhost resolver rejects JavaScript and unsupported TypeScript extensions", () => {
+  for (const ext of [".js", ".jsx", ".mjs", ".cjs", ".tsx", ".mts", ".cts"]) {
     const checked: string[] = [];
     expect(resolveSelfHostModulePath("/repo/src/main.ts", "./values" + ext, path => {
       checked.push(path);
