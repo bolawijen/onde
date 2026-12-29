@@ -69,31 +69,26 @@ test("selfhost rejects duplicate global function declarations", async () => {
 });
 
 test("selfhost passes a numeric argument to a forward-declared function", async () => {
-  const result = await compileTemporarySource("identity(42); function identity(value: number) { return value; }");
+  const result = await compileTemporarySource(
+    "console.log(identity(42)); function identity(value: number) { return value; }",
+  );
   try {
-    expect(Array.from(result.context.instructs.buffer.slice(0, 10))).toEqual([
-      0xbf, 42, 0, 0, 0, 0xe8, 5, 0, 0, 0,
-    ]);
-    expect(Array.from(result.context.instructs.buffer.slice(15, 19))).toEqual([
-      0x48, 0x89, 0xf8, 0xc3,
-    ]);
-    expect(Bun.spawnSync([result.output]).exitCode).toBe(0);
+    const executed = Bun.spawnSync([result.output]);
+    expect(executed.exitCode).toBe(0);
+    expect(new TextDecoder().decode(executed.stdout)).toBe("42\n");
   } finally {
     rmSync(result.directory, { recursive: true, force: true });
   }
 });
 
 test("selfhost passes a numeric argument to an already-declared function", async () => {
-  const result = await compileTemporarySource("function identity(value: number) { return value; } identity(23);");
+  const result = await compileTemporarySource(
+    "function identity(value: number) { return value; } console.log(identity(23));",
+  );
   try {
-    expect(result.context.instructs.getUint8(9)).toBe(0xbf);
-    expect(result.context.instructs.getUint8(14)).toBe(0xe8);
-    const raw = result.context.instructs.getUint32(15);
-    const relative = raw > 0x7fffffff ? raw - 0x1_0000_0000 : raw;
-    expect(19 + relative).toBe(5);
-    expect(Array.from(result.context.instructs.buffer.slice(5, 9))).toEqual([
-      0x48, 0x89, 0xf8, 0xc3,
-    ]);
+    const executed = Bun.spawnSync([result.output]);
+    expect(executed.exitCode).toBe(0);
+    expect(new TextDecoder().decode(executed.stdout)).toBe("23\n");
   } finally {
     rmSync(result.directory, { recursive: true, force: true });
   }
@@ -125,18 +120,12 @@ test("selfhost rejects more than six register arguments", async () => {
 
 test("selfhost passes two numeric arguments in ABI order to a forward-declared function", async () => {
   const result = await compileTemporarySource(
-    "second(42, 24); function second(first: number, last: number) { return last; }",
+    "console.log(second(42, 24)); function second(first: number, last: number) { return last; }",
   );
   try {
-    expect(Array.from(result.context.instructs.buffer.slice(0, 15))).toEqual([
-      0xbf, 42, 0, 0, 0,
-      0xbe, 24, 0, 0, 0,
-      0xe8, 5, 0, 0, 0,
-    ]);
-    expect(Array.from(result.context.instructs.buffer.slice(20, 24))).toEqual([
-      0x48, 0x89, 0xf0, 0xc3,
-    ]);
-    expect(Bun.spawnSync([result.output]).exitCode).toBe(0);
+    const executed = Bun.spawnSync([result.output]);
+    expect(executed.exitCode).toBe(0);
+    expect(new TextDecoder().decode(executed.stdout)).toBe("24\n");
   } finally {
     rmSync(result.directory, { recursive: true, force: true });
   }
