@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile as compileNative } from "../harness";
+import { compile as compileNative, compileAndRun } from "../harness";
 
 test("Map construction, methods, and size lower through the native source path", () => {
   const ctx = compileNative(`
@@ -69,6 +69,16 @@ test("Map construction accepts a const array literal binding", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("Map construction reads entries from a named Array at runtime", async () => {
+  const result = await compileAndRun(`
+    const entries = [["alpha", 7], ["beta", 9]];
+    const values = new Map(entries);
+    console.log(values.get("alpha"));
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("7\n");
+});
+
 test("Set construction copies the CompilerContext warnings Set", () => {
   const ctx = compileNative(`
     function copyWarnings(ctx: { warnings: Set<string> }) {
@@ -87,6 +97,16 @@ test("Set construction accepts a const array literal binding", () => {
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("Set construction reads values from a named Array at runtime", async () => {
+  const result = await compileAndRun(`
+    const labels = ["alpha", "beta"];
+    const values = new Set(labels);
+    console.log(values.has("beta"));
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("1\n");
 });
 
 test("Map construction accepts Object.entries from an object literal", () => {
