@@ -1,26 +1,12 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { compile } from "../harness";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../../node_modules/codegen/tables";
 import { readIntern } from "../../node_modules/codegen/name";
-import * as ts from "typescript";
 import { objectAccess } from "../../node_modules/codegen/object";
 
-test("legacy property access resolves typed wrappers at every receiver depth", () => {
-  const ctx = compile("const state = { nested: { value: 1 } };");
-  const source = ts.createSourceFile(
-    "property-access.ts",
-    "(state.nested as any).value; ((state.nested as any)!).value; (state.nested!).value;",
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  const expressions = source.statements.map((statement) =>
-    (statement as ts.ExpressionStatement).expression,
-  );
-
-  expect(expressions.map((expression) => objectAccess(expression, ctx)?.offset))
-    .toEqual([0, 0, 0]);
+test("object access resolves named property paths from strings", () => {
+  const ctx = compile("const state = { nested: 1 };");
+  expect(objectAccess("state", ["nested"], ctx)?.offset).toBe(0);
 });
 
 test("conditional object returns reuse the nested Bytes layout", () => {
