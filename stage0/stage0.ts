@@ -2,6 +2,7 @@ import path from "path";
 import * as ts from "typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import { readFile } from "node:fs/promises";
+import { build as buildOnde } from "../node_modules/compiler";
 import "./plugins/console";
 import "./plugins/process";
 import "./plugins/fs";
@@ -12,8 +13,8 @@ import { loadModules } from "./plugin.ts";
 import { emitExit } from "./syscall.ts";
 import * as internals from "./internals";
 import { validatePatches } from "./internals/patch";
-import { buildWithCodegen } from "./compat";
 import { parseStage0Args, STAGE0_USAGE } from "./args";
+import { installNodeWorkerHost } from "./node-worker-host";
 
 let options;
 try {
@@ -31,14 +32,26 @@ const out = options.outputPath;
 if (options.legacy) {
   await buildLegacy(inputPath, out);
 } else {
-  console.log("== STAGE0 / CODEGEN COMPAT ==\nTypeScript frontend -> node_modules/codegen...");
+  console.log("== STAGE0 / ONDE ==\nCompiling through the native Onde compiler...");
   try {
-    buildWithCodegen(inputPath, out);
+    const source = await readFile(inputPath, "utf8");
+    validateOndeSource(inputPath, source);
+    if (process.versions.bun === undefined) installNodeWorkerHost();
+    await buildOnde(inputPath, out);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Compile error: ${message}`);
     process.exit(1);
   }
+}
+
+function validateOndeSource(sourcePath: string, source: string): void {
+  const file = ts.createSourceFile(path.basename(sourcePath), source, ts.ScriptTarget.Latest, true);
+  if (file.parseDiagnostics.length === 0) return;
+  const diagnostic = file.parseDiagnostics[0];
+  const position = file.getLineAndCharacterOfPosition(diagnostic.start ?? 0);
+  const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
+  throw new SyntaxError(`${sourcePath}:${position.line + 1}:${position.character + 1}: ${message}`);
 }
 
 async function buildLegacy(sourcePath: string, outputPath: string): Promise<void> {
