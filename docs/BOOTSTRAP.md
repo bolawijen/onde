@@ -6,7 +6,7 @@ This document tracks whether the current Onde compiler can compile its own sourc
 
 **Current branch:** `selfhost`
 
-**Inspected revision:** `f6248d0d`
+**Inspected revision:** `6cfd087d`
 
 | Gate | Result on this revision |
 | --- | --- |
@@ -14,8 +14,10 @@ This document tracks whether the current Onde compiler can compile its own sourc
 | Node/tsx bootstrap launcher check | Pass |
 | Stage0 seed smoke build and execution through Bun | Pass |
 | Stage0 seed smoke build and execution through Node/tsx | Pass |
-| Focused Bytes, diagnostics, typeof, and exported-variable tests | Pass |
-| Full unit/parser/compile/codegen suites | Not run for this checkpoint |
+| Unit suite | 88 pass, 0 fail |
+| Parser suite | 18 pass, 0 fail |
+| Compile suite | 422 pass, 71 fail, 2 errors (493 tests) |
+| Codegen suite | 150 pass, 91 fail, 36 errors (241 tests) |
 | Compiler-source bootstrap | **Stops at an exported class declaration** |
 | Stage 2 / Stage 3 / Stage 4 rebuild and fixed-point check | Pending |
 
