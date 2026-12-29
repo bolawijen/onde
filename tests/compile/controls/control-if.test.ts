@@ -2,6 +2,7 @@ import { describe, test, expect } from "bun:test";
 import { compile } from "../../harness";
 import { createContext } from "../../../node_modules/codegen/context";
 import { jmp, patchJump } from "../../../node_modules/codegen/control-flow";
+import { readIntern, readNumericConstant } from "../../../node_modules/codegen/name";
 
 function rel32Target(bytes: Uint8Array, operand: number): number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -21,6 +22,15 @@ function findJumps(bytes: Uint8Array) {
     }
   }
   return { conditional, unconditional };
+}
+
+function codeBytes(ctx: ReturnType<typeof compile>): number[] {
+  return Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
+}
+
+function value(ctx: ReturnType<typeof compile>, name: string): number | undefined {
+  const id = readIntern(name, ctx);
+  return id < 0 ? undefined : readNumericConstant(id, ctx);
 }
 
 describe("compile:if statement jump patching", () => {
@@ -97,8 +107,11 @@ describe("compile:if statement jump patching", () => {
       "let before = 7; if (1 < 2) { if (3 < 4) { let inner = 2; missing(); } } let after = 9;"
     );
 
-    expect(failed.instructs).toEqual(baseline.instructs);
+    expect(codeBytes(failed)).toEqual(codeBytes(baseline));
     expect(failed.vars).toEqual(baseline.vars);
+    expect(value(failed, "before")).toBe(7);
+    expect(value(failed, "after")).toBe(9);
+    expect(readIntern("inner", failed)).toBe(-1);
     expect(failed.warnings.size).toBeGreaterThan(0);
   });
 
@@ -122,8 +135,11 @@ describe("compile:if statement jump patching", () => {
       "let outside = 7; if (1 < 2) { let outer = 1; if (3 < 4) { let inner = 2; missing(); } }"
     );
 
-    expect(failed.instructs).toEqual(baseline.instructs);
+    expect(codeBytes(failed)).toEqual(codeBytes(baseline));
     expect(failed.vars).toEqual(baseline.vars);
+    expect(value(failed, "outside")).toBe(7);
+    expect(readIntern("outer", failed)).toBe(-1);
+    expect(readIntern("inner", failed)).toBe(-1);
     expect(failed.warnings.size).toBeGreaterThan(0);
   });
 
