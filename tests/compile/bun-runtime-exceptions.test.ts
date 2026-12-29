@@ -31,12 +31,12 @@ test("Bun.nanoseconds restores its stack allocation before catch on syscall fail
 });
 
 
-test("runtime-sized Bytes allocation propagates mmapRegister failures", () => {
+test("runtime-sized Uint8Array allocation propagates mmapRegister failures", () => {
   const ctx = compileNative(`
     const source = Bun.argv[2];
     function recover() {
       try {
-        const copy = new Bytes(source.length);
+        const copy = new Uint8Array(source.length);
         return copy;
       } catch (error) {
         return error;
