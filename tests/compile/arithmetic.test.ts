@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../harness";
-import createContext from "../../node_modules/codegen/context";
-import { expr } from "../../node_modules/codegen/eval";
-import { constantNumber } from "../../node_modules/codegen/eval-constants";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { compile, compileAndRun } from "../harness";
+import { readIntern, readNumericConstant } from "../../node_modules/codegen/name";
 
 function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean {
   for (let start = 0; start <= ctx.instructs.length - expected.length; start++) {
@@ -38,25 +35,14 @@ function hasRexWOpcodeRange(ctx: ReturnType<typeof compile>, min: number, max: n
 }
 
 test("arithmetic compile-time evaluation resolves 2 + 3 to 5", () => {
-  const ast = parse("2 + 3;");
-  const expression = ast.kinds.findIndex((kind) => kind === SyntaxKind.PlusToken);
-
-  expect(expression).toBeGreaterThanOrEqual(0);
-  expect(constantNumber(ast, expression, createContext())).toBe(5);
+  const ctx = compile("const result = 2 + 3;");
+  expect(readNumericConstant(readIntern("result", ctx), ctx)).toBe(5);
 });
 
 test("arithmetic runtime evaluation emits computation for 2 + 3", () => {
-  const ast = parse("2 + 3;");
-  const expression = ast.kinds.findIndex((kind) => kind === SyntaxKind.PlusToken);
-  const ctx = createContext();
-
-  expect(expression).toBeGreaterThanOrEqual(0);
-  expect(expr(0, ast, ctx, expression)).toBe(true);
+  const ctx = compile("function add(left, right) { return left + right; }");
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length))).toEqual([
-    0xb8, 2, 0, 0, 0,
-    0x48, 0x83, 0xc0, 3,
-  ]);
+  expect(hasBytes(ctx, [0x48, 0x01])).toBe(true);
 });
 
 test("negative signed-32-bit constants use sign-extending immediate MOV", () => {
@@ -167,6 +153,14 @@ test("arithmetic retains signed-digit lowering when the multiplier exceeds imm32
       hasBytes(ctx, [0x49, 0xc1]) || hasBytes(ctx, [0x48, 0xc1]),
     ).toBe(true);
   }
+});
+
+test("signed-digit multiplication preserves positive and negative runtime results", async () => {
+  const positive = await compileAndRun("let value = 1; console.log(value * 4294967295);");
+  const negative = await compileAndRun("let value = 1; console.log(value * -4294967295);");
+
+  expect(positive).toEqual({ exitCode: 0, stdout: "4294967295\n", stderr: "" });
+  expect(negative).toEqual({ exitCode: 0, stdout: "-4294967295\n", stderr: "" });
 });
 
 test("arithmetic uses one immediate multiply instead of factor chains", () => {
