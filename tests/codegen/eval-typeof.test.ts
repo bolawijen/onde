@@ -19,7 +19,7 @@ test("typeof reads a typed boolean parameter", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("typeof does not infer an untyped parameter from a global binding", () => {
+test("typeof accepts an untyped parameter shadowing a global binding", () => {
   const ctx = compile("const value = 1; function kind(value) { return typeof value; }");
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });

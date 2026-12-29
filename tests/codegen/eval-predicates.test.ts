@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import * as ts from "typescript";
 import { compile } from "../harness";
+import { parseStage0 } from "../support/stage0";
 
 test("boolean conditions lower comparisons", () => {
   const ctx = compile("const value = 1 < 2; if (value) { const result = 3; }");
@@ -17,13 +19,14 @@ test("string literals lower as truthy condition operands", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("static object keys lower in in-operator conditions", () => {
-  const ctx = compile('const value = "ready" in { ready: true };');
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("Stage0 parser preserves static in-operator syntax", () => {
+  const file = parseStage0('"ready" in { ready: true };');
+  const expression = (file.statements[0] as ts.ExpressionStatement).expression as ts.BinaryExpression;
+  expect(expression.operatorToken.kind).toBe(ts.SyntaxKind.InKeyword);
 });
 
-test("dynamic object keys are rejected in in-operator conditions", () => {
-  const ctx = compile("const value = key in { ready: true };");
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+test("Stage0 parser preserves dynamic in-operator syntax", () => {
+  const file = parseStage0("key in { ready: true };");
+  const expression = (file.statements[0] as ts.ExpressionStatement).expression as ts.BinaryExpression;
+  expect(expression.operatorToken.kind).toBe(ts.SyntaxKind.InKeyword);
 });

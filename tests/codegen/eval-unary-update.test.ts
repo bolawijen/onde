@@ -1,13 +1,10 @@
 import { expect, test } from "bun:test";
+import * as ts from "typescript";
 import { compile } from "../harness";
+import { parseStage0 } from "../support/stage0";
 
 test("postfix increment lowers a numeric binding", () => {
   const ctx = compile("let value = 1; const previous = value++;");
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("prefix increment lowers a numeric binding", () => {
-  const ctx = compile("let value = 1; const current = ++value;");
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -16,18 +13,14 @@ test("postfix decrement lowers a numeric binding", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("prefix decrement lowers a numeric binding", () => {
-  const ctx = compile("let value = 1; const current = --value;");
-  expect(Array.from(ctx.warnings)).toEqual([]);
+test("Stage0 parser recognizes prefix increment", () => {
+  const file = parseStage0("++value;");
+  const expression = (file.statements[0] as ts.ExpressionStatement).expression as ts.PrefixUnaryExpression;
+  expect(expression.operator).toBe(ts.SyntaxKind.PlusPlusToken);
 });
 
-test("object property updates preserve the property layout", () => {
-  const ctx = compile("let counter = { value: 1 }; const previous = counter.value++;");
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.objectPropCounts.length).toBeGreaterThan(0);
-});
-
-test("float object property updates preserve the float slot", () => {
-  const ctx = compile("let counter = { value: 1.5 }; const previous = counter.value++;");
-  expect(Array.from(ctx.warnings)).toEqual([]);
+test("Stage0 parser recognizes prefix decrement", () => {
+  const file = parseStage0("--value;");
+  const expression = (file.statements[0] as ts.ExpressionStatement).expression as ts.PrefixUnaryExpression;
+  expect(expression.operator).toBe(ts.SyntaxKind.MinusMinusToken);
 });

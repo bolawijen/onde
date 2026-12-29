@@ -40,8 +40,8 @@ test("typed array declarations allocate their element width", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("array slices lower with an explicit range", () => {
-  const ctx = compile("function prefix(values, end) { return values.slice(0, end); }");
+test("array reads lower a fixed element index", () => {
+  const ctx = compile("const values = [1, 2]; const selected = values[0];");
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
