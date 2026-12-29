@@ -2,27 +2,22 @@
 
 This document tracks whether the current Onde compiler can compile its own source and rebuild itself. It is intentionally separate from the Stage0 smoke test and from runtime benchmark results.
 
-## Verified status — 19 December 2026
+## Verified status — 29 December 2026
 
-**Current branch:** `feat/native-compiler`  
-**Inspected revision:** `44f8b8546fedd7f6036e46e2f9154045465e71d0`  
-**CI:** [run #4799](https://github.com/bolawijen/onde/actions/runs/50458555649)  
-**Arena:** [run #183](https://github.com/bolawijen/onde/actions/runs/50458555633)
+**Current branch:** `selfhost`
+
+**Inspected revision:** `f6248d0d`
 
 | Gate | Result on this revision |
 | --- | --- |
-| Unit tests | Pass |
-| Parser tests | Pass |
-| Compile tests | Pass |
-| Codegen tests | Pass |
-| Legacy Stage0 compile-and-run smoke test | Pass |
-| Compiler-source bootstrap | **Blocked** |
+| Bun bootstrap launcher check | Pass |
+| Node/tsx bootstrap launcher check | Pass |
+| Stage0 seed smoke build and execution through Bun | Pass |
+| Stage0 seed smoke build and execution through Node/tsx | Pass |
+| Focused Bytes, diagnostics, typeof, and exported-variable tests | Pass |
+| Full unit/parser/compile/codegen suites | Not run for this checkpoint |
+| Compiler-source bootstrap | **Stops at an exported class declaration** |
 | Stage 2 / Stage 3 / Stage 4 rebuild and fixed-point check | Pending |
-| Arena benchmark | Pass, 22/22 cases |
-
-The CI failure occurs in the first compiler-source build. The main compiler attempts to compile `node_modules/onde/index.ts` and reports **320 unsupported lowering diagnostics** across binary expressions, calls, conditional expressions, property access, control-flow conditions, and throw propagation. Grouping those events by shared root cause remains pending.
-
-The ordinary test suites pass their covered contracts. Compiler source still contains constructs the compiler lowering cannot handle.
 
 ## Compiler paths in the repository
 
@@ -33,8 +28,8 @@ The current CLI path is:
 1. `bin/onde` launches the CLI with Bun.
 2. `node_modules/onde/index.ts` reads the entry source and output path directly.
 3. `node_modules/compiler/index.ts` reads the entry source and resolves its module graph.
-4. `node_modules/parser/source.ts` parses source with Onde's own lexer/parser into an `AstTable`.
-5. `node_modules/codegen` links supported imports, lowers syntax, emits x86-64 instructions, and prepares ELF data/relocations.
+4. `node_modules/parser` tokenizes and feeds `ParseContext` to the selfhost instruction reader.
+5. `node_modules/codegen` links supported imports, lowers source, emits x86-64 instructions, and prepares ELF data/relocations.
 6. The compiler writes a Linux x86-64 ELF executable.
 
 The main path uses Onde's parser and lowering pipeline.
@@ -43,11 +38,11 @@ The main path uses Onde's parser and lowering pipeline.
 
 Stage0 currently has three distinct pieces:
 
-1. **Stage0 seed path:** `bin/stage0` parses each source file and supplies token kinds and UTF-8 byte ranges through `ParseContext`. The shared module graph and instruction reader emit Linux x86-64 ELF output.
+1. **Stage0 seed path:** `stage0/parse.ts` walks Stage0 parser output and adapts token kinds and UTF-8 byte spans into `ParseContext`. The shared module graph and selfhost codegen emit Linux x86-64 ELF output.
 2. **Recovery backend:** `bin/stage0 --legacy` uses `zimmerframe.ts`, the retained Stage0 lowering modules, and the ELF writer as a recovery path while compiler bootstrap is blocked.
 3. **TypeScript fork and declarations:** `stage0/compiler` and `stage0/lib` provide the package's TypeScript compiler API and library declarations. They are a separate product surface from Onde's native backend.
 
-The main `bin/onde` path emits Linux x86-64 ELF executables for its supported source subset. Building the compiler source into a working, reproducible compiler binary remains the blocked bootstrap gate.
+The main `bin/onde` path emits Linux x86-64 ELF executables for its supported source subset. The latest source-bootstrap probe reaches `export class Bytes` and stops because class declarations are not lowered yet. Compiler-source rebuild and fixed-point checks remain open.
 
 Stage0 smoke tests validate the selected seed or recovery path. Native self-hosting has separate bootstrap gates.
 
@@ -69,7 +64,7 @@ The command is:
 
     bun run bootstrap
 
-The bootstrap script in `node_modules/codegen/bootstrap.ts` uses the current CLI to:
+The bootstrap script in `stage0/bootstrap.ts` uses the current CLI to:
 
 1. Build the compiler source into a Stage 2 executable.
 2. Use Stage 2 to compile and run an ordinary smoke program.
@@ -78,17 +73,18 @@ The bootstrap script in `node_modules/codegen/bootstrap.ts` uses the current CLI
 5. Use Stage 3 to compile the compiler again, producing Stage 4.
 6. Compare Stage 3 and Stage 4 byte-for-byte to verify that the compiler has reached a fixed point.
 
-The current revision fails at step 1. No Stage 2 artifact is validated, and no rebuild/fixed-point claim can be made.
+Intermediate executables are written beneath `stage0/.onde-bootstrap-*` in the workspace.
+
+The current revision fails at step 1 on the exported `Bytes` class. No Stage 2 artifact is validated, and no rebuild/fixed-point claim can be made.
 
 ## Priority blockers
 
 Work in dependency order. Re-scan diagnostics on the current revision after each foundational improvement and record counts with their revision.
 
-1. **Complete compiler-source lowering.** Classify and reduce the 320 diagnostics by shared root cause. Prioritize expressions and control flow exercised throughout the compiler: binary and conditional expressions, calls and arguments, property access, conditions, and throw/error paths.
+1. **Lower class declarations and instances.** The first current bootstrap failure is `export class Bytes`. Its constructor, fields, methods, `new` calls, and instance checks are used throughout the compiler source.
 2. **Preserve module and symbol identity.** Ensure source-relative resolution, transitive dependencies, cycles, imported aliases, and type-only erasure continue to work while more compiler modules are added to the bootstrap graph.
-3. **Complete storage and function-frame integration.** Keep global data, local stack slots, virtual values, physical registers, and spills distinct. Verify nested scopes, calls, branches, loops, and register pressure end-to-end.
-4. **Integrate register allocation into production lowering.** The linear-scan allocator currently analyzes caller-supplied use/def records and CFG blocks. Production lowering will use the resulting register and spill locations when the emitter consumes them.
-5. **Close runtime and host contracts.** Support or explicitly reject the source-loading, filesystem, process, argv, builtin, and output operations needed by compiler source.
+3. **Integrate storage and function frames.** Keep global data, local stack slots, return values, calls, branches, and spills valid as more source constructs are lowered.
+4. **Close runtime and host contracts.** Support the source-loading, filesystem, process, argv, builtin, and output operations needed by compiler source.
 
 Group diagnostics by shared root cause while working through these areas.
 
@@ -108,6 +104,6 @@ Native bootstrap also requires compiler-source rebuild and fixed-point checks al
 
 ## Arena is a separate gate
 
-Arena [#183](https://github.com/bolawijen/onde/actions/runs/50458555633) passed on this revision with 22/22 benchmark cases. It also passed the scriptc build/runtime sweep and the filesystem syscall checks.
+The previously recorded 22/22 Arena result belongs to an earlier revision and does not verify `f6248d0d`. Re-run Arena on the current revision for a current result.
 
 Arena verifies generated-program behavior and measures selected workloads. Bootstrap acceptance separately checks compiler-source rebuild and fixed-point output.
