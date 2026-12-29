@@ -45,10 +45,10 @@ The command shape is:
 
 The output option may also be written as `--output`. The current CLI accepts one entry source, one output path, and no additional positional arguments.
 
-Run the Stage0 compatibility compiler under Bun or Node:
+Stage0 is the compatibility/seed path for Onde. Its Bun and Node launchers are for Onde bootstrap and smoke work:
 
-    bun ./bin/stage0 ./tests/hi.ts -o ./hi-stage0
-    npx --yes tsx ./bin/stage0 ./tests/hi.ts -o ./hi-stage0
+    bun ./bin/stage0 ./tests/bootstrap-smoke.ts -o ./onde-stage0-smoke
+    npx --yes tsx ./bin/stage0 ./tests/bootstrap-smoke.ts -o ./onde-stage0-smoke
 
 Both Stage0 modes currently emit Linux x86-64 ELF executables, so the output still requires that target to run.
 

@@ -16,6 +16,7 @@ Principles:
 - **Performance with evidence:** optimize from repeatable benchmarks and profiles, not isolated timing claims.
 - **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout; do not force it onto every data structure.
 - **Portable Stage0:** support Bun and Node as bootstrap hosts. Host runtime choice must be separate from the target executable format and backend.
+- **Stage0 scope:** Stage0 exists to seed and validate Onde's compiler path. Bun and Node support is for running that Onde-specific path, not a promise of general TypeScript compiler support.
 - **Bootstrap recovery:** keep the Stage0 compatibility/fallback paths while native self-build is blocked. Retire the old Stage0 backend only after native compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass; treat the TypeScript fork/API as a separate product decision.
 
 ## Current architecture
@@ -50,7 +51,7 @@ This snapshot predates the current branch. It is historical evidence, not a stat
 
 ### P0 — Native bootstrap and compiler-source coverage
 
-1. Make both Stage0 CLI modes run on Bun and Node; keep filesystem and process access on APIs supported by both runtimes.
+1. Make both Stage0 CLI modes run on Bun and Node for Onde bootstrap and smoke inputs; keep filesystem and process access on APIs supported by both runtimes.
 2. Keep the bootstrap driver's runtime check portable, and report clearly when the full native bootstrap needs a Bun seed or a supported output target.
 3. Separate the bootstrap host runtime from the selected output target. Do not claim executable portability until a matching target backend exists.
 4. Keep the native self-host dependency graph free of `stage0`, the retained TypeScript parser, `AstTable`, and a general-purpose IR; isolate compatibility conversion under Stage0.
