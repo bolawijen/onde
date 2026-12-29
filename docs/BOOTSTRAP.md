@@ -6,20 +6,20 @@ This document tracks whether the current Onde compiler can compile its own sourc
 
 **Current branch:** `selfhost`
 
-**Inspected revision:** `6cfd087d`
+**Inspected revision:** `2a876357`
 
 | Gate | Result on this revision |
 | --- | --- |
-| Bun bootstrap launcher check | Pass |
-| Node/tsx bootstrap launcher check | Pass |
-| Stage0 seed smoke build and execution through Bun | Pass |
-| Stage0 seed smoke build and execution through Node/tsx | Pass |
+| Stage0 smoke build and execution through Bun | Pass |
+| Stage0 smoke build and execution through Node/tsx | Pass |
 | Unit suite | 88 pass, 0 fail |
 | Parser suite | 18 pass, 0 fail |
-| Compile suite | 422 pass, 71 fail, 2 errors (493 tests) |
-| Codegen suite | 150 pass, 91 fail, 36 errors (241 tests) |
-| Compiler-source bootstrap | **Stops at an exported class declaration** |
+| Compile suite | 420 pass, 75 fail, 2 errors (495 tests) |
+| Codegen suite | 151 pass, 91 fail, 36 errors (242 tests) |
+| Compiler-source bootstrap | **Stops at `export class Bytes`** |
 | Stage 2 / Stage 3 / Stage 4 rebuild and fixed-point check | Pending |
+
+The Stage0 smoke gates were rerun on `2a876357`; both generated executables printed the expected output. The suite counts were rerun on the same revision. The bootstrap command was also rerun: source compilation still stops on token 86 (`ClassKeyword`) at the exported `Bytes` class, before Stage 2 is produced.
 
 On `11e47e60`, the focused object-layout and object-spread tests passed 34/34 after nested runtime spreads stopped claiming a child layout.
 
@@ -29,7 +29,7 @@ On `11e47e60`, the focused object-layout and object-spread tests passed 34/34 af
 
 The current CLI path is:
 
-1. `bin/onde` launches the CLI with Bun.
+1. `bin/onde` launches the main CLI with Bun.
 2. `node_modules/onde/index.ts` reads the entry source and output path directly.
 3. `node_modules/compiler/index.ts` reads the entry source and resolves its module graph.
 4. `node_modules/parser` tokenizes and feeds `ParseContext` to the selfhost instruction reader.
@@ -42,13 +42,13 @@ The main path uses Onde's parser and lowering pipeline.
 
 Stage0 currently has three distinct pieces:
 
-1. **Stage0 seed path:** `stage0/parse.ts` walks Stage0 parser output and adapts token kinds and UTF-8 byte spans into `ParseContext`. The shared module graph and selfhost codegen emit Linux x86-64 ELF output.
+1. **Stage0 seed path:** `bin/stage0` runs under Bun or Node/tsx. `stage0/parse.ts` walks Stage0 parser output and adapts token kinds and UTF-8 byte spans into `ParseContext`. The shared module graph and selfhost codegen emit Linux x86-64 ELF output.
 2. **Recovery backend:** `bin/stage0 --legacy` uses `zimmerframe.ts`, the retained Stage0 lowering modules, and the ELF writer as a recovery path while compiler bootstrap is blocked.
 3. **TypeScript fork and declarations:** `stage0/compiler` and `stage0/lib` provide the package's TypeScript compiler API and library declarations. They are a separate product surface from Onde's native backend.
 
-The main `bin/onde` path emits Linux x86-64 ELF executables for its supported source subset. The latest source-bootstrap probe reaches `export class Bytes` and stops because class declarations are not lowered yet. Compiler-source rebuild and fixed-point checks remain open.
+The main `bin/onde` path emits Linux x86-64 ELF executables for its supported source subset. Its full source-bootstrap probe reaches `export class Bytes` and stops because class declarations are not lowered yet. Stage0 smoke portability does not establish compiler-source rebuild or fixed-point support; both remain open.
 
-Stage0 smoke tests validate the selected seed or recovery path. Native self-hosting has separate bootstrap gates.
+Stage0 smoke tests validate the selected seed or recovery path on Bun and Node/tsx. Native self-hosting has separate bootstrap gates, and the main `bin/onde` seed compiler still runs through Bun.
 
 ## Retirement boundary: what may be removed
 
