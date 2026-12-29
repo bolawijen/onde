@@ -29,9 +29,6 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Build compiler namespace
-        run: bun run build:typescript-api
-
       - name: Install tsn v0.5.2
         run: |
           curl -fsSL https://github.com/typenoon/tsn/releases/download/v0.5.2/tsn-linux-x86_64.tar.gz -o /tmp/tsn.tar.gz
