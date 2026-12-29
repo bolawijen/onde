@@ -1,8 +1,8 @@
 # Onde
 
-Onde is an experimental TypeScript-like language compiler. Its current compiler path uses Onde's own lexer/parser and AST tables, lowers supported source constructs to x86-64 machine code, and writes Linux ELF executables.
+Onde is an experimental TypeScript-like language compiler. Its current compiler path uses Onde's own lexer/parser, lowers supported source constructs to x86-64 machine code, and writes Linux ELF executables.
 
-The project is **not self-hosting yet**. The native compiler can build and run supported programs, but compiling the compiler's own source still encounters unsupported lowering constructs. See the [bootstrap checkpoint](docs/BOOTSTRAP.md) for the current verified status and [compiler roadmap](docs/COMPILER_ROADMAP.md) for the implementation plan.
+The native compiler builds and runs its supported programs. Its compiler-source build still encounters unsupported lowering constructs. See the [bootstrap checkpoint](docs/BOOTSTRAP.md) for verified status and [compiler roadmap](docs/COMPILER_ROADMAP.md) for planned work.
 
 ## Current scope
 
@@ -28,7 +28,7 @@ Run the source bootstrap with Bun directly, or invoke the same TypeScript orches
     bunx tsx ./stage0/bootstrap.ts
     npx --yes tsx ./stage0/bootstrap.ts
 
-The `bunx` and `npx` forms use `tsx` to run the orchestration script. **Bun must still be installed and available on `PATH`**, because Stage0's seed compiler and current CLI use Bun APIs. The current generated native stages are Linux x86-64 ELF executables, so executing the complete bootstrap is still limited to Linux x86-64; Windows PE/COFF and macOS Mach-O backends are not implemented yet.
+The `bunx` and `npx` forms use `tsx` to run the orchestration script. The Node launcher runs Stage0 through `tsx`; the full source bootstrap launches the native seed compiler with Bun. Generated stages use Linux x86-64 ELF and run on Linux x86-64 hosts.
 
 ## Build a program
 
@@ -77,7 +77,7 @@ Run a single case:
 
     bun arena/arena.ts arena/cases/fib.ts
 
-Arena compares Onde with available runtimes and compilers. It records warm execution timings, cold start, resource usage, and executable size. The current workflow uses Hyperfine with five warmups and 50 measured runs per target; timings include process startup, so small cases are not pure steady-state throughput measurements.
+Arena compares Onde with available runtimes and compilers. It records warm execution timings, cold start, resource usage, and executable size. The current workflow uses Hyperfine with five warmups and 50 measured runs per target; timings include process startup, which has a larger effect on short workloads.
 
 ### Latest verified snapshot
 
@@ -89,11 +89,11 @@ Arena compares Onde with available runtimes and compilers. It records warm execu
 - In this workload set, Onde was faster than Bun AOT on 22/22 cases; the median per-case ratio of Bun AOT mean time to Onde mean time was **17.50x**.
 - scriptc was faster than Onde on `fib.ts` and `loop.ts`; Onde was faster on the other 20 cases.
 
-These are results for the listed workloads and CI environment, not a claim that every program or workload is faster.
+These results apply to the listed workloads and CI environment.
 
 ### Current CI snapshot
 
-[CI #4799](https://github.com/bolawijen/onde/actions/runs/50458555649) ran on the same commit. Unit, parser, compile, and codegen tests passed, as did the Stage0 smoke test. The native source-bootstrap step failed with **320 unsupported lowering diagnostics** while trying to compile the compiler source. The compiler is therefore not yet self-hosting.
+[CI #4799](https://github.com/bolawijen/onde/actions/runs/50458555649) ran on the same commit. Unit, parser, compile, and codegen tests passed, as did the Stage0 smoke test. The native source-bootstrap step reported **320 unsupported lowering diagnostics** while compiling the compiler source. Native self-bootstrap remains blocked on compiler-source lowering.
 
 ## Repository map
 
@@ -120,7 +120,7 @@ The current implementation focuses on the native Linux x86-64 target. The longer
 - JavaScript for Bun.
 - GTK/native UI integration through an explicit native host and renderer.
 
-Svelte is planned as a shared UI authoring path for browser and native OS UI, with separate platform renderers. These targets are roadmap items, not current compiler capabilities. See [COMPILER_ROADMAP.md](docs/COMPILER_ROADMAP.md).
+Svelte is planned as a shared UI authoring path for browser and native OS UI, with separate platform renderers. See [COMPILER_ROADMAP.md](docs/COMPILER_ROADMAP.md) for target status.
 
 ## Upstream attribution and license
 

@@ -4,17 +4,17 @@
 
 ## Project direction
 
-Onde is intended to become a self-hosted language and multi-target compiler. The current compiler emits native Linux x86-64 ELF executables. Future JavaScript targets and UI platform integrations should reuse the same language frontend and semantic contracts rather than fork the parser.
+Onde is intended to become a self-hosted, multi-target compiler. The current compiler emits native Linux x86-64 ELF executables. Future JavaScript targets and UI integrations will share its language frontend and semantic contracts.
 
 The native self-host path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 seeds and validates this Onde compiler path.
 
 Principles:
 
 - **Self-hosting:** the compiler must build itself, run the result, and rebuild to a stable output before the old parser path can be retired.
-- **One language frontend:** parsing and language semantics should not be duplicated for each output target.
+- **One language frontend:** share parsing and language semantics across output targets.
 - **Explicit target contracts:** filesystem, process, browser, UI, and other host APIs belong to explicit target/runtime interfaces.
-- **Performance with evidence:** optimize from repeatable benchmarks and profiles, not isolated timing claims.
-- **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout; do not force it onto every data structure.
+- **Performance with evidence:** use repeatable benchmarks and profiles to guide optimization.
+- **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout.
 - **Portable Stage0:** run Onde's seed and compatibility path on Bun and Node, with host runtime separate from the generated executable target.
 - **Bootstrap recovery:** keep the Stage0 compatibility/fallback paths while native self-build is blocked. Retire the old Stage0 backend only after native compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass; treat the TypeScript fork/API as a separate product decision.
 
@@ -24,14 +24,14 @@ Principles:
 | --- | --- | --- |
 | CLI | `bin/onde` and `node_modules/onde/index.ts` | The implemented command is `build`. |
 | Frontend | `node_modules/parser`, `node_modules/syntax` | Native source lexer and parser for the supported language subset. |
-| Module loading | `node_modules/compiler` and `node_modules/codegen/module-*` | Source-relative module graph and implemented import/linking subset; not a claim of full ESM/package resolution. |
+| Module loading | `node_modules/compiler` and `node_modules/codegen/module-*` | Source-relative module graph and the implemented import/linking subset. |
 | Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
 | Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
 | Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
 | Stage0 compatibility bridge | `stage0/compat`, default `bin/stage0` | Seed and compatibility path for Onde, lowered by the current `node_modules/codegen`; Bun and Node (`tsx`) launch paths. Output remains Linux x86-64 ELF. |
 | Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Recovery path for building and validating Onde until native self-bootstrap passes. |
 | TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy native backend. |
-| Register allocator | `node_modules/codegen/register-allocation.ts` | Liveness and linear scan operate on flat CFG/use/def tables in tests. Production currently gives bindings conservative whole-function homes; CFG-derived allocation is not integrated. |
+| Register allocator | `node_modules/codegen/register-allocation.ts` | Tests cover liveness and linear scan on flat CFG/use/def tables. Production gives bindings conservative whole-function homes; the next step is CFG-derived allocation. |
 
 ## Historical verified snapshot
 
@@ -44,7 +44,7 @@ On 19 December 2026, commit `44f8b8546fedd7f6036e46e2f9154045465e71d0` had these
 
 Arena performance is tracked separately from compiler correctness and bootstrap. Its current measurement includes process startup.
 
-This snapshot predates the current branch. It is historical evidence, not a status claim for the current revision. Re-run the bootstrap and regression gates before updating the verified status.
+This snapshot predates the current branch. Run bootstrap and regression gates on the current revision before recording its verified status.
 
 ## Roadmap phases
 
@@ -52,10 +52,10 @@ This snapshot predates the current branch. It is historical evidence, not a stat
 
 1. Run both Stage0 CLI modes on Bun and Node for Onde bootstrap and smoke inputs.
 2. Keep the bootstrap driver's runtime check portable, and report clearly when the full native bootstrap needs a Bun seed or a supported output target.
-3. Separate the bootstrap host runtime from the selected output target. Do not claim executable portability until a matching target backend exists.
+3. Separate the bootstrap host runtime from the selected output target. Enable each executable format when its matching backend is available.
 4. Classify current native-lowering diagnostics by shared root cause.
 5. Implement and test the source parsing and direct lowering needed by compiler source, including expressions, calls, properties, and control flow.
-6. Keep diagnostics precise: unsupported child expressions must not be hidden by parent-level failures.
+6. Report child-expression failures at their source location.
 7. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
 8. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
 
@@ -80,7 +80,7 @@ This snapshot predates the current branch. It is historical evidence, not a stat
 3. Define stable object, array, typed-array, byte-buffer, string, and memory layouts.
 4. Give every builtin/plugin a documented semantic contract and positive/negative tests for supported argument shapes.
 5. Define host interfaces for filesystem, process, argv, environment, and executable output.
-6. Keep unsupported overloads explicit; do not silently route them through a different semantic path.
+6. Report unsupported overloads explicitly at the call site.
 
 **Exit criteria:** the supported language and host surface is specified and covered by tests, including deliberate diagnostics for unsupported forms.
 
@@ -94,9 +94,9 @@ The frontend and semantic/lowering layers should be shared, with a target backen
 | Browser | JavaScript for browser runtime | Planned |
 | Node.js | JavaScript for Node.js runtime | Planned |
 | Bun | JavaScript for Bun runtime | Planned |
-| GTK / OS UI | Native UI host and renderer integration, not DOM/WebView masquerading as native UI | Planned |
+| GTK / OS UI | GTK native UI host and renderer | Planned |
 
-JavaScript output is a compile-time target. It does not turn Onde into a JavaScript VM or JIT. Runtime-specific APIs must be gated by the chosen target and exposed through explicit host/runtime libraries.
+JavaScript output is a compile-time target. Expose runtime-specific APIs through host libraries selected for the chosen target.
 
 **Exit criteria:** one frontend and shared semantic contracts can feed each target; target conformance tests verify consistent language behavior and target-specific API boundaries.
 
@@ -116,11 +116,11 @@ Svelte is planned as a component authoring model for both Browser UI and OS UI. 
 3. Prototype GTK as an initial native renderer candidate.
 4. Keep DOM and WebView assumptions out of the native rendering path.
 
-**Exit criteria:** the same documented component model can target browser JavaScript and a native UI host, with explicit platform differences and cross-target conformance tests. Svelte and UI support must not become prerequisites for native compiler bootstrap unless compiler source explicitly depends on them.
+**Exit criteria:** the same documented component model targets browser JavaScript and a native UI host, with explicit platform behavior and cross-target conformance tests. Schedule Svelte and UI work after native bootstrap unless compiler source needs them.
 
 ### P5 — Developer workflow
 
-The current CLI implements `build`; the following are planned, not current commands:
+The CLI currently implements `build`. Planned commands:
 
 - `onde --watch`: watch source and dependencies, avoid duplicate rebuilds, and recover after a failed build.
 - `onde test`: discover project tests, run them, propagate exit status, and provide a stable summary.
@@ -150,13 +150,13 @@ Use Arena for regression tracking. Keep process startup visible in the report an
 | `tests/parser` | Lexer, parser, source positions, and syntax behavior |
 | `tests/codegen` | Lowering, instruction emission, frames, ABI, and allocator units |
 | `tests/compile` | End-to-end compiler behavior and generated executable tests |
-| `arena/cases` | Runtime benchmark workloads, not a substitute for regression tests |
+| `arena/cases` | Runtime benchmark workloads; regression tests live under `tests/` |
 
 A parser scenario may belong in compile tests when it validates the compiler's public compile behavior. Avoid duplicating every parser unit test in the integration suite.
 
 ## Stage0 retirement policy
 
-Stage0 must be split by responsibility before cleanup. The old `--legacy` backend is the eventual deletion candidate; the default TypeScript compatibility bridge is removed only after native parser coverage replaces its required inputs; the TypeScript fork/API is removed only through a separate decision to stop shipping that API. Do not delete shared files until their imports, scripts, tests, package outputs, and CI consumers have been checked.
+Retire Stage0 modules by responsibility. Keep the seed and recovery paths through native bootstrap completion. Treat the TypeScript fork/API as a separate product decision. Check imports, scripts, tests, package outputs, and CI consumers before removing shared files.
 
 ## Native bootstrap definition of done
 
