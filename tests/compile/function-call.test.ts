@@ -1,7 +1,7 @@
 // Function-call compile coverage will live here when the frontend path is enabled.
 
 import { test, expect } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 test("bare function return writes the undefined value to rax", () => {
   const ctx = compile("function empty() { return; }");
@@ -138,9 +138,27 @@ test("String.startsWith folds compile-time string literals", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("String.startsWith lowers runtime Bun.argv strings through the string plugin", () => {
+test("String.startsWith lowers runtime Bun.argv strings", () => {
   const ctx = compile('let matched = Bun.argv[2].startsWith("-e");');
   expect(Array.from(ctx.warnings)).toEqual([]);
+});
+
+test("runtime Bun.argv startsWith checks the supplied UTF-8 argument", async () => {
+  const result = await compileAndRun(
+    'console.log(Bun.argv[2].startsWith("-e"));',
+    { args: ["-eval"] },
+  );
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("1\n");
+});
+
+test("runtime string bindings retain startsWith after Bun.argv assignment", async () => {
+  const result = await compileAndRun(
+    'const value = Bun.argv[2]; console.log(value.startsWith("-e"));',
+    { args: ["other"] },
+  );
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("0\n");
 });
 
 test("CLI inline invocation helper lowers a runtime argv prefix", () => {
