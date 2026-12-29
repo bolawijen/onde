@@ -121,6 +121,29 @@ test("typed-array static from and of allocate concrete typed arrays", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
+test("typed-array set copies numeric array literals", async () => {
+  const program = await compileAndRun(`
+    const values = new Uint8Array(4);
+    values.set([5, 8, 13], 1);
+    console.log(values[1], values[2], values[3]);
+  `);
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("5 8 13\\n");
+  expect(program.stderr).toBe("");
+});
+
+test("typed-array set copies a named array binding", async () => {
+  const program = await compileAndRun(`
+    const source = [3, 5, 8];
+    const values = new Uint8Array(5);
+    values.set(source, 1);
+    console.log(values[1], values[2], values[3]);
+  `);
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("3 5 8\\n");
+  expect(program.stderr).toBe("");
+});
+
 test("typed-array set emits a runtime guard for an overflowing destination range", () => {
   const ctx = compile(`
     const source = [1, 2, 3];
