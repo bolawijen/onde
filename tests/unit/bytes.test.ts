@@ -115,6 +115,19 @@ test("Bytes.push rejects unsafe logical length arithmetic before mutation", () =
   expect(bytes.buffer.length).toBe(0);
 });
 
+test("Bytes uint64 roundtrips the full unsigned range", () => {
+  const bytes = new Bytes();
+  bytes.setUint64(0xffffffffffffffffn);
+  expect(bytes.length).toBe(8);
+  expect(bytes.getUint64(0)).toBe(0xffffffffffffffffn);
+});
+
+test("Bytes.setUint64 rejects values outside the unsigned range", () => {
+  const bytes = new Bytes();
+  expect(() => bytes.setUint64(0x10000000000000000n)).toThrow(RangeError);
+  expect(bytes.length).toBe(0);
+});
+
 test("Bytes.setUint64 rejects non-bigint values before growing", () => {
   const hostile = { toString: () => { throw new Error("unexpected coercion"); } };
   for (const value of [1, "1", null, undefined, Symbol("invalid"), hostile] as unknown[]) {
