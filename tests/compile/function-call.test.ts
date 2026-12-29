@@ -161,6 +161,34 @@ test("runtime string bindings retain startsWith after Bun.argv assignment", asyn
   expect(result.stdout).toBe("0\n");
 });
 
+test("runtime strings compare exactly with literal values", async () => {
+  const matching = await compileAndRun(
+    'console.log(Bun.argv[2] === "--eval");',
+    { args: ["--eval"] },
+  );
+  const reversed = await compileAndRun(
+    'console.log("--eval" === Bun.argv[2]);',
+    { args: ["--eval"] },
+  );
+  const different = await compileAndRun(
+    'console.log(Bun.argv[2] === "--eval");',
+    { args: ["-e"] },
+  );
+  const unequal = await compileAndRun(
+    'console.log(Bun.argv[2] !== "--eval");',
+    { args: ["-e"] },
+  );
+
+  expect(matching.exitCode).toBe(0);
+  expect(matching.stdout).toBe("1\n");
+  expect(reversed.exitCode).toBe(0);
+  expect(reversed.stdout).toBe("1\n");
+  expect(different.exitCode).toBe(0);
+  expect(different.stdout).toBe("0\n");
+  expect(unequal.exitCode).toBe(0);
+  expect(unequal.stdout).toBe("1\n");
+});
+
 test("CLI inline invocation helper lowers a runtime argv prefix", () => {
   const ctx = compile(`
       function isInlineInvocation(): boolean { return Bun.argv[2].startsWith("-e") || Bun.argv[2] === "--eval"; }
