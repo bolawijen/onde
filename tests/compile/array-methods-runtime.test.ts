@@ -73,3 +73,14 @@ test("delete clears an array slot without changing its length", async () => {
   expect(result.stdout).toBe("");
   expect(result.stderr).toBe("");
 });
+
+test("nested array access reads an element through both indexes", async () => {
+  const result = await compileAndRun(`
+    let values = [[5, 8], [13, 21]];
+    if (values[1][0] == 13) process.exit(71);
+    process.exit(72);
+  `);
+  expect(result.exitCode).toBe(71);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toBe("");
+});
