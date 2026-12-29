@@ -12,7 +12,7 @@ test("Stage0 lowers a function call and return", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("Stage0 lowers an if statement", () => {
-  const ctx = compileStage0("if (true) { const value = 1; }");
+test("Stage0 lowers an if statement with a comparison", () => {
+  const ctx = compileStage0("if (left < right) { const value = 1; }");
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
