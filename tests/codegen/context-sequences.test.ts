@@ -3,7 +3,7 @@ import { compile } from "../harness";
 
 test("CompilerContext exception jump sequence supports push", () => {
   const ctx = compile(`
-    function appendHandler(ctx, handlerJumps) {
+    function appendHandler(ctx: CompilerContext, handlerJumps) {
       ctx.exceptionJumps.push(handlerJumps);
     }
   `);
@@ -14,7 +14,7 @@ test("CompilerContext exception jump sequence supports push", () => {
 
 test("indexed CompilerContext exception jump sequence supports push", () => {
   const ctx = compile(`
-    function appendJump(ctx, handlerIndex, jump) {
+    function appendJump(ctx: CompilerContext, handlerIndex, jump) {
       ctx.exceptionJumps[handlerIndex].push(jump);
     }
   `);
@@ -25,7 +25,7 @@ test("indexed CompilerContext exception jump sequence supports push", () => {
 
 test("CompilerContext finally stack supports push and pop", () => {
   const ctx = compile(`
-    function updateFinallyStack(ctx, frame) {
+    function updateFinallyStack(ctx: CompilerContext, frame) {
       ctx.finallyStack.push(frame);
       return ctx.finallyStack.pop();
     }
@@ -37,7 +37,7 @@ test("CompilerContext finally stack supports push and pop", () => {
 
 test("indexed CompilerContext exception jump sequence supports ctx after earlier parameters", () => {
   const ctx = compile(`
-    function appendJump(handlerIndex, ctx, jump) {
+    function appendJump(handlerIndex, ctx: CompilerContext, jump) {
       ctx.exceptionJumps[handlerIndex].push(jump);
     }
   `);
@@ -49,7 +49,7 @@ test("indexed CompilerContext exception jump sequence supports ctx after earlier
 
 test("CompilerContext parameter-layout state sequence uses word elements through local aliases", () => {
   const ctx = compile(`
-    function readState(ctx, index) {
+    function readState(ctx: CompilerContext, index) {
       const states = ctx.funcParamLayoutStates;
       return states[index];
     }
@@ -61,7 +61,7 @@ test("CompilerContext parameter-layout state sequence uses word elements through
 
 test("CompilerContext parameter-layout state sequence supports direct append", () => {
   const ctx = compile(`
-    function appendState(ctx, state) {
+    function appendState(ctx: CompilerContext, state) {
       ctx.funcParamLayoutStates.push(state);
     }
   `);
