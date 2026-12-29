@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 test("for-in unrolls object and array keys in source compilation", () => {
   for (const source of [
@@ -32,4 +32,11 @@ test("for-in accepts an empty collection and rejects dynamic keys in source comp
 
   const dynamic = compile("for (const key in record) { console.log(key); }");
   expect(Array.from(dynamic.warnings).some((warning) => warning.includes("ForInStatement"))).toBe(true);
+});
+
+
+test("for-in object keys reach the loop body", async () => {
+  const run = await compileAndRun('for (const key in { first: 1, "second": 2, 3: 3 }) console.log(key);');
+  expect(run.exitCode).toBe(0);
+  expect(run.stdout).toBe("first\nsecond\n3\n");
 });
