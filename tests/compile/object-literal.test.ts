@@ -79,6 +79,19 @@ test("source functions return object variables with their precomputed layout", (
   expect(ctx.objectPropValues[slot]).toBe(7);
 });
 
+test("source identity return records the caller object layout", () => {
+  const ctx = compile(
+    "function identity(value) { return value; } let point = { x: 7 }; let copy = identity(point);",
+  );
+  const parameterSlot = ctx.funcParamStarts[0];
+  const pointLayout = objectLayoutForName("point", ctx);
+
+  expect(ctx.funcReturnParamIndices[0]).toBe(0);
+  expect(ctx.funcParamLayoutStates[parameterSlot]).toBe(1);
+  expect(ctx.funcParamLayoutIds[parameterSlot]).toBe(pointLayout);
+  expect(objectLayoutForName("copy", ctx)).toBe(pointLayout);
+});
+
 test("source functions propagate object layouts from returned parameters", () => {
   const ctx = compile("function identity(value) { return value; } let point = { x: 7 }; let copy = identity(point); if (copy.x == 7) { let result = 1; }");
   const layout = objectLayoutForName("copy", ctx);
