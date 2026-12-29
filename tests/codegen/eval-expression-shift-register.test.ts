@@ -15,12 +15,7 @@ import { BIN_SHL, BIN_SHR, BIN_USHR } from "../../node_modules/codegen/ops";
 
 function compileShift(op: number, right: { reg: number } | { imm: number }) {
   const context = createContext();
-  const result = applyExpressionBinaryOperation(1, op, {} as ts.Expression, context, {
-    evaluate: () => false,
-    resolveOperand: () => right,
-    containsDivMod: () => false,
-    containsCall: () => false,
-  });
+  const result = applyExpressionBinaryOperation(1, op, right, context);
   expect(result).toBe(true);
   return context.instructs.buffer.subarray(0, context.instructs.length);
 }

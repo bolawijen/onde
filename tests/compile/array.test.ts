@@ -6,7 +6,7 @@ import { SyntaxKind, isOptionalAccessKind } from "../../node_modules/syntax";
 import { numericLiteralValue } from "../../node_modules/ast";
 import { tableElementLoadWidth } from "../../node_modules/codegen/eval-element-access";
 import { assignTableElement } from "../../node_modules/codegen/eval-buffer-assignment";
-import { sourceCall } from "../../node_modules/codegen/calls";
+import { sourceCall } from "../../node_modules/codegen/call-source-dispatch";
 import { expr } from "../../node_modules/codegen/eval";
 import {
   ARG_ARRAY, ARG_NUMBER, ARG_STRING, readArgKind, readArgNumber, readArgValue,

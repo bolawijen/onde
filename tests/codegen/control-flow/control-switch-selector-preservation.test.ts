@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { createContext, generateModules } from "../../../node_modules/codegen";
 import { expr } from "../../../node_modules/codegen/eval";
-import { collectFunctions } from "../../../node_modules/codegen/functions";
+import { collectFunctions } from "../../../node_modules/ast/functions";
 import { addImm, load, store, subImm } from "../../../node_modules/codegen/control-flow";
 import { parse } from "../../harness";
-import { functionReturnType } from "../../../node_modules/codegen/functions";
+import { functionReturnType } from "../../../node_modules/ast/functions";
 import { SyntaxKind } from "../../../node_modules/syntax";
 
 function containsSequence(source: ArrayLike<number>, sequence: ArrayLike<number>): boolean {

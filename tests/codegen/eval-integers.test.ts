@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import createContext from "../../node_modules/codegen/context";
 import { isIntegerExpression } from "../../node_modules/codegen/eval-integers";
-import { collectFunctions, functionParameterType, functionReturnType } from "../../node_modules/codegen/functions";
+import { collectFunctions, functionParameterType, functionReturnType } from "../../node_modules/ast/functions";
 import { typeAnnotationText } from "../../node_modules/ast";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { SyntaxKind } from "../../node_modules/syntax";

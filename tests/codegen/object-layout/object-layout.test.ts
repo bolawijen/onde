@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../node_modules/codegen/context";
 import { ensureByteInstanceLayout } from "../../../node_modules/codegen/bytes";
-import { collectFunctions } from "../../../node_modules/codegen/functions";
+import { collectFunctions } from "../../../node_modules/ast/functions";
 import { objectReturnLayout, objectValueLayout } from "../../../node_modules/codegen/eval-object-layout";
 import { createObjectLayout, PROP_OBJECT, PROP_UNKNOWN } from "../../../node_modules/codegen/tables";
 import { writeIntern } from "../../../node_modules/codegen/name";

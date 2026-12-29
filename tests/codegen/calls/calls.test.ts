@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createSourceFile, ScriptTarget, SyntaxKind as TsSyntaxKind } from "typescript";
-import { arg, argIndex, containsCall, containsDivMod } from "../../../node_modules/codegen/calls";
+import { arg, argIndex } from "../../../node_modules/codegen/call-arguments";
+import { containsCall, containsDivMod } from "../../../node_modules/codegen/call-analysis";
 import { createContext } from "../../../node_modules/codegen/context";
 import { tableTypeof } from "../../../node_modules/codegen/call-types";
 import { SyntaxKind } from "../../../node_modules/syntax";
