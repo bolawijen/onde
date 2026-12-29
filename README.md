@@ -104,7 +104,7 @@ These results apply to the listed workloads and CI environment.
 | `node_modules/parser`, `node_modules/syntax` | Native lexer/parser and syntax kinds |
 | `node_modules/compiler`, `node_modules/codegen` | Compiler orchestration, module linking, lowering, machine-code emission, and ELF output |
 | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin API modules exposed to compiled programs |
-| `bin/stage0`, `stage0` | Onde seed entry that calls the native compiler; `--legacy` selects the recovery backend |
+| `bin/stage0`, `stage0` | Onde seed entry that supplies token columns to the shared compiler. `--legacy` selects the recovery backend. |
 | `tests` | Unit, parser, compile, and codegen tests |
 | `arena` | Runtime benchmark cases and Arena runners |
 | `stage0/compiler`, `stage0/lib` | Retained TypeScript fork source and standard-library declarations used by the package's TypeScript API build; distinct from the native Onde compiler backend |

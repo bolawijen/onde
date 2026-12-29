@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build } from "../../node_modules/compiler";
+import { createContext, configureBuildContext } from "../../node_modules/codegen/context";
+import { parseModuleGraph } from "../../node_modules/compiler/modules";
+import { finishBuild } from "../../node_modules/compiler/build-internals";
 import { createParseContext } from "../../node_modules/parser/parse";
 import { eat, peek } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
@@ -57,11 +59,17 @@ test("Stage0 and native parsing produce the same executable across a module grap
       }
     `);
     const paths: string[] = [];
-    await build(entry, out, path => {
+    const compileCtx = createContext();
+    configureBuildContext(compileCtx);
+    await parseModuleGraph(entry, compileCtx, path => {
       paths.push(path);
       return readModule(path);
     });
-    await build(entry, native);
+    finishBuild(compileCtx, out);
+    const nativeCtx = createContext();
+    configureBuildContext(nativeCtx);
+    await parseModuleGraph(entry, nativeCtx);
+    finishBuild(nativeCtx, native);
     expect(paths).toEqual([entry, helper]);
     expect(readFileSync(out).equals(readFileSync(native))).toBe(true);
     const run = Bun.spawnSync([out]);

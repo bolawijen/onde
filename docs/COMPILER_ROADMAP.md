@@ -6,7 +6,7 @@
 
 Onde is intended to become a self-hosted, multi-target compiler. The current compiler emits native Linux x86-64 ELF executables. Future JavaScript targets and UI integrations will share its language frontend and semantic contracts.
 
-The native self-host path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 owns its frontend adapter and calls native codegen directly. Codegen stays independent of Stage0.
+The native self-host path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 converts parser tokens into UTF-8 byte ranges in `ParseContext`. Both frontends use `eat(parseCtx)` and the same instruction emitter.
 
 Principles:
 
@@ -28,7 +28,7 @@ Principles:
 | Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
 | Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
 | Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
-| Stage0 frontend adapter | `stage0`, default `bin/stage0` | Validates Stage0 parser input and calls the native compiler API directly. The Node worker host lives in Stage0. Bun and Node (`tsx`) launch paths; output is Linux x86-64 ELF. |
+| Stage0 frontend adapter | `stage0`, default `bin/stage0` | Supplies token kinds and byte spans to the shared module graph and instruction reader. Bun and Node (`tsx`) emit Linux x86-64 ELF. |
 | Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Recovery path for building and validating Onde until native self-bootstrap passes. |
 | TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy native backend. |
 | Register allocator | `node_modules/codegen/register-allocation.ts` | Tests cover liveness and linear scan on flat CFG/use/def tables. Production gives bindings conservative whole-function homes; the next step is CFG-derived allocation. |
@@ -51,8 +51,8 @@ This snapshot predates the current branch. Run bootstrap and regression gates on
 ### P0 — Native bootstrap and compiler-source coverage
 
 1. Run both Stage0 CLI modes on Bun and Node for Onde bootstrap and smoke inputs.
-2. Keep Stage0 source validation and calls into the native compiler API inside Stage0.
-3. Keep the Node worker host inside Stage0; codegen remains independent of Stage0 imports.
+2. Keep the conversion from parser tokens to `ParseContext` in Stage0.
+3. Check that both hosts produce identical ELF files for the same Onde sources.
 4. Keep the bootstrap driver's runtime check portable, and report clearly when the full native bootstrap needs a Bun seed or a supported output target.
 5. Separate the bootstrap host runtime from the selected output target. Enable each executable format when its matching backend is available.
 6. Classify current native-lowering diagnostics by shared root cause.
@@ -61,7 +61,7 @@ This snapshot predates the current branch. Run bootstrap and regression gates on
 9. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
 10. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
 
-**Exit criteria:** both Stage0 modes pass Onde smoke checks under Bun and Node; Stage0 calls native codegen through its own adapter; codegen imports no Stage0 module; native compiler build, execution, rebuild, and fixed-point checks pass; and regression tests remain green.
+**Exit criteria:** both Stage0 modes pass Onde smoke checks under Bun and Node; Stage0 feeds token columns to the shared instruction reader; codegen imports no Stage0 module; native compiler build, execution, rebuild, and fixed-point checks pass; and regression tests remain green.
 
 ### P1 — Storage, frames, CFG, and register allocation
 

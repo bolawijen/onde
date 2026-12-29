@@ -1,22 +1,11 @@
-import path from "path";
-import * as ts from "typescript";
-import { openSync, closeSync, chmodSync, writeSync } from "fs";
-import { readFile } from "node:fs/promises";
-import { build } from "../node_modules/compiler";
+import path from "node:path";
+import { createContext, configureBuildContext } from "../node_modules/codegen/context";
+import { parseModuleGraph } from "../node_modules/compiler/modules";
+import { finishBuild } from "../node_modules/compiler/build-internals";
 import { readModule } from "./parse";
-import "./plugins/console";
-import "./plugins/process";
-import "./plugins/fs";
-import "./plugins/bun";
-import zimmerframe from "./zimmerframe.ts";
-import { ELF_CODE_OFFSET, writeHeader } from "./elf";
-import { loadModules } from "./plugin.ts";
-import { emitExit } from "./syscall.ts";
-import * as internals from "./internals";
-import { validatePatches } from "./internals/patch";
 import { parseStage0Args, STAGE0_USAGE } from "./args";
 
-let options;
+let options: ReturnType<typeof parseStage0Args>;
 try {
   options = parseStage0Args(process.argv.slice(2));
 } catch (error) {
@@ -30,8 +19,14 @@ const inputPath = path.resolve(options.inputPath);
 const out = options.outputPath;
 
 async function main(): Promise<void> {
-  if (options.legacy) return buildLegacy(inputPath, out);
-  await build(inputPath, out, readModule);
+  if (options.legacy) {
+    const { buildLegacy } = await import("./legacy.ts");
+    return buildLegacy(inputPath, out);
+  }
+  const compileCtx = createContext();
+  configureBuildContext(compileCtx);
+  await parseModuleGraph(inputPath, compileCtx, readModule);
+  finishBuild(compileCtx, out);
   if (process.env.NODE_ENV !== "test") console.log("Stage0 ELF written.");
 }
 
@@ -40,53 +35,3 @@ main().catch(error => {
   console.error(`Compile error: ${message}`);
   process.exitCode = 1;
 });
-
-async function buildLegacy(sourcePath: string, outputPath: string): Promise<void> {
-  const src = await readFile(sourcePath, "utf8");
-  console.log("== STAGE0 LEGACY ==\nCompiling source...");
-  const sf = ts.createSourceFile(path.basename(sourcePath), src, ts.ScriptTarget.Latest, true);
-  const context = internals.createContext();
-  context.modules = loadModules();
-
-  try {
-    zimmerframe(context).walk(sf);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`Compile error: ${message}`);
-    process.exit(1);
-  }
-
-  emitExit(context);
-  const codeLen = context.instructs.length;
-  const dataLen = context.internPool.length;
-  const fileSize = ELF_CODE_OFFSET + codeLen + dataLen;
-  const dataVaddr = 0x400000 + ELF_CODE_OFFSET + codeLen;
-
-  // ELF32-sized header fields and absolute imm32 data relocations must never
-  // silently wrap. Reject the image before opening/truncating the output file.
-  if (!Number.isSafeInteger(fileSize) || fileSize > 0xffffffff ||
-      dataVaddr + dataLen > 0x1_0000_0000)
-    throw new RangeError("compiled image exceeds the ELF/imm32 address range");
-  validatePatches(context, dataVaddr);
-
-  const fd = openSync(outputPath, "w");
-  try {
-    writeHeader(fd, fileSize);
-    for (let i = 0; i < context.patchOffsets.length; i++) {
-      const off = context.patchOffsets[i];
-      const addr = dataVaddr + context.patchIndexes[i];
-      context.instructs.store(off, addr & 0xff);
-      context.instructs.store(off + 1, (addr >> 8) & 0xff);
-      context.instructs.store(off + 2, (addr >> 16) & 0xff);
-      context.instructs.store(off + 3, (addr >> 24) & 0xff);
-    }
-    writeSync(fd, context.instructs.bytes());
-    writeSync(fd, context.internPool.bytes());
-  } finally {
-    closeSync(fd);
-  }
-  chmodSync(outputPath, 0o755);
-
-  if (process.env.NODE_ENV !== "test")
-    console.log("Stage0 legacy ELF written.");
-}

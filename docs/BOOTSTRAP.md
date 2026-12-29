@@ -43,7 +43,7 @@ The main path uses Onde's parser and lowering pipeline.
 
 Stage0 currently has three distinct pieces:
 
-1. **Stage0 seed path:** `bin/stage0` validates source with the Stage0 parser and calls the native compiler API directly. It emits Linux x86-64 ELF output.
+1. **Stage0 seed path:** `bin/stage0` parses each source file and supplies token kinds and UTF-8 byte ranges through `ParseContext`. The shared module graph and instruction reader emit Linux x86-64 ELF output.
 2. **Recovery backend:** `bin/stage0 --legacy` uses `zimmerframe.ts`, the retained Stage0 lowering modules, and the ELF writer as a recovery path while native bootstrap is blocked.
 3. **TypeScript fork and declarations:** `stage0/compiler` and `stage0/lib` provide the package's TypeScript compiler API and library declarations. They are a separate product surface from Onde's native backend.
 
