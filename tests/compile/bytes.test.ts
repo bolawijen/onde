@@ -4,7 +4,7 @@ import { UINT8_ARRAY_KIND } from "../../node_modules/codegen/builtin-values";
 import { allocArrayBufferById, allocBytesFromCString, allocDynamicBytes, allocTypedArrayByName, ensureByteInstanceLayout } from "../../node_modules/codegen/bytes";
 import { createContext } from "../../node_modules/codegen/context";
 import { readIntern, writeGlobalNameRegister, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
-import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
+import { objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
 
 test("byte instances share the buffer and length object layout", () => {
   const ctx = createContext();
@@ -12,9 +12,12 @@ test("byte instances share the buffer and length object layout", () => {
 
   expect(layout).toBeDefined();
   expect(ensureByteInstanceLayout(ctx, layout)).toBe(layout);
-  expect(ctx.objectPropCounts[layout!]).toBe(2);
+  expect(ctx.objectPropCounts[layout!]).toBe(3);
+  const brand = objectPropertySlot(layout!, "brand", ctx);
   const buffer = objectPropertySlot(layout!, "buffer", ctx);
   const length = objectPropertySlot(layout!, "length", ctx);
+  expect(ctx.objectPropValueTypes[brand]).toBe(PROP_BOOLEAN);
+  expect(ctx.objectPropValues[brand]).toBe(1);
   expect(ctx.objectPropValueTypes[buffer]).toBe(PROP_OBJECT);
   expect(ctx.objectPropValueTypes[length]).toBe(PROP_NUMBER);
 });
