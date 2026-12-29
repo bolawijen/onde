@@ -1,0 +1,84 @@
+import { expect, test } from "bun:test";
+import { compile, compileAndRun } from "../harness";
+test("module function expressions receive independent function frames", () => {
+  const ctx = compile(`
+    const calculate = function(value: number) {
+      let a = 1;
+      let b = 2;
+      let c = 3;
+      let d = 4;
+      let e = 5;
+      let f = 6;
+      let g = 7;
+      switch (value) {
+        case 1: return a + b + c + d + e + f + g;
+        default: return value;
+      }
+    };
+    let result = calculate(1);
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcIdentifierIndexes).toHaveLength(1);
+  expect(ctx.funcParamCounts).toEqual([1]);
+  expect(ctx.funcLocalCounts[0]).toBe(7);
+  expect(ctx.funcControlFlowSlotCounts[0]).toBe(1);
+  expect(ctx.funcOffsets[0]).toBeGreaterThan(0);
+});
+
+
+test("module function expressions execute with their own locals and switch state", async () => {
+  const result = await compileAndRun(`
+    const calculate = function(value: number, fallback = 2): number {
+      let a = 1;
+      let b = 2;
+      let c = 3;
+      let d = 4;
+      let e = 5;
+      let f = 6;
+      let g = 7;
+      switch (value) {
+        case 1: return a + b + c + d + e + f + g + fallback;
+        default: return value;
+      }
+    };
+    if (calculate(1) !== 30 || calculate(0, 9) !== 0) process.exit(1);
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
+
+
+test("function frames bind stack-passed parameters beside local slots", async () => {
+  const result = await compileAndRun(`
+    function sum(a: number, b: number, c: number, d: number,
+                 e: number, f: number, g: number, h: number) {
+      let first = a + b + c + d;
+      let second = e + f + g + h;
+      return first + second;
+    }
+    if (sum(1, 2, 3, 4, 5, 6, 7, 8) !== 36) process.exit(1);
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
+
+
+test("module arrow frames apply default parameters before local execution", async () => {
+  const result = await compileAndRun(`
+    const calculate = (value = 7) => {
+      let first = value + 1;
+      let second = first * 2;
+      return second;
+    };
+    if (calculate() !== 16 || calculate(4) !== 10) process.exit(1);
+  `);
+
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
+
+
+
