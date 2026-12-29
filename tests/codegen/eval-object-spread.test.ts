@@ -36,6 +36,19 @@ test("object spread from a runtime identifier is rejected instead of ignored", (
   expect(Array.from(ctx.warnings)[0]).toMatch(/^object literal at byte [0-9]+ is not lowered$/);
 });
 
+test("nested runtime object spreads do not claim a child layout", () => {
+  const ctx = compile("let source = { value: 7 }; let state = { nested: { ...source }, count: 3 };");
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const nestedSlot = objectPropertySlot(layout, "nested", ctx);
+  const countSlot = objectPropertySlot(layout, "count", ctx);
+
+  expect(ctx.objectPropValueTypes[nestedSlot]).toBe(0);
+  expect(ctx.objectPropObjectIds[nestedSlot]).toBe(-1);
+  expect(ctx.objectPropValueTypes[countSlot]).toBe(PROP_NUMBER);
+  expect(Array.from(ctx.warnings)).toHaveLength(1);
+});
+
 test("a later object spread overwrites an earlier property assignment", () => {
   const ctx = compile("let state = { value: 7, ...{ value: 11 } };");
   const stateId = readIntern("state", ctx);
