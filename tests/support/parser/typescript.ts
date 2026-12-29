@@ -1,5 +1,5 @@
 import * as ts from "../../../lib/typescript.js";
-import { appendNode, createAstTable } from "../../../node_modules/ast";
+import { appendNode, createAstTableFromSource } from "../../../node_modules/ast";
 import type { AstTable } from "../../../node_modules/ast";
 import { eat } from "../../../node_modules/parser/lexer";
 import { Bytes } from "../../../node_modules/bytes";
@@ -265,7 +265,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
   const text = sourceFile.text;
   const bytes = new Bytes(text.length);
   bytes.writeUtf8(text);
-  const table = createAstTable(bytes);
+  const table = createAstTableFromSource(bytes);
   const byteOffsets = new Uint32Array(text.length + 1);
   let byteOffset = 0;
   for (let i = 0; i < text.length; i++) {
