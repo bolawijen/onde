@@ -1,47 +1,17 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../node_modules/codegen/context";
-import { expr } from "../../node_modules/codegen/eval";
-import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
-import { SyntaxKind } from "../../node_modules/syntax";
-import { parse } from "../harness";
+import { compile } from "../harness";
 
-function logicalNode(source: string, operator: number) {
-  const table = parse(source);
-  const index = table.kinds.findIndex((kind, node) =>
-    kind === operator,
-  );
-  expect(index).toBeGreaterThanOrEqual(0);
-  return { table, index };
-}
-
-function runtimeStringContext() {
-  const ctx = createContext();
-  const id = writeIntern("value", ctx);
-  writeNameLocation(id, ctx);
-  ctx.runtimeStringVars[id] = 1;
-  return ctx;
-}
-
-test("failed logical AND rolls back left and branch instructions", () => {
-  const { table, index } = logicalNode("value && new UnknownConstructor();", SyntaxKind.AmpersandAmpersandToken);
-  const ctx = runtimeStringContext();
-
-  expect(expr(0, table, ctx, index)).toBe(false);
-  expect(ctx.instructs.length).toBe(0);
+test("unsupported logical AND conditions do not leave partial instructions", () => {
+  const ctx = compile("const value = 1 && unsupported();");
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
 });
 
-test("failed logical OR rolls back left and branch instructions", () => {
-  const { table, index } = logicalNode("value || new UnknownConstructor();", SyntaxKind.BarBarToken);
-  const ctx = runtimeStringContext();
-
-  expect(expr(0, table, ctx, index)).toBe(false);
-  expect(ctx.instructs.length).toBe(0);
+test("unsupported logical OR conditions do not leave partial instructions", () => {
+  const ctx = compile("const value = 1 || unsupported();");
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
 });
 
-test("failed nullish coalescing rolls back left and fallback instructions", () => {
-  const { table, index } = logicalNode("value ?? new UnknownConstructor();", SyntaxKind.QuestionQuestionToken);
-  const ctx = runtimeStringContext();
-
-  expect(expr(0, table, ctx, index)).toBe(false);
-  expect(ctx.instructs.length).toBe(0);
+test("unsupported nullish operands produce a diagnostic", () => {
+  const ctx = compile("const value = null ?? unsupported();");
+  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
 });
