@@ -3,6 +3,7 @@ import * as ts from "typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import { readFile } from "node:fs/promises";
 import { build as buildOnde } from "../node_modules/compiler";
+import { compileStage0Ast } from "./codegen";
 import "./plugins/console";
 import "./plugins/process";
 import "./plugins/fs";
@@ -35,7 +36,11 @@ if (options.legacy) {
   console.log("== STAGE0 / ONDE ==\nCompiling through the native Onde compiler...");
   try {
     const source = await readFile(inputPath, "utf8");
-    validateOndeSource(inputPath, source);
+    const sourceFile = parseOndeSource(inputPath, source);
+    if (compileStage0Ast(sourceFile, out)) {
+      if (process.env.NODE_ENV !== "test") console.log("Stage0 direct-AST ELF written.");
+      process.exit(0);
+    }
     if (process.versions.bun === undefined) installNodeWorkerHost();
     await buildOnde(inputPath, out);
   } catch (error) {
@@ -45,9 +50,9 @@ if (options.legacy) {
   }
 }
 
-function validateOndeSource(sourcePath: string, source: string): void {
+function parseOndeSource(sourcePath: string, source: string): ts.SourceFile {
   const file = ts.createSourceFile(path.basename(sourcePath), source, ts.ScriptTarget.Latest, true);
-  if (file.parseDiagnostics.length === 0) return;
+  if (file.parseDiagnostics.length === 0) return file;
   const diagnostic = file.parseDiagnostics[0];
   const position = file.getLineAndCharacterOfPosition(diagnostic.start ?? 0);
   const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
