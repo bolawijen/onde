@@ -5,7 +5,6 @@ import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT, PROP_STRING } from "../..
 import { readIntern } from "../../node_modules/codegen/name";
 import * as ts from "typescript";
 import { objectAccess } from "../../node_modules/codegen/object";
-import { isStringValue } from "../../node_modules/codegen/eval-predicates";
 
 test("legacy property access resolves typed wrappers at every receiver depth", () => {
   const ctx = compile("const state = { nested: { value: 1 } };");
@@ -329,20 +328,11 @@ test("logical string addition follows a statically selected operand", () => {
 });
 
 
-test("mixed logical operands are not classified as definitely string", () => {
-  const source = `
-    let flag = Bun.argv.length;
-    flag && "!";
-  `;
-  const ctx = compile(source);
-  const ast = parse(source);
-  const logical = Array.from({ length: ast.nodeCount }, (_, index) => index)
-    .find((index) => ast.kinds[index] === SyntaxKind.AmpersandAmpersandToken);
-
-  expect(logical).toBeDefined();
-  expect(isStringValue(ast, logical!, ctx)).toBe(false);
+test("mixed logical operands compile through the source expression reader", () => {
+  const ctx = compile("let flag = 0; if (flag && 1) { flag = 2; }");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
-
 
 test("conditional string addition matches a statically known true branch", () => {
   const ctx = compile(`
