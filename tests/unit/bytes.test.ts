@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
+import { isBytes } from "../../node_modules/bytes/identity";
 
 test("Bytes wraps an existing Uint8Array without copying", () => {
   const buffer = Uint8Array.of(65, 66, 0, 0);
@@ -197,4 +198,12 @@ test("Bytes integer readers reject offsets outside the logical buffer", () => {
     expect(() => bytes.getUint8(offset)).toThrow(RangeError);
   expect(() => bytes.getUint32(1)).toThrow(RangeError);
   expect(() => bytes.getUint64(0)).toThrow(RangeError);
+});
+
+test("Bytes identity validates its storage layout", () => {
+  const bytes = new Bytes(Uint8Array.of(1, 2), 2);
+  expect(isBytes(bytes)).toBe(true);
+
+  bytes.buffer = [1, 2] as unknown as Uint8Array;
+  expect(isBytes(bytes)).toBe(false);
 });
