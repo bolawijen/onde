@@ -20,7 +20,7 @@ All original Microsoft copyright notices and third-party notices are preserved i
 
 - **Frontend (Parser & AST):** Reuses Microsoft's TypeScript parser and AST engine.
 - **Backend (Emitter):** Custom bytecode and native ELF generator (targeting Linux x86_64).
-- **Active Development:** The self-hosting compiler is actively developed on [`feat/native-compiler`](https://github.com/bolawijen/onde/tree/feat/native-compiler). That is the working branch for selfhost frontend, AST, code generation, module linking, and bootstrap development. `main` is not the active selfhost development branch; the self-hosting pipeline is still in progress.
+- **Active Development:** The self-hosting compiler is actively developed on [`selfhost`](https://github.com/bolawijen/onde/tree/selfhost). That is the working branch for selfhost frontend, AST, code generation, module linking, and bootstrap development. `main` is not the active selfhost development branch; the self-hosting pipeline is still in progress.
 - **Vision:** Evolve into a fast, native compiler alternative for TypeScript workflows.
 
 ---
