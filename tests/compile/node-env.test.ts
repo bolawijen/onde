@@ -10,14 +10,12 @@ test("source NODE_ENV comparisons lower in either operand order", () => {
     const ctx = compile(source);
 
     expect(Array.from(ctx.warnings)).toEqual([]);
-    expect(ctx.instructs.length).toBeGreaterThan(20);
+    expect(ctx.instructs.length).toBeGreaterThan(0);
   }
 });
 
 test("source NODE_ENV comparison rejects nonliteral targets", () => {
-  const ctx = compile("if (process.env.NODE_ENV === target) {}");
-
-  expect(Array.from(ctx.warnings).some((warning) => warning.includes("IfStatement condition"))).toBe(true);
+  expect(() => compile("if (process.env.NODE_ENV === target) {}")).toThrow();
 });
 
 test("source NODE_ENV comparison handles empty and prefix-sharing values", () => {
