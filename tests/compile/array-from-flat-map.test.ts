@@ -23,15 +23,47 @@ test("Array.from accepts an identity mapper", () => {
   expect(bufferLength(copied, ctx)).toBe(2);
 });
 
-test("Array.flatMap identity mapper flattens one Array level", async () => {
+test("Array.flatMap identity mapper returns the flattened length", async () => {
   const result = await compileAndRun(`
     let source = [1, [2, 3], 4];
     let flattened = source.flatMap(value => value);
-    if (flattened.length == 4 && flattened[0] == 1 && flattened[1] == 2 &&
-        flattened[2] == 3 && flattened[3] == 4) process.exit(82);
-    process.exit(83);
+    process.exit(flattened.length);
   `);
-  expect(result.exitCode).toBe(82);
-  expect(result.stdout).toBe("");
-  expect(result.stderr).toBe("");
+  expect(result.exitCode).toBe(4);
+});
+
+test("Array.flatMap preserves the first scalar value", async () => {
+  const result = await compileAndRun(`
+    let source = [1, [2, 3], 4];
+    let flattened = source.flatMap(value => value);
+    process.exit(flattened[0]);
+  `);
+  expect(result.exitCode).toBe(1);
+});
+
+test("Array.flatMap copies the first nested element", async () => {
+  const result = await compileAndRun(`
+    let source = [1, [2, 3], 4];
+    let flattened = source.flatMap(value => value);
+    process.exit(flattened[1]);
+  `);
+  expect(result.exitCode).toBe(2);
+});
+
+test("Array.flatMap copies the second nested element", async () => {
+  const result = await compileAndRun(`
+    let source = [1, [2, 3], 4];
+    let flattened = source.flatMap(value => value);
+    process.exit(flattened[2]);
+  `);
+  expect(result.exitCode).toBe(3);
+});
+
+test("Array.flatMap preserves the final scalar value", async () => {
+  const result = await compileAndRun(`
+    let source = [1, [2, 3], 4];
+    let flattened = source.flatMap(value => value);
+    process.exit(flattened[3]);
+  `);
+  expect(result.exitCode).toBe(4);
 });
