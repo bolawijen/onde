@@ -3,7 +3,6 @@
 // (via bunx/npx + tsx); the seed compiler itself currently requires Bun.
 import { spawn } from "node:child_process";
 import { access, mkdtemp, readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { bunExecutableCandidates } from "./bootstrap-runtime";
 
@@ -154,7 +153,7 @@ async function bootstrap(): Promise<void> {
 
   assertNativeHostSupported();
   await requireSource(smokeSource);
-  const tempRoot = await mkdtemp(join(tmpdir(), "onde-bootstrap-"));
+  const tempRoot = await mkdtemp(join(repoRoot, "stage0", ".onde-bootstrap-"));
   const stage2 = join(tempRoot, "stage2");
   const stage2Smoke = join(tempRoot, "stage2-smoke");
   const stage3 = join(tempRoot, "stage3");
