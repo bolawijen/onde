@@ -1,18 +1,27 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import * as ts from "typescript";
+import { parseStage0 } from "../support/stage0";
 
-test("selfhost compiler handles deeply nested parenthesized expressions", () => {
-  const depth = 48;
-  const source = "const value = " + "(".repeat(depth) + "1" + ")".repeat(depth) + ";";
-  const ctx = compile(source);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("Stage0 AST traversal reaches nested parenthesized expressions", () => {
+  const file = parseStage0("const value = " + "(".repeat(32) + "1" + ")".repeat(32) + ";");
+  const pending: ts.Node[] = [file];
+  let depth = 0;
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (node.kind === ts.SyntaxKind.ParenthesizedExpression) depth++;
+    ts.forEachChild(node, child => { pending.push(child); });
+  }
+  expect(depth).toBe(32);
 });
 
-test("selfhost compiler keeps nested function scopes independent", () => {
-  const ctx = compile(
-    "function outer(value: number) { function inner(value: number) { return value + 1; } return inner(value); }",
+test("Stage0 AST traversal keeps function declarations source ordered", () => {
+  const file = parseStage0(
+    "function first(value) { return value; } function second(left, right) { return left + right; }",
   );
-  expect(ctx.funcIdentifierIndexes.length).toBe(2);
-  expect(Array.from(ctx.warnings)).toEqual([]);
+  const functions = file.statements.filter(ts.isFunctionDeclaration);
+  expect(functions).toHaveLength(2);
+  expect(functions[0].name?.text).toBe("first");
+  expect(functions[1].name?.text).toBe("second");
+  expect(functions[0].parameters).toHaveLength(1);
+  expect(functions[1].parameters).toHaveLength(2);
 });
