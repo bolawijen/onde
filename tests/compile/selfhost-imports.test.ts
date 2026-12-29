@@ -158,8 +158,8 @@ test("selfhost captures a result from a named plugin API import", async () => {
       new Response(program.stderr).text(),
       program.exited,
     ]);
-    expect({ exitCode, stdout, stderr }).toEqual({ exitCode: 0, stdout: "16\n", stderr: "" });
-    expect(readFileSync(targetPath, "utf8")).toBe("hello from onde\n");
+    expect({ exitCode, stdout, stderr }).toEqual({ exitCode: 0, stdout: "16\\n", stderr: "" });
+    expect(readFileSync(targetPath, "utf8")).toBe("hello from onde\\n");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
