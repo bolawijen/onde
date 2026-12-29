@@ -9,7 +9,7 @@ import createContext, { type CompileContext } from "../node_modules/codegen/cont
 import { Bytes } from "../node_modules/bytes";
 import { SyntaxKind } from "../node_modules/syntax";
 import { parseAstSource } from "./support/parser/typescript";
-import { appendNode, AstTable, createAstTable, nodeLength } from "../node_modules/ast";
+import { AstTable, nodeLength } from "../node_modules/ast";
 
 type AstTableProxy = AstTable & {
   identify: (search: string) => number;
@@ -51,19 +51,6 @@ export function parse(src: string): AstTableProxy {
   });
 
   return ast;
-}
-
-/** Copy compact AST columns into a separately growable table for mutation tests. */
-export function makeAstTableMutableForTest(ast: AstTable): AstTable {
-  const table = createAstTable(ast.source);
-  const count = ast.nodeCount;
-  for (let node = 0; node < count; node++)
-    appendNode(table, ast.kinds[node], -1, ast.starts[node], 0);
-  for (let node = 0; node < count; node++) {
-    table.firstChildren[node] = ast.firstChildren[node];
-    table.nextSiblings[node] = ast.nextSiblings[node];
-  }
-  return table;
 }
 
 // Test-only views reconstruct the old convenience columns from the packed
