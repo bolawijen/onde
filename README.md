@@ -47,8 +47,8 @@ The output option may also be written as `--output`. The current CLI accepts one
 
 Run the Stage0 compatibility compiler under Bun or Node:
 
-    bun ./bin/stage0 ./tests/hi.ts -o /tmp/hi-stage0
-    npx --yes tsx ./bin/stage0 ./tests/hi.ts -o /tmp/hi-stage0
+    bun ./bin/stage0 ./tests/hi.ts -o ./hi-stage0
+    npx --yes tsx ./bin/stage0 ./tests/hi.ts -o ./hi-stage0
 
 Both Stage0 modes currently emit Linux x86-64 ELF executables, so the output still requires that target to run.
 
