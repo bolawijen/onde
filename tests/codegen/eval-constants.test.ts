@@ -17,8 +17,12 @@ test("constant equality preserves JavaScript primitive comparisons", () => {
   expect(fold(2, 3, SyntaxKind.ExclamationEqualsEqualsToken)).toBe(true);
 });
 
-test("constant division rejects non-integer results", () => {
-  expect(() => fold(5, 2, SyntaxKind.SlashToken)).toThrow(RangeError);
+test("constant division preserves fractional Number results", () => {
+  expect(fold(5, 2, SyntaxKind.SlashToken)).toBe(2.5);
+});
+
+test("constant division preserves a second fractional Number result", () => {
+  expect(fold(9, 2, SyntaxKind.SlashToken)).toBe(4.5);
 });
 
 test("numeric constants retain identifier-owned values", () => {

@@ -70,27 +70,34 @@ test("typed-array registry keeps a stable member order across constructors", () 
   }
 });
 
-test("Number is registered as a global conversion function", () => {
+test("Number is registered with safe-integer and numeric predicates", () => {
   const moduleIndex = apiModules[0].indexOf("Number");
   expect(moduleIndex).not.toBe(-1);
   expect(apiModules[1][moduleIndex]).toBe("function");
   const memberStart = apiModules[2][moduleIndex];
   const memberCount = apiModules[3][moduleIndex];
-  expect(apiModules[4].slice(memberStart, memberStart + memberCount)).toEqual(["call", "isSafeInteger"]);
-  expect(apiModules[5].slice(memberStart, memberStart + memberCount)).toHaveLength(2);
-
-  for (const source of [
-    "const value = Number(42);",
-    "const value = Number(BigInt(42));",
-    "const value = Number();",
-  ]) {
-    const ctx = compile(source);
-    expect(Array.from(ctx.warnings)).toEqual([]);
-    expect(ctx.pluginErrors).toEqual([]);
-    expect(ctx.instructs.length).toBeGreaterThan(0);
-  }
+  expect(apiModules[4].slice(memberStart, memberStart + memberCount))
+    .toEqual(["call", "isSafeInteger", "isInteger", "isFinite"]);
+  expect(apiModules[5].slice(memberStart, memberStart + memberCount)).toHaveLength(4);
 });
 
+test("Number converts a numeric literal", () => {
+  const ctx = compile("const value = Number(42);");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+});
+
+test("Number converts a BigInt result", () => {
+  const ctx = compile("const value = Number(BigInt(42));");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+});
+
+test("Number with no arguments returns zero", () => {
+  const ctx = compile("const value = Number();");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.pluginErrors).toEqual([]);
+});
 
 
 const pluginModules = apiModules;

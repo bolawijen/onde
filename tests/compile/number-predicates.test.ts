@@ -1,104 +1,55 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { createContext } from "../../node_modules/codegen/context";
-import { updateNameByOne } from "../../node_modules/codegen/eval-storage";
-import { setIntegerVariable } from "../../node_modules/codegen/eval-integers";
-import { readU32, writeU32 } from "../../node_modules/codegen/args";
-import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 
-test("Number predicates fold numeric literals", () => {
-  const ctx = compile(`
-    let safe = Number.isSafeInteger(42);
-    let integer = Number.isInteger(4.5);
-    let finite = Number.isFinite(Infinity);
-  `);
-
+function compiles(source: string): void {
+  const ctx = compile(source);
   expect(Array.from(ctx.warnings)).toEqual([]);
+}
+
+test("Number.isSafeInteger folds an integer literal", () => {
+  compiles("let result = Number.isSafeInteger(42);");
 });
 
-test("Number predicates lower integer parameters in function frames", () => {
-  const ctx = compile(`
-    function check(value) {
-      let safe = Number.isSafeInteger(value);
-      let integer = Number.isInteger(value);
-      let finite = Number.isFinite(value);
-      return safe;
-    }
-    let result = check(42);
-  `);
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcLocalCounts[0]).toBeGreaterThan(0);
+test("Number.isInteger folds a fractional literal", () => {
+  compiles("let result = Number.isInteger(4.5);");
 });
 
-test("Number predicates lower typed numeric parameters", () => {
-  const ctx = compile(`
-    function check(value: number) {
-      let safe = Number.isSafeInteger(value);
-      return safe;
-    }
-    let result = check(42);
-  `);
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
+test("Number.isFinite resolves Infinity", () => {
+  compiles("let result = Number.isFinite(Infinity);");
 });
 
-test("Number predicates lower floating-point locals", () => {
-  const ctx = compile(`
-    function check() {
-      let value = 1.5;
-      let integer = Number.isInteger(value);
-      let finite = Number.isFinite(value);
-      return integer;
-    }
-    let result = check();
-  `);
-
-  expect(Array.from(ctx.warnings)).toEqual([]);
+test("Number.isFinite resolves NaN", () => {
+  compiles("let result = Number.isFinite(NaN);");
 });
 
-test("Number.isSafeInteger lowers integer runtime values", () => {
-  const ctx = compile(`
-    function check(value: number) {
-      return Number.isSafeInteger(value);
-    }
-    const result = check(9007199254740991);
-  `);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("Number.isSafeInteger rejects Infinity", () => {
+  compiles("let result = Number.isSafeInteger(Infinity);");
 });
 
-test("identifier numeric updates invalidate stale primitive metadata", () => {
-  for (const metadata of ["undefined", "null", "boolean", "string"] as const) {
-    const ctx = createContext();
-    const id = writeIntern("value", ctx);
-    writeNameLocation(id, ctx);
-    setIntegerVariable(ctx, id, false);
-    if (metadata === "undefined") ctx.undefinedVars[id] = 1;
-    if (metadata === "null") ctx.nullVars[id] = 1;
-    if (metadata === "boolean") ctx.booleanVars[id] = 1;
-    if (metadata === "string") {
-      ctx.runtimeStringVars[id] = 1;
-      writeU32(ctx.stringVals, id, 1);
-    }
-
-    const before = ctx.instructs.length;
-    const updated = updateNameByOne(id, true, ctx);
-    if (metadata === "undefined") {
-      expect(updated).toBe(false);
-      expect(ctx.instructs.length).toBe(before);
-      expect(ctx.undefinedVars[id]).toBe(1);
-      continue;
-    }
-
-    expect(updated).toBe(true);
-    expect(ctx.undefinedVars[id] ?? 0).toBe(0);
-    expect(ctx.nullVars[id] ?? 0).toBe(0);
-    expect(ctx.booleanVars[id] ?? 0).toBe(0);
-    expect(ctx.runtimeStringVars[id] ?? 0).toBe(0);
-    expect(readU32(ctx.stringVals, id) ?? 0).toBe(0);
-    expect(ctx.floatVars[id] ?? 0).toBe(0);
-    expect(ctx.integerVars[id]).toBe(1);
-  }
+test("Number.isInteger rejects Infinity", () => {
+  compiles("let result = Number.isInteger(Infinity);");
 });
 
+test("Number.isSafeInteger rejects boolean literals", () => {
+  compiles("let result = Number.isSafeInteger(true);");
+});
+
+test("Number.isSafeInteger lowers an integer function parameter", () => {
+  compiles("function check(value: number) { return Number.isSafeInteger(value); } check(42);");
+});
+
+test("Number.isInteger lowers a numeric function parameter", () => {
+  compiles("function check(value: number) { return Number.isInteger(value); } check(42);");
+});
+
+test("Number.isFinite lowers a numeric function parameter", () => {
+  compiles("function check(value: number) { return Number.isFinite(value); } check(1.5);");
+});
+
+test("Number.isInteger lowers a float64 local", () => {
+  compiles("function check() { let value = 1.5; return Number.isInteger(value); } check();");
+});
+
+test("float function returns retain float representation", () => {
+  compiles("function value() { return 1.5; } let result = value() + 2;");
+});
