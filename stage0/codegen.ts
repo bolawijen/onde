@@ -6,7 +6,6 @@ import {
 import type { CompilerContext } from "../node_modules/codegen/context";
 import { declareVariables } from "../node_modules/codegen/eval";
 import { visitExpressionStatement } from "../node_modules/codegen/expression";
-import { ifStatement } from "../node_modules/codegen/if-statement";
 import { switchStatement } from "../node_modules/codegen/switch";
 import { exitProcess } from "../node_modules/codegen/syscall";
 import { writeOndeElfImage } from "../node_modules/compiler/build-internals";
@@ -43,16 +42,6 @@ function walkNode(node: ts.Node, ctx: CompilerContext, walk: DirectWalk): boolea
     case ts.SyntaxKind.ExpressionStatement:
       return visitExpressionStatement(-1, (node as ts.ExpressionStatement).expression, ctx) &&
         ctx.warnings.size === 0;
-    case ts.SyntaxKind.IfStatement: {
-      try {
-        return ifStatement(node as ts.IfStatement, -1, (_index, child, context) => {
-          if (!walk(child, context)) throw new UnsupportedStage0Node(child.kind);
-        }, ctx) && ctx.warnings.size === 0;
-      } catch (error) {
-        if (error instanceof UnsupportedStage0Node) return false;
-        throw error;
-      }
-    }
     case ts.SyntaxKind.SwitchStatement:
       try {
         switchStatement(node as ts.SwitchStatement, -1, (_index, child, context) => {
