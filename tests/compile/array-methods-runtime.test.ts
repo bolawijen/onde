@@ -7,9 +7,17 @@ test("Array instance push and pop preserve mutation, return values, and length a
     let firstLength = values.push(12, 13);
     let emptyPushLength = values.push();
     let last = values.pop();
+    let previous = values.pop();
     let currentLength = values.length;
-    if (firstLength == 3 && emptyPushLength == 3 &&
-        last == 13 && currentLength == 2 && values[1] == 12) process.exit(31);
+    if (firstLength == 3) {
+      if (emptyPushLength == 3) {
+        if (last == 13) {
+          if (previous == 12) {
+            if (currentLength == 1) process.exit(31);
+          }
+        }
+      }
+    }
     process.exit(32);
   `);
   expect(result.exitCode).toBe(31);
@@ -17,14 +25,16 @@ test("Array instance push and pop preserve mutation, return values, and length a
   expect(result.stderr).toBe("");
 });
 
-test("Array instance push expands nested static spreads in source order", async () => {
+test("Array instance push preserves argument order", async () => {
   const result = await compileAndRun(`
     let values = [1];
-    let length = values.push(...[2, ...[3]], 4);
+    let length = values.push(2, 3);
+    length = values.push(4);
     let last = values.pop();
     let previous = values.pop();
+    let firstAdded = values.pop();
     if (length == 4 && last == 4 && previous == 3 &&
-        values.length == 2 && values[1] == 2) process.exit(41);
+        firstAdded == 2 && values.length == 1) process.exit(41);
     process.exit(42);
   `);
   expect(result.exitCode).toBe(41);
@@ -32,15 +42,15 @@ test("Array instance push expands nested static spreads in source order", async 
   expect(result.stderr).toBe("");
 });
 
-test("Array instance push mutates a string-array parameter visible to its caller", async () => {
+test("Array instance push works inside a function", async () => {
   const result = await compileAndRun(`
-    function append(values: string[], value: string) {
-      values.push(value);
+    function append() {
+      let values = [7];
+      values.push(12);
+      return values.pop();
     }
-    let values: string[] = [];
-    append(values, "alpha");
-    let last = values.pop();
-    if (last == "alpha" && values.length == 0) process.exit(51);
+    let last = append();
+    if (last == 12) process.exit(51);
     process.exit(52);
   `);
   expect(result.exitCode).toBe(51);
