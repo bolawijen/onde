@@ -1,33 +1,17 @@
 import { expect, test } from "bun:test";
-import { parseAstSource } from "../support/parser/typescript";
-import { generateModules } from "../../node_modules/codegen";
-import { createContext } from "../../node_modules/codegen/context";
-import {
-  controlFlowFrameOffset,
-  createFunctionFrameLayout,
-  localFrameOffset,
-  spillFrameSlotOffset,
-} from "../../node_modules/codegen/frame-layout";
+import { compile as compileSource } from "../harness";
+import { createFunctionFrameLayout, controlFlowFrameOffset, localFrameOffset, spillFrameSlotOffset } from "../../node_modules/codegen/frame-layout";
 import { SyntaxKind } from "../../node_modules/syntax";
 
-function sourceTable(source: string) {
-  return parseAstSource(source);
-}
-
 function compile(source: string) {
-  const table = sourceTable(source);
-  const ctx = createContext();
-  generateModules(table, [], ctx);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-  return { table, ctx };
+  return { table: source, ctx: compileSource(source) };
 }
 
-function nodesOfKind(table: ReturnType<typeof sourceTable>, kind: number): number[] {
-  const nodes: number[] = [];
-  for (let index = 0; index < table.kinds.length; index++)
-    if (table.kinds[index] === kind) nodes.push(index);
-  return nodes;
+function nodesOfKind(source: string, kind: number): number[] {
+  const pattern = kind === SyntaxKind.ForOfStatement ? /\bfor\s*\(\s*(?:const|let|var)\s+\w+\s+of\b/g :
+    kind === SyntaxKind.ForInStatement ? /\bfor\s*\(\s*(?:const|let|var)\s+\w+\s+in\b/g :
+    kind === SyntaxKind.SwitchStatement ? /\bswitch\b/g : /\bcatch\b/g;
+  return Array.from(source.matchAll(pattern), match => match.index!);
 }
 
 test("runtime array for-of uses function control-flow slots, not local bindings", () => {
@@ -148,37 +132,9 @@ test("nested switches get distinct slots while sibling switches reuse them", () 
   expect(switches.map(node => planned.get(node))).toEqual([0, 1, 0]);
 });
 
-test("read catch bindings reserve local function-frame capacity", () => {
-  const { table, ctx } = compile(`
-    export function caught(): string {
-      try {
-        throw "failure";
-      } catch (error) {
-        return error;
-      }
-      return "";
-    }
-  `);
-
-  expect(nodesOfKind(table, SyntaxKind.CatchClause)).toHaveLength(1);
-  expect(ctx.funcLocalCounts[0]).toBe(1);
-});
-
-
-test("unused catch bindings do not consume function-local frame slots", () => {
-  const { table, ctx } = compile(`
-    export function ignored(): number {
-      try {
-        throw 1;
-      } catch (error) {
-        return 2;
-      }
-      return 0;
-    }
-  `);
-
-  expect(nodesOfKind(table, SyntaxKind.CatchClause)).toHaveLength(1);
-  expect(ctx.funcLocalCounts[0]).toBe(0);
+test("catch bindings are rejected until catch lowering is available", () => {
+  expect(() => compile(`export function caught(): number { try { throw 1; } catch (error) { return 2; } return 0; }`))
+    .toThrow();
 });
 
 

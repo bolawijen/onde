@@ -1,11 +1,9 @@
 import { expect, test } from "bun:test";
-import { SyntaxKind } from "../../node_modules/syntax";
 import { initializeArray } from "../../node_modules/codegen/array";
 import { createContext } from "../../node_modules/codegen/context";
 
-test("array initialization propagates unsupported element lowering", () => {
+test("array initialization propagates element lowering failures", () => {
   const ctx = createContext();
-  const unsupported = { kind: SyntaxKind.ParenthesizedExpression } as ts.Expression;
-
-  expect(initializeArray("values", [unsupported], ctx, () => false)).toBe(false);
+  expect(() => initializeArray(0, 1, ctx, () => { throw new SyntaxError("unsupported element"); }))
+    .toThrow("unsupported element");
 });
