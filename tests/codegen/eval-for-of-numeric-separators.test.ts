@@ -42,7 +42,7 @@ test("for-of lowers runtime string arrays and preserves loop control flow", () =
 
 test("for-of lowers context Bytes sequences using record length and backing pointer", () => {
   const ctx = compile(
-    "function scan(ctx) { " +
+    "function scan(ctx: CompileContext) { " +
     "let count = 0; " +
     "for (const byte of ctx.instructs) { count++; if (count > 8) break; } " +
     "return count; }",

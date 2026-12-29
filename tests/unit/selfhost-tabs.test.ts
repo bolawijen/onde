@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Bytes } from "../../node_modules/bytes";
-import { formatDiagnostic } from "../../node_modules/compiler/diagnostic";
+import { formatDiagnostic } from "../../node_modules/compiler/diagnostic-format";
 import { parseSource } from "../../node_modules/parser/parse";
 
 test("the native lexer accepts the diagnostic module used by bootstrap", () => {
