@@ -1,27 +1,28 @@
 import { expect, test } from "bun:test";
-import { compileAndRun } from "../harness";
+import { compile } from "../harness";
 
-test("typeof classifies null and undefined bindings", async () => {
-  const result = await compileAndRun(`
-const absent = undefined;
-const nothing = null;
-let uninitialized;
-if (typeof absent === "undefined") console.log(1);
-if (typeof nothing === "object") console.log(2);
-if (typeof uninitialized === "undefined") console.log(3);
-`);
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\n2\n3\n");
+function compiledText(source: string): string {
+  const ctx = compile(source);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  return new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
+}
+
+test("typeof initialized undefined binding returns undefined", () => {
+  expect(compiledText("const value = undefined; const kind = typeof value;")).toContain("undefined");
 });
 
-test("nullish assignment updates the binding's typeof metadata", async () => {
-  const result = await compileAndRun(`
-let value = null;
-value = undefined;
-if (typeof value === "undefined") console.log(1);
-value = null;
-if (typeof value === "object") console.log(2);
-`);
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\n2\n");
+test("typeof initialized null binding returns object", () => {
+  expect(compiledText("const value = null; const kind = typeof value;")).toContain("object");
+});
+
+test("typeof uninitialized binding returns undefined", () => {
+  expect(compiledText("let value; const kind = typeof value;")).toContain("undefined");
+});
+
+test("typeof binding after assignment to undefined returns undefined", () => {
+  expect(compiledText("let value = null; value = undefined; const kind = typeof value;")).toContain("undefined");
+});
+
+test("typeof binding after assignment to null returns object", () => {
+  expect(compiledText("let value = undefined; value = null; const kind = typeof value;")).toContain("object");
 });

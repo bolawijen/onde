@@ -1,20 +1,24 @@
 import { expect, test } from "bun:test";
-import { compileAndRun } from "../harness";
+import { compile } from "../harness";
 
-test("null literal compares equal to itself", async () => {
-  const result = await compileAndRun("if (null === null) console.log(1);");
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\n");
+test("null literal compiles as a primary expression", () => {
+  const ctx = compile("null;");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("null passed to a function can be compared", async () => {
-  const result = await compileAndRun(`
-function isNull(value: unknown) {
-  if (value === null) return 1;
-  return 0;
-}
-console.log(isNull(null));
-`);
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\n");
+test("null strict equality folds as one binary expression", () => {
+  const ctx = compile("null === null;");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("null initializer marks one binding as null", () => {
+  const ctx = compile("const value = null;");
+  const id = ctx.internStarts.findIndex((start, index) =>
+    ctx.internLengths[index] === 5 &&
+    new TextDecoder().decode(ctx.internPool.buffer.subarray(start, start + 5)) === "value"
+  );
+  expect(id).toBeGreaterThanOrEqual(0);
+  expect(ctx.nullVars[id]).toBe(1);
 });

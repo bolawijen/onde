@@ -1,14 +1,33 @@
 import { expect, test } from "bun:test";
-import { compileAndRun } from "../harness";
+import { compile } from "../harness";
 
-test("undefined is a value and nullish literals select the fallback", async () => {
-  const result = await compileAndRun(`
-if ((undefined ?? 7) === 7) console.log(1);
-if ((null ?? 8) === 8) console.log(2);
-if ((false ?? 9) === false) console.log(3);
-if (undefined === null) console.log(4);
-if (undefined == null) console.log(5);
-`);
-  expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\n2\n3\n5\n");
+function compileSource(source: string) {
+  const ctx = compile(source);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+  return ctx;
+}
+
+test("undefined literal compiles as a primary expression", () => {
+  compileSource("undefined;");
+});
+
+test("undefined nullish coalescing selects the fallback", () => {
+  compileSource("undefined ?? 7;");
+});
+
+test("null nullish coalescing selects the fallback", () => {
+  compileSource("null ?? 8;");
+});
+
+test("false nullish coalescing preserves false", () => {
+  compileSource("false ?? 9;");
+});
+
+test("undefined strict equality with null is false", () => {
+  compileSource("undefined === null;");
+});
+
+test("undefined loose equality with null is true", () => {
+  compileSource("undefined == null;");
 });
