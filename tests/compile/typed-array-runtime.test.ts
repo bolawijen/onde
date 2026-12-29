@@ -34,6 +34,19 @@ test("Uint32Array fixed-index word load returns the stored value", async () => {
   expect(result.stderr).toBe("");
 });
 
+test("Uint32Array variable-index word store and load use the runtime index", async () => {
+  const result = await compileAndRun(`
+    const values = new Uint32Array(4);
+    let index = 2;
+    values[index] = 37;
+    const result = values[index];
+    console.log(result);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("37\n");
+  expect(result.stderr).toBe("");
+});
+
 test("Uint32Array sequential indexed words preserve the last value", async () => {
   const result = await compileAndRun(`
     const values = new Uint32Array(4);
