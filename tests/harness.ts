@@ -97,6 +97,17 @@ export function compile(src: string, initial: Partial<CompileContext> = {}): Com
   return compileCtx;
 }
 
+/** Recompile an AST test fixture from its original bytes through the selfhost parser. */
+export function compileTable(
+  table: AstTable,
+  compileCtx: CompileContext = testContext(),
+): CompileContext {
+  const parseCtx = createParseContext(table.source);
+  const importSpecifiers = scanModuleSpecifiers(table.source);
+  compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
+  return compileCtx;
+}
+
 export async function run(src: string) {
   const directory = mkdtempSync(join(tmpdir(), "onde-run-"));
   try {
