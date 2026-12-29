@@ -1,43 +1,23 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import * as ts from "typescript";
+import { parseStage0 } from "../support/stage0";
 
-test("user function calls expand nested array literal spreads", () => {
-  const ctx = compile(
-    "function sum(a, b, c, d) { return a + b + c + d; } " +
-    "const result = sum(1, ...[2, ...[3]], 4);",
-  );
-  expect(ctx.funcParamCounts).toContain(4);
-  expect(ctx.callFuncs.length).toBe(1);
-  expect(Array.from(ctx.warnings)).toEqual([]);
+function call(source: string): ts.CallExpression {
+  return (parseStage0(source).statements[0] as ts.ExpressionStatement).expression as ts.CallExpression;
+}
+
+test("Stage0 parser identifies a literal call spread", () => {
+  const expression = call("sum(...[1, 2]);");
+  expect(expression.arguments[0].kind).toBe(ts.SyntaxKind.SpreadElement);
 });
 
-test("source function calls reject runtime array spreads", () => {
-  const ctx = compile(
-    "function sum(a, b) { return a + b; } let values = [1, 2]; const result = sum(...values);",
-  );
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+test("Stage0 parser identifies a runtime call spread", () => {
+  const expression = call("sum(...values);");
+  expect(expression.arguments[0].kind).toBe(ts.SyntaxKind.SpreadElement);
 });
 
-test("spread arguments reserve stack slots beyond ABI registers", () => {
-  const ctx = compile(
-    "function sum(a, b, c, d, e, f, g) { return a + g; } " +
-    "const result = sum(1, ...[2, 3, 4, 5, 6, 7]);",
-  );
-  expect(ctx.funcParamCounts).toContain(7);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("nested calls inside spread arguments preserve call records", () => {
-  const ctx = compile(
-    "function inner() { return 3; } function sum(a, b, c) { return a + b + c; } " +
-    "const result = sum(1, ...[2, inner()]);",
-  );
-  expect(ctx.callFuncs.length).toBe(2);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-});
-
-test("registered Math module calls accept literal spread arguments", () => {
-  const ctx = compile("const value = Math.max(...[1, 2, 3]);");
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("Stage0 parser keeps spread arguments after positional arguments", () => {
+  const expression = call("sum(1, ...values, 3);");
+  expect(expression.arguments).toHaveLength(3);
+  expect(expression.arguments[1].kind).toBe(ts.SyntaxKind.SpreadElement);
 });

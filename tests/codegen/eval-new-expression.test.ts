@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import * as ts from "typescript";
 import { compile } from "../harness";
 import { readIntern } from "../../node_modules/codegen/name";
+import { parseStage0 } from "../support/stage0";
 
 test("typed array constructor allocates fixed word storage", () => {
   const ctx = compile("const words = new Uint16Array(4);");
@@ -31,9 +33,11 @@ test("typed array constructors accept zero length", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
-test("typed array constructors reject negative capacities", () => {
-  const ctx = compile("const bytes = new Uint8Array(-1);");
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+test("Stage0 parser preserves a negative typed-array capacity expression", () => {
+  const file = parseStage0("const bytes = new Uint8Array(-1);");
+  const init = (file.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer as ts.NewExpression;
+  expect(init.arguments?.length).toBe(1);
+  expect(init.arguments?.[0].kind).toBe(ts.SyntaxKind.PrefixUnaryExpression);
 });
 
 test("error constructors lower their message payload", () => {

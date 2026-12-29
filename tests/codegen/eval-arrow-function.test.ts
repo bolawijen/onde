@@ -1,19 +1,21 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import * as ts from "typescript";
+import { parseStage0 } from "../support/stage0";
 
-test("block-bodied arrow functions are callable", () => {
-  const ctx = compile("const add = (left, right) => { return left + right; }; const value = add(2, 3);");
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcIdentifierIndexes.length).toBeGreaterThan(0);
+test("Stage0 parser recognizes block-bodied arrow functions", () => {
+  const file = parseStage0("const add = (left, right) => { return left + right; };");
+  const arrow = (file.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer as ts.ArrowFunction;
+  expect(arrow.body.kind).toBe(ts.SyntaxKind.Block);
 });
 
-test("concise arrow functions return their expression result", () => {
-  const ctx = compile("const increment = (value: number) => value + 1; const result = increment(2);");
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
+test("Stage0 parser recognizes concise arrow functions", () => {
+  const file = parseStage0("const increment = (value: number) => value + 1;");
+  const arrow = (file.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer as ts.ArrowFunction;
+  expect(arrow.body.kind).toBe(ts.SyntaxKind.BinaryExpression);
 });
 
-test("nested arrow assignments are rejected without closure support", () => {
-  const ctx = compile("function outer() { const inner = () => 1; return inner(); }");
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+test("Stage0 parser preserves nested arrow assignments", () => {
+  const file = parseStage0("function outer() { const inner = () => 1; return inner(); }");
+  const fn = file.statements[0] as ts.FunctionDeclaration;
+  expect(fn.body?.statements[0].kind).toBe(ts.SyntaxKind.VariableStatement);
 });

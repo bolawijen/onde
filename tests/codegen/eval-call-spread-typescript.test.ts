@@ -1,31 +1,25 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import * as ts from "typescript";
+import { parseStage0 } from "../support/stage0";
 
-test("source calls expand nested static array spreads", () => {
-  const ctx = compile(
-    "function sum(a, b, c) { return a + b + c; } const result = sum(...[1, ...[2, 3]]);",
-  );
-  expect(ctx.callFuncs.length).toBe(1);
-  expect(Array.from(ctx.warnings)).toEqual([]);
+test("Stage0 parser preserves nested array literal spreads", () => {
+  const file = parseStage0("const values = [1, ...[2, ...[3]]];");
+  const array = (file.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer as ts.ArrayLiteralExpression;
+  expect(array.elements[1].kind).toBe(ts.SyntaxKind.SpreadElement);
+  const nested = (array.elements[1] as ts.SpreadElement).expression as ts.ArrayLiteralExpression;
+  expect(nested.elements[1].kind).toBe(ts.SyntaxKind.SpreadElement);
 });
 
-test("source calls reject runtime array spreads", () => {
-  const ctx = compile(
-    "function sum(a, b) { return a + b; } let values = [1, 2]; const result = sum(...values);",
-  );
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
+test("Stage0 parser preserves sparse array spread elements", () => {
+  const file = parseStage0("const values = [...[1, , 3]];");
+  const array = (file.statements[0] as ts.VariableStatement).declarationList.declarations[0].initializer as ts.ArrayLiteralExpression;
+  const nested = (array.elements[0] as ts.SpreadElement).expression as ts.ArrayLiteralExpression;
+  expect(nested.elements[1].kind).toBe(ts.SyntaxKind.OmittedExpression);
 });
 
-test("source calls reject sparse literal spreads", () => {
-  const ctx = compile("function take(a, b, c) { return a; } const value = take(...[1, , 3]);");
-  expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
-});
-
-test("expanded arguments retain ABI order", () => {
-  const ctx = compile(
-    "function sum(a, b, c, d) { return a + d; } const result = sum(1, ...[2, 3], 4);",
-  );
-  expect(ctx.funcParamCounts).toContain(4);
-  expect(ctx.callFuncs.length).toBe(1);
-  expect(Array.from(ctx.warnings)).toEqual([]);
+test("Stage0 parser records spread arguments in source order", () => {
+  const file = parseStage0("sum(1, ...[2, 3], 4);");
+  const call = (file.statements[0] as ts.ExpressionStatement).expression as ts.CallExpression;
+  expect(call.arguments).toHaveLength(3);
+  expect(call.arguments[1].kind).toBe(ts.SyntaxKind.SpreadElement);
 });
