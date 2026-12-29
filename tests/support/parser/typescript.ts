@@ -80,8 +80,8 @@ export function parserKind(kind: number): number {
   return kinds[name] ?? SyntaxKind.Unknown;
 }
 
-function typeAnnotationTokens(node: ts.Node, text: string): NormalizedChild[] {
-  const children = node.getChildren(node.getSourceFile());
+function typeAnnotationTokens(node: ts.Node, sourceFile: ts.SourceFile, text: string): NormalizedChild[] {
+  const children = node.getChildren(sourceFile);
   if (children.length === 0) {
     const name = ts.SyntaxKind[node.kind] as string;
     const kind = node.kind === ts.SyntaxKind.Identifier || /Keyword$/.test(name)
@@ -90,11 +90,11 @@ function typeAnnotationTokens(node: ts.Node, text: string): NormalizedChild[] {
     return [synthetic(kind, node, text)];
   }
   const result: NormalizedChild[] = [];
-  for (const child of children) result.push(...typeAnnotationTokens(child, text));
+  for (const child of children) result.push(...typeAnnotationTokens(child, sourceFile, text));
   return result;
 }
 
-function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
+function normalizedChildren(node: ts.Node, sourceFile: ts.SourceFile, text: string): NormalizedChild[] {
   const kind = node.kind;
   if (kind === ts.SyntaxKind.SourceFile)
     return [...(node as ts.SourceFile).statements].filter((statement) => {
@@ -166,7 +166,7 @@ function normalizedChildren(node: ts.Node, text: string): NormalizedChild[] {
     const parameter = node as ts.ParameterDeclaration;
     const annotation = parameter.type
       ? synthetic(SyntaxKind.TypeReference, parameter.type, text,
-          typeAnnotationTokens(parameter.type, text))
+          typeAnnotationTokens(parameter.type, sourceFile, text))
       : undefined;
     return [parameter.name, ...(annotation ? [annotation] : []),
       ...(parameter.initializer ? [parameter.initializer] : [])];
@@ -359,7 +359,7 @@ export function typeScriptAstTable(sourceFile: ts.SourceFile): AstTable {
       }
 
     }
-    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, text);
+    const children = isSynthetic ? node.children ?? [] : normalizedChildren(node, sourceFile, text);
     for (const child of children) add(child, index);
     if (!isSynthetic) {
       const modifiers = (node as ts.Node & { modifiers?: ts.NodeArray<ts.ModifierLike> }).modifiers;
