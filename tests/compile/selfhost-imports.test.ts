@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
@@ -136,11 +136,12 @@ test("selfhost captures a result from a named plugin API import", async () => {
   try {
     const entryPath = join(directory, "entry.ts");
     const outputPath = join(directory, "entry");
+    const targetPath = join(directory, "result.txt");
     writeFileSync(
       entryPath,
       [
         'import { openSync, writeSync, closeSync } from "fs";',
-        'const fd = openSync("/tmp/onde-selfhost-api-result.txt", "w");',
+        `const fd = openSync("${targetPath}", "w");`,
         'writeSync(fd, "ok");',
         'closeSync(fd);',
       ].join("\n"),
@@ -149,6 +150,15 @@ test("selfhost captures a result from a named plugin API import", async () => {
     const context = await build(entryPath, outputPath);
     expect(context.warnings.size).toBe(0);
     expect(context.instructs.length).toBeGreaterThan(0);
+
+    const program = Bun.spawn([outputPath], { stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(program.stdout).text(),
+      new Response(program.stderr).text(),
+      program.exited,
+    ]);
+    expect({ exitCode, stdout, stderr }).toEqual({ exitCode: 0, stdout: "", stderr: "" });
+    expect(readFileSync(targetPath, "utf8")).toBe("ok");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
