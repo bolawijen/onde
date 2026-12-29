@@ -57,3 +57,19 @@ test("Array instance push works inside a function", async () => {
   expect(result.stdout).toBe("");
   expect(result.stderr).toBe("");
 });
+
+test("delete clears an array slot without changing its length", async () => {
+  const result = await compileAndRun(`
+    let values = [7, 12];
+    delete values[0];
+    if (values.length == 2) {
+      if (values[0] == 0) {
+        if (values[1] == 12) process.exit(61);
+      }
+    }
+    process.exit(62);
+  `);
+  expect(result.exitCode).toBe(61);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toBe("");
+});
