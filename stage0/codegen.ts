@@ -44,8 +44,8 @@ function walkNode(node: ts.Node, ctx: CompilerContext, walk: DirectWalk): boolea
         ctx.warnings.size === 0;
     case ts.SyntaxKind.SwitchStatement:
       try {
-        switchStatement(node as ts.SwitchStatement, -1, (_index, child, context) => {
-          if (!walk(child, context)) throw new UnsupportedStage0Node(child.kind);
+        switchStatement(node as Parameters<typeof switchStatement>[0], -1, (_index, child, context) => {
+          if (!walk(child as ts.Node, context)) throw new UnsupportedStage0Node(child.kind);
         }, ctx);
       } catch (error) {
         if (error instanceof UnsupportedStage0Node) return false;
