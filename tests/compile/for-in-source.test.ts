@@ -36,7 +36,7 @@ test("for-in accepts an empty collection and rejects dynamic keys in source comp
 
 
 test("for-in object keys reach the loop body", async () => {
-  const run = await compileAndRun('for (const key in { first: 1, "second": 2, 3: 3 }) console.log(key);');
+  const run = await compileAndRun('for (const key in { first: 1, ...{ first: 2, second: 3 }, last: 4 }) console.log(key);');
   expect(run.exitCode).toBe(0);
-  expect(run.stdout).toBe("first\nsecond\n3\n");
+  expect(run.stdout).toBe("first\nsecond\nlast\n");
 });
