@@ -4,6 +4,9 @@ import { createParseContext } from "../../node_modules/parser/parse";
 import { eat } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { readAnnotation, skipTypeDeclaration } from "../../node_modules/compiler/types";
+import { createContext } from "../../node_modules/codegen/context";
+import { setParameterType } from "../../node_modules/codegen/builtin-values";
+import { writeIntern } from "../../node_modules/codegen/name";
 
 function context(source: string) {
   const bytes = new Bytes(source.length);
@@ -62,4 +65,11 @@ test("skipTypeDeclaration skips interfaces with generic object constraints", () 
   expect(eat(parseCtx)).toBe(SyntaxKind.InterfaceKeyword);
   skipTypeDeclaration(SyntaxKind.InterfaceKeyword, parseCtx);
   expect(eat(parseCtx)).toBe(SyntaxKind.ConstKeyword);
+});
+
+test("CompileContext parameters expose SoA fields", () => {
+  const ctx = createContext();
+  const id = writeIntern("compileCtx", ctx);
+  setParameterType(id, "CompileContext", ctx);
+  expect(ctx.contextParams[id]).toBe(1);
 });
