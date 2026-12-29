@@ -3,6 +3,7 @@ import { compile } from "../harness";
 import { createContext } from "../../node_modules/codegen/context";
 import { updateNameByOne } from "../../node_modules/codegen/eval-storage";
 import { setIntegerVariable } from "../../node_modules/codegen/eval-integers";
+import { readU32, writeU32 } from "../../node_modules/codegen/args";
 import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 
 test("Number predicates fold numeric literals", () => {
@@ -78,7 +79,7 @@ test("identifier numeric updates invalidate stale primitive metadata", () => {
     if (metadata === "boolean") ctx.booleanVars[id] = 1;
     if (metadata === "string") {
       ctx.runtimeStringVars[id] = 1;
-      ctx.stringVals[id] = 1;
+      writeU32(ctx.stringVals, id, 1);
     }
 
     const before = ctx.instructs.length;
@@ -95,7 +96,7 @@ test("identifier numeric updates invalidate stale primitive metadata", () => {
     expect(ctx.nullVars[id] ?? 0).toBe(0);
     expect(ctx.booleanVars[id] ?? 0).toBe(0);
     expect(ctx.runtimeStringVars[id] ?? 0).toBe(0);
-    expect(ctx.stringVals[id] ?? 0).toBe(0);
+    expect(readU32(ctx.stringVals, id) ?? 0).toBe(0);
     expect(ctx.floatVars[id] ?? 0).toBe(0);
     expect(ctx.integerVars[id]).toBe(1);
   }
