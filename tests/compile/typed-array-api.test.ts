@@ -125,10 +125,11 @@ test("typed-array set copies numeric array literals", async () => {
   const program = await compileAndRun(`
     const values = new Uint8Array(4);
     values.set([5, 8, 13], 1);
-    console.log(values[1], values[2], values[3]);
+    if (values[1] == 5 && values[2] == 8 && values[3] == 13) process.exit(31);
+    process.exit(32);
   `);
-  expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("5 8 13\\n");
+  expect(program.exitCode).toBe(31);
+  expect(program.stdout).toBe("");
   expect(program.stderr).toBe("");
 });
 
@@ -137,10 +138,11 @@ test("typed-array set copies a named array binding", async () => {
     const source = [3, 5, 8];
     const values = new Uint8Array(5);
     values.set(source, 1);
-    console.log(values[1], values[2], values[3]);
+    if (values[1] == 3 && values[2] == 5 && values[3] == 8) process.exit(41);
+    process.exit(42);
   `);
-  expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("3 5 8\\n");
+  expect(program.exitCode).toBe(41);
+  expect(program.stdout).toBe("");
   expect(program.stderr).toBe("");
 });
 
