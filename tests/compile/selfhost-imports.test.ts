@@ -129,3 +129,27 @@ test("selfhost rejects a named import absent from the child export columns", asy
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+
+test("selfhost captures a result from a named plugin API import", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "onde-selfhost-api-result-"));
+  try {
+    const entryPath = join(directory, "entry.ts");
+    const outputPath = join(directory, "entry");
+    writeFileSync(
+      entryPath,
+      [
+        'import { openSync, writeSync, closeSync } from "fs";',
+        'const fd = openSync("/tmp/onde-selfhost-api-result.txt", "w");',
+        'writeSync(fd, "ok");',
+        'closeSync(fd);',
+      ].join("\n"),
+    );
+
+    const context = await build(entryPath, outputPath);
+    expect(context.warnings.size).toBe(0);
+    expect(context.instructs.length).toBeGreaterThan(0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
