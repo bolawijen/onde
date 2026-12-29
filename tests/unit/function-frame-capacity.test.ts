@@ -132,9 +132,10 @@ test("nested switches get distinct slots while sibling switches reuse them", () 
   expect(switches.map(node => planned.get(node))).toEqual([0, 1, 0]);
 });
 
-test("catch bindings are rejected until catch lowering is available", () => {
-  expect(() => compile(`export function caught(): number { try { throw 1; } catch (error) { return 2; } return 0; }`))
-    .toThrow();
+test("catch bindings receive function-local frame storage", () => {
+  const ctx = compile(`export function caught(): number { try { throw 1; } catch (error) { return 2; } return 0; }`);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.funcLocalCounts[0]).toBeGreaterThan(0);
 });
 
 
