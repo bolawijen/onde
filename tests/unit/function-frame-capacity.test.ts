@@ -133,8 +133,9 @@ test("nested switches get distinct slots while sibling switches reuse them", () 
 });
 
 test("catch bindings receive function-local frame storage", () => {
-  const ctx = compile(`function caught(): number { try { throw 1; } catch (error) { return error; } return 0; }`);
+  const { ctx } = compile(`function caught(): number { try { throw 1; } catch (error) { return error; } return 0; }`);
   const allocation = ctx.funcRegisterAllocations[0];
+  expect(ctx.funcLocalCounts[0]).toBe(1);
   expect(allocation).toBeDefined();
   expect(allocation.registers.size + allocation.spillSlots.size).toBeGreaterThan(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
