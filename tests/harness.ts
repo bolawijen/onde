@@ -116,7 +116,7 @@ export async function run(src: string) {
 
 /** Compile a source snippet and execute the resulting native program. */
 export async function compileAndRun(
-  src: string, options: { cwd?: string } = {},
+  src: string, options: { cwd?: string; args?: string[] } = {},
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const directory = mkdtempSync(join(tmpdir(), "onde-test-run-"));
   const sourcePath = join(directory, "program.ts");
@@ -135,7 +135,7 @@ export async function compileAndRun(
     if (compileCode !== 0)
       throw new Error(`Onde compilation failed (${compileCode})\n${compileOut}\n${compileErr}`);
 
-    const program = Bun.spawn([executablePath], {
+    const program = Bun.spawn([executablePath, ...(options.args ?? [])], {
       stdout: "pipe",
       stderr: "pipe",
       ...(options.cwd === undefined ? {} : { cwd: options.cwd }),

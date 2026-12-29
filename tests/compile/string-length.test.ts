@@ -12,9 +12,10 @@ test("runtime string length counts JavaScript UTF-16 code units", async () => {
 
 test("Bun.argv reads process arguments from the saved entry stack", async () => {
   const result = await compileAndRun(
-    "const executable = Bun.argv[1]; console.log(executable.length > 0);",
+    "const value = Bun.argv[2]; console.log(value.length);",
+    { args: ["é😀"] },
   );
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("1\n");
+  expect(result.stdout).toBe("3\n");
 });
