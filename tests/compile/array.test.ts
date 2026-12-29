@@ -738,7 +738,7 @@ test("source string-array parameters concatenate and push runtime strings", () =
 
 test("native AST array literal numeric folding preserves signed separators", () => {
   const table = parse("[-9_000];");
-  const unary = table.kinds.findIndex((kind) => kind === SyntaxKind.PrefixUnaryExpression);
+  const unary = table.kinds.findIndex((kind) => kind === SyntaxKind.UnaryMinus);
   expect(unary).toBeGreaterThanOrEqual(0);
   expect(table.source.getUint8(table.starts[unary])).toBe(0x2d);
   const literal = table.firstChildren[unary];

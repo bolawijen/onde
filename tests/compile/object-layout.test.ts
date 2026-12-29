@@ -337,8 +337,7 @@ test("mixed logical operands are not classified as definitely string", () => {
   const ctx = compile(source);
   const ast = parse(source);
   const logical = Array.from({ length: ast.nodeCount }, (_, index) => index)
-    .find((index) => ast.kinds[index] === SyntaxKind.BinaryExpression &&
-      ast.operatorKinds[index] === SyntaxKind.AmpersandAmpersandToken);
+    .find((index) => ast.kinds[index] === SyntaxKind.AmpersandAmpersandToken);
 
   expect(logical).toBeDefined();
   expect(isStringValue(ast, logical!, ctx)).toBe(false);

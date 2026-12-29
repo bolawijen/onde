@@ -1057,7 +1057,7 @@ test("star re-exports reject conflicting duplicate graph edges", () => {
 
 test("namespace imports resolve named re-exports to factory functions", () => {
   const reexport = parse('export { createContext } from "./context";');
-  expect(reexport.kinds[reexport.firstChildren[0]]).toBe(279);
+  expect(reexport.kinds[reexport.firstChildren[0]]).toBe(SyntaxKind.ExportDeclaration);
   const ctx = link(
     'import * as codegen from "./codegen"; const context = codegen.createContext(); if (!Number.isSafeInteger(context.instructs.length)) { let result = 1; }',
     [
