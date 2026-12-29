@@ -96,7 +96,7 @@ Group diagnostics by shared root cause while working through these areas.
 
 The compiler bootstrap milestone is complete only when all of the following pass on the same commit:
 
-1. The Bun-launched current CLI builds a working executable from the compiler source.
+1. The `bin/onde` launcher builds a working executable from the compiler source.
 2. The produced executable runs and builds the smoke program with the expected output and exit status.
 3. The produced compiler builds the compiler source again.
 4. The next compiler can repeat the same build and smoke checks.

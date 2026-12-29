@@ -32,16 +32,16 @@ The `bunx` and `npx` forms use `tsx` to run the orchestration script. The Node l
 
 ## Build a program
 
-    bun ./bin/onde ./tests/hi.ts -o bin/hi.onde
+    bin/onde ./tests/hi.ts -o bin/hi.onde
     ./bin/hi.onde
 
 Show CLI usage:
 
-    bun ./bin/onde --help
+    bin/onde --help
 
 The command shape is:
 
-    onde <entry.ts> -o <output>
+    bin/onde <entry.ts> -o <output>
 
 The output option may also be written as `--output`. The current CLI accepts one entry source, one output path, and no additional positional arguments.
 
