@@ -6,7 +6,7 @@
 
 Onde is intended to become a self-hosted, multi-target compiler. The current compiler emits native Linux x86-64 ELF executables. Future JavaScript targets and UI integrations will share its language frontend and semantic contracts.
 
-The native self-host path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 seeds and validates this Onde compiler path.
+The native self-host path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 owns its frontend adapter and calls native codegen directly. Codegen stays independent of Stage0.
 
 Principles:
 
@@ -28,7 +28,7 @@ Principles:
 | Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
 | Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
 | Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
-| Stage0 compatibility bridge | `stage0/compat`, default `bin/stage0` | Seed and compatibility path for Onde, lowered by the current `node_modules/codegen`; Bun and Node (`tsx`) launch paths. Output remains Linux x86-64 ELF. |
+| Stage0 frontend adapter | `stage0`, default `bin/stage0` | Target: adapt Stage0 parser nodes into direct calls to native codegen. Keep the adapter in Stage0 and codegen independent. Bun and Node (`tsx`) launch paths; output is Linux x86-64 ELF. |
 | Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Recovery path for building and validating Onde until native self-bootstrap passes. |
 | TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy native backend. |
 | Register allocator | `node_modules/codegen/register-allocation.ts` | Tests cover liveness and linear scan on flat CFG/use/def tables. Production gives bindings conservative whole-function homes; the next step is CFG-derived allocation. |
@@ -51,15 +51,17 @@ This snapshot predates the current branch. Run bootstrap and regression gates on
 ### P0 — Native bootstrap and compiler-source coverage
 
 1. Run both Stage0 CLI modes on Bun and Node for Onde bootstrap and smoke inputs.
-2. Keep the bootstrap driver's runtime check portable, and report clearly when the full native bootstrap needs a Bun seed or a supported output target.
-3. Separate the bootstrap host runtime from the selected output target. Enable each executable format when its matching backend is available.
-4. Classify current native-lowering diagnostics by shared root cause.
-5. Implement and test the source parsing and direct lowering needed by compiler source, including expressions, calls, properties, and control flow.
-6. Report child-expression failures at their source location.
-7. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
-8. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
+2. Move the Stage0 frontend adapter to direct calls into native codegen.
+3. Keep adapter ownership in Stage0 and keep codegen independent of Stage0 imports.
+4. Keep the bootstrap driver's runtime check portable, and report clearly when the full native bootstrap needs a Bun seed or a supported output target.
+5. Separate the bootstrap host runtime from the selected output target. Enable each executable format when its matching backend is available.
+6. Classify current native-lowering diagnostics by shared root cause.
+7. Implement and test the source parsing and direct lowering needed by compiler source, including expressions, calls, properties, and control flow.
+8. Report child-expression failures at their source location.
+9. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
+10. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
 
-**Exit criteria:** both Stage0 modes pass Onde smoke checks under Bun and Node; the bootstrap runtime check passes under both; native compiler build, execution, rebuild, and fixed-point checks pass; and regression tests remain green.
+**Exit criteria:** both Stage0 modes pass Onde smoke checks under Bun and Node; Stage0 calls native codegen through its own adapter; codegen imports no Stage0 module; native compiler build, execution, rebuild, and fixed-point checks pass; and regression tests remain green.
 
 ### P1 — Storage, frames, CFG, and register allocation
 
