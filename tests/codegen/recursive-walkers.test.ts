@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import * as ts from "typescript";
+import * as ts from "../../stage0/compiler/typescript";
 import { parseStage0 } from "../support/stage0";
 
 test("Stage0 AST traversal reaches nested parenthesized expressions", () => {

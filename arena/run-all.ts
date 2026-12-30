@@ -42,6 +42,11 @@ const manifest = JSON.parse(await Bun.file(join(arenaDir, "manifest.json")).text
   cases: ArenaCase[];
 };
 
+function nodeText(node: ts.Node | undefined, source: ts.SourceFile): string | undefined {
+  if (!node) return undefined;
+  return source.text.slice(ts.skipTrivia(source.text, node.pos), node.end);
+}
+
 function validateSyntaxIsolation(entry: ArenaCase, source: string): void {
   const parsed = ts.createSourceFile(entry.file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   if (parsed.parseDiagnostics.length > 0) {
@@ -57,16 +62,16 @@ function validateSyntaxIsolation(entry: ArenaCase, source: string): void {
     const loop = parsed.statements.find(ts.isForStatement);
     const init = loop?.initializer;
     const index = init && ts.isVariableDeclarationList(init) ? init.declarations[0] : undefined;
-    const name = index?.name.getText(parsed);
+    const name = nodeText(index?.name, parsed);
     const condition = loop?.condition;
     const step = loop?.incrementor;
     if (entry.controlFlow !== "loop" || !Number.isSafeInteger(entry.iterations) || entry.iterations <= 0 ||
-        index?.initializer?.getText(parsed) !== "0" ||
-        !condition || !ts.isBinaryExpression(condition) || condition.left.getText(parsed) !== name ||
+        nodeText(index?.initializer, parsed) !== "0" ||
+        !condition || !ts.isBinaryExpression(condition) || nodeText(condition.left, parsed) !== name ||
         condition.operatorToken.kind !== ts.SyntaxKind.LessThanToken || !ts.isNumericLiteral(condition.right) ||
         Number(condition.right.text) !== entry.iterations ||
         !step || !ts.isPostfixUnaryExpression(step) || step.operator !== ts.SyntaxKind.PlusPlusToken ||
-        step.operand.getText(parsed) !== name)
+        nodeText(step.operand, parsed) !== name)
       throw new Error(entry.file + " must loop from zero to the declared iteration count using ++");
   }
   const visit = (node: ts.Node): void => {

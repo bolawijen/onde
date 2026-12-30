@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import * as ts from "typescript";
+import * as ts from "../../stage0/compiler/typescript";
 import { compile, parse } from "../harness";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { parseStage0 } from "../support/stage0";

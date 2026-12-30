@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "./compiler/typescript";
 import { CompilerContext } from "./internals/context";
 import { appendCString, readIntern, readInternText, writeIntern } from "./internals/name";
 import { readU32, writeU32 } from "./internals/args";
