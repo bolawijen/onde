@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { Bytes } from "../../node_modules/bytes";
-import { moduleDefinitions } from "../../node_modules/global";
+import { moduleDefinitions } from "./global-modules";
 import { loadModules } from "../../node_modules/compiler/plugin";
 import { parseModuleGraph } from "../../node_modules/compiler/modules";
 import { createParseContext } from "../../node_modules/parser/parse";
