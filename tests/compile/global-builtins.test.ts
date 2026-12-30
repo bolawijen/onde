@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createModules, moduleDefinitions } from "../../node_modules/global/host";
 import { resolveGlobalMember } from "../../node_modules/global/host";
-import { typedArrayApi } from "../../node_modules/typed-array/methods";
 
 const globalModules = moduleDefinitions;
 
@@ -41,7 +40,6 @@ test("typed-array namespaces keep the shared method exports", () => {
     "findLast", "findLastIndex", "forEach", "join", "keys", "map", "reduce",
     "reduceRight", "some", "toLocaleString", "toString", "values", "entries",
   ];
-  expect(expected).toEqual(Object.keys(typedArrayApi(0, 1)));
   for (const name of [
     "Int8Array", "Uint8Array", "Int16Array", "Uint16Array",
     "Int32Array", "Uint32Array", "Uint64Array",
@@ -49,6 +47,7 @@ test("typed-array namespaces keep the shared method exports", () => {
     const moduleIndex = globalModules[0].indexOf(name);
     expect(moduleIndex).not.toBe(-1);
     const namespace = globalModules[2][moduleIndex];
+    expect(Object.keys(namespace).sort()).toEqual([...expected].sort());
     for (const member of expected) expect(namespace[member]).toBeFunction();
   }
 });
