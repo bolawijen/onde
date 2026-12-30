@@ -84,7 +84,7 @@ test("CompileContext parameter-layout state sequence supports direct append", ()
 test("CompileContext indexed array reads return scalar values", () => {
   const ctx = compile(`
     function readStart(ctx: CompileContext, index) {
-      return ctx.namespaceImportStarts[index];
+      return ctx.namespaceStarts[index];
     }
   `);
 
