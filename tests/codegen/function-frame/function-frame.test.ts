@@ -4,7 +4,8 @@ import { collectFunctions } from "../../../node_modules/codegen/functions";
 import { SyntaxKind } from "../../../node_modules/syntax";
 import { parse } from "../../harness";
 import { readLocalNameSlot, writeLocalNameSlot, pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister, readGlobalNameOffset, readNameLocation, writeNameLocation, writeIntern } from "../../../node_modules/codegen/name";
-import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadSpillSlot, storeSpillSlot, loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
+import { loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
+import { compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot, loadSpillSlot, storeSpillSlot } from "../../../node_modules/codegen/frame-storage";
 import {
   controlFlowFrameOffset,
   createFunctionFrameLayout,
@@ -130,17 +131,17 @@ test("name locations preserve local slots separately from global registers", () 
   const ctx = createContext();
   const globalId = writeIntern("globalValue", ctx);
   const global = writeNameLocation(globalId, ctx);
-  expect(global).toEqual({ kind: "global", offset: 11, register: 12 });
+  expect(global).toEqual({ kind: "global", slot: -1, offset: 11, register: 12 });
 
   ctx.localNames = [];
   const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
   for (let i = 0; i < names.length; i++) {
     const id = writeIntern(names[i], ctx);
-    expect(writeNameLocation(id, ctx)).toEqual({ kind: "local", slot: i });
-    expect(readNameLocation(id, ctx)).toEqual({ kind: "local", slot: i });
+    expect(writeNameLocation(id, ctx)).toEqual({ kind: "local", slot: i, register: -1, offset: -1 });
+    expect(readNameLocation(id, ctx)).toEqual({ kind: "local", slot: i, register: -1, offset: -1 });
   }
 
-  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", offset: 11, register: 12 });
+  expect(readNameLocation(globalId, ctx)).toEqual({ kind: "global", slot: -1, offset: 11, register: 12 });
   expect(ctx.identifiers).toContain(globalId);
   const identifierIndex = ctx.identifiers.indexOf(globalId);
   expect(identifierIndex).toBeGreaterThanOrEqual(0);
@@ -161,7 +162,7 @@ test("function scopes resolve globals while declarations can shadow them", () =>
   expect(ctx.localNames).toEqual([]);
 
   const shadow = writeNameLocation(globalId, ctx);
-  expect(shadow).toEqual({ kind: "local", slot: 0 });
+  expect(shadow).toEqual({ kind: "local", slot: 0, register: -1, offset: -1 });
   expect(readNameLocation(globalId, ctx)).toEqual(shadow);
 });
 
@@ -174,11 +175,11 @@ test("global data slots grow beyond the legacy register set", () => {
   }
 
   expect(locations).toHaveLength(100);
-  expect(locations[0]).toEqual({ kind: "global", offset: 8, register: 12 });
+  expect(locations[0]).toEqual({ kind: "global", slot: -1, offset: 8, register: 12 });
   expect(locations.every((location, index) =>
     location?.kind === "global" && (index === 0 || location.offset >= (locations[index - 1] as { kind: "global"; offset: number }).offset + 8),
   )).toBe(true);
-  expect(locations[6]?.kind === "global" ? locations[6].register : -1).toBeUndefined();
+  expect(locations[6]?.kind === "global" ? locations[6].register : -1).toBe(-1);
   expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
   expect(ctx.identifiers.filter((id) => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
   expect(ctx.internPool.length).toBeGreaterThanOrEqual(800);
@@ -190,7 +191,7 @@ test("canonical name locations load and store through their actual storage", () 
   const localLoad = createContext();
   const localStore = createContext();
   loadNameLocation(0, { kind: "local", slot: 1 }, frame, localLoad);
-  storeNameLocation({ kind: "local", slot: 0 }, 1, frame, localStore);
+  storeNameLocation({ kind: "local", slot: 0, register: -1, offset: -1 }, 1, frame, localStore);
   expect(Array.from(localLoad.instructs.buffer.slice(0, localLoad.instructs.length))).toEqual([
     0x48, 0x8b, 0x45, 0xc8,
   ]);
@@ -210,7 +211,7 @@ test("canonical name locations load and store through their actual storage", () 
   ]);
   expect(globalLoad.patchIndexes).toEqual([16]);
   expect(globalStore.patchIndexes).toEqual([24]);
-  expect(() => loadNameLocation(0, { kind: "local", slot: 0 }, undefined, createContext()))
+  expect(() => loadNameLocation(0, { kind: "local", slot: 0, register: -1, offset: -1 }, undefined, createContext()))
     .toThrow("local name load requires an active function frame");
 });
 
@@ -229,7 +230,7 @@ test("active function frames never treat rbp as a cached global register", () =>
   ctx.functionFrame = createFunctionFrameLayout(0, 0);
   expect(readNameLocation(framePointerGlobal, ctx)).toMatchObject({
     kind: "global",
-    register: undefined,
+    register: -1,
   });
 });
 
