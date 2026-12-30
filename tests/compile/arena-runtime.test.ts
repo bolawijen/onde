@@ -26,3 +26,18 @@ for (const [name, opcode] of Object.entries({
     expect(expression.includes(Buffer.from(opcode, "hex"))).toBe(true);
   });
 }
+
+test("Arena throughput keeps the multiply and add inside the native loop", () => {
+  const source = readFileSync(join(arena, "cases/multiply-add-throughput.ts"), "utf8");
+  const { instructs } = compile(source.split("console.log")[0]);
+  const code = Buffer.from(instructs.buffer.subarray(0, instructs.length));
+  const multiply = code.indexOf(Buffer.from("486bc01f", "hex")); // imul rax, rax, 31
+  const add = code.indexOf(Buffer.from("4c01d0", "hex"), multiply);
+  const jump = code.indexOf(0xe9, add);
+  expect(multiply).toBeGreaterThanOrEqual(0);
+  expect(add).toBeGreaterThan(multiply);
+  expect(jump).toBeGreaterThan(add);
+  const target = jump + 5 + code.readInt32LE(jump + 1);
+  expect(target).toBeGreaterThanOrEqual(0);
+  expect(target).toBeLessThanOrEqual(multiply);
+});

@@ -1,11 +1,13 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as ts from "typescript";
+import type { throughput } from "./throughput";
 
 interface ArenaCase {
   file: string;
   feature: string;
   controlFlow: "none" | "if" | "switch" | "loop";
+  iterations?: number;
 }
 interface TargetResult {
   key: string;
@@ -16,10 +18,12 @@ interface TargetResult {
   meanMs?: number;
   medianMs?: number;
   stddevMs?: number;
+  throughput?: ReturnType<typeof throughput>;
 }
 interface CaseResult {
   file: string;
   feature: string;
+  iterations?: number;
   passed: boolean;
   missingRequired: string[];
   targets: TargetResult[];
@@ -30,7 +34,8 @@ const arenaDir = import.meta.dir;
 const casesDir = join(arenaDir, "cases");
 const binDir = join(arenaDir, "bin");
 const resultDir = join(binDir, "case-results");
-const reportPath = join(binDir, "arena-report.md");
+const throughputOnly = Bun.argv.includes("--throughput");
+const reportPath = join(binDir, throughputOnly ? "arena-throughput.md" : "arena-report.md");
 const manifest = JSON.parse(await Bun.file(join(arenaDir, "manifest.json")).text()) as {
   version: number;
   methodology: { timedMetric: string; warmups: number; runs: number; output: string; note: string };
@@ -47,6 +52,23 @@ function validateSyntaxIsolation(entry: ArenaCase, source: string): void {
   }
 
   const counts = { if: 0, switch: 0, loop: 0, conditional: 0 };
+  if (entry.iterations !== undefined) {
+    // The denominator must match a zero-based, unit-step loop in the actual case.
+    const loop = parsed.statements.find(ts.isForStatement);
+    const init = loop?.initializer;
+    const index = init && ts.isVariableDeclarationList(init) ? init.declarations[0] : undefined;
+    const name = index?.name.getText(parsed);
+    const condition = loop?.condition;
+    const step = loop?.incrementor;
+    if (entry.controlFlow !== "loop" || !Number.isSafeInteger(entry.iterations) || entry.iterations <= 0 ||
+        index?.initializer?.getText(parsed) !== "0" ||
+        !condition || !ts.isBinaryExpression(condition) || condition.left.getText(parsed) !== name ||
+        condition.operatorToken.kind !== ts.SyntaxKind.LessThanToken || !ts.isNumericLiteral(condition.right) ||
+        Number(condition.right.text) !== entry.iterations ||
+        !step || !ts.isPostfixUnaryExpression(step) || step.operator !== ts.SyntaxKind.PlusPlusToken ||
+        step.operand.getText(parsed) !== name)
+      throw new Error(entry.file + " must loop from zero to the declared iteration count using ++");
+  }
   const visit = (node: ts.Node): void => {
     if (ts.isIfStatement(node)) counts.if++;
     else if (ts.isSwitchStatement(node)) counts.switch++;
@@ -97,7 +119,7 @@ function buildReport(results: CaseResult[], revision: string): string {
     "",
     "- Revision: " + revision,
     "- Cases: " + passedCases + "/" + results.length + " passed",
-    "- Metric: " + manifest.methodology.timedMetric,
+    "- Process timing: " + manifest.methodology.timedMetric,
     "- Hyperfine: " + manifest.methodology.warmups + " warmups, " + manifest.methodology.runs + " measured runs",
     "- Correctness: validation prints computed results; the runner compares captured stdout with manifest expectations outside the program; filesystem cases compare exact contents before timing",
     "- Syntax isolation: TypeScript AST rejects if/switch/loop outside their dedicated case; ternary is rejected everywhere",
@@ -122,9 +144,16 @@ function buildReport(results: CaseResult[], revision: string): string {
   for (const result of results) {
     lines.push("## " + result.file + " — " + result.feature, "");
     const onde = result.targets.find((target) => target.key === "onde");
+    const isThroughput = result.iterations !== undefined;
+    if (isThroughput) lines.push(
+      "Throughput uses the median process time for " + result.iterations +
+      " dependent updates, including startup, input and checksum output. Each update counts as one iteration.",
+      "",
+    );
     lines.push(
-      "| Target | Validation | Mean (ms) | Median (ms) | Stddev (ms) | Relative to Onde |",
-      "| --- | --- | ---: | ---: | ---: | ---: |",
+      "| Target | Validation | Mean (ms) | Median (ms) | Stddev (ms) | " +
+        (isThroughput ? "ns/iteration | Million iterations/s |" : "Relative to Onde |"),
+      "| --- | --- | ---: | ---: | ---: | ---: |" + (isThroughput ? " ---: |" : ""),
     );
     for (const target of result.targets) {
       const value = ratio(target, onde);
@@ -132,9 +161,11 @@ function buildReport(results: CaseResult[], revision: string): string {
       lines.push(
         "| " + target.label + " (" + target.version + ") | " + target.validation + " | " +
         fmt(target.meanMs) + " | " + fmt(target.medianMs) + " | " + fmt(target.stddevMs) +
-        " | " + renderedRatio + " |",
+        " | " + (isThroughput
+          ? fmt(target.throughput?.nsPerIteration) + " | " + fmt(target.throughput?.millionIterationsPerSecond)
+          : renderedRatio) + " |",
       );
-      if (value !== undefined && target.key !== "onde") {
+      if (!isThroughput && value !== undefined && target.key !== "onde") {
         const item = aggregate.get(target.key);
         if (item) {
           item.ratios.push(value);
@@ -162,7 +193,8 @@ function buildReport(results: CaseResult[], revision: string): string {
     lines.push("");
   }
 
-  lines.push("## Aggregate comparison", "");
+  if (results.every((result) => result.iterations !== undefined)) return lines.join("\n") + "\n";
+  lines.push("## Aggregate comparison — latency cases only", "");
   lines.push("Geometric mean of per-case process-latency ratios. A ratio above 1.00x means the competitor took longer than Onde; it is not a claim about pure steady-state throughput.", "");
   lines.push("| Competitor | Geometric mean (competitor / Onde) | Cases Onde faster | Cases competitor faster | Ties |", "| --- | ---: | ---: | ---: | ---: |");
   for (const key of keys) {
@@ -209,8 +241,9 @@ if (Bun.argv.includes("--check-only")) {
 }
 
 const results: CaseResult[] = [];
-for (let index = 0; index < manifest.cases.length; index++) {
-  const entry = manifest.cases[index];
+const cases = manifest.cases.filter((entry) => !throughputOnly || entry.iterations !== undefined);
+if (cases.length === 0) throw new Error("No matching Arena cases");
+for (const [index, entry] of cases.entries()) {
   const sourcePath = join(casesDir, entry.file);
   const source = await readFile(sourcePath, "utf8");
   try {
@@ -220,6 +253,7 @@ for (let index = 0; index < manifest.cases.length; index++) {
     results.push({
       file: entry.file,
       feature: entry.feature,
+      iterations: entry.iterations,
       passed: false,
       missingRequired: [],
       targets: [],
@@ -229,7 +263,7 @@ for (let index = 0; index < manifest.cases.length; index++) {
     continue;
   }
 
-  console.log("[" + (index + 1) + "/" + manifest.cases.length + "] " + entry.file + " — " + entry.feature);
+  console.log("[" + (index + 1) + "/" + cases.length + "] " + entry.file + " — " + entry.feature);
   const resultPath = join(resultDir, entry.file.replace(/\.ts$/, ".json"));
   await rm(resultPath, { force: true });
   const child = Bun.spawn(["bun", join(arenaDir, "arena.ts"), sourcePath], {
@@ -248,6 +282,7 @@ for (let index = 0; index < manifest.cases.length; index++) {
     results.push({
       file: entry.file,
       feature: entry.feature,
+      iterations: entry.iterations,
       passed: false,
       missingRequired: [],
       targets: [],

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
+import { throughput } from "./throughput";
 
 interface ArenaCase {
   file: string;
@@ -8,6 +9,7 @@ interface ArenaCase {
   resultType: "number" | "boolean" | "string" | "direct";
   expectedOutput: string;
   probeOutput?: string;
+  iterations?: number;
   expectedExitCode: number;
   fixtures?: Array<{ path: string; content: string }>;
   assertFiles?: Array<{ path: string; content: string }>;
@@ -38,6 +40,7 @@ interface TargetResult {
   meanMs?: number;
   medianMs?: number;
   stddevMs?: number;
+  throughput?: ReturnType<typeof throughput>;
 }
 
 const arenaDir = import.meta.dir;
@@ -58,6 +61,8 @@ const arenaCase = manifest.cases.find((entry) => entry.file === caseName);
 if (!arenaCase || !existsSync(casePath))
   throw new Error("Unknown Arena case: " + caseName);
 const probeOperands = arenaCase.probeOutput !== undefined;
+if (arenaCase.iterations !== undefined && !probeOperands)
+  throw new Error("Throughput cases require two checksums: " + caseName);
 if (probeOperands &&
     (arenaCase.resultType !== "direct" || arenaCase.probeOutput === arenaCase.expectedOutput ||
      manifest.operandFile.content === manifest.operandFile.probe))
@@ -277,7 +282,8 @@ if (benchmarkCommands.length > 0) {
     const args = [
       "hyperfine",
       "--shell=none",
-      "--ignore-failure",
+      // Hyperfine must reject a failed run even when both checksum probes passed.
+      ...(expectedResultExitCode(arenaCase.resultType, arenaCase.expectedExitCode) === 0 ? [] : ["--ignore-failure"]),
       "--warmup", String(manifest.methodology.warmups),
       "--runs", String(manifest.methodology.runs),
       "--export-json", jsonPath,
@@ -299,6 +305,8 @@ if (benchmarkCommands.length > 0) {
       targetResult.meanMs = timing.mean * 1000;
       targetResult.medianMs = timing.median * 1000;
       targetResult.stddevMs = timing.stddev * 1000;
+      if (arenaCase.iterations !== undefined)
+        targetResult.throughput = throughput(arenaCase.iterations, targetResult.medianMs);
     }
   } catch (error) {
     hyperfineError = error instanceof Error ? error.message : String(error);
@@ -310,6 +318,7 @@ const successfulTimings = targetResults.filter((target) => target.meanMs !== und
 const caseResult = {
   file: arenaCase.file,
   feature: arenaCase.feature,
+  iterations: arenaCase.iterations,
   expectedOutput: arenaCase.expectedOutput,
   expectedExitCode: arenaCase.expectedExitCode,
   missingRequired,

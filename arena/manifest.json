@@ -345,6 +345,16 @@
       "expectedOutput": "hello, world\n",
       "expectedExitCode": 0,
       "controlFlow": "none"
+    },
+    {
+      "file": "multiply-add-throughput.ts",
+      "feature": "throughput/int32-multiply-add",
+      "iterations": 10000000,
+      "resultType": "direct",
+      "expectedOutput": "1457569897\n",
+      "probeOutput": "-1092894642\n",
+      "expectedExitCode": 0,
+      "controlFlow": "loop"
     }
   ]
 }

@@ -73,11 +73,17 @@ Run all benchmark cases:
 
     bun run arena:all
 
-Run a single case:
+Run the throughput category alone
 
-    bun arena/arena.ts arena/cases/fib.ts
+    bun run arena:throughput
 
-Arena compares Onde with available runtimes and compilers. It records warm execution timings, cold start, resource usage, and executable size. The current workflow uses Hyperfine with five warmups and 50 measured runs per target; timings include process startup, which has a larger effect on short workloads.
+Run a single latency case
+
+    bun arena/arena.ts arena/cases/add-runtime.ts
+
+Arena uses Hyperfine with five warmups and 50 measured runs per target. The latency comparison covers process startup, execution and exit. Throughput cases have a separate table and are excluded from the latency aggregate.
+
+The Int32 multiply-add case performs 10,000,000 dependent updates of `x = (x * 31 + y) | 0`. The same program must print the correct checksum for two different inputs before timing. Arena divides median process time by the iteration count and reports nanoseconds per iteration and millions of iterations per second. One iteration includes the whole update. Startup, input and checksum output are included once per process.
 
 ### Latest verified snapshot
 
