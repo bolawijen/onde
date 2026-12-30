@@ -1,36 +1,59 @@
-import { expect, test } from "bun:test";
-import * as ts from "../../stage0/compiler/typescript";
-import { compileStage0, parseStage0 } from "../support/stage0";
-
-test("Stage0 uses shared codegen for numeric arithmetic", async () => {
-  const ctx = await compileStage0("let value = 1 + 2;");
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("Stage0 uses shared codegen for a function call and return", async () => {
-  const ctx = await compileStage0("function add(a: number, b: number) { return a + b; } add(1, 2);");
-  expect(ctx.funcIdentifierIndexes.length).toBe(1);
-  expect(ctx.instructs.length).toBeGreaterThan(0);
-});
-
-test("Stage0 parser preserves if statements with comparison conditions", () => {
-  const file = parseStage0("if (left < right) { const value = 1; }");
-  const statement = file.statements[0] as ts.IfStatement;
-  expect(statement.kind).toBe(ts.SyntaxKind.IfStatement);
-  expect((statement.expression as ts.BinaryExpression).operatorToken.kind).toBe(ts.SyntaxKind.LessThanToken);
-});
-
-test("Stage0 resolves console.log through the shared global codegen", async () => {
-  const ctx = await compileStage0('console.log("stage0 shared");');
-  const instructions = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  let writesToStdout = false;
-  for (let index = 0; index + 4 < instructions.length; index++) {
-    if (instructions[index] === 0xb8 && instructions[index + 1] === 1 &&
-        instructions[index + 2] === 0 && instructions[index + 3] === 0 &&
-        instructions[index + 4] === 0) {
-      writesToStdout = true;
-      break;
+{
+    "name": "@bolawijen/onde",
+    "version": "0.1.0",
+    "publishConfig": {
+        "access": "public"
+    },
+    "author": "bolawijen and contributors",
+    "homepage": "https://github.com/bolawijen/onde",
+    "license": "Apache-2.0",
+    "description": "onde: Experimental native compiler and specialized fork of TypeScript",
+    "keywords": [
+        "onde",
+        "TypeScript",
+        "compiler",
+        "elf",
+        "native"
+    ],
+    "bugs": {
+        "url": "https://github.com/bolawijen/onde/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/bolawijen/onde.git"
+    },
+    "main": "./lib/typescript.js",
+    "typings": "./lib/typescript.d.ts",
+    "bin": {
+        "onde": "./bin/onde",
+        "stage0": "./bin/stage0"
+    },
+    "files": [
+        "bin",
+        "stage0",
+        "lib",
+        "!lib/enu",
+        "LICENSE.txt",
+        "NOTICE",
+        "README.md",
+        "SECURITY.md",
+        "ThirdPartyNoticeText.txt",
+        "!**/.gitattributes"
+    ],
+    "scripts": {
+        "test": "bun run test:unit && bun run test:parser && bun run test:compile && bun run test:codegen",
+        "test:unit": "bun test --preload ./tests/preload.ts tests/unit",
+        "test:parser": "bun test --preload ./tests/preload.ts tests/parser",
+        "test:compile": "bun test --preload ./tests/preload.ts tests/compile",
+        "test:codegen": "bun test --preload ./tests/preload.ts tests/codegen",
+        "bootstrap": "bun ./stage0/bootstrap.ts",
+        "arena": "bun arena/arena.ts",
+        "arena:all": "bun arena/run-all.ts",
+        "arena:throughput": "bun arena/run-all.ts --throughput",
+        "bench": "bun arena/arena.ts",
+        "stage0": "bun ./bin/stage0",
+        "stage0:node": "npx --yes tsx ./bin/stage0",
+        "bootstrap:bunx": "bunx tsx ./stage0/bootstrap.ts",
+        "bootstrap:npx": "npx --yes tsx ./stage0/bootstrap.ts"
     }
-  }
-  expect(writesToStdout).toBe(true);
-});
+}
