@@ -88,6 +88,8 @@ test("Arena preserves per-pair calibration samples and normalizes both clock uni
   expect(() => executionObservation("-42\nNaN\n" + jsPairs + "\n", "node")).toThrow();
   expect(() => executionObservation("-42\n1\n" + Array(7).fill("0").join(",") + "\n", "node")).toThrow();
   expect(() => executionObservation("-42\n1\n" + Array(8).fill("-1").join(",") + "\n", "node")).toThrow();
+  expect(() => executionObservation("-42\n1\n" + Array(8).fill("").join(",") + "\n", "node")).toThrow();
+  expect(executionObservation("-42\n1\n10,20\n", "onde", 2).timerPairSamplesNs).toEqual([10, 20]);
 });
 
 test("Arena timed source measures workload after calibration and reports pair cost", () => {
@@ -98,7 +100,7 @@ test("Arena timed source measures workload after calibration and reports pair co
   expect(generated).toContain("console.log(__arenaElapsed)");
   expect(generated).toContain('console.log(__arenaTimerPair0 + "," + __arenaTimerPair1');
   const custom = arenaRunSource(timedSource, "direct", "benchmark", "onde", true, 3);
-  expect(custom.match(/Bun\\.nanoseconds\\(\\)/g)?.length).toBe(8);
+  expect(custom.match(/Bun\.nanoseconds\(\)/g)?.length).toBe(8);
   expect(custom).toContain('__arenaTimerPair0 + "," + __arenaTimerPair1 + "," + __arenaTimerPair2');
   expect(() => arenaRunSource(timedSource, "direct", "benchmark", "onde", true, 0)).toThrow();
   expect(generated.indexOf("console.log(x)") < generated.indexOf("console.log(__arenaElapsed)")).toBe(true);

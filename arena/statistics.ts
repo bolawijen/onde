@@ -38,7 +38,7 @@ export function summarizeSamples(
     ? cvPercent : 1.4826 * mad / medianValue * 100;
   const sorted = [...values].sort((left, right) => left - right);
   const p95 = sorted[Math.max(0, Math.ceil(values.length * 0.95) - 1)];
-  const noiseScore = Math.max(cvPercent, robustCvPercent);
+  const noiseScore = robustCvPercent;
   const noise: NoiseLevel = noiseScore >= highNoisePercent
     ? "high" : noiseScore >= moderateNoisePercent ? "moderate" : "low";
   return {

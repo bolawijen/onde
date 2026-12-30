@@ -17,6 +17,10 @@ test("noise levels use explicit coefficient-of-variation thresholds", () => {
   expect(summarizeSamples([50, 150]).noise).toBe("high");
   expect(summarizeSamples([95, 105]).robustCvPercent).toBeCloseTo(7.413);
   expect(summarizeSamples([0, 0, 1]).robustCvPercent).toBe(summarizeSamples([0, 0, 1]).cvPercent);
+  const outlier = summarizeSamples([99, 100, 101, 102, 1000]);
+  expect(outlier.cvPercent).toBeGreaterThan(10);
+  expect(outlier.robustCvPercent).toBeLessThan(5);
+  expect(outlier.noise).toBe("low");
 });
 
 test("sample statistics reject empty, negative and non-finite measurements", () => {

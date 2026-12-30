@@ -163,7 +163,7 @@ function buildReport(results: CaseResult[], revision: string): string {
       " warmups, " + (manifest.methodology.executionRuns ?? manifest.methodology.runs) + " measured runs",
     "- Timer calibration: " + (manifest.methodology.timerCalibrationPairs ?? 8) +
       " adjacent clock-read pairs per execution sample; individual pair costs are summarized across all samples and never subtracted",
-    "- Noise classification uses the higher of standard CV and MAD-derived robust CV: low < " +
+    "- Noise classification uses MAD-derived robust CV; standard CV remains diagnostic: low < " +
       manifest.methodology.noiseModerateCvPercent + "%, moderate < " +
       manifest.methodology.noiseHighCvPercent + "%, high otherwise",
     "- Correctness: validation prints computed results; the runner compares captured stdout with manifest expectations outside the program; filesystem cases compare exact contents before timing",
