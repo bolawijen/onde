@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { compileAndRun } from "../harness";
+import { compile, compileAndRun } from "../harness";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -105,4 +105,12 @@ test("writeSync returns the number of UTF-8 bytes written", async () => {
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("readFileSync gets regular-file size with fstat and no lseek", () => {
+  const source = 'import { readFileSync } from "fs"; readFileSync("/tmp/onde-fstat.txt", "utf8");';
+  const { instructs } = compile(source);
+  const code = Buffer.from(instructs.buffer.subarray(0, instructs.length));
+  expect(code.includes(Buffer.from([0xb8, 0x05, 0, 0, 0]))).toBe(true);
+  expect(code.includes(Buffer.from([0xb8, 0x08, 0, 0, 0]))).toBe(false);
 });

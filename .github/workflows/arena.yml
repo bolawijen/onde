@@ -115,7 +115,7 @@ jobs:
           mkdir -p arena/bin
           bun ./bin/onde arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
           cp /tmp/onde-fs-read.elf arena/bin/fs-read.elf
-          strace -f -o /tmp/onde-fs-read.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap,read /tmp/onde-fs-read.elf || {
+          strace -f -o /tmp/onde-fs-read.trace -e trace=open,openat,write,close,access,fstat,lseek,mmap,munmap,read /tmp/onde-fs-read.elf || {
             echo "=== ELF DISASSEMBLY ==="
             objdump -D -Mintel /tmp/onde-fs-read.elf
             echo "=== SYSCALL TRACE ==="
@@ -123,6 +123,8 @@ jobs:
             exit 1
           }
           grep -F '"payload"' /tmp/onde-fs-read.trace
+          grep -F 'fstat(' /tmp/onde-fs-read.trace
+          ! grep -F 'lseek(' /tmp/onde-fs-read.trace
           cat /tmp/onde-fs-read.trace
 
       - name: Run all Arena benchmarks
