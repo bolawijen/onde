@@ -1,56 +1,47 @@
 import { expect, test } from "bun:test";
 import {
-  allocateLinearScan, allocationRegister, allocationSpillSlot, SYSV_CALLEE_SAVED_ALLOCATABLE,
-  validateRegisterPool,
+  allocationRegister, allocationSpillSlot, allocateFunctionBindingHomes,
+  SYSV_CALLEE_SAVED_ALLOCATABLE, validateRegisterPool,
 } from "../../../node_modules/codegen/register-allocation";
+import { createContext, type CompileContext } from "../../../node_modules/codegen/context";
 
-type AllocationColumns = {
-  registerValues: number[];
-  registerNumbers: number[];
-  spillValues: number[];
-  spillSlots: number[];
-  frameSpillSlots: number;
-};
-
-function allocate(
-  values: number[], starts: number[], ends: number[],
-): AllocationColumns {
-  const registerValues: number[] = [], registerNumbers: number[] = [];
-  const spillValues: number[] = [], spillSlots: number[] = [];
-  const frameSpillSlots = allocateLinearScan(
-    values, starts, ends, registerValues, registerNumbers, spillValues, spillSlots,
-  );
-  return { registerValues, registerNumbers, spillValues, spillSlots, frameSpillSlots };
+function allocate(values: number[], starts: number[], ends: number[]): { ctx: CompileContext; spillCount: number } {
+  const ctx = createContext();
+  ctx.functionIntervalValues = values.slice();
+  ctx.functionIntervalStarts = starts.slice();
+  ctx.functionIntervalEnds = ends.slice();
+  ctx.functionIntervalCount = values.length;
+  const spillCount = allocateFunctionBindingHomes(values.length, ctx);
+  return { ctx, spillCount };
 }
 
-function intervals(values: number[], start: number, end: number): AllocationColumns {
+function intervals(values: number[], start: number, end: number) {
   return allocate(values, values.map(() => start), values.map(() => end));
 }
 
 test("6, 7, 8, 16, and 100 simultaneously-live locals allocate or spill", () => {
   for (const count of [6, 7, 8, 16, 100]) {
-    const values = Array.from({ length: count }, (_, value) => value);
-    const allocation = intervals(values, 0, 20);
-    expect(allocation.registerNumbers.length).toBe(Math.min(count, 5));
-    expect(allocation.spillValues.length).toBe(Math.max(0, count - 5));
+    const result = intervals(Array.from({ length: count }, (_, value) => value), 0, 20);
+    expect(result.ctx.functionRegisterNumbers.length).toBe(Math.min(count, 5));
+    expect(result.ctx.functionSpillValues.length).toBe(Math.max(0, count - 5));
   }
 });
 
 test("virtual locals are unlimited and overlapping values spill to unique slots", () => {
-  const allocation = intervals(Array.from({ length: 100 }, (_, value) => value), 0, 10);
-  expect(allocation.registerNumbers.length).toBe(5);
-  expect(allocation.spillValues.length).toBe(95);
-  expect(new Set(allocation.spillSlots).size).toBe(95);
-  expect(allocation.frameSpillSlots).toBe(95);
+  const result = intervals(Array.from({ length: 100 }, (_, value) => value), 0, 10);
+  expect(result.ctx.functionRegisterNumbers.length).toBe(5);
+  expect(result.ctx.functionSpillValues.length).toBe(95);
+  expect(new Set(result.ctx.functionSpillSlots).size).toBe(95);
+  expect(result.spillCount).toBe(95);
 });
 
 test("dead virtual values release physical registers for reuse", () => {
-  const result = allocate([1, 2, 3], [0, 3, 6], [2, 5, 8]);
-  expect(allocationRegister(result.registerValues, result.registerNumbers, 1))
-    .toBe(allocationRegister(result.registerValues, result.registerNumbers, 2));
-  expect(allocationRegister(result.registerValues, result.registerNumbers, 2))
-    .toBe(allocationRegister(result.registerValues, result.registerNumbers, 3));
-  expect(result.spillValues.length).toBe(0);
+  const { ctx } = allocate([1, 2, 3], [0, 3, 6], [2, 5, 8]);
+  expect(allocationRegister(ctx.functionRegisterValues, ctx.functionRegisterNumbers, 1))
+    .toBe(allocationRegister(ctx.functionRegisterValues, ctx.functionRegisterNumbers, 2));
+  expect(allocationRegister(ctx.functionRegisterValues, ctx.functionRegisterNumbers, 2))
+    .toBe(allocationRegister(ctx.functionRegisterValues, ctx.functionRegisterNumbers, 3));
+  expect(ctx.functionSpillValues.length).toBe(0);
 });
 
 test("System V allocation excludes frame pointer and caller scratch registers", () => {
@@ -65,20 +56,20 @@ test("allocator rejects duplicate virtual interval identities", () => {
 });
 
 test("shorter intervals evict the farthest-ending active value", () => {
-  const result = allocate([0, 1, 2, 3, 4, 5], [0, 0, 0, 0, 0, 1], [100, 100, 100, 100, 100, 2]);
-  expect(allocationRegister(result.registerValues, result.registerNumbers, 5)).toBeDefined();
-  expect(result.registerValues.length).toBe(5);
-  expect(result.spillValues).toContain(0);
-  expect(allocationRegister(result.registerValues, result.registerNumbers, 0)).toBeUndefined();
-  expect(allocationSpillSlot(result.spillValues, result.spillSlots, 0)).toBe(0);
+  const { ctx } = allocate([0, 1, 2, 3, 4, 5], [0, 0, 0, 0, 0, 1], [100, 100, 100, 100, 100, 2]);
+  expect(allocationRegister(ctx.functionRegisterValues, ctx.functionRegisterNumbers, 5)).toBeDefined();
+  expect(ctx.functionRegisterValues.length).toBe(5);
+  expect(ctx.functionSpillValues).toContain(0);
+  expect(allocationRegister(ctx.functionRegisterValues, ctx.functionRegisterNumbers, 0)).toBeUndefined();
+  expect(allocationSpillSlot(ctx.functionSpillValues, ctx.functionSpillSlots, 0)).toBe(0);
 });
 
 test("allocation input and output columns remain index-aligned", () => {
   const values = [8, 3], starts = [0, 1], ends = [2, 3];
-  const result = allocate(values, starts, ends);
-  expect(values).toEqual([8, 3]);
-  expect(starts).toEqual([0, 1]);
-  expect(ends).toEqual([2, 3]);
-  expect(result.registerValues.length).toBe(result.registerNumbers.length);
-  expect(result.spillValues.length).toBe(result.spillSlots.length);
+  const { ctx } = allocate(values, starts, ends);
+  expect(ctx.functionIntervalValues).toEqual([8, 3]);
+  expect(ctx.functionIntervalStarts).toEqual([0, 1]);
+  expect(ctx.functionIntervalEnds).toEqual([2, 3]);
+  expect(ctx.functionRegisterValues.length).toBe(ctx.functionRegisterNumbers.length);
+  expect(ctx.functionSpillValues.length).toBe(ctx.functionSpillSlots.length);
 });
