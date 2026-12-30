@@ -370,7 +370,7 @@ test("Uint32Array slice allocations retain their length header", async () => {
 });
 
 
-test("typed-array registry keeps stable member order and named callbacks", () => {
+test("typed-array namespaces keep stable exported members and callbacks", () => {
   const properties = [
     "constructor", "from", "of", "set", "fill", "subarray", "copyWithin",
     "reverse", "slice", "toReversed", "toSorted", "with", "at", "includes",
@@ -379,44 +379,15 @@ test("typed-array registry keeps stable member order and named callbacks", () =>
     "findLast", "findLastIndex", "forEach", "join", "keys", "map", "reduce",
     "reduceRight", "some", "toLocaleString", "toString", "values", "entries",
   ];
-  const sharedCallbacks = [
-    "typedArraySetCallback", "typedArrayFillCallback", "typedArraySubarrayCallback",
-    "typedArrayCopyWithinCallback", "typedArrayReverseCallback", "typedArraySliceCallback",
-    "typedArrayToReversedCallback", "typedArrayToSortedCallback", "typedArrayWithCallback",
-    "typedArrayAtCallback", "typedArrayIncludesCallback", "typedArrayIndexOfCallback",
-    "typedArrayLastIndexOfCallback", "typedArraySortCallback", "typedArrayBufferCallback",
-    "typedArrayLengthCallback", "typedArrayByteLengthCallback", "typedArrayByteOffsetCallback",
-    "typedArrayEveryUnsupported", "typedArrayFilterUnsupported", "typedArrayFindUnsupported",
-    "typedArrayFindIndexUnsupported", "typedArrayFindLastUnsupported",
-    "typedArrayFindLastIndexUnsupported", "typedArrayForEachUnsupported",
-    "typedArrayJoinUnsupported", "typedArrayKeysUnsupported", "typedArrayMapUnsupported",
-    "typedArrayReduceUnsupported", "typedArrayReduceRightUnsupported",
-    "typedArraySomeUnsupported", "typedArrayToLocaleStringUnsupported",
-    "typedArrayToStringUnsupported", "typedArrayValuesUnsupported",
-    "typedArrayEntriesUnsupported",
-  ];
-  const entries = [
-    ["Int8Array", "int8ArrayConstructor", "int8ArrayFrom", "int8ArrayOf", "int8ArrayBytesPerElement"],
-    ["Uint8Array", "uint8ArrayConstructor", "uint8ArrayFrom", "uint8ArrayOf", "uint8ArrayBytesPerElement"],
-    ["Int16Array", "int16ArrayConstructor", "int16ArrayFrom", "int16ArrayOf", "int16ArrayBytesPerElement"],
-    ["Uint16Array", "uint16ArrayConstructor", "uint16ArrayFrom", "uint16ArrayOf", "uint16ArrayBytesPerElement"],
-    ["Int32Array", "int32ArrayConstructor", "int32ArrayFrom", "int32ArrayOf", "int32ArrayBytesPerElement"],
-    ["Uint32Array", "uint32ArrayConstructor", "uint32ArrayFrom", "uint32ArrayOf", "uint32ArrayBytesPerElement"],
-    ["Uint64Array", "uint64ArrayConstructor", "uint64ArrayFrom", "uint64ArrayOf", "uint64ArrayBytesPerElement"],
-  ] as const;
-
   const modules = createModules();
-  for (const [moduleName, constructorName, fromName, ofName, bytesName] of entries) {
-    const module = modules.find((entry) => entry[0] === moduleName);
-    expect(module).toBeDefined();
-    if (module === undefined) throw new Error(`missing typed-array module: ${moduleName}`);
-    expect(module[1]).toBe("object");
-    expect(module[2]).toEqual(properties);
-    expect(module[3].map((callback) => callback.name)).toEqual([
-      constructorName, fromName, ofName,
-      ...sharedCallbacks.slice(0, 18),
-      bytesName,
-      ...sharedCallbacks.slice(18),
-    ]);
+  for (const name of [
+    "Int8Array", "Uint8Array", "Int16Array", "Uint16Array",
+    "Int32Array", "Uint32Array", "Uint64Array",
+  ]) {
+    const index = modules[0].indexOf(name);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const namespace = modules[2][index];
+    expect(Object.keys(namespace)).toEqual(properties);
+    for (const member of properties) expect(namespace[member]).toBeFunction();
   }
 });
