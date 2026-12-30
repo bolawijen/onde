@@ -17,10 +17,11 @@
     {
       "file": "add.ts",
       "feature": "arithmetic/add",
-      "resultType": "number",
-      "expectedOutput": "42\n",
-      "expectedExitCode": 42,
-      "controlFlow": "none"
+      "resultType": "direct",
+      "expectedOutput": "147\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none",
+      "probeOutput": "130\n"
     },
     {
       "file": "subtract.ts",
@@ -33,10 +34,11 @@
     {
       "file": "multiply.ts",
       "feature": "arithmetic/multiply",
-      "resultType": "number",
-      "expectedOutput": "42\n",
-      "expectedExitCode": 42,
-      "controlFlow": "none"
+      "resultType": "direct",
+      "expectedOutput": "4410\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none",
+      "probeOutput": "4056\n"
     },
     {
       "file": "divide.ts",
@@ -234,10 +236,11 @@
     {
       "file": "concat.ts",
       "feature": "string/concatenation",
-      "resultType": "string",
-      "expectedOutput": "hello onde\n",
-      "expectedExitCode": 10,
-      "controlFlow": "none"
+      "resultType": "direct",
+      "expectedOutput": "i* onde\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none",
+      "probeOutput": "N4 onde\n"
     },
     {
       "file": "concat-grouped.ts",

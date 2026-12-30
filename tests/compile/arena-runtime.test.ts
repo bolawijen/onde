@@ -89,3 +89,16 @@ test("Arena eight-accumulator workload emits eight multiply-add chains", () => {
   expect(countMultiplyBy31(code)).toBe(8);
   expect(code.includes(0xe9)).toBe(true);
 });
+
+test("Arena latency arithmetic and concatenation use runtime input", () => {
+  const cases = ["add.ts", "multiply.ts", "concat.ts"];
+  for (const file of cases) {
+    const entry = manifest.cases.find((item: { file: string }) => item.file === file);
+    const source = readFileSync(join(arena, "cases", file), "utf8");
+    expect(entry.resultType).toBe("direct");
+    expect(entry.probeOutput).toBeDefined();
+    expect(entry.probeOutput).not.toBe(entry.expectedOutput);
+    expect(source).toContain('readFileSync("/tmp/onde-arena-arithmetic.txt", "utf8")');
+    expect(source).toContain("console.log(result)");
+  }
+});

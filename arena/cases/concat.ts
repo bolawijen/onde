@@ -1,3 +1,5 @@
-const left = "hello ";
-const right = "onde";
-const result = left + right;
+import { readFileSync } from "fs";
+
+const input = readFileSync("/tmp/onde-arena-arithmetic.txt", "utf8");
+const result = input + " onde";
+console.log(result);
