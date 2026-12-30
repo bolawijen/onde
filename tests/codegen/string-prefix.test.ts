@@ -1,11 +1,15 @@
 import { expect, test } from "bun:test";
-import { startsWith } from "../../node_modules/codegen/string-prefix";
+import { startsWith, cStringEndsWith, cStringEquals, cStringIncludes } from "../../node_modules/codegen/string";
 import { compile } from "../harness";
 
-test("startsWith leaves embedded-NUL prefixes to the fallback path", () => {
-  const ctx = compile("");
-  const before = ctx.instructs.length;
-
-  expect(startsWith(1, 0, "a\0b", ctx)).toBe(false);
-  expect(ctx.instructs.length).toBe(before);
+test("C string comparisons reject embedded NUL throughout the counted UTF-8 bytes", () => {
+  for (const compare of [startsWith, cStringEndsWith, cStringEquals, cStringIncludes]) {
+    const ctx = compile("");
+    const before = ctx.instructs.length;
+    for (const text of ["\0x", "a\0b", "é🍃\0"])
+      expect(compare(1, 0, text, ctx)).toBe(false);
+    expect(ctx.instructs.length).toBe(before);
+    expect(compare(1, 0, "é🍃", ctx)).toBe(true);
+    expect(compare(1, 0, "", ctx)).toBe(true);
+  }
 });
