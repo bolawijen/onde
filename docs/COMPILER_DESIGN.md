@@ -47,7 +47,7 @@ The register allocator has flat CSR-like input columns for blocks, edges, instru
 
 ## Native backend and runtime boundary
 
-The current backend writes x86-64 instructions and Linux ELF. The image separates RX code from RW data and marks the process stack non-executable. Data references are patched as absolute 32-bit addresses; the writer rejects images outside that address range. Every `for`, `while`, and `do-while` backedge atomically spends from one process-wide budget of 100 million iterations; exhaustion exits with status 124.
+The current backend writes x86-64 instructions and Linux ELF. The image separates RX code from RW data and marks the process stack non-executable. Data references are patched as absolute 32-bit addresses; the writer rejects images outside that address range. Every `for`, `while`, and `do-while` backedge atomically spends from one process-wide budget of 100 million iterations. User functions reserve their emitted frame size plus a fixed call allowance from a shared 1 MiB stack budget before the prologue; normal return and exception propagation release the reservation. Either budget exiting its limit terminates with status 124.
 
 Builtin modules are assembled in `global/`, `fs/`, and `bun/`. Their registered functions currently receive compiler arguments plus `CompileContext`, coupling builtin behavior to the native compiler backend. Additional targets need target-owned host/runtime contracts rather than parser-level special cases for host APIs.
 
