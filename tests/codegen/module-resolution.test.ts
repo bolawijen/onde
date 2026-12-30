@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { scanModuleSpecifiers } from "../../node_modules/parser/modules";
+import { scanModuleSpecifiers } from "../../node_modules/parser/module-specifiers";
+import { createParseContext } from "../../node_modules/parser/parse";
 import { resolveSelfHostModulePath } from "../../node_modules/codegen/module-resolver";
 
 function specifiers(source: string): string[] {
-  return scanModuleSpecifiers(new Bytes(new TextEncoder().encode(source)));
+  const bytes = new Bytes(new TextEncoder().encode(source));
+  return scanModuleSpecifiers(bytes, createParseContext(bytes), false);
 }
 
 test("stream parser discovers import and re-export specifiers", () => {

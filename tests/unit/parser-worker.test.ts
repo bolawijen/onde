@@ -4,7 +4,8 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
-import { scanModuleExports } from "../../node_modules/parser/modules";
+import { scanModuleExports } from "../../node_modules/parser/module-exports";
+import { createParseContext } from "../../node_modules/parser/parse";
 import { parseModuleGraph } from "../../node_modules/compiler/modules";
 
 test("import declarations start parser workers and load cyclic shared dependencies once", async () => {
@@ -45,7 +46,7 @@ test("parser worker export scan returns public function identifiers", () => {
   ));
   const names: string[] = [];
   const targets: string[] = [];
-  scanModuleExports(source, names, targets);
+  scanModuleExports(source, names, targets, createParseContext(source));
   expect(names).toEqual(["value"]);
   expect(targets).toEqual(["value"]);
 });

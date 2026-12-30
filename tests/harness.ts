@@ -81,6 +81,18 @@ export function statementIndices(ast: AstTable): number[] {
   return statements;
 }
 
+function resetParserContext(parseCtx: ReturnType<typeof createParseContext>): void {
+  parseCtx.index = 0;
+  parseCtx.tokenStart = 0;
+  parseCtx.token = SyntaxKind.EndOfFileToken;
+  parseCtx.braceDepth = 0;
+  parseCtx.parenDepth = 0;
+  parseCtx.bracketDepth = 0;
+  parseCtx.scanIndex = 0;
+  parseCtx.specifierStart = 0;
+  parseCtx.moduleSpecifier = "";
+}
+
 function testContext(initial = {}) {
   const ctx = createContext()
   ctx.modules = loadModules(moduleDefinitions)
@@ -92,7 +104,8 @@ export function compile(src: string, initial: Partial<CompileContext> = {}): Com
   const compileCtx = testContext(initial);
   const source = new Bytes(new TextEncoder().encode(src));
   const parseCtx = createParseContext(source);
-  const importSpecifiers = scanModuleSpecifiers(source, parseCtx);
+  const importSpecifiers = scanModuleSpecifiers(source, parseCtx, false);
+  resetParserContext(parseCtx);
   compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
   return compileCtx;
 }
@@ -103,7 +116,8 @@ export function compileTable(
   compileCtx: CompileContext = testContext(),
 ): CompileContext {
   const parseCtx = createParseContext(table.source);
-  const importSpecifiers = scanModuleSpecifiers(table.source, parseCtx);
+  const importSpecifiers = scanModuleSpecifiers(table.source, parseCtx, false);
+  resetParserContext(parseCtx);
   compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
   return compileCtx;
 }
