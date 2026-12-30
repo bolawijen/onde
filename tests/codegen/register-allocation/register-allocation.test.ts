@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   allocateLinearScan, allocationRegister, allocationSpillSlot, SYSV_CALLEE_SAVED_ALLOCATABLE,
+  validateRegisterPool,
 } from "../../../node_modules/codegen/register-allocation";
 
 type AllocationColumns = {
@@ -13,12 +14,11 @@ type AllocationColumns = {
 
 function allocate(
   values: number[], starts: number[], ends: number[],
-  physicalRegisters: readonly number[] = SYSV_CALLEE_SAVED_ALLOCATABLE,
 ): AllocationColumns {
   const registerValues: number[] = [], registerNumbers: number[] = [];
   const spillValues: number[] = [], spillSlots: number[] = [];
   const frameSpillSlots = allocateLinearScan(
-    values, starts, ends, registerValues, registerNumbers, spillValues, spillSlots, physicalRegisters,
+    values, starts, ends, registerValues, registerNumbers, spillValues, spillSlots,
   );
   return { registerValues, registerNumbers, spillValues, spillSlots, frameSpillSlots };
 }
@@ -55,8 +55,8 @@ test("dead virtual values release physical registers for reuse", () => {
 
 test("System V allocation excludes frame pointer and caller scratch registers", () => {
   expect(SYSV_CALLEE_SAVED_ALLOCATABLE).toEqual([3, 12, 13, 14, 15]);
-  expect(() => allocate([0], [0], [1], [5])).toThrow("reserved physical register: 5");
-  expect(() => allocate([0], [0], [1], [10])).toThrow("reserved physical register: 10");
+  expect(() => validateRegisterPool([5])).toThrow("reserved physical register: 5");
+  expect(() => validateRegisterPool([10])).toThrow("reserved physical register: 10");
 });
 
 test("allocator rejects duplicate virtual interval identities", () => {
