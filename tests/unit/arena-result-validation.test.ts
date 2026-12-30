@@ -107,7 +107,7 @@ test("Arena timed source measures workload after calibration and reports pair co
 });
 
 test("Arena timer calibration groups clock-pair reads per process", () => {
-  expect(medianSample([100, 110, 90, 120, 105, 95, 115, 85])).toBe(100);
+  expect(medianSample([100, 110, 90, 120, 105, 95, 115, 85])).toBe(102.5);
   expect(medianSample([100, 200, 300])).toBe(200);
   expect(() => medianSample([])).toThrow();
   expect(() => medianSample([1, Number.NaN])).toThrow();
