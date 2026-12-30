@@ -83,3 +83,28 @@ test("static logical operands preserve the selected type and skip side effects",
   `);
   expect(result).toEqual({ exitCode: 0, stdout: "left\nright\nkept\n0\n", stderr: "" });
 });
+
+test("a number parameter compares as an integer without retyping a shadowed float", async () => {
+  const result = await compileAndRun(`
+    let value = 1.5;
+    function larger(value: number) {
+      if (value > 2) return 1;
+      return 0;
+    }
+    function increment(value: number) { return value + 1; }
+    console.log(larger(3));
+    console.log(larger(2));
+    console.log(increment(3));
+    console.log(value === 1.5);
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "1\n0\n4\n1\n", stderr: "" });
+});
+
+test("a previous local float cannot select floating operations for a later parameter", async () => {
+  const result = await compileAndRun([
+    "function previous() { let value = 1.5; return value; }",
+    'function format(value: number) { return `value=${value}`; }',
+    "console.log(format(3));",
+  ].join("\n"));
+  expect(result).toEqual({ exitCode: 0, stdout: "value=3\n", stderr: "" });
+});
