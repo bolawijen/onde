@@ -2,11 +2,13 @@
 
 This document tracks native compiler-source self-hosting separately from Stage0 smoke tests and Arena performance.
 
-## Parser thread bootstrap boundary
+## Parser thread API
 
-The parser scheduler uses Bun's shared-memory `Thread(fn, ...args)` API and joins each worker with `asyncJoin()`. Work is assigned by disjoint task-index strides, so parser workers do not need a shared atomic cursor. The pool is bounded to four threads; if the runtime refuses another thread with `RangeError`, that shard runs through the bootstrap-compatible path.
+The parser scheduler calls `new Thread(parseParserBatch, tasks, start, stride).asyncJoin()` directly. When Bun exposes shared-memory `Thread`, the parser batch runs on another core using the same module graph objects. Work is divided into disjoint task-index strides and the coordinator restores source order before code generation.
 
-Some bootstrap runtimes do not expose `Thread`. In that case, `compiler/thread.ts` supplies an `asyncJoin()` shim that runs the same callback on the calling thread. This fallback is intentionally serial; it preserves parser results and module order while leaving the compiler's code-generation and ELF backend unchanged.
+The bootstrap compiler imports the same `Thread` API. If the runtime does not expose Bun's implementation, `compiler/thread.ts` supplies a narrow compatibility shim backed by the existing `Worker` and `compiler/worker.ts` message protocol. Thus the parser call site uses only `Thread`; `Worker` remains an implementation detail of the bootstrap shim. It is not a serial fallback.
+
+The parser task, per-file parsing, result columns, deterministic module order, code generation, and ELF backend remain unchanged.
 
 ## Use the Bun PR build
 
@@ -15,7 +17,7 @@ For testing the shared-memory implementation before it is merged:
     bunx bun-pr 50409
     bun-50409 --useJSThreads ./stage0/bootstrap.ts
 
-The bootstrap driver detects whether `Thread` is available and forwards `--useJSThreads` to the seed compiler process. The PR's experimental API is opt-in for interpreted Bun; `bun-50409` needs the PR release artifact to be available. The serial shim remains the fallback for generated native compiler stages, which do not run inside Bun's JavaScript runtime.
+The bootstrap driver detects whether `Thread` is available and forwards `--useJSThreads` to the seed compiler process.
 
 ## Bootstrap gates
 
