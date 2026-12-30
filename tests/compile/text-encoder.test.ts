@@ -3,10 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile } from "../harness";
-import "../../node_modules/global/host";
+import "../../node_modules/global/index";
 import { getBuffer } from "../../node_modules/codegen/tables";
 import { configureBuildContext, createContext } from "../../node_modules/codegen/context";
-import "../../node_modules/global/host";
 import { parseModuleGraph } from "../../node_modules/compiler/modules";
 
 test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {

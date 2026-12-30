@@ -1,4 +1,4 @@
-import "../../node_modules/global/host";
+import "../../node_modules/global/index";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
