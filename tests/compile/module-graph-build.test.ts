@@ -37,7 +37,7 @@ test("compiler worker module graph resolves transitive shared modules", async ()
   }
 });
 
-test("compiler filesystem module graph fills separate module and import columns", async () => {
+test("compiler filesystem module graph fills source and dependency columns", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "onde-module-graph-columns-"));
   try {
     const entryId = path.join(root, "entry.ts");
@@ -49,8 +49,7 @@ test("compiler filesystem module graph fills separate module and import columns"
     await parseModuleGraph(entryId, context);
 
     expect(context.moduleSourceNames).toEqual([entryId, dependency]);
-    expect(context.importOffsets[0]).toBe(0);
-    expect(context.localModuleSpecs).toEqual(["./shared"]);
+    expect(context.importOffsets).toEqual([0, 1]);
     expect(context.imports).toEqual([1]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

@@ -11,7 +11,7 @@ test("namespace import records its module edge without emitting instructions", a
   expect(length).toBe(baseline.instructs.length);
   expect(getByteBuffer(context.instructs).subarray(0, length))
     .toEqual(getByteBuffer(baseline.instructs).subarray(0, baseline.instructs.length));
-  expect(context.localModuleSpecs).toEqual(["Uint8Array"]);
+  expect(context.importOffsets).toEqual([0]);
   expect(context.imports).toEqual([-1]);
 });
 
