@@ -3,13 +3,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile } from "../harness";
+import "../../node_modules/global/host";
 import { getBuffer } from "../../node_modules/codegen/tables";
 import { configureBuildContext, createContext } from "../../node_modules/codegen/context";
 import { parseModuleGraph } from "../../node_modules/compiler/modules";
-import { moduleDefinitions } from "../../node_modules/global/index";
-import { loadModules } from "../../node_modules/compiler/plugin";
-
-const globalModules = loadModules(moduleDefinitions);
 
 test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {
   const ctx = compile(
@@ -48,7 +45,6 @@ test("TextEncoder plugin accepts a string returned from an imported function", a
     writeFileSync(join(root, "text-source.ts"), 'export function read(): string { return "hello"; }');
 
     const result = createContext();
-    result.modules = globalModules;
     configureBuildContext(result);
     await parseModuleGraph(entryPath, result);
 
