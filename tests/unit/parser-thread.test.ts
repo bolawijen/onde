@@ -22,9 +22,13 @@ test("Stage0 Worker shim returns parser results in parallel columns", async () =
     });
 
     expect(results.sourceIds).toEqual([0, 1]);
-    expect(results.exportStarts).toEqual([0, 1]);
     expect(results.exportCounts).toEqual([1, 1]);
-    expect(results.exportNames).toEqual(["first", "second"]);
+    expect(results.exportNames.slice(
+      results.exportStarts[0], results.exportStarts[0] + results.exportCounts[0],
+    )).toEqual(["first"]);
+    expect(results.exportNames.slice(
+      results.exportStarts[1], results.exportStarts[1] + results.exportCounts[1],
+    )).toEqual(["second"]);
     expect(results.sources.every(source => source instanceof Uint8Array)).toBe(true);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -44,6 +48,37 @@ test("parser worker failure is reported in its error column", async () => {
     expect(results.errors[0]).toContain(missing);
     expect(results.sources[0]).toBeUndefined();
   } finally {
+    if (nativeThread === undefined) delete runtime.Thread;
+    else runtime.Thread = nativeThread;
+  }
+});
+
+test("parser worker flattens specifier columns with source ranges", async () => {
+  const runtime = globalThis as typeof globalThis & { Thread?: typeof ThreadShim };
+  const nativeThread = runtime.Thread;
+  runtime.Thread = ThreadShim;
+  const directory = mkdtempSync(join(tmpdir(), "onde-parser-specifiers-"));
+  try {
+    const entry = join(directory, "entry.ts");
+    const leaf = join(directory, "leaf.ts");
+    writeFileSync(entry, 'import "./leaf";');
+    writeFileSync(leaf, "export function leaf() { return 7; }");
+
+    const results = await parseParserTasks({
+      sourcePaths: [entry, leaf],
+      sourceIds: [8, 9],
+    });
+
+    expect(results.sourceIds).toEqual([8, 9]);
+    expect(results.specifierCounts).toEqual([1, 0]);
+    const start = results.specifierStarts[0];
+    expect(results.specifiers.slice(start, start + results.specifierCounts[0])).toEqual(["./leaf"]);
+    expect(results.exportCounts).toEqual([0, 1]);
+    const exportStart = results.exportStarts[1];
+    expect(results.exportNames.slice(exportStart, exportStart + results.exportCounts[1]))
+      .toEqual(["leaf"]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
     if (nativeThread === undefined) delete runtime.Thread;
     else runtime.Thread = nativeThread;
   }
