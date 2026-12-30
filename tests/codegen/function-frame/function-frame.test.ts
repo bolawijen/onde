@@ -179,7 +179,7 @@ test("global data slots grow beyond the legacy register set", () => {
   expect(locations.every((location, index) =>
     location?.kind === "global" && (index === 0 || location.offset >= (locations[index - 1] as { kind: "global"; offset: number }).offset + 8),
   )).toBe(true);
-  expect(locations[6]?.kind === "global" ? locations[6].register : -1).toBe(-1);
+  expect(locations[6]?.kind === "global" ? locations[6].register : undefined).toBeUndefined();
   expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
   expect(ctx.identifiers.filter((id) => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
   expect(ctx.internPool.length).toBeGreaterThanOrEqual(800);
