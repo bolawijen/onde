@@ -1,51 +1,38 @@
 import { expect, test } from "bun:test";
 import { createModules, moduleDefinitions } from "../../node_modules/global/index";
-import { loadModules } from "../../node_modules/compiler/plugin";
-
+import { resolveGlobalMember } from "../../node_modules/global/registry";
 import { typedArrayApi } from "../../node_modules/typed-array/methods";
 
-const apiModules = loadModules(moduleDefinitions);
+const apiModules = moduleDefinitions;
 
-test("global registry factory creates independent SoA columns", () => {
-  const first = loadModules(createModules());
-  const second = loadModules(createModules());
+test("global registry stores each namespace as one SoA value", () => {
+  const first = createModules();
+  const second = createModules();
 
   expect(first).toEqual(apiModules);
   expect(second).toEqual(apiModules);
   expect(first).not.toBe(apiModules);
   expect(first[0]).not.toBe(apiModules[0]);
-  expect(second[4]).not.toBe(first[4]);
-
+  expect(first[2]).not.toBe(apiModules[2]);
   first[0].push("__isolated__");
   expect(apiModules[0]).not.toContain("__isolated__");
   expect(second[0]).not.toContain("__isolated__");
 });
 
-
-test("global registry keeps all SoA columns aligned and callable", () => {
-  expect(loadModules(createModules())).toEqual(apiModules);
+test("global registry columns stay aligned and resolve namespace members", () => {
   const moduleCount = apiModules[0].length;
   expect(apiModules[1]).toHaveLength(moduleCount);
   expect(apiModules[2]).toHaveLength(moduleCount);
-  expect(apiModules[3]).toHaveLength(moduleCount);
-  expect(apiModules[4].length).toBe(apiModules[5].length);
-
-  const memberCount = apiModules[4].length;
-  for (let moduleIndex = 0; moduleIndex < moduleCount; moduleIndex++) {
-    const start = apiModules[2][moduleIndex];
-    const count = apiModules[3][moduleIndex];
-    expect(apiModules[0][moduleIndex].length).toBeGreaterThan(0);
-    expect(apiModules[1][moduleIndex]).toMatch(/^(object|function)$/);
-    expect(start).toBeGreaterThanOrEqual(0);
-    expect(start + count).toBeLessThanOrEqual(memberCount);
+  for (let index = 0; index < moduleCount; index++) {
+    expect(apiModules[0][index].length).toBeGreaterThan(0);
+    expect(apiModules[1][index]).toMatch(/^(object|function)$/);
+    expect(Object.keys(apiModules[2][index]).length).toBeGreaterThan(0);
   }
-  for (let memberIndex = 0; memberIndex < memberCount; memberIndex++) {
-    expect(apiModules[4][memberIndex].length).toBeGreaterThan(0);
-    expect(typeof apiModules[5][memberIndex]).toBe("function");
-  }
+  expect(resolveGlobalMember("console", "log")).toBe(moduleDefinitions[2][moduleDefinitions[0].indexOf("console")].log);
+  expect(resolveGlobalMember("console", "error")).toBe(moduleDefinitions[2][moduleDefinitions[0].indexOf("console")].error);
 });
 
-test("typed-array registry keeps a stable member order across constructors", () => {
+test("typed-array namespaces keep the shared method exports", () => {
   const expected = [
     "constructor", "from", "of", "set", "fill", "subarray", "copyWithin",
     "reverse", "slice", "toReversed", "toSorted", "with", "at", "includes",
@@ -61,10 +48,7 @@ test("typed-array registry keeps a stable member order across constructors", () 
   ]) {
     const moduleIndex = apiModules[0].indexOf(name);
     expect(moduleIndex).not.toBe(-1);
-    const start = apiModules[2][moduleIndex];
-    const count = apiModules[3][moduleIndex];
-    expect(apiModules[4].slice(start, start + count)).toEqual(expected);
-    expect(apiModules[5].slice(start, start + count)).toHaveLength(expected.length);
+    const namespace = apiModules[2][moduleIndex];
+    for (const member of expected) expect(namespace[member]).toBeFunction();
   }
 });
-
