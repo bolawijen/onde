@@ -115,6 +115,14 @@ describe("compile:if statement jump patching", () => {
     expect(Array.from(ctx.warnings)).toEqual([]);
   });
 
+  test("resolving an earlier forward call preserves a later conditional checkpoint", () => {
+    const baseline = compile("later(); function later() {}");
+    const ctx = compile("later(); if (true) { missing(); } function later() {}");
+    expect(ctx.warningMessages).toEqual(["discarded conditional containing unresolved function missing"]);
+    expect(codeBytes(ctx)).toEqual(codeBytes(baseline));
+    expect(ctx.functionReferenceIdentifiers).toEqual([-1]);
+  });
+
   test("multiple unresolved conditionals truncate every checkpoint column together", () => {
     const baseline = compile("let before = 7; let after = 9;");
     const failed = compile(
