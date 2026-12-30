@@ -41,6 +41,20 @@ The current backend writes x86-64 instructions and Linux ELF. The image separate
 
 Builtin modules are assembled in `global/`, `fs/`, and `bun/`. Their registered functions currently receive compiler arguments plus `CompileContext`, coupling builtin behavior to the native compiler backend. Additional targets need target-owned host/runtime contracts rather than parser-level special cases for host APIs.
 
+### Target-side Thread backend (experimental)
+
+This section describes `new Thread(task, argument)` in a generated Linux x86-64 ELF. It is separate from the host-side parser scheduler: parser jobs call Bun's host `Thread` API, as described in [BOOTSTRAP.md](./BOOTSTRAP.md).
+
+The native constructor allocates a `PAGE + 1 MiB` mapping with `mmap`. The first page holds the join handle and result metadata; the remaining region is used as the child task's stack. It then invokes Linux `clone` with `CLONE_VM | SIGCHLD`. The child receives a separate stack and is independently scheduled by the kernel. Because `CLONE_VM` shares the address space, the child can access the same program memory and can run concurrently on another CPU core when scheduled.
+
+This is not a conventional Linux thread or pthread implementation. The flags do not include `CLONE_THREAD` or `CLONE_SIGHAND`, so the child remains in a separate thread group and is reaped as a child with `wait4`. It is more accurately described as a process-like kernel task with shared virtual memory. Shared globals and heap state therefore need careful access when tasks overlap; the Thread API does not provide locks, condition variables, cancellation, or a thread pool.
+
+The current task contract is narrow: the task must be a named, already compiled function with exactly one parameter, and the constructor accepts one supported runtime argument. The child invokes that entry using the source-call ABI, writes its result and exception marker into the shared handle page, and exits. The parent waits with `wait4` (retrying `EINTR`), propagates a task exception at join, and unmaps the child stack after joining. The metadata page remains mapped so repeated joins can return the stored result; there is no handle-disposal operation yet, so that page remains allocated for the process lifetime.
+
+On the native target, `asyncJoin()` is currently a blocking join: the compiler maps it directly to the `wait4` path. It does not create a native Promise or schedule a continuation, despite the TypeScript-facing `Promise<Result>` type. The name and type should not be read as evidence of non-blocking asynchronous execution.
+
+This backend is a prototype and is not a selfhost MVP or bootstrap requirement. It can run kernel-scheduled tasks concurrently, but it does not yet provide full Linux thread-group semantics or a complete thread lifecycle. Treat it as experimental until thread-group flags and lifecycle, synchronization, handle disposal, and genuinely non-blocking join semantics are designed and tested.
+
 ## Stage0 boundary
 
 Stage0 is a seed and compatibility layer, not the main native frontend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then calls the shared compiler path. When Bun's shared-memory `Thread` API is unavailable, `stage0/bootstrap-seed.ts` installs `stage0/thread-shim.ts` in the seed compiler process. The shim uses the existing Worker parser worker; no selfhost compiler module imports or references it. This keeps Stage0 bootstrap parallel without changing code generation or the ELF backend. `bin/stage0 --legacy` retains a recovery backend while native bootstrap is incomplete.
