@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 test("compiler lowers omitted classic for clauses", () => {
   for (const source of [
@@ -45,4 +45,23 @@ test("prefix increment and decrement update the variable", () => {
     expect(Array.from(ctx.warnings)).toEqual([]);
     expect(code).not.toEqual(baselineCode);
   }
+});
+
+test("function loops defer the update until after the body and on continue", async () => {
+  const result = await compileAndRun(`
+    function copy(source: number[], target: Uint8Array, offset: number) {
+      for (let index = 0; index < source.length; index++) {
+        if (index === 1) continue;
+        target[offset++] = source[index];
+      }
+      return offset;
+    }
+    const out = new Uint8Array(3);
+    const count = copy([11, 22, 33], out, 0);
+    console.log(count);
+    console.log(out[0]);
+    console.log(out[1]);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("2\n11\n33\n");
 });

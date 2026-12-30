@@ -4,6 +4,8 @@ import { compile, compileAndRun } from "../harness";
 
 function hasInt32Immediate(bytes: Uint8Array, extension: number, immediate: number): boolean {
   for (let offset = 0; offset < bytes.length; offset++) {
+    // A 64-bit REX.W prefix belongs to the following 83 opcode.
+    if (offset > 0 && (bytes[offset - 1] & 0xf8) === 0x48) continue;
     let cursor = offset;
     if (bytes[cursor] === 0x41) cursor++;
     if (bytes[cursor] !== 0x83 || cursor + 2 >= bytes.length) continue;
@@ -49,5 +51,5 @@ test("32-bit loop counter preserves the final JavaScript number", async () => {
   `);
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
-  expect(result.stdout).toBe("2147483647\\n4294967291\\n");
+  expect(result.stdout).toBe("2147483647\n4294967291\n");
 });

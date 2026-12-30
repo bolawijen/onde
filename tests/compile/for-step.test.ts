@@ -11,6 +11,6 @@ test("classic for applies a compound increment before checking the next conditio
   `);
 
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("3\\n");
+  expect(result.stdout).toBe("3\n");
   expect(result.stderr).toBe("");
 });

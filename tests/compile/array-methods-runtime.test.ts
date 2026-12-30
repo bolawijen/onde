@@ -84,3 +84,15 @@ test("nested array access reads an element through both indexes", async () => {
   expect(result.stdout).toBe("");
   expect(result.stderr).toBe("");
 });
+
+test("computed push values preserve the array receiver in a binding register", async () => {
+  const result = await compileAndRun(`
+    const rows = [17];
+    let value = 21;
+    rows.push(value + 1);
+    console.log(rows[0]);
+    console.log(rows[1]);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("17\n22\n");
+});
