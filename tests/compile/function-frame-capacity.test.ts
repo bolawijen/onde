@@ -95,3 +95,32 @@ test("function object pointers use allocated register homes", () => {
   expect(ctx.nameLocationRegisters[0]).toBe(3);
 });
 
+
+test("successive function locals reuse a dead parameter and avoid frame spills", () => {
+  const ctx = compile(`
+    function chain(seed: number) {
+      let a = seed + 1; let b = a + 1; let c = b + 1;
+      let d = c + 1; let e = d + 1; let f = e + 1;
+      return f;
+    }
+  `);
+  expect(ctx.nameLocationKinds).toEqual(Array(7).fill(NAME_LOCATION_REGISTER));
+  expect(ctx.nameLocationRegisters).toEqual([3, 12, 3, 12, 3, 12, 3]);
+});
+
+test("function loop inputs remain live across the backedge after earlier homes expire", () => {
+  const ctx = compile(`
+    function accumulate(seed: number) {
+      let a = seed + 1; let b = a + 1; let c = b + 1;
+      let sum = 0;
+      for (let i = 0; i < 5; i++) {
+        sum = sum + c;
+        let next = sum + 1;
+        sum = next;
+      }
+      return sum;
+    }
+  `);
+  expect(ctx.nameLocationKinds).toEqual(Array(7).fill(NAME_LOCATION_REGISTER));
+  expect(new Set(ctx.nameLocationRegisters.slice(3)).size).toBe(4);
+});
