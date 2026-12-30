@@ -5,7 +5,7 @@ import { eat } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { readAnnotation, skipTypeDeclaration } from "../../node_modules/compiler/types";
 import { createContext } from "../../node_modules/codegen/context";
-import { setParameterType } from "../../node_modules/codegen/builtin-values";
+import { setParameterType, scalarBindingFlags, restoreScalarBinding } from "../../node_modules/codegen/binding-types";
 import { writeIntern } from "../../node_modules/codegen/name";
 
 function context(source: string) {
@@ -72,4 +72,16 @@ test("CompileContext parameters expose SoA fields", () => {
   const id = writeIntern("compileCtx", ctx);
   setParameterType(id, "CompileContext", ctx);
   expect(ctx.contextParams[id]).toBe(1);
+});
+
+
+test("BigInt parameters retain their scalar binding through restore", () => {
+  const ctx = createContext();
+  const id = writeIntern("value", ctx);
+  setParameterType(id, "bigint", ctx);
+  const flags = scalarBindingFlags(id, ctx);
+  expect(ctx.bigintVars[id]).toBe(1);
+  ctx.bigintVars[id] = 0;
+  restoreScalarBinding(id, flags, ctx);
+  expect(ctx.bigintVars[id]).toBe(1);
 });
