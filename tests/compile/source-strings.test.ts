@@ -191,3 +191,18 @@ test("constant indexes use UTF-16 units and reject both bounds", () => {
   expect(readArgString(1, 0, ctx)).toBe("undefined");
   expect(readArgString(2, 0, ctx)).toBe("undefined");
 });
+
+test("runtime charCodeAt counts UTF-16 positions across UTF-8 widths", async () => {
+  const text = "Aé水🍃Z";
+  const result = await compileAndRun(`
+    const text = Bun.argv[2];
+    for (let i = 0; i < 6; i++) {
+      const code = text.charCodeAt(i);
+      console.log(code);
+    }
+    const far = text.charCodeAt(100000000);
+  `, { args: [text] });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe(Array.from({ length: text.length }, (_, i) =>
+    text.charCodeAt(i) + "\n").join(""));
+});
