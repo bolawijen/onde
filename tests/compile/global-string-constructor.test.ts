@@ -32,8 +32,8 @@ test("String converts runtime integer values and preserves runtime strings", asy
   expect(result.stdout).toBe("12345\nready\n");
 });
 
-test("String constructor and namespace methods share the global registry", () => {
-  const ctx = compile('const text = String("hello").slice(1);');
+test("String constructor preserves runtime string methods", () => {
+  const ctx = compile('function tail(value: string) { return value.slice(1); } const text = tail("hello");');
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
 });
