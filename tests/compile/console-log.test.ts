@@ -5,9 +5,14 @@ import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
 import { createContext } from "../../node_modules/codegen/context";
 import { resolveMember } from "../../node_modules/compiler/plugin";
-import { resolveGlobalMember } from "../../node_modules/global/host";
+import { resolveGlobalMember as resolveGlobalMemberById } from "../../node_modules/codegen/global-modules";
+import { writeIntern } from "../../node_modules/codegen/name";
 import { compileAndRun } from "../harness";
 
+
+function globalMember(specifier: string, member: string, ctx = createContext()) {
+  return resolveGlobalMemberById(writeIntern(specifier, ctx), writeIntern(member, ctx), ctx);
+}
 
 test("console.log prints a numeric literal", async () => {
   const result = await compileAndRun("console.log(7);");
@@ -51,8 +56,8 @@ test("console.log resolves through the global registry", async () => {
 
     expect(context.objectLayouts).toEqual([]);
     expect(context.builtins).toEqual([]);
-    expect(resolveGlobalMember("console", "log")).toBeFunction();
-    expect(resolveGlobalMember("console", "error")).toBeFunction();
+    expect(globalMember("console", "log", context)).toBeFunction();
+    expect(globalMember("console", "error", context)).toBeFunction();
     expect(resolveMember("console", "log", context)).toBeUndefined();
     expect(context.modules[0]).toEqual([]);
   } finally {
