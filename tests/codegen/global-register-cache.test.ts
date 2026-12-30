@@ -6,6 +6,7 @@ import {
   updateNameByOne,
   variableDestination,
 } from "../../node_modules/codegen/eval-storage";
+import { loadNameLocation } from "../../node_modules/codegen/local-storage";
 import { writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 
 function referencedGlobal() {
@@ -37,4 +38,18 @@ test("increment of a function-referenced global updates its data slot", () => {
   expect(updateNameByOne(name, true, ctx)).toBe(true);
   const bytes = Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length));
   expect(bytes.join(",")).toContain([0x49, 0x83, 0xc2, 1].join(","));
+});
+
+test("cached global reads use the callee-saved register", () => {
+  const ctx = createContext();
+  const name = writeIntern("cached", ctx);
+  const location = writeNameLocation(name, ctx)!;
+  const register = ctx.nameLocationRegisters[location];
+
+  expect(register).toBe(12);
+  loadNameLocation(register, location, undefined, ctx);
+  expect(ctx.instructs.length).toBe(0);
+  loadNameLocation(0, location, undefined, ctx);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length)))
+    .toEqual([0x4c, 0x89, 0xe0]);
 });
