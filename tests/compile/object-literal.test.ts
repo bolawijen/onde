@@ -208,3 +208,16 @@ test("Arena object assignment emits a store before reading the second slot", () 
   expect(write).toBeGreaterThan(allocation);
   expect(read).toBeGreaterThan(write);
 });
+
+
+test("source object returns accept contextual keyword shorthand properties", () => {
+  const ctx = compile(
+    "function createRecord(type) { const value = 2; const objectId = 3; const binding = 4; return { type, value, objectId, binding }; }",
+  );
+  const layout = ctx.funcReturnLayouts[0];
+  const slot = objectPropertySlot(layout, "type", ctx);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(layout).toBeGreaterThanOrEqual(0);
+  expect(slot).toBeGreaterThanOrEqual(0);
+});
