@@ -45,16 +45,17 @@ test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => 
   `, { flags: FLAG_REGISTER_ONLY_GLOBALS });
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const scanSource = new TextEncoder().encode(`
-    let x = 105 | 0;
-    let y = 42 | 0;
     for (let i = 0; i < 100; i++) {
       x = (x * 31 + y) | 0;
     }
   `);
+  const initial = compile("let x = 105 | 0; let y = 42 | 0;", {
+    flags: FLAG_REGISTER_ONLY_GLOBALS,
+  });
   const scan = createParseContext(new Bytes(scanSource));
   const headerEnd = new TextDecoder().decode(scanSource).indexOf("; i < 100;") + 1;
   scan.index = headerEnd;
-  expect(int32AccumulatorTarget(scan, ctx)).toBe(readIntern("x", ctx));
+  expect(int32AccumulatorTarget(scan, initial)).toBe(readIntern("x", initial));
   const registers = [0, 2, 3, 6, 7, 8, 9, 12, 13, 14, 15];
   const modrm = (destination: number, source: number) =>
     0xc0 | ((source & 7) << 3) | (destination & 7);
