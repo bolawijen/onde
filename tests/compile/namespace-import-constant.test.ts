@@ -2,6 +2,19 @@ import { expect, test } from "bun:test";
 import { getByteBuffer } from "../../node_modules/bytes/access";
 import { compileModules } from "./compile";
 
+test("namespace import records its module edge without emitting instructions", async () => {
+  const baseline = await compileModules({ "entry.ts": "" });
+  const context = await compileModules({
+    "entry.ts": 'import * as typed from "Uint8Array";',
+  });
+  const length = context.instructs.length;
+  expect(length).toBe(baseline.instructs.length);
+  expect(getByteBuffer(context.instructs).subarray(0, length))
+    .toEqual(getByteBuffer(baseline.instructs).subarray(0, baseline.instructs.length));
+  expect(context.localModuleSpecs).toEqual(["Uint8Array"]);
+  expect(context.imports).toEqual([-1]);
+});
+
 test("namespace import resolves a global typed-array constant at compile time", async () => {
   const context = await compileModules({
     "entry.ts": 'import * as typed from "Uint8Array"; typed.BYTES_PER_ELEMENT;',
