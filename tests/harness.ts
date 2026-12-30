@@ -8,15 +8,6 @@ import { createParseContext } from "../node_modules/parser/parse";
 import createContext, { type CompileContext } from "../node_modules/codegen/context";
 import { Bytes } from "../node_modules/bytes";
 import { SyntaxKind } from "../node_modules/syntax";
-import { parseAstSource } from "./support/parser/typescript";
-import { AstTable, nodeLength } from "../node_modules/ast";
-
-type AstTableProxy = AstTable & {
-  identify: (search: string) => number;
-  indexOf: {
-    Identifier: (search: string) => number;
-  };
-};
 
 export function toBytes(ascii: string): Bytes {
   const source = new Bytes(ascii.length);
@@ -27,57 +18,6 @@ export function toBytes(ascii: string): Bytes {
     source.push(byte);
   }
   return source;
-}
-
-export function parse(src: string): AstTableProxy {
-  const ast = parseAstSource(src) as any;
-
-  ast.identify = (search: string) => {
-    const s = toBytes(search);
-    return ast.kinds.findIndex((k: number, i: number) =>
-      k === SyntaxKind.Identifier &&
-      nodeLength(ast, i) === s.length &&
-      Array.from({ length: s.length }, (_, j) => ast.source.getUint8(ast.starts[i] + j) === s.getUint8(j)).every(Boolean)
-    );
-  };
-
-  ast.indexOf = new Proxy({}, {
-    get(_target, p: string) {
-      switch ((SyntaxKind as any)[p]) {
-        case SyntaxKind.Identifier:
-          return (search: string) => ast.starts[ast.identify(search)];
-      }
-    }
-  });
-
-  return ast;
-}
-
-// Test-only views reconstruct the old convenience columns from the packed
-// child links. The production AST keeps only first-child and next-sibling.
-export function parentIndices(ast: AstTable): number[] {
-  const parents = new Array<number>(ast.nodeCount[0]).fill(-1);
-  for (let parent = 0; parent < ast.nodeCount[0]; parent++) {
-    for (let child = ast.firstChildren[parent]; child !== -1; child = ast.nextSiblings[child])
-      parents[child] = parent;
-  }
-  return parents;
-}
-
-export function lastChildIndices(ast: AstTable): number[] {
-  return Array.from(ast.firstChildren, (_child, parent) => {
-    let child = ast.firstChildren[parent];
-    if (child === -1) return -1;
-    while (ast.nextSiblings[child] !== -1) child = ast.nextSiblings[child];
-    return child;
-  });
-}
-
-export function statementIndices(ast: AstTable): number[] {
-  const statements: number[] = [];
-  for (let child = ast.firstChildren[0]; child !== -1; child = ast.nextSiblings[child])
-    statements.push(child);
-  return statements;
 }
 
 function resetParserContext(parseCtx: ReturnType<typeof createParseContext>): void {
@@ -103,18 +43,6 @@ export function compile(src: string, initial: Partial<CompileContext> = {}): Com
   const source = new Bytes(new TextEncoder().encode(src));
   const parseCtx = createParseContext(source);
   const importSpecifiers = scanModuleSpecifiers(source, parseCtx, false);
-  resetParserContext(parseCtx);
-  compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
-  return compileCtx;
-}
-
-/** Recompile an AST test fixture from its original bytes through the selfhost parser. */
-export function compileTable(
-  table: AstTable,
-  compileCtx: CompileContext = testContext(),
-): CompileContext {
-  const parseCtx = createParseContext(table.source);
-  const importSpecifiers = scanModuleSpecifiers(table.source, parseCtx, false);
   resetParserContext(parseCtx);
   compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
   return compileCtx;

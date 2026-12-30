@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../../harness";
-import { SyntaxKind } from "../../../node_modules/syntax";
+import { compile } from "../../harness";
 
 function hasImmediate(bytes: number[], value: number): boolean {
   for (let index = 0; index + 5 < bytes.length; index++) {
@@ -16,16 +15,10 @@ function hasImmediate(bytes: number[], value: number): boolean {
 }
 
 
-test("native parser stores try/catch without a binding as a catch block", () => {
-  const ast = parse('try { throw "stop"; } catch { let recovered = 1; }');
-  const statement = ast.firstChildren[0];
-  const tryBody = ast.firstChildren[statement];
-  const clause = ast.nextSiblings[tryBody];
-  const catchBody = ast.firstChildren[clause];
-
-  expect(ast.kinds[statement]).toBe(SyntaxKind.TryStatement);
-  expect(ast.kinds[clause]).toBe(SyntaxKind.CatchClause);
-  expect(ast.kinds[catchBody]).toBe(SyntaxKind.Block);
+test("selfhost parser accepts a catch block without a binding", () => {
+  const ctx = compile('try { throw "stop"; } catch { let recovered = 1; }');
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("explicit throw branches into a native catch block", () => {

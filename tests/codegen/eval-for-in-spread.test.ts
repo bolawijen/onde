@@ -1,16 +1,16 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../harness";
+import { compile } from "../harness";
 import { readIntern } from "../../node_modules/codegen/name";
 import { readU32 } from "../../node_modules/codegen/args";
-import { SyntaxKind } from "../../node_modules/syntax";
 
 function lastBoundKey(ctx: ReturnType<typeof compile>, name = "key"): number {
   return readU32(ctx.stringVals, readIntern(name, ctx)) ?? -1;
 }
 
-test("native parser represents for-in object spreads with SpreadAssignment", () => {
-  const ast = parse("for (const key in { ...{ first: 1 } }) {}");
-  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.SpreadAssignment);
+test("selfhost parser expands an object spread in a for-in source", () => {
+  const ctx = compile("for (const key in { ...{ first: 1 } }) {}");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(lastBoundKey(ctx)).toBe(readIntern("first", ctx) + 1);
 });
 
 test("for-in expands nested object literal spreads and preserves key insertion order", () => {

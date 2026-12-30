@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { compile } from "../harness";
 
-test("parser keeps numeric separator literals in for-of array values", () => {
-  const ast = parse("for (const value of [1_000, ...[2_000]]) {}");
-  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.NumericLiteral);
+test("selfhost parser consumes numeric separators in for-of array values", () => {
+  const ctx = compile("for (const value of [1_000, ...[2_000]]) { let result = value; }");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("for-of parses numeric separators in array literals and nested spreads", () => {

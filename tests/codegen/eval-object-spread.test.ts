@@ -1,12 +1,16 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../harness";
+import { compile } from "../harness";
 import { readIntern } from "../../node_modules/codegen/name";
 import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
-import { SyntaxKind } from "../../node_modules/syntax";
 
-test("native parser represents object spread with SpreadAssignment", () => {
-  const ast = parse("let state = { ...{ value: 7 } };");
-  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.SpreadAssignment);
+test("selfhost parser expands a direct object spread", () => {
+  const ctx = compile("let state = { ...{ value: 7 } };");
+  const stateId = readIntern("state", ctx);
+  const layout = ctx.objectLayouts[stateId];
+  const valueSlot = objectPropertySlot(layout, "value", ctx);
+  expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_NUMBER);
+  expect(ctx.objectPropValues[valueSlot]).toBe(7);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("object lowering expands nested literal spreads and keeps last-write wins", () => {

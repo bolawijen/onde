@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../harness";
+import { compile } from "../harness";
 import { readIntern } from "../../node_modules/codegen/name";
-import { SyntaxKind } from "../../node_modules/syntax";
 
-test("native parser represents array spread with SpreadElement", () => {
-  const ast = parse("let values = [1, ...[2, 3], 4];");
-  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.SpreadElement);
+test("selfhost parser expands a direct nested array spread", () => {
+  const ctx = compile("let values = [1, ...[2, 3], 4];");
+  const valuesId = readIntern("values", ctx);
+  expect(ctx.arrayVars[valuesId]).toBe(1);
+  expect(ctx.bufferLengths[valuesId]).toBe(4);
+  expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("array lowering expands nested array literal spreads recursively", () => {

@@ -1,12 +1,21 @@
 import { expect, test } from "bun:test";
 import * as ts from "../../stage0/compiler/typescript";
-import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { compile } from "../harness";
 import { parseStage0 } from "../support/stage0";
+import { Bytes } from "../../node_modules/bytes";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { scanModuleExports } from "../../node_modules/parser/module-exports";
+import { scanModuleSpecifiers } from "../../node_modules/parser/module-specifiers";
 
-test("native parser represents export clauses as ExportDeclaration", () => {
-  const ast = parse("export { value as result }; export * from './dependency';");
-  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.ExportDeclaration);
+test("selfhost scanners retain named export aliases and re-export specifiers", () => {
+  const text = "export { value as result }; export * from './dependency';";
+  const source = new Bytes(0);
+  source.writeUtf8(text);
+  const names: string[] = [];
+  const targets: string[] = [];
+  scanModuleExports(source, names, targets, createParseContext(source));
+  expect({ names, targets }).toEqual({ names: ["result"], targets: ["value"] });
+  expect(scanModuleSpecifiers(source, createParseContext(source), false)).toEqual(["./dependency"]);
 });
 
 test("local export clauses do not emit machine code or lowering warnings", () => {

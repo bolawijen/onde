@@ -1,11 +1,10 @@
 import { expect, test } from "bun:test";
-import { compile, parse } from "../harness";
-import { SyntaxKind } from "../../node_modules/syntax";
+import { compile } from "../harness";
 
-test("native parser represents interface and type alias as syntax-only nodes", () => {
-  const ast = parse("interface Shape { value: number } type Count = number;");
-  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.InterfaceDeclaration);
-  expect(Array.from(ast.kinds).slice(0, ast.nodeCount)).toContain(SyntaxKind.TypeAliasDeclaration);
+test("selfhost parser consumes interface and type alias declarations without code", () => {
+  const ctx = compile("interface Shape { value: number } type Count = number;");
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBe(0);
 });
 
 test("interface and type alias declarations are erased before native lowering", () => {
