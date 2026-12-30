@@ -9,17 +9,20 @@ const TIMED_END = "// @arena:time-end";
 /** Validation and benchmark programs both expose computed results once. */
 export function arenaRunSource(
   source: string, resultType: ArenaResultType, stage: ArenaRunStage,
-  targetKey?: string, timed = false,
+  targetKey?: string, timed = false, calibrationPairs = TIMER_CALIBRATION_PAIRS,
 ): string {
   if (stage === "validation")
     return resultType === "direct" ? source : source + "\nconsole.log(result);\n";
 
   let output = source;
   if (timed) {
+    if (!Number.isSafeInteger(calibrationPairs) || calibrationPairs <= 0 ||
+        calibrationPairs > 128)
+      throw new Error("Timer calibration pair count must be between 1 and 128");
     if (output.split(TIMED_START).length !== 2 || output.split(TIMED_END).length !== 2)
       throw new Error("Timed Arena case must have exactly one start and end marker");
     const now = targetKey === "onde" ? "Bun.nanoseconds()" : "performance.now()";
-    const calibration = Array.from({ length: TIMER_CALIBRATION_PAIRS }, (_, index) =>
+    const calibration = Array.from({ length: calibrationPairs }, (_, index) =>
       "const __arenaTimerStart" + index + " = " + now + ";\n" +
       "const __arenaTimerEnd" + index + " = " + now + ";\n" +
       "const __arenaTimerPair" + index + " = __arenaTimerEnd" + index +
@@ -27,11 +30,10 @@ export function arenaRunSource(
     ).join("\n");
     output = output.replace(TIMED_START, calibration + "\nconst __arenaStart = " + now + ";");
     output = output.replace(TIMED_END, "const __arenaElapsed = " + now + " - __arenaStart;");
-    const calibrationTotal = Array.from({ length: TIMER_CALIBRATION_PAIRS }, (_, index) =>
+    const calibrationValues = Array.from({ length: calibrationPairs }, (_, index) =>
       "__arenaTimerPair" + index,
-    ).join(" + ");
-    output += "\nconst __arenaTimerPairTotal = " + calibrationTotal +
-      ";\nconsole.log(__arenaElapsed);\nconsole.log(__arenaTimerPairTotal);\n";
+    ).join(' + "," + ');
+    output += "\nconsole.log(__arenaElapsed);\nconsole.log(" + calibrationValues + ");\n";
   }
   if (resultType !== "direct") output += "\nconsole.log(result);\n";
   return output;

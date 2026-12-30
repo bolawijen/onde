@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
-import { executionObservation } from "./timing";
+import { executionObservation, TIMER_CALIBRATION_PAIRS } from "./timing";
 import { throughput } from "./throughput";
 import { summarizeSamples } from "./statistics";
 
@@ -48,16 +48,21 @@ interface TargetResult {
   processP95Ms?: number;
   processMadMs?: number;
   processCvPercent?: number;
+  processRobustCvPercent?: number;
   processNoise?: "low" | "moderate" | "high";
   executionMedianMs?: number;
   executionStddevMs?: number;
   executionP95Ms?: number;
   executionMadMs?: number;
   executionCvPercent?: number;
+  executionRobustCvPercent?: number;
   executionNoise?: "low" | "moderate" | "high";
   timerPairMedianNs?: number;
   timerPairP95Ns?: number;
+  timerPairMadNs?: number;
   timerPairCvPercent?: number;
+  timerPairRobustCvPercent?: number;
+  timerPairNoise?: "low" | "moderate" | "high";
 }
 
 const arenaDir = import.meta.dir;
@@ -77,9 +82,14 @@ const manifest = await Bun.file(manifestPath).json() as {
     executionRuns?: number;
     noiseModerateCvPercent?: number;
     noiseHighCvPercent?: number;
+    timerCalibrationPairs?: number;
   };
   operandFile: { path: string; content: string; probe: string };
 };
+const timerCalibrationPairs = manifest.methodology.timerCalibrationPairs ?? TIMER_CALIBRATION_PAIRS;
+if (!Number.isSafeInteger(timerCalibrationPairs) ||
+    timerCalibrationPairs <= 0 || timerCalibrationPairs > 128)
+  throw new Error("Arena timerCalibrationPairs must be between 1 and 128");
 const arenaCase = manifest.cases.find((entry) => entry.file === caseName);
 
 if (!arenaCase || !existsSync(casePath))
@@ -262,7 +272,8 @@ for (const target of targets) {
       generatedDir, caseName.replace(/\.ts$/, "." + target.key + ".benchmark.ts"),
     );
     await Bun.write(benchmarkTargetPath, arenaRunSource(
-      source, arenaCase.resultType, "benchmark", target.key, arenaCase.timing === "execution",
+      source, arenaCase.resultType, "benchmark", target.key,
+      arenaCase.timing === "execution", timerCalibrationPairs,
     ));
     let validationCommandPath = validationPath;
     let benchmarkCommandPath = benchmarkTargetPath;
@@ -288,7 +299,7 @@ for (const target of targets) {
       for (let warmup = 0; warmup < warmups; warmup++) {
         prepareFixtures("benchmark");
         const warmRun = await capture(targetCommand(target, benchmarkCommandPath));
-        const warmObservation = executionObservation(warmRun.stdout, target.key);
+        const warmObservation = executionObservation(warmRun.stdout, target.key, timerCalibrationPairs);
         const warmObserved = { ...warmRun, stdout: warmObservation.stdout };
         const warmError = validateOutput("benchmark", warmObserved) ?? checkFiles();
         if (warmError) throw new Error("execution warmup " + (warmup + 1) + ": " + warmError);
@@ -299,10 +310,10 @@ for (const target of targets) {
     const benchmarkPreflight = await capture(targetCommand(target, benchmarkCommandPath));
     let benchmarkObserved = benchmarkPreflight;
     if (arenaCase.timing === "execution") {
-      const observation = executionObservation(benchmarkPreflight.stdout, target.key);
+      const observation = executionObservation(benchmarkPreflight.stdout, target.key, timerCalibrationPairs);
       benchmarkObserved = { ...benchmarkPreflight, stdout: observation.stdout };
       executionSamples.push(observation.elapsedMs);
-      timerPairSamplesNs.push(observation.timerPairAverageNs);
+      timerPairSamplesNs.push(...observation.timerPairSamplesNs);
     }
     const benchmarkError = validateOutput("benchmark", benchmarkObserved) ?? checkFiles();
     if (benchmarkError) throw new Error(benchmarkError);
@@ -312,12 +323,12 @@ for (const target of targets) {
       for (let sample = 1; sample < executionRuns; sample++) {
         prepareFixtures("benchmark");
         const timedRun = await capture(targetCommand(target, benchmarkCommandPath));
-        const timedObservation = executionObservation(timedRun.stdout, target.key);
+        const timedObservation = executionObservation(timedRun.stdout, target.key, timerCalibrationPairs);
         const observed = { ...timedRun, stdout: timedObservation.stdout };
         const error = validateOutput("benchmark", observed) ?? checkFiles();
         if (error) throw new Error("execution sample " + (sample + 1) + ": " + error);
         executionSamples.push(timedObservation.elapsedMs);
-        timerPairSamplesNs.push(timedObservation.timerPairAverageNs);
+        timerPairSamplesNs.push(...timedObservation.timerPairSamplesNs);
       }
       const executionSummary = summarizeSamples(
         executionSamples,
@@ -334,10 +345,14 @@ for (const target of targets) {
       result.executionP95Ms = executionSummary.p95;
       result.executionMadMs = executionSummary.mad;
       result.executionCvPercent = executionSummary.cvPercent;
+      result.executionRobustCvPercent = executionSummary.robustCvPercent;
       result.executionNoise = executionSummary.noise;
       result.timerPairMedianNs = timerSummary.median;
       result.timerPairP95Ns = timerSummary.p95;
+      result.timerPairMadNs = timerSummary.mad;
       result.timerPairCvPercent = timerSummary.cvPercent;
+      result.timerPairRobustCvPercent = timerSummary.robustCvPercent;
+      result.timerPairNoise = timerSummary.noise;
       if (arenaCase.iterations !== undefined)
         result.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, result.executionMedianMs);
     }
@@ -398,6 +413,7 @@ if (benchmarkCommands.length > 0) {
       targetResult.processMadMs = processSummary.mad;
       targetResult.processCvPercent = processSummary.cvPercent;
       targetResult.processNoise = processSummary.noise;
+      targetResult.processRobustCvPercent = processSummary.robustCvPercent;
       if (arenaCase.iterations !== undefined && targetResult.throughput === undefined)
         targetResult.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, targetResult.medianMs);
     }
