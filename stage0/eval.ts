@@ -165,7 +165,7 @@ function containsCall(node: ts.Node): boolean {
   const visit = (n: ts.Node): void => {
     if (found) return;
     if (n.kind === ts.SyntaxKind.CallExpression) { found = true; return; }
-    n.forEachChild(visit);
+    ts.forEachChild(n, visit);
   };
   ts.forEachChild(node, visit);
   return found;
