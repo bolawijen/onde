@@ -132,3 +132,33 @@ test("context column slices copy words and keep the receiver across a computed b
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("13\n2\n13\n21\n");
 });
+
+test("word column searches honor the start index and return membership or the first slot", async () => {
+  const slot = COMPILER_CONTEXT_FIELDS.indexOf("internStarts");
+  const result = await compileAndRun(`
+    function find(ctx: CompileContext, key: number) {
+      if (!ctx.internStarts.includes(key)) process.exit(1);
+      if (ctx.internStarts.includes(key, 4)) process.exit(2);
+      console.log(ctx.internStarts.indexOf(key, 1));
+      console.log(ctx.internStarts.indexOf(key, -1));
+    }
+    const columns = [${"0,".repeat(slot)}[7, 13, 7, 34]];
+    find(columns, 7);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("2\n-1\n");
+});
+
+test("string array search compares bytes across distinct argument buffers", async () => {
+  const result = await compileAndRun(`
+    function find(names: string[], key: string) {
+      if (!names.includes(key)) process.exit(1);
+      if (names.includes("missing")) process.exit(2);
+      console.log(names.indexOf(key, -2));
+    }
+    const rows = ["first", "second", "third"];
+    find(rows, Bun.argv[2]);
+  `, { args: ["second"] });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("1\n");
+});
