@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile, compileAndRun } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
-import { resolveGlobalMember } from "../../node_modules/global/host";
+import { resolveGlobalMember } from "../../node_modules/codegen/global-modules";
 import { createContext } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { resolveGlobalConstant } from "../../node_modules/symbols";
@@ -35,13 +35,16 @@ test("Number registers its complete namespace in the flat member range", () => {
     })).toBe(true);
 });
 
-test("host namespace lookup reads the flat member columns", () => {
+test("codegen global lookup reads the flat member columns", () => {
+  const context = createContext();
+  const resolve = (module: string, member: string) =>
+    resolveGlobalMember(writeIntern(module, context), writeIntern(member, context), context);
   const start = modules[2][moduleIndex];
   const callIndex = modules[4].indexOf("call", start);
   expect(callIndex).toBeLessThan(start + modules[3][moduleIndex]);
-  expect(resolveGlobalMember("Number", "call")).toBe(modules[5][callIndex]);
-  expect(resolveGlobalMember("Number", "not-a-member")).toBeUndefined();
-  expect(resolveGlobalMember("missing", "call")).toBeUndefined();
+  expect(resolve("Number", "call")).toBe(modules[5][callIndex]);
+  expect(resolve("Number", "not-a-member")).toBeUndefined();
+  expect(resolve("missing", "call")).toBeUndefined();
 });
 
 test("global compile-time constants resolve from SoA columns", () => {

@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { createModules, moduleDefinitions } from "../../node_modules/global/host";
-import { resolveGlobalMember } from "../../node_modules/global/host";
+import { createModules, moduleDefinitions } from "../../node_modules/global";
+
 import { createContext, MODULE_FUNCTION, MODULE_OBJECT } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
-import { resolveGlobalFunction, resolveGlobalMember as resolveGlobalNamespaceMember } from "../../node_modules/global/registry";
+import { resolveGlobalFunction, resolveGlobalMember as resolveGlobalNamespaceMember } from "../../node_modules/codegen/global-modules";
 
 const globalModules = moduleDefinitions;
 
@@ -48,6 +48,7 @@ test("global loader distinguishes callable modules from namespace objects", () =
 });
 
 test("global registry columns stay aligned and resolve namespace members", () => {
+  const compileContext = createContext();
   const moduleCount = globalModules[0].length;
   expect(globalModules[1]).toHaveLength(moduleCount);
   expect(globalModules[2]).toHaveLength(moduleCount);
@@ -67,7 +68,7 @@ test("global registry columns stay aligned and resolve namespace members", () =>
     const start = globalModules[2][moduleIndex];
     const memberIndex = globalModules[4].indexOf(member, start);
     expect(memberIndex).toBeLessThan(start + globalModules[3][moduleIndex]);
-    expect(resolveGlobalMember("console", member)).toBe(globalModules[5][memberIndex]);
+    expect(resolveGlobalNamespaceMember(writeIntern("console", compileContext), writeIntern(member, compileContext), compileContext)).toBe(globalModules[5][memberIndex]);
   }
 });
 
