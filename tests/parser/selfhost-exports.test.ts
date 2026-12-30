@@ -49,3 +49,10 @@ test("keyword aliases still check duplicates, bindings and separators", () => {
   expect(() => scan("export { item,, };")).toThrow("expected local identifier");
   expect(() => scan("export { item as delete next };")).toThrow("expected ',' or '}'");
 });
+
+test("variable exports are visible to named re-exports", () => {
+  expect(scan("export const Thread = createThread; export let count = 1; export var active;"))
+    .toEqual({ names: ["Thread", "count", "active"], targets: ["Thread", "count", "active"], specifiers: [] });
+  expect(() => scan("export const Thread = createThread; export { other as Thread };"))
+    .toThrow("duplicate exported identifier");
+});
