@@ -17,7 +17,6 @@ test("native tasks join by handle, including repeated and direct joins", async (
   expect(result.stdout).toBe("17\n42\n42\n12\n");
 });
 
-
 test("Thread is available as a direct global constructor", async () => {
   const result = await compileAndRun(`
     function run(arg: number): number { return arg + 1; }
@@ -25,7 +24,7 @@ test("Thread is available as a direct global constructor", async () => {
     console.log(task.asyncJoin());
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("42\\n");
+  expect(result.stdout).toBe("42\n");
 });
 
 test("a failed task reaches the joiner's exception handler", async () => {
