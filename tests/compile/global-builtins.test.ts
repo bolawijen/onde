@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { createModules, moduleDefinitions } from "../../node_modules/global/host";
 import { resolveGlobalMember } from "../../node_modules/global/host";
+import { createContext } from "../../node_modules/codegen/context";
+import { writeIntern } from "../../node_modules/codegen/name";
+import { resolveGlobalFunction } from "../../node_modules/global/registry";
 
 const globalModules = moduleDefinitions;
 
