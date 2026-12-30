@@ -1,172 +1,125 @@
 # Onde Compiler Roadmap
 
-> This roadmap separates current implementation from planned compiler targets. The verified bootstrap state is tracked in [BOOTSTRAP.md](./BOOTSTRAP.md).
+This roadmap follows the implemented source structure in [COMPILER_DESIGN.md](./COMPILER_DESIGN.md). Self-hosting status is tracked separately in [BOOTSTRAP.md](./BOOTSTRAP.md).
 
-## Project direction
+## Objective and constraints
 
-Onde is intended to become a self-hosted, multi-target compiler. The current compiler emits Linux x86-64 ELF executables. Future JavaScript targets and UI integrations will share its language frontend and semantic contracts.
+Build a self-hosted compiler with one byte-oriented frontend and shared language semantics. Keep target instruction generation and host/runtime interfaces separate. Linux x86-64 is the first native target.
 
-The main compiler path parses source into compiler-owned flat data and emits machine code. Its control-flow graph records basic blocks, edges, and use/def facts for analysis. Stage0 converts parser tokens into UTF-8 byte ranges in `ParseContext`. Both frontends use `eat(parseCtx)` and the same instruction emitter.
-
-Principles:
-
-- **Self-hosting:** the compiler must build itself, run the result, and rebuild to a stable output before the old parser path can be retired.
-- **One language frontend:** share parsing and language semantics across output targets.
-- **Explicit target contracts:** filesystem, process, browser, UI, and other host APIs belong to explicit target/runtime interfaces.
-- **Performance with evidence:** use repeatable benchmarks and profiles to guide optimization.
-- **SoA as a design preference:** use structure-of-arrays where it benefits access patterns and memory layout.
-- **Portable Stage0:** run Onde's seed and compatibility path on Bun and Node, with host runtime separate from the generated executable target.
-- **Bootstrap recovery:** keep the Stage0 compatibility/fallback paths while compiler bootstrap is blocked. Retire the old Stage0 backend only after compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass; treat the TypeScript fork/API as a separate product decision.
+- Native parsing remains AST-free and feeds direct target instruction generation; no general-purpose IR is planned.
+- Keep SoA tables for compiler metadata where they improve layout and traversal. Preserve aligned indices and integer source IDs.
+- Keep compiler symbols out of `global/`; runtime modules belong there.
+- Preserve every existing test case and assertion. Keep distinct syntax scenarios isolated.
+- Split by responsibility rather than growing catch-all files. Target at most 100 lines per source file where practical, without creating trivial wrappers.
+- Use responsibility-based names; avoid `emitX`, `lowerX`, `XLowering`, and `api` prefixes.
 
 ## Current architecture
 
-| Layer | Current implementation | Boundary / status |
+| Layer | Current implementation |
+| --- | --- |
+| CLI | `bin/onde` → `node_modules/onde`; one entry and output path |
+| Frontend | Native UTF-8 byte lexer and direct source reader in `parser/` and `compiler/` |
+| Module graph | Per-source parser workers; source-relative imports and supported exports, aliases, namespaces, and re-exports |
+| Compiler state | Shared `CompileContext` with aligned identifier, function, data, object, import, and patch columns |
+| Code generation | Direct x86-64 instruction writing in `codegen/`; no retained source IR |
+| Output | Linux x86-64 ELF with RX code, RW data, and non-executable stack |
+| Seed | Stage0 token adapter and legacy recovery path |
+| Runtime | Builtins in `global/`, `fs/`, and `bun/`; currently coupled to native compile state |
+| Other targets | Browser, Node, Bun JavaScript, and GTK/native UI are planned, not implemented |
+
+## Execution order
+
+### P0 — Advance native compiler bootstrap
+
+On parent revision `0fb7f591`, CI #6255 reported 560 tests passed, 0 failed, 30 Arena syntax-isolation cases passed, and both Stage0 smoke paths passed. Native compiler-source bootstrap stopped at unresolved `parseCtx.index` in `compiler/instruction.ts`.
+
+Commit `3d4ba22` added explicit `ParseContext` field metadata in `parser/context-fields.ts` and wired it into `codegen/context-fields.ts`. CI #6257 moved past that field-resolution point but stopped later on a parser statement error in `parser/lexer.ts`. Commit `284f73a` then rewrote parser cursor updates as explicit assignments. CI #6258 now advances through that source and fails at `unsupported binary operation` in `compiler/instruction.ts:556–558`.
+
+Work:
+1. Trace the unsupported expression to its exact operator and operand forms in compiler source; determine whether the missing piece is operator recognition, operand classification, or a code-generation operation.
+2. Add the smallest focused support needed for that source construct, with isolated syntax coverage and no unrelated cases combined.
+3. Keep scalar, byte-buffer, and array ParseContext field reads/writes covered by focused tests.
+4. Re-run unit, parser, compile, codegen, Arena isolation, and full bootstrap after each foundational fix.
+5. Keep diagnostics attached to the originating source position and avoid masking child-expression failures.
+6. Once Stage2 builds, verify Stage2 execution, Stage2→Stage3 rebuild, Stage3→Stage4 rebuild, smoke output, and byte-for-byte fixed-point output.
+7. Record exact passing commit and results in `BOOTSTRAP.md`.
+
+**Latest CI #6258:** 560 tests pass, 0 fail across 117 files; Arena syntax isolation passes 30/30; Stage0 default and legacy smoke paths pass; native compiler-source bootstrap still fails.  
+[CI #6258](https://github.com/bolawijen/onde/actions/runs/52695722562)
+
+**Exit gate:** Stage2, Stage3, Stage4, and fixed-point checks pass on one revision; all regression suites pass on that same revision; the main path uses the Onde parser.
+
+### P1 — Stabilize parser and compiler ownership
+
+1. Make `parser/context.ts` the only owner of `ParseContext`; lexer and parser modules import the shared type.
+2. Keep mutable cursor, token, scanner, and module-scan state in that per-file context.
+3. Split `compiler/instruction.ts` by source responsibility. Keep source-shape decisions in `compiler/*`; put machine operations, object layouts, calls, register work, frames, and patching in focused `codegen/*` files.
+4. Keep `addInstructs` as a narrow source-dispatch boundary, not a home for unrelated machine operations.
+5. Split large cohesive modules progressively, aiming for the 100-line file limit where practical.
+6. Keep identity tables in compiler/symbol ownership modules; `global/` remains the runtime module surface.
+7. Move tests without losing any case or assertion; never combine independent syntax scenarios.
+
+**Exit gate:** one parser-context definition, clear compiler/codegen ownership, preserved test inventory, isolated syntax cases, and all suites green.
+
+### P2 — Make production storage and allocation CFG-aware
+
+1. Keep binding IDs, intern IDs, local slots, control-flow slots, virtual values, physical registers, and spill slots distinct.
+2. Record flat basic-block, successor, instruction-use, and instruction-definition columns as direct code generation proceeds. These columns are analysis metadata, not an executable IR.
+3. Run fixed-point liveness over the actual production control-flow graph, not synthetic whole-function intervals.
+4. Feed resulting live intervals to linear scan and make value locations explicit at reads and writes.
+5. Place spill stores/reloads at definitions and uses; size frames from actual locals, control-flow state, and spills.
+6. Validate correctness across calls, branches, loops, joins, nested scopes, objects, arrays, and exception paths.
+
+**Exit gate:** production allocation consumes CFG-derived liveness, and generated pressure tests pass with spills and control-flow joins.
+
+### P3 — Close native language, module, and host semantics
+
+1. Expand syntax based on compiler-source needs and real programs.
+2. Specify import/export identity, aliases, namespace imports, re-exports, cycles, type-only erasure, and package resolution.
+3. Keep source-relative resolution as the current contract until package resolution has explicit rules and tests.
+4. Define stable object, array, typed-array, byte-buffer, string, and memory layouts.
+5. Specify builtin behavior and accepted call shapes; test supported and rejected forms independently.
+6. Put filesystem, process, argv, environment, clocks, memory services, and executable output behind host/runtime contracts.
+7. Decouple builtin registration from the native `CompileContext` before adding another backend.
+8. Extend native relocation/addressing beyond the current absolute imm32 range before claiming support for large images.
+
+**Exit gate:** supported language and host behavior is documented, unsupported forms have deliberate diagnostics, and module/runtime tests cover the contract.
+
+### P4 — Add JavaScript output targets
+
+Target selection belongs in build configuration, not source parsing. Share frontend and language semantics while keeping target instruction writers and host libraries specific.
+
+| Target | Output | Status |
 | --- | --- | --- |
-| CLI | `bin/onde` and `node_modules/onde/index.ts` | The CLI accepts the entry source directly; it has no subcommands. |
-| Frontend | `node_modules/parser`, `node_modules/syntax` | Onde source lexer and parser for the supported language subset. |
-| Module loading | `node_modules/compiler` and `node_modules/codegen/module-*` | Source-relative module graph and the implemented import/linking subset. |
-| Lowering and codegen | `node_modules/codegen` | Direct x86-64 instruction emission for the supported subset. |
-| Executable | ELF writer in `node_modules/codegen/elf.ts` and compiler orchestration | Linux x86-64 output. |
-| Builtins | `node_modules/global`, `node_modules/fs`, `node_modules/bun` | Builtin module and plugin emitters for implemented APIs and argument shapes. |
-| Stage0 frontend adapter | `stage0`, default `bin/stage0` | Supplies token kinds and byte spans to the shared module graph and instruction reader. Bun and Node (`tsx`) emit Linux x86-64 ELF. |
-| Legacy Stage0 backend | `bin/stage0 --legacy`, legacy modules under `stage0/` | Recovery path for building and validating Onde until compiler bootstrap passes. |
-| TypeScript fork/API | `stage0/compiler`, `stage0/lib` | Retained TypeScript compiler/API source and declarations; separate from Onde's legacy Stage0 backend. |
-| Register allocator | `node_modules/codegen/register-allocation.ts` | Tests cover liveness and linear scan on flat CFG/use/def tables. Production gives bindings conservative whole-function homes; the next step is CFG-derived allocation. |
+| Native | Linux x86-64 ELF | Current |
+| Browser | JavaScript | Planned |
+| Node.js | JavaScript | Planned |
+| Bun | JavaScript | Planned |
 
-## Historical verified snapshot
+**Exit gate:** the same language conformance cases run across native and JavaScript outputs, with target-specific host APIs tested separately.
 
-On 19 December 2026, commit `44f8b8546fedd7f6036e46e2f9154045465e71d0` had these results:
+### P5 — Add shared UI authoring and platform renderers
 
-- Unit, parser, compile, and codegen suites passed in [CI #4799](https://github.com/bolawijen/onde/actions/runs/50458555649).
-- The retained Stage0 smoke test passed.
-- Compiler bootstrap failed on the first compiler-source build with 320 unsupported lowering diagnostics. See [BOOTSTRAP.md](./BOOTSTRAP.md).
-- [Arena #183](https://github.com/bolawijen/onde/actions/runs/50458555633) completed 22/22 benchmark cases, including scriptc runtime checks and filesystem syscall checks.
+Use Svelte as the planned component-authoring path. Browser rendering owns DOM, CSS, browser lifecycle, events, and assets. Native UI owns window lifecycle, event loop, input, accessibility, layout, drawing, clipboard, and resources. GTK is an initial native renderer candidate; keep DOM/WebView assumptions out of the native renderer.
 
-Arena performance is tracked separately from compiler correctness and bootstrap. Its current measurement includes process startup.
+**Exit gate:** shared component behavior has explicit browser/native contracts and cross-target tests. Start after JavaScript output and host boundaries exist.
 
-This snapshot predates the current branch. Run bootstrap and regression gates on the current revision before recording its verified status.
+### P6 — Improve developer workflow
 
-## Roadmap phases
+Add watch mode, project test discovery, configuration, stable diagnostics, dependency-change detection, and recovery after failed builds. Keep the current direct-entry CLI working.
 
-### P0 — Compiler bootstrap and compiler-source coverage
+**Exit gate:** integration tests cover source and dependency changes, rebuild recovery, test discovery, and exit-status propagation.
 
-1. Run both Stage0 CLI modes on Bun and Node for Onde bootstrap and smoke inputs.
-2. Keep the conversion from parser tokens to `ParseContext` in Stage0.
-3. Check that both hosts produce identical ELF files for the same Onde sources.
-4. Keep the bootstrap driver's runtime check portable, and report clearly when compiler bootstrap needs a Bun seed or a supported output target.
-5. Separate the bootstrap host runtime from the selected output target. Enable each executable format when its matching backend is available.
-6. Classify current compiler-source lowering diagnostics by shared root cause.
-7. Implement and test the source parsing and direct lowering needed by compiler source, including expressions, calls, properties, and control flow.
-8. Report child-expression failures at their source location.
-9. Preserve parser, module graph, symbol, and import regression coverage while compiler modules are brought into the self-build graph.
-10. Run the bootstrap sequence through Stage 2, Stage 3, Stage 4, and the byte-for-byte fixed-point check.
+### P7 — Measure and optimize
 
-**Exit criteria:** both Stage0 modes pass Onde smoke checks under Bun and Node; Stage0 feeds token columns to the shared instruction reader; codegen imports no Stage0 module; compiler build, execution, rebuild, and fixed-point checks pass; and regression tests remain green.
-
-### P1 — Storage, frames, CFG, and register allocation
-
-1. Keep binding identity, global data, local stack slots, virtual values, physical registers, and spill slots as separate concepts.
-2. Build flat basic-block, successor, and instruction use/def tables as lowering emits code.
-3. Audit every local/global read and write path across calls, assignments, objects, arrays, iteration, and conditions.
-4. Derive frame sizing from actual locals, control-flow temporaries, and spills.
-5. Run fixed-point liveness over the production CFG, then feed the resulting live ranges to linear scan.
-6. Make the emitter use allocated locations and emit spill stores/reloads at definitions and uses.
-7. Add generated-executable pressure tests for nested scopes, calls, branches, loops, joins, and large live-value sets.
-
-**Exit criteria:** production allocation uses CFG-derived liveness; values remain correct across branches and loops; spill locations are validated by generated executable tests.
-
-### P2 — Language, module, and runtime completeness
-
-1. Expand frontend syntax and lowering from measured project requirements.
-2. Specify supported import/export forms, symbol identity, cycle behavior, type-only erasure, and package resolution.
-3. Define stable object, array, typed-array, byte-buffer, string, and memory layouts.
-4. Give every builtin/plugin a documented semantic contract and positive/negative tests for supported argument shapes.
-5. Define host interfaces for filesystem, process, argv, environment, and executable output.
-6. Report unsupported overloads explicitly at the call site.
-
-**Exit criteria:** the supported language and host surface is specified and covered by tests, including deliberate diagnostics for unsupported forms.
-
-### P3 — Additional output targets
-
-The frontend and semantic/lowering layers should be shared, with a target backend and host contract selected for each build.
-
-| Target | Intended output / integration | Status |
-| --- | --- | --- |
-| Native machine code | Linux x86-64 ELF executable | Current target |
-| Browser | JavaScript for browser runtime | Planned |
-| Node.js | JavaScript for Node.js runtime | Planned |
-| Bun | JavaScript for Bun runtime | Planned |
-| GTK / OS UI | GTK native UI host and renderer | Planned |
-
-JavaScript output is a compile-time target. Expose runtime-specific APIs through host libraries selected for the chosen target.
-
-**Exit criteria:** one frontend and shared semantic contracts can feed each target; target conformance tests verify consistent language behavior and target-specific API boundaries.
-
-### P4 — Svelte as a shared UI authoring path
-
-Svelte is planned as a component authoring model for both Browser UI and OS UI. The platform renderers remain separate.
-
-**Browser UI**
-1. Establish the Svelte version and component syntax contract.
-2. Use the official Svelte compiler as an initial interop path from `.svelte` to JavaScript.
-3. Integrate the result with Onde's Browser JavaScript target when module, runtime, browser API, CSS, and asset contracts are ready.
-4. Cover props, events, bindings, reactivity, lifecycle, composition, styling, and module imports.
-
-**OS UI**
-1. Define a native UI host contract for window lifecycle, event loop, input, accessibility, layout, drawing, clipboard, and resources.
-2. Evaluate a Svelte-to-native adapter/compiler integration and a native widget model.
-3. Prototype GTK as an initial native renderer candidate.
-4. Keep DOM and WebView assumptions out of the native rendering path.
-
-**Exit criteria:** the same documented component model targets browser JavaScript and a native UI host, with explicit platform behavior and cross-target conformance tests. Schedule Svelte and UI work after native bootstrap unless compiler source needs them.
-
-### P5 — Developer workflow
-
-The CLI compiles a source path directly. Planned command modes:
-
-- `onde --watch`: watch source and dependencies, avoid duplicate rebuilds, and recover after a failed build.
-- `onde test`: discover project tests, run them, propagate exit status, and provide a stable summary.
-- Project configuration, diagnostics, and CI integration for both commands.
-
-**Exit criteria:** file-change, dependency-change, build-recovery, test-discovery, and failure-reporting scenarios have integration coverage.
-
-### P6 — Performance and optimization
-
-Measure compiler performance and generated-program performance separately.
+Measure compiler and generated-program performance separately.
 
 | Area | Metrics |
 | --- | --- |
 | Compiler | Compile time, source throughput, peak RSS, allocation volume |
-| Executable | Runtime, startup, memory, workload throughput |
+| Executable | Cold start, warm runtime, memory, workload throughput |
 | Codegen | Instruction count, frame size, spills/reloads, binary size |
 
-Use Arena for regression tracking. Keep process startup visible in the report and add compute-heavy workloads whose runtime dominates startup. Validate outputs and inputs across all compared compilers. Treat a benchmark result as workload- and environment-specific.
+Use Arena for repeatable regression tracking. Keep startup visible, add compute-heavy cases, validate results before timing, and report environment and workload. Do not turn one workload set into a universal performance claim.
 
-**Exit criteria:** reproducible baselines exist for both compilation and execution, and every optimization records its speedup and regressions.
-
-## Test layout
-
-| Directory | Contract |
-| --- | --- |
-| `tests/unit` | Small compiler and data-structure invariants |
-| `tests/parser` | Lexer, parser, source positions, and syntax behavior |
-| `tests/codegen` | Lowering, instruction emission, frames, ABI, and allocator units |
-| `tests/compile` | End-to-end compiler behavior and generated executable tests |
-| `arena/cases` | Runtime benchmark workloads; regression tests live under `tests/` |
-
-A parser scenario may belong in compile tests when it validates the compiler's public compile behavior. Avoid duplicating every parser unit test in the integration suite.
-
-## Stage0 retirement policy
-
-Retire Stage0 modules by responsibility. Keep the seed and recovery paths through compiler bootstrap completion. Treat the TypeScript fork/API as a separate product decision. Check imports, scripts, tests, package outputs, and CI consumers before removing shared files.
-
-## Compiler bootstrap definition of done
-
-Self-hosting is complete only when:
-
-1. The current compiler builds its own source through the main compiler path.
-2. The generated compiler executes a known smoke program correctly.
-3. The generated compiler rebuilds the compiler source.
-4. The subsequent compiler produces a byte-for-byte stable artifact (or a documented deterministic equivalence).
-5. Regression tests pass on the same revision.
-6. CI tests the bootstrap path independently from the legacy Stage0 smoke test and Arena.
+**Exit gate:** reproducible baselines exist; every optimization records measured gains and regressions.

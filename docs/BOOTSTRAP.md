@@ -1,113 +1,69 @@
 # Compiler bootstrap checkpoint
 
-This document tracks whether the current Onde compiler can compile its own source and rebuild itself. It is intentionally separate from the Stage0 smoke test and from runtime benchmark results.
+This document tracks native compiler-source self-hosting separately from Stage0 smoke tests and Arena performance.
 
-## Verified status — 29 December 2026
+## Latest inspected state — 30 December 2026
 
-**Current branch:** `selfhost`
+**Branch:** `selfhost`
 
-**Inspected revision:** `2a876357`
+**Inspected revision:** `284f73a3d34f2c798da7a8149497768a6e91a4ba`
 
-| Gate | Result on this revision |
+### CI #6258
+
+[CI #6258](https://github.com/bolawijen/onde/actions/runs/52695722562) completed with a bootstrap failure. Before bootstrap, it reported:
+
+| Gate | Result |
 | --- | --- |
-| Stage0 smoke build and execution through Bun | Pass |
-| Stage0 smoke build and execution through Node/tsx | Pass |
-| Unit suite | 88 pass, 0 fail |
-| Parser suite | 18 pass, 0 fail |
-| Compile suite | 420 pass, 75 fail, 2 errors (495 tests) |
-| Codegen suite | 151 pass, 91 fail, 36 errors (242 tests) |
-| Compiler-source bootstrap | **Stops at `export class Bytes`** |
-| Stage 2 / Stage 3 / Stage 4 rebuild and fixed-point check | Pending |
+| Unit, parser, compile, and codegen suites | **560 pass, 0 fail** across 117 files |
+| Arena syntax-isolation preflight | **30 isolated cases passed** |
+| Default Stage0 smoke build and execution | Pass |
+| Legacy Stage0 smoke build and execution | Pass |
+| Main native compiler-source bootstrap | Failed on an unsupported binary operation |
+| Stage2 / Stage3 / Stage4 rebuild and fixed-point check | Pending |
 
-The Stage0 smoke gates were rerun on `2a876357`; both generated executables printed the expected output. The suite counts were rerun on the same revision. The bootstrap command was also rerun: source compilation still stops on token 86 (`ClassKeyword`) at the exported `Bytes` class, before Stage 2 is produced.
+Bootstrap stops at `compiler/instruction.ts:556–558` with `SyntaxError: unsupported binary operation`. The call stack reaches `readValue` while compiling a function body in compiler source. The exact operator and operand combination must be identified from the surrounding source before implementing support; the diagnostic alone does not establish which operation is missing.
 
-On `11e47e60`, the focused object-layout and object-spread tests passed 34/34 after nested runtime spreads stopped claiming a child layout.
+This revision advances beyond two earlier bootstrap blockers:
+- `0fb7f591`: unresolved `parseCtx.index` property in `compiler/instruction.ts:1157`.
+- `3d4ba22`: added field-kind metadata for `ParseContext`, advancing bootstrap to a parser statement error in `parser/lexer.ts`.
+- `284f73a`: rewrote parser cursor updates as explicit assignments; bootstrap now reaches the binary-expression path.
 
-## Compiler paths in the repository
+## Main compiler path
 
-### Main Onde compiler
+1. `bin/onde` launches the CLI in `node_modules/onde`.
+2. `node_modules/compiler/index.ts` creates a `CompileContext` and starts `parseModuleGraph`.
+3. Native parser workers read source bytes, validate syntax, and scan module imports and exports.
+4. The module graph is ordered dependency-first.
+5. `compileSource` and the direct instruction reader parse each module into x86-64 instructions and patch metadata.
+6. The ELF writer patches data addresses and writes the executable.
 
-The current CLI path is:
+## Stage0 and recovery paths
 
-1. `bin/onde` launches the main CLI with Bun.
-2. `node_modules/onde/index.ts` reads the entry source and output path directly.
-3. `node_modules/compiler/index.ts` reads the entry source and resolves its module graph.
-4. `node_modules/parser` tokenizes and feeds `ParseContext` to the selfhost instruction reader.
-5. `node_modules/codegen` links supported imports, lowers source, emits x86-64 instructions, and prepares ELF data/relocations.
-6. The compiler writes a Linux x86-64 ELF executable.
+- Default Stage0 adapts retained TypeScript parser/scanner output into Onde token-kind and UTF-8 byte-span columns, then uses the shared compiler.
+- `bin/stage0 --legacy` retains the recovery backend while native compiler bootstrap is blocked.
+- `stage0/compiler` and `stage0/lib` are retained TypeScript compiler/API and declarations, separate from Onde's native backend.
 
-The main path uses Onde's parser and lowering pipeline.
+Stage0 smoke success does not prove native self-hosting. Main compiler-source build, execution, rebuild, fixed point, and regression tests are separate gates.
 
-### Stage0 and the legacy compiler boundary
+## Bootstrap sequence
 
-Stage0 currently has three distinct pieces:
-
-1. **Stage0 seed path:** `bin/stage0` runs under Bun or Node/tsx. `stage0/parse.ts` walks Stage0 parser output and adapts token kinds and UTF-8 byte spans into `ParseContext`. The shared module graph and selfhost codegen emit Linux x86-64 ELF output.
-2. **Recovery backend:** `bin/stage0 --legacy` uses `zimmerframe.ts`, the retained Stage0 lowering modules, and the ELF writer as a recovery path while compiler bootstrap is blocked.
-3. **TypeScript fork and declarations:** `stage0/compiler` and `stage0/lib` provide the package's TypeScript compiler API and library declarations. They are a separate product surface from Onde's native backend.
-
-The main `bin/onde` path emits Linux x86-64 ELF executables for its supported source subset. Its full source-bootstrap probe reaches `export class Bytes` and stops because class declarations are not lowered yet. Stage0 smoke portability does not establish compiler-source rebuild or fixed-point support; both remain open.
-
-Stage0 smoke tests validate the selected seed or recovery path on Bun and Node/tsx. Native self-hosting has separate bootstrap gates, and the main `bin/onde` seed compiler still runs through Bun.
-
-## Retirement boundary: what may be removed
-
-Retire Stage0 modules by responsibility:
-
-- **Keep the TypeScript fork/API surface** (`stage0/compiler`, `stage0/lib`, and the `build:typescript-api` package script) as a separate product surface.
-- **Keep Stage0 focused on bootstrapping Onde.** Its seed and recovery paths remain until compiler-source build, execution, rebuild, fixed-point verification, and regression tests pass.
-- **Retire recovery code after dependency review.** Check imports, tests, scripts, package outputs, and CI consumers before removing a Stage0 module.
-
-Retire recovery code after the compiler builds and runs its own source, rebuilds to the documented fixed point, and passes the regression suite on the same revision.
-
-Mark recovery code deprecated before removing it when that helps downstream users plan the transition.
-
-## Bootstrap procedure
-
-The command is:
+Run:
 
     bun run bootstrap
 
-The bootstrap script in `stage0/bootstrap.ts` uses the current CLI to:
+The driver builds compiler source into Stage2, runs a smoke program with Stage2, asks Stage2 to build Stage3, runs the same smoke program with Stage3, asks Stage3 to build Stage4, and compares Stage3 and Stage4 byte-for-byte.
 
-1. Build the compiler source into a Stage 2 executable.
-2. Use Stage 2 to compile and run an ordinary smoke program.
-3. Use Stage 2 to compile the compiler again, producing Stage 3.
-4. Use Stage 3 to compile and run the smoke program.
-5. Use Stage 3 to compile the compiler again, producing Stage 4.
-6. Compare Stage 3 and Stage 4 byte-for-byte to verify that the compiler has reached a fixed point.
-
-Intermediate executables are written beneath `stage0/.onde-bootstrap-*` in the workspace.
-
-The current revision fails at step 1 on the exported `Bytes` class. No Stage 2 artifact is validated, and no rebuild/fixed-point claim can be made.
-
-## Priority blockers
-
-Work in dependency order. Re-scan diagnostics on the current revision after each foundational improvement and record counts with their revision.
-
-1. **Lower class declarations and instances.** The first current bootstrap failure is `export class Bytes`. Its constructor, fields, methods, `new` calls, and instance checks are used throughout the compiler source.
-2. **Preserve module and symbol identity.** Ensure source-relative resolution, transitive dependencies, cycles, imported aliases, and type-only erasure continue to work while more compiler modules are added to the bootstrap graph.
-3. **Integrate storage and function frames.** Keep global data, local stack slots, return values, calls, branches, and spills valid as more source constructs are lowered.
-4. **Close runtime and host contracts.** Support the source-loading, filesystem, process, argv, builtin, and output operations needed by compiler source.
-
-Group diagnostics by shared root cause while working through these areas.
+No validated Stage2 artifact has been produced on the inspected revision.
 
 ## Acceptance criteria
 
-The compiler bootstrap milestone is complete only when all of the following pass on the same commit:
+Self-hosting is complete only when all criteria pass on one commit:
 
-1. The `bin/onde` launcher builds a working executable from the compiler source.
-2. The produced executable runs and builds the smoke program with the expected output and exit status.
-3. The produced compiler builds the compiler source again.
-4. The next compiler can repeat the same build and smoke checks.
-5. Stage 3 and Stage 4 artifacts are byte-for-byte identical, or a documented deterministic equivalence check replaces that requirement.
-6. All unit, parser, compile, and codegen regression tests pass.
-7. The bootstrap path uses the Onde parser implementation.
-
-Native bootstrap also requires compiler-source rebuild and fixed-point checks alongside regression coverage.
-
-## Arena is a separate gate
-
-The previously recorded 22/22 Arena result belongs to an earlier revision and does not verify `f6248d0d`. Re-run Arena on the current revision for a current result.
-
-Arena verifies generated-program behavior and measures selected workloads. Bootstrap acceptance separately checks compiler-source rebuild and fixed-point output.
+1. The main native compiler builds its own source.
+2. Stage2 compiles and runs a known smoke program with expected output and status.
+3. Stage2 builds Stage3; Stage3 runs the same smoke program.
+4. Stage3 builds Stage4; Stage4 runs the same smoke program.
+5. Stage3 and Stage4 are byte-for-byte identical, or a documented deterministic equivalence is used.
+6. Unit, parser, compile, and codegen suites pass on that same revision.
+7. The main build path uses the Onde byte-oriented parser.
+8. Stage0 recovery code is retired only after dependency, test, package, and CI review.
