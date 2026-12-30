@@ -34,9 +34,8 @@ def extract_code(image: bytes) -> tuple[bytes, int]:
         kind, flags = struct.unpack_from("<II", image, offset)
         if kind != PT_LOAD or not flags & PF_X:
             continue
-        file_offset, virtual_address, file_size, memory_size = struct.unpack_from(
-            "<QQQQ", image, offset + 8
-        )
+        file_offset, virtual_address = struct.unpack_from("<QQ", image, offset + 8)
+        file_size, memory_size = struct.unpack_from("<QQ", image, offset + 32)
         entry_offset = entry - virtual_address
         code_offset = file_offset + entry_offset
         segment_end = file_offset + file_size
