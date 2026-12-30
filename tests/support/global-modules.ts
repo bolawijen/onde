@@ -1,1 +1,1 @@
-export { moduleDefinitions } from "../../node_modules/global/host";
+export { moduleDefinitions } from "../../node_modules/global";
