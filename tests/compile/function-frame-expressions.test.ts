@@ -93,3 +93,15 @@ test("explicit undefined selects only its own register and stack defaults", asyn
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
 });
+
+test("an omitted optional argument leaves required argument checks intact", async () => {
+  const result = await compileAndRun(`
+    function read(id: number, extra?: number) {
+      if (extra === undefined) return id;
+      return id + extra;
+    }
+    if (read(3) !== 3 || read(3, 5) !== 8) process.exit(1);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(() => compile("function pair(a, b) { return a + b; } pair(1);")).toThrow("missing default");
+});
