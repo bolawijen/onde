@@ -154,27 +154,6 @@ async function bootstrap(): Promise<void> {
   assertNativeHostSupported();
   await requireSource(smokeSource);
 
-  // Node cannot execute the retained TypeScript compiler namespace directly.
-  // Build its package entry inline with Node before using the source bootstrap.
-  // Bun can load the TypeScript source itself, so it does not need this build.
-  if (process.versions.bun === undefined) {
-    await run("build retained TypeScript API namespace", process.execPath, [
-      resolve(repoRoot, "node_modules", "typescript", "bin", "tsc"),
-      "--target", "ES2020",
-      "--module", "NodeNext",
-      "--moduleResolution", "NodeNext",
-      "--rootDir", resolve(repoRoot, "stage0", "compiler"),
-      "--outDir", resolve(repoRoot, "lib"),
-      "--lib", "ES2020",
-      "--types", "node",
-      "--strict",
-      "--skipLibCheck",
-      "--declaration", "false",
-      "--sourceMap", "false",
-      "--noEmitOnError",
-      resolve(repoRoot, "stage0", "compiler", "typescript.ts"),
-    ]);
-  }
   const tempRoot = await mkdtemp(join(repoRoot, "stage0", ".onde-bootstrap-"));
   const stage2 = join(tempRoot, "stage2");
   const stage2Smoke = join(tempRoot, "stage2-smoke");
