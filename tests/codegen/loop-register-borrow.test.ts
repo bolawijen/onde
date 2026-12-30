@@ -18,9 +18,7 @@ function multiplyImmediate(register: number): Buffer {
   return Buffer.from([register >= 8 ? 0x4d : 0x48, 0x6b, 0xc0 | (low << 3) | low, 3]);
 }
 
-function source(usesCacheInLoop: boolean): string {
-  const keepCount = usesCacheInLoop ? 5 : 6;
-  const valueCount = usesCacheInLoop ? 6 : 9;
+function source(keepCount: number, valueCount: number, usesCacheInLoop = false): string {
   const keep = Array.from({ length: keepCount }, (_, i) => `let keep${i} = ${100 + i};`).join("\n");
   const values = Array.from({ length: valueCount }, (_, i) => `let value${i} = ${i + 1};`).join("\n");
   const updates = Array.from({ length: valueCount }, (_, i) =>
@@ -32,7 +30,7 @@ function source(usesCacheInLoop: boolean): string {
 }
 
 test("loop promotion borrows unused callee-saved global registers and restores their values", () => {
-  const ctx = compile(source(false), { flags: FLAG_REGISTER_ONLY_GLOBALS });
+  const ctx = compile(source(6, 9), { flags: FLAG_REGISTER_ONLY_GLOBALS });
   const bytes = Buffer.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
   const code = loopCode(bytes);
   for (const register of [3, 12, 13, 14, 15])
@@ -45,8 +43,21 @@ test("loop promotion borrows unused callee-saved global registers and restores t
   }
 });
 
+test("loop promotion uses free callee-saved registers without spilling unrelated globals", () => {
+  const ctx = compile(source(2, 9), { flags: FLAG_REGISTER_ONLY_GLOBALS });
+  const bytes = Buffer.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
+  const code = loopCode(bytes);
+  for (const register of [3, 12, 13, 14, 15])
+    expect(code.includes(multiplyImmediate(register))).toBe(true);
+  for (let index = 0; index < 2; index++) {
+    const location = ctx.globalNameLocations[readIntern(`keep${index}`, ctx)];
+    expect(ctx.nameLocationOffsets[location]).toBeGreaterThanOrEqual(0);
+    expect(ctx.nameLocationRegisters[location]).toBe(nameVarRegister(index));
+  }
+});
+
 test("loop promotion never borrows a cached register read by the loop", () => {
-  const ctx = compile(source(true), { flags: FLAG_REGISTER_ONLY_GLOBALS });
+  const ctx = compile(source(5, 6, true), { flags: FLAG_REGISTER_ONLY_GLOBALS });
   for (let index = 0; index < 5; index++) {
     const location = ctx.globalNameLocations[readIntern(`keep${index}`, ctx)];
     expect(ctx.nameLocationKinds[location]).toBe(NAME_LOCATION_GLOBAL);
