@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileSource } from "../node_modules/compiler/parse";
-import { scanModuleSpecifiers } from "../node_modules/parser/modules";
+import { scanModuleSpecifiers } from "../node_modules/parser/module-specifiers";
 import { createParseContext } from "../node_modules/parser/parse";
 import createContext, { type CompileContext } from "../node_modules/codegen/context";
 import { Bytes } from "../node_modules/bytes";
@@ -92,7 +92,7 @@ export function compile(src: string, initial: Partial<CompileContext> = {}): Com
   const compileCtx = testContext(initial);
   const source = new Bytes(new TextEncoder().encode(src));
   const parseCtx = createParseContext(source);
-  const importSpecifiers = scanModuleSpecifiers(source);
+  const importSpecifiers = scanModuleSpecifiers(source, parseCtx);
   compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
   return compileCtx;
 }
@@ -103,7 +103,7 @@ export function compileTable(
   compileCtx: CompileContext = testContext(),
 ): CompileContext {
   const parseCtx = createParseContext(table.source);
-  const importSpecifiers = scanModuleSpecifiers(table.source);
+  const importSpecifiers = scanModuleSpecifiers(table.source, parseCtx);
   compileSource(parseCtx, compileCtx, 0, importSpecifiers, importSpecifiers.map(() => -1));
   return compileCtx;
 }
