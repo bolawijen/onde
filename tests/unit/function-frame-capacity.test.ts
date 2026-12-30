@@ -3,6 +3,7 @@ import { compile as compileSource } from "../harness";
 import { createContext } from "../../node_modules/codegen/context";
 import { createFunctionFrameLayout, controlFlowFrameOffset, localFrameOffset, spillFrameSlotOffset } from "../../node_modules/codegen/frame-layout";
 import { readFunctionControlFlowSlot } from "../../node_modules/codegen/control-flow-slots";
+import { NAME_LOCATION_REGISTER, NAME_LOCATION_SPILL } from "../../node_modules/codegen/name";
 import { SyntaxKind } from "../../node_modules/syntax";
 
 function compile(source: string) {
@@ -137,10 +138,8 @@ test("nested switches get distinct slots while sibling switches reuse them", () 
 
 test("catch bindings receive function-local frame storage", () => {
   const { ctx } = compile(`function caught(): number { try { throw 1; } catch (error) { return error; } return 0; }`);
-  const allocation = ctx.funcRegisterAllocations[0];
   expect(ctx.funcLocalCounts[0]).toBe(1);
-  expect(allocation).toBeDefined();
-  expect(allocation.registers.size + allocation.spillSlots.size).toBeGreaterThan(0);
+  expect(ctx.nameLocationKinds).toEqual([NAME_LOCATION_REGISTER]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -157,12 +156,8 @@ test("production function bindings use callee-saved register homes", () => {
   ].join("\n");
   const { ctx } = compile(source);
 
-  const allocation = ctx.funcRegisterAllocations[0];
-  expect(allocation).toBeDefined();
-  expect(Array.from(allocation.registers.entries())).toEqual([
-    [0, 3], [1, 12], [2, 13], [3, 14], [4, 15],
-  ]);
-  expect(allocation.spillSlots.size).toBe(0);
+  expect(ctx.nameLocationKinds).toEqual(Array(5).fill(NAME_LOCATION_REGISTER));
+  expect(ctx.nameLocationRegisters).toEqual([3, 12, 13, 14, 15]);
   expect(ctx.funcLocalCounts[0]).toBe(4);
 });
 
@@ -176,16 +171,15 @@ test("production function bindings beyond the register pool use unique spill hom
     "  const fifth = 5;",
     "  const sixth = 6;",
     "  const seventh = 7;",
-    "  return seventh;",
+    "  return first + second + third + fourth + fifth + sixth + seventh;",
     "}",
   ].join("\n");
   const { ctx } = compile(source);
 
-  const allocation = ctx.funcRegisterAllocations[0];
-  expect(allocation.registers.size).toBe(5);
-  expect(Array.from(allocation.registers.values())).toEqual([3, 12, 13, 14, 15]);
-  expect(allocation.spillSlots.size).toBe(2);
-  expect(Array.from(allocation.spillSlots.values()).sort((left, right) => left - right)).toEqual([0, 1]);
-  expect(allocation.frameSpillSlots).toBe(2);
+  expect(ctx.nameLocationKinds).toEqual([
+    ...Array(5).fill(NAME_LOCATION_REGISTER), NAME_LOCATION_SPILL, NAME_LOCATION_SPILL,
+  ]);
+  expect(ctx.nameLocationRegisters.slice(0, 5)).toEqual([3, 12, 13, 14, 15]);
+  expect(ctx.nameLocationSlots.slice(5)).toEqual([0, 1]);
   expect(ctx.funcLocalCounts[0]).toBe(7);
 });

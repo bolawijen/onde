@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { NAME_LOCATION_REGISTER } from "../../node_modules/codegen/name";
 import { compile } from "../harness";
 test("function frame capacity counts local declarations rather than expression nodes", () => {
   const ctx = compile(`
@@ -62,8 +63,8 @@ test("function array pointers use allocated register homes", () => {
   ].join("\n"));
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcRegisterAllocations[0].registers.size).toBe(1);
-  expect(ctx.funcRegisterAllocations[0].spillSlots.size).toBe(0);
+  expect(ctx.nameLocationKinds[0]).toBe(NAME_LOCATION_REGISTER);
+  expect(ctx.nameLocationRegisters[0]).toBe(3);
 });
 
 test("function typed-array pointers use allocated register homes", () => {
@@ -76,8 +77,8 @@ test("function typed-array pointers use allocated register homes", () => {
   ].join("\n"));
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcRegisterAllocations[0].registers.size).toBe(1);
-  expect(ctx.funcRegisterAllocations[0].spillSlots.size).toBe(0);
+  expect(ctx.nameLocationKinds[0]).toBe(NAME_LOCATION_REGISTER);
+  expect(ctx.nameLocationRegisters[0]).toBe(3);
 });
 
 test("function object pointers use allocated register homes", () => {
@@ -90,7 +91,7 @@ test("function object pointers use allocated register homes", () => {
   ].join("\n"));
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.funcRegisterAllocations[0].registers.size).toBe(1);
-  expect(ctx.funcRegisterAllocations[0].spillSlots.size).toBe(0);
+  expect(ctx.nameLocationKinds[0]).toBe(NAME_LOCATION_REGISTER);
+  expect(ctx.nameLocationRegisters[0]).toBe(3);
 });
 
