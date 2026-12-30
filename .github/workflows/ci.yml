@@ -49,16 +49,11 @@ jobs:
       - name: Verify Npx bootstrap launcher
         run: npx --yes tsx ./stage0/bootstrap.ts --check-runtime
 
-      - name: Smoke-test Stage0 TypeScript frontend with node_modules/codegen
+      - name: Smoke-test Stage0 frontend with shared selfhost codegen
         run: |
           chmod +x ./bin/stage0
           ./bin/stage0 ./arena/cases/console.ts -o ./stage0/.ci-codegen-hello
           test "$(./stage0/.ci-codegen-hello)" = "hello, world"
-
-      - name: Smoke-test retained Stage0 legacy backend
-        run: |
-          ./bin/stage0 --legacy ./arena/cases/console.ts -o ./stage0/.ci-legacy-hello
-          test "$(./stage0/.ci-legacy-hello)" = "hello, world"
 
       - name: Make bootstrap executable
         run: chmod +x ./bin/onde
