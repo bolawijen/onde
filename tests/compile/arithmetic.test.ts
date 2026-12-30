@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile, compileAndRun } from "../harness";
-import { readIntern, readNumericConstant } from "../../node_modules/codegen/name";
+import { readIntern, readInternText, readNumericConstant } from "../../node_modules/codegen/name";
+import { readU32 } from "../../node_modules/codegen/args";
 
 function hasBytes(ctx: ReturnType<typeof compile>, expected: number[]): boolean {
   for (let start = 0; start <= ctx.instructs.length - expected.length; start++) {
@@ -412,16 +413,21 @@ test("if comparisons keep signed 32-bit immediate boundaries", () => {
   }
 });
 
-test("arithmetic rejects string concatenation instead of adding pointers", () => {
-  for (const source of [
-    'let result = "left" + "right";',
-    'let left = "left"; let result = left + "right";',
-  ]) {
-    const ctx = compile(source);
+function stringConstant(ctx: ReturnType<typeof compile>, name: string): string | undefined {
+  const value = readU32(ctx.stringVals, readIntern(name, ctx));
+  return value === undefined || value === 0 ? undefined : readInternText(value - 1, ctx);
+}
 
-    expect(Array.from(ctx.warnings).some((warning) => warning.includes("BinaryExpression"))).toBe(true);
-    expect(ctx.instructs.length).toBe(0);
-  }
+test("string literal addition folds as a string constant", () => {
+  const ctx = compile('const result = "left" + "right";');
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(stringConstant(ctx, "result")).toBe("leftright");
+});
+
+test("constant string binding addition folds as a string constant", () => {
+  const ctx = compile('const left = "left"; const result = left + "right";');
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(stringConstant(ctx, "result")).toBe("leftright");
 });
 
 test("bitwise expressions convert float64 operands with JavaScript ToInt32", () => {
