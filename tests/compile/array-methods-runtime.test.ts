@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { COMPILER_CONTEXT_FIELDS } from "../../node_modules/codegen/eval-property-access";
 import { compileAndRun } from "../harness";
 
 test("Array instance push and pop preserve mutation, return values, and length at runtime", async () => {
@@ -110,4 +111,24 @@ test("Array.push consumes a full instruction's computed bytes in source order", 
   `);
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("7\n129\n197\n120\n86\n52\n18\n6\n");
+});
+
+test("context column slices copy words and keep the receiver across a computed bound", async () => {
+  const slot = COMPILER_CONTEXT_FIELDS.indexOf("internStarts");
+  const result = await compileAndRun(`
+    function start() { return 1; }
+    function snapshot(ctx: CompileContext) {
+      const copy = ctx.internStarts.slice();
+      const tail = ctx.internStarts.slice(start(), 3);
+      ctx.internStarts[1] = 99;
+      console.log(copy[1]);
+      console.log(tail.length);
+      console.log(tail[0]);
+      console.log(tail[1]);
+    }
+    const columns = [${"0,".repeat(slot)}[7, 13, 21, 34]];
+    snapshot(columns);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("13\n2\n13\n21\n");
 });
