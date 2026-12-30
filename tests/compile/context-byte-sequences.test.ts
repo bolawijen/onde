@@ -16,3 +16,12 @@ test("CompileContext instruction bytes expose their header length", () => {
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
 });
+
+test("CompileContext SoA arrays accept indexed scalar assignments", () => {
+  const result = compile(
+    "function update(compileCtx: CompileContext, index: number, value: number) { " +
+    "compileCtx.identifierValues[index] = value + 1; }",
+  );
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
+});
