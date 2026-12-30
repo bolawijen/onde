@@ -82,3 +82,14 @@ test("module arrow frames apply default parameters before local execution", asyn
 
 
 
+test("explicit undefined selects only its own register and stack defaults", async () => {
+  const result = await compileAndRun(`
+    function sum(a = 7, b = 11, c = 0, d = 0, e = -1, f = 0, g = 90, h = 1) {
+      return a + b + c + d + e + f + g + h;
+    }
+    if (sum(undefined, 0, 1, 2, undefined, 3, undefined, 4) !== 106) process.exit(1);
+    if (sum(0, undefined, 1, 2, 0, 3, 0) !== 18) process.exit(2);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
