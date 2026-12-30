@@ -18,6 +18,14 @@ test("global registry stores each namespace as one SoA value", () => {
   expect(second[0]).not.toContain("__isolated__");
 });
 
+test("global loader distinguishes callable modules from namespace objects", () => {
+  const compileContext = createContext();
+  const bigInt = resolveGlobalFunction(writeIntern("BigInt", compileContext), compileContext);
+  const array = resolveGlobalFunction(writeIntern("Array", compileContext), compileContext);
+  expect(bigInt).toBeFunction();
+  expect(array).toBeUndefined();
+});
+
 test("global registry columns stay aligned and resolve namespace members", () => {
   const moduleCount = globalModules[0].length;
   expect(globalModules[1]).toHaveLength(moduleCount);
