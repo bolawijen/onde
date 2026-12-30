@@ -22,6 +22,9 @@ jobs:
       - name: Install dependencies
         run: bun install
 
+      - name: Run Stage0 Thread shim tests
+        run: bun test --preload ./stage0/test-preload.ts ./stage0/parser-thread.test.ts
+
       - name: Verify selfhost has no TypeScript imports
         run: bun test --preload ./tests/preload.ts tests/unit/selfhost-no-typescript.test.ts
 

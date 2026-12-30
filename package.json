@@ -41,7 +41,7 @@
         "!**/.gitattributes"
     ],
     "scripts": {
-        "test": "bun run test:unit && bun run test:parser && bun run test:compile && bun run test:codegen",
+        "test": "bun run test:unit && bun run test:parser && bun run test:compile && bun run test:codegen && bun run test:stage0",
         "test:unit": "bun test --preload ./tests/preload.ts tests/unit",
         "test:parser": "bun test --preload ./tests/preload.ts tests/parser",
         "test:compile": "bun test --preload ./tests/preload.ts tests/compile",
@@ -54,6 +54,7 @@
         "stage0": "bun ./bin/stage0",
         "stage0:node": "npx --yes tsx ./bin/stage0",
         "bootstrap:bunx": "bunx tsx ./stage0/bootstrap.ts",
-        "bootstrap:npx": "npx --yes tsx ./stage0/bootstrap.ts"
+        "bootstrap:npx": "npx --yes tsx ./stage0/bootstrap.ts",
+        "test:stage0": "bun test --preload ./stage0/test-preload.ts ./stage0/parser-thread.test.ts"
     }
 }
