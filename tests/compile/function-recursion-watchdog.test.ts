@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { compileAndRun } from "../harness";
-import { runInfiniteSource } from "../support/run-watchdog";
+import { runInfiniteSourceWithElapsed } from "../support/run-watchdog";
 
 test("unbounded recursive calls exit before exhausting the native stack", async () => {
   const source = "function recurse(): number { return recurse(); } recurse();";
-  expect(await runInfiniteSource(source)).toBe(124);
+  const result = await runInfiniteSourceWithElapsed(source);
+  expect(result.exitCode).toBe(124);
+  expect(result.elapsedMs).toBeLessThan(2000);
 }, 15000);
 
 test("recursive returns release the frame budget between independent calls", async () => {
@@ -32,13 +34,16 @@ test("recursive exception propagation releases every active frame reservation", 
       if (n === 0) return;
       descend(n - 1);
     }
-    try {
-      failAtBottom(40);
-    } catch (error) {
-      console.log("caught");
+    function main() {
+      try {
+        failAtBottom(40);
+      } catch (error) {
+        console.log("caught");
+      }
+      descend(6000);
+      console.log("ok");
     }
-    descend(6000);
-    console.log("ok");
+    main();
   `);
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("caught\\nok\\n");

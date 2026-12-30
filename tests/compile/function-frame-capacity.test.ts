@@ -30,7 +30,11 @@ test("function frame capacity covers one hundred local bindings", () => {
   expect(ctx.funcLocalCounts[0]).toBeGreaterThanOrEqual(100);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const entry = ctx.funcOffsets[0];
-  expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0x55, 0x48, 0x89, 0xe5]);
+  expect(Array.from(bytes.subarray(entry, entry + 4))).toEqual([0xf0, 0x48, 0x81, 0x2d]);
+  const prologue = bytes.findIndex((value, index) =>
+    index >= entry && value === 0x55 && bytes[index + 1] === 0x48 &&
+    bytes[index + 2] === 0x89 && bytes[index + 3] === 0xe5);
+  expect(prologue).toBeGreaterThan(entry);
 });
 
 test("function local array and object pointers can be read independently", () => {

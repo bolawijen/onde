@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import type { CompileContext } from "../../../node_modules/codegen/context";
 import { FUNCTION_STACK_BUDGET_BYTES, LOOP_WATCHDOG_BUDGET } from "../../../node_modules/codegen/watchdog";
-import { PATCH_RIP_REL32 } from "../../../node_modules/codegen/patch";
+import { PATCH_RIP_REL32, PATCH_RIP_REL32_TAIL4 } from "../../../node_modules/codegen/patch";
 
 function contains(code: Uint8Array, bytes: number[]): boolean {
   for (let start = 0; start <= code.length - bytes.length; start++) {
@@ -37,7 +37,7 @@ export function expectFunctionStackWatchdog(ctx: CompileContext): void {
   expect(ctx.functionStackWatchdogJumps).toHaveLength(1);
   const patches: number[] = [];
   for (let index = 0; index < ctx.patchOffsets.length; index++)
-    if (ctx.patchKinds[index] === PATCH_RIP_REL32 &&
+    if (ctx.patchKinds[index] === PATCH_RIP_REL32_TAIL4 &&
         ctx.patchIndexes[index] === ctx.functionStackOffset)
       patches.push(ctx.patchOffsets[index]);
   expect(patches).toHaveLength(2);
