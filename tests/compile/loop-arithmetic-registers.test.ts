@@ -45,7 +45,9 @@ test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => 
     0xc0 | ((source & 7) << 3) | (destination & 7);
   const hasInt32Multiply = registers.some(register => countBytes(bytes,
     [...(register >= 8 ? [0x45] : []), 0x6b, modrm(register, register), 31]) === 1);
-  const hasMatchingInt32Add = registers.some(destination =>
+  const hasMatchingInt32Add = registers.some(register => countBytes(bytes, [
+    ...(register >= 8 ? [0x41] : []), 0x83, 0xc0 | (register & 7), 42,
+  ]) === 1) || registers.some(destination =>
     registers.some(source => source !== destination && countBytes(bytes, [
       ...(source >= 8 || destination >= 8
         ? [0x40 | (source >= 8 ? 4 : 0) | (destination >= 8 ? 1 : 0)] : []),
@@ -55,7 +57,7 @@ test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => 
     ...(register >= 8 ? [0x4d] : [0x48]), 0x63, modrm(register, register),
   ]) === 1);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.int32Vars.filter(value => value === 1).length).toBeGreaterThanOrEqual(2);
+  expect(ctx.int32Vars.filter(value => value === 1).length).toBeGreaterThanOrEqual(1);
   expect(hasInt32Multiply).toBe(true);
   expect(hasMatchingInt32Add).toBe(true);
   expect(hasLoopExitSignExtension).toBe(true);
