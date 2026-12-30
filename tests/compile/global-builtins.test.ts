@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createModules, moduleDefinitions } from "../../node_modules/global/host";
 import { resolveGlobalMember } from "../../node_modules/global/host";
-import { createContext } from "../../node_modules/codegen/context";
+import { createContext, MODULE_FUNCTION, MODULE_OBJECT } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { resolveGlobalFunction } from "../../node_modules/global/registry";
 
@@ -35,7 +35,7 @@ test("global registry columns stay aligned and resolve namespace members", () =>
   expect(globalModules[2]).toHaveLength(moduleCount);
   for (let index = 0; index < moduleCount; index++) {
     expect(globalModules[0][index].length).toBeGreaterThan(0);
-    expect(globalModules[1][index]).toMatch(/^(object|function)$/);
+    expect(globalModules[1][index]).toSatisfy(loader => loader === MODULE_OBJECT || loader === MODULE_FUNCTION);
     expect(Object.keys(globalModules[2][index]).length).toBeGreaterThan(0);
   }
   expect(resolveGlobalMember("console", "log")).toBe(moduleDefinitions[2][moduleDefinitions[0].indexOf("console")].log);
