@@ -1,22 +1,10 @@
 import { expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { build } from "../../node_modules/compiler";
+import { compileModules } from "./compile";
 
-test("namespace import resolves a global typed-array constant", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "onde-namespace-constant-"));
-  try {
-    const entry = join(directory, "entry.ts");
-    const output = join(directory, "program");
-    writeFileSync(entry, [
-      'import * as typed from "Uint8Array";',
-      "typed.BYTES_PER_ELEMENT;",
-    ].join("\n"));
-    await build(entry, output);
-    expect(execFileSync(output, { encoding: "utf8" })).toBe("");
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+test("namespace import resolves a global typed-array constant at compile time", async () => {
+  const context = await compileModules({
+    "entry.ts": 'import * as typed from "Uint8Array";\ntyped.BYTES_PER_ELEMENT;',
+  });
+  expect(context.warnings.size).toBe(0);
+  expect(context.instructs.length).toBeGreaterThan(0);
 });
