@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compileAndRun } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 async function expectOutput(source: string, stdout: string): Promise<void> {
   const result = await compileAndRun(source);
@@ -31,4 +31,11 @@ test("runtime string compound addition preserves a prior append", async () => {
     text += String.fromCharCode(0x42);
     console.log(text);
   `, "AB\n");
+});
+
+test("string compound addition rejects non-string operands during compilation", () => {
+  for (const value of ["42", "false", "null", "undefined"]) {
+    expect(() => compile('let text = ""; text += ' + value + ';'))
+      .toThrow("string addition requires a string operand");
+  }
 });
