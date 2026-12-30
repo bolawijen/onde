@@ -4,7 +4,7 @@ import { dirname as pathPluginDirname } from "../../node_modules/global/path";
 import { moduleDefinitions } from "../../node_modules/global/host";
 import { SYS_GETCWD } from "../../node_modules/codegen/syscall";
 
-const apiModules = moduleDefinitions;
+const globalModules = moduleDefinitions;
 
 test("source path.resolve is registered and lowers a relative runtime path", () => {
   const ctx = compileNative(`
@@ -75,7 +75,7 @@ test("path.resolve lowers a function parameter after runtime string guards", () 
 });
 
 test("module resolver uses dirname from the registered path plugin", () => {
-  const modules = apiModules;
+  const modules = globalModules;
   const specifiers = modules[0];
   const moduleIndex = specifiers.indexOf("path");
   expect(moduleIndex).toBeGreaterThanOrEqual(0);
