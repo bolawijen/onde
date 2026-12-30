@@ -69,3 +69,9 @@ test("higher precedence and postfix operators still evaluate the whole right ope
   expect(code.includes(Buffer.from([0x4d, 0x6b, 0xd2, 7]))).toBe(true);
   expect(code.includes(Buffer.from([0x49, 0x83, 0xc5, 1]))).toBe(true);
 });
+
+test("loop planning tracks nested delimiters and rejects every division and remainder form", () => {
+  expect(loop("if ((x < y)) { x++; } else { y--; } z += x;").patches).toEqual([]);
+  for (const body of ["x = x / 2;", "x = x % 2;", "x /= 2;", "x %= 2;"])
+    expect(loop(body).patches.length).toBeGreaterThan(0);
+});
