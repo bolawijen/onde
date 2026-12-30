@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
 import { createContext } from "../../node_modules/codegen/context";
 import { resolveMember } from "../../node_modules/compiler/plugin";
-import { resolveGlobalMember } from "../../node_modules/global/index";
+import { resolveGlobalMember } from "../../node_modules/global/registry";
 import { compileAndRun } from "../harness";
 
 test("console.log prints a numeric literal", async () => {
