@@ -94,7 +94,6 @@ function resetParserContext(parseCtx: ReturnType<typeof createParseContext>): vo
 
 function testContext(initial = {}) {
   const ctx = createContext()
-  ctx.modules = [[], [], [], [], [], []]
   Object.assign(ctx, initial)
   return ctx
 }
