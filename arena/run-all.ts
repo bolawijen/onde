@@ -8,6 +8,8 @@ interface ArenaCase {
   feature: string;
   controlFlow: "none" | "if" | "switch" | "loop";
   iterations?: number;
+  updates?: number;
+  timing?: "execution";
 }
 interface TargetResult {
   key: string;
@@ -19,11 +21,15 @@ interface TargetResult {
   medianMs?: number;
   stddevMs?: number;
   throughput?: ReturnType<typeof throughput>;
+  executionMedianMs?: number;
+  executionStddevMs?: number;
 }
 interface CaseResult {
   file: string;
   feature: string;
   iterations?: number;
+  updates?: number;
+  timing?: "execution";
   passed: boolean;
   missingRequired: string[];
   targets: TargetResult[];
@@ -38,7 +44,7 @@ const throughputOnly = Bun.argv.includes("--throughput");
 const reportPath = join(binDir, throughputOnly ? "arena-throughput.md" : "arena-report.md");
 const manifest = JSON.parse(await Bun.file(join(arenaDir, "manifest.json")).text()) as {
   version: number;
-  methodology: { timedMetric: string; warmups: number; runs: number; output: string; note: string };
+  methodology: { timedMetric: string; warmups: number; runs: number; executionRuns?: number; output: string; note: string };
   cases: ArenaCase[];
 };
 
@@ -151,14 +157,14 @@ function buildReport(results: CaseResult[], revision: string): string {
     const onde = result.targets.find((target) => target.key === "onde");
     const isThroughput = result.iterations !== undefined;
     if (isThroughput) lines.push(
-      "Throughput uses the median process time for " + result.iterations +
-      " dependent updates, including startup, input and checksum output. Each update counts as one iteration.",
+      "Throughput runs " + result.iterations + " loop iterations and " +
+      (result.updates ?? result.iterations) + " accumulator updates. Process timings include launch, input and checksum output; execution timings bracket only the loop.",
       "",
     );
     lines.push(
-      "| Target | Validation | Mean (ms) | Median (ms) | Stddev (ms) | " +
-        (isThroughput ? "ns/iteration | Million iterations/s |" : "Relative to Onde |"),
-      "| --- | --- | ---: | ---: | ---: | ---: |" + (isThroughput ? " ---: |" : ""),
+      "| Target | Validation | Process mean (ms) | Process median (ms) | Process sd (ms) | " +
+        (isThroughput ? "Execution median (ms) | Execution sd (ms) | ns/update | Million updates/s |" : "Relative to Onde |"),
+      "| --- | --- | ---: | ---: | ---: |" + (isThroughput ? " ---: | ---: | ---: | ---: |" : " ---: |"),
     );
     for (const target of result.targets) {
       const value = ratio(target, onde);
@@ -167,7 +173,8 @@ function buildReport(results: CaseResult[], revision: string): string {
         "| " + target.label + " (" + target.version + ") | " + target.validation + " | " +
         fmt(target.meanMs) + " | " + fmt(target.medianMs) + " | " + fmt(target.stddevMs) +
         " | " + (isThroughput
-          ? fmt(target.throughput?.nsPerIteration) + " | " + fmt(target.throughput?.millionIterationsPerSecond)
+          ? fmt(target.executionMedianMs) + " | " + fmt(target.executionStddevMs) + " | " +
+            fmt(target.throughput?.nsPerIteration) + " | " + fmt(target.throughput?.millionIterationsPerSecond)
           : renderedRatio) + " |",
       );
       if (!isThroughput && value !== undefined && target.key !== "onde") {
@@ -259,6 +266,8 @@ for (const [index, entry] of cases.entries()) {
       file: entry.file,
       feature: entry.feature,
       iterations: entry.iterations,
+      updates: entry.updates,
+      timing: entry.timing,
       passed: false,
       missingRequired: [],
       targets: [],
@@ -288,6 +297,8 @@ for (const [index, entry] of cases.entries()) {
       file: entry.file,
       feature: entry.feature,
       iterations: entry.iterations,
+      updates: entry.updates,
+      timing: entry.timing,
       passed: false,
       missingRequired: [],
       targets: [],

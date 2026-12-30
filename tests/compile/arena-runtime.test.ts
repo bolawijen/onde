@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compile } from "../harness";
+import { arenaRunSource } from "../../arena/result-validation";
 
 const arena = join(import.meta.dir, "../../arena");
 const manifest = JSON.parse(readFileSync(join(arena, "manifest.json"), "utf8"));
@@ -40,4 +41,51 @@ test("Arena throughput keeps the multiply and add inside the native loop", () =>
   const target = jump + 5 + code.readInt32LE(jump + 1);
   expect(target).toBeGreaterThanOrEqual(0);
   expect(target).toBeLessThanOrEqual(multiply);
+});
+
+function countMultiplyBy31(code: Buffer): number {
+  let count = 0;
+  for (let index = 0; index + 3 < code.length; index++) {
+    const rex = code[index];
+    if (rex >= 0x48 && rex <= 0x4f && code[index + 1] === 0x6b &&
+        (code[index + 2] & 0xc0) === 0xc0 && code[index + 3] === 31)
+      count++;
+  }
+  return count;
+}
+
+test("Arena benchmark keeps computed results observable", () => {
+  const cases = [
+    ["add.ts", "number"],
+    ["multiply.ts", "number"],
+    ["concat.ts", "string"],
+  ] as const;
+  for (const [file, kind] of cases) {
+    const source = readFileSync(join(arena, "cases", file), "utf8");
+    expect(arenaRunSource(source, kind, "benchmark")).toContain("console.log(result)");
+  }
+});
+
+test("Arena throughput injects an in-process monotonic timer", () => {
+  const source = readFileSync(join(arena, "cases/multiply-add-throughput.ts"), "utf8");
+  expect(arenaRunSource(source, "direct", "benchmark", "onde", true))
+    .toContain("Bun.nanoseconds() / 1000000");
+  expect(arenaRunSource(source, "direct", "benchmark", "bun-run", true))
+    .toContain("performance.now()");
+});
+
+test("Arena four-accumulator workload emits four multiply-add chains", () => {
+  const source = readFileSync(join(arena, "cases/multiply-add-throughput-4.ts"), "utf8");
+  const { instructs } = compile(source.split("console.log")[0]);
+  const code = Buffer.from(instructs.buffer.subarray(0, instructs.length));
+  expect(countMultiplyBy31(code)).toBe(4);
+  expect(code.includes(0xe9)).toBe(true);
+});
+
+test("Arena eight-accumulator workload emits eight multiply-add chains", () => {
+  const source = readFileSync(join(arena, "cases/multiply-add-throughput-8.ts"), "utf8");
+  const { instructs } = compile(source.split("console.log")[0]);
+  const code = Buffer.from(instructs.buffer.subarray(0, instructs.length));
+  expect(countMultiplyBy31(code)).toBe(8);
+  expect(code.includes(0xe9)).toBe(true);
 });

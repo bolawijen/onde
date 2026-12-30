@@ -4,8 +4,9 @@
     "timedMetric": "process latency: process launch + case execution + exit",
     "warmups": 5,
     "runs": 50,
-    "output": "Before timing, validation builds print each computed result and the Arena runner compares captured stdout with manifest expectations outside the program; direct-output cases compare exact stdout and filesystem cases compare exact file contents. Benchmark builds use the original case source without assertions, output instrumentation, or process-exit sinks.",
-    "note": "This syntax suite contains one primary syntax/feature per case. Composite Fibonacci workloads are intentionally excluded. Runtime arithmetic and bitwise cases read two ASCII codes from a file and print their result even during timing. Latency includes input and output. The same benchmark program must pass with two input pairs before timing."
+    "output": "Computed cases print one final checksum in validation and benchmark builds. Throughput workloads print their checksum once after the loop; measured execution excludes input and output.",
+    "note": "Process latency includes launch, input, execution and output. Throughput execution time is measured inside the process with a monotonic high-resolution clock around the loop only. Runtime arithmetic and bitwise cases use two distinct input pairs.",
+    "executionRuns": 50
   },
   "operandFile": {
     "path": "/tmp/onde-arena-arithmetic.txt",
@@ -348,11 +349,36 @@
     },
     {
       "file": "multiply-add-throughput.ts",
-      "feature": "throughput/int32-multiply-add",
+      "feature": "throughput/int32-multiply-add/1-accumulator",
       "iterations": 10000000,
       "resultType": "direct",
       "expectedOutput": "1457569897\n",
       "probeOutput": "-1092894642\n",
+      "expectedExitCode": 0,
+      "controlFlow": "loop",
+      "timing": "execution"
+    },
+    {
+      "file": "multiply-add-throughput-4.ts",
+      "feature": "throughput/int32-multiply-add/4-accumulators",
+      "iterations": 10000000,
+      "updates": 40000000,
+      "timing": "execution",
+      "resultType": "direct",
+      "expectedOutput": "713302442\n",
+      "probeOutput": "-898621122\n",
+      "expectedExitCode": 0,
+      "controlFlow": "loop"
+    },
+    {
+      "file": "multiply-add-throughput-8.ts",
+      "feature": "throughput/int32-multiply-add/8-accumulators",
+      "iterations": 10000000,
+      "updates": 80000000,
+      "timing": "execution",
+      "resultType": "direct",
+      "expectedOutput": "-2197077148\n",
+      "probeOutput": "-1125956980\n",
       "expectedExitCode": 0,
       "controlFlow": "loop"
     }

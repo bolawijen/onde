@@ -10,6 +10,8 @@ interface ArenaCase {
   expectedOutput: string;
   probeOutput?: string;
   iterations?: number;
+  updates?: number;
+  timing?: "execution";
   expectedExitCode: number;
   fixtures?: Array<{ path: string; content: string }>;
   assertFiles?: Array<{ path: string; content: string }>;
@@ -41,6 +43,8 @@ interface TargetResult {
   medianMs?: number;
   stddevMs?: number;
   throughput?: ReturnType<typeof throughput>;
+  executionMedianMs?: number;
+  executionStddevMs?: number;
 }
 
 const arenaDir = import.meta.dir;
@@ -53,7 +57,7 @@ const casePath = resolve(Bun.argv[2] ?? "");
 const caseName = basename(casePath);
 const manifest = await Bun.file(manifestPath).json() as {
   cases: ArenaCase[];
-  methodology: { warmups: number; runs: number };
+  methodology: { warmups: number; runs: number; executionRuns?: number };
   operandFile: { path: string; content: string; probe: string };
 };
 const arenaCase = manifest.cases.find((entry) => entry.file === caseName);
@@ -185,6 +189,35 @@ function validateOutput(
   return undefined;
 }
 
+function executionObservation(stdout: string): { stdout: string; elapsedMs: number } {
+  const normalized = normalizeOutput(stdout);
+  if (!normalized.endsWith("\n"))
+    throw new Error("timed benchmark did not end with an elapsed-time line");
+  const end = normalized.length - 1;
+  const separator = normalized.lastIndexOf("\n", end - 1);
+  const elapsedText = normalized.slice(separator + 1, end);
+  const elapsedMs = Number(elapsedText);
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0)
+    throw new Error("timed benchmark returned an invalid elapsed time: " + elapsedText);
+  return {
+    stdout: separator < 0 ? "" : normalized.slice(0, separator + 1),
+    elapsedMs,
+  };
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle];
+}
+
+function standardDeviation(values: number[]): number {
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+}
+
 const bunVersion = "v" + Bun.version;
 const targets: Target[] = [
   { key: "onde", label: "Onde", version: "x86_64 ELF", buildType: "onde" },
@@ -221,10 +254,7 @@ const missingRequired = process.env.CI === "true"
 
 const source = await Bun.file(casePath).text();
 const validationPath = join(generatedDir, caseName.replace(/\.ts$/, ".validation.ts"));
-const benchmarkPath = join(generatedDir, caseName.replace(/\.ts$/, ".benchmark.ts"));
-if (!probeOperands)
-  await Bun.write(validationPath, arenaRunSource(source, arenaCase.resultType, "validation"));
-await Bun.write(benchmarkPath, arenaRunSource(source, arenaCase.resultType, "benchmark"));
+await Bun.write(validationPath, arenaRunSource(source, arenaCase.resultType, "validation"));
 
 const targetResults: TargetResult[] = [];
 const benchmarkCommands: Array<{ label: string; command: string[]; key: string }> = [];
@@ -237,21 +267,24 @@ for (const target of targets) {
     validation: "failed",
   };
   try {
+    const benchmarkTargetPath = join(
+      generatedDir, caseName.replace(/\.ts$/, "." + target.key + ".benchmark.ts"),
+    );
+    await Bun.write(benchmarkTargetPath, arenaRunSource(
+      source, arenaCase.resultType, "benchmark", target.key, arenaCase.timing === "execution",
+    ));
     let validationCommandPath = validationPath;
-    let benchmarkCommandPath = benchmarkPath;
+    let benchmarkCommandPath = benchmarkTargetPath;
 
     if (target.buildType) {
       const validationBinary = join(caseOutputDir, target.key + ".validation");
       const benchmarkBinary = join(caseOutputDir, target.key + ".benchmark");
-      if (!probeOperands)
-        await buildTarget(target, validationPath, validationBinary);
-      await buildTarget(target, benchmarkPath, benchmarkBinary);
+      await buildTarget(target, validationPath, validationBinary);
+      await buildTarget(target, benchmarkTargetPath, benchmarkBinary);
       validationCommandPath = validationBinary;
       benchmarkCommandPath = benchmarkBinary;
     }
 
-    // Probe the exact program that will be timed, then restore the timed input.
-    if (probeOperands) validationCommandPath = benchmarkCommandPath;
     prepareFixtures("validation");
     const validationRun = await capture(targetCommand(target, validationCommandPath));
     const validationError = validateOutput("validation", validationRun) ?? checkFiles();
@@ -259,8 +292,32 @@ for (const target of targets) {
 
     prepareFixtures("benchmark");
     const benchmarkPreflight = await capture(targetCommand(target, benchmarkCommandPath));
-    const benchmarkError = validateOutput("benchmark", benchmarkPreflight) ?? checkFiles();
+    let benchmarkObserved = benchmarkPreflight;
+    const executionSamples: number[] = [];
+    if (arenaCase.timing === "execution") {
+      const observation = executionObservation(benchmarkPreflight.stdout);
+      benchmarkObserved = { ...benchmarkPreflight, stdout: observation.stdout };
+      executionSamples.push(observation.elapsedMs);
+    }
+    const benchmarkError = validateOutput("benchmark", benchmarkObserved) ?? checkFiles();
     if (benchmarkError) throw new Error(benchmarkError);
+
+    if (arenaCase.timing === "execution") {
+      const executionRuns = manifest.methodology.executionRuns ?? manifest.methodology.runs;
+      for (let sample = 1; sample < executionRuns; sample++) {
+        prepareFixtures("benchmark");
+        const timedRun = await capture(targetCommand(target, benchmarkCommandPath));
+        const timedObservation = executionObservation(timedRun.stdout);
+        const observed = { ...timedRun, stdout: timedObservation.stdout };
+        const error = validateOutput("benchmark", observed) ?? checkFiles();
+        if (error) throw new Error("execution sample " + (sample + 1) + ": " + error);
+        executionSamples.push(timedObservation.elapsedMs);
+      }
+      result.executionMedianMs = median(executionSamples);
+      result.executionStddevMs = standardDeviation(executionSamples);
+      if (arenaCase.iterations !== undefined)
+        result.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, result.executionMedianMs);
+    }
 
     result.validation = "passed";
     benchmarkCommands.push({
@@ -305,8 +362,8 @@ if (benchmarkCommands.length > 0) {
       targetResult.meanMs = timing.mean * 1000;
       targetResult.medianMs = timing.median * 1000;
       targetResult.stddevMs = timing.stddev * 1000;
-      if (arenaCase.iterations !== undefined)
-        targetResult.throughput = throughput(arenaCase.iterations, targetResult.medianMs);
+      if (arenaCase.iterations !== undefined && targetResult.throughput === undefined)
+        targetResult.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, targetResult.medianMs);
     }
   } catch (error) {
     hyperfineError = error instanceof Error ? error.message : String(error);
@@ -319,6 +376,8 @@ const caseResult = {
   file: arenaCase.file,
   feature: arenaCase.feature,
   iterations: arenaCase.iterations,
+  updates: arenaCase.updates,
+  timing: arenaCase.timing,
   expectedOutput: arenaCase.expectedOutput,
   expectedExitCode: arenaCase.expectedExitCode,
   missingRequired,

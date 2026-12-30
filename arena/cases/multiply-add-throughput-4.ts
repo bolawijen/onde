@@ -1,0 +1,20 @@
+import { readFileSync } from "fs";
+
+const input = readFileSync("/tmp/onde-arena-arithmetic.txt", "utf8");
+const seed = input.charCodeAt(0);
+const addend = input.charCodeAt(1);
+let a = seed;
+let b = seed + 1;
+let c = seed + 2;
+let d = seed + 3;
+
+// @arena:time-start
+for (let i = 0; i < 10000000; i++) {
+  a = (a * 31 + addend) | 0;
+  b = (b * 31 + addend) | 0;
+  c = (c * 31 + addend) | 0;
+  d = (d * 31 + addend) | 0;
+}
+// @arena:time-end
+const result = a + b + c + d;
+console.log(result);
