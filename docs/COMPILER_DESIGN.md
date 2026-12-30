@@ -10,14 +10,14 @@ Control-flow, symbol, relocation, and use/def tables are compiler metadata. They
 
 1. `bin/onde` starts `node_modules/onde/index.ts`; the CLI validates the entry and output paths.
 2. `compiler/index.ts` creates one `CompileContext`, configures builtins, and starts `parseModuleGraph`.
-3. Parser workers read source files, validate byte-oriented syntax, and scan imports, re-exports, and public names.
-4. The coordinator resolves supported source-relative imports, assigns integer source IDs, and schedules dependency workers.
-5. `moduleOrder` visits dependencies before importers. Every module receives its own `ParseContext`.
-6. `compileSource` walks module statements; `addInstructs` and expression readers consume declarations, expressions, and calls directly.
+3. Parser tasks read source files, validate byte-oriented syntax, and scan imports, re-exports, and public names.
+4. The coordinator resolves supported source-relative imports, assigns integer source IDs, and schedules dependency waves.
+5. A bounded pool of shared-memory Bun `Thread` instances parses each wave. Every module receives its own `ParseContext`.
+6. `moduleOrder` visits dependencies before importers; `compileSource` walks module statements and parses directly into target instructions.
 7. Parsing invokes focused `codegen/*` operations. `CompileContext` accumulates instruction bytes, data bytes, symbols, function metadata, and patch locations.
 8. `finishBuild` validates diagnostics, patches data references, and writes a Linux x86-64 ELF image.
 
-Parser work can overlap across files. Code generation is currently ordered because modules share one `CompileContext` and its instruction, intern, symbol, and relocation tables.
+Code generation remains ordered because modules share one `CompileContext` and its instruction, intern, symbol, and relocation tables.
 
 ## Frontend and module ownership
 
@@ -43,9 +43,9 @@ Builtin modules are assembled in `global/`, `fs/`, and `bun/`. Their registered 
 
 ## Stage0 boundary
 
-Stage0 is a seed and compatibility layer, not the main native frontend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then calls the shared compiler path. `bin/stage0 --legacy` retains a recovery backend while native bootstrap is incomplete. The retained TypeScript compiler and library declarations are a separate package/API surface.
+Stage0 is a seed and compatibility layer, not the main native frontend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then calls the shared compiler path. When a bootstrap runtime has no Bun `Thread` global, the compiler's thread adapter provides an `asyncJoin()`-compatible serial shim. This keeps bootstrap execution working without changing code generation or the ELF backend. `bin/stage0 --legacy` retains a recovery backend while native bootstrap is incomplete.
 
-The main `bin/onde` compiler is launched by Bun and currently emits Linux x86-64 ELF. Passing Node/tsx Stage0 launcher checks does not establish that the main compiler is host-portable.
+The retained TypeScript compiler and library declarations are a separate package/API surface. The main `bin/onde` compiler is launched by Bun and currently emits Linux x86-64 ELF.
 
 ## Design debt visible in the source
 
@@ -53,7 +53,7 @@ The main `bin/onde` compiler is launched by Bun and currently emits Linux x86-64
 - `compiler/instruction.ts` is over 1,400 lines and combines several source-reading responsibilities. Source-shape decisions belong in focused `compiler/*` modules; machine, storage, layout, and patch operations belong in `codegen/*`.
 - SoA dominates the compiler tables but is not universal; maps, sets, nested arrays, and callback stacks remain.
 - Production register allocation does not yet consume CFG-derived liveness.
-- Parser worker creation is per discovered source; a bounded worker policy is needed for large module graphs.
+- Parser parallelism is bounded to four shared-memory threads when the Bun API is available; bootstrap fallback is serial.
 - Builtin registration is coupled to `CompileContext`; target selection and host services do not yet have a stable boundary.
 - ELF data references currently have an absolute imm32 address limit.
 
