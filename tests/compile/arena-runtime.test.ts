@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { compile } from "../harness";
+import { tmpdir } from "node:os";
+import { compile, compileAndRun } from "../harness";
 import { arenaRunSource } from "../../arena/result-validation";
 
 const arena = join(import.meta.dir, "../../arena");
@@ -103,4 +104,75 @@ test("Arena latency arithmetic and concatenation use runtime input", () => {
     expect(source).toContain('readFileSync("/tmp/onde-arena-arithmetic.txt", "utf8")');
     expect(source).toContain("console.log(result)");
   }
+});
+
+async function runRuntimeArenaCase(file: string, input: string) {
+  const directory = mkdtempSync(join(tmpdir(), "onde-arena-runtime-"));
+  const operand = join(directory, "input.txt");
+  writeFileSync(operand, input);
+  try {
+    const source = readFileSync(join(arena, "cases", file), "utf8");
+    const runtimeSource = source.replaceAll(
+      '"/tmp/onde-arena-arithmetic.txt"',
+      JSON.stringify(operand),
+    );
+    return await compileAndRun(runtimeSource);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("Arena runtime array values come from the operand file", async () => {
+  const normal = await runRuntimeArenaCase("array-runtime.ts", "i*");
+  const probe = await runRuntimeArenaCase("array-runtime.ts", "N4");
+  expect(normal.exitCode).toBe(0);
+  expect(normal.stdout).toBe("147\\n");
+  expect(probe.exitCode).toBe(0);
+  expect(probe.stdout).toBe("130\\n");
+  expect(normal.stderr).toBe("");
+  expect(probe.stderr).toBe("");
+});
+
+test("Arena runtime object properties come from the operand file", async () => {
+  const normal = await runRuntimeArenaCase("object-runtime.ts", "i*");
+  const probe = await runRuntimeArenaCase("object-runtime.ts", "N4");
+  expect(normal.exitCode).toBe(0);
+  expect(normal.stdout).toBe("147\\n");
+  expect(probe.exitCode).toBe(0);
+  expect(probe.stdout).toBe("130\\n");
+  expect(normal.stderr).toBe("");
+  expect(probe.stderr).toBe("");
+});
+
+test("Arena runtime string concatenation uses file contents", async () => {
+  const normal = await runRuntimeArenaCase("string-runtime.ts", "i*");
+  const probe = await runRuntimeArenaCase("string-runtime.ts", "N4");
+  expect(normal.exitCode).toBe(0);
+  expect(normal.stdout).toBe("i*:i*\\n");
+  expect(probe.exitCode).toBe(0);
+  expect(probe.stdout).toBe("N4:N4\\n");
+  expect(normal.stderr).toBe("");
+  expect(probe.stderr).toBe("");
+});
+
+test("Arena runtime function calls forward dynamic arguments", async () => {
+  const normal = await runRuntimeArenaCase("calls-runtime.ts", "i*");
+  const probe = await runRuntimeArenaCase("calls-runtime.ts", "N4");
+  expect(normal.exitCode).toBe(0);
+  expect(normal.stdout).toBe("147\\n");
+  expect(probe.exitCode).toBe(0);
+  expect(probe.stdout).toBe("130\\n");
+  expect(normal.stderr).toBe("");
+  expect(probe.stderr).toBe("");
+});
+
+test("Arena runtime loop bound and accumulator depend on input", async () => {
+  const normal = await runRuntimeArenaCase("loop-runtime.ts", "i*");
+  const probe = await runRuntimeArenaCase("loop-runtime.ts", "N4");
+  expect(normal.exitCode).toBe(0);
+  expect(normal.stdout).toBe("4410\\n");
+  expect(probe.exitCode).toBe(0);
+  expect(probe.stdout).toBe("4056\\n");
+  expect(normal.stderr).toBe("");
+  expect(probe.stderr).toBe("");
 });

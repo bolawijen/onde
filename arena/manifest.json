@@ -5,7 +5,7 @@
     "warmups": 5,
     "runs": 50,
     "output": "Computed cases print one final checksum in validation and benchmark builds. Throughput workloads print their checksum once after the loop; measured execution excludes input and output.",
-    "note": "Process latency includes launch, input, execution and output. Throughput execution time is measured inside the process with a monotonic high-resolution clock around the loop only. Runtime arithmetic and bitwise cases use two distinct input pairs.",
+    "note": "Process latency includes launch, input, execution and output. Throughput execution time is measured inside the process with a monotonic high-resolution clock around the loop only. Runtime arithmetic, collections, objects, strings, function calls and loops use two distinct input pairs to validate that results depend on runtime data.",
     "executionRuns": 50
   },
   "operandFile": {
@@ -382,6 +382,51 @@
       "resultType": "direct",
       "expectedOutput": "-2197077148\n",
       "probeOutput": "-1125956980\n",
+      "expectedExitCode": 0,
+      "controlFlow": "loop"
+    },
+    {
+      "file": "array-runtime.ts",
+      "feature": "array/runtime/index-and-sum",
+      "resultType": "direct",
+      "expectedOutput": "147\n",
+      "probeOutput": "130\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "object-runtime.ts",
+      "feature": "object/runtime/property-update",
+      "resultType": "direct",
+      "expectedOutput": "147\n",
+      "probeOutput": "130\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "string-runtime.ts",
+      "feature": "string/runtime/repeated-concatenation",
+      "resultType": "direct",
+      "expectedOutput": "i*:i*\n",
+      "probeOutput": "N4:N4\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "calls-runtime.ts",
+      "feature": "function/runtime/argument-and-return",
+      "resultType": "direct",
+      "expectedOutput": "147\n",
+      "probeOutput": "130\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "loop-runtime.ts",
+      "feature": "control-flow/runtime-bound-accumulate",
+      "resultType": "direct",
+      "expectedOutput": "4410\n",
+      "probeOutput": "4056\n",
       "expectedExitCode": 0,
       "controlFlow": "loop"
     }
