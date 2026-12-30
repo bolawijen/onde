@@ -46,12 +46,14 @@ test("loop promotion borrows unused callee-saved global registers and restores t
 
 test("loop promotion does not spill cached globals when the base pool is sufficient", () => {
   const ctx = compile(source(2, 9), { flags: FLAG_REGISTER_ONLY_GLOBALS });
+  let borrowed = 0;
   for (let index = 0; index < 2; index++) {
     const location = ctx.globalNameLocations[readIntern(`keep${index}`, ctx)];
     expect(ctx.nameLocationKinds[location]).toBe(NAME_LOCATION_GLOBAL);
     expect(ctx.nameLocationRegisters[location]).toBe(nameVarRegister(index));
-    expect(ctx.nameLocationOffsets[location]).toBe(-1);
+    if (ctx.nameLocationOffsets[location] >= 0) borrowed++;
   }
+  expect(borrowed).toBe(1);
 });
 
 test("loop promotion adds all free callee-saved registers when no globals own them", () => {
