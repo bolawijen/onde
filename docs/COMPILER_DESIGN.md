@@ -55,6 +55,18 @@ On the native target, `asyncJoin()` is currently a blocking join: the compiler m
 
 This backend is a prototype and is not a selfhost MVP or bootstrap requirement. It can run kernel-scheduled tasks concurrently, but it does not yet provide full Linux thread-group semantics or a complete thread lifecycle. Treat it as experimental until thread-group flags and lifecycle, synchronization, handle disposal, and genuinely non-blocking join semantics are designed and tested.
 
+### Async functions, await, and Promise semantics
+
+Keep the host compiler's asynchronous control flow separate from asynchronous features in generated programs.
+
+The compiler itself runs on Bun and uses Bun's JavaScript runtime for `async` functions, `await`, and `Promise`. For example, `buildSource` awaits module-graph parsing, `parseModuleGraph` awaits parser batches, and parser jobs aggregate host promises with `Promise.all`. These are host-side operations used while building an ELF; they do not become part of the emitted program.
+
+The Linux x86-64 ELF target does not currently implement JavaScript Promise semantics. The native lexer classifies `async` and `await` as keyword tokens, but token recognition is not language support: the native compiler has no async-function execution model, await suspension/resumption, Promise value implementation, settlement/rejection machinery, or event-loop/microtask scheduler. The target builtin registry also does not expose a `Promise` constructor. Do not treat `Promise<T>` in compiler-side TypeScript declarations as a target runtime object.
+
+The `ThreadHandle.asyncJoin()` method is a narrow compiler special case, not a general async/await implementation. On ELF it calls the blocking `wait4` join path and returns the task result directly; it does not return a native Promise. The host parser scheduler's `asyncJoin()`, by contrast, returns a real host Promise because it runs under Bun.
+
+Native `async`, `await`, and `Promise` support is future runtime/language work, not a selfhost MVP or bootstrap requirement. Before claiming support, define Promise creation and chaining, fulfillment and rejection, scheduling and continuation rules, await behavior (including top-level await), and interaction with native Thread tasks. Keep host compiler concurrency working independently of that target feature.
+
 ## Stage0 boundary
 
 Stage0 is a seed and compatibility layer, not the main native frontend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then calls the shared compiler path. When Bun's shared-memory `Thread` API is unavailable, `stage0/bootstrap-seed.ts` installs `stage0/thread-shim.ts` in the seed compiler process. The shim uses the existing Worker parser worker; no selfhost compiler module imports or references it. This keeps Stage0 bootstrap parallel without changing code generation or the ELF backend. `bin/stage0 --legacy` retains a recovery backend while native bootstrap is incomplete.
