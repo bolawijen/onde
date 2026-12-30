@@ -2,19 +2,22 @@
 
 This document tracks native compiler-source self-hosting separately from Stage0 smoke tests and Arena performance.
 
-## Latest inspected state — 30 December 2026
-
-**Branch:** `selfhost`
-
-**Inspected revision:** `491be139a139bc3f547aedcd85bb6ebbe4d46e02`
-
-### Parser thread bootstrap boundary
+## Parser thread bootstrap boundary
 
 The parser scheduler uses Bun's shared-memory `Thread(fn, ...args)` API and joins each worker with `asyncJoin()`. Work is assigned by disjoint task-index strides, so parser workers do not need a shared atomic cursor. The pool is bounded to four threads; if the runtime refuses another thread with `RangeError`, that shard runs through the bootstrap-compatible path.
 
-Some bootstrap runtimes do not expose `Thread`. In that case, `compiler/thread.ts` supplies an `asyncJoin()` shim that runs the same callback on the calling thread. This fallback is intentionally serial; it preserves parser results and module order while leaving the compiler's code-generation and ELF backend unchanged. A Bun runtime exposing `Thread` uses shared-memory threads.
+Some bootstrap runtimes do not expose `Thread`. In that case, `compiler/thread.ts` supplies an `asyncJoin()` shim that runs the same callback on the calling thread. This fallback is intentionally serial; it preserves parser results and module order while leaving the compiler's code-generation and ELF backend unchanged.
 
-### CI and bootstrap gates
+## Use the Bun PR build
+
+For testing the shared-memory implementation before it is merged:
+
+    bunx bun-pr 50409
+    bun-50409 --useJSThreads ./stage0/bootstrap.ts
+
+The bootstrap driver detects whether `Thread` is available and forwards `--useJSThreads` to the seed compiler process. The PR's experimental API is opt-in for interpreted Bun; `bun-50409` needs the PR release artifact to be available. The serial shim remains the fallback for generated native compiler stages, which do not run inside Bun's JavaScript runtime.
+
+## Bootstrap gates
 
 Keep the following gates separate:
 

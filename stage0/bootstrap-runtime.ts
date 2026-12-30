@@ -16,3 +16,8 @@ export function bunExecutableCandidates(platform: string, pathValue: string | un
 
   return candidates;
 }
+
+/** Re-enable Bun's experimental shared-memory thread globals in child processes. */
+export function bunThreadArguments(threadsAvailable: boolean): string[] {
+  return threadsAvailable ? ["--useJSThreads"] : [];
+}

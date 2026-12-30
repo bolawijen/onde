@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test } from "bun:test";
-import { bunExecutableCandidates } from "../../stage0/bootstrap-runtime";
+import { bunExecutableCandidates, bunThreadArguments } from "../../stage0/bootstrap-runtime";
 
 test("bootstrap resolves Bun from Unix PATH when launched by npx/Node", () => {
   expect(bunExecutableCandidates("linux", "/usr/local/bin:/opt/bun/bin")).toEqual([
@@ -24,6 +24,10 @@ test("bootstrap resolves Bun from macOS PATH", () => {
   ]);
 });
 
+test("bootstrap forwards the shared-memory thread flag to the seed compiler", () => {
+  expect(bunThreadArguments(true)).toEqual(["--useJSThreads"]);
+  expect(bunThreadArguments(false)).toEqual([]);
+});
 
 test("runtime check does not report a completed source bootstrap", async () => {
   const repoRoot = resolve(import.meta.dir, "../..");

@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { access, mkdtemp, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { bunExecutableCandidates } from "./bootstrap-runtime";
+import { bunExecutableCandidates, bunThreadArguments } from "./bootstrap-runtime";
 
 const repoRoot = process.cwd();
 const bootstrapEntry = resolve(repoRoot, "bin", "onde");
@@ -161,10 +161,14 @@ async function bootstrap(): Promise<void> {
   const stage3Smoke = join(tempRoot, "stage3-smoke");
   const stage4 = join(tempRoot, "stage4");
   const stage4Smoke = join(tempRoot, "stage4-smoke");
+  const threadAvailable =
+    typeof (globalThis as typeof globalThis & { Thread?: unknown }).Thread === "function";
+  const runtimeArguments = bunThreadArguments(threadAvailable);
 
   // Start the seed compiler through Bun itself, not through a POSIX shebang.
+  // Preserve --useJSThreads when this driver was launched with Bun's Thread API.
   await run("bootstrap compiling Onde", bunRuntime, [
-    bootstrapEntry, compilerSource, "-o", stage2,
+    ...runtimeArguments, bootstrapEntry, compilerSource, "-o", stage2,
   ]);
   await requireArtifact(stage2);
 
