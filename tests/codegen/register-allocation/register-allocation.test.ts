@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import {
   allocateLinearScan, allocationRegister, allocationSpillSlot,
-  analyzeLiveness, buildLiveIntervals, spillFrameOffset,
-  SYSV_CALLEE_SAVED_ALLOCATABLE, type LiveIntervalTable, type RegisterProgram,
+  spillFrameOffset, SYSV_CALLEE_SAVED_ALLOCATABLE,
+  type LiveIntervalTable, type RegisterProgram,
 } from "../../../node_modules/codegen/register-allocation";
+import { analyzeLiveness } from "../../../node_modules/codegen/register-liveness";
+import { buildLiveIntervals } from "../../../node_modules/codegen/register-intervals";
 import { cloneAllocation } from "../../../node_modules/codegen/checkpoint-clones";
 import { createContext } from "../../../node_modules/codegen/context";
 import { createFunctionFrameLayout, spillFrameSlotOffset } from "../../../node_modules/codegen/frame-layout";
