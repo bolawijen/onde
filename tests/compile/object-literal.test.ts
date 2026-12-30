@@ -221,3 +221,11 @@ test("source object returns accept contextual keyword shorthand properties", () 
   expect(layout).toBeGreaterThanOrEqual(0);
   expect(slot).toBeGreaterThanOrEqual(0);
 });
+
+
+test("source property access accepts contextual keyword member names", () => {
+  const ctx = compile("let record = { type: 7 }; record.type;");
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
