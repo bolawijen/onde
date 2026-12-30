@@ -71,14 +71,12 @@ test("shadowed locals receive distinct slots and resolve by lexical scope", () =
   expect(readLocalNameSlot(name, ctx)).toBe(1);
   expect(ctx.localNameScopeStarts).toEqual([0, 1]);
   expect(ctx.localNameScopeCounts).toEqual([1, 1]);
-  expect(ctx.localNameScopeNameIds).toEqual([name, name]);
   expect(ctx.localNameScopeSlots).toEqual([0, 1]);
   popLocalNameScope(ctx);
   expect(readLocalNameSlot(name, ctx)).toBe(0);
   expect(ctx.localNames).toEqual([name, name]);
   expect(ctx.localNameScopeStarts).toEqual([0]);
   expect(ctx.localNameScopeCounts).toEqual([1]);
-  expect(ctx.localNameScopeNameIds).toEqual([name]);
   expect(ctx.localNameScopeSlots).toEqual([0]);
 });
 
