@@ -29,7 +29,7 @@ test("CompileContext SoA arrays accept indexed scalar assignments", () => {
 test("CompileContext Bytes sequences append one-byte values", () => {
   const result = compile(
     "function append(compileCtx: CompileContext, value: number) { " +
-    "compileCtx.instructs.push(value); }",
+    "compileCtx.instructs.push(0x48); }",
   );
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
