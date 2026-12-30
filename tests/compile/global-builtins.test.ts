@@ -35,7 +35,7 @@ test("global registry columns stay aligned and resolve namespace members", () =>
   expect(globalModules[2]).toHaveLength(moduleCount);
   for (let index = 0; index < moduleCount; index++) {
     expect(globalModules[0][index].length).toBeGreaterThan(0);
-    expect(globalModules[1][index]).toSatisfy(loader => loader === MODULE_OBJECT || loader === MODULE_FUNCTION);
+    expect([MODULE_OBJECT, MODULE_FUNCTION]).toContain(globalModules[1][index]);
     expect(Object.keys(globalModules[2][index]).length).toBeGreaterThan(0);
   }
   expect(resolveGlobalMember("console", "log")).toBe(moduleDefinitions[2][moduleDefinitions[0].indexOf("console")].log);
