@@ -20,7 +20,7 @@ test("recursive returns release the frame budget between independent calls", asy
     console.log("ok");
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("ok\\n");
+  expect(result.stdout).toBe("ok\n");
   expect(result.stderr).toBe("");
 }, 15000);
 
@@ -46,6 +46,6 @@ test("recursive exception propagation releases every active frame reservation", 
     main();
   `);
   expect(result.exitCode).toBe(0);
-  expect(result.stdout).toBe("caught\\nok\\n");
+  expect(result.stdout).toBe("caught\nok\n");
   expect(result.stderr).toBe("");
 }, 15000);
