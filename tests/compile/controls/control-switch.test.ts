@@ -111,3 +111,23 @@ test("grouped switch cases fall through and a middle default only handles unmatc
   `);
   expect(result).toEqual({ exitCode: 0, stdout: "group\ngroup\nend\nfallback\nend\n", stderr: "" });
 });
+
+test("nested switch breaks and continues keep their enclosing targets", async () => {
+  const result = await compileAndRun(`
+    for (let i = 0; i < 3; i++) {
+      switch (i) {
+        case 0:
+          continue;
+        case 1:
+          switch (i + 1) {
+            case 2: console.log("inner"); break;
+            default: console.log("wrong");
+          }
+          console.log("outer");
+          break;
+      }
+      console.log(i);
+    }
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "inner\nouter\n1\n2\n", stderr: "" });
+});
