@@ -31,6 +31,36 @@ test("parseSource validates without retaining token columns", () => {
   expect(parseSource(bytes("const value = 12; // trailing comment"))).toBeUndefined();
 });
 
+test("parseSource marks function declarations as requiring global storage", () => {
+  const features = { requiresGlobalStorage: false };
+  parseSource(bytes("function read() {}"), features);
+  expect(features.requiresGlobalStorage).toBe(true);
+});
+
+test("parseSource marks arrow functions as requiring global storage", () => {
+  const features = { requiresGlobalStorage: false };
+  parseSource(bytes("const read = () => 1;"), features);
+  expect(features.requiresGlobalStorage).toBe(true);
+});
+
+test("parseSource marks classes as requiring global storage", () => {
+  const features = { requiresGlobalStorage: false };
+  parseSource(bytes("class Reader {}"), features);
+  expect(features.requiresGlobalStorage).toBe(true);
+});
+
+test("parseSource marks exports as requiring global storage", () => {
+  const features = { requiresGlobalStorage: false };
+  parseSource(bytes("export const value = 1;"), features);
+  expect(features.requiresGlobalStorage).toBe(true);
+});
+
+test("parseSource keeps scalar-only sources register eligible", () => {
+  const features = { requiresGlobalStorage: false };
+  parseSource(bytes("let value = 1; value++;"), features);
+  expect(features.requiresGlobalStorage).toBe(false);
+});
+
 test("source lexer supports cursor rewind", () => {
   const source = bytes("first(); second();");
   const parseCtx = {

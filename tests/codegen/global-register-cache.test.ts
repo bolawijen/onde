@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createContext } from "../../node_modules/codegen/context";
+import { createContext, FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
 import { createFunctionFrameLayout } from "../../node_modules/codegen/frame-layout";
 import {
   assignmentDestination,
@@ -7,8 +7,10 @@ import {
   updateNameByOne,
   variableDestination,
 } from "../../node_modules/codegen/eval-storage";
-import { readGlobalNameRegister, readNameLocation, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
-import { loadNameLocation } from "../../node_modules/codegen/local-storage";
+import {
+  NAME_VAR_COUNT, readGlobalNameRegister, readNameLocation, writeIntern, writeNameLocation,
+} from "../../node_modules/codegen/name";
+import { loadNameLocation, storeNameLocation } from "../../node_modules/codegen/local-storage";
 
 function referencedGlobal() {
   const ctx = createContext();
@@ -39,6 +41,30 @@ test("increment of a function-referenced global updates its data slot", () => {
   expect(updateNameByOne(name, true, ctx)).toBe(true);
   const bytes = Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length));
   expect(bytes.join(",")).toContain([0x49, 0x83, 0xc2, 1].join(","));
+});
+
+test("register-only globals skip redundant memory stores", () => {
+  const ctx = createContext();
+  ctx.flags |= FLAG_REGISTER_ONLY_GLOBALS;
+  const name = writeIntern("cached", ctx);
+  const location = writeNameLocation(name, ctx)!;
+  const register = ctx.nameLocationRegisters[location];
+
+  expect(register).toBe(12);
+  expect(ctx.nameLocationOffsets[location]).toBe(-1);
+  storeNameLocation(location, register, ctx);
+  expect(ctx.instructs.length).toBe(0);
+});
+
+test("register-only globals fall back to memory after register exhaustion", () => {
+  const ctx = createContext();
+  ctx.flags |= FLAG_REGISTER_ONLY_GLOBALS;
+  for (let index = 0; index < NAME_VAR_COUNT; index++)
+    writeNameLocation(writeIntern("value" + index, ctx), ctx);
+  const overflow = writeNameLocation(writeIntern("overflow", ctx), ctx)!;
+
+  expect(ctx.nameLocationRegisters[overflow]).toBe(-1);
+  expect(ctx.nameLocationOffsets[overflow]).toBeGreaterThanOrEqual(0);
 });
 
 test("cached global reads use the assigned register", () => {
