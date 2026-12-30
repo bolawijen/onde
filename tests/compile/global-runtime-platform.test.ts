@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
+import { MODULE_FUNCTION, MODULE_OBJECT } from "../../node_modules/codegen/context";
 const modules = moduleDefinitions;
 
 function members(name: string): string[] {
@@ -12,7 +13,7 @@ function members(name: string): string[] {
 test("BigInt is registered as a global function", () => {
   const index = modules[0].indexOf("BigInt");
   expect(index).toBeGreaterThanOrEqual(0);
-  expect(modules[1][index]).toBe("function");
+  expect(modules[1][index]).toBe(MODULE_FUNCTION);
   expect(members("BigInt")).toEqual(["call"]);
 });
 
@@ -25,7 +26,7 @@ test("BigInt call lowers numeric input", () => {
 test("os is registered from the global module", () => {
   const index = modules[0].indexOf("os");
   expect(index).toBeGreaterThanOrEqual(0);
-  expect(modules[1][index]).toBe("object");
+  expect(modules[1][index]).toBe(MODULE_OBJECT);
   expect(members("os")).toEqual(["release"]);
 });
 
