@@ -35,7 +35,7 @@ test("multiply-add loop keeps leaf operands in registers without stack saves", (
   expect(countBytes(bytes, [0x83, 0xc8, 0x00])).toBe(0);
 });
 
-test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => {
+test("Int32 multiply-add loop uses 32-bit operations and defers sign extension", () => {
   const ctx = compile(`
     let x = 105 | 0;
     let y = 42 | 0;
@@ -73,12 +73,20 @@ test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => 
         ? [0x40 | (source >= 8 ? 4 : 0) | (destination >= 8 ? 1 : 0)] : []),
       0x01, modrm(destination, source),
     ]) === 1));
-  const hasLoopExitSignExtension = registers.some(register => countBytes(bytes, [
+  const allRegisters = Array.from({ length: 16 }, (_, register) => register);
+  const signExtensionCount = allRegisters.reduce((count, register) => count +
+    countBytes(bytes, [...(register >= 8 ? [0x4d] : [0x48]), 0x63, modrm(register, register)]), 0);
+  const code = Buffer.from(bytes);
+  const signExtensionPosition = allRegisters.map(register => code.indexOf(Buffer.from([
     ...(register >= 8 ? [0x4d] : [0x48]), 0x63, modrm(register, register),
-  ]) === 1);
+  ]))).find(position => position >= 0) ?? -1;
+  const backEdge = Array.from(code.keys()).find(position => code[position] === 0xe9 &&
+    position + 5 + code.readInt32LE(position + 1) < position) ?? -1;
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.int32Vars.filter(value => value === 1).length).toBeGreaterThanOrEqual(1);
   expect(hasInt32Multiply).toBe(true);
   expect(hasMatchingInt32Add).toBe(true);
-  expect(hasLoopExitSignExtension).toBe(true);
+  expect(signExtensionCount).toBe(1);
+  expect(backEdge).toBeGreaterThanOrEqual(0);
+  expect(signExtensionPosition).toBeGreaterThan(backEdge);
 });
