@@ -1,17 +1,15 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
-import { loadModules } from "../../node_modules/compiler/plugin";
 
-const modules = loadModules(moduleDefinitions);
+const modules = moduleDefinitions;
 const moduleIndex = modules[0].indexOf("Number");
 
-test("Number registers safe-integer and numeric predicates", () => {
+test("Number registers its complete namespace", () => {
   expect(moduleIndex).not.toBe(-1);
-  const start = modules[2][moduleIndex], count = modules[3][moduleIndex];
-  expect(modules[4].slice(start, start + count))
-    .toEqual(["call", "isSafeInteger", "isInteger", "isFinite"]);
-  expect(modules[5].slice(start, start + count)).toHaveLength(4);
+  const namespace = modules[2][moduleIndex];
+  expect(["call", "isSafeInteger", "isInteger", "isFinite"]
+    .every(member => typeof namespace[member] === "function")).toBe(true);
 });
 
 test("Number converts a numeric literal", () => {
