@@ -8,10 +8,11 @@ const arena = join(import.meta.dir, "../../arena");
 const manifest = JSON.parse(readFileSync(join(arena, "manifest.json"), "utf8"));
 
 // Check just the result expression. Printing an integer also emits IDIV.
+// Integer operations read the right operand from its R14 home.
 for (const [name, opcode] of Object.entries({
-  add: "4c01d0", subtract: "4c29d0", multiply: "490fafc2",
+  add: "4c01f0", subtract: "4c29f0", multiply: "490fafc6",
   divide: "f2400f5ec1", modulo: "49f7fa4889d0", float: "f2400f58c1",
-  "bitwise-and": "4421d0", "bitwise-or": "4409d0", "bitwise-xor": "4431d0",
+  "bitwise-and": "4421f0", "bitwise-or": "4409f0", "bitwise-xor": "4431f0",
 })) {
   test("Arena emits runtime arithmetic for " + name, () => {
     const file = name + "-runtime.ts";
@@ -33,7 +34,7 @@ test("Arena throughput keeps the multiply and add inside the native loop", () =>
   const { instructs } = compile(source.split("console.log")[0]);
   const code = Buffer.from(instructs.buffer.subarray(0, instructs.length));
   const multiply = code.indexOf(Buffer.from("486bc01f", "hex")); // imul rax, rax, 31
-  const add = code.indexOf(Buffer.from("4c01d0", "hex"), multiply);
+  const add = code.indexOf(Buffer.from("4c01f0", "hex"), multiply);
   const jump = code.indexOf(0xe9, add);
   expect(multiply).toBeGreaterThanOrEqual(0);
   expect(add).toBeGreaterThan(multiply);

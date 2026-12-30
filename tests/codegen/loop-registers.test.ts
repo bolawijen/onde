@@ -55,3 +55,15 @@ test("calls, remainder and nested loops keep the normal memory path", () => {
   for (const body of ["x = x % 5;", "x = Bun.nanoseconds();", "while (x < y) { x++; }"])
     expect(loop(body).patches.length).toBeGreaterThan(0);
 });
+
+test("plain binary and compound additions read their register operand directly", () => {
+  const { code } = loop("x = x + a; y += a;");
+  // add r9,r12 and add rsi,r12
+  expect(code.includes(Buffer.from([0x4d, 0x01, 0xe1, 0x4c, 0x01, 0xe6]))).toBe(true);
+});
+
+test("higher precedence and postfix operators still evaluate the whole right operand", () => {
+  const { code } = loop("x = x + a * 7; y = y + b++;");
+  expect(code.includes(Buffer.from([0x4d, 0x6b, 0xd2, 7]))).toBe(true);
+  expect(code.includes(Buffer.from([0x49, 0x83, 0xc5, 1]))).toBe(true);
+});
