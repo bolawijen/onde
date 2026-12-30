@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "./compiler/typescript";
 
 // ─── internal operator kinds ─────────────────────────────────────────────
 // Stable, self-owned numbering. The backend keys its tables off these instead
