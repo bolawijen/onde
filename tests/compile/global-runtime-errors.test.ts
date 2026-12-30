@@ -1,15 +1,12 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
-import { loadModules } from "../../node_modules/compiler/plugin";
-
-const modules = loadModules(moduleDefinitions);
+const modules = moduleDefinitions;
 
 function members(name: string): string[] {
   const index = modules[0].indexOf(name);
   if (index < 0) return [];
-  const start = modules[2][index];
-  return modules[4].slice(start, start + modules[3][index]);
+  return Object.keys(modules[2][index]);
 }
 
 function compiles(source: string): void {
