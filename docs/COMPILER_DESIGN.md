@@ -27,6 +27,16 @@ Code generation remains ordered because modules share one `CompileContext` and i
 - Imports, exports, and re-exports are stored in parallel columns indexed by integer source IDs. The linker resolves supported aliases and namespace bindings before module compilation.
 - Current module resolution is source-relative. Bare package imports are not yet a supported contract.
 
+## Type checking boundary
+
+The current selfhost compiler does not provide a general static TypeScript type checker. Do not equate parsing a type annotation, recording a representation hint, or constructing a runtime object layout with proving that a program is type-safe.
+
+In the native path, `compiler/types.ts` reads an annotation into a string and skips `type` aliases and `interface` declarations without building a type AST. Selected annotations are consumed for code-generation metadata: parameter representation flags, a small set of known return kinds, and record/object layouts. These are targeted compiler hints needed by the current backend. They do not implement general assignability checks, subtype/structural compatibility diagnostics, generic instantiation, contextual inference, or control-flow type narrowing. A successful native compile therefore must not be presented as equivalent to a successful TypeScript type check.
+
+Stage0 uses the vendored TypeScript parser in `stage0/parse.ts`: it creates a `SourceFile`, reports `parseDiagnostics`, and adapts scanner tokens and source spans into Onde's byte-oriented `ParseContext`. This is syntax parsing and adaptation, not semantic type checking. The adapter does not create a TypeScript `Program` or call `getTypeChecker()`. The retained TypeScript compiler sources and checker implementation are not part of the selfhost type-checking path.
+
+Native semantic type checking is future work and is not a selfhost MVP or bootstrap requirement. Keep it distinct from code-generation representation metadata and from runtime checks. Before claiming type safety, define a native type model and diagnostics for declarations, expressions, function calls/returns, object and record compatibility, unions, generics, inference, and control-flow narrowing. Tests must verify both accepted and rejected programs; syntax-only success is not a type-check pass.
+
 ## Compiler data and storage
 
 `CompileContext` owns the current build. Its metadata is predominantly structure-of-arrays: identifier identity, kinds, values, modifiers, code offsets, function parameters, imports, object properties, and patch locations occupy aligned columns. Interned names are distinct from identifier rows; binding identity is distinct from global data offsets, local slots, registers, and spill slots.
