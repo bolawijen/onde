@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { createContext, FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
-import { createFunctionFrameLayout } from "../../node_modules/codegen/frame-layout";
+import {
+  clearFunctionFrameLayout, createFunctionFrameLayout,
+} from "../../node_modules/codegen/frame-layout";
 import {
   assignmentDestination,
   nameValueRegister,
@@ -74,9 +76,9 @@ test("cached global reads use the assigned register", () => {
   const register = ctx.nameLocationRegisters[location];
 
   expect(register).toBe(12);
-  loadNameLocation(register, location, undefined, ctx);
+  loadNameLocation(register, location, ctx);
   expect(ctx.instructs.length).toBe(0);
-  loadNameLocation(0, location, undefined, ctx);
+  loadNameLocation(0, location, ctx);
   expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length)))
     .toEqual([0x4c, 0x89, 0xe0]);
 });
@@ -87,9 +89,9 @@ test("a global read from a function permanently disables its register cache", ()
   const location = writeNameLocation(name, ctx)!;
   expect(ctx.nameLocationRegisters[location]).toBe(12);
 
-  ctx.functionFrame = createFunctionFrameLayout(0, 0);
+  createFunctionFrameLayout(0, 0, 0, ctx);
   expect(readNameLocation(name, ctx)).toBe(location);
-  ctx.functionFrame = null;
+  clearFunctionFrameLayout(ctx);
 
   expect(readGlobalNameRegister(name, ctx)).toBeUndefined();
   expect(ctx.nameLocationRegisters[location]).toBe(-1);
