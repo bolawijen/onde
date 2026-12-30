@@ -1,0 +1,70 @@
+import { expect, test } from "bun:test";
+import { Buffer } from "node:buffer";
+import { compile, compileAndRun } from "../harness";
+
+test("integer conditions branch directly from CMP to the end of the if", () => {
+  for (const [operator, opcode] of [
+    ["<", 0x8d], ["<=", 0x8f], [">", 0x8e], [">=", 0x8c], ["===", 0x85], ["!==", 0x84],
+  ] as const) {
+    const ctx = compile(`let x = 3; if (x ${operator} 42) x = 4;`);
+    const code = Buffer.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
+    const start = code.indexOf(Buffer.from([0x48, 0x83, 0xf8, 42, 0x0f, opcode]));
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(start + 10 + code.readInt32LE(start + 6)).toBe(code.length);
+    expect(code.includes(Buffer.from([0x48, 0x83, 0xf8, 0]))).toBe(false);
+  }
+});
+
+test("loop comparisons handle continue, break and a following statement", async () => {
+  const result = await compileAndRun(`
+    let i = 0;
+    let limit = 4;
+    while (i < limit) { i++; if (i === 2) continue; console.log(i); }
+    for (; i > 0; i--) { if (i === 2) break; console.log(i); }
+    do { i++; if (i === 3) continue; } while (i < limit);
+    console.log(i);
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "1\n3\n4\n4\n3\n4\n", stderr: "" });
+});
+
+test("comparisons used as values remain normalized across nested conditions", async () => {
+  const result = await compileAndRun(`
+    let x = 65537;
+    let y = 2147483648;
+    console.log(x < y);
+    console.log(y === x);
+    console.log(x < 2147483648 ? 7 : 9);
+    if ((x > 0) === (y > x)) console.log(8);
+    if (x >= y || x === 65537 && y > 0) console.log(10);
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "1\n0\n7\n8\n10\n", stderr: "" });
+});
+
+test("floating branches reject unordered relations and compare both signs of zero", async () => {
+  const result = await compileAndRun(`
+    let n = 0 / 0;
+    let z = 0 / -1;
+    let f = 2.5;
+    if (n < f || f <= n || n > 1 || n >= 1 || n === n) console.log(0);
+    if (n !== n) console.log(1);
+    if (z === 0) console.log(2);
+    if (f >= 2.5 && 2.5 <= f) console.log(3);
+    if (f < 3) console.log(4);
+    if (f > 2) console.log(5);
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "1\n2\n3\n4\n5\n", stderr: "" });
+});
+
+test("logical and ternary conditions test the selected operand with its own type", async () => {
+  const result = await compileAndRun(`
+    let x = 1;
+    let empty = "";
+    let n = 0 / 0;
+    if (x || empty) console.log(1);
+    if (x ? 1 : empty) console.log(2);
+    if (x && empty) console.log(0);
+    if (n) console.log(0);
+    if (!empty && !n) console.log(3);
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "1\n2\n3\n", stderr: "" });
+});

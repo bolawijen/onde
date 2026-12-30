@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../../node_modules/codegen/context";
-import { cmpRegImm, cmpRegReg } from "../../../node_modules/codegen/control-flow";
+import { cmpRegImm, cmpRegReg, setCondition } from "../../../node_modules/codegen/control-flow";
 
 test("register comparisons encode both extended registers", () => {
   const ctx = createContext();
@@ -69,4 +69,23 @@ test("comparison immediates cannot silently truncate outside signed 32 bits", ()
     0x49, 0x81, 0xff, 0x00, 0x00, 0x00, 0x80,
     0x49, 0x81, 0xff, 0xff, 0xff, 0xff, 0x7f,
   ]);
+});
+
+test("SETcc selects the low byte and MOVZX clears stale bits in the result", () => {
+  const ctx = createContext();
+  setCondition(0, 0x85, ctx); // sete al
+  setCondition(6, 0x8d, ctx); // setl sil, never dh
+  setCondition(10, 0x8e, ctx); // setg r10b
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length))).toEqual([
+    0x0f, 0x94, 0xc0, 0x0f, 0xb6, 0xc0,
+    0x40, 0x0f, 0x9c, 0xc6, 0x40, 0x0f, 0xb6, 0xf6,
+    0x41, 0x0f, 0x9f, 0xc2, 0x45, 0x0f, 0xb6, 0xd2,
+  ]);
+});
+
+test("invalid condition operands emit no partial instruction", () => {
+  const ctx = createContext();
+  expect(() => setCondition(16, 0x84, ctx)).toThrow(RangeError);
+  expect(() => setCondition(0, 0x90, ctx)).toThrow(RangeError);
+  expect(ctx.instructs.length).toBe(0);
 });
