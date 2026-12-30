@@ -219,3 +219,17 @@ test("CLI inline invocation helper lowers a runtime argv prefix", () => {
   expect(ctx.funcIdentifierIndexes).toHaveLength(1);
   expect(ctx.callFuncs).toHaveLength(2);
 });
+
+test("runtime string equality compares UTF-8 contents and handles missing arguments", async () => {
+  const result = await compileAndRun(`
+    function equal(a: string, b: string) { return a === b; }
+    if (!equal(Bun.argv[2], Bun.argv[3])) process.exit(1);
+    if (equal(Bun.argv[2], Bun.argv[4])) process.exit(2);
+    if (!(Bun.argv[4] !== Bun.argv[2])) process.exit(3);
+    if (equal(Bun.argv[5], Bun.argv[6])) process.exit(4);
+    if (equal(Bun.argv[6], Bun.argv[5])) process.exit(5);
+    if (!equal(Bun.argv[6], Bun.argv[7])) process.exit(6);
+  `, { args: ["héllo", "héllo", "héll", ""] });
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+});
