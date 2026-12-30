@@ -85,3 +85,14 @@ test("BigInt parameters retain their scalar binding through restore", () => {
   restoreScalarBinding(id, flags, ctx);
   expect(ctx.bigintVars[id]).toBe(1);
 });
+
+test("a shadowed optional string restores both bits of the binding", () => {
+  const ctx = createContext();
+  const id = writeIntern("name", ctx);
+  setParameterType(id, "undefined|string", ctx);
+  const flags = scalarBindingFlags(id, ctx);
+  setParameterType(id, "boolean", ctx);
+  restoreScalarBinding(id, flags, ctx);
+  expect(ctx.runtimeStringVars[id]).toBe(2);
+  expect(ctx.booleanVars[id]).toBe(0);
+});

@@ -55,3 +55,19 @@ test("typeof reads the correct tag for a stack argument and a forward call", asy
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("number\n");
 });
+
+test("string union parameters compare by content and keep dynamic typeof", async () => {
+  const result = await compileAndRun(`
+    function check(name: string | undefined) {
+      if (name === "Uint8Array" || name === "Int8Array") console.log("typed");
+      if (name === "") console.log("empty");
+      if (name === undefined) console.log("missing");
+      console.log(typeof name);
+    }
+    check(Bun.argv[2]);
+    check("");
+    check(undefined);
+  `, { args: ["Int8Array"] });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("typed\nstring\nempty\nstring\nmissing\nundefined\n");
+});
