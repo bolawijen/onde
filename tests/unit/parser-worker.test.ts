@@ -58,7 +58,7 @@ test("parser worker export scan preserves local targets for public aliases", () 
   ));
   const names: string[] = [];
   const targets: string[] = [];
-  scanModuleExports(source, names, targets);
+  scanModuleExports(source, names, targets, createParseContext(source));
   expect(names).toEqual(["value"]);
   expect(targets).toEqual(["local"]);
 });
