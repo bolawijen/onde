@@ -128,7 +128,7 @@ export async function run(src: string) {
     const outputPath = join(directory, "entry");
     await Bun.write(sourcePath, src);
     const proc = Bun.spawn(
-      ["bin/onde", sourcePath, "-o", outputPath],
+      [process.execPath, "stage0/bootstrap-seed.ts", sourcePath, "-o", outputPath],
       { stdio: ["inherit", "inherit", "inherit"] },
     );
     const code = await proc.exited;
@@ -148,7 +148,7 @@ export async function compileAndRun(
   try {
     writeFileSync(sourcePath, src);
     const compiler = Bun.spawn(
-      ["bin/onde", sourcePath, "-o", executablePath],
+      [process.execPath, "stage0/bootstrap-seed.ts", sourcePath, "-o", executablePath],
       { stdout: "pipe", stderr: "pipe" },
     );
     const [compileOut, compileErr, compileCode] = await Promise.all([
