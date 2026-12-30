@@ -97,7 +97,7 @@ jobs:
       - name: Verify native filesystem syscalls
         run: |
           rm -f /tmp/onde-arena-write.txt /tmp/onde-fs-smoke.elf
-          bun ./bin/onde build arena/cases/fs-write.ts -o /tmp/onde-fs-smoke.elf
+          bun ./bin/onde arena/cases/fs-write.ts -o /tmp/onde-fs-smoke.elf
           strace -f -o /tmp/onde-fs.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap /tmp/onde-fs-smoke.elf || {
             cat /tmp/onde-fs.trace
             exit 1
@@ -111,7 +111,7 @@ jobs:
           printf 'payload' > /tmp/onde-arena-read.txt
           rm -f /tmp/onde-fs-read.elf /tmp/onde-fs-read.trace
           mkdir -p arena/bin
-          bun ./bin/onde build arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
+          bun ./bin/onde arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
           cp /tmp/onde-fs-read.elf arena/bin/fs-read.elf
           strace -f -o /tmp/onde-fs-read.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap,read /tmp/onde-fs-read.elf || {
             echo "=== ELF DISASSEMBLY ==="
