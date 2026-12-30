@@ -197,3 +197,14 @@ test("source conditional object return preserves layout when both branches are l
   expect(ctx.funcReturnLayouts[0]).toBe(layout);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
 });
+
+test("Arena object assignment emits a store before reading the second slot", () => {
+  const ctx = compile("const point = { x: 3, answer: 0 }; point.answer = 42; const result = point.answer;");
+  const code = Buffer.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
+  const allocation = code.indexOf(Buffer.from([0xb8, 9, 0, 0, 0, 0x31, 0xff, 0xbe, 16, 0, 0, 0]));
+  const write = code.indexOf(Buffer.from([0x49, 0x89, 0x44, 0x24, 8]));
+  const read = code.indexOf(Buffer.from([0x49, 0x8b, 0x44, 0x24, 8]));
+  expect(allocation).toBeGreaterThanOrEqual(0);
+  expect(write).toBeGreaterThan(allocation);
+  expect(read).toBeGreaterThan(write);
+});
