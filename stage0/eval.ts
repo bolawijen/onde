@@ -182,7 +182,7 @@ function containsDivMod(node: ts.Node): boolean {
       const op = binOpOf((n as ts.BinaryExpression).operatorToken.kind);
       if (op === BinOp.Div || op === BinOp.Mod) { found = true; return; }
     }
-    n.forEachChild(visit);
+    ts.forEachChild(n, visit);
   };
   visit(node);
   return found;
