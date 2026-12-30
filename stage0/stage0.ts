@@ -1,5 +1,5 @@
 import path from "node:path";
-import "../node_modules/global/host";
+import "../node_modules/global/index";
 import { createContext, configureBuildContext } from "../node_modules/codegen/context";
 import { parseModuleGraph } from "../node_modules/compiler/modules";
 import { finishBuild } from "../node_modules/compiler/build-internals";
