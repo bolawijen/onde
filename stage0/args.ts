@@ -1,16 +1,14 @@
 export type Stage0Arguments = {
   inputPath: string;
   outputPath: string;
-  legacy: boolean;
 };
 
-export const STAGE0_USAGE = "Usage: stage0 [--legacy] <input.ts> [<output> | -o <output>]";
+export const STAGE0_USAGE = "Usage: stage0 <input.ts> [<output> | -o <output>]";
 
 export function parseStage0Args(args: readonly string[]): Stage0Arguments {
   let inputPath: string | undefined;
   let positionalOutput: string | undefined;
   let outputPath: string | undefined;
-  let legacy = false;
   let positionalOnly = false;
 
   for (let index = 0; index < args.length; index++) {
@@ -18,12 +16,6 @@ export function parseStage0Args(args: readonly string[]): Stage0Arguments {
 
     if (!positionalOnly && argument === "--") {
       positionalOnly = true;
-      continue;
-    }
-
-    if (!positionalOnly && argument === "--legacy") {
-      if (legacy) throw new Error('Stage0: duplicate "--legacy" option');
-      legacy = true;
       continue;
     }
 
@@ -63,6 +55,5 @@ export function parseStage0Args(args: readonly string[]): Stage0Arguments {
   return {
     inputPath,
     outputPath: outputPath ?? positionalOutput ?? "out",
-    legacy,
   };
 }

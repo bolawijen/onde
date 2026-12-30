@@ -6,7 +6,6 @@ test("Stage0 requires exactly one input path", () => {
   expect(parseStage0Args(["source.ts"])).toEqual({
     inputPath: "source.ts",
     outputPath: "out",
-    legacy: false,
   });
 });
 
@@ -14,12 +13,10 @@ test("Stage0 accepts -o before or after the input path", () => {
   expect(parseStage0Args(["source.ts", "-o", "program"])).toEqual({
     inputPath: "source.ts",
     outputPath: "program",
-    legacy: false,
   });
   expect(parseStage0Args(["-o", "program", "source.ts"])).toEqual({
     inputPath: "source.ts",
     outputPath: "program",
-    legacy: false,
   });
 });
 
@@ -27,21 +24,12 @@ test("Stage0 retains positional output compatibility", () => {
   expect(parseStage0Args(["source.ts", "program"])).toEqual({
     inputPath: "source.ts",
     outputPath: "program",
-    legacy: false,
   });
 });
 
-test("Stage0 accepts legacy mode independently of argument order", () => {
-  expect(parseStage0Args(["--legacy", "source.ts", "-o", "program"])).toEqual({
-    inputPath: "source.ts",
-    outputPath: "program",
-    legacy: true,
-  });
-  expect(parseStage0Args(["-o", "program", "source.ts", "--legacy"])).toEqual({
-    inputPath: "source.ts",
-    outputPath: "program",
-    legacy: true,
-  });
+test("Stage0 rejects the removed legacy compiler option", () => {
+  expect(() => parseStage0Args(["--legacy", "source.ts"]))
+    .toThrow('unknown option "--legacy"');
 });
 
 test("Stage0 rejects missing and duplicate output arguments", () => {
@@ -61,6 +49,5 @@ test("Stage0 supports paths beginning with a dash after --", () => {
   expect(parseStage0Args(["--", "-source.ts", "-program"])).toEqual({
     inputPath: "-source.ts",
     outputPath: "-program",
-    legacy: false,
   });
 });

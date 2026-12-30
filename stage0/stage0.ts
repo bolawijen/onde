@@ -20,10 +20,6 @@ const inputPath = path.resolve(options.inputPath);
 const out = options.outputPath;
 
 async function main(): Promise<void> {
-  if (options.legacy) {
-    const { buildLegacy } = await import("./legacy.ts");
-    return buildLegacy(inputPath, out);
-  }
   const compileCtx = createContext();
   configureBuildContext(compileCtx);
   await parseModuleGraph(inputPath, compileCtx, readModule);
