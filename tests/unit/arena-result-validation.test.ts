@@ -20,9 +20,10 @@ test("number and string validation report results through stdout", () => {
     .toBe("const result = \"onde\";\nconsole.log(result);\n");
 });
 
-test("benchmark builds preserve the original case source", () => {
+test("benchmark builds expose computed results once", () => {
   for (const resultType of ["number", "boolean", "string"] as const)
-    expect(arenaRunSource(source, resultType, "benchmark")).toBe(source);
+    expect(arenaRunSource(source, resultType, "benchmark"))
+      .toBe(source + "\nconsole.log(result);\n");
 });
 
 test("direct cases preserve their source in validation and benchmark", () => {
@@ -63,9 +64,9 @@ test("non-boolean validation remains byte-exact", () => {
   expect(matchesExpectedResultStdout("string", "hello\n", "world\n")).toBe(false);
 });
 
-test("benchmark ignores computed-value output while direct cases retain exact output", () => {
-  expect(expectedResultStdout("benchmark", "number", "42\n")).toBe("");
-  expect(expectedResultStdout("benchmark", "boolean", "true\n")).toBe("");
-  expect(expectedResultStdout("benchmark", "string", "hello onde\n")).toBe("");
+test("benchmark validates computed and direct output", () => {
+  expect(expectedResultStdout("benchmark", "number", "42\n")).toBe("42\n");
+  expect(expectedResultStdout("benchmark", "boolean", "true\n")).toBe("true\n");
+  expect(expectedResultStdout("benchmark", "string", "hello onde\n")).toBe("hello onde\n");
   expect(expectedResultStdout("benchmark", "direct", "hello, world\n")).toBe("hello, world\n");
 });

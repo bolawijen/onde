@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import "../../node_modules/global/index";
 import { compile as compileNative } from "../harness";
-import { SYS_ACCESS, SYS_MUNMAP, SYS_GETDENTS64 } from "../../node_modules/codegen/syscall";
+import { SYS_ACCESS, SYS_MUNMAP, SYS_GETDENTS64, SYS_FSTAT } from "../../node_modules/codegen/syscall";
 import { bufferSize, getBuffer } from "../../node_modules/codegen/tables";
 
 
@@ -139,7 +139,7 @@ test("source readFileSync is registered in the fs plugin and lowers UTF-8 reads"
   expect(ctx.pluginErrors).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  for (const syscall of [0x02, 0x08, 0x09, 0x00, 0x03]) {
+  for (const syscall of [0x02, SYS_FSTAT, 0x09, 0x00, 0x03]) {
     const sequence = [0xb8, syscall, 0, 0, 0];
     expect(code.some((_, index) =>
       index + sequence.length <= code.length &&
