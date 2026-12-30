@@ -18,16 +18,14 @@ test("Bun.nanoseconds restores its stack allocation before catch on syscall fail
     index + syscall.length <= code.length &&
     syscall.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
-  // The exceptional edge releases the 16-byte timespec before dispatch.
-  expect(code.some((byte, index) =>
-    byte === 0x48 && code[index + 1] === 0x83 &&
-    code[index + 2] === 0xc4 && code[index + 3] === 0x10,
-  )).toBe(true);
+  // Check the error fallthrough itself. The success epilogue also adds 16.
   const syscallErrorCheck = [0x48, 0x81, 0xf8, 0x01, 0xf0, 0xff, 0xff, 0x0f, 0x82];
-  expect(code.some((_, index) =>
-    index + syscallErrorCheck.length <= code.length &&
+  const check = code.findIndex((_, index) =>
     syscallErrorCheck.every((byte, offset) => code[index + offset] === byte),
-  )).toBe(true);
+  );
+  expect(check).toBeGreaterThanOrEqual(0);
+  const error = check + syscallErrorCheck.length + 4;
+  expect(Array.from(code.subarray(error, error + 4))).toEqual([0x48, 0x83, 0xc4, 0x10]);
 });
 
 

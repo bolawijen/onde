@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
 import { createContext } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
@@ -49,4 +49,13 @@ test("Number with no arguments returns zero", () => {
   const ctx = compile("const value = Number();");
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.pluginErrors).toEqual([]);
+});
+
+test("Number non-finite constants use the float path in native comparisons", async () => {
+  const result = await compileAndRun(`
+    const value = Number.NaN;
+    if (value === value) process.exit(1);
+    if (Number.POSITIVE_INFINITY <= 0 || Number.NEGATIVE_INFINITY >= 0) process.exit(2);
+  `);
+  expect(result.exitCode).toBe(0);
 });

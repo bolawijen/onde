@@ -307,3 +307,10 @@ test("array allocation mmap failures use the active catch and finally handlers",
     syscallErrorCheck.every((byte, offset) => code[index + offset] === byte),
   )).toBe(true);
 });
+
+test("readdirSync checks embedded NUL across the entire interned UTF-8 path", () => {
+  expect(() => compileNative(String.raw`import { readdirSync } from "fs"; readdirSync("ñ\0x");`))
+    .toThrow("without null bytes");
+  const ctx = compileNative(String.raw`import { readdirSync } from "fs"; readdirSync("ñ\\0x");`);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+});
