@@ -1,0 +1,18 @@
+import { expect, test } from "bun:test";
+import { compile } from "../harness";
+
+test("CompileContext Bytes fields expose their header length", () => {
+  const result = compile(
+    "function size(compileCtx: CompileContext) { return compileCtx.internPool.length; }",
+  );
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
+});
+
+test("CompileContext instruction bytes expose their header length", () => {
+  const result = compile(
+    "function size(compileCtx: CompileContext) { return compileCtx.instructs.length; }",
+  );
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
+});
