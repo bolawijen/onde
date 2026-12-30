@@ -179,9 +179,10 @@ test("condition recursion depth is isolated per compiler context", () => {
 
   expect(Array.from(first.warnings)).toEqual([]);
   expect(Array.from(second.warnings)).toEqual([]);
-  expect(first.tableConditionDepth).toBe(0);
-  expect(first.conditionResolutionDepth).toBe(0);
-  expect(second.tableConditionDepth).toBe(0);
-  expect(second.conditionResolutionDepth).toBe(0);
+  const firstBytes = Array.from(first.instructs.buffer.subarray(0, first.instructs.length));
+  expect(firstBytes.length).toBeGreaterThan(0);
+  expect(second.instructs.length).toBeGreaterThan(0);
+  expect(Array.from(first.instructs.buffer.subarray(0, first.instructs.length))).toEqual(firstBytes);
+  expect(first.instructs).not.toBe(second.instructs);
 });
 

@@ -31,7 +31,9 @@ test("logical short-circuit conditions lower", () => {
 test("unsupported if conditions discard partial short-circuit code", () => {
   const baseline = compile("let a = 1;");
   const unsupported = compile("let a = 1; if ((a + 1) && missing()) a = 2;");
-  expect(unsupported.instructs).toEqual(baseline.instructs);
+  const emitted = (ctx: typeof baseline) =>
+    Array.from(ctx.instructs.buffer.subarray(0, ctx.instructs.length));
+  expect(emitted(unsupported)).toEqual(emitted(baseline));
   expect(unsupported.warnings.size).toBeGreaterThan(0);
 });
 
