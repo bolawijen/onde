@@ -695,7 +695,7 @@ export function loopVarName(init: ts.ForInitializer): string | undefined {
   if (init.kind === ts.SyntaxKind.VariableDeclarationList) {
     const decls = (init as ts.VariableDeclarationList).declarations;
     if (decls.length !== 1 || decls[0].name.kind !== ts.SyntaxKind.Identifier) return undefined;
-    return (decls[0].name as ts.Identifier).text;
+    return ts.idText(decls[0].name as ts.Identifier);
   }
   if (init.kind === ts.SyntaxKind.Identifier) return ts.idText(init as ts.Identifier);
   return undefined;
