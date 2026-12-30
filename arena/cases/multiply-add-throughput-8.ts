@@ -1,16 +1,16 @@
 import { readFileSync } from "fs";
 
 const input = readFileSync("/tmp/onde-arena-arithmetic.txt", "utf8");
-const seed = input.charCodeAt(0);
-const addend = input.charCodeAt(1);
-let a = seed;
-let b = seed + 1;
-let c = seed + 2;
-let d = seed + 3;
-let e = seed + 4;
-let f = seed + 5;
-let g = seed + 6;
-let h = seed + 7;
+const seed = input.charCodeAt(0) | 0;
+const addend = input.charCodeAt(1) | 0;
+let a = seed | 0;
+let b = (seed + 1) | 0;
+let c = (seed + 2) | 0;
+let d = (seed + 3) | 0;
+let e = (seed + 4) | 0;
+let f = (seed + 5) | 0;
+let g = (seed + 6) | 0;
+let h = (seed + 7) | 0;
 
 // @arena:time-start
 for (let i = 0; i < 10000000; i++) {
