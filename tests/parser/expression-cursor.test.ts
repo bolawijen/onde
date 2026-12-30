@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parenthesizedCallTarget } from "../../node_modules/parser/expression";
+import { needsAssignmentTemporary, parenthesizedCallTarget } from "../../node_modules/parser/expression";
 import { eat } from "../../node_modules/parser/lexer";
 import { createParseContext } from "../../node_modules/parser/parse";
 import { SyntaxKind } from "../../node_modules/syntax";
@@ -25,4 +25,17 @@ test("failed parenthesized call lookahead restores the expression cursor", () =>
   eat(broken);
   expect(() => parenthesizedCallTarget(broken)).toThrow(SyntaxError);
   expect([broken.index, broken.tokenStart, broken.tokenIndex]).toEqual([1, 0, undefined]);
+});
+
+test("assignment lookahead distinguishes nested reads from a closing outer parenthesis", () => {
+  for (const [rhs, expected] of [
+    ["((x)) + 1;", false], ["((x)) + x;", true], ["f((1), x);", true],
+    ["f((1), y)); x", false], ["1) + x", false], ["{ value: 1 }", true],
+  ] as const) {
+    const scan = createParseContext(toBytes("x = " + rhs));
+    eat(scan);
+    eat(scan);
+    expect(needsAssignmentTemporary(scan, 0, 1), rhs).toBe(expected);
+    expect([scan.index, scan.tokenStart, scan.tokenIndex]).toEqual([3, 2, undefined]);
+  }
 });
