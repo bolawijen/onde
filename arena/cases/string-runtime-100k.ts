@@ -1,11 +1,12 @@
 import { readFileSync } from "fs";
 
 const input = readFileSync("/tmp/onde-arena-arithmetic.txt", "utf8");
-let joined = input;
+let checksum = 0;
 
 // @arena:time-start
 for (let index = 0; index < 100000; index++) {
-  joined = input + ":" + input;
+  const joined = input[index & 1] + input[(index + 1) & 1];
+  checksum = checksum + joined.charCodeAt(0) + joined.charCodeAt(1);
 }
 // @arena:time-end
-console.log(joined);
+console.log(checksum);
