@@ -120,3 +120,13 @@ test("in reports a deleted own property as absent", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
+
+test("delete resolves the same integer slot for numeric and canonical string keys", () => {
+  for (const key of ["0x10", '"16"']) {
+    const ctx = compile('let state = { 16: 17, "016": 23 }; delete state[' + key + '];');
+    const layout = ctx.objectLayouts[readIntern("state", ctx)];
+    expect(ctx.objectPropValueTypes[objectPropertySlot(layout, "16", ctx)]).toBe(PROP_UNDEFINED);
+    expect(ctx.objectPropValues[objectPropertySlot(layout, "016", ctx)]).toBe(23);
+    expect(ctx.warningMessages).toEqual([]);
+  }
+});
