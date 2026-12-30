@@ -36,3 +36,37 @@ test("comparison emitters validate registers and immediate range", () => {
   expect(() => cmpRegImm(16, 0, createContext())).toThrow(RangeError);
   expect(() => cmpRegImm(0, 0x1_0000_0000, createContext())).toThrow(RangeError);
 });
+
+test("mixed register comparisons keep REX.R and REX.B in operand order", () => {
+  const ctx = createContext();
+  cmpRegReg(0, 10, ctx);
+  cmpRegReg(10, 0, ctx);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length)))
+    .toEqual([0x4c, 0x39, 0xd0, 0x49, 0x39, 0xc2]);
+});
+
+test("immediate comparisons switch width at signed byte boundaries", () => {
+  const ctx = createContext();
+  cmpRegImm(0, -129, ctx);
+  cmpRegImm(0, -128, ctx);
+  cmpRegImm(0, 127, ctx);
+  cmpRegImm(0, 128, ctx);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length))).toEqual([
+    0x48, 0x81, 0xf8, 0x7f, 0xff, 0xff, 0xff,
+    0x48, 0x83, 0xf8, 0x80,
+    0x48, 0x83, 0xf8, 0x7f,
+    0x48, 0x81, 0xf8, 0x80, 0x00, 0x00, 0x00,
+  ]);
+});
+
+test("comparison immediates cannot silently truncate outside signed 32 bits", () => {
+  const ctx = createContext();
+  cmpRegImm(15, -0x80000000, ctx);
+  cmpRegImm(15, 0x7fffffff, ctx);
+  expect(() => cmpRegImm(15, -0x80000001, ctx)).toThrow(RangeError);
+  expect(() => cmpRegImm(15, 0x80000000, ctx)).toThrow(RangeError);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length))).toEqual([
+    0x49, 0x81, 0xff, 0x00, 0x00, 0x00, 0x80,
+    0x49, 0x81, 0xff, 0xff, 0xff, 0xff, 0x7f,
+  ]);
+});
