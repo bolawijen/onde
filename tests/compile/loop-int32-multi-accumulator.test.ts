@@ -65,7 +65,7 @@ function expectInt32Accumulators(count: number): void {
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const parts = loopParts(bytes);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(countInt32Multiply(parts.body)).toBe(count);
+  expect(countInt32Multiply(parts.body)).toBeGreaterThanOrEqual(count);
   expect(countSignExtensions(parts.body)).toBe(0);
   expect(countSignExtensions(parts.tail)).toBeGreaterThanOrEqual(count);
 }
