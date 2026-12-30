@@ -68,3 +68,18 @@ test("logical and ternary conditions test the selected operand with its own type
   `);
   expect(result).toEqual({ exitCode: 0, stdout: "1\n2\n3\n", stderr: "" });
 });
+
+test("static logical operands preserve the selected type and skip side effects", async () => {
+  const result = await compileAndRun(`
+    function skipped() { console.log(0); return 0; }
+    let a = true && "left";
+    let b = false || "right";
+    let c = "kept" || skipped();
+    let d = 0 && skipped();
+    console.log(a);
+    console.log(b);
+    console.log(c);
+    console.log(d);
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "left\nright\nkept\n0\n", stderr: "" });
+});
