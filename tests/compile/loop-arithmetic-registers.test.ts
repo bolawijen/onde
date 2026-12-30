@@ -30,3 +30,33 @@ test("multiply-add loop keeps leaf operands in registers without stack saves", (
   expect(ctx.nameLocationOffsets.every(offset => offset === -1)).toBe(true);
   expect(countBytes(bytes, [0x83, 0xc8, 0x00])).toBe(0);
 });
+
+test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => {
+  const ctx = compile(`
+    let x = 105 | 0;
+    let y = 42 | 0;
+    for (let i = 0; i < 100; i++) {
+      x = (x * 31 + y) | 0;
+    }
+  `, { flags: FLAG_REGISTER_ONLY_GLOBALS });
+  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const registers = [2, 3, 6, 7, 8, 9, 12, 13, 14, 15];
+  const modrm = (destination: number, source: number) =>
+    0xc0 | ((source & 7) << 3) | (destination & 7);
+  const hasInt32Multiply = registers.some(register => countBytes(bytes,
+    [...(register >= 8 ? [0x45] : []), 0x6b, modrm(register, register), 31]) === 1);
+  const hasMatchingInt32Add = registers.some(destination =>
+    registers.some(source => source !== destination && countBytes(bytes, [
+      ...(source >= 8 || destination >= 8
+        ? [0x40 | (source >= 8 ? 4 : 0) | (destination >= 8 ? 1 : 0)] : []),
+      0x01, modrm(destination, source),
+    ]) === 1));
+  const hasLoopExitSignExtension = registers.some(register => countBytes(bytes, [
+    ...(register >= 8 ? [0x4d] : [0x48]), 0x63, modrm(register, register),
+  ]) === 1);
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.int32Vars.filter(value => value === 1).length).toBeGreaterThanOrEqual(2);
+  expect(hasInt32Multiply).toBe(true);
+  expect(hasMatchingInt32Add).toBe(true);
+  expect(hasLoopExitSignExtension).toBe(true);
+});
