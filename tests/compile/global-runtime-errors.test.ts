@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
+import { MODULE_FUNCTION } from "../../node_modules/codegen/context";
 const modules = moduleDefinitions;
 
 function members(name: string): string[] {
@@ -20,7 +21,7 @@ test("Error globals are callable function modules", () => {
   for (const name of ["Error", "TypeError", "RangeError"]) {
     const index = modules[0].indexOf(name);
     expect(index).toBeGreaterThanOrEqual(0);
-    expect(modules[1][index]).toBe("function");
+    expect(modules[1][index]).toBe(MODULE_FUNCTION);
     expect(members(name)).toEqual(["call", "constructor"]);
   }
 });
