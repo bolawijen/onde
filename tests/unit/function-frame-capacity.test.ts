@@ -30,7 +30,7 @@ test("runtime array for-of uses function control-flow slots, not local bindings"
 
   expect(ctx.funcLocalCounts[0]).toBe(2);
   expect(ctx.funcControlFlowSlotCounts[0]).toBe(2);
-  expect(readFunctionControlFlowSlot(nodesOfKind(table, SyntaxKind.ForOfStatement)[0], ctx).toBe(0);
+  expect(readFunctionControlFlowSlot(nodesOfKind(table, SyntaxKind.ForOfStatement)[0], ctx)).toBe(0);
 });
 
 test("runtime array for-in uses its planned three-slot function state", () => {
@@ -44,7 +44,7 @@ test("runtime array for-in uses its planned three-slot function state", () => {
 
   expect(ctx.funcLocalCounts[0]).toBe(1);
   expect(ctx.funcControlFlowSlotCounts[0]).toBe(3);
-  expect(readFunctionControlFlowSlot(nodesOfKind(table, SyntaxKind.ForInStatement)[0], ctx).toBe(0);
+  expect(readFunctionControlFlowSlot(nodesOfKind(table, SyntaxKind.ForInStatement)[0], ctx)).toBe(0);
 });
 
 test("sibling runtime loops reuse one function control-flow range", () => {
@@ -112,7 +112,7 @@ test("switch selectors use planned function-frame slots", () => {
   const switches = nodesOfKind(table, SyntaxKind.SwitchStatement);
   expect(switches).toHaveLength(1);
   expect(ctx.funcControlFlowSlotCounts[0]).toBe(1);
-  expect(readFunctionControlFlowSlot(switches[0])).toBe(0);
+  expect(readFunctionControlFlowSlot(switches[0], ctx)).toBe(0);
 });
 
 test("nested switches get distinct slots while sibling switches reuse them", () => {
