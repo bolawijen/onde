@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile as compileNative } from "../harness";
+import { compile as compileNative, compileAndRun } from "../harness";
 import { dirname as pathPluginDirname } from "../../node_modules/global/path";
 import { moduleDefinitions } from "../../node_modules/global/host";
 import { SYS_GETCWD } from "../../node_modules/codegen/syscall";
@@ -142,4 +142,25 @@ test("path.resolve routes getcwd failures through the active exception handler",
     }
   }
   expect(errorCheckIndex).toBeGreaterThan(getcwdIndex);
+});
+
+test("native resolver keeps live arguments and normalizes importer-relative components", async () => {
+  const result = await compileAndRun(`
+    import { resolve, join, dirname, extname } from "path";
+    function prior() { const extension = 7; return extension; }
+    function locate(importer: string, specifier: string) {
+      const extension = specifier.endsWith("/") ? "" : extname(importer);
+      if (extension !== "" && extension !== ".ts") process.exit(2);
+      const directory = dirname(importer);
+      const base = resolve(importer, "..", specifier);
+      const file = join(base, "index.ts");
+      console.log(extension); console.log(directory);
+      console.log(base); console.log(file);
+    }
+    locate("/tmp/one/entry.ts", "./two/../sibling");
+    locate("/tmp/one/entry.ts", "/other//dir/");
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe(".ts\n/tmp/one\n/tmp/one/sibling\n/tmp/one/sibling/index.ts\n" +
+    "\n/tmp/one\n/other/dir\n/other/dir/index.ts\n");
 });

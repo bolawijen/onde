@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 import { ARG_STRING, readArgKind, readArgString } from "../../node_modules/codegen/args";
 import { writeIntern } from "../../node_modules/codegen/name";
 
@@ -165,4 +165,13 @@ test("source string methods fold false results on const bindings", () => {
 
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("fromCharCode decodes counted numeric strings with decimal, exponent and radix syntax", async () => {
+  const result = await compileAndRun(`
+    const text = String.fromCharCode(" 65.5 ", "\u00a00x42\u3000", "6.7e1", "+68", "-65467");
+    console.log(text);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("ABCDE\n");
 });
