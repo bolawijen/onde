@@ -103,6 +103,9 @@ test("Arena timed source measures workload after calibration and reports pair co
   expect(custom.match(/Bun\.nanoseconds\(\)/g)?.length).toBe(8);
   expect(custom).toContain('__arenaTimerPair0 + "," + __arenaTimerPair1 + "," + __arenaTimerPair2');
   expect(() => arenaRunSource(timedSource, "direct", "benchmark", "onde", true, 0)).toThrow();
+  expect(() => arenaRunSource(timedSource, "direct", "benchmark", "onde", true, 129)).toThrow();
+  const maximum = arenaRunSource(timedSource, "direct", "benchmark", "onde", true, 128);
+  expect(maximum).toContain("__arenaTimerPair127");
   expect(generated.indexOf("console.log(x)") < generated.indexOf("console.log(__arenaElapsed)")).toBe(true);
 });
 

@@ -1,7 +1,7 @@
 export type ArenaResultType = "number" | "boolean" | "string" | "direct";
 export type ArenaRunStage = "validation" | "benchmark";
 
-import { TIMER_CALIBRATION_PAIRS } from "./timing";
+import { MAX_TIMER_CALIBRATION_PAIRS, TIMER_CALIBRATION_PAIRS } from "./timing";
 
 const TIMED_START = "// @arena:time-start";
 const TIMED_END = "// @arena:time-end";
@@ -17,8 +17,8 @@ export function arenaRunSource(
   let output = source;
   if (timed) {
     if (!Number.isSafeInteger(calibrationPairs) || calibrationPairs <= 0 ||
-        calibrationPairs > 128)
-      throw new Error("Timer calibration pair count must be between 1 and 128");
+        calibrationPairs > MAX_TIMER_CALIBRATION_PAIRS)
+      throw new Error("Timer calibration pair count must be between 1 and " + MAX_TIMER_CALIBRATION_PAIRS);
     if (output.split(TIMED_START).length !== 2 || output.split(TIMED_END).length !== 2)
       throw new Error("Timed Arena case must have exactly one start and end marker");
     const now = targetKey === "onde" ? "Bun.nanoseconds()" : "performance.now()";

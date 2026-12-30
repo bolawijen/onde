@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
-import { executionObservation, medianSample, timerOverheadPercent, TIMER_CALIBRATION_PAIRS } from "./timing";
+import { executionObservation, medianSample, timerOverheadPercent, MAX_TIMER_CALIBRATION_PAIRS, TIMER_CALIBRATION_PAIRS } from "./timing";
 import { throughput } from "./throughput";
 import { summarizeSamples } from "./statistics";
 
@@ -90,8 +90,8 @@ const manifest = await Bun.file(manifestPath).json() as {
 };
 const timerCalibrationPairs = manifest.methodology.timerCalibrationPairs ?? TIMER_CALIBRATION_PAIRS;
 if (!Number.isSafeInteger(timerCalibrationPairs) ||
-    timerCalibrationPairs <= 0 || timerCalibrationPairs > 128)
-  throw new Error("Arena timerCalibrationPairs must be between 1 and 128");
+    timerCalibrationPairs <= 0 || timerCalibrationPairs > MAX_TIMER_CALIBRATION_PAIRS)
+  throw new Error("Arena timerCalibrationPairs must be between 1 and " + MAX_TIMER_CALIBRATION_PAIRS);
 const timerOverheadWarningPercent = manifest.methodology.timerOverheadWarningPercent ?? 1;
 if (!Number.isFinite(timerOverheadWarningPercent) || timerOverheadWarningPercent <= 0 || timerOverheadWarningPercent > 100)
   throw new Error("Arena timerOverheadWarningPercent must be between 0 and 100");
