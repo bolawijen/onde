@@ -3,7 +3,7 @@ import { createModules, moduleDefinitions } from "../../node_modules/global/host
 import { resolveGlobalMember } from "../../node_modules/global/host";
 import { createContext, MODULE_FUNCTION, MODULE_OBJECT } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
-import { resolveGlobalFunction } from "../../node_modules/global/registry";
+import { resolveGlobalFunction, resolveGlobalMember as resolveGlobalNamespaceMember } from "../../node_modules/global/registry";
 
 const globalModules = moduleDefinitions;
 
@@ -19,6 +19,21 @@ test("global registry stores each namespace as one SoA value", () => {
   first[0].push("__isolated__");
   expect(globalModules[0]).not.toContain("__isolated__");
   expect(second[0]).not.toContain("__isolated__");
+});
+
+test("global module hashes resolve every registered namespace", () => {
+  const compileContext = createContext();
+  for (let index = 0; index < globalModules[0].length; index++) {
+    const moduleName = globalModules[0][index];
+    const namespace = globalModules[2][index];
+    const member = Object.keys(namespace)[0];
+    expect(member).toBeDefined();
+    const resolved = resolveGlobalNamespaceMember(
+      writeIntern(moduleName, compileContext), member,
+      writeIntern(member, compileContext), compileContext,
+    );
+    expect(resolved).toBeFunction();
+  }
 });
 
 test("global loader distinguishes callable modules from namespace objects", () => {
