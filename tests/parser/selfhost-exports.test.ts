@@ -12,6 +12,12 @@ function scan(text: string) {
   return { names, targets, specifiers: scanModuleSpecifiers(source, createParseContext(source), false) };
 }
 
+test("runtime module scan retains side-effect imports", () => {
+  const source = new Bytes(new TextEncoder().encode('import "./side-effect";'));
+  const parseCtx = createParseContext(source);
+  expect(scanModuleSpecifiers(source, parseCtx, true)).toEqual(["./side-effect"]);
+});
+
 test("exported functions can use contextual names and reserved public aliases", () => {
   expect(scan(`
     export function from() {}
