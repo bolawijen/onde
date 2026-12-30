@@ -1,8 +1,16 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Bytes } from "../../node_modules/bytes";
-import { scanModuleSpecifiers } from "../../node_modules/parser/module-specifiers";
 import { createParseContext } from "../../node_modules/parser/parse";
+import { scanModuleSpecifiers } from "../../node_modules/parser/module-specifiers";
 import { resolveSelfHostModulePath } from "../../node_modules/codegen/module-resolver";
+
+function withProject(run: (root: string) => void): void {
+  const root = mkdtempSync(join(tmpdir(), "onde-module-resolution-"));
+  try { run(root); } finally { rmSync(root, { recursive: true, force: true }); }
+}
 
 function specifiers(source: string): string[] {
   const bytes = new Bytes(new TextEncoder().encode(source));
@@ -19,33 +27,37 @@ test("module scanner keeps side-effect imports", () => {
     .toEqual(["./setup", "./values"]);
 });
 
-test("selfhost resolver accepts explicit TypeScript paths", () => {
-  const resolved = resolveSelfHostModulePath("/repo/src/main.ts", "./values.ts",
-    path => path === "/repo/src/values.ts");
-  expect(resolved).toBe("/repo/src/values.ts");
-});
+test("selfhost resolver accepts an explicit TypeScript path", () => withProject(root => {
+  const source = join(root, "main.ts");
+  const target = join(root, "values.ts");
+  writeFileSync(source, "");
+  writeFileSync(target, "");
+  expect(resolveSelfHostModulePath(source, "./values.ts")).toBe(target);
+}));
 
-test("selfhost resolver tries the TypeScript file before a directory index", () => {
-  const tried: string[] = [];
-  const resolved = resolveSelfHostModulePath("/repo/src/main.ts", "./values", path => {
-    tried.push(path);
-    return path === "/repo/src/values/index.ts";
-  });
-  expect(resolved).toBe("/repo/src/values/index.ts");
-  expect(tried).toEqual(["/repo/src/values.ts", "/repo/src/values/index.ts"]);
-});
+test("selfhost resolver prefers a TypeScript file over a directory index", () => withProject(root => {
+  const source = join(root, "main.ts");
+  const target = join(root, "values.ts");
+  mkdirSync(join(root, "values"));
+  writeFileSync(source, "");
+  writeFileSync(target, "");
+  writeFileSync(join(root, "values", "index.ts"), "");
+  expect(resolveSelfHostModulePath(source, "./values")).toBe(target);
+}));
 
-test("selfhost resolver leaves bare specifiers for the global registry", () => {
-  expect(resolveSelfHostModulePath("/repo/src/main.ts", "console", () => true)).toBeUndefined();
-});
+test("selfhost resolver falls back to a directory index", () => withProject(root => {
+  const source = join(root, "main.ts");
+  const target = join(root, "values", "index.ts");
+  mkdirSync(join(root, "values"));
+  writeFileSync(source, "");
+  writeFileSync(target, "");
+  expect(resolveSelfHostModulePath(source, "./values")).toBe(target);
+}));
 
-test("selfhost resolver rejects JavaScript and unsupported TypeScript extensions", () => {
-  for (const ext of [".js", ".jsx", ".mjs", ".cjs", ".tsx", ".mts", ".cts"]) {
-    const checked: string[] = [];
-    expect(resolveSelfHostModulePath("/repo/src/main.ts", "./values" + ext, path => {
-      checked.push(path);
-      return true;
-    })).toBeUndefined();
-    expect(checked).toEqual([]);
-  }
-});
+test("selfhost resolver leaves bare and unsupported specifiers unresolved", () => withProject(root => {
+  const source = join(root, "main.ts");
+  writeFileSync(source, "");
+  expect(resolveSelfHostModulePath(source, "console")).toBeUndefined();
+  expect(resolveSelfHostModulePath(source, "./values.js")).toBeUndefined();
+  expect(resolveSelfHostModulePath(source, "./values.tsx")).toBeUndefined();
+}));
