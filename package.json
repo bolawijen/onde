@@ -55,6 +55,6 @@
         "stage0:node": "npx --yes tsx ./bin/stage0",
         "bootstrap:bunx": "bunx tsx ./stage0/bootstrap.ts",
         "bootstrap:npx": "npx --yes tsx ./stage0/bootstrap.ts",
-        "test:stage0": "bun test --preload ./stage0/test-preload.ts ./stage0/parser-thread.test.ts"
+        "test:stage0": "bun test --preload ./stage0/test-preload.ts ./stage0/parser-thread.test.ts ./stage0/parser-worker.test.ts"
     }
 }
