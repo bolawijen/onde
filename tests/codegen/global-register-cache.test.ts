@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { compile } from "../harness";
 import { createContext, FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
 import {
   clearFunctionFrameLayout, createFunctionFrameLayout,
@@ -105,4 +106,14 @@ test("overflow assignments leave both address scratch registers free for an iden
   const id = writeIntern("overflow", ctx);
   writeNameLocation(id, ctx);
   expect(assignmentDestination(id, ctx)).toBe(0);
+});
+
+test("later reads of an assignment target keep its old register until the final store", () => {
+  for (const expression of ["(x * 2 + x) | 0", "y - x", "(y + (x * 2))"]) {
+    const ctx = compile("let x = 3; let y = 7; x = " + expression + ";",
+      { flags: FLAG_REGISTER_ONLY_GLOBALS });
+    const end = ctx.instructs.length;
+    // mov r12, rax
+    expect(Array.from(ctx.instructs.buffer.subarray(end - 3, end))).toEqual([0x49, 0x89, 0xc4]);
+  }
 });
