@@ -1,5 +1,4 @@
-import { moduleDefinitions } from "./support/global-modules";
-import { loadModules } from "../node_modules/compiler/plugin";
+import "../node_modules/global";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -95,7 +94,7 @@ function resetParserContext(parseCtx: ReturnType<typeof createParseContext>): vo
 
 function testContext(initial = {}) {
   const ctx = createContext()
-  ctx.modules = loadModules(moduleDefinitions)
+  ctx.modules = [[], [], [], [], [], []]
   Object.assign(ctx, initial)
   return ctx
 }
