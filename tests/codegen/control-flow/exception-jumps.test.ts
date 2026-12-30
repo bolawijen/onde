@@ -6,20 +6,27 @@ import {
 } from "../../../node_modules/codegen/exception-jumps";
 import { jmp } from "../../../node_modules/codegen/control-flow";
 
-test("nested exception jump scopes keep contiguous flat ranges", () => {
+test("nested exception jump scopes keep contiguous flat ranges and finalizer depths", () => {
   const ctx = createContext();
+  ctx.finallyStack.push(() => {});
   pushExceptionJumpScope(ctx);
   const outer = jmp(ctx);
   appendExceptionJump(outer, ctx);
+  ctx.finallyStack.push(() => {});
   pushExceptionJumpScope(ctx);
   const inner = jmp(ctx);
   appendExceptionJump(inner, ctx);
+
+  expect(ctx.exceptionJumpStarts).toEqual([0, 1]);
+  expect(ctx.exceptionJumpCounts).toEqual([1, 1]);
+  expect(ctx.exceptionJumpValues).toEqual([outer, inner]);
+  expect(ctx.exceptionFinallyDepths).toEqual([1, 2]);
 
   closeExceptionJumpScope(ctx.instructs.length, ctx);
   expect(ctx.exceptionJumpStarts).toEqual([0]);
   expect(ctx.exceptionJumpCounts).toEqual([1]);
   expect(ctx.exceptionJumpValues).toEqual([outer]);
-  expect(ctx.exceptionFinallyDepths).toEqual([0]);
+  expect(ctx.exceptionFinallyDepths).toEqual([1]);
 
   closeExceptionJumpScope(ctx.instructs.length, ctx);
   expect(ctx.exceptionJumpStarts).toEqual([]);
@@ -30,16 +37,20 @@ test("nested exception jump scopes keep contiguous flat ranges", () => {
 
 test("exception jump checkpoints clone each flat column", () => {
   const ctx = createContext();
+  ctx.finallyStack.push(() => {});
   pushExceptionJumpScope(ctx);
   const first = jmp(ctx);
   appendExceptionJump(first, ctx);
   const snapshot = checkpointContext(ctx);
-  const second = jmp(ctx);
-  appendExceptionJump(second, ctx);
+  ctx.exceptionJumpStarts[0] = 9;
+  ctx.exceptionJumpCounts[0] = 9;
+  ctx.exceptionJumpValues[0] = 9;
+  ctx.exceptionFinallyDepths[0] = 9;
 
   restoreContext(ctx, snapshot);
   expect(ctx.exceptionJumpStarts).toEqual([0]);
   expect(ctx.exceptionJumpCounts).toEqual([1]);
   expect(ctx.exceptionJumpValues).toEqual([first]);
+  expect(ctx.exceptionFinallyDepths).toEqual([1]);
   closeExceptionJumpScope(ctx.instructs.length, ctx);
 });
