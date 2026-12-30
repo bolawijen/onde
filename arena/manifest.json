@@ -5,8 +5,12 @@
     "warmups": 5,
     "runs": 50,
     "output": "Computed cases print one final checksum in validation and benchmark builds. Throughput workloads print their checksum once after the loop; measured execution excludes input and output.",
-    "note": "Process latency includes launch, input, execution and output. Throughput execution time is measured inside the process with a monotonic high-resolution clock around the loop only. Runtime arithmetic, collections, objects, strings, function calls and loops use two distinct input pairs to validate that results depend on runtime data.",
-    "executionRuns": 50
+    "note": "Process latency includes launch, input, execution and output. Throughput execution time is measured inside the process with a monotonic high-resolution clock around the loop only. Runtime arithmetic, collections, objects, strings, function calls and loops use two distinct input pairs to validate that results depend on runtime data. Execution timing uses 5 unreported warmups followed by 50 measured samples. Each sample records 8 adjacent timer-read pairs; mean pair cost is reported separately and is not subtracted from execution time. Noise is reported with P95, median absolute deviation and coefficient of variation (CV): under 5% low, 5–10% moderate, 10% or higher high.",
+    "executionRuns": 50,
+    "executionWarmups": 5,
+    "timerCalibrationPairs": 8,
+    "noiseModerateCvPercent": 5,
+    "noiseHighCvPercent": 10
   },
   "operandFile": {
     "path": "/tmp/onde-arena-arithmetic.txt",

@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { arenaRunSource, executionObservation, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
+import { arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
+import { executionObservation } from "./timing";
 import { throughput } from "./throughput";
+import { summarizeSamples } from "./statistics";
 
 interface ArenaCase {
   file: string;
@@ -43,8 +45,19 @@ interface TargetResult {
   medianMs?: number;
   stddevMs?: number;
   throughput?: ReturnType<typeof throughput>;
+  processP95Ms?: number;
+  processMadMs?: number;
+  processCvPercent?: number;
+  processNoise?: "low" | "moderate" | "high";
   executionMedianMs?: number;
   executionStddevMs?: number;
+  executionP95Ms?: number;
+  executionMadMs?: number;
+  executionCvPercent?: number;
+  executionNoise?: "low" | "moderate" | "high";
+  timerPairMedianNs?: number;
+  timerPairP95Ns?: number;
+  timerPairCvPercent?: number;
 }
 
 const arenaDir = import.meta.dir;
@@ -57,7 +70,14 @@ const casePath = resolve(Bun.argv[2] ?? "");
 const caseName = basename(casePath);
 const manifest = await Bun.file(manifestPath).json() as {
   cases: ArenaCase[];
-  methodology: { warmups: number; runs: number; executionRuns?: number };
+  methodology: {
+    warmups: number;
+    runs: number;
+    executionWarmups?: number;
+    executionRuns?: number;
+    noiseModerateCvPercent?: number;
+    noiseHighCvPercent?: number;
+  };
   operandFile: { path: string; content: string; probe: string };
 };
 const arenaCase = manifest.cases.find((entry) => entry.file === caseName);
@@ -189,19 +209,6 @@ function validateOutput(
   return undefined;
 }
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((left, right) => left - right);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[middle - 1] + sorted[middle]) / 2
-    : sorted[middle];
-}
-
-function standardDeviation(values: number[]): number {
-  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
-}
-
 const bunVersion = "v" + Bun.version;
 const targets: Target[] = [
   { key: "onde", label: "Onde", version: "x86_64 ELF", buildType: "onde" },
@@ -274,14 +281,28 @@ for (const target of targets) {
     const validationError = validateOutput("validation", validationRun) ?? checkFiles();
     if (validationError) throw new Error(validationError);
 
+    const executionSamples: number[] = [];
+    const timerPairSamplesNs: number[] = [];
+    if (arenaCase.timing === "execution") {
+      const warmups = manifest.methodology.executionWarmups ?? manifest.methodology.warmups;
+      for (let warmup = 0; warmup < warmups; warmup++) {
+        prepareFixtures("benchmark");
+        const warmRun = await capture(targetCommand(target, benchmarkCommandPath));
+        const warmObservation = executionObservation(warmRun.stdout, target.key);
+        const warmObserved = { ...warmRun, stdout: warmObservation.stdout };
+        const warmError = validateOutput("benchmark", warmObserved) ?? checkFiles();
+        if (warmError) throw new Error("execution warmup " + (warmup + 1) + ": " + warmError);
+      }
+    }
+
     prepareFixtures("benchmark");
     const benchmarkPreflight = await capture(targetCommand(target, benchmarkCommandPath));
     let benchmarkObserved = benchmarkPreflight;
-    const executionSamples: number[] = [];
     if (arenaCase.timing === "execution") {
       const observation = executionObservation(benchmarkPreflight.stdout, target.key);
       benchmarkObserved = { ...benchmarkPreflight, stdout: observation.stdout };
       executionSamples.push(observation.elapsedMs);
+      timerPairSamplesNs.push(observation.timerPairAverageNs);
     }
     const benchmarkError = validateOutput("benchmark", benchmarkObserved) ?? checkFiles();
     if (benchmarkError) throw new Error(benchmarkError);
@@ -296,9 +317,27 @@ for (const target of targets) {
         const error = validateOutput("benchmark", observed) ?? checkFiles();
         if (error) throw new Error("execution sample " + (sample + 1) + ": " + error);
         executionSamples.push(timedObservation.elapsedMs);
+        timerPairSamplesNs.push(timedObservation.timerPairAverageNs);
       }
-      result.executionMedianMs = median(executionSamples);
-      result.executionStddevMs = standardDeviation(executionSamples);
+      const executionSummary = summarizeSamples(
+        executionSamples,
+        manifest.methodology.noiseModerateCvPercent,
+        manifest.methodology.noiseHighCvPercent,
+      );
+      const timerSummary = summarizeSamples(
+        timerPairSamplesNs,
+        manifest.methodology.noiseModerateCvPercent,
+        manifest.methodology.noiseHighCvPercent,
+      );
+      result.executionMedianMs = executionSummary.median;
+      result.executionStddevMs = executionSummary.stddev;
+      result.executionP95Ms = executionSummary.p95;
+      result.executionMadMs = executionSummary.mad;
+      result.executionCvPercent = executionSummary.cvPercent;
+      result.executionNoise = executionSummary.noise;
+      result.timerPairMedianNs = timerSummary.median;
+      result.timerPairP95Ns = timerSummary.p95;
+      result.timerPairCvPercent = timerSummary.cvPercent;
       if (arenaCase.iterations !== undefined)
         result.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, result.executionMedianMs);
     }
@@ -335,7 +374,9 @@ if (benchmarkCommands.length > 0) {
     const run = await capture(args, 900);
     if (run.exitCode !== 0) throw new Error("hyperfine exit " + run.exitCode + "\n" + run.stdout + run.stderr);
     if (!existsSync(jsonPath)) throw new Error("hyperfine did not write its JSON report");
-    const raw = await Bun.file(jsonPath).json() as { results?: Array<{ command: string; mean: number; median: number; stddev: number }> };
+    const raw = await Bun.file(jsonPath).json() as {
+      results?: Array<{ command: string; mean: number; median: number; stddev: number; times?: number[] }>;
+    };
     if (!Array.isArray(raw.results) || raw.results.length !== benchmarkCommands.length)
       throw new Error("hyperfine result count does not match the validated target count");
     for (let index = 0; index < raw.results.length; index++) {
@@ -343,9 +384,20 @@ if (benchmarkCommands.length > 0) {
       if (!Number.isFinite(timing.mean) || !Number.isFinite(timing.median) || !Number.isFinite(timing.stddev))
         throw new Error("hyperfine returned a non-finite timing for " + benchmarkCommands[index].label);
       const targetResult = targetResults.find((item) => item.key === benchmarkCommands[index].key)!;
-      targetResult.meanMs = timing.mean * 1000;
-      targetResult.medianMs = timing.median * 1000;
-      targetResult.stddevMs = timing.stddev * 1000;
+      if (!Array.isArray(timing.times) || timing.times.length === 0)
+        throw new Error("hyperfine omitted raw timing samples for " + benchmarkCommands[index].label);
+      const processSummary = summarizeSamples(
+        timing.times.map(value => value * 1000),
+        manifest.methodology.noiseModerateCvPercent,
+        manifest.methodology.noiseHighCvPercent,
+      );
+      targetResult.meanMs = processSummary.mean;
+      targetResult.medianMs = processSummary.median;
+      targetResult.stddevMs = processSummary.stddev;
+      targetResult.processP95Ms = processSummary.p95;
+      targetResult.processMadMs = processSummary.mad;
+      targetResult.processCvPercent = processSummary.cvPercent;
+      targetResult.processNoise = processSummary.noise;
       if (arenaCase.iterations !== undefined && targetResult.throughput === undefined)
         targetResult.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, targetResult.medianMs);
     }

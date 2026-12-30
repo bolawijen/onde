@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
+import { TIMER_CALIBRATION_PAIRS, executionObservation } from "../../arena/timing";
 import {
-  arenaRunSource, executionObservation, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout,
+  arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout,
 } from "../../arena/result-validation";
 
 const source = "const result = value.includes(\"compiler\");";
@@ -71,10 +72,25 @@ test("benchmark validates computed and direct output", () => {
   expect(expectedResultStdout("benchmark", "direct", "hello, world\n")).toBe("hello, world\n");
 });
 
-test("Arena normalizes elapsed times to milliseconds and preserves the checksum", () => {
-  const observed = { stdout: "-42\n", elapsedMs: 12.345678 };
-  expect(executionObservation("-42\n12345678\n", "onde")).toEqual(observed);
-  expect(executionObservation("-42\r\n12.345678\r\n", "bun-run")).toEqual(observed);
-  expect(() => executionObservation("-42\n0\n", "onde")).toThrow();
-  expect(() => executionObservation("-42\nNaN\n", "node")).toThrow();
+test("Arena calibrates adjacent timer reads and normalizes both clock units", () => {
+  expect(TIMER_CALIBRATION_PAIRS).toBe(8);
+  expect(executionObservation("-42\n12345678\n80000000\n", "onde")).toEqual({
+    stdout: "-42\n", elapsedMs: 12.345678, timerPairAverageNs: 10000000,
+  });
+  expect(executionObservation("-42\r\n12.345678\r\n0.00008\r\n", "bun-run")).toEqual({
+    stdout: "-42\n", elapsedMs: 12.345678, timerPairAverageNs: 10,
+  });
+  expect(() => executionObservation("-42\n0\n80000000\n", "onde")).toThrow();
+  expect(() => executionObservation("-42\nNaN\n80000000\n", "node")).toThrow();
+  expect(() => executionObservation("-42\n1\nNaN\n", "node")).toThrow();
+});
+
+test("Arena timed source measures workload after calibration and reports pair cost", () => {
+  const timedSource = "for (let i = 0; i < 1; i++) { x = x + 1; }\n" +
+    "// @arena:time-start\n" + "// @arena:time-end\nconsole.log(x);";
+  const generated = arenaRunSource(timedSource, "direct", "benchmark", "onde", true);
+  expect(generated.match(/Bun\.nanoseconds\(\)/g)?.length).toBe(TIMER_CALIBRATION_PAIRS * 2 + 2);
+  expect(generated).toContain("console.log(__arenaElapsed)");
+  expect(generated).toContain("console.log(__arenaTimerPairTotal)");
+  expect(generated.indexOf("console.log(x)") < generated.indexOf("console.log(__arenaElapsed)")).toBe(true);
 });

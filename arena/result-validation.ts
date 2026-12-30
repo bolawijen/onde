@@ -1,6 +1,8 @@
 export type ArenaResultType = "number" | "boolean" | "string" | "direct";
 export type ArenaRunStage = "validation" | "benchmark";
 
+import { TIMER_CALIBRATION_PAIRS } from "./timing";
+
 const TIMED_START = "// @arena:time-start";
 const TIMED_END = "// @arena:time-end";
 
@@ -17,29 +19,22 @@ export function arenaRunSource(
     if (output.split(TIMED_START).length !== 2 || output.split(TIMED_END).length !== 2)
       throw new Error("Timed Arena case must have exactly one start and end marker");
     const now = targetKey === "onde" ? "Bun.nanoseconds()" : "performance.now()";
-    output = output.replace(TIMED_START, "const __arenaStart = " + now + ";");
+    const calibration = Array.from({ length: TIMER_CALIBRATION_PAIRS }, (_, index) =>
+      "const __arenaTimerStart" + index + " = " + now + ";\n" +
+      "const __arenaTimerEnd" + index + " = " + now + ";\n" +
+      "const __arenaTimerPair" + index + " = __arenaTimerEnd" + index +
+        " - __arenaTimerStart" + index + ";",
+    ).join("\n");
+    output = output.replace(TIMED_START, calibration + "\nconst __arenaStart = " + now + ";");
     output = output.replace(TIMED_END, "const __arenaElapsed = " + now + " - __arenaStart;");
-    output += "\nconsole.log(__arenaElapsed);\n";
+    const calibrationTotal = Array.from({ length: TIMER_CALIBRATION_PAIRS }, (_, index) =>
+      "__arenaTimerPair" + index,
+    ).join(" + ");
+    output += "\nconst __arenaTimerPairTotal = " + calibrationTotal +
+      ";\nconsole.log(__arenaElapsed);\nconsole.log(__arenaTimerPairTotal);\n";
   }
   if (resultType !== "direct") output += "\nconsole.log(result);\n";
   return output;
-}
-
-export function executionObservation(stdout: string, targetKey: string): { stdout: string; elapsedMs: number } {
-  const normalized = stdout.replace(/\r\n/g, "\n");
-  if (!normalized.endsWith("\n"))
-    throw new Error("timed benchmark did not end with an elapsed-time line");
-  const end = normalized.length - 1;
-  const separator = normalized.lastIndexOf("\n", end - 1);
-  const elapsedText = normalized.slice(separator + 1, end);
-  // Onde emits integer nanoseconds. performance.now() already reports milliseconds.
-  const elapsedMs = targetKey === "onde" ? Number(elapsedText) / 1e6 : Number(elapsedText);
-  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0)
-    throw new Error("timed benchmark returned an invalid elapsed time: " + elapsedText);
-  return {
-    stdout: separator < 0 ? "" : normalized.slice(0, separator + 1),
-    elapsedMs,
-  };
 }
 
 /** Only direct cases use process status as their result channel. */

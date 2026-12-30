@@ -21,8 +21,19 @@ interface TargetResult {
   medianMs?: number;
   stddevMs?: number;
   throughput?: ReturnType<typeof throughput>;
+  processP95Ms?: number;
+  processMadMs?: number;
+  processCvPercent?: number;
+  processNoise?: "low" | "moderate" | "high";
   executionMedianMs?: number;
   executionStddevMs?: number;
+  executionP95Ms?: number;
+  executionMadMs?: number;
+  executionCvPercent?: number;
+  executionNoise?: "low" | "moderate" | "high";
+  timerPairMedianNs?: number;
+  timerPairP95Ns?: number;
+  timerPairCvPercent?: number;
 }
 interface CaseResult {
   file: string;
@@ -44,7 +55,17 @@ const throughputOnly = Bun.argv.includes("--throughput");
 const reportPath = join(binDir, throughputOnly ? "arena-throughput.md" : "arena-report.md");
 const manifest = JSON.parse(await Bun.file(join(arenaDir, "manifest.json")).text()) as {
   version: number;
-  methodology: { timedMetric: string; warmups: number; runs: number; executionRuns?: number; output: string; note: string };
+  methodology: {
+    timedMetric: string;
+    warmups: number;
+    runs: number;
+    executionWarmups?: number;
+    executionRuns?: number;
+    noiseModerateCvPercent?: number;
+    noiseHighCvPercent?: number;
+    output: string;
+    note: string;
+  };
   cases: ArenaCase[];
 };
 
@@ -132,6 +153,12 @@ function buildReport(results: CaseResult[], revision: string): string {
     "- Cases: " + passedCases + "/" + results.length + " passed",
     "- Process timing: " + manifest.methodology.timedMetric,
     "- Hyperfine: " + manifest.methodology.warmups + " warmups, " + manifest.methodology.runs + " measured runs",
+    "- Execution timing: " + (manifest.methodology.executionWarmups ?? manifest.methodology.warmups) +
+      " warmups, " + (manifest.methodology.executionRuns ?? manifest.methodology.runs) + " measured runs",
+    "- Timer calibration: 8 adjacent clock-read pairs per execution sample; average pair cost is reported, not subtracted",
+    "- Noise classification by coefficient of variation: low < " +
+      manifest.methodology.noiseModerateCvPercent + "%, moderate < " +
+      manifest.methodology.noiseHighCvPercent + "%, high otherwise",
     "- Correctness: validation prints computed results; the runner compares captured stdout with manifest expectations outside the program; filesystem cases compare exact contents before timing",
     "- Syntax isolation: TypeScript AST rejects if/switch/loop outside their dedicated case; ternary is rejected everywhere",
     "- Validation instrumentation: validation adds output only for computed cases. Direct-output cases keep their original output during timing.",
@@ -162,18 +189,24 @@ function buildReport(results: CaseResult[], revision: string): string {
       "",
     );
     lines.push(
-      "| Target | Validation | Process mean (ms) | Process median (ms) | Process sd (ms) | " +
-        (isThroughput ? "Execution median (ms) | Execution sd (ms) | ns/update | Million updates/s |" : "Relative to Onde |"),
-      "| --- | --- | ---: | ---: | ---: |" + (isThroughput ? " ---: | ---: | ---: | ---: |" : " ---: |"),
+      "| Target | Validation | Process median (ms) | Process sd (ms) | Process P95 (ms) | Process MAD (ms) | Process CV | Process noise | " +
+        (isThroughput ? "Execution median (ms) | Execution sd (ms) | Execution P95 (ms) | Execution MAD (ms) | Execution CV | Execution noise | Timer pair median (ns) | Timer pair P95 (ns) | Timer pair CV | ns/update | Million updates/s |" : "Relative to Onde |"),
+      "| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |" +
+        (isThroughput ? " ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |" : " ---: |"),
     );
     for (const target of result.targets) {
       const value = ratio(target, onde);
       const renderedRatio = value === undefined ? "—" : value.toFixed(2) + "x";
       lines.push(
         "| " + target.label + " (" + target.version + ") | " + target.validation + " | " +
-        fmt(target.meanMs) + " | " + fmt(target.medianMs) + " | " + fmt(target.stddevMs) +
-        " | " + (isThroughput
+        fmt(target.medianMs) + " | " + fmt(target.stddevMs) + " | " + fmt(target.processP95Ms) + " | " +
+        fmt(target.processMadMs) + " | " + fmt(target.processCvPercent) + "% | " +
+        (target.processNoise ?? "—") + " | " + (isThroughput
           ? fmt(target.executionMedianMs) + " | " + fmt(target.executionStddevMs) + " | " +
+            fmt(target.executionP95Ms) + " | " + fmt(target.executionMadMs) + " | " +
+            fmt(target.executionCvPercent) + "% | " + (target.executionNoise ?? "—") + " | " +
+            fmt(target.timerPairMedianNs) + " | " + fmt(target.timerPairP95Ns) + " | " +
+            fmt(target.timerPairCvPercent) + "% | " +
             fmt(target.throughput?.nsPerIteration) + " | " + fmt(target.throughput?.millionIterationsPerSecond)
           : renderedRatio) + " |",
       );
