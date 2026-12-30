@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
+import { compileModules } from "./compile";
 
 async function run(files: Record<string, string>, source: string): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "onde-default-import-"));
@@ -19,18 +20,12 @@ async function run(files: Record<string, string>, source: string): Promise<strin
 }
 
 test("default import resolves a registered global module namespace", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "onde-default-global-"));
-  try {
-    const entry = join(dir, "entry.ts"), output = join(dir, "program");
-    writeFileSync(entry, 'import path from "path"; const resolved = path.resolve("src", "index.ts");');
-    const context = await build(entry, output);
-    expect(context.warnings.size).toBe(0);
-    expect(context.instructs.length).toBeGreaterThan(0);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const context = await compileModules({
+    "entry.ts": 'import path from "path"; const resolved = path.resolve("src", "index.ts");',
+  });
+  expect(context.warnings.size).toBe(0);
+  expect(context.instructs.length).toBeGreaterThan(0);
 });
-
 test("default import calls a source module default function", async () => {
   const output = await run({
     "math.ts": "export default function multiply(a: number, b: number) { return a * b; }",
