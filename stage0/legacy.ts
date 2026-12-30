@@ -1,5 +1,5 @@
 import path from "path";
-import * as ts from "typescript";
+import * as ts from "./compiler/typescript";
 import { openSync, closeSync, chmodSync, writeSync } from "fs";
 import { readFile } from "node:fs/promises";
 import "./plugins/console";

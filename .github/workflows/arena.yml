@@ -29,8 +29,6 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Install TypeScript for Arena syntax checks
-        run: npm install --prefix arena --no-save --no-package-lock typescript@5.9.3
 
       - name: Install tsn v0.5.2
         run: |

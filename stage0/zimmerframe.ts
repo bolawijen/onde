@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "./compiler/typescript";
 import { CompilerContext } from "./internals/context";
 import { readIntern, writeIntern } from "./internals/name";
 import { isModule } from "./plugin";

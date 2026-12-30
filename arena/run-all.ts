@@ -1,6 +1,6 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import * as ts from "typescript";
+import * as ts from "../stage0/compiler/typescript";
 import type { throughput } from "./throughput";
 
 interface ArenaCase {

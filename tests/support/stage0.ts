@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../stage0/compiler/typescript";
 import createContext from "../../stage0/internals/context";
 import { loadModules } from "../../stage0/plugin";
 import "../../stage0/plugins";
