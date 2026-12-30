@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile, compileAndRun } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
+import { resolveGlobalMember } from "../../node_modules/global/host";
 import { createContext } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { resolveGlobalConstant } from "../../node_modules/symbols";
@@ -8,11 +9,39 @@ import { resolveGlobalConstant } from "../../node_modules/symbols";
 const modules = moduleDefinitions;
 const moduleIndex = modules[0].indexOf("Number");
 
-test("Number registers its complete namespace", () => {
+test("global module registry stores members in aligned flat columns", () => {
+  expect(modules[0].length).toBe(modules[1].length);
+  expect(modules[0].length).toBe(modules[2].length);
+  expect(modules[0].length).toBe(modules[3].length);
+  expect(modules[4].length).toBe(modules[5].length);
+  let nextMember = 0;
+  for (let index = 0; index < modules[0].length; index++) {
+    expect(modules[2][index]).toBe(nextMember);
+    nextMember += modules[3][index];
+  }
+  expect(nextMember).toBe(modules[4].length);
+});
+
+test("Number registers its complete namespace in the flat member range", () => {
   expect(moduleIndex).not.toBe(-1);
-  const namespace = modules[2][moduleIndex];
+  const start = modules[2][moduleIndex];
+  const count = modules[3][moduleIndex];
+  const members = modules[4].slice(start, start + count);
+  const functions = modules[5].slice(start, start + count);
   expect(["call", "isSafeInteger", "isInteger", "isFinite"]
-    .every(member => typeof namespace[member] === "function")).toBe(true);
+    .every(member => {
+      const index = members.indexOf(member);
+      return index >= 0 && typeof functions[index] === "function";
+    })).toBe(true);
+});
+
+test("host namespace lookup reads the flat member columns", () => {
+  const start = modules[2][moduleIndex];
+  const callIndex = modules[4].indexOf("call", start);
+  expect(callIndex).toBeLessThan(start + modules[3][moduleIndex]);
+  expect(resolveGlobalMember("Number", "call")).toBe(modules[5][callIndex]);
+  expect(resolveGlobalMember("Number", "not-a-member")).toBeUndefined();
+  expect(resolveGlobalMember("missing", "call")).toBeUndefined();
 });
 
 test("global compile-time constants resolve from SoA columns", () => {
