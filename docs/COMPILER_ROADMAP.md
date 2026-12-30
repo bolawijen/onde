@@ -83,6 +83,7 @@ Work:
 7. Decouple builtin registration from the native `CompileContext` before adding another backend.
 8. Extend native relocation/addressing beyond the current absolute imm32 range before claiming support for large images.
 9. Define target-side `async`, `await`, and `Promise` semantics separately from the host Bun runtime. Specify Promise construction/chaining/settlement, rejection propagation, scheduling, await continuations, top-level await, and interaction with native Thread before implementing the feature.
+10. Implement a native semantic type checker independently of runtime representation metadata. Start with declared types and expression/call/return assignability; then add object/record compatibility, unions, generic instantiation, inference, and control-flow narrowing. Produce source-positioned diagnostics and positive/negative tests. Stage0 TypeScript parsing is not a substitute for this checker.
 
 **Exit gate:** supported language and host behavior is documented, unsupported forms have deliberate diagnostics, and module/runtime tests cover the contract. Native asynchronous features have an explicit runtime contract before they are advertised as supported.
 
