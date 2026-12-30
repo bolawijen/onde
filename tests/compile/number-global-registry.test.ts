@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
+import { createContext } from "../../node_modules/codegen/context";
+import { writeIntern } from "../../node_modules/codegen/name";
+import { resolveGlobalConstant } from "../../node_modules/global/registry";
 
 const modules = moduleDefinitions;
 const moduleIndex = modules[0].indexOf("Number");
@@ -10,6 +13,18 @@ test("Number registers its complete namespace", () => {
   const namespace = modules[2][moduleIndex];
   expect(["call", "isSafeInteger", "isInteger", "isFinite"]
     .every(member => typeof namespace[member] === "function")).toBe(true);
+});
+
+test("global compile-time constants resolve from SoA columns", () => {
+  const context = createContext();
+  const resolve = (module: string, member: string) =>
+    resolveGlobalConstant(writeIntern(module, context), writeIntern(member, context), context);
+
+  expect(resolve("Number", "MAX_SAFE_INTEGER")).toBe(9007199254740991);
+  expect(resolve("Number", "MIN_SAFE_INTEGER")).toBe(-9007199254740991);
+  expect(resolve("Int16Array", "BYTES_PER_ELEMENT")).toBe(2);
+  expect(resolve("Uint64Array", "BYTES_PER_ELEMENT")).toBe(8);
+  expect(resolve("String", "BYTES_PER_ELEMENT")).toBeUndefined();
 });
 
 test("Number converts a numeric literal", () => {
