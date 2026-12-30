@@ -40,10 +40,6 @@
         "ThirdPartyNoticeText.txt",
         "!**/.gitattributes"
     ],
-    "devDependencies": {
-        "@types/node": "latest",
-        "typescript": "^5.9.3"
-    },
     "scripts": {
         "test": "bun run test:unit && bun run test:parser && bun run test:compile && bun run test:codegen",
         "test:unit": "bun test --preload ./tests/preload.ts tests/unit",
