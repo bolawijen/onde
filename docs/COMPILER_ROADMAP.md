@@ -23,7 +23,7 @@ Build a self-hosted compiler with one byte-oriented frontend and shared language
 | Compiler state | Shared `CompileContext` with aligned identifier, function, data, object, import, and patch columns |
 | Code generation | Direct x86-64 instruction writing in `codegen/`; no retained source IR |
 | Output | Linux x86-64 ELF with RX code, RW data, and non-executable stack |
-| Seed | Stage0 token adapter and legacy recovery path |
+| Seed | Stage0 TypeScript token adapter feeding shared selfhost compiler/codegen; bootstrap-only Thread shim |
 | Runtime | Builtins in `global/`, `fs/`, and `bun/`; currently coupled to native compile state |
 | Other targets | Browser, Node, Bun JavaScript, and GTK/native UI are planned, not implemented |
 
@@ -31,9 +31,7 @@ Build a self-hosted compiler with one byte-oriented frontend and shared language
 
 ### P0 — Advance native compiler bootstrap
 
-On parent revision `0fb7f591`, CI #6255 reported 560 tests passed, 0 failed, 30 Arena syntax-isolation cases passed, and both Stage0 smoke paths passed. Native compiler-source bootstrap stopped at unresolved `parseCtx.index` in `compiler/instruction.ts`.
-
-Commit `3d4ba22` added explicit `ParseContext` field metadata in `parser/context-fields.ts` and wired it into `codegen/context-fields.ts`. CI #6257 moved past that field-resolution point but stopped later on a parser statement error in `parser/lexer.ts`. Commit `284f73a` then rewrote parser cursor updates as explicit assignments. CI #6258 now advances through that source and fails at `unsupported binary operation` in `compiler/instruction.ts:556–558`.
+Historical bootstrap work fixed the earlier `parseCtx.index`, parser cursor, and unsupported-expression blockers recorded in CI #6255–#6258. The Stage0 compatibility frontend has since been simplified: its TypeScript parser/scanner only adapts syntax into the Onde byte-oriented `ParseContext`; all module resolution, global registration, argument processing, code generation, and ELF writing now use the shared selfhost implementation. The duplicate Stage0 AST/codegen backend, `stage0/plugins/`, `stage0/plugin.ts`, and the `--legacy` CLI path have been removed.
 
 Work:
 1. Trace the unsupported expression to its exact operator and operand forms in compiler source; determine whether the missing piece is operator recognition, operand classification, or a code-generation operation.
@@ -44,8 +42,8 @@ Work:
 6. Once Stage2 builds, verify Stage2 execution, Stage2→Stage3 rebuild, Stage3→Stage4 rebuild, smoke output, and byte-for-byte fixed-point output.
 7. Record exact passing commit and results in `BOOTSTRAP.md`.
 
-**Latest CI #6258:** 560 tests pass, 0 fail across 117 files; Arena syntax isolation passes 30/30; Stage0 default and legacy smoke paths pass; native compiler-source bootstrap still fails.  
-[CI #6258](https://github.com/bolawijen/onde/actions/runs/52695722562)
+**Latest verified CI on `97eda5b`:** selfhost TypeScript-import check passes; Arena syntax isolation passes; unit tests 118/118 and parser tests 33/33 pass; codegen tests 350/379 pass (29 fail); compile tests 628/660 pass (32 fail). The four focused Stage0 shared-codegen tests pass. Full bootstrap remains blocked by `update to an undeclared variable` in the loop-counter path. The Stage0 smoke workflow step was skipped because earlier suites failed; it has been updated to test only the shared codegen path.  
+[CI run](https://github.com/bolawijen/onde/actions/runs/52824866592)
 
 **Exit gate:** Stage2, Stage3, Stage4, and fixed-point checks pass on one revision; all regression suites pass on that same revision; the main path uses the Onde parser.
 

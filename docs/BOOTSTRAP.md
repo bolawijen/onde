@@ -27,7 +27,7 @@ Keep the following gates separate:
 | --- | --- |
 | Unit, parser, compile, and codegen suites | All existing cases and assertions pass |
 | Arena syntax isolation | Each syntax scenario runs independently |
-| Stage0 smoke | Default and legacy paths pass |
+| Stage0 shared-codegen smoke | The TypeScript token adapter feeds the shared compiler and ELF backend |
 | Native compiler-source bootstrap | Main self-host compiler builds itself |
 | Stage2 / Stage3 / Stage4 | Every stage compiles and runs the smoke program |
 | Fixed point | Stage3 and Stage4 artifacts are byte-for-byte identical |
@@ -53,4 +53,4 @@ Self-hosting is complete only when all criteria pass on one commit:
 5. Stage3 and Stage4 are byte-for-byte identical, or a documented deterministic equivalence is used.
 6. Unit, parser, compile, and codegen suites pass on that same revision.
 7. The main build path uses the Onde byte-oriented parser.
-8. Stage0 recovery code is retired only after dependency, test, package, and CI review.
+8. Stage0 contains only its TypeScript syntax adapter and bootstrap thread shim; declaration, registry, argument handling, and code generation come from the shared selfhost compiler.

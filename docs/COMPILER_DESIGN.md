@@ -79,7 +79,7 @@ Native `async`, `await`, and `Promise` support is future runtime/language work, 
 
 ## Stage0 boundary
 
-Stage0 is a seed and compatibility layer, not the main native frontend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then calls the shared compiler path. When Bun's shared-memory `Thread` API is unavailable, `stage0/bootstrap-seed.ts` installs `stage0/thread-shim.ts` in the seed compiler process. The shim uses the existing Worker parser worker; no selfhost compiler module imports or references it. This keeps Stage0 bootstrap parallel without changing code generation or the ELF backend. `bin/stage0 --legacy` retains a recovery backend while native bootstrap is incomplete.
+Stage0 is a seed and syntax-compatibility layer, not a separate compiler backend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then passes those columns into the same `parseModuleGraph`, global registry, compiler, codegen, and ELF writer used by selfhost. Stage0 does not own separate builtin declarations, plugin registry, argument encoder, or code generator. When Bun's shared-memory `Thread` API is unavailable, `stage0/bootstrap-seed.ts` installs `stage0/thread-shim.ts` in the seed compiler process. The shim uses the existing Worker parser worker; no selfhost compiler module imports or references it. This keeps Stage0 bootstrap parallel without changing shared code generation or the ELF backend.
 
 The retained TypeScript compiler and library declarations are a separate package/API surface. The main `bin/onde` compiler is launched by Bun and currently emits Linux x86-64 ELF.
 
