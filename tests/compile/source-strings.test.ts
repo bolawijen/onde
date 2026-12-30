@@ -175,3 +175,19 @@ test("fromCharCode decodes counted numeric strings with decimal, exponent and ra
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("ABCDE\n");
 });
+
+test("constant indexes use UTF-16 units and reject both bounds", () => {
+  const ctx = compileWithPlugins(`
+    const text = "🍃é";
+    const last = text[2];
+    const before = text[-1];
+    const after = text[3];
+    console.log(last);
+    console.log(typeof before);
+    console.log(typeof after);
+  `);
+  expect(ctx.warningMessages).toEqual([]);
+  expect(readArgString(0, 0, ctx)).toBe("é");
+  expect(readArgString(1, 0, ctx)).toBe("undefined");
+  expect(readArgString(2, 0, ctx)).toBe("undefined");
+});
