@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
-import { executionObservation, TIMER_CALIBRATION_PAIRS } from "./timing";
+import { executionObservation, medianSample, timerOverheadPercent, TIMER_CALIBRATION_PAIRS } from "./timing";
 import { throughput } from "./throughput";
 import { summarizeSamples } from "./statistics";
 
@@ -63,6 +63,7 @@ interface TargetResult {
   timerPairCvPercent?: number;
   timerPairRobustCvPercent?: number;
   timerPairNoise?: "low" | "moderate" | "high";
+  timerOverheadPercent?: number;
 }
 
 const arenaDir = import.meta.dir;
@@ -83,6 +84,7 @@ const manifest = await Bun.file(manifestPath).json() as {
     noiseModerateCvPercent?: number;
     noiseHighCvPercent?: number;
     timerCalibrationPairs?: number;
+    timerOverheadWarningPercent?: number;
   };
   operandFile: { path: string; content: string; probe: string };
 };
@@ -90,6 +92,9 @@ const timerCalibrationPairs = manifest.methodology.timerCalibrationPairs ?? TIME
 if (!Number.isSafeInteger(timerCalibrationPairs) ||
     timerCalibrationPairs <= 0 || timerCalibrationPairs > 128)
   throw new Error("Arena timerCalibrationPairs must be between 1 and 128");
+const timerOverheadWarningPercent = manifest.methodology.timerOverheadWarningPercent ?? 1;
+if (!Number.isFinite(timerOverheadWarningPercent) || timerOverheadWarningPercent <= 0 || timerOverheadWarningPercent > 100)
+  throw new Error("Arena timerOverheadWarningPercent must be between 0 and 100");
 const arenaCase = manifest.cases.find((entry) => entry.file === caseName);
 
 if (!arenaCase || !existsSync(casePath))
@@ -97,6 +102,8 @@ if (!arenaCase || !existsSync(casePath))
 const probeOperands = arenaCase.probeOutput !== undefined;
 if (arenaCase.iterations !== undefined && !probeOperands)
   throw new Error("Throughput cases require two checksums: " + caseName);
+if (arenaCase.iterations !== undefined && arenaCase.timing !== "execution")
+  throw new Error("Throughput cases require execution-only timing: " + caseName);
 if (probeOperands &&
     (arenaCase.resultType !== "direct" || arenaCase.probeOutput === arenaCase.expectedOutput ||
      manifest.operandFile.content === manifest.operandFile.probe))
@@ -293,7 +300,7 @@ for (const target of targets) {
     if (validationError) throw new Error(validationError);
 
     const executionSamples: number[] = [];
-    const timerPairSamplesNs: number[] = [];
+    const timerPairRunMediansNs: number[] = [];
     if (arenaCase.timing === "execution") {
       const warmups = manifest.methodology.executionWarmups ?? manifest.methodology.warmups;
       for (let warmup = 0; warmup < warmups; warmup++) {
@@ -313,7 +320,7 @@ for (const target of targets) {
       const observation = executionObservation(benchmarkPreflight.stdout, target.key, timerCalibrationPairs);
       benchmarkObserved = { ...benchmarkPreflight, stdout: observation.stdout };
       executionSamples.push(observation.elapsedMs);
-      timerPairSamplesNs.push(...observation.timerPairSamplesNs);
+      timerPairRunMediansNs.push(medianSample(observation.timerPairSamplesNs));
     }
     const benchmarkError = validateOutput("benchmark", benchmarkObserved) ?? checkFiles();
     if (benchmarkError) throw new Error(benchmarkError);
@@ -328,7 +335,7 @@ for (const target of targets) {
         const error = validateOutput("benchmark", observed) ?? checkFiles();
         if (error) throw new Error("execution sample " + (sample + 1) + ": " + error);
         executionSamples.push(timedObservation.elapsedMs);
-        timerPairSamplesNs.push(...timedObservation.timerPairSamplesNs);
+        timerPairRunMediansNs.push(medianSample(timedObservation.timerPairSamplesNs));
       }
       const executionSummary = summarizeSamples(
         executionSamples,
@@ -336,7 +343,7 @@ for (const target of targets) {
         manifest.methodology.noiseHighCvPercent,
       );
       const timerSummary = summarizeSamples(
-        timerPairSamplesNs,
+        timerPairRunMediansNs,
         manifest.methodology.noiseModerateCvPercent,
         manifest.methodology.noiseHighCvPercent,
       );
@@ -353,6 +360,7 @@ for (const target of targets) {
       result.timerPairCvPercent = timerSummary.cvPercent;
       result.timerPairRobustCvPercent = timerSummary.robustCvPercent;
       result.timerPairNoise = timerSummary.noise;
+      result.timerOverheadPercent = timerOverheadPercent(timerSummary.median, executionSummary.median);
       if (arenaCase.iterations !== undefined)
         result.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, result.executionMedianMs);
     }
@@ -414,8 +422,6 @@ if (benchmarkCommands.length > 0) {
       targetResult.processCvPercent = processSummary.cvPercent;
       targetResult.processNoise = processSummary.noise;
       targetResult.processRobustCvPercent = processSummary.robustCvPercent;
-      if (arenaCase.iterations !== undefined && targetResult.throughput === undefined)
-        targetResult.throughput = throughput(arenaCase.updates ?? arenaCase.iterations, targetResult.medianMs);
     }
   } catch (error) {
     hyperfineError = error instanceof Error ? error.message : String(error);

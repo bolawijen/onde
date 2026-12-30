@@ -39,6 +39,7 @@ interface TargetResult {
   timerPairCvPercent?: number;
   timerPairRobustCvPercent?: number;
   timerPairNoise?: "low" | "moderate" | "high";
+  timerOverheadPercent?: number;
 }
 interface CaseResult {
   file: string;
@@ -69,6 +70,7 @@ const manifest = JSON.parse(await Bun.file(join(arenaDir, "manifest.json")).text
     noiseModerateCvPercent?: number;
     noiseHighCvPercent?: number;
     timerCalibrationPairs?: number;
+    timerOverheadWarningPercent?: number;
     output: string;
     note: string;
   };
@@ -145,9 +147,9 @@ function fmt(value: number | undefined): string {
 }
 
 function ratio(target: TargetResult, onde: TargetResult | undefined): number | undefined {
-  if (target.meanMs === undefined || onde?.meanMs === undefined || onde.meanMs <= 0)
+  if (target.medianMs === undefined || onde?.medianMs === undefined || onde.medianMs <= 0)
     return undefined;
-  return target.meanMs / onde.meanMs;
+  return target.medianMs / onde.medianMs;
 }
 
 function buildReport(results: CaseResult[], revision: string): string {
@@ -166,6 +168,9 @@ function buildReport(results: CaseResult[], revision: string): string {
     "- Noise classification uses MAD-derived robust CV; standard CV remains diagnostic: low < " +
       manifest.methodology.noiseModerateCvPercent + "%, moderate < " +
       manifest.methodology.noiseHighCvPercent + "%, high otherwise",
+    "- Latency ratios use competitor / Onde process medians; † marks high-noise comparisons excluded from aggregate results",
+    "- Timer-pair overhead is the median per-process clock-read pair divided by execution median; values above " +
+      (manifest.methodology.timerOverheadWarningPercent ?? 1) + "% are flagged and never subtracted",
     "- Correctness: validation prints computed results; the runner compares captured stdout with manifest expectations outside the program; filesystem cases compare exact contents before timing",
     "- Syntax isolation: TypeScript AST rejects if/switch/loop outside their dedicated case; ternary is rejected everywhere",
     "- Validation instrumentation: validation adds output only for computed cases. Direct-output cases keep their original output during timing.",
@@ -180,10 +185,10 @@ function buildReport(results: CaseResult[], revision: string): string {
     for (const target of result.targets) targetNames.set(target.key, target.label + " (" + target.version + ")");
   }
   const keys = [...targetNames.keys()];
-  const aggregate = new Map<string, { ratios: number[]; faster: number; slower: number; ties: number }>();
+  const aggregate = new Map<string, { ratios: number[]; faster: number; slower: number; ties: number; excludedNoise: number }>();
   for (const key of keys) {
     if (key === "onde") continue;
-    aggregate.set(key, { ratios: [], faster: 0, slower: 0, ties: 0 });
+    aggregate.set(key, { ratios: [], faster: 0, slower: 0, ties: 0, excludedNoise: 0 });
   }
 
   for (const result of results) {
@@ -197,13 +202,14 @@ function buildReport(results: CaseResult[], revision: string): string {
     );
     lines.push(
       "| Target | Validation | Process median (ms) | Process sd (ms) | Process P95 (ms) | Process MAD (ms) | Process CV | Process robust CV | Process noise | " +
-        (isThroughput ? "Execution median (ms) | Execution sd (ms) | Execution P95 (ms) | Execution MAD (ms) | Execution CV | Execution robust CV | Execution noise | Timer pair median (ns) | Timer pair P95 (ns) | Timer pair MAD (ns) | Timer pair CV | Timer pair robust CV | Timer noise | ns/update | Million updates/s |" : "Relative to Onde |"),
+        (isThroughput ? "Execution median (ms) | Execution sd (ms) | Execution P95 (ms) | Execution MAD (ms) | Execution CV | Execution robust CV | Execution noise | Timer pair median per process (ns) | Timer pair P95 (ns) | Timer pair MAD (ns) | Timer pair CV | Timer pair robust CV | Timer noise | Timer pair overhead / interval | ns/update | Million updates/s |" : "Relative to Onde median |"),
       "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |" +
-        (isThroughput ? " ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |" : " ---: |"),
+        (isThroughput ? " ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |" : " ---: |"),
     );
     for (const target of result.targets) {
       const value = ratio(target, onde);
-      const renderedRatio = value === undefined ? "—" : value.toFixed(2) + "x";
+      const noisyComparison = target.processNoise === "high" || onde?.processNoise === "high";
+      const renderedRatio = value === undefined ? "—" : value.toFixed(2) + "x" + (noisyComparison ? "†" : "");
       lines.push(
         "| " + target.label + " (" + target.version + ") | " + target.validation + " | " +
         fmt(target.medianMs) + " | " + fmt(target.stddevMs) + " | " + fmt(target.processP95Ms) + " | " +
@@ -216,16 +222,21 @@ function buildReport(results: CaseResult[], revision: string): string {
             fmt(target.timerPairMedianNs) + " | " + fmt(target.timerPairP95Ns) + " | " +
             fmt(target.timerPairMadNs) + " | " + fmt(target.timerPairCvPercent) + "% | " +
             fmt(target.timerPairRobustCvPercent) + "% | " + (target.timerPairNoise ?? "—") + " | " +
+            fmt(target.timerOverheadPercent) + "%" +
+            (target.timerOverheadPercent !== undefined && target.timerOverheadPercent > (manifest.methodology.timerOverheadWarningPercent ?? 1) ? " ⚠" : "") + " | " +
             fmt(target.throughput?.nsPerIteration) + " | " + fmt(target.throughput?.millionIterationsPerSecond)
           : renderedRatio) + " |",
       );
       if (!isThroughput && value !== undefined && target.key !== "onde") {
         const item = aggregate.get(target.key);
         if (item) {
-          item.ratios.push(value);
-          if (value > 1) item.faster++;
-          else if (value < 1) item.slower++;
-          else item.ties++;
+          if (noisyComparison) item.excludedNoise++;
+          else {
+            item.ratios.push(value);
+            if (value > 1) item.faster++;
+            else if (value < 1) item.slower++;
+            else item.ties++;
+          }
         }
       }
     }
@@ -249,14 +260,14 @@ function buildReport(results: CaseResult[], revision: string): string {
 
   if (results.every((result) => result.iterations !== undefined)) return lines.join("\n") + "\n";
   lines.push("## Aggregate comparison — latency cases only", "");
-  lines.push("Geometric mean of per-case process-latency ratios. A ratio above 1.00x means the competitor took longer than Onde; it is not a claim about pure steady-state throughput.", "");
-  lines.push("| Competitor | Geometric mean (competitor / Onde) | Cases Onde faster | Cases competitor faster | Ties |", "| --- | ---: | ---: | ---: | ---: |");
+  lines.push("Geometric mean of per-case median process-latency ratios. A ratio above 1.00x means the competitor took longer than Onde. Comparisons where either side is classified high-noise are excluded.", "");
+  lines.push("| Competitor | Geometric mean (competitor / Onde median) | Included cases | Excluded high-noise | Cases Onde faster | Cases competitor faster | Ties |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (const key of keys) {
     const item = aggregate.get(key);
     if (!item || item.ratios.length === 0) continue;
     const geo = Math.exp(item.ratios.reduce((sum, value) => sum + Math.log(value), 0) / item.ratios.length);
-    lines.push("| " + targetNames.get(key) + " | " + geo.toFixed(2) + "x | " +
-      item.faster + " | " + item.slower + " | " + item.ties + " |");
+    lines.push("| " + targetNames.get(key) + " | " + geo.toFixed(2) + "x | " + item.ratios.length + " | " +
+      item.excludedNoise + " | " + item.faster + " | " + item.slower + " | " + item.ties + " |");
   }
   lines.push("");
   return lines.join("\n") + "\n";

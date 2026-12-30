@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { TIMER_CALIBRATION_PAIRS, executionObservation } from "../../arena/timing";
+import { TIMER_CALIBRATION_PAIRS, executionObservation, medianSample, timerOverheadPercent } from "../../arena/timing";
 import {
   arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout,
 } from "../../arena/result-validation";
@@ -104,4 +104,19 @@ test("Arena timed source measures workload after calibration and reports pair co
   expect(custom).toContain('__arenaTimerPair0 + "," + __arenaTimerPair1 + "," + __arenaTimerPair2');
   expect(() => arenaRunSource(timedSource, "direct", "benchmark", "onde", true, 0)).toThrow();
   expect(generated.indexOf("console.log(x)") < generated.indexOf("console.log(__arenaElapsed)")).toBe(true);
+});
+
+test("Arena timer calibration groups clock-pair reads per process", () => {
+  expect(medianSample([100, 110, 90, 120, 105, 95, 115, 85])).toBe(100);
+  expect(medianSample([100, 200, 300])).toBe(200);
+  expect(() => medianSample([])).toThrow();
+  expect(() => medianSample([1, Number.NaN])).toThrow();
+  expect(() => medianSample([-1])).toThrow();
+});
+
+test("Arena reports timer-pair cost relative to the measured interval without subtracting it", () => {
+  expect(timerOverheadPercent(100, 10)).toBeCloseTo(0.001);
+  expect(timerOverheadPercent(50_000, 10)).toBeCloseTo(0.5);
+  expect(() => timerOverheadPercent(-1, 10)).toThrow();
+  expect(() => timerOverheadPercent(10, 0)).toThrow();
 });

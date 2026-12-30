@@ -42,3 +42,22 @@ export function executionObservation(
     timerPairSamplesNs,
   };
 }
+
+/** Median of one process' adjacent clock-read pairs; groups reads before cross-run statistics. */
+export function medianSample(values: number[]): number {
+  if (values.length === 0 || values.some(value => !Number.isFinite(value) || value < 0))
+    throw new Error("Timer samples require finite, non-negative values");
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle];
+}
+
+/** Express the measured two-read timer cost as a share of the execution interval. */
+export function timerOverheadPercent(timerPairMedianNs: number, elapsedMedianMs: number): number {
+  if (!Number.isFinite(timerPairMedianNs) || timerPairMedianNs < 0 ||
+      !Number.isFinite(elapsedMedianMs) || elapsedMedianMs <= 0)
+    throw new Error("Timer overhead requires a non-negative pair cost and positive interval");
+  return timerPairMedianNs / (elapsedMedianMs * 1e6) * 100;
+}
