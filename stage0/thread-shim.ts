@@ -12,7 +12,7 @@ type ThreadRuntime = typeof globalThis & { Thread?: ParserThreadConstructor };
 
 /** Worker-backed Thread compatibility for the Stage0 seed process only. */
 export class ThreadShim implements ParserThread {
-  private result: Promise<ParserResult>;
+  private result: Promise<ParserResultColumns>;
 
   constructor(run: typeof parseParserTask, tasks: ParserTaskColumns) {
     if (run !== parseParserTask)
