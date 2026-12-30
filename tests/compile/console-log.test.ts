@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
 import { createContext } from "../../node_modules/codegen/context";
 import { resolveMember } from "../../node_modules/compiler/plugin";
-import { resolveGlobalMember } from "../../node_modules/global/registry";
+import { resolveGlobalMember } from "../../node_modules/global/host";
 import { compileAndRun } from "../harness";
 
 
