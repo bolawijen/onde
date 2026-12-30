@@ -4,11 +4,10 @@ import { createFunctionFrameLayout } from "../../node_modules/codegen/frame-layo
 import {
   assignmentDestination,
   nameValueRegister,
-  readNameLocation,
   updateNameByOne,
   variableDestination,
 } from "../../node_modules/codegen/eval-storage";
-import { readGlobalNameRegister, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
+import { readGlobalNameRegister, readNameLocation, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 import { loadNameLocation } from "../../node_modules/codegen/local-storage";
 
 function referencedGlobal() {
