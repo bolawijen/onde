@@ -118,7 +118,7 @@ async function buildTarget(target: Target, source: string, output: string): Prom
   let cmd: string[];
   switch (target.buildType) {
     case "onde":
-      cmd = ["bun", join(rootDir, "bin", "onde"), source, "-o", output];
+      cmd = ["bun-50409", "--useJSThreads", join(rootDir, "bin", "onde"), source, "-o", output];
       break;
     case "bun-aot":
       cmd = ["bun", "build", "--compile", "--aot", source, "--outfile", output];

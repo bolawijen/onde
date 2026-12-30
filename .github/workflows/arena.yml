@@ -18,6 +18,11 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
 
+      - name: Install Bun PR 50409 for the Onde parser
+        run: |
+          bunx bun-pr 50409
+          bun-50409 --useJSThreads -e 'if (typeof Thread !== "function") throw new Error("Thread is unavailable")'
+
       - name: Set up Deno
         uses: denoland/setup-deno@v2
 
@@ -99,7 +104,7 @@ jobs:
       - name: Verify native filesystem syscalls
         run: |
           rm -f /tmp/onde-arena-write.txt /tmp/onde-fs-smoke.elf
-          bun ./bin/onde arena/cases/fs-write.ts -o /tmp/onde-fs-smoke.elf
+          bun-50409 --useJSThreads ./bin/onde arena/cases/fs-write.ts -o /tmp/onde-fs-smoke.elf
           strace -f -o /tmp/onde-fs.trace -e trace=open,openat,write,close,access,lseek,mmap,munmap /tmp/onde-fs-smoke.elf || {
             cat /tmp/onde-fs.trace
             exit 1
@@ -113,7 +118,7 @@ jobs:
           printf 'payload' > /tmp/onde-arena-read.txt
           rm -f /tmp/onde-fs-read.elf /tmp/onde-fs-read.trace
           mkdir -p arena/bin
-          bun ./bin/onde arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
+          bun-50409 --useJSThreads ./bin/onde arena/cases/fs-read.ts -o /tmp/onde-fs-read.elf
           cp /tmp/onde-fs-read.elf arena/bin/fs-read.elf
           strace -f -o /tmp/onde-fs-read.trace -e trace=open,openat,write,close,access,fstat,lseek,mmap,munmap,read /tmp/onde-fs-read.elf || {
             echo "=== ELF DISASSEMBLY ==="

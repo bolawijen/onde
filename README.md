@@ -69,6 +69,12 @@ CI checks the main native compiler bootstrap and Stage0's Onde seed and recovery
 
 ## Onde Arena
 
+Install the Bun build with native parser threads once before running Arena locally.
+
+    bunx bun-pr 50409
+
+Arena runs the Onde compiler with `bun-50409 --useJSThreads`. The Bun benchmark targets use the regular `bun` executable.
+
 Run all benchmark cases:
 
     bun run arena:all
