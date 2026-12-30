@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compile } from "../harness";
+import { compile, compileAndRun } from "../harness";
 
 function compiledText(source: string): string {
   const ctx = compile(source);
@@ -25,4 +25,33 @@ test("typeof binding after assignment to undefined returns undefined", () => {
 
 test("typeof binding after assignment to null returns object", () => {
   expect(compiledText("let value = undefined; value = null; const kind = typeof value;")).toContain("object");
+});
+
+test("typeof a union parameter distinguishes equal machine words across a nested call", async () => {
+  const result = await compileAndRun(`
+    function nested(value: number) { return value + 1; }
+    function inspect(value: string | number | boolean | null | undefined) {
+      nested(3);
+      console.log(typeof value);
+    }
+    inspect(false);
+    inspect(0);
+    inspect(null);
+    inspect(undefined);
+    inspect(Bun.argv[2]);
+  `, { args: ["test"] });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("boolean\nnumber\nobject\nundefined\nstring\n");
+});
+
+test("typeof reads the correct tag for a stack argument and a forward call", async () => {
+  const result = await compileAndRun(`
+    show(1, 2, 3, 4, 5, 6, "last");
+    function show(a, b, c, d, e, f, last) {
+      if (typeof last !== "string") process.exit(3);
+      console.log(typeof a);
+    }
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("number\n");
 });
