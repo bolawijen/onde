@@ -386,8 +386,15 @@ test("typed-array namespaces keep stable exported members and callbacks", () => 
   ]) {
     const index = modules[0].indexOf(name);
     expect(index).toBeGreaterThanOrEqual(0);
-    const namespace = modules[2][index];
-    expect(Object.keys(namespace).sort()).toEqual([...properties].sort());
-    for (const member of properties) expect(namespace[member]).toBeFunction();
+    const start = modules[2][index];
+    const count = modules[3][index];
+    const members = modules[4].slice(start, start + count);
+    const functions = modules[5].slice(start, start + count);
+    expect(members.sort()).toEqual([...properties].sort());
+    for (const member of properties) {
+      const memberIndex = modules[4].indexOf(member, start);
+      expect(memberIndex).toBeLessThan(start + count);
+      expect(functions[memberIndex - start]).toBeFunction();
+    }
   }
 });

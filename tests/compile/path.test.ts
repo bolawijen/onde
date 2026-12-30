@@ -1,10 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile as compileNative, compileAndRun } from "../harness";
 import { dirname as pathPluginDirname } from "../../node_modules/global/path";
-import { moduleDefinitions } from "../../node_modules/global/host";
+import { resolveGlobalMember } from "../../node_modules/global/host";
 import { SYS_GETCWD } from "../../node_modules/codegen/syscall";
-
-const globalModules = moduleDefinitions;
 
 test("source path.resolve is registered and lowers a relative runtime path", () => {
   const ctx = compileNative(`
@@ -75,11 +73,7 @@ test("path.resolve lowers a function parameter after runtime string guards", () 
 });
 
 test("module resolver uses dirname from the registered path plugin", () => {
-  const modules = globalModules;
-  const specifiers = modules[0];
-  const moduleIndex = specifiers.indexOf("path");
-  expect(moduleIndex).toBeGreaterThanOrEqual(0);
-  expect(modules[2][moduleIndex].dirname).toBe(pathPluginDirname);
+  expect(resolveGlobalMember("path", "dirname")).toBe(pathPluginDirname);
 });
 
 test("source path.dirname lowers runtime importer paths", () => {

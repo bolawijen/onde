@@ -7,15 +7,15 @@ import { resolveGlobalFunction, resolveGlobalMember as resolveGlobalNamespaceMem
 
 const globalModules = moduleDefinitions;
 
-test("global registry stores each namespace as one SoA value", () => {
+test("global registry stores members in flat aligned SoA columns", () => {
   const first = createModules();
   const second = createModules();
 
   expect(first).toEqual(globalModules);
   expect(second).toEqual(globalModules);
   expect(first).not.toBe(globalModules);
-  expect(first[0]).not.toBe(globalModules[0]);
-  expect(first[2]).not.toBe(globalModules[2]);
+  expect(first.every((column, index) => column !== globalModules[index])).toBe(true);
+  for (const column of first) expect(column.length).toBeGreaterThan(0);
   first[0].push("__isolated__");
   expect(globalModules[0]).not.toContain("__isolated__");
   expect(second[0]).not.toContain("__isolated__");
@@ -25,8 +25,10 @@ test("interned module names resolve every registered namespace", () => {
   const compileContext = createContext();
   for (let index = 0; index < globalModules[0].length; index++) {
     const moduleName = globalModules[0][index];
-    const namespace = globalModules[2][index];
-    const member = Object.keys(namespace)[0];
+    const start = globalModules[2][index];
+    const count = globalModules[3][index];
+    const member = globalModules[4][start];
+    expect(count).toBeGreaterThan(0);
     expect(member).toBeDefined();
     const resolved = resolveGlobalNamespaceMember(
       writeIntern(moduleName, compileContext),
@@ -49,13 +51,24 @@ test("global registry columns stay aligned and resolve namespace members", () =>
   const moduleCount = globalModules[0].length;
   expect(globalModules[1]).toHaveLength(moduleCount);
   expect(globalModules[2]).toHaveLength(moduleCount);
+  expect(globalModules[3]).toHaveLength(moduleCount);
+  expect(globalModules[4]).toHaveLength(globalModules[5].length);
+  let nextMember = 0;
   for (let index = 0; index < moduleCount; index++) {
     expect(globalModules[0][index].length).toBeGreaterThan(0);
     expect([MODULE_OBJECT, MODULE_FUNCTION]).toContain(globalModules[1][index]);
-    expect(Object.keys(globalModules[2][index]).length).toBeGreaterThan(0);
+    expect(globalModules[2][index]).toBe(nextMember);
+    expect(globalModules[3][index]).toBeGreaterThan(0);
+    nextMember += globalModules[3][index];
   }
-  expect(resolveGlobalMember("console", "log")).toBe(moduleDefinitions[2][moduleDefinitions[0].indexOf("console")].log);
-  expect(resolveGlobalMember("console", "error")).toBe(moduleDefinitions[2][moduleDefinitions[0].indexOf("console")].error);
+  expect(nextMember).toBe(globalModules[4].length);
+  for (const member of ["log", "error"]) {
+    const moduleIndex = globalModules[0].indexOf("console");
+    const start = globalModules[2][moduleIndex];
+    const memberIndex = globalModules[4].indexOf(member, start);
+    expect(memberIndex).toBeLessThan(start + globalModules[3][moduleIndex]);
+    expect(resolveGlobalMember("console", member)).toBe(globalModules[5][memberIndex]);
+  }
 });
 
 test("typed-array namespaces keep the shared method exports", () => {
@@ -73,9 +86,16 @@ test("typed-array namespaces keep the shared method exports", () => {
   ]) {
     const moduleIndex = globalModules[0].indexOf(name);
     expect(moduleIndex).not.toBe(-1);
-    const namespace = globalModules[2][moduleIndex];
-    expect(Object.keys(namespace).sort()).toEqual([...expected].sort());
-    for (const member of expected) expect(namespace[member]).toBeFunction();
+    const start = globalModules[2][moduleIndex];
+    const count = globalModules[3][moduleIndex];
+    const members = globalModules[4].slice(start, start + count);
+    const functions = globalModules[5].slice(start, start + count);
+    expect(members.sort()).toEqual([...expected].sort());
+    for (const member of expected) {
+      const memberIndex = globalModules[4].indexOf(member, start);
+      expect(memberIndex).toBeLessThan(start + count);
+      expect(functions[memberIndex - start]).toBeFunction();
+    }
   }
 });
 

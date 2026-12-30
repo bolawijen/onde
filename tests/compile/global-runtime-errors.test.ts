@@ -7,7 +7,8 @@ const modules = moduleDefinitions;
 function members(name: string): string[] {
   const index = modules[0].indexOf(name);
   if (index < 0) return [];
-  return Object.keys(modules[2][index]);
+  const start = modules[2][index];
+  return modules[4].slice(start, start + modules[3][index]);
 }
 
 function compiles(source: string): void {
