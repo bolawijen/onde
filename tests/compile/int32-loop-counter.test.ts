@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
 import { compile, compileAndRun } from "../harness";
+import { compileStage0 } from "../support/stage0";
 
 function hasInt32Immediate(bytes: Uint8Array, extension: number, immediate: number): boolean {
   for (let offset = 0; offset < bytes.length; offset++) {
@@ -52,4 +53,16 @@ test("32-bit loop counter preserves the final JavaScript number", async () => {
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
   expect(result.stdout).toBe("2147483647\n4294967291\n");
+});
+
+test("counter lookahead restores the pre-tokenized condition on success and fallback", async () => {
+  for (const step of ["i--", "i -= 2"]) {
+    const ctx = await compileStage0(`
+      let sum = 0;
+      for (let i = 50; i > 17; ${step}) { sum += i; }
+    `);
+    expect(ctx.warningMessages).toEqual([]);
+    const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+    expect(hasInt32Immediate(bytes, 7, 17)).toBe(step === "i--");
+  }
 });
