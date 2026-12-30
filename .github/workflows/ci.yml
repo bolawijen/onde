@@ -23,6 +23,9 @@ jobs:
         run: bun install
 
 
+      - name: Verify selfhost has no TypeScript imports
+        run: bun test --preload ./tests/preload.ts tests/unit/selfhost-no-typescript.test.ts
+
       - name: Verify Arena syntax isolation
         run: bun ./arena/run-all.ts --check-only
 
