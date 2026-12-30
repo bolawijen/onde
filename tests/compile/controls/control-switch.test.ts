@@ -89,3 +89,25 @@ test("switch statement selects default when no case matches", async () => {
   expect(result.stdout).toBe(["default", ""].join(String.fromCharCode(10)));
   expect(result.stderr).toBe("");
 });
+
+test("grouped switch cases fall through and a middle default only handles unmatched selectors", async () => {
+  const result = await compileAndRun(`
+    function classify(kind: number) {
+      switch (kind) {
+        case 1:
+        case 2:
+          console.log("group");
+          break;
+        default:
+          console.log("fallback");
+        case 3:
+          console.log("end");
+      }
+    }
+    classify(1);
+    classify(2);
+    classify(3);
+    classify(0);
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "group\ngroup\nend\nfallback\nend\n", stderr: "" });
+});
