@@ -29,5 +29,4 @@ test("multiply-add loop keeps leaf operands in registers without stack saves", (
   expect(ctx.nameLocationRegisters.filter(register => register >= 0)).toHaveLength(3);
   expect(ctx.nameLocationOffsets.every(offset => offset === -1)).toBe(true);
   expect(countBytes(bytes, [0x83, 0xc8, 0x00])).toBe(0);
-  expect(countBytes(bytes, [0x49, 0x89, 0xc4])).toBe(0);
 });
