@@ -164,11 +164,14 @@ async function bootstrap(): Promise<void> {
   const threadAvailable =
     typeof (globalThis as typeof globalThis & { Thread?: unknown }).Thread === "function";
   const runtimeArguments = bunThreadArguments(threadAvailable);
+  const seedEntry = threadAvailable
+    ? bootstrapEntry
+    : resolve(repoRoot, "stage0", "bootstrap-seed.ts");
 
   // Start the seed compiler through Bun itself, not through a POSIX shebang.
-  // Preserve --useJSThreads when this driver was launched with Bun's Thread API.
+  // Stage0 installs the Worker shim only when this Bun lacks native Thread.
   await run("bootstrap compiling Onde", bunRuntime, [
-    ...runtimeArguments, bootstrapEntry, compilerSource, "-o", stage2,
+    ...runtimeArguments, seedEntry, compilerSource, "-o", stage2,
   ]);
   await requireArtifact(stage2);
 

@@ -1,5 +1,5 @@
-import { parseParserTask } from "../compiler/parser-task";
-import type { ParserResult, ParserTask } from "../compiler/parser-task";
+import { parseParserTask } from "../node_modules/compiler/parser-task";
+import type { ParserResult, ParserTask } from "../node_modules/compiler/parser-task";
 
 type ParserThread = { asyncJoin(): Promise<ParserResult> };
 type ParserThreadConstructor = new (
@@ -7,15 +7,15 @@ type ParserThreadConstructor = new (
 ) => ParserThread;
 type ThreadRuntime = typeof globalThis & { Thread?: ParserThreadConstructor };
 
-/** Worker-backed implementation of Thread for the bootstrap compiler. */
-export class BootstrapThread implements ParserThread {
+/** Worker-backed Thread compatibility for the Stage0 seed process only. */
+export class ThreadShim implements ParserThread {
   private result: Promise<ParserResult>;
 
   constructor(run: typeof parseParserTask, task: ParserTask) {
     if (run !== parseParserTask)
-      throw new TypeError("bootstrap Thread only supports parser tasks");
+      throw new TypeError("Stage0 Thread shim only supports parser tasks");
 
-    const worker = new Worker(new URL("../compiler/worker.ts", import.meta.url).href);
+    const worker = new Worker(new URL("../node_modules/compiler/worker.ts", import.meta.url).href);
     this.result = new Promise((resolve, reject) => {
       worker.onmessage = (event: MessageEvent<ParserResult>) => {
         worker.terminate();
@@ -59,7 +59,8 @@ export class BootstrapThread implements ParserThread {
   }
 }
 
-const nativeThread = (globalThis as ThreadRuntime).Thread;
-
-/** Use Bun's Thread directly when available; Worker is limited to bootstrap. */
-export const Thread: ParserThreadConstructor = nativeThread ?? BootstrapThread;
+/** Install the shim only in the Stage0 seed process when native Thread is absent. */
+export function installThreadShim(): void {
+  const runtime = globalThis as ThreadRuntime;
+  if (runtime.Thread === undefined) runtime.Thread = ThreadShim;
+}

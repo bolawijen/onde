@@ -12,7 +12,7 @@ Control-flow, symbol, relocation, and use/def tables are compiler metadata. They
 2. `compiler/index.ts` creates one `CompileContext`, configures builtins, and starts `parseModuleGraph`.
 3. Parser tasks read source files, validate byte-oriented syntax, and scan imports, re-exports, and public names.
 4. The coordinator resolves supported source-relative imports, assigns integer source IDs, and schedules dependency waves.
-5. Each source task is passed directly to Bun's `Thread(fn, ...args)` API and joined through `asyncJoin()`. The bootstrap shim preserves the old per-source Worker behavior when Bun Thread is absent; its adapter is `global/Thread.ts`.
+5. Each source task is passed directly to the host's `Thread(fn, ...args)` API and joined through `asyncJoin()`. The compiler has no Worker fallback; Stage0 alone installs its Worker shim when bootstrapping on a host without Thread.
 6. `moduleOrder` visits dependencies before importers; `compileSource` walks module statements and parses directly into target instructions.
 7. Parsing invokes focused `codegen/*` operations. `CompileContext` accumulates instruction bytes, data bytes, symbols, function metadata, and patch locations.
 8. `finishBuild` validates diagnostics, patches data references, and writes a Linux x86-64 ELF image.
@@ -43,7 +43,7 @@ Builtin modules are assembled in `global/`, `fs/`, and `bun/`. Their registered 
 
 ## Stage0 boundary
 
-Stage0 is a seed and compatibility layer, not the main native frontend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then calls the shared compiler path. When Bun's shared-memory `Thread` API is unavailable, `global/Thread.ts` provides the same constructor and `asyncJoin()` behavior using the existing `Worker` parser worker. This keeps parser execution parallel without changing code generation or the ELF backend. `bin/stage0 --legacy` retains a recovery backend while native bootstrap is incomplete.
+Stage0 is a seed and compatibility layer, not the main native frontend. Its adapter uses the retained TypeScript parser/scanner to produce Onde token-kind and UTF-8 byte-span columns, then calls the shared compiler path. When Bun's shared-memory `Thread` API is unavailable, `stage0/bootstrap-seed.ts` installs `stage0/thread-shim.ts` in the seed compiler process. The shim uses the existing Worker parser worker; no selfhost compiler module imports or references it. This keeps Stage0 bootstrap parallel without changing code generation or the ELF backend. `bin/stage0 --legacy` retains a recovery backend while native bootstrap is incomplete.
 
 The retained TypeScript compiler and library declarations are a separate package/API surface. The main `bin/onde` compiler is launched by Bun and currently emits Linux x86-64 ELF.
 
@@ -53,7 +53,7 @@ The retained TypeScript compiler and library declarations are a separate package
 - `compiler/instruction.ts` is over 1,400 lines and combines several source-reading responsibilities. Source-shape decisions belong in focused `compiler/*` modules; machine, storage, layout, and patch operations belong in `codegen/*`.
 - SoA dominates the compiler tables but is not universal; maps, sets, nested arrays, and callback stacks remain.
 - Production register allocation does not yet consume CFG-derived liveness.
-- Parser parallelism uses Bun Thread directly, with the old Worker protocol isolated to `global/Thread.ts`.
+- Parser parallelism uses the host Thread API directly; the old Worker protocol is isolated to the Stage0 bootstrap shim.
 - Builtin registration is coupled to `CompileContext`; target selection and host services do not yet have a stable boundary.
 - ELF data references currently have an absolute imm32 address limit.
 

@@ -6,7 +6,7 @@ This document tracks native compiler-source self-hosting separately from Stage0 
 
 The parser scheduler invokes `new Thread(parseParserTask, task).asyncJoin()` directly. One discovered source remains one parser task, matching the previous per-source Worker scheduling. Bun's shared-memory `Thread` receives the parser function and task arguments without copying them; results are collected in task order before module graph processing continues.
 
-The Thread API adapter lives in `node_modules/global/Thread.ts`. When Bun's `Thread` global is unavailable, its `BootstrapThread` implementation uses the existing `Worker` and `compiler/worker.ts` message protocol. Thus `Worker` exists only inside the bootstrap compatibility shim, not in the parser scheduler. This preserves parallel execution rather than falling back to serial parsing.
+The parser scheduler calls the host's `Thread` global directly; it has no Worker fallback or Stage0 dependency. When Bun lacks native `Thread`, `stage0/bootstrap-seed.ts` installs `stage0/thread-shim.ts` for the seed compiler process. That Stage0-only shim uses the existing `Worker` and `compiler/worker.ts` message protocol, preserving one worker per source.
 
 The parser task, per-file parsing, result columns, deterministic module order, code generation, and ELF backend remain unchanged.
 
