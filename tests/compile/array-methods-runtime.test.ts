@@ -96,3 +96,18 @@ test("computed push values preserve the array receiver in a binding register", a
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("17\n22\n");
 });
+
+test("Array.push consumes a full instruction's computed bytes in source order", async () => {
+  const result = await compileAndRun(`
+    function emit(bytes: number[], reg: number, imm: number) {
+      bytes.push(0x81, 0xc0 | (reg & 7), imm & 0xff,
+        (imm >>> 8) & 0xff, (imm >>> 16) & 0xff, (imm >>> 24) & 0xff, reg + 1);
+      return bytes.length;
+    }
+    const bytes = [];
+    console.log(emit(bytes, 5, 0x12345678));
+    for (let i = 0; i < bytes.length; i++) console.log(bytes[i]);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("7\n129\n197\n120\n86\n52\n18\n6\n");
+});
