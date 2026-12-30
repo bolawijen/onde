@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { getUint32 } from "../../node_modules/bytes/access";
+import { call, ret } from "../../node_modules/codegen/control-flow";
 import { createContext } from "../../node_modules/codegen/context";
 import {
   ensureIdentifierIndex, IDENTIFIER_KIND_FUNCTION, IDENTIFIER_KIND_UNRESOLVED_FUNCTION,
@@ -25,19 +27,23 @@ test("function identifiers share the compiler identifier row", () => {
 test("function definition resolves every recorded call operand", () => {
   const ctx = createContext();
   const identifier = ensureFunctionIdentifier(23, ctx);
-  const patched: number[][] = [];
-  recordFunctionReference(identifier, 4, 0, ctx);
-  recordFunctionReference(identifier, 19, 0, ctx);
+  const first = call(ctx);
+  const second = call(ctx);
+  recordFunctionReference(identifier, first, 0, ctx);
+  recordFunctionReference(identifier, second, 0, ctx);
+  ret(ctx);
+  const target = ctx.instructs.length;
+  defineFunction(23, target, [], ctx);
+  patchFunctionReferences(identifier, target, ctx);
 
-  defineFunction(23, 48, [], ctx);
-  patchFunctionReferences(identifier, 48, ctx,
-    (operand, target) => patched.push([operand, target]));
-
-  expect(functionOffset(identifier, ctx)).toBe(48);
+  expect(functionOffset(identifier, ctx)).toBe(target);
   expect(ctx.identifierKinds[identifier]).toBe(IDENTIFIER_KIND_FUNCTION);
-  expect(patched).toEqual([[4, 48], [19, 48]]);
+  for (const offset of [first, second]) {
+    expect(ctx.instructs.getUint8(offset - 1)).toBe(0xe8);
+    expect(offset + 4 + getUint32(ctx.instructs, offset)).toBe(target);
+  }
   expect(ctx.functionReferenceIdentifiers).toEqual([-1, -1]);
-  expect(firstUnresolvedFunctionIdentifier(ctx)).toBeUndefined();
+  expect(firstUnresolvedFunctionIdentifier([identifier], ctx)).toBeUndefined();
 });
 
 test("unresolved function references remain discoverable", () => {
@@ -73,6 +79,6 @@ test("function patching rejects a deferred call with the wrong argument count", 
   recordFunctionReference(identifier, 8, 0, ctx);
 
   defineFunction(71, 24, [72], ctx);
-  expect(() => patchFunctionReferences(identifier, 24, ctx, () => {}))
+  expect(() => patchFunctionReferences(identifier, 24, ctx))
     .toThrow("function argument count mismatch");
 });
