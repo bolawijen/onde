@@ -55,7 +55,7 @@ test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => 
   const headerEnd = new TextDecoder().decode(scanSource).indexOf("; i < 100;") + 1;
   scan.index = headerEnd;
   expect(int32AccumulatorTarget(scan, ctx)).toBe(readIntern("x", ctx));
-  const registers = [2, 3, 6, 7, 8, 9, 12, 13, 14, 15];
+  const registers = [0, 2, 3, 6, 7, 8, 9, 12, 13, 14, 15];
   const modrm = (destination: number, source: number) =>
     0xc0 | ((source & 7) << 3) | (destination & 7);
   const hasInt32Multiply = registers.some(register => countBytes(bytes,
