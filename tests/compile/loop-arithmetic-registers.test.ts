@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
 import { FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
+import { Bytes } from "../../node_modules/bytes";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { readIntern } from "../../node_modules/codegen/name";
+import { int32AccumulatorTarget } from "../../node_modules/compiler/int32-accumulator";
 import { compile } from "../harness";
 
 function countBytes(bytes: Uint8Array, sequence: number[]): number {
@@ -40,6 +44,17 @@ test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => 
     }
   `, { flags: FLAG_REGISTER_ONLY_GLOBALS });
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const scanSource = new TextEncoder().encode(`
+    let x = 105 | 0;
+    let y = 42 | 0;
+    for (let i = 0; i < 100; i++) {
+      x = (x * 31 + y) | 0;
+    }
+  `);
+  const scan = createParseContext(new Bytes(scanSource));
+  const headerEnd = new TextDecoder().decode(scanSource).indexOf("; i < 100;") + 1;
+  scan.index = headerEnd;
+  expect(int32AccumulatorTarget(scan, ctx)).toBe(readIntern("x", ctx));
   const registers = [2, 3, 6, 7, 8, 9, 12, 13, 14, 15];
   const modrm = (destination: number, source: number) =>
     0xc0 | ((source & 7) << 3) | (destination & 7);
