@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import "../../node_modules/global";
 import { resolveGlobalMember } from "../../node_modules/codegen/global-modules";
 import { createContext } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
