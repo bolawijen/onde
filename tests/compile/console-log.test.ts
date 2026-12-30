@@ -6,7 +6,17 @@ import { build } from "../../node_modules/compiler";
 import { createContext } from "../../node_modules/codegen/context";
 import { resolveMember } from "../../node_modules/compiler/plugin";
 import { resolveGlobalMember } from "../../node_modules/global/registry";
+import { createModules } from "../../node_modules/global";
+import * as consoleNamespace from "../../node_modules/global/console";
 import { compileAndRun } from "../harness";
+
+
+test("console registration retains the namespace without copying its members", () => {
+  const modules = createModules();
+  const index = modules[0].indexOf("console");
+  expect(modules[6][index]).toBe(consoleNamespace);
+  expect(modules[3][index]).toBe(0);
+});
 
 test("console.log prints a numeric literal", async () => {
   const result = await compileAndRun("console.log(7);");
