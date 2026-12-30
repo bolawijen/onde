@@ -24,5 +24,5 @@ test("multiple Int32 accumulators preserve signed results after overflow", async
   `);
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
-  expect(result.stdout).toBe(`${expected.reduce((sum, value) => sum + value, 0)}\\n`);
+  expect(result.stdout).toBe(`${expected.reduce((sum, value) => sum + value, 0)}\n`);
 });

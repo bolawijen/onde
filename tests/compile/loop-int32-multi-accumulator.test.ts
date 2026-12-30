@@ -13,6 +13,17 @@ function countBytes(bytes: Uint8Array, sequence: number[]): number {
   return count;
 }
 
+function loopParts(bytes: Uint8Array): { body: Uint8Array; tail: Uint8Array } {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let end = bytes.length - 5; end >= 0; end--) {
+    if (bytes[end] !== 0xe9) continue;
+    const start = end + 5 + view.getInt32(end + 1, true);
+    if (start >= 0 && start < end)
+      return { body: bytes.subarray(start, end), tail: bytes.subarray(end + 5) };
+  }
+  throw new Error("loop backedge missing");
+}
+
 function countInt32Multiply(bytes: Uint8Array): number {
   let count = 0;
   for (let register = 0; register < 16; register++) {
@@ -49,18 +60,20 @@ function compileAccumulators(count: number) {
   `, { flags: FLAG_REGISTER_ONLY_GLOBALS });
 }
 
-test("four Int32 accumulators use 32-bit arithmetic and sign-extend after the loop", () => {
-  const ctx = compileAccumulators(4);
+function expectInt32Accumulators(count: number): void {
+  const ctx = compileAccumulators(count);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
+  const parts = loopParts(bytes);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(countInt32Multiply(bytes)).toBe(4);
-  expect(countSignExtensions(bytes)).toBeGreaterThanOrEqual(4);
+  expect(countInt32Multiply(parts.body)).toBe(count);
+  expect(countSignExtensions(parts.body)).toBe(0);
+  expect(countSignExtensions(parts.tail)).toBeGreaterThanOrEqual(count);
+}
+
+test("four Int32 accumulators use 32-bit arithmetic and sign-extend after the loop", () => {
+  expectInt32Accumulators(4);
 });
 
 test("eight Int32 accumulators remain register-resident and use 32-bit arithmetic", () => {
-  const ctx = compileAccumulators(8);
-  const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(countInt32Multiply(bytes)).toBe(8);
-  expect(countSignExtensions(bytes)).toBeGreaterThanOrEqual(8);
+  expectInt32Accumulators(8);
 });
