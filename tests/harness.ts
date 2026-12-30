@@ -1,4 +1,4 @@
-import { moduleDefinitions } from "../node_modules/global/index";
+import { moduleDefinitions } from "./support/global-modules";
 import { loadModules } from "../node_modules/compiler/plugin";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
