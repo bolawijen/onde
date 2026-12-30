@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import { FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
 import { NAME_LOCATION_GLOBAL, readIntern } from "../../node_modules/codegen/name";
+import { PATCH_RIP_REL32 } from "../../node_modules/codegen/patch";
 import { compile } from "../harness";
 
 const declarations = `
@@ -19,7 +20,8 @@ function loop(body: string) {
     if (bytes[end] !== 0xe9) continue;
     const start = end + 5 + bytes.readInt32LE(end + 1);
     if (start < 0 || start >= end) continue;
-    const patches = ctx.patchOffsets.filter(position => position >= start && position < end);
+    const patches = ctx.patchOffsets.filter((position, index) =>
+      position >= start && position < end && ctx.patchKinds[index] !== PATCH_RIP_REL32);
     return { ctx, patches, code: bytes.subarray(start, end), end };
   }
   throw new Error("loop backedge missing");

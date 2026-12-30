@@ -24,7 +24,14 @@ test("an omitted condition emits an unconditional loop back-edge", () => {
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(Array.from(code)).toEqual([0xe9, 0xfb, 0xff, 0xff, 0xff]);
+  const watchdog = code.findIndex((value, index) =>
+    value === 0xf0 && code[index + 1] === 0x48 && code[index + 2] === 0xff && code[index + 3] === 0x0d);
+  expect(watchdog).toBeGreaterThanOrEqual(0);
+  const backedge = code.indexOf(0xe9, watchdog + 14);
+  expect(backedge).toBeGreaterThan(watchdog);
+  const bytes = new DataView(code.buffer, code.byteOffset, code.byteLength);
+  expect(backedge + 5 + bytes.getInt32(backedge + 1, true)).toBe(0);
+  expect(ctx.loopWatchdogJumps).toHaveLength(1);
 });
 
 test("prefix increment and decrement update the variable", () => {

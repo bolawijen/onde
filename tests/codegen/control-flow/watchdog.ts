@@ -22,7 +22,7 @@ export function expectLoopWatchdog(ctx: CompileContext): void {
   const operand = ctx.patchOffsets[patch];
   expect(Array.from(code.subarray(operand - 4, operand))).toEqual([0xf0, 0x48, 0xff, 0x0d]);
   expect(contains(code, [0x0f, 0x84])).toBe(true);
-  expect(contains(code, [0xb8, 0x3c, 0, 0, 0, 0xbf, 124, 0, 0, 0, 0x0f, 0x05])).toBe(true);
+  expect(ctx.loopWatchdogJumps).toHaveLength(1);
   const watchdog = operand - 4;
   const backedge = code.indexOf(0xe9, watchdog + 14);
   expect(backedge).toBeGreaterThanOrEqual(0);
