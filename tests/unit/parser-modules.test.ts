@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { scanModuleSpecifiers } from "../../node_modules/parser/modules";
+import { scanModuleSpecifiers } from "../../node_modules/parser/module-specifiers";
+import { createParseContext } from "../../node_modules/parser/parse";
+
+function scanSpecifiers(source: Bytes): string[] {
+  return scanModuleSpecifiers(source, createParseContext(source), false);
+}
 
 function sourceBytes(source: string): Bytes {
   const bytes = new Bytes();
@@ -17,7 +22,7 @@ test("source scanner finds side-effect, named, default, and namespace imports", 
     'import type { Shape } from "./types";',
   ].join("\n"));
 
-  expect(scanModuleSpecifiers(source)).toEqual([
+  expect(scanSpecifiers(source)).toEqual([
     "./side-effect",
     "./default",
     "./named",
@@ -34,7 +39,7 @@ test("source scanner finds named, type-only, and star re-exports", () => {
     'export * from "./all";',
   ].join("\n"));
 
-  expect(scanModuleSpecifiers(source)).toEqual([
+  expect(scanSpecifiers(source)).toEqual([
     "./named",
     "./types",
     "./namespace",
@@ -52,7 +57,7 @@ test("source scanner ignores dynamic imports, nested imports, strings, and comme
     'import "./real";',
   ].join("\n"));
 
-  expect(scanModuleSpecifiers(source)).toEqual(["./real"]);
+  expect(scanSpecifiers(source)).toEqual(["./real"]);
 });
 
 test("source scanner resumes after an export without a module specifier", () => {
@@ -62,7 +67,7 @@ test("source scanner resumes after an export without a module specifier", () => 
     'export function run() { return value; }',
   ].join("\n"));
 
-  expect(scanModuleSpecifiers(source)).toEqual(["./after-export"]);
+  expect(scanSpecifiers(source)).toEqual(["./after-export"]);
 });
 
 test("source scanner reads multiline module clauses without storing tokens", () => {
@@ -76,5 +81,5 @@ test("source scanner reads multiline module clauses without storing tokens", () 
     'from "./re-export";',
   ].join("\n"));
 
-  expect(scanModuleSpecifiers(source)).toEqual(["./multi-line", "./re-export"]);
+  expect(scanSpecifiers(source)).toEqual(["./multi-line", "./re-export"]);
 });
