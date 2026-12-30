@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
 
-test("CompileContext exception jump sequence supports push", () => {
+test("CompileContext exception jump starts column supports push", () => {
   const ctx = compile(`
-    function appendHandler(ctx: CompileContext, handlerJumps) {
-      ctx.exceptionJumps.push(handlerJumps);
+    function appendHandler(ctx: CompileContext, start) {
+      ctx.exceptionJumpStarts.push(start);
     }
   `);
 
@@ -12,10 +12,21 @@ test("CompileContext exception jump sequence supports push", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("indexed CompileContext exception jump sequence supports push", () => {
+test("indexed CompileContext exception jump values column supports write", () => {
   const ctx = compile(`
     function appendJump(ctx: CompileContext, handlerIndex, jump) {
-      ctx.exceptionJumps[handlerIndex].push(jump);
+      ctx.exceptionJumpValues[handlerIndex] = jump;
+    }
+  `);
+
+  expect(Array.from(ctx.warnings)).toEqual([]);
+  expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("CompileContext exception jump counts column supports push", () => {
+  const ctx = compile(`
+    function appendCount(ctx: CompileContext, count) {
+      ctx.exceptionJumpCounts.push(count);
     }
   `);
 
@@ -35,10 +46,10 @@ test("CompileContext finally stack supports push and pop", () => {
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
-test("indexed CompileContext exception jump sequence supports ctx after earlier parameters", () => {
+test("indexed CompileContext exception jump values supports ctx after earlier parameters", () => {
   const ctx = compile(`
     function appendJump(handlerIndex, ctx: CompileContext, jump) {
-      ctx.exceptionJumps[handlerIndex].push(jump);
+      ctx.exceptionJumpValues[handlerIndex] = jump;
     }
   `);
 
