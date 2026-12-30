@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createModules, moduleDefinitions } from "../../node_modules/global/index";
-import { resolveGlobalMember } from "../../node_modules/global/registry";
+import { createModules, moduleDefinitions } from "../../node_modules/global/host";
+import { resolveGlobalMember } from "../../node_modules/global/host";
 import { typedArrayApi } from "../../node_modules/typed-array/methods";
 
 const apiModules = moduleDefinitions;
