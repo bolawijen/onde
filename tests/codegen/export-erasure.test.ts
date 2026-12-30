@@ -20,5 +20,5 @@ test("Stage0 parser preserves re-export declarations for module linking", () => 
   const file = parseStage0("export * from './dependency';");
   const declaration = file.statements[0] as ts.ExportDeclaration;
   expect(declaration.kind).toBe(ts.SyntaxKind.ExportDeclaration);
-  expect(declaration.moduleSpecifier?.getText(file)).toBe("'./dependency'");
+  expect(file.text.slice(ts.skipTrivia(file.text, declaration.moduleSpecifier!.pos), declaration.moduleSpecifier!.end)).toBe("'./dependency'");
 });

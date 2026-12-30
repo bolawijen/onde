@@ -16,7 +16,7 @@ export function evalString(expr: ts.Expression, ctx: CompilerContext): string | 
       return (expr as ts.NoSubstitutionTemplateLiteral).text;
 
     case ts.SyntaxKind.Identifier: {
-      const name = (expr as ts.Identifier).text;
+      const name = ts.idText(expr as ts.Identifier);
       const nameId = readIntern(name, ctx);
       const valueId = nameId === -1 ? undefined : readU32(ctx.stringVals, nameId);
       return valueId === undefined || valueId === 0 ? null : readInternText(valueId - 1, ctx) ?? null;
@@ -98,7 +98,7 @@ export function numericLiteral(expr: ts.Expression | undefined): number | undefi
 export function allocTypedArray(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
   const callee = newExpr.expression;
   if (callee.kind !== ts.SyntaxKind.Identifier) return false;
-  const spec = TYPED_ARRAYS[(callee as ts.Identifier).text];
+  const spec = TYPED_ARRAYS[ts.idText(callee as ts.Identifier)];
   if (!spec) return false;
 
   const count = numericLiteral(newExpr.arguments?.[0]);
@@ -195,7 +195,7 @@ export function blobType(id: number, ctx: CompilerContext): number { return ctx.
 // `name`. Parts must fold to compile-time strings.
 export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: CompilerContext): boolean {
   const callee = newExpr.expression;
-  if (callee.kind !== ts.SyntaxKind.Identifier || (callee as ts.Identifier).text !== "Blob") return false;
+  if (callee.kind !== ts.SyntaxKind.Identifier || ts.idText(callee as ts.Identifier) !== "Blob") return false;
 
   const args = newExpr.arguments;
   let data = "";
@@ -214,7 +214,7 @@ export function allocBlob(name: string, newExpr: ts.NewExpression, ctx: Compiler
   if (opts && opts.kind === ts.SyntaxKind.ObjectLiteralExpression) {
     for (const prop of (opts as ts.ObjectLiteralExpression).properties) {
       if (prop.kind !== ts.SyntaxKind.PropertyAssignment) continue;
-      if ((prop.name as ts.Identifier).text !== "type") continue;
+      if (ts.idText(prop.name as ts.Identifier) !== "type") continue;
       const s = evalString((prop as ts.PropertyAssignment).initializer, ctx);
       if (s !== null) type = internBytes(s, ctx);
       break;

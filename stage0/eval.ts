@@ -58,7 +58,7 @@ function writeExprArg(list: number, index: number, arg: ts.Expression, ctx: Comp
     }
 
     case ts.SyntaxKind.Identifier: {
-      const name = (arg as ts.Identifier).text;
+      const name = ts.idText(arg as ts.Identifier);
       const nameId = readIntern(name, ctx);
       const storedId = nameId === -1 ? undefined : readU32(ctx.stringVals, nameId);
       if (storedId !== undefined && storedId !== 0) {
@@ -132,7 +132,7 @@ function typeofExpression(expr: ts.Expression, ctx: CompilerContext): string | u
       return ue.operator === ts.SyntaxKind.ExclamationToken ? "boolean" : "number";
     }
     case ts.SyntaxKind.Identifier: {
-      const name = (expr as ts.Identifier).text;
+      const name = ts.idText(expr as ts.Identifier);
       if (name === "undefined") return "undefined";
       if (name === "NaN" || name === "Infinity") return "number";
       if (name === "console" || name === "process" || name === "Bun") return "object";
@@ -197,7 +197,7 @@ function emitArg(reg: number, arg: ts.Expression, ctx: CompilerContext): boolean
       return true;
 
     case ts.SyntaxKind.Identifier: {
-      const src = readNameId(readIntern((arg as ts.Identifier).text, ctx), ctx);
+      const src = readNameId(readIntern(ts.idText(arg as ts.Identifier), ctx), ctx);
       if (src === undefined) return false;
       if (src !== reg) emitMovReg(reg, src, ctx);
       return true;
@@ -238,7 +238,7 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): num
 
   // fn(...) where fn is declared in this file
   if (callee.kind === ts.SyntaxKind.Identifier) {
-    const fi = funcIndex((callee as ts.Identifier).text, ctx);
+    const fi = funcIndex(ts.idText(callee as ts.Identifier), ctx);
     if (fi !== -1) return evalUserCall(callExpr, fi, ctx);
   }
 
@@ -249,16 +249,16 @@ export function evalCall(callExpr: ts.CallExpression, ctx: CompilerContext): num
       const pa = callee as ts.PropertyAccessExpression;
       // blob.method(...) — Blob surface; unaccommodated members become a no-op.
       if (pa.expression.kind === ts.SyntaxKind.Identifier) {
-        const blob = getBlob((pa.expression as ts.Identifier).text, ctx);
-        if (blob !== -1) return emitBlobCall((pa.expression as ts.Identifier).text, pa.name.text, ctx);
+        const blob = getBlob(ts.idText(pa.expression as ts.Identifier), ctx);
+        if (blob !== -1) return emitBlobCall(ts.idText(pa.expression as ts.Identifier), ts.idText(pa.name), ctx);
       }
-      const mod = (pa.expression as ts.Identifier).text;
-      const method = pa.name.text;
+      const mod = ts.idText(pa.expression as ts.Identifier);
+      const method = ts.idText(pa.name);
       return resolveMember(mod, method, ctx)?.(args, ctx);
     }
     case ts.SyntaxKind.Identifier: {
       // importedFn(...)
-      const name = (callee as ts.Identifier).text;
+      const name = ts.idText(callee as ts.Identifier);
   const id = readIntern(name, ctx);
       if (id !== -1 && ctx.imports.includes(id))
         return ctx.builtins[id]?.(args, ctx);
@@ -273,7 +273,7 @@ function resolveOperand(expr: ts.Expression, ctx: CompilerContext): Operand | un
       return { imm: Number((expr as ts.NumericLiteral).text) };
 
     case ts.SyntaxKind.Identifier: {
-      const reg = readNameId(readIntern((expr as ts.Identifier).text, ctx), ctx);
+      const reg = readNameId(readIntern(ts.idText(expr as ts.Identifier), ctx), ctx);
       return reg !== undefined ? { reg } : undefined;
     }
   }
@@ -306,7 +306,7 @@ export function emitExpr(dest: number, expr: ts.Expression, ctx: CompilerContext
     }
 
     case ts.SyntaxKind.Identifier: {
-      const reg = readNameId(readIntern((expr as ts.Identifier).text, ctx), ctx);
+      const reg = readNameId(readIntern(ts.idText(expr as ts.Identifier), ctx), ctx);
       if (reg === undefined) return false;
       if (reg !== dest) emitMovReg(dest, reg, ctx);
       return true;
@@ -330,8 +330,8 @@ export function emitExpr(dest: number, expr: ts.Expression, ctx: CompilerContext
     case ts.SyntaxKind.PropertyAccessExpression: {
       const pa = expr as ts.PropertyAccessExpression;
       if (pa.expression.kind === ts.SyntaxKind.Identifier) {
-        const name = (pa.expression as ts.Identifier).text;
-        const offset = objectPropertyOffset(name, pa.name.text, ctx);
+        const name = ts.idText(pa.expression as ts.Identifier);
+        const offset = objectPropertyOffset(name, ts.idText(pa.name), ctx);
         if (offset !== -1) {
           const base = readNameId(readIntern(name, ctx), ctx);
           if (base === undefined) return false;
@@ -340,10 +340,10 @@ export function emitExpr(dest: number, expr: ts.Expression, ctx: CompilerContext
         }
       }
       if (pa.expression.kind === ts.SyntaxKind.Identifier) {
-        const blob = getBlob((pa.expression as ts.Identifier).text, ctx);
+        const blob = getBlob(ts.idText(pa.expression as ts.Identifier), ctx);
         if (blob !== -1) {
-          if (pa.name.text === "size") { emitMovImm(dest, blobLength(blob, ctx), ctx); return true; }
-          if (pa.name.text === "type") {
+          if (ts.idText(pa.name) === "size") { emitMovImm(dest, blobLength(blob, ctx), ctx); return true; }
+          if (ts.idText(pa.name) === "type") {
             // Accommodated only when a type was given; otherwise a no-op zero.
             const type = blobType(blob, ctx);
             if (type >= 0) emitDataAddr(dest, type, ctx);
@@ -352,9 +352,9 @@ export function emitExpr(dest: number, expr: ts.Expression, ctx: CompilerContext
           }
         }
       }
-      if (pa.name.text === "length") {
+      if (ts.idText(pa.name) === "length") {
         if (pa.expression.kind === ts.SyntaxKind.Identifier) {
-          const buf = getBuffer((pa.expression as ts.Identifier).text, ctx);
+          const buf = getBuffer(ts.idText(pa.expression as ts.Identifier), ctx);
           if (buf !== -1) { emitMovImm(dest, bufferLength(buf, ctx), ctx); return true; }
         }
         const str = evalString(pa.expression, ctx);
@@ -366,7 +366,7 @@ export function emitExpr(dest: number, expr: ts.Expression, ctx: CompilerContext
     case ts.SyntaxKind.ElementAccessExpression: {
       const ea = expr as ts.ElementAccessExpression;
       if (ea.expression.kind === ts.SyntaxKind.Identifier) {
-        const name = (ea.expression as ts.Identifier).text;
+        const name = ts.idText(ea.expression as ts.Identifier);
         const buf = getBuffer(name, ctx);
         if (buf !== -1) return emitBufferLoad(dest, name, ea.argumentExpression, buf, ctx);
       }
@@ -455,7 +455,7 @@ function emitBufferLoad(dest: number, name: string, indexExpr: ts.Expression, bu
   }
 
   if (indexExpr.kind !== ts.SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern((indexExpr as ts.Identifier).text, ctx), ctx);
+  const ireg = readNameId(readIntern(ts.idText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined) return false;
   if (dest === base) return false;
 
@@ -480,7 +480,7 @@ function emitBufferStore(name: string, indexExpr: ts.Expression, valueExpr: ts.E
 
   // Materialise the value into a register.
   let vreg: number | undefined;
-  if (valueExpr.kind === ts.SyntaxKind.Identifier) vreg = readNameId(readIntern((valueExpr as ts.Identifier).text, ctx), ctx);
+  if (valueExpr.kind === ts.SyntaxKind.Identifier) vreg = readNameId(readIntern(ts.idText(valueExpr as ts.Identifier), ctx), ctx);
   if (vreg === undefined) {
     if (!emitExpr(R_RAX, valueExpr, ctx)) return false;
     vreg = R_RAX;
@@ -492,7 +492,7 @@ function emitBufferStore(name: string, indexExpr: ts.Expression, valueExpr: ts.E
   }
 
   if (indexExpr.kind !== ts.SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern((indexExpr as ts.Identifier).text, ctx), ctx);
+  const ireg = readNameId(readIntern(ts.idText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined) return false;
 
   const idx = vreg === R_R10 ? R_R11 : R_R10;
@@ -512,7 +512,7 @@ function emitStringChar(dest: number, str: string, indexExpr: ts.Expression, ctx
   }
 
   if (indexExpr.kind !== ts.SyntaxKind.Identifier) return false;
-  const ireg = readNameId(readIntern((indexExpr as ts.Identifier).text, ctx), ctx);
+  const ireg = readNameId(readIntern(ts.idText(indexExpr as ts.Identifier), ctx), ctx);
   if (ireg === undefined) return false;
   if (dest === R_R10 || dest === R_R11) return false;
 
@@ -528,15 +528,15 @@ export function emitAssignment(be: ts.BinaryExpression, ctx: CompilerContext): b
     const ea = be.left as ts.ElementAccessExpression;
     if (ea.expression.kind !== ts.SyntaxKind.Identifier) return false;
     if (be.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return false;
-    const buf = getBuffer((ea.expression as ts.Identifier).text, ctx);
-    return buf !== -1 && emitBufferStore((ea.expression as ts.Identifier).text, ea.argumentExpression, be.right, buf, ctx);
+    const buf = getBuffer(ts.idText(ea.expression as ts.Identifier), ctx);
+    return buf !== -1 && emitBufferStore(ts.idText(ea.expression as ts.Identifier), ea.argumentExpression, be.right, buf, ctx);
   }
 
   if (be.left.kind === ts.SyntaxKind.PropertyAccessExpression) {
     const pa = be.left as ts.PropertyAccessExpression;
     if (pa.expression.kind !== ts.SyntaxKind.Identifier || be.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return false;
-    const name = (pa.expression as ts.Identifier).text;
-    const offset = objectPropertyOffset(name, pa.name.text, ctx);
+    const name = ts.idText(pa.expression as ts.Identifier);
+    const offset = objectPropertyOffset(name, ts.idText(pa.name), ctx);
     const base = readNameId(readIntern(name, ctx), ctx);
     if (offset === -1 || base === undefined) return false;
     const imm = numericLiteral(be.right);
@@ -547,7 +547,7 @@ export function emitAssignment(be: ts.BinaryExpression, ctx: CompilerContext): b
   }
 
   if (be.left.kind !== ts.SyntaxKind.Identifier) return false;
-  const dest = readNameId(readIntern((be.left as ts.Identifier).text, ctx), ctx);
+  const dest = readNameId(readIntern(ts.idText(be.left as ts.Identifier), ctx), ctx);
   if (dest === undefined) return false;
 
   const op = be.operatorToken.kind;
@@ -596,7 +596,7 @@ function materializeComparisonSide(expr: ts.Expression, reg: number, ctx: Compil
 // Emit register allocation / initialization for a variable declaration list.
 export function declareVariables(list: ts.VariableDeclarationList, ctx: CompilerContext): void {
   for (const decl of list.declarations) {
-    const name = (decl.name as ts.Identifier).text;
+    const name = ts.idText(decl.name as ts.Identifier);
     if (!decl.initializer) continue;
 
     // String variable or string concatenation
@@ -638,7 +638,7 @@ export function declareVariables(list: ts.VariableDeclarationList, ctx: Compiler
       const properties = (decl.initializer as ts.ObjectLiteralExpression).properties;
       if (properties.some((property) => property.kind !== ts.SyntaxKind.PropertyAssignment || property.name.kind !== ts.SyntaxKind.Identifier)) continue;
       const assignments = properties as ts.NodeArray<ts.PropertyAssignment>;
-      const propertyIds = assignments.map((property) => writeIntern((property.name as ts.Identifier).text, ctx));
+      const propertyIds = assignments.map((property) => writeIntern(ts.idText(property.name as ts.Identifier), ctx));
       const base = allocObject(name, propertyIds, ctx);
       if (base === undefined) continue;
       for (let i = 0; i < assignments.length; i++) {
@@ -674,7 +674,7 @@ export function emitStep(expr: ts.Expression, ctx: CompilerContext): void {
     case ts.SyntaxKind.PrefixUnaryExpression: {
       const ue = expr as ts.PrefixUnaryExpression | ts.PostfixUnaryExpression;
       if (ue.operand.kind !== ts.SyntaxKind.Identifier) return;
-      const reg = readNameId(readIntern((ue.operand as ts.Identifier).text, ctx), ctx);
+      const reg = readNameId(readIntern(ts.idText(ue.operand as ts.Identifier), ctx), ctx);
       if (reg === undefined) return;
       if (ue.operator === ts.SyntaxKind.PlusPlusToken) emitAddImm(reg, 1, ctx);
       else if (ue.operator === ts.SyntaxKind.MinusMinusToken) emitSubImm(reg, 1, ctx);
@@ -697,7 +697,7 @@ export function loopVarName(init: ts.ForInitializer): string | undefined {
     if (decls.length !== 1 || decls[0].name.kind !== ts.SyntaxKind.Identifier) return undefined;
     return (decls[0].name as ts.Identifier).text;
   }
-  if (init.kind === ts.SyntaxKind.Identifier) return (init as ts.Identifier).text;
+  if (init.kind === ts.SyntaxKind.Identifier) return ts.idText(init as ts.Identifier);
   return undefined;
 }
 
@@ -718,7 +718,7 @@ function resolveValue(expr: ts.Expression, ctx: CompilerContext): IterationValue
     }
 
     case ts.SyntaxKind.Identifier: {
-      const reg = readNameId(readIntern((expr as ts.Identifier).text, ctx), ctx);
+      const reg = readNameId(readIntern(ts.idText(expr as ts.Identifier), ctx), ctx);
       return reg !== undefined ? { reg } : undefined;
     }
   }
@@ -755,7 +755,7 @@ export function resolveKeys(expr: ts.Expression): string[] | undefined {
       if (name.kind === ts.SyntaxKind.Identifier ||
           name.kind === ts.SyntaxKind.StringLiteral ||
           name.kind === ts.SyntaxKind.NumericLiteral)
-        keys.push((name as ts.Identifier | ts.StringLiteral | ts.NumericLiteral).text);
+        keys.push(name.kind === ts.SyntaxKind.Identifier ? ts.idText(name as ts.Identifier) : (name as ts.StringLiteral | ts.NumericLiteral).text);
       else
         return undefined; // computed key
     }

@@ -97,7 +97,7 @@ function walk(node: ts.Node, ctx: CompilerContext) {
       const bindings = (imp.importClause?.namedBindings as ts.NamedImports)?.elements;
       if (bindings) {
         for (const elem of bindings) {
-          const namedImport = elem.name.text
+          const namedImport = ts.idText(elem.name)
           ctx.imports.push(readIntern(namedImport, ctx))
         }
       }

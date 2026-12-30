@@ -20,8 +20,8 @@ test("Stage0 AST traversal keeps function declarations source ordered", () => {
   );
   const functions = file.statements.filter(ts.isFunctionDeclaration);
   expect(functions).toHaveLength(2);
-  expect(functions[0].name?.text).toBe("first");
-  expect(functions[1].name?.text).toBe("second");
+  expect(functions[0].name && ts.idText(functions[0].name)).toBe("first");
+  expect(functions[1].name && ts.idText(functions[1].name)).toBe("second");
   expect(functions[0].parameters).toHaveLength(1);
   expect(functions[1].parameters).toHaveLength(2);
 });

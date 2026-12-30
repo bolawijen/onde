@@ -89,11 +89,11 @@ export function collectFunctions(sf: ts.SourceFile, ctx: CompilerContext): void 
     let supported = true;
     for (const param of fn.parameters) {
       if (param.name.kind !== ts.SyntaxKind.Identifier) { supported = false; break; }
-      params.push(writeIntern((param.name as ts.Identifier).text, ctx));
+      params.push(writeIntern(ts.idText(param.name as ts.Identifier), ctx));
     }
     if (!supported) continue;
 
-    registerFunctionIdentifier(writeIntern(fn.name.text, ctx), ctx);
+    registerFunctionIdentifier(writeIntern(ts.idText(fn.name), ctx), ctx);
     ctx.funcParams.push(params);
     ctx.funcStmts.push(si);
     ctx.funcOffsets.push(-1);
