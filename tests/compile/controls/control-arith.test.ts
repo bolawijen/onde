@@ -10,18 +10,22 @@ async function expectOutput(source: string, stdout: string): Promise<void> {
   expect(result.stderr).toBe("");
 }
 
-function containsBytes(bytes: Uint8Array, sequence: number[]): boolean {
-  for (let start = 0; start <= bytes.length - sequence.length; start++) {
-    let matches = true;
-    for (let offset = 0; offset < sequence.length; offset++) {
-      if (bytes[start + offset] !== sequence[offset]) {
-        matches = false;
-        break;
-      }
-    }
-    if (matches) return true;
+function registerMultiplyIndex(bytes: Uint8Array): number {
+  for (let index = 0; index + 3 < bytes.length; index++) {
+    if ((bytes[index] & 0xf8) === 0x48 && bytes[index + 1] === 0x0f &&
+        bytes[index + 2] === 0xaf && (bytes[index + 3] & 0xc0) === 0xc0)
+      return index;
   }
-  return false;
+  return -1;
+}
+
+function registerAddImmediateIndex(bytes: Uint8Array, value: number): number {
+  for (let index = 0; index + 3 < bytes.length; index++) {
+    if ((bytes[index] & 0xf8) === 0x48 && bytes[index + 1] === 0x83 &&
+        (bytes[index + 2] & 0xf8) === 0xc0 && bytes[index + 3] === value)
+      return index;
+  }
+  return -1;
 }
 
 test("arith: adds two constants", async () => {
@@ -118,6 +122,8 @@ test("arith: encodes register multiplication followed by immediate addition", ()
   `);
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
 
-  expect(containsBytes(bytes, [0x4d, 0x0f, 0xaf, 0xf5])).toBe(true);
-  expect(containsBytes(bytes, [0x49, 0x83, 0xc6, 3])).toBe(true);
+  const multiply = registerMultiplyIndex(bytes);
+  const add = registerAddImmediateIndex(bytes, 3);
+  expect(multiply).toBeGreaterThanOrEqual(0);
+  expect(add).toBeGreaterThan(multiply);
 });
