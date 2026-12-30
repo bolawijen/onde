@@ -130,6 +130,22 @@ jobs:
       - name: Run all Arena benchmarks
         run: bun run arena:all
 
+      - name: Disassemble Onde throughput workloads
+        if: always()
+        run: |
+          mkdir -p arena/bin/throughput-assembly
+          for case in multiply-add-throughput multiply-add-throughput-4 multiply-add-throughput-8; do
+            binary="arena/bin/cases/$case/onde.benchmark"
+            output="arena/bin/throughput-assembly/$case.asm"
+            if [ -x "$binary" ]; then
+              objdump -d -Mintel "$binary" > "$output"
+              echo "=== $case ==="
+              grep -E '\\b(imul|add|mov|jmp|cmp|push|pop)\\b' "$output" || true
+            else
+              echo "Assembly unavailable: $binary"
+            fi
+          done
+
       - name: Print Arena report and compiler diagnostics
         if: always()
         run: |
@@ -152,4 +168,5 @@ jobs:
           path: |
             arena/bin/arena-report.md
             arena/bin/*.diagnostics.txt
+            arena/bin/throughput-assembly/*.asm
           if-no-files-found: warn
