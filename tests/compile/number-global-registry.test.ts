@@ -3,7 +3,7 @@ import { compile } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
 import { createContext } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
-import { resolveGlobalConstant } from "../../node_modules/global/registry";
+import { resolveGlobalConstant } from "../../node_modules/symbols";
 
 const modules = moduleDefinitions;
 const moduleIndex = modules[0].indexOf("Number");

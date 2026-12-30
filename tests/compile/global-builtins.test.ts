@@ -21,7 +21,7 @@ test("global registry stores each namespace as one SoA value", () => {
   expect(second[0]).not.toContain("__isolated__");
 });
 
-test("global module hashes resolve every registered namespace", () => {
+test("interned module names resolve every registered namespace", () => {
   const compileContext = createContext();
   for (let index = 0; index < globalModules[0].length; index++) {
     const moduleName = globalModules[0][index];
@@ -29,8 +29,9 @@ test("global module hashes resolve every registered namespace", () => {
     const member = Object.keys(namespace)[0];
     expect(member).toBeDefined();
     const resolved = resolveGlobalNamespaceMember(
-      writeIntern(moduleName, compileContext), member,
-      writeIntern(member, compileContext), compileContext,
+      writeIntern(moduleName, compileContext),
+      writeIntern(member, compileContext),
+      compileContext,
     );
     expect(resolved).toBeFunction();
   }
@@ -76,4 +77,14 @@ test("typed-array namespaces keep the shared method exports", () => {
     expect(Object.keys(namespace).sort()).toEqual([...expected].sort());
     for (const member of expected) expect(namespace[member]).toBeFunction();
   }
+});
+
+test("unknown interned module names do not resolve global members", () => {
+  const compileContext = createContext();
+  const resolved = resolveGlobalNamespaceMember(
+    writeIntern("__unknown_global_module__", compileContext),
+    writeIntern("log", compileContext),
+    compileContext,
+  );
+  expect(resolved).toBeUndefined();
 });
