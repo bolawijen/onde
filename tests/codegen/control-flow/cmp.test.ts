@@ -1,0 +1,38 @@
+import { expect, test } from "bun:test";
+import { createContext } from "../../../node_modules/codegen/context";
+import { cmpRegImm, cmpRegReg } from "../../../node_modules/codegen/control-flow";
+
+test("register comparisons encode both extended registers", () => {
+  const ctx = createContext();
+  cmpRegReg(10, 11, ctx);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length)))
+    .toEqual([0x4d, 0x39, 0xda]);
+});
+
+test("register comparisons include REX.W for low registers", () => {
+  const ctx = createContext();
+  cmpRegReg(0, 1, ctx);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length)))
+    .toEqual([0x48, 0x39, 0xc8]);
+});
+
+test("immediate comparisons use the compact signed-byte encoding", () => {
+  const ctx = createContext();
+  cmpRegImm(10, 0, ctx);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length)))
+    .toEqual([0x49, 0x83, 0xfa, 0x00]);
+});
+
+test("immediate comparisons encode signed 32-bit values", () => {
+  const ctx = createContext();
+  cmpRegImm(0, 0x1234, ctx);
+  expect(Array.from(ctx.instructs.buffer.slice(0, ctx.instructs.length)))
+    .toEqual([0x48, 0x81, 0xf8, 0x34, 0x12, 0x00, 0x00]);
+});
+
+test("comparison emitters validate registers and immediate range", () => {
+  expect(() => cmpRegReg(-1, 0, createContext())).toThrow(RangeError);
+  expect(() => cmpRegReg(0, 16, createContext())).toThrow(RangeError);
+  expect(() => cmpRegImm(16, 0, createContext())).toThrow(RangeError);
+  expect(() => cmpRegImm(0, 0x1_0000_0000, createContext())).toThrow(RangeError);
+});
