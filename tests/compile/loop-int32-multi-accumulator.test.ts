@@ -26,11 +26,15 @@ function loopParts(bytes: Uint8Array): { body: Uint8Array; tail: Uint8Array } {
 
 function countInt32Multiply(bytes: Uint8Array): number {
   let count = 0;
-  for (let register = 0; register < 16; register++) {
-    const low = register & 7;
-    count += countBytes(bytes, [
-      ...(register >= 8 ? [0x45] : []), 0x6b, 0xc0 | (low << 3) | low, 31,
-    ]);
+  for (let offset = 0; offset < bytes.length; offset++) {
+    let cursor = offset;
+    if (bytes[cursor] === 0x45) cursor++;
+    if (bytes[cursor] !== 0x6b || cursor + 3 >= bytes.length) continue;
+    const modrm = bytes[cursor + 1];
+    if ((modrm & 0xc0) !== 0xc0 || ((modrm >>> 3) & 7) !== (modrm & 7) ||
+        bytes[cursor + 2] !== 31) continue;
+    count++;
+    offset = cursor + 3;
   }
   return count;
 }
@@ -65,7 +69,7 @@ function expectInt32Accumulators(count: number): void {
   const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   const parts = loopParts(bytes);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(countInt32Multiply(parts.body)).toBeGreaterThanOrEqual(count);
+  expect(countInt32Multiply(parts.body)).toBe(count);
   expect(countSignExtensions(parts.body)).toBe(0);
   expect(countSignExtensions(parts.tail)).toBeGreaterThanOrEqual(count);
 }
