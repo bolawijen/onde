@@ -34,7 +34,6 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-
       - name: Install tsn v0.5.2
         run: |
           curl -fsSL https://github.com/typenoon/tsn/releases/download/v0.5.2/tsn-linux-x86_64.tar.gz -o /tmp/tsn.tar.gz
@@ -138,16 +137,25 @@ jobs:
       - name: Disassemble Onde throughput workloads
         if: always()
         run: |
+          set -euo pipefail
           mkdir -p arena/bin/throughput-assembly
           for case in multiply-add-throughput multiply-add-throughput-4 multiply-add-throughput-8; do
             binary="arena/bin/cases/$case/onde.benchmark"
             output="arena/bin/throughput-assembly/$case.asm"
+            code="${output%.asm}.bin"
             if [ -x "$binary" ]; then
-              objdump -d -Mintel "$binary" > "$output"
+              code_vma="$(python3 arena/disassemble.py "$binary" "$code")"
+              objdump -D -b binary -m i386:x86-64 --adjust-vma="$code_vma" "$code" > "$output"
+              if ! grep -Eq '^[[:space:]]*[[:xdigit:]]+:' "$output"; then
+                cat "$output"
+                echo "Disassembly contains no instructions: $binary" >&2
+                exit 1
+              fi
               echo "=== $case ==="
               grep -E '[[:space:]](imul|add|mov|jmp|cmp|push|pop)[[:space:]]' "$output" || true
             else
-              echo "Assembly unavailable: $binary"
+              echo "Assembly unavailable: $binary" >&2
+              exit 1
             fi
           done
 
