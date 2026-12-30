@@ -233,3 +233,18 @@ test("runtime string equality compares UTF-8 contents and handles missing argume
   expect(result.exitCode).toBe(0);
   expect(result.stderr).toBe("");
 });
+
+test("contextual type and from names remain values beside a type declaration", async () => {
+  const result = await compileAndRun(`
+    type Label = string;
+    function choose(type: string, from: number) {
+      if (type === "next") return from + 1;
+      return from;
+    }
+    let type = 7;
+    type = choose("next", type);
+    console.log(type);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("8\n");
+});
