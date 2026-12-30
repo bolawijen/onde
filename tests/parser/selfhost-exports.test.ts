@@ -1,13 +1,15 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
-import { scanModuleExports, scanModuleSpecifiers } from "../../node_modules/parser/modules";
+import { scanModuleExports } from "../../node_modules/parser/module-exports";
+import { scanModuleSpecifiers } from "../../node_modules/parser/module-specifiers";
+import { createParseContext } from "../../node_modules/parser/parse";
 
 function scan(text: string) {
   const source = new Bytes(new TextEncoder().encode(text));
   const names: string[] = [];
   const targets: string[] = [];
-  scanModuleExports(source, names, targets);
-  return { names, targets, specifiers: scanModuleSpecifiers(source) };
+  scanModuleExports(source, names, targets, createParseContext(source));
+  return { names, targets, specifiers: scanModuleSpecifiers(source, createParseContext(source), false) };
 }
 
 test("exported functions can use contextual names and reserved public aliases", () => {
