@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
+import { arenaRunSource, executionObservation, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout } from "./result-validation";
 import { throughput } from "./throughput";
 
 interface ArenaCase {
@@ -189,22 +189,6 @@ function validateOutput(
   return undefined;
 }
 
-function executionObservation(stdout: string): { stdout: string; elapsedMs: number } {
-  const normalized = normalizeOutput(stdout);
-  if (!normalized.endsWith("\n"))
-    throw new Error("timed benchmark did not end with an elapsed-time line");
-  const end = normalized.length - 1;
-  const separator = normalized.lastIndexOf("\n", end - 1);
-  const elapsedText = normalized.slice(separator + 1, end);
-  const elapsedMs = Number(elapsedText);
-  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0)
-    throw new Error("timed benchmark returned an invalid elapsed time: " + elapsedText);
-  return {
-    stdout: separator < 0 ? "" : normalized.slice(0, separator + 1),
-    elapsedMs,
-  };
-}
-
 function median(values: number[]): number {
   const sorted = [...values].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
@@ -295,7 +279,7 @@ for (const target of targets) {
     let benchmarkObserved = benchmarkPreflight;
     const executionSamples: number[] = [];
     if (arenaCase.timing === "execution") {
-      const observation = executionObservation(benchmarkPreflight.stdout);
+      const observation = executionObservation(benchmarkPreflight.stdout, target.key);
       benchmarkObserved = { ...benchmarkPreflight, stdout: observation.stdout };
       executionSamples.push(observation.elapsedMs);
     }
@@ -307,7 +291,7 @@ for (const target of targets) {
       for (let sample = 1; sample < executionRuns; sample++) {
         prepareFixtures("benchmark");
         const timedRun = await capture(targetCommand(target, benchmarkCommandPath));
-        const timedObservation = executionObservation(timedRun.stdout);
+        const timedObservation = executionObservation(timedRun.stdout, target.key);
         const observed = { ...timedRun, stdout: timedObservation.stdout };
         const error = validateOutput("benchmark", observed) ?? checkFiles();
         if (error) throw new Error("execution sample " + (sample + 1) + ": " + error);

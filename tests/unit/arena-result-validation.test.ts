@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  arenaRunSource, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout,
+  arenaRunSource, executionObservation, expectedResultExitCode, expectedResultStdout, matchesExpectedResultStdout,
 } from "../../arena/result-validation";
 
 const source = "const result = value.includes(\"compiler\");";
@@ -69,4 +69,12 @@ test("benchmark validates computed and direct output", () => {
   expect(expectedResultStdout("benchmark", "boolean", "true\n")).toBe("true\n");
   expect(expectedResultStdout("benchmark", "string", "hello onde\n")).toBe("hello onde\n");
   expect(expectedResultStdout("benchmark", "direct", "hello, world\n")).toBe("hello, world\n");
+});
+
+test("Arena normalizes elapsed times to milliseconds and preserves the checksum", () => {
+  const observed = { stdout: "-42\n", elapsedMs: 12.345678 };
+  expect(executionObservation("-42\n12345678\n", "onde")).toEqual(observed);
+  expect(executionObservation("-42\r\n12.345678\r\n", "bun-run")).toEqual(observed);
+  expect(() => executionObservation("-42\n0\n", "onde")).toThrow();
+  expect(() => executionObservation("-42\nNaN\n", "node")).toThrow();
 });

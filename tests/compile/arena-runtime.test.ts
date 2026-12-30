@@ -68,8 +68,9 @@ test("Arena benchmark keeps computed results observable", () => {
 
 test("Arena throughput injects an in-process monotonic timer", () => {
   const source = readFileSync(join(arena, "cases/multiply-add-throughput.ts"), "utf8");
-  expect(arenaRunSource(source, "direct", "benchmark", "onde", true))
-    .toContain("Bun.nanoseconds() / 1000000");
+  const timed = arenaRunSource(source, "direct", "benchmark", "onde", true);
+  expect(timed).toContain("const __arenaElapsed = Bun.nanoseconds() - __arenaStart;");
+  expect(() => compile(timed)).not.toThrow();
   expect(arenaRunSource(source, "direct", "benchmark", "bun-run", true))
     .toContain("performance.now()");
 });
