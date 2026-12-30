@@ -6,6 +6,7 @@ import { compile } from "../harness";
 import "../../node_modules/global/host";
 import { getBuffer } from "../../node_modules/codegen/tables";
 import { configureBuildContext, createContext } from "../../node_modules/codegen/context";
+import "../../node_modules/global/host";
 import { parseModuleGraph } from "../../node_modules/compiler/modules";
 
 test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {
