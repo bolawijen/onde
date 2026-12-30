@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { moduleDefinitions } from "../../node_modules/global/index";
+import { moduleDefinitions } from "../support/global-modules";
 import { loadModules } from "../../node_modules/compiler/plugin";
 
 const apiModules = loadModules(moduleDefinitions);
