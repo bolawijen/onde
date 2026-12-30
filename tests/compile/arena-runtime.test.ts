@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { compile } from "../harness";
+
+const arena = join(import.meta.dir, "../../arena");
+const manifest = JSON.parse(readFileSync(join(arena, "manifest.json"), "utf8"));
+
+// Check just the result expression. Printing an integer also emits IDIV.
+for (const [name, opcode] of Object.entries({
+  add: "4c01d0", subtract: "4c29d0", multiply: "490fafc2",
+  divide: "f2400f5ec1", modulo: "49f7fa4889d0", float: "f2400f58c1",
+  "bitwise-and": "4421d0", "bitwise-or": "4409d0", "bitwise-xor": "4431d0",
+})) {
+  test("Arena emits runtime arithmetic for " + name, () => {
+    const file = name + "-runtime.ts";
+    const entry = manifest.cases.find((item: { file: string }) => item.file === file);
+    expect(entry.resultType).toBe("direct");
+    expect(entry.probeOutput).toBeDefined();
+    expect(entry.probeOutput).not.toBe(entry.expectedOutput);
+    const source = readFileSync(join(arena, "cases", file), "utf8");
+    expect(source).toContain("console.log(result)");
+    const start = compile(source.split("const result")[0]).instructs.length;
+    const { instructs } = compile(source.split("console.log")[0]);
+    const expression = Buffer.from(instructs.buffer.subarray(start, instructs.length));
+    expect(expression.includes(Buffer.from(opcode, "hex"))).toBe(true);
+  });
+}

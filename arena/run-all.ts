@@ -101,7 +101,7 @@ function buildReport(results: CaseResult[], revision: string): string {
     "- Hyperfine: " + manifest.methodology.warmups + " warmups, " + manifest.methodology.runs + " measured runs",
     "- Correctness: validation prints computed results; the runner compares captured stdout with manifest expectations outside the program; filesystem cases compare exact contents before timing",
     "- Syntax isolation: TypeScript AST rejects if/switch/loop outside their dedicated case; ternary is rejected everywhere",
-    "- Validation instrumentation: computed values are printed only in validation builds; benchmark builds use the original case source without assertions, output instrumentation, or process-exit sinks",
+    "- Validation instrumentation: validation adds output only for computed cases. Direct-output cases keep their original output during timing.",
     "",
     manifest.methodology.output,
     manifest.methodology.note,

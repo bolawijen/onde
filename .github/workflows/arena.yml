@@ -81,6 +81,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/onde-scriptc-cases
           printf 'payload' > /tmp/onde-arena-read.txt
+          bun -e 'const input = require("./arena/manifest.json").operandFile; await Bun.write(input.path, input.content)'
           for source in arena/cases/*.ts; do
             name="$(basename "${source%.ts}")"
             output="/tmp/onde-scriptc-cases/$name"

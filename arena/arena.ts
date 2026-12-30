@@ -7,6 +7,7 @@ interface ArenaCase {
   feature: string;
   resultType: "number" | "boolean" | "string" | "direct";
   expectedOutput: string;
+  probeOutput?: string;
   expectedExitCode: number;
   fixtures?: Array<{ path: string; content: string }>;
   assertFiles?: Array<{ path: string; content: string }>;
@@ -47,11 +48,20 @@ const resultDir = join(binDir, "case-results");
 const manifestPath = join(arenaDir, "manifest.json");
 const casePath = resolve(Bun.argv[2] ?? "");
 const caseName = basename(casePath);
-const manifest = await Bun.file(manifestPath).json() as { cases: ArenaCase[]; methodology: { warmups: number; runs: number } };
+const manifest = await Bun.file(manifestPath).json() as {
+  cases: ArenaCase[];
+  methodology: { warmups: number; runs: number };
+  operandFile: { path: string; content: string; probe: string };
+};
 const arenaCase = manifest.cases.find((entry) => entry.file === caseName);
 
 if (!arenaCase || !existsSync(casePath))
   throw new Error("Unknown Arena case: " + caseName);
+const probeOperands = arenaCase.probeOutput !== undefined;
+if (probeOperands &&
+    (arenaCase.resultType !== "direct" || arenaCase.probeOutput === arenaCase.expectedOutput ||
+     manifest.operandFile.content === manifest.operandFile.probe))
+  throw new Error("Runtime cases require two distinct inputs and direct outputs: " + caseName);
 
 mkdirSync(generatedDir, { recursive: true });
 mkdirSync(resultDir, { recursive: true });
@@ -128,7 +138,11 @@ async function buildTarget(target: Target, source: string, output: string): Prom
 }
 
 
-function prepareFixtures(): void {
+function prepareFixtures(stage: "validation" | "benchmark"): void {
+  if (probeOperands) {
+    const input = manifest.operandFile;
+    writeFileSync(input.path, stage === "validation" ? input.probe : input.content);
+  }
   for (const fixture of arenaCase!.fixtures ?? []) {
     writeFileSync(fixture.path, fixture.content);
   }
@@ -152,9 +166,8 @@ function validateOutput(
   const expectedExit = expectedResultExitCode(
     arenaCase!.resultType, arenaCase!.expectedExitCode,
   );
-  const expectedOutput = expectedResultStdout(
-    stage, arenaCase!.resultType, arenaCase!.expectedOutput,
-  );
+  const expectedOutput = expectedResultStdout(stage, arenaCase!.resultType,
+    stage === "validation" ? arenaCase!.probeOutput ?? arenaCase!.expectedOutput : arenaCase!.expectedOutput);
 
   if (result.exitCode !== expectedExit)
     return stage + " exit code mismatch: expected " + expectedExit + ", received " +
@@ -204,7 +217,8 @@ const missingRequired = process.env.CI === "true"
 const source = await Bun.file(casePath).text();
 const validationPath = join(generatedDir, caseName.replace(/\.ts$/, ".validation.ts"));
 const benchmarkPath = join(generatedDir, caseName.replace(/\.ts$/, ".benchmark.ts"));
-await Bun.write(validationPath, arenaRunSource(source, arenaCase.resultType, "validation"));
+if (!probeOperands)
+  await Bun.write(validationPath, arenaRunSource(source, arenaCase.resultType, "validation"));
 await Bun.write(benchmarkPath, arenaRunSource(source, arenaCase.resultType, "benchmark"));
 
 const targetResults: TargetResult[] = [];
@@ -224,18 +238,21 @@ for (const target of targets) {
     if (target.buildType) {
       const validationBinary = join(caseOutputDir, target.key + ".validation");
       const benchmarkBinary = join(caseOutputDir, target.key + ".benchmark");
-      await buildTarget(target, validationPath, validationBinary);
+      if (!probeOperands)
+        await buildTarget(target, validationPath, validationBinary);
       await buildTarget(target, benchmarkPath, benchmarkBinary);
       validationCommandPath = validationBinary;
       benchmarkCommandPath = benchmarkBinary;
     }
 
-    prepareFixtures();
+    // Probe the exact program that will be timed, then restore the timed input.
+    if (probeOperands) validationCommandPath = benchmarkCommandPath;
+    prepareFixtures("validation");
     const validationRun = await capture(targetCommand(target, validationCommandPath));
     const validationError = validateOutput("validation", validationRun) ?? checkFiles();
     if (validationError) throw new Error(validationError);
 
-    prepareFixtures();
+    prepareFixtures("benchmark");
     const benchmarkPreflight = await capture(targetCommand(target, benchmarkCommandPath));
     const benchmarkError = validateOutput("benchmark", benchmarkPreflight) ?? checkFiles();
     if (benchmarkError) throw new Error(benchmarkError);

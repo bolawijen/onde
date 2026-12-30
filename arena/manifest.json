@@ -5,7 +5,12 @@
     "warmups": 5,
     "runs": 50,
     "output": "Before timing, validation builds print each computed result and the Arena runner compares captured stdout with manifest expectations outside the program; direct-output cases compare exact stdout and filesystem cases compare exact file contents. Benchmark builds use the original case source without assertions, output instrumentation, or process-exit sinks.",
-    "note": "This syntax suite contains one primary syntax/feature per case. Composite Fibonacci workloads are intentionally excluded."
+    "note": "This syntax suite contains one primary syntax/feature per case. Composite Fibonacci workloads are intentionally excluded. Runtime arithmetic and bitwise cases read two ASCII codes from a file and print their result even during timing. Latency includes input and output. The same benchmark program must pass with two input pairs before timing."
+  },
+  "operandFile": {
+    "path": "/tmp/onde-arena-arithmetic.txt",
+    "content": "i*",
+    "probe": "N4"
   },
   "cases": [
     {
@@ -78,6 +83,87 @@
       "resultType": "number",
       "expectedOutput": "42\n",
       "expectedExitCode": 42,
+      "controlFlow": "none"
+    },
+    {
+      "file": "add-runtime.ts",
+      "feature": "arithmetic/runtime/add",
+      "resultType": "direct",
+      "expectedOutput": "147\n",
+      "probeOutput": "130\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "subtract-runtime.ts",
+      "feature": "arithmetic/runtime/subtract",
+      "resultType": "direct",
+      "expectedOutput": "63\n",
+      "probeOutput": "26\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "multiply-runtime.ts",
+      "feature": "arithmetic/runtime/multiply",
+      "resultType": "direct",
+      "expectedOutput": "4410\n",
+      "probeOutput": "4056\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "divide-runtime.ts",
+      "feature": "arithmetic/runtime/divide (twice the quotient)",
+      "resultType": "direct",
+      "expectedOutput": "5\n",
+      "probeOutput": "3\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "modulo-runtime.ts",
+      "feature": "arithmetic/runtime/modulo",
+      "resultType": "direct",
+      "expectedOutput": "21\n",
+      "probeOutput": "26\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "float-runtime.ts",
+      "feature": "floating-point/runtime/add",
+      "resultType": "direct",
+      "expectedOutput": "148\n",
+      "probeOutput": "131\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "bitwise-and-runtime.ts",
+      "feature": "bitwise/runtime/and",
+      "resultType": "direct",
+      "expectedOutput": "40\n",
+      "probeOutput": "4\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "bitwise-or-runtime.ts",
+      "feature": "bitwise/runtime/or",
+      "resultType": "direct",
+      "expectedOutput": "107\n",
+      "probeOutput": "126\n",
+      "expectedExitCode": 0,
+      "controlFlow": "none"
+    },
+    {
+      "file": "bitwise-xor-runtime.ts",
+      "feature": "bitwise/runtime/xor",
+      "resultType": "direct",
+      "expectedOutput": "67\n",
+      "probeOutput": "122\n",
+      "expectedExitCode": 0,
       "controlFlow": "none"
     },
     {
