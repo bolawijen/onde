@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
 import { readIntern, readGlobalNameRegister } from "../../node_modules/codegen/name";
-import { compile } from "../harness";
+import { globalLastUses } from "../../node_modules/compiler/global-liveness";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { compile, toBytes } from "../harness";
 
 function homes(source: string) {
   const ctx = compile(source, { flags: FLAG_REGISTER_ONLY_GLOBALS });
@@ -46,4 +48,14 @@ test("branches, later writes and opaque template substitutions keep their bindin
     c = d;
   `);
   expect(new Set(["a", "b", "c", "d"].map(register)).size).toBe(4);
+});
+
+test("global expiry columns follow last use order and retain the template barrier", () => {
+  const text = "let a = 0; let b = a; b = b + a; let c = `sum=${b}`; a = c;";
+  const scan = createParseContext(toBytes(text));
+  const names: string[] = [], ends: number[] = [];
+  globalLastUses(scan, names, ends);
+  expect(names).toEqual(["b", "a", "c"]);
+  expect(ends).toEqual([text.lastIndexOf("`") + 1, text.lastIndexOf("a") + 1, text.lastIndexOf("c") + 1]);
+  expect([scan.index, scan.tokenStart, scan.tokenIndex]).toEqual([0, 0, undefined]);
 });
