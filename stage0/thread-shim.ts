@@ -1,9 +1,12 @@
 import { parseParserTask } from "../node_modules/compiler/parser-task";
-import type { ParserResult, ParserTask } from "../node_modules/compiler/parser-task";
+import { isParserResultColumns } from "../node_modules/compiler/parser-result-validation";
+import type {
+  ParserResultColumns, ParserTaskColumns,
+} from "../node_modules/compiler/parser-columns";
 
-type ParserThread = { asyncJoin(): Promise<ParserResult> };
+type ParserThread = { asyncJoin(): Promise<ParserResultColumns> };
 type ParserThreadConstructor = new (
-  run: typeof parseParserTask, task: ParserTask,
+  run: typeof parseParserTask, tasks: ParserTaskColumns,
 ) => ParserThread;
 type ThreadRuntime = typeof globalThis & { Thread?: ParserThreadConstructor };
 
@@ -11,42 +14,36 @@ type ThreadRuntime = typeof globalThis & { Thread?: ParserThreadConstructor };
 export class ThreadShim implements ParserThread {
   private result: Promise<ParserResult>;
 
-  constructor(run: typeof parseParserTask, task: ParserTask) {
+  constructor(run: typeof parseParserTask, tasks: ParserTaskColumns) {
     if (run !== parseParserTask)
       throw new TypeError("Stage0 Thread shim only supports parser tasks");
+    if (tasks.sourcePaths.length !== tasks.sourceIds.length)
+      throw new RangeError("parser task columns have different lengths");
 
     const worker = new Worker(new URL("../node_modules/compiler/worker.ts", import.meta.url).href);
     this.result = new Promise((resolve, reject) => {
-      worker.onmessage = (event: MessageEvent<ParserResult>) => {
+      worker.onmessage = (event: MessageEvent<ParserResultColumns>) => {
         worker.terminate();
         const result = event.data;
-        if (result.sourcePath !== task.sourcePath || result.sourceId !== task.sourceId) {
-          reject(new Error("parser worker returned a mismatched source identity"));
+        if (!isParserResultColumns(result) || result.sourceIds.length !== tasks.sourceIds.length) {
+          reject(new TypeError("parser worker returned invalid result columns"));
           return;
         }
-        if (result.error !== undefined) {
-          reject(new SyntaxError(result.error + " in " + result.sourcePath));
-          return;
-        }
-        if (!(result.source instanceof Uint8Array) ||
-            !Array.isArray(result.specifiers) ||
-            !Array.isArray(result.exportNames) ||
-            !Array.isArray(result.exportTargets) ||
-            !Array.isArray(result.exportSpecifiers) ||
-            typeof result.requiresGlobalStorage !== "boolean" ||
-            result.exportNames.length !== result.exportSpecifiers.length ||
-            result.exportNames.length !== result.exportTargets.length) {
-          reject(new TypeError("parser worker returned an invalid result"));
-          return;
+        for (let i = 0; i < tasks.sourceIds.length; i++) {
+          if (result.sourcePaths[i] !== tasks.sourcePaths[i] ||
+              result.sourceIds[i] !== tasks.sourceIds[i]) {
+            reject(new Error("parser worker returned mismatched source identity"));
+            return;
+          }
         }
         resolve(result);
       };
       worker.onerror = (event: ErrorEvent) => {
         worker.terminate();
-        reject(new Error("parser worker failed for " + task.sourcePath + ": " + event.message));
+        reject(new Error("parser worker failed: " + event.message));
       };
       try {
-        worker.postMessage(task);
+        worker.postMessage(tasks);
       } catch (error) {
         worker.terminate();
         reject(error);
@@ -54,7 +51,7 @@ export class ThreadShim implements ParserThread {
     });
   }
 
-  asyncJoin(): Promise<ParserResult> {
+  asyncJoin(): Promise<ParserResultColumns> {
     return this.result;
   }
 }
