@@ -27,6 +27,12 @@ test("global compile-time constants resolve from SoA columns", () => {
   expect(resolve("String", "BYTES_PER_ELEMENT")).toBeUndefined();
 });
 
+test("Number safe-integer constants lower at compile time", () => {
+  const context = compile("const maximum = Number.MAX_SAFE_INTEGER;");
+  expect(Array.from(context.warnings)).toEqual([]);
+  expect(context.instructs.length).toBeGreaterThan(0);
+});
+
 test("Number converts a numeric literal", () => {
   const ctx = compile("const value = Number(42);");
   expect(Array.from(ctx.warnings)).toEqual([]);
