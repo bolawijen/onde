@@ -105,3 +105,22 @@ test("an omitted optional argument leaves required argument checks intact", asyn
   expect(result.exitCode).toBe(0);
   expect(() => compile("function pair(a, b) { return a + b; } pair(1);")).toThrow("missing default");
 });
+
+test("computed arguments survive nested calls across the register and stack boundary", async () => {
+  const result = await compileAndRun(`
+    function plus(a: number) { return a + 1; }
+    function check(a, b, c, d, e, f, g, h, i, j) {
+      if (a !== 4 || b !== 5 || c !== 6 || d !== 7 || e !== 8) return 1;
+      if (f !== 9 || g !== 10 || h !== 12 || i !== 13 || j !== 14) return 2;
+      return 0;
+    }
+    function forward(x: number) {
+      let y = x + 1;
+      let r = check(x, y, x + 2, x + 3, x + 4, plus(x + 4), x + 6, 12, x + 9, plus(x + 9));
+      if (x !== 4 || y !== 5) return 3;
+      return r;
+    }
+    if (forward(4) !== 0 || forward(4) !== 0) process.exit(1);
+  `);
+  expect(result.exitCode).toBe(0);
+});
