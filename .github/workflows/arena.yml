@@ -140,7 +140,7 @@ jobs:
             if [ -x "$binary" ]; then
               objdump -d -Mintel "$binary" > "$output"
               echo "=== $case ==="
-              grep -E '\\b(imul|add|mov|jmp|cmp|push|pop)\\b' "$output" || true
+              grep -E '[[:space:]](imul|add|mov|jmp|cmp|push|pop)[[:space:]]' "$output" || true
             else
               echo "Assembly unavailable: $binary"
             fi
