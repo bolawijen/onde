@@ -78,7 +78,7 @@ test("eat rejects invalid source", () => {
     ["1e", /numeric exponent requires digits at byte 0/],
     ["0x", /numeric base prefix requires digits at byte 0/],
     ["1__0", /numeric separator must be between digits at byte 1/],
-    ["@", /unexpected byte 0x40 at 0/],
+    ["@", /unexpected byte 64 at 0/],
   ] as const;
   for (const [text, message] of cases) {
     const ast = { source: new Bytes(new TextEncoder().encode(text)), index: 0 };
