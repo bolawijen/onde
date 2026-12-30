@@ -65,5 +65,8 @@
             "math",
             "array"
         ]
+    },
+    "devDependencies": {
+        "typescript": "5.9.3"
     }
 }
