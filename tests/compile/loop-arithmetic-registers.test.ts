@@ -52,6 +52,10 @@ test("Int32 multiply-add loop uses 32-bit multiply and add instructions", () => 
   const initial = compile("let x = 105 | 0; let y = 42 | 0;", {
     flags: FLAG_REGISTER_ONLY_GLOBALS,
   });
+  const xId = readIntern("x", ctx);
+  const yId = readIntern("y", ctx);
+  expect(ctx.int32Vars[xId]).toBe(1);
+  expect(ctx.int32Vars[yId]).toBe(1);
   const scan = createParseContext(new Bytes(scanSource));
   const headerEnd = new TextDecoder().decode(scanSource).indexOf("; i < 100;") + 1;
   scan.index = headerEnd;
