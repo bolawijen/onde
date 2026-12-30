@@ -96,3 +96,13 @@ test("a global read from a function permanently disables its register cache", ()
   expect(readGlobalNameRegister(name, ctx)).toBeUndefined();
   expect(ctx.nameLocationRegisters[location]).toBe(-1);
 });
+
+test("overflow assignments leave both address scratch registers free for an identifier RHS", () => {
+  const ctx = createContext();
+  ctx.flags |= FLAG_REGISTER_ONLY_GLOBALS;
+  for (let index = 0; index < NAME_VAR_COUNT; index++)
+    writeNameLocation(writeIntern("value" + index, ctx), ctx);
+  const id = writeIntern("overflow", ctx);
+  writeNameLocation(id, ctx);
+  expect(assignmentDestination(id, ctx)).toBe(0);
+});
