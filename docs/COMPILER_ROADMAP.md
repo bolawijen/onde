@@ -82,8 +82,9 @@ Work:
 6. Put filesystem, process, argv, environment, clocks, memory services, and executable output behind host/runtime contracts.
 7. Decouple builtin registration from the native `CompileContext` before adding another backend.
 8. Extend native relocation/addressing beyond the current absolute imm32 range before claiming support for large images.
+9. Define target-side `async`, `await`, and `Promise` semantics separately from the host Bun runtime. Specify Promise construction/chaining/settlement, rejection propagation, scheduling, await continuations, top-level await, and interaction with native Thread before implementing the feature.
 
-**Exit gate:** supported language and host behavior is documented, unsupported forms have deliberate diagnostics, and module/runtime tests cover the contract.
+**Exit gate:** supported language and host behavior is documented, unsupported forms have deliberate diagnostics, and module/runtime tests cover the contract. Native asynchronous features have an explicit runtime contract before they are advertised as supported.
 
 ### P4 — Add JavaScript output targets
 
