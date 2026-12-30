@@ -115,6 +115,22 @@ describe("compile:if statement jump patching", () => {
     expect(Array.from(ctx.warnings)).toEqual([]);
   });
 
+  test("multiple unresolved conditionals truncate every checkpoint column together", () => {
+    const baseline = compile("let before = 7; let after = 9;");
+    const failed = compile(
+      "let before = 7; if (1 < 2) { let first = 1; missingFirst(); } " +
+      "if (2 < 3) { let second = 2; missingSecond(); } let after = 9;"
+    );
+
+    expect(codeBytes(failed)).toEqual(codeBytes(baseline));
+    expect(failed.vars).toEqual(baseline.vars);
+    expect(readIntern("before", failed)).toBeGreaterThanOrEqual(0);
+    expect(readIntern("after", failed)).toBeGreaterThanOrEqual(0);
+    expect(readIntern("first", failed)).toBe(-1);
+    expect(readIntern("second", failed)).toBe(-1);
+    expect(failed.warnings.size).toBeGreaterThan(0);
+  });
+
   test("jump patching rejects operands and targets outside emitted code", () => {
     const ctx = createContext();
     const operand = jmp(ctx);
