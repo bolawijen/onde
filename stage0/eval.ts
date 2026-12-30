@@ -167,7 +167,7 @@ function containsCall(node: ts.Node): boolean {
     if (n.kind === ts.SyntaxKind.CallExpression) { found = true; return; }
     n.forEachChild(visit);
   };
-  node.forEachChild(visit);
+  ts.forEachChild(node, visit);
   return found;
 }
 
