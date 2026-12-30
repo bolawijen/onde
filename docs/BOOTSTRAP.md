@@ -4,11 +4,11 @@ This document tracks native compiler-source self-hosting separately from Stage0 
 
 ## Parser thread API
 
-The parser scheduler calls `new Thread(parseParserBatch, tasks, start, stride).asyncJoin()` directly. When Bun exposes shared-memory `Thread`, the parser batch runs on another core using the same module graph objects. Work is divided into disjoint task-index strides and the coordinator restores source order before code generation.
+The parser scheduler now invokes `new Thread(parseParserTask, task).asyncJoin()` directly. One discovered source remains one parser task, matching the previous per-source Worker scheduling. Bun's shared-memory `Thread` receives the parser function and task arguments without copying them; results are collected in task order before module graph processing continues.
 
-The bootstrap compiler imports the same `Thread` API. If the runtime does not expose Bun's implementation, `compiler/thread.ts` supplies a narrow compatibility shim backed by the existing `Worker` and `compiler/worker.ts` message protocol. Thus the parser call site uses only `Thread`; `Worker` remains an implementation detail of the bootstrap shim. It is not a serial fallback.
+When Bun's `Thread` global is unavailable, `compiler/thread.ts` supplies the same narrow constructor/`asyncJoin()` shape using the existing `Worker` and `compiler/worker.ts` message protocol. Thus `Worker` exists only inside the bootstrap compatibility shim, not in the parser scheduler. This is still parallel execution, not a serial fallback.
 
-The parser task, per-file parsing, result columns, deterministic module order, code generation, and ELF backend remain unchanged.
+The parser task, per-file parsing, result columns, deterministic module order, code generation, and ELF backend are unchanged.
 
 ## Use the Bun PR build
 
