@@ -22,7 +22,7 @@ test("template interpolation restores the outer parser token after successful ex
 });
 
 test("template interpolation restores the outer parser token after a failed expression", () => {
-  const literal = "`a${1.5}b`";
+  const literal = "`a${x b}`";
   const scan = createParseContext(toBytes(literal + ";"));
   const kinds = new Bytes(new Uint8Array([SyntaxKind.TemplateHead, SyntaxKind.SemicolonToken]));
   scan.tokenKinds = kinds;
@@ -30,7 +30,7 @@ test("template interpolation restores the outer parser token after a failed expr
   scan.tokenEnds = [literal.length, literal.length + 1];
   expect(eat(scan)).toBe(SyntaxKind.TemplateHead);
   expect(() => readTemplateLiteral(scan, createContext(), 0))
-    .toThrow("template interpolation requires a string or integer value");
+    .toThrow("expected '}' after template expression");
   expect(scan.tokenKinds).toBe(kinds);
   expect([scan.index, scan.tokenStart, scan.tokenIndex]).toEqual([literal.length, 0, 1]);
   expect(eat(scan)).toBe(SyntaxKind.SemicolonToken);
