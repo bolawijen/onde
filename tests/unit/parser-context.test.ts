@@ -34,5 +34,5 @@ test("createContext returns CompileContext", () => {
   const compileCtx: CompileContext = createContext();
   expect(compileCtx.currentParseContext).toBeUndefined();
   expect("identifiers" in compileCtx).toBe(false);
-  expect(createParseContext(new Bytes()).identifiers).toEqual([]);
+  expect(createParseContext(new Bytes()).valueIdentifiers).toEqual([]);
 });
