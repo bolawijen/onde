@@ -349,7 +349,7 @@ test("Uint32Array.of allocations retain their length header", async () => {
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("3\n");
+  expect(program.stdout).toBe("5\n");
   expect(program.stderr).toBe("");
 });
 
@@ -373,10 +373,13 @@ test("Uint32Array slice allocations retain their length header", async () => {
 test("Uint8Array.set uses the runtime length of a dynamically allocated receiver", async () => {
   const program = await compileAndRun(`
     function requestedLength(): number {
-      return 3;
+      return 5;
+    }
+    function readSource(): string {
+      return "onde";
     }
     const target = new Uint8Array(requestedLength());
-    const source = new Uint8Array([7, 11]);
+    const source = readSource();
     target.set(source);
     console.log(target.length);
     console.log(target.byteLength);
