@@ -8,6 +8,7 @@ import {
 import { isArray } from "../../node_modules/global/Array";
 import { writeIntern, readIntern } from "../../node_modules/codegen/name";
 import { registerBuffer, resetTables } from "../../node_modules/codegen/tables";
+import { createParseContext } from "../../node_modules/parser/parse";
 
 test("Array.isArray emits true only for known array arguments", () => {
   const ctx = createContext();
@@ -177,6 +178,7 @@ test("Array.isArray emits a runtime SoA registry lookup for an unclassified poin
 
 test("buffer registration and table reset clear stale array identity", () => {
   const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
   const id = writeIntern("values", ctx);
   ctx.arrayVars[id] = 1;
   registerBuffer("values", 8, false, 2, ctx);

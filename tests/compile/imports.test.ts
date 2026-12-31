@@ -6,12 +6,20 @@ import { build } from "../../node_modules/compiler";
 import { IDENTIFIER_KIND_FUNCTION } from "../../node_modules/codegen/name";
 import { compileModules } from "./compile";
 
+function functionIdentifierCount(context: Awaited<ReturnType<typeof compileModules>>): number {
+  const modules = context.currentParseContext?.moduleContexts ?? [];
+  let count = 0;
+  for (const module of modules)
+    count += module.identifierKinds?.filter(kind => kind === IDENTIFIER_KIND_FUNCTION).length ?? 0;
+  return count;
+}
+
 test("lowers a namespace import to an exported module function", async () => {
   const context = await compileModules({
     "math.ts": "export function double(value: number) { return value * 2; }",
     "entry.ts": 'import * as math from "./math"; math.double(21);',
   });
-  expect(context.identifierKinds.filter(kind => kind === IDENTIFIER_KIND_FUNCTION)).toHaveLength(1);
+  expect(functionIdentifierCount(context)).toBe(1);
   expect(context.functionReferenceIdentifiers).toEqual([]);
   expect(context.objectLayouts).toEqual([]);
   expect(context.instructs.length).toBeGreaterThan(0);
@@ -23,7 +31,7 @@ test("keeps identical namespace members distinct across modules", async () => {
     "second.ts": "export function api() { return 2; }",
     "entry.ts": 'import * as first from "./first"; import * as second from "./second"; first.api(); second.api();',
   });
-  expect(context.identifierKinds.filter(kind => kind === IDENTIFIER_KIND_FUNCTION)).toHaveLength(2);
+  expect(functionIdentifierCount(context)).toBe(2);
   expect(context.functionReferenceIdentifiers).toEqual([]);
   expect(context.instructs.length).toBeGreaterThan(0);
 });
@@ -43,7 +51,7 @@ test("resolves named import aliases through parent childIdentifiers", async () =
     "math.ts": "export function double(value: number) { return value * 2; }",
     "entry.ts": 'import { double as twice } from "./math"; twice(21);',
   });
-  expect(context.identifierKinds.filter(kind => kind === IDENTIFIER_KIND_FUNCTION)).toHaveLength(1);
+  expect(functionIdentifierCount(context)).toBe(1);
   expect(context.functionReferenceIdentifiers).toEqual([]);
   expect(context.instructs.length).toBeGreaterThan(0);
 });

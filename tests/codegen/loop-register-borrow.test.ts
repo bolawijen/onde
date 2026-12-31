@@ -66,7 +66,7 @@ test("loop promotion does not spill cached globals when the base pool is suffici
 });
 
 test("loop promotion adds all free callee-saved registers when no globals own them", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const registers = [8, 9, 6, 7, 2];
   borrowGlobalRegisters(ctx, [], 10, registers, [], []);
   expect(registers).toEqual([8, 9, 6, 7, 2, 3, 12, 13, 14, 15]);
