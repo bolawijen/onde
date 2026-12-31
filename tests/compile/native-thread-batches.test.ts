@@ -7,8 +7,10 @@ test("native Thread handles can be started before joining the batch", async () =
     const workers = [];
     workers.push(new Thread(run, 40));
     workers.push(new Thread(run, 41));
-    const first = workers[0].asyncJoin();
-    const second = workers[1].asyncJoin();
+    const firstWorker = workers[0];
+    const secondWorker = workers[1];
+    const first = firstWorker.asyncJoin();
+    const second = secondWorker.asyncJoin();
     if (first !== 41 || second !== 42) process.exit(3);
   `);
   expect(result.exitCode).toBe(0);
