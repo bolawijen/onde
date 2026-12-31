@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile, compileAndRun } from "../harness";
 import { moduleDefinitions } from "../../node_modules/global";
-import { resolveGlobalMember } from "../../node_modules/codegen/global-modules";
+import { resolveGlobalMember, resolveGlobalObjectMember } from "../../node_modules/codegen/global-modules";
+import { env } from "../../node_modules/global/process";
 import { createContext } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { resolveNumberConstant } from "../../node_modules/global/Number";
@@ -57,13 +58,21 @@ test("internal API resolvers stay out of runtime module members", () => {
     const start = modules[2][index];
     return modules[4].slice(start, start + modules[3][index]);
   };
-  expect(memberNames("process")).not.toContain("env");
+  expect(memberNames("process")).toContain("env");
   expect(memberNames("process")).not.toContain("resolveEnvironmentConstant");
   for (const name of [
     "Int8Array", "Uint8Array", "Int16Array", "Uint16Array",
     "Int32Array", "Uint32Array", "Uint64Array",
   ])
     expect(memberNames(name)).not.toContain("resolveBytesPerElementConstant");
+});
+
+test("process env stays registered as an object value", () => {
+  const context = createContext();
+  const processId = writeIntern("process", context);
+  const envId = writeIntern("env", context);
+  expect(resolveGlobalMember(processId, envId, context)).toBeUndefined();
+  expect(resolveGlobalObjectMember(processId, envId, context)).toBe(env);
 });
 
 test("global compile-time constants resolve from owning API modules", () => {
