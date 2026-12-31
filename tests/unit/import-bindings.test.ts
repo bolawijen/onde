@@ -15,8 +15,8 @@ test("namespace import reads public aliases from the target ParseContext exports
   parseCtx.namespaceImportNameIds = [namespaceId];
   parseCtx.namespaceImportModules = [2];
   parseCtx.moduleContexts = [firstModule, importedModule];
-  firstModule.exports = [writeIntern("privateName", compileCtx)];
-  importedModule.exports = [
+  firstModule.exportAliases = [writeIntern("privateName", compileCtx)];
+  importedModule.exportAliases = [
     writeIntern("publicName", compileCtx),
     writeIntern("anotherName", compileCtx),
   ];

@@ -5,10 +5,10 @@ import type { ParseContext } from "../../node_modules/parser/lexer";
 import { linkReExports } from "../../node_modules/compiler/re-exports";
 
 function moduleContext(
-  exports: number[], ids: number[], modules: number[], forwards: number[],
+  exportAliases: number[], ids: number[], modules: number[], forwards: number[],
 ): ParseContext {
   const parseCtx = createParseContext(new Bytes());
-  parseCtx.exports = exports;
+  parseCtx.exportAliases = exportAliases;
   parseCtx.exportIds = ids;
   parseCtx.exportModules = modules;
   parseCtx.forwardModules = forwards;
@@ -21,7 +21,7 @@ test("re-export resolves a module-local public alias to its final binding", () =
 
   linkReExports([entry, math], ["entry.ts", "math.ts"], id => String(id));
 
-  expect(entry.exports).toEqual([10]);
+  expect(entry.exportAliases).toEqual([10]);
   expect(entry.exportIds).toEqual([30]);
   expect(entry.exportModules).toEqual([2]);
   expect(entry.forwardModules).toEqual([-1]);
