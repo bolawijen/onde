@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readIntern } from "../../node_modules/codegen/name";
 import { env } from "../../node_modules/global/process";
 import { compile } from "../harness";
+import { PROP_FUNCTION } from "../../node_modules/codegen/tables";
+import { writeIntern } from "../../node_modules/codegen/name";
 
 function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
   const previous = process.env.NODE_ENV;
@@ -14,6 +16,25 @@ function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
     else process.env.NODE_ENV = previous;
   }
 }
+
+test("object literal getter and setter share one accessor property", () => {
+  const ctx = compile(`
+    const env = {
+      get NODE_ENV(): string { return ""; },
+      set NODE_ENV(value: string | undefined) {},
+    };
+  `);
+  const envId = writeIntern("env", ctx);
+  const keyId = writeIntern("NODE_ENV", ctx);
+  const layout = ctx.objectLayouts[envId] ?? -1;
+  const start = ctx.objectPropStarts[layout];
+  const slot = ctx.objectPropNames.indexOf(keyId, start);
+
+  expect(layout).toBeGreaterThanOrEqual(0);
+  expect(slot).toBeLessThan(start + ctx.objectPropCounts[layout]);
+  expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FUNCTION);
+  expect(ctx.objectPropValues[slot]).toBe(3);
+});
 
 test("process env NODE_ENV is an accessor pair", () => {
   const descriptor = Object.getOwnPropertyDescriptor(env, "NODE_ENV");
