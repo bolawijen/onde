@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { binOpOf, compoundOpOf, BIN_ADD, BIN_SHL, BIN_SHR, BIN_USHR } from "../../node_modules/codegen/ops";
+import { binOpOf, compoundOpOf, usesImmediateRightOperand, BIN_ADD, BIN_SHL, BIN_SHR, BIN_USHR } from "../../node_modules/codegen/ops";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { compile } from "../harness";
 
@@ -25,4 +25,10 @@ test("variable shifts lower through the count register", () => {
   const ctx = compile("let value = 8; let amount = 2; const shifted = value >>> amount;");
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(ctx.instructs.length).toBeGreaterThan(0);
+});
+
+test("multiply and divide accept immediate right operands", () => {
+  expect(usesImmediateRightOperand(SyntaxKind.AsteriskToken)).toBe(true);
+  expect(usesImmediateRightOperand(SyntaxKind.SlashToken)).toBe(true);
+  expect(usesImmediateRightOperand(SyntaxKind.PlusToken)).toBe(false);
 });

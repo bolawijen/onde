@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fold } from "../../node_modules/codegen/value-constants";
+import { fold, isNullishConstant, UNDEFINED_VALUE } from "../../node_modules/codegen/value-constants";
 import { SyntaxKind } from "../../node_modules/syntax";
 import {
   readNumericConstant, resetNumericConstants, writeIntern, writeNumericConstant,
@@ -40,4 +40,11 @@ test("reset clears numeric constants without deleting identifier rows", () => {
   expect(readNumericConstant(id, ctx)).toBeUndefined();
   writeNumericConstant(id, 7, ctx);
   expect(readNumericConstant(id, ctx)).toBe(7);
+});
+
+test("nullish constant detection groups null and the undefined sentinel", () => {
+  expect(isNullishConstant(null)).toBe(true);
+  expect(isNullishConstant(UNDEFINED_VALUE)).toBe(true);
+  expect(isNullishConstant(0)).toBe(false);
+  expect(isNullishConstant(undefined)).toBe(false);
 });
