@@ -28,7 +28,7 @@ function tokenKind(kind: ParserKind): number {
   if (mapped >= 0) return mapped;
   if (kind >= ParserKind.FirstKeyword && kind <= ParserKind.LastKeyword)
     return SyntaxKind.Identifier;
-  throw new SyntaxError("unsupported token " + kind);
+  throw new SyntaxError("unsupported token " + (ParserKind[kind] ?? "UnknownToken"));
 }
 
 /** Feed a Stage0 syntax tree into the byte-oriented selfhost reader. */
