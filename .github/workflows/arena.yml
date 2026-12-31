@@ -30,7 +30,7 @@ jobs:
         run: bun install
 
       - name: Build native compiler from fixed Stage0 entry
-        run: bun run build:onde
+        run: npx --yes tsx ./stage0/bootstrap-seed.ts
 
       - name: Install tsn v0.5.2
         run: |
