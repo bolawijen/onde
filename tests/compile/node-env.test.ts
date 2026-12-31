@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { readIntern } from "../../node_modules/codegen/name";
+import { env } from "../../node_modules/global/process";
 import { compile } from "../harness";
 
 function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
@@ -13,6 +14,23 @@ function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
     else process.env.NODE_ENV = previous;
   }
 }
+
+test("process env NODE_ENV is an accessor pair", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(env, "NODE_ENV");
+
+  expect(typeof descriptor?.get).toBe("function");
+  expect(typeof descriptor?.set).toBe("function");
+});
+
+test("process env NODE_ENV setter updates the host environment", () => {
+  const previous = process.env.NODE_ENV;
+  try {
+    env.NODE_ENV = "onde-accessor-test";
+    expect(env.NODE_ENV).toBe("onde-accessor-test");
+  } finally {
+    env.NODE_ENV = previous;
+  }
+});
 
 test("source NODE_ENV comparisons lower in either operand order", () => {
   for (const source of [
