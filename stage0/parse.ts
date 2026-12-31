@@ -35,7 +35,8 @@ function tokenKind(kind: ParserKind): number {
 /** Feed a Stage0 syntax tree into the byte-oriented selfhost reader. */
 export function adaptSourceFile(file: SourceFile): ParseContext {
   const text = file.text;
-  const parseCtx = createParseContext(new Bytes(new TextEncoder().encode(text)));
+  const source = new TextEncoder().encode(text);
+  const parseCtx = createParseContext(Bytes(source));
   const kinds = parseCtx.tokenKinds = new Bytes();
   const starts: number[] = parseCtx.tokenStarts = [];
   const ends: number[] = parseCtx.tokenEnds = [];
