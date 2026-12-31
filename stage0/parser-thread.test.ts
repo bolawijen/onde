@@ -16,10 +16,7 @@ test("Stage0 Worker shim returns parser results in parallel columns", async () =
     writeFileSync(first, 'export function first() { return 1; }');
     writeFileSync(second, 'export function second() { return 2; }');
 
-    const results = await parseParserTasks({
-      sourcePaths: [first, second],
-      sourceIds: [0, 1],
-    });
+    const results = await parseParserTasks([[first, second], [0, 1]]);
 
     expect(results.sourceIds).toEqual([0, 1]);
     expect(results.exportCounts).toEqual([1, 1]);
@@ -37,7 +34,7 @@ test("Stage0 Worker shim returns parser results in parallel columns", async () =
 
 test("parser worker failure is reported in its error column", async () => {
   const missing = join(tmpdir(), "onde-parser-thread-missing.ts");
-  const results = await parseParserTasks({ sourcePaths: [missing], sourceIds: [4] });
+  const results = await parseParserTasks([[missing], [4]]);
   expect(results.sourceIds).toEqual([4]);
   expect(results.errors[0]).toContain(missing);
   expect(results.sources[0]).toBeUndefined();
@@ -51,10 +48,7 @@ test("parser worker flattens specifier columns with source ranges", async () => 
     writeFileSync(entry, 'import "./leaf";');
     writeFileSync(leaf, "export function leaf() { return 7; }");
 
-    const results = await parseParserTasks({
-      sourcePaths: [entry, leaf],
-      sourceIds: [8, 9],
-    });
+    const results = await parseParserTasks([[entry, leaf], [8, 9]]);
 
     expect(results.sourceIds).toEqual([8, 9]);
     expect(results.specifierCounts).toEqual([1, 0]);

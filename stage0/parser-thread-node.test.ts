@@ -16,10 +16,7 @@ test("Node worker shim parses independent source files into result columns", asy
     await writeFile(first, "export function first() { return 1; }");
     await writeFile(second, "export function second() { return 2; }");
 
-    const results = await parseParserTasks({
-      sourcePaths: [first, second],
-      sourceIds: [0, 1],
-    });
+    const results = await parseParserTasks([[first, second], [0, 1]]);
 
     assert.deepEqual(results.sourceIds, [0, 1]);
     assert.deepEqual(results.exportCounts, [1, 1]);
