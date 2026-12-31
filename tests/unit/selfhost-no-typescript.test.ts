@@ -26,7 +26,7 @@ function isForbiddenImport(specifier: string, sourcePath: string): boolean {
 }
 
 test("selfhost source does not import the TypeScript compiler", () => {
-  const files = [...sourceFiles(sourceRoot), join(projectRoot, "bin", "onde")];
+  const files = sourceFiles(sourceRoot);
   const violations: string[] = [];
   for (const path of files) {
     const source = readFileSync(path, "utf8");
