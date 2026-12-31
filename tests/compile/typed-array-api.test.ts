@@ -370,6 +370,23 @@ test("Uint32Array slice allocations retain their length header", async () => {
 });
 
 
+test("Uint8Array.set uses the runtime length of a dynamically allocated receiver", async () => {
+  const program = await compileAndRun(`
+    function requestedLength(): number {
+      return 3;
+    }
+    const target = new Uint8Array(requestedLength());
+    const source = new Uint8Array([7, 11]);
+    target.set(source);
+    console.log(target.length);
+    console.log(target.byteLength);
+  `);
+
+  expect(program.exitCode).toBe(0);
+  expect(program.stdout).toBe("3\\n3\\n");
+  expect(program.stderr).toBe("");
+});
+
 test("typed-array namespaces keep stable exported members and callbacks", () => {
   const properties = [
     "constructor", "from", "of", "set", "fill", "subarray", "copyWithin",
