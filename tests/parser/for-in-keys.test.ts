@@ -24,3 +24,12 @@ test("for-in keeps zero as an integer index but not a leading-zero key", () => {
     "0", "1", "00", "01",
   ]);
 });
+
+test("for-in orders both children of each numeric subtree without changing the input", () => {
+  const keys = ["x", "7", "002", "9", "4", "1", "0", "6", "2", "y", "8", "3", "5"];
+  const original = keys.slice();
+  expect(orderedObjectKeys(keys)).toEqual([
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "x", "002", "y",
+  ]);
+  expect(keys).toEqual(original);
+});
