@@ -4,6 +4,7 @@ import { env } from "../../node_modules/global/process";
 import { compile } from "../harness";
 import { PROP_FUNCTION } from "../../node_modules/codegen/tables";
 import { writeIntern } from "../../node_modules/codegen/name";
+import { processEnvironmentConstant } from "../../node_modules/codegen/environment";
 
 function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
   const previous = process.env.NODE_ENV;
@@ -34,6 +35,21 @@ test("object literal getter and setter share one accessor property", () => {
   expect(slot).toBeLessThan(start + ctx.objectPropCounts[layout]);
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_FUNCTION);
   expect(ctx.objectPropValues[slot]).toBe(3);
+});
+
+test("process environment resolver reads only process.env.NODE_ENV", () => {
+  const ctx = compile("");
+  const moduleId = writeIntern("process.env", ctx);
+  const memberId = writeIntern("NODE_ENV", ctx);
+  const previous = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "onde-resolver";
+    expect(processEnvironmentConstant(moduleId, memberId, ctx)).toBe("onde-resolver");
+    expect(processEnvironmentConstant(writeIntern("process", ctx), memberId, ctx)).toBeUndefined();
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
 });
 
 test("process env NODE_ENV is an accessor pair", () => {
