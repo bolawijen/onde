@@ -175,3 +175,14 @@ test("dynamic nested array indexes preserve live parameters across array identit
   `);
   expect(result).toEqual({ exitCode: 0, stdout: "59\n", stderr: "" });
 });
+
+test("Array.push stores an explicit undefined between numeric elements", async () => {
+  const result = await compileAndRun(`
+    const values = [7];
+    const length = values.push(undefined, 13);
+    if (length === 3 && values[0] === 7 && values[1] === undefined && values[2] === 13)
+      process.exit(67);
+    process.exit(68);
+  `);
+  expect(result.exitCode).toBe(67);
+});
