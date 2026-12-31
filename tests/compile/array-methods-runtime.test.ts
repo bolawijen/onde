@@ -201,3 +201,18 @@ test("an empty string array can be searched before its first push", async () => 
   `);
   expect(result.exitCode).toBe(47);
 });
+
+test("generic string array annotations preserve content-based searches", async () => {
+  const result = await compileAndRun(`
+    function find(names: ReadonlyArray<string>, key: string) {
+      return names.indexOf(key);
+    }
+    const names: Array<string> = [];
+    names.push("first");
+    names.push("second");
+    if (!names.includes(Bun.argv[2])) process.exit(1);
+    if (find(names, Bun.argv[2]) !== 1) process.exit(2);
+    process.exit(0);
+  `, { args: ["second"] });
+  expect(result.exitCode).toBe(0);
+});
