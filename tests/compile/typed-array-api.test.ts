@@ -383,7 +383,7 @@ test("Uint8Array.set uses the runtime length of a dynamically allocated receiver
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("3\\n3\\n");
+  expect(program.stdout).toBe("3\n3\n");
   expect(program.stderr).toBe("");
 });
 
