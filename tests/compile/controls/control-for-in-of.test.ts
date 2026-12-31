@@ -129,3 +129,17 @@ test("for-of statement iterates string literal characters in order", async () =>
   expect(result.stdout).toBe(["h", "i", ""].join(String.fromCharCode(10)));
   expect(result.stderr).toBe("");
 });
+
+test("for-of over a literal keeps surrogate pairs together and honors continue and break", async () => {
+  const result = await compileAndRun(`
+    for (const character of "é🌱a") {
+      console.log(character);
+      continue;
+    }
+    for (const character of "xy") {
+      console.log(character);
+      break;
+    }
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "é\n🌱\na\nx\n", stderr: "" });
+});
