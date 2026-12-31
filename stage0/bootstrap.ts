@@ -3,10 +3,8 @@
 import { spawn } from "node:child_process";
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { bunExecutableCandidates, bunThreadArguments } from "./bootstrap-runtime";
 
 const repoRoot = process.cwd();
-const stage0Entry = resolve(repoRoot, "bin", "stage0");
 const compilerOutput = resolve(repoRoot, "bin", "onde");
 const compilerSource = resolve(repoRoot, "node_modules", "onde", "index.ts");
 const smokeSource = resolve(repoRoot, "tests", "bootstrap-smoke.ts");
@@ -18,44 +16,6 @@ function assertNativeHostSupported(): void {
       "add the host object format and ABI backend before enabling this host",
     );
   }
-}
-
-async function findBunRuntime(): Promise<string> {
-  if (process.versions.bun !== undefined) return process.execPath;
-
-  for (const candidate of bunExecutableCandidates(process.platform, process.env.PATH)) {
-    try {
-      await access(candidate);
-      return candidate;
-    } catch {
-      // Continue searching PATH entries.
-    }
-  }
-
-  throw new Error(
-    "Bun was not found on PATH. Install Bun to run Stage0; " +
-    "then invoke this script with either 'bunx tsx stage0/bootstrap.ts' or " +
-    "'npx --yes tsx stage0/bootstrap.ts'.",
-  );
-}
-
-async function run(label: string, executable: string, args: string[]): Promise<void> {
-  await new Promise<void>((resolveRun, rejectRun) => {
-    const child = spawn(executable, args, {
-      cwd: repoRoot,
-      stdio: "inherit",
-      windowsHide: true,
-    });
-    child.once("error", (error) => rejectRun(new Error(`${label} could not start: ${error.message}`)));
-    child.once("close", (code, signal) => {
-      if (code === 0) {
-        resolveRun();
-        return;
-      }
-      const status = signal === null ? `exit code ${code}` : `signal ${signal}`;
-      rejectRun(new Error(`${label} failed with ${status}`));
-    });
-  });
 }
 
 async function runCompiler(
@@ -140,9 +100,8 @@ async function requireSameArtifact(left: string, right: string): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
-  const bunRuntime = await findBunRuntime();
   if (process.argv.includes("--check-runtime")) {
-    console.log(`bootstrap launcher ready: ${bunRuntime}`);
+    console.log(`bootstrap launcher ready: ${process.execPath}`);
     return;
   }
 
@@ -158,18 +117,12 @@ async function bootstrap(): Promise<void> {
   const stage3Smoke = join(tempRoot, "stage3-smoke");
   const stage4 = join(tempRoot, "stage4");
   const stage4Smoke = join(tempRoot, "stage4-smoke");
-  const threadAvailable =
-    typeof (globalThis as typeof globalThis & { Thread?: unknown }).Thread === "function";
-  const runtimeArguments = bunThreadArguments(threadAvailable);
-  const seedEntry = threadAvailable
-    ? stage0Entry
-    : resolve(repoRoot, "stage0", "bootstrap-seed.ts");
 
-  // Stage0 is the only seed. Never execute a checked-in or stale bin/onde.
+  // Node.js runs the seed inline through tsx. Stage0 installs the Node worker shim.
   await rm(compilerOutput, { force: true });
-  await run("Stage0 building native Onde", bunRuntime, [
-    ...runtimeArguments, seedEntry,
-  ]);
+  await import("./bootstrap-seed");
+  if (process.exitCode !== undefined && process.exitCode !== 0)
+    throw new Error("Stage0 seed process failed");
   await requireArtifact(compilerOutput);
   await runCompiler("Stage1 compiling smoke test", compilerOutput, [
     smokeSource, "-o", stage1Smoke,
@@ -212,7 +165,6 @@ async function bootstrap(): Promise<void> {
   console.log(`bootstrap artifacts: ${tempRoot}`);
   console.log("source bootstrap passed: Stage0 -> Stage1 -> Stage2 -> Stage3 -> Stage4 (fixed point)");
 }
-
 
 void bootstrap().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));

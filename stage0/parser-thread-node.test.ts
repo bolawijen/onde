@@ -1,0 +1,31 @@
+import { strict as assert } from "node:assert";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { parseParserTasks } from "../node_modules/compiler/parser-jobs";
+import { installThreadShim } from "./thread-shim";
+
+installThreadShim();
+
+test("Node worker shim parses independent source files into result columns", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "onde-node-parser-thread-"));
+  try {
+    const first = join(directory, "first.ts");
+    const second = join(directory, "second.ts");
+    await writeFile(first, "export function first() { return 1; }");
+    await writeFile(second, "export function second() { return 2; }");
+
+    const results = await parseParserTasks({
+      sourcePaths: [first, second],
+      sourceIds: [0, 1],
+    });
+
+    assert.deepEqual(results.sourceIds, [0, 1]);
+    assert.deepEqual(results.exportCounts, [1, 1]);
+    assert.deepEqual(results.exportNames, ["first", "second"]);
+    assert.ok(results.sources.every(source => source instanceof Uint8Array));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

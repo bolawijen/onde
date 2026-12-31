@@ -52,8 +52,11 @@ jobs:
       - name: Verify Npx bootstrap launcher
         run: npx --yes tsx ./stage0/bootstrap.ts --check-runtime
 
+      - name: Run Node Stage0 worker shim test
+        run: npx --yes tsx --test ./stage0/parser-thread-node.test.ts
+
       - name: Build native compiler from fixed Stage0 entry
-        run: bun run build:onde
+        run: npx --yes tsx ./stage0/bootstrap-seed.ts
 
       - name: Smoke-test native compiler output
         run: |
@@ -62,4 +65,4 @@ jobs:
 
       - name: Verify compiler bootstrap
         if: always()
-        run: bun run bootstrap
+        run: npx --yes tsx ./stage0/bootstrap.ts

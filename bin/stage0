@@ -1,2 +1,5 @@
 #!/usr/bin/env bun
-import "../stage0/stage0.ts";
+import { installThreadShim } from "../stage0/thread-shim";
+
+installThreadShim();
+await import("../stage0/stage0.ts");

@@ -1,32 +1,27 @@
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test } from "bun:test";
-import { bunExecutableCandidates, bunThreadArguments } from "../../stage0/bootstrap-runtime";
+import { nodeWorkerExecArguments } from "../../stage0/bootstrap-runtime";
 
-test("bootstrap resolves Bun from Unix PATH when launched by npx/Node", () => {
-  expect(bunExecutableCandidates("linux", "/usr/local/bin:/opt/bun/bin")).toEqual([
-    "/usr/local/bin/bun",
-    "/opt/bun/bin/bun",
-  ]);
+test("Node parser workers inherit the ESM TypeScript loader", () => {
+  const args = ["--import", "file:///cache/tsx/dist/loader.mjs"];
+  expect(nodeWorkerExecArguments(args)).toEqual(args);
 });
 
-test("bootstrap resolves the native Bun executable from Windows PATH", () => {
-  expect(bunExecutableCandidates("win32", "C:\\Bun;D:\\Tools\\bun\\bin")).toEqual([
-    "C:\\Bun\\bun.exe",
-    "D:\\Tools\\bun\\bin\\bun.exe",
-  ]);
+test("Node parser workers inherit CommonJS preload flags", () => {
+  const args = ["--require", "/cache/tsx/dist/preflight.cjs"];
+  expect(nodeWorkerExecArguments(args)).toEqual(args);
 });
 
-test("bootstrap resolves Bun from macOS PATH", () => {
-  expect(bunExecutableCandidates("darwin", "/opt/homebrew/bin:/usr/local/bin")).toEqual([
-    "/opt/homebrew/bin/bun",
-    "/usr/local/bin/bun",
-  ]);
+test("Node parser workers accept an empty runtime argument list", () => {
+  expect(nodeWorkerExecArguments([])).toEqual([]);
 });
 
-test("bootstrap forwards the shared-memory thread flag to the seed compiler", () => {
-  expect(bunThreadArguments(true)).toEqual(["--useJSThreads"]);
-  expect(bunThreadArguments(false)).toEqual([]);
+test("Node worker arguments are copied before creating a worker", () => {
+  const args = ["--import", "tsx/loader"];
+  const workerArgs = nodeWorkerExecArguments(args);
+  workerArgs.push("--trace-warnings");
+  expect(args).toEqual(["--import", "tsx/loader"]);
 });
 
 test("runtime check does not report a completed source bootstrap", async () => {
