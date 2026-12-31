@@ -88,7 +88,7 @@ export class ThreadShim implements ParserThread {
   constructor(run: typeof parseParserTask, tasks: ParserTaskColumns) {
     if (run !== parseParserTask)
       throw new TypeError("Stage0 Thread shim only supports parser tasks");
-    if (tasks[0].length !== taskIds.length)
+    if (tasks[0].length !== tasks[1].length)
       throw new RangeError("parser task columns have different lengths");
     this.result = typeof globalThis.Worker === "function"
       ? runWebWorker(tasks)
