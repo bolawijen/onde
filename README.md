@@ -28,7 +28,7 @@ Run the source bootstrap with Bun directly, or invoke the same TypeScript orches
     bunx tsx ./stage0/bootstrap.ts
     npx --yes tsx ./stage0/bootstrap.ts
 
-The bootstrap launches `bin/stage0` under Bun. Stage0 builds `node_modules/onde/index.ts` into `bin/onde`; the generated native compiler then builds Stage2, Stage3, and Stage4. The Node launcher runs Stage0 through `tsx`. Generated stages use Linux x86-64 ELF and run on Linux x86-64 hosts.
+The bootstrap launches Stage0 under Bun (directly when native `Thread` is available, otherwise through the Stage0 Thread shim). Stage0 builds `node_modules/onde/index.ts` into `bin/onde`; the generated native compiler then builds Stage2, Stage3, and Stage4. The Node launcher runs Stage0 through `tsx`. Generated stages use Linux x86-64 ELF and run on Linux x86-64 hosts.
 
 ## Build the native compiler
 
@@ -36,9 +36,9 @@ Generate `bin/onde` from Stage0 (the output is ignored by Git):
 
     bun run build:onde
 
-Or invoke Stage0 directly:
+Or invoke the Stage0 seed wrapper directly (including its Thread fallback):
 
-    bun ./bin/stage0 ./node_modules/onde/index.ts -o ./bin/onde
+    bun ./stage0/bootstrap-seed.ts ./node_modules/onde/index.ts -o ./bin/onde
 
 ## Build a program
 
