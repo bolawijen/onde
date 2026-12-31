@@ -19,7 +19,7 @@ function validateResult(result: ParserResultColumns, tasks: ParserTaskColumns): 
   if (!isParserResultColumns(
     result.sourcePaths, result.sourceIds, result.requiresGlobalStorage,
     result.sources, result.errors, result.specifierStarts, result.specifierCounts,
-    result.specifiers, result.specifierTotals, result.exportStarts, result.exportCounts,
+    result.specifiers, result.specifierTotals, result.exportCounts,
     result.exportAliases, result.exportIds, result.exportSpecifiers, result.exportTotals,
   ) || result.sourceIds.length !== taskIds.length)
     throw new TypeError("parser worker returned invalid result columns");

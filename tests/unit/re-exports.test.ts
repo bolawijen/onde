@@ -1,30 +1,38 @@
 import { expect, test } from "bun:test";
+import { Bytes } from "../../node_modules/bytes";
+import { createParseContext } from "../../node_modules/parser/parse";
+import type { ParseContext } from "../../node_modules/parser/lexer";
 import { linkReExports } from "../../node_modules/compiler/re-exports";
 
-test("re-export resolves an imported module ID and preserves its public alias", () => {
-  const aliases = [10, 20];
-  const ids = [20, 30];
-  const modules = [0, 0];
-  const edges = [2, -1];
+function moduleContext(
+  exports: number[], ids: number[], modules: number[], forwards: number[],
+): ParseContext {
+  const parseCtx = createParseContext(new Bytes());
+  parseCtx.exports = exports;
+  parseCtx.exportIds = ids;
+  parseCtx.exportModules = modules;
+  parseCtx.forwardModules = forwards;
+  return parseCtx;
+}
 
-  linkReExports([0, 1, 2], aliases, ids, modules, edges,
-    ["entry.ts", "math.ts"], id => String(id));
+test("re-export resolves a module-local public alias to its final binding", () => {
+  const entry = moduleContext([10], [20], [0], [2]);
+  const math = moduleContext([20], [30], [0], [-1]);
 
-  expect(aliases).toEqual([10, 20]);
-  expect(ids).toEqual([30, 30]);
-  expect(modules).toEqual([2, 0]);
-  expect(edges).toEqual([-1, -1]);
+  linkReExports([entry, math], ["entry.ts", "math.ts"], id => String(id));
+
+  expect(entry.exports).toEqual([10]);
+  expect(entry.exportIds).toEqual([30]);
+  expect(entry.exportModules).toEqual([2]);
+  expect(entry.forwardModules).toEqual([-1]);
 });
 
 test("module ID one is distinct from the this sentinel", () => {
-  const aliases = [10, 20];
-  const ids = [11, 10];
-  const modules = [0, 0];
-  const edges = [-1, 1];
+  const entry = moduleContext([10], [11], [0], [-1]);
+  const math = moduleContext([20], [10], [0], [1]);
 
-  linkReExports([0, 1, 2], aliases, ids, modules, edges,
-    ["entry.ts", "math.ts"], id => String(id));
+  linkReExports([entry, math], ["entry.ts", "math.ts"], id => String(id));
 
-  expect(modules).toEqual([0, 1]);
-  expect(ids).toEqual([11, 11]);
+  expect(math.exportModules).toEqual([1]);
+  expect(math.exportIds).toEqual([11]);
 });
