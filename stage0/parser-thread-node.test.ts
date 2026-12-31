@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseParserTasks } from "../node_modules/compiler/parser-jobs";
+import { createParserResultColumns } from "../node_modules/compiler/parser-columns";
 import { installThreadShim } from "./thread-shim";
 
 installThreadShim();
@@ -16,7 +17,8 @@ test("Node worker shim parses independent source files into result columns", asy
     await writeFile(first, "export function first() { return 1; }");
     await writeFile(second, "export function second() { return 2; }");
 
-    const results = await parseParserTasks([[first, second], [0, 1]]);
+    const results = createParserResultColumns(2);
+    await parseParserTasks([[first, second], [0, 1]], results);
 
     assert.deepEqual(results.sourceIds, [0, 1]);
     assert.deepEqual(results.exportCounts, [1, 1]);
