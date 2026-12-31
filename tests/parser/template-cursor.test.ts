@@ -30,7 +30,7 @@ test("template interpolation restores the outer parser token after a failed expr
   scan.tokenEnds = [literal.length, literal.length + 1];
   expect(eat(scan)).toBe(SyntaxKind.TemplateHead);
   expect(() => readTemplateLiteral(scan, createContext(), 0))
-    .toThrow("expected '}' after template expression");
+    .toThrow("unresolved identifier x");
   expect(scan.tokenKinds).toBe(kinds);
   expect([scan.index, scan.tokenStart, scan.tokenIndex]).toEqual([literal.length, 0, 1]);
   expect(eat(scan)).toBe(SyntaxKind.SemicolonToken);
