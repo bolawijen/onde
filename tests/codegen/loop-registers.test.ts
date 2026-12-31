@@ -37,7 +37,7 @@ test("scalar loops promote five spilled globals and restore their data homes on 
   expect(patches).toEqual([]);
   expect(code.includes(Buffer.from([0x48, 0x83, 0xec, 8]))).toBe(false);
   for (const name of ["x", "y", "z", "w", "i"]) {
-    const row = ctx.globalNameLocations[readIntern(name, ctx)];
+    const row = ctx.currentParseContext!.globalNameLocations![readIntern(name, ctx)];
     expect(ctx.nameLocationKinds[row]).toBe(NAME_LOCATION_GLOBAL);
     expect(ctx.nameLocationRegisters[row]).toBe(-1);
     const offset = ctx.nameLocationOffsets[row];
@@ -49,7 +49,7 @@ test("scalar loops promote five spilled globals and restore their data homes on 
 test("break and continue share the loop homes, with no writeback for read-only inputs", () => {
   const { ctx, patches, end } = loop("if (i === 2) continue; x = x + y; if (x > 30) break;");
   expect(patches).toEqual([]);
-  const offset = ctx.nameLocationOffsets[ctx.globalNameLocations[readIntern("y", ctx)]];
+  const offset = ctx.nameLocationOffsets[ctx.currentParseContext!.globalNameLocations![readIntern("y", ctx)]];
   expect(ctx.patchIndexes.filter((index, i) => index === offset && ctx.patchOffsets[i] > end)).toHaveLength(1);
 });
 

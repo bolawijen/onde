@@ -2,12 +2,20 @@ import { expect, test } from "bun:test";
 import { compile } from "../harness";
 import { UINT8_ARRAY_KIND } from "../../node_modules/codegen/builtin-values";
 import { allocArrayBufferById, allocBytesFromCString, allocDynamicBytes, allocTypedArrayByName, ensureByteInstanceLayout } from "../../node_modules/codegen/bytes";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 import { readIntern, writeGlobalNameRegister, writeIntern, writeNameLocation } from "../../node_modules/codegen/name";
 import { objectPropertySlot, PROP_BOOLEAN, PROP_NUMBER, PROP_OBJECT } from "../../node_modules/codegen/tables";
 
-test("byte instances share the buffer and length object layout", () => {
+function createSymbolContext() {
   const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}
+
+test("byte instances share the buffer and length object layout", () => {
+  const ctx = createSymbolContext();
   const layout = ensureByteInstanceLayout(ctx);
 
   expect(layout).toBeDefined();
@@ -23,7 +31,7 @@ test("byte instances share the buffer and length object layout", () => {
 });
 
 test("dynamic Bytes allocation records byte storage and starts empty", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   expect(allocDynamicBytes("bytes", 32, ctx)).toBe(true);
 
   const bytesId = readIntern("bytes", ctx);
@@ -35,12 +43,12 @@ test("dynamic Bytes allocation records byte storage and starts empty", () => {
 
 test("dynamic Bytes allocation rejects invalid capacities", () => {
   for (const capacity of [-1, 1.5, Number.MAX_SAFE_INTEGER]) {
-    expect(allocDynamicBytes("bytes", capacity, createContext())).toBe(false);
+    expect(allocDynamicBytes("bytes", capacity, createSymbolContext())).toBe(false);
   }
 });
 
 test("ArrayBuffer allocation records its fixed byte length", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const bufferId = writeIntern("buffer", ctx);
 
   expect(allocArrayBufferById(bufferId, 12, ctx)).toBe(true);
@@ -50,7 +58,7 @@ test("ArrayBuffer allocation records its fixed byte length", () => {
 });
 
 test("typed byte arrays retain their element width and count", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
 
   expect(allocTypedArrayByName("words", "Uint32Array", 4, ctx)).toBe(true);
   const wordsId = readIntern("words", ctx);
@@ -60,7 +68,7 @@ test("typed byte arrays retain their element width and count", () => {
 });
 
 test("Bytes allocation from a runtime C string registers byte storage", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const sourceId = writeIntern("source", ctx);
   writeGlobalNameRegister(sourceId, ctx);
   writeNameLocation(sourceId, ctx);

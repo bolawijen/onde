@@ -52,17 +52,20 @@ test("same identifier row in different ParseContexts keeps separate references",
 
   ctx.currentParseContext = second;
   const secondRow = ensureFunctionIdentifier(19, ctx);
-  defineFunction(19, 24, [], ctx);
-  patchFunctionReferences(secondRow, 24, ctx);
+  defineFunction(19, 0, [], ctx);
+  patchFunctionReferences(secondRow, 0, ctx);
   expect(secondRow).toBe(firstRow);
   expect(ctx.functionReferenceIdentifiers).toEqual([firstRow]);
   expect(ctx.functionReferenceModules).toEqual([0]);
 
+  ctx.currentParseContext = second;
+  expect(functionOffset(secondRow, ctx)).toBe(0);
   ctx.currentParseContext = first;
-  defineFunction(19, 40, [], ctx);
-  patchFunctionReferences(firstRow, 40, ctx);
+  const target = ctx.instructs.length;
+  defineFunction(19, target, [], ctx);
+  patchFunctionReferences(firstRow, target, ctx);
   expect(ctx.functionReferenceIdentifiers).toEqual([-1]);
-  expect(operand + 4 + getUint32(ctx.instructs, operand)).toBe(40);
+  expect(operand + 4 + getUint32(ctx.instructs, operand)).toBe(target);
 });
 
 test("function definition resolves every recorded call operand", () => {

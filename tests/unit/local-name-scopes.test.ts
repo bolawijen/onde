@@ -1,11 +1,19 @@
 import { expect, test } from "bun:test";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 import {
   pushLocalNameScope, popLocalNameScope, readLocalNameSlot, writeLocalNameSlot,
 } from "../../node_modules/codegen/name";
 
-test("local scopes reuse slot name IDs without a duplicate scope-name column", () => {
+function createSymbolContext() {
   const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}
+
+test("local scopes reuse slot name IDs without a duplicate scope-name column", () => {
+  const ctx = createSymbolContext();
   ctx.localNames = [];
 
   pushLocalNameScope(ctx);
