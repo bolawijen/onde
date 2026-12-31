@@ -163,3 +163,10 @@ describe("compile:if statement jump patching", () => {
   });
 
 });
+
+test("an unresolved condition does not mask a later syntax error", () => {
+  const source = "if (state.ready) {} ";
+  expect(compile(source).warningMessages).toContain("source IfStatement condition is unsupported");
+  expect(() => compile(source + "if (1 + ) {}")).toThrow("expected a value");
+  expect(() => compile(source + "let x = state.bad;")).toThrow("unresolved property state.bad");
+});
