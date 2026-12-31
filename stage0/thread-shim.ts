@@ -20,7 +20,7 @@ function validateResult(result: ParserResultColumns, tasks: ParserTaskColumns): 
     result.sourcePaths, result.sourceIds, result.requiresGlobalStorage,
     result.sources, result.errors, result.specifierStarts, result.specifierCounts,
     result.specifiers, result.specifierTotals, result.exportStarts, result.exportCounts,
-    result.exportNames, result.exportAliases, result.exportSpecifiers, result.exportTotals,
+    result.exportNames, result.exportTargets, result.exportSpecifiers, result.exportTotals,
   ) || result.sourceIds.length !== taskIds.length)
     throw new TypeError("parser worker returned invalid result columns");
   for (let i = 0; i < taskIds.length; i++) {
