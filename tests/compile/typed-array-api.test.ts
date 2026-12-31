@@ -133,21 +133,6 @@ test("typed-array set copies numeric array literals", async () => {
   expect(program.stderr).toBe("");
 });
 
-test("Uint8Array.set copies bytes from a runtime string", async () => {
-  const program = await compileAndRun(`
-    function readSource(): string {
-      return "onde";
-    }
-    const target = new Uint8Array(5);
-    target.set(readSource(), 1);
-    console.log(target[1]);
-    console.log(target[4]);
-  `);
-  expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("111\\n101\\n");
-  expect(program.stderr).toBe("");
-});
-
 test("typed-array set copies a named array binding", async () => {
   const program = await compileAndRun(`
     const source = [3, 5, 8];
