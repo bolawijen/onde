@@ -100,6 +100,13 @@ test("typed-array namespaces keep the shared method exports", () => {
   }
 });
 
+test("console registry exposes only JavaScript API methods", () => {
+  const moduleIndex = globalModules[0].indexOf("console");
+  const start = globalModules[2][moduleIndex];
+  const count = globalModules[3][moduleIndex];
+  expect(globalModules[4].slice(start, start + count)).toEqual(["log", "error"]);
+});
+
 test("unknown interned module names do not resolve global members", () => {
   const compileContext = createContext();
   const resolved = resolveGlobalNamespaceMember(
