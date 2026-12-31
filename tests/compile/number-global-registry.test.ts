@@ -4,7 +4,9 @@ import { moduleDefinitions } from "../../node_modules/global";
 import { resolveGlobalMember } from "../../node_modules/codegen/global-modules";
 import { createContext } from "../../node_modules/codegen/context";
 import { writeIntern } from "../../node_modules/codegen/name";
-import { resolveGlobalConstant } from "../../node_modules/symbols";
+import { resolveNumberConstant } from "../../node_modules/global/Number";
+import { resolveBytesPerElementConstant as resolveInt16ArrayBytes } from "../../node_modules/global/Int16Array";
+import { resolveBytesPerElementConstant as resolveUint64ArrayBytes } from "../../node_modules/global/Uint64Array";
 
 const modules = moduleDefinitions;
 const moduleIndex = modules[0].indexOf("Number");
@@ -49,14 +51,16 @@ test("codegen global lookup reads the flat member columns", () => {
 
 test("global compile-time constants resolve from SoA columns", () => {
   const context = createContext();
-  const resolve = (module: string, member: string) =>
-    resolveGlobalConstant(writeIntern(module, context), writeIntern(member, context), context);
+  const numberConstant = (member: string) =>
+    resolveNumberConstant(writeIntern("Number", context), writeIntern(member, context), context);
+  const typedArrayConstant = (resolve: typeof resolveInt16ArrayBytes, module: string) =>
+    resolve(writeIntern(module, context), writeIntern("BYTES_PER_ELEMENT", context), context);
 
-  expect(resolve("Number", "MAX_SAFE_INTEGER")).toBe(9007199254740991);
-  expect(resolve("Number", "MIN_SAFE_INTEGER")).toBe(-9007199254740991);
-  expect(resolve("Int16Array", "BYTES_PER_ELEMENT")).toBe(2);
-  expect(resolve("Uint64Array", "BYTES_PER_ELEMENT")).toBe(8);
-  expect(resolve("String", "BYTES_PER_ELEMENT")).toBeUndefined();
+  expect(numberConstant("MAX_SAFE_INTEGER")).toBe(9007199254740991);
+  expect(numberConstant("MIN_SAFE_INTEGER")).toBe(-9007199254740991);
+  expect(typedArrayConstant(resolveInt16ArrayBytes, "Int16Array")).toBe(2);
+  expect(typedArrayConstant(resolveUint64ArrayBytes, "Uint64Array")).toBe(8);
+  expect(numberConstant("BYTES_PER_ELEMENT")).toBeUndefined();
 });
 
 test("Number safe-integer constants lower at compile time", () => {
