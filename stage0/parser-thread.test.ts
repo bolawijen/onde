@@ -24,12 +24,7 @@ test("Stage0 Worker shim returns parser results in parallel columns", async () =
 
     expect(results.sourceIds).toEqual([0, 1]);
     expect(results.exportCounts).toEqual([1, 1]);
-    expect(results.exportAliases.slice(
-      results.exportStarts[0], results.exportStarts[0] + results.exportCounts[0],
-    )).toEqual(["first"]);
-    expect(results.exportAliases.slice(
-      results.exportStarts[1], results.exportStarts[1] + results.exportCounts[1],
-    )).toEqual(["second"]);
+    expect(results.exportAliases).toEqual(["first", "second"]);
     expect(results.sources.every(source => source instanceof Uint8Array)).toBe(true);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -65,9 +60,7 @@ test("parser worker flattens specifier columns with source ranges", async () => 
     const start = results.specifierStarts[0];
     expect(results.specifiers.slice(start, start + results.specifierCounts[0])).toEqual(["./leaf"]);
     expect(results.exportCounts).toEqual([0, 1]);
-    const exportStart = results.exportStarts[1];
-    expect(results.exportAliases.slice(exportStart, exportStart + results.exportCounts[1]))
-      .toEqual(["leaf"]);
+    expect(results.exportAliases).toEqual(["leaf"]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

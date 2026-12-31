@@ -16,7 +16,7 @@ export async function compileModules(files: Record<string, string>, entry = "ent
       writeFileSync(path, source);
     }
     const ctx = createContext();
-    await parseModuleGraph(join(root, entry), ctx, async path => {
+    await parseModuleGraph(join(root, entry), ctx, path => {
       const source = new Bytes(new TextEncoder().encode(readFileSync(path, "utf8")));
       return createParseContext(source);
     });

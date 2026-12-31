@@ -15,7 +15,7 @@ export async function compileStage0(source: string) {
   await parseModuleGraph(
     "/stage0-fixture.ts",
     context,
-    async () => adaptSourceFile(file),
+    () => adaptSourceFile(file),
   );
   return context;
 }
