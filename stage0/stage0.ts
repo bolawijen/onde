@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV !== "test") console.log("Stage0 built bin/onde.");
 }
 
-await main().catch(error => {
+export const build = main().catch(error => {
   const message = error instanceof Error ? error.message : String(error);
   console.error(`Stage0 compile error: ${message}`);
   process.exitCode = 1;

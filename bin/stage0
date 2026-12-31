@@ -2,4 +2,4 @@
 import { installThreadShim } from "../stage0/thread-shim";
 
 installThreadShim();
-await import("../stage0/stage0.ts");
+export const build = import("../stage0/stage0.ts").then(module => module.build);

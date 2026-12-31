@@ -120,7 +120,8 @@ async function bootstrap(): Promise<void> {
 
   // Node.js runs the seed inline through tsx. Stage0 installs the Node worker shim.
   await rm(compilerOutput, { force: true });
-  await import("./bootstrap-seed");
+  const seed = await import("./bootstrap-seed");
+  await seed.build;
   if (process.exitCode !== undefined && process.exitCode !== 0)
     throw new Error("Stage0 seed process failed");
   await requireArtifact(compilerOutput);
