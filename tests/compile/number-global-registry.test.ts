@@ -57,8 +57,13 @@ test("internal API resolvers stay out of runtime module members", () => {
     const start = modules[2][index];
     return modules[4].slice(start, start + modules[3][index]);
   };
+  expect(memberNames("process")).not.toContain("env");
   expect(memberNames("process")).not.toContain("resolveEnvironmentConstant");
-  expect(memberNames("Int16Array")).not.toContain("resolveBytesPerElementConstant");
+  for (const name of [
+    "Int8Array", "Uint8Array", "Int16Array", "Uint16Array",
+    "Int32Array", "Uint32Array", "Uint64Array",
+  ])
+    expect(memberNames(name)).not.toContain("resolveBytesPerElementConstant");
 });
 
 test("global compile-time constants resolve from owning API modules", () => {
