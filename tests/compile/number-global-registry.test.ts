@@ -30,6 +30,8 @@ test("Number registers its complete namespace in the flat member range", () => {
   const count = modules[3][moduleIndex];
   const members = modules[4].slice(start, start + count);
   const functions = modules[5].slice(start, start + count);
+  expect(members).not.toContain("resolveNumberConstant");
+  expect(members).not.toContain("resolveGlobalValue");
   expect(["call", "isSafeInteger", "isInteger", "isFinite"]
     .every(member => {
       const index = members.indexOf(member);
@@ -49,7 +51,17 @@ test("codegen global lookup reads the flat member columns", () => {
   expect(resolve("missing", "call")).toBeUndefined();
 });
 
-test("global compile-time constants resolve from SoA columns", () => {
+test("internal API resolvers stay out of runtime module members", () => {
+  const memberNames = (name: string) => {
+    const index = modules[0].indexOf(name);
+    const start = modules[2][index];
+    return modules[4].slice(start, start + modules[3][index]);
+  };
+  expect(memberNames("process")).not.toContain("resolveEnvironmentConstant");
+  expect(memberNames("Int16Array")).not.toContain("resolveBytesPerElementConstant");
+});
+
+test("global compile-time constants resolve from owning API modules", () => {
   const context = createContext();
   const numberConstant = (member: string) =>
     resolveNumberConstant(writeIntern("Number", context), writeIntern(member, context), context);
