@@ -59,6 +59,20 @@ test("Array instance push works inside a function", async () => {
   expect(result.stderr).toBe("");
 });
 
+test("Array.push stores an object returned by a function", async () => {
+  const result = await compileAndRun(`
+    function create() {
+      return { value: 73 };
+    }
+    const values = [{}];
+    values.push(create());
+    console.log(values[1].value);
+  `);
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe("73\\n");
+  expect(result.stderr).toBe("");
+});
+
 test("delete clears an array slot without changing its length", async () => {
   const result = await compileAndRun(`
     let values = [7, 12];
