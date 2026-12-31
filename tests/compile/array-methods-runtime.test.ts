@@ -162,3 +162,16 @@ test("string array search compares bytes across distinct argument buffers", asyn
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("1\n");
 });
+
+test("dynamic nested array indexes preserve live parameters across array identity checks", async () => {
+  const result = await compileAndRun(`
+    function column(index: number) { return index + 1; }
+    function lookup(a: number, b: number, row: number, index: number) {
+      const values = [[5, 8], [13, 21]];
+      const item = values[row][column(index)];
+      return a + b + row + item;
+    }
+    console.log(lookup(30, 7, 1, 0));
+  `);
+  expect(result).toEqual({ exitCode: 0, stdout: "59\n", stderr: "" });
+});
