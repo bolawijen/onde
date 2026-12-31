@@ -17,6 +17,8 @@ test("global module registry stores members in aligned flat columns", () => {
   expect(modules[0].length).toBe(modules[2].length);
   expect(modules[0].length).toBe(modules[3].length);
   expect(modules[4].length).toBe(modules[5].length);
+  expect(modules[4].length).toBe(modules[6].length);
+  expect(modules[4].length).toBe(modules[7].length);
   let nextMember = 0;
   for (let index = 0; index < modules[0].length; index++) {
     expect(modules[2][index]).toBe(nextMember);

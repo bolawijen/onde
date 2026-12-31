@@ -27,8 +27,11 @@ test("interned module names resolve every registered namespace", () => {
     const moduleName = globalModules[0][index];
     const start = globalModules[2][index];
     const count = globalModules[3][index];
-    const member = globalModules[4][start];
+    let offset = 0;
+    while (offset < count && globalModules[7][start + offset] !== 0) offset++;
+    const member = globalModules[4][start + offset];
     expect(count).toBeGreaterThan(0);
+    expect(offset).toBeLessThan(count);
     expect(member).toBeDefined();
     const resolved = resolveGlobalNamespaceMember(
       writeIntern(moduleName, compileContext),
@@ -54,6 +57,8 @@ test("global registry columns stay aligned and resolve namespace members", () =>
   expect(globalModules[2]).toHaveLength(moduleCount);
   expect(globalModules[3]).toHaveLength(moduleCount);
   expect(globalModules[4]).toHaveLength(globalModules[5].length);
+  expect(globalModules[4]).toHaveLength(globalModules[6].length);
+  expect(globalModules[4]).toHaveLength(globalModules[7].length);
   let nextMember = 0;
   for (let index = 0; index < moduleCount; index++) {
     expect(globalModules[0][index].length).toBeGreaterThan(0);
