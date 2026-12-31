@@ -47,7 +47,7 @@
         "test:compile": "bun test --preload ./tests/preload.ts tests/compile",
         "test:codegen": "bun test --preload ./tests/preload.ts tests/codegen",
         "bootstrap": "bun ./stage0/bootstrap.ts",
-        "build:onde": "bun ./stage0/bootstrap-seed.ts ./node_modules/onde/index.ts -o ./bin/onde",
+        "build:onde": "bun ./stage0/bootstrap-seed.ts",
         "prepack": "bun run build:onde",
         "arena": "bun arena/arena.ts",
         "arena:all": "bun arena/run-all.ts",

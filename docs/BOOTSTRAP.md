@@ -28,7 +28,7 @@ Keep the following gates separate:
 | Unit, parser, compile, and codegen suites | All existing cases and assertions pass |
 | Arena syntax isolation | Each syntax scenario runs independently |
 | Stage0 shared-codegen smoke | The TypeScript token adapter feeds the shared compiler and ELF backend |
-| Stage0 compiler build | Stage0 compiles `node_modules/onde/index.ts` into the ignored `bin/onde` executable |
+| Stage0 compiler build | Fixed Stage0 entry compiles only `node_modules/onde/index.ts` into ignored `bin/onde`; no input/output arguments |
 | Stage1 / Stage2 / Stage3 / Stage4 | Every native stage compiles and runs the smoke program |
 | Fixed point | Stage3 and Stage4 artifacts are byte-for-byte identical |
 
@@ -40,13 +40,15 @@ Run:
 
     bun run bootstrap
 
-The driver launches `bin/stage0` under Bun. Stage0 compiles `node_modules/onde/index.ts` into `bin/onde` (Stage1). The driver then checks Stage1, asks Stage1 to build Stage2, asks Stage2 to build Stage3, asks Stage3 to build Stage4, and compares Stage3 and Stage4 byte-for-byte.
+The driver launches the fixed `bin/stage0` entry under Bun. Stage0 has no source/output arguments and always compiles `node_modules/onde/index.ts` into `bin/onde` (Stage1). Stage0 is not a general-purpose program compiler; Stage1 and later native compilers handle application builds. The driver then checks Stage1, asks Stage1 to build Stage2, asks Stage2 to build Stage3, asks Stage3 to build Stage4, and compares Stage3 and Stage4 byte-for-byte.
 
 The generated `bin/onde` is a local build artifact. It is ignored by Git and is never used as the seed for its own creation.
 
 To create it without running the full bootstrap verification:
 
     bun run build:onde
+
+Stage0 always writes `bin/onde`; it rejects all command-line arguments. Use the generated native compiler for arbitrary program inputs.
 
 ## Acceptance criteria
 

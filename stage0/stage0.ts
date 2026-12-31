@@ -1,34 +1,35 @@
-import path from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import "../node_modules/global/index";
 import { createContext, configureBuildContext } from "../node_modules/codegen/context";
 import { parseModuleGraph } from "../node_modules/compiler/modules";
 import { finishBuild } from "../node_modules/compiler/build-internals";
 import { readModule } from "./parse";
-import { parseStage0Args, STAGE0_USAGE } from "./args";
+import {
+  STAGE0_USAGE, stage0Targets, validateStage0Args,
+} from "./entry";
 
-let options: ReturnType<typeof parseStage0Args>;
 try {
-  options = parseStage0Args(process.argv.slice(2));
+  validateStage0Args(process.argv.slice(2));
 } catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(message);
-  if (message !== STAGE0_USAGE) console.error(STAGE0_USAGE);
+  console.error(error instanceof Error ? error.message : String(error));
+  console.error(STAGE0_USAGE);
   process.exit(2);
 }
 
-const inputPath = path.resolve(options.inputPath);
-const out = options.outputPath;
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const { inputPath, outputPath } = stage0Targets(repoRoot);
 
 async function main(): Promise<void> {
   const compileCtx = createContext();
   configureBuildContext(compileCtx);
   await parseModuleGraph(inputPath, compileCtx, readModule);
-  finishBuild(compileCtx, out);
-  if (process.env.NODE_ENV !== "test") console.log("Stage0 ELF written.");
+  finishBuild(compileCtx, outputPath);
+  if (process.env.NODE_ENV !== "test") console.log("Stage0 built bin/onde.");
 }
 
 main().catch(error => {
   const message = error instanceof Error ? error.message : String(error);
-  console.error(`Compile error: ${message}`);
+  console.error(`Stage0 compile error: ${message}`);
   process.exitCode = 1;
 });

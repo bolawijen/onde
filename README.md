@@ -10,7 +10,7 @@ The native compiler builds and runs its supported programs. Its compiler-source 
 - **Module handling:** source-relative module resolution, dependency graph construction, and native import/linking support for the implemented subset.
 - **Backend:** direct x86-64 instruction emission and Linux ELF output, with code and writable data placed in separate segments.
 - **Builtins:** compiler-provided modules for arrays, typed arrays, buffers, collections, Math, TextEncoder, console, filesystem, path, process, and Bun APIs, subject to the implemented call shapes.
-- **CLI:** pass an entry source and output path directly. Watch mode, a project test command, JavaScript output, and GTK/native UI output are future work.
+- **CLI:** the generated native compiler accepts an entry source and output path. Stage0 is restricted to building that compiler and is not a general program compiler.
 
 The produced executable currently targets **Linux x86-64**. Stage0 is the seed launcher; the generated `bin/onde` is a native ELF compiler executable.
 
@@ -28,17 +28,15 @@ Run the source bootstrap with Bun directly, or invoke the same TypeScript orches
     bunx tsx ./stage0/bootstrap.ts
     npx --yes tsx ./stage0/bootstrap.ts
 
-The bootstrap launches Stage0 under Bun (directly when native `Thread` is available, otherwise through the Stage0 Thread shim). Stage0 builds `node_modules/onde/index.ts` into `bin/onde`; the generated native compiler then builds Stage2, Stage3, and Stage4. The Node launcher runs Stage0 through `tsx`. Generated stages use Linux x86-64 ELF and run on Linux x86-64 hosts.
+The bootstrap launches the fixed Stage0 entry under Bun (directly when native `Thread` is available, otherwise through the Stage0 Thread shim). Stage0 has no input/output CLI: it always builds `node_modules/onde/index.ts` into `bin/onde`. The generated native compiler then builds Stage2, Stage3, and Stage4. The Node launcher runs Stage0 through `tsx`. Generated stages use Linux x86-64 ELF and run on Linux x86-64 hosts.
 
 ## Build the native compiler
 
-Generate `bin/onde` from Stage0 (the output is ignored by Git):
+Generate `bin/onde` from the fixed Stage0 compiler entry (the output is ignored by Git):
 
     bun run build:onde
 
-Or invoke the Stage0 seed wrapper directly (including its Thread fallback):
-
-    bun ./stage0/bootstrap-seed.ts ./node_modules/onde/index.ts -o ./bin/onde
+Stage0 always compiles `node_modules/onde/index.ts` to `bin/onde`. It accepts no source or output arguments.
 
 ## Build a program
 
@@ -55,12 +53,7 @@ The command shape is:
 
 The output option may also be written as `--output`. The current CLI accepts one entry source, one output path, and no additional positional arguments.
 
-Stage0's Bun and Node launchers can also compile a program directly:
-
-    bun ./bin/stage0 ./tests/bootstrap-smoke.ts -o ./onde-stage0-smoke
-    npx --yes tsx ./bin/stage0 ./tests/bootstrap-smoke.ts -o ./onde-stage0-smoke
-
-Both Stage0 modes currently emit Linux x86-64 ELF executables, so the output still requires that target to run.
+Stage0 is not used to compile application programs. Use the native `bin/onde` executable for every program build.
 
 ## Tests
 

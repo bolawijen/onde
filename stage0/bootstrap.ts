@@ -167,13 +167,15 @@ async function bootstrap(): Promise<void> {
 
   // Stage0 is the only seed. Never execute a checked-in or stale bin/onde.
   await rm(compilerOutput, { force: true });
-  await run("Stage0 compiling native Onde", bunRuntime, [
-    ...runtimeArguments, seedEntry, compilerSource, "-o", compilerOutput,
+  await run("Stage0 building native Onde", bunRuntime, [
+    ...runtimeArguments, seedEntry,
   ]);
   await requireArtifact(compilerOutput);
-  await runSmokeExecutable("Stage1 smoke executable", await compileSmoke(
-    compilerOutput, smokeSource, stage1Smoke,
-  ));
+  await runCompiler("Stage1 compiling smoke test", compilerOutput, [
+    smokeSource, "-o", stage1Smoke,
+  ]);
+  await requireArtifact(stage1Smoke);
+  await runSmokeExecutable("Stage1 smoke executable", stage1Smoke);
 
   await runCompiler("Stage1 compiling Onde", compilerOutput, [
     compilerSource, "-o", stage2,
@@ -211,13 +213,6 @@ async function bootstrap(): Promise<void> {
   console.log("source bootstrap passed: Stage0 -> Stage1 -> Stage2 -> Stage3 -> Stage4 (fixed point)");
 }
 
-async function compileSmoke(
-  compiler: string, source: string, output: string,
-): Promise<string> {
-  await runCompiler("Stage1 compiling smoke test", compiler, [source, "-o", output]);
-  await requireArtifact(output);
-  return output;
-}
 
 void bootstrap().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));
