@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { getUint32 } from "../../node_modules/bytes/access";
 import { call, ret } from "../../node_modules/codegen/control-flow";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 import {
   ensureIdentifierIndex, IDENTIFIER_KIND_FUNCTION, IDENTIFIER_KIND_UNRESOLVED_FUNCTION,
 } from "../../node_modules/codegen/name";
@@ -12,20 +14,59 @@ import {
   firstUnresolvedFunctionIdentifier,
 } from "../../node_modules/symbols";
 
-test("function identifiers share the compiler identifier row", () => {
-  const ctx = createContext();
+function createSymbolContexts() {
+  const compileCtx = createContext();
+  const parseCtx = createParseContext(new Bytes());
+  parseCtx.moduleIndex = 0;
+  compileCtx.currentParseContext = parseCtx;
+  return { compileCtx, parseCtx };
+}
+
+
+test("function identifiers share the ParseContext identifier row", () => {
+  const { compileCtx: ctx, parseCtx } = createSymbolContexts();
   const binding = ensureIdentifierIndex(17, ctx);
   const identifier = ensureFunctionIdentifier(17, ctx);
 
   expect(identifier).toBe(binding);
-  expect(ctx.identifiers).toEqual([17]);
-  expect(ctx.identifierKinds).toEqual([IDENTIFIER_KIND_UNRESOLVED_FUNCTION]);
-  expect(ctx.identifierCodeOffsets).toEqual([-1]);
+  expect(parseCtx.identifiers).toEqual([17]);
+  expect(parseCtx.identifierKinds).toEqual([IDENTIFIER_KIND_UNRESOLVED_FUNCTION]);
+  expect(parseCtx.identifierCodeOffsets).toEqual([-1]);
+  expect(parseCtx.identifierPaths).toEqual([-1]);
   expect(functionOffset(identifier, ctx)).toBeUndefined();
 });
 
-test("function definition resolves every recorded call operand", () => {
+test("same identifier row in different ParseContexts keeps separate references", () => {
   const ctx = createContext();
+  const first = createParseContext(new Bytes());
+  const second = createParseContext(new Bytes());
+  first.moduleIndex = 0;
+  second.moduleIndex = 1;
+  first.moduleContexts = [first, second];
+  second.moduleContexts = [first, second];
+
+  ctx.currentParseContext = first;
+  const firstRow = ensureFunctionIdentifier(19, ctx);
+  const operand = call(ctx);
+  recordFunctionReference(firstRow, operand, 0, ctx);
+
+  ctx.currentParseContext = second;
+  const secondRow = ensureFunctionIdentifier(19, ctx);
+  defineFunction(19, 24, [], ctx);
+  patchFunctionReferences(secondRow, 24, ctx);
+  expect(secondRow).toBe(firstRow);
+  expect(ctx.functionReferenceIdentifiers).toEqual([firstRow]);
+  expect(ctx.functionReferenceModules).toEqual([0]);
+
+  ctx.currentParseContext = first;
+  defineFunction(19, 40, [], ctx);
+  patchFunctionReferences(firstRow, 40, ctx);
+  expect(ctx.functionReferenceIdentifiers).toEqual([-1]);
+  expect(operand + 4 + getUint32(ctx.instructs, operand)).toBe(40);
+});
+
+test("function definition resolves every recorded call operand", () => {
+  const { compileCtx: ctx, parseCtx } = createSymbolContexts();
   const identifier = ensureFunctionIdentifier(23, ctx);
   const first = call(ctx);
   const second = call(ctx);
@@ -37,7 +78,7 @@ test("function definition resolves every recorded call operand", () => {
   patchFunctionReferences(identifier, target, ctx);
 
   expect(functionOffset(identifier, ctx)).toBe(target);
-  expect(ctx.identifierKinds[identifier]).toBe(IDENTIFIER_KIND_FUNCTION);
+  expect(parseCtx.identifierKinds![identifier]).toBe(IDENTIFIER_KIND_FUNCTION);
   for (const offset of [first, second]) {
     expect(ctx.instructs.getUint8(offset - 1)).toBe(0xe8);
     expect(offset + 4 + getUint32(ctx.instructs, offset)).toBe(target);
@@ -47,7 +88,7 @@ test("function definition resolves every recorded call operand", () => {
 });
 
 test("unresolved function references remain discoverable", () => {
-  const ctx = createContext();
+  const { compileCtx: ctx } = createSymbolContexts();
   const identifier = ensureFunctionIdentifier(31, ctx);
   const unresolvedIdentifiers = [identifier];
   recordFunctionReference(identifier, 7, 0, ctx);
@@ -56,14 +97,14 @@ test("unresolved function references remain discoverable", () => {
 });
 
 test("function identifiers reject a duplicate definition", () => {
-  const ctx = createContext();
+  const { compileCtx: ctx } = createSymbolContexts();
   defineFunction(41, 10, [], ctx);
 
   expect(() => defineFunction(41, 20, [], ctx)).toThrow("duplicate global function declaration");
 });
 
 test("function parameter identity and register are stored in separate columns", () => {
-  const ctx = createContext();
+  const { compileCtx: ctx } = createSymbolContexts();
   const identifier = defineFunction(53, 72, [61, 62], ctx);
 
   expect(functionParameterCount(identifier, ctx)).toBe(2);
@@ -74,7 +115,7 @@ test("function parameter identity and register are stored in separate columns", 
 });
 
 test("function patching rejects a deferred call with the wrong argument count", () => {
-  const ctx = createContext();
+  const { compileCtx: ctx } = createSymbolContexts();
   const identifier = ensureFunctionIdentifier(71, ctx);
   recordFunctionReference(identifier, 8, 0, ctx);
 

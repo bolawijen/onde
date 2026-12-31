@@ -1,12 +1,20 @@
 import { expect, test } from "bun:test";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 import {
   NAME_LOCATION_GLOBAL, NAME_LOCATION_LOCAL, readNameLocation, writeNameLocation,
   pushLocalNameScope, popLocalNameScope, writeIntern,
 } from "../../node_modules/codegen/name";
 
+function createSymbolContext() {
+  const compileCtx = createContext();
+  compileCtx.currentParseContext = createParseContext(new Bytes());
+  return compileCtx;
+}
+
 test("name locations use stable rows in parallel storage columns", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const nameId = writeIntern("value", ctx);
   const location = writeNameLocation(nameId, ctx);
   expect(typeof location).toBe("number");
@@ -14,7 +22,7 @@ test("name locations use stable rows in parallel storage columns", () => {
   expect(ctx.nameLocationKinds[location!]).toBe(NAME_LOCATION_GLOBAL);
   expect(ctx.nameLocationSlots[location!]).toBe(-1);
   expect(ctx.nameLocationOffsets[location!]).toBeGreaterThanOrEqual(0);
-  expect(ctx.globalNameLocations[nameId]).toBe(location);
+  expect(ctx.currentParseContext!.globalNameLocations![nameId]).toBe(location);
   expect(readNameLocation(nameId, ctx)).toBe(location);
   expect(ctx.nameLocationKinds).toHaveLength(ctx.nameLocationSlots.length);
   expect(ctx.nameLocationKinds).toHaveLength(ctx.nameLocationRegisters.length);
@@ -22,9 +30,9 @@ test("name locations use stable rows in parallel storage columns", () => {
 });
 
 test("shadowed local names keep distinct stable location rows", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   ctx.localNames = [];
-  ctx.localNameLocations = [];
+  ctx.currentParseContext!.localNameLocations = [];
   const nameId = writeIntern("value", ctx);
   pushLocalNameScope(ctx);
   const outer = writeNameLocation(nameId, ctx)!;

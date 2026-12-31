@@ -3,6 +3,7 @@ import { Bytes } from "../../node_modules/bytes";
 import { eat, type ParseContext } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { createContext, type CompileContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 
 function sourceBytes(source: string): Bytes {
   const bytes = new Bytes();
@@ -31,5 +32,7 @@ test("ParseContext carries lexer and scanner state", () => {
 
 test("createContext returns CompileContext", () => {
   const compileCtx: CompileContext = createContext();
-  expect(compileCtx.identifiers).toEqual([]);
+  expect(compileCtx.currentParseContext).toBeUndefined();
+  expect("identifiers" in compileCtx).toBe(false);
+  expect(createParseContext(new Bytes()).identifiers).toEqual([]);
 });
