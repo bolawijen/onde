@@ -3,10 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-async function runCli(args: string[], stage0 = false): Promise<{ code: number; stdout: string; stderr: string }> {
-  const command = stage0
-    ? [process.execPath, "stage0/bootstrap-seed.ts", ...args]
-    : ["bin/onde", ...args];
+async function runCli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+  const command = [process.execPath, "node_modules/onde/index.ts", ...args];
   const proc = Bun.spawn(command, {
     stdout: "pipe",
     stderr: "pipe",
@@ -44,7 +42,7 @@ test("Onde CLI compiles a source path without a subcommand", async () => {
   const directory = await mkdtemp(join(tmpdir(), "onde-cli-"));
   const output = join(directory, "program");
   try {
-    const result = await runCli(["tests/hi.ts", "-o", output], true);
+    const result = await runCli(["tests/hi.ts", "-o", output]);
     expect(result.code).toBe(0);
     expect(result.stderr).toBe("");
 

@@ -71,6 +71,12 @@ export function adaptSourceFile(file: SourceFile): ParseContext {
   }
 
   forEachChildRecursively(file, node => {
+    if (node.kind === ParserKind.TemplateExpression) {
+      appendGap(node.pos);
+      append(ParserKind.TemplateHead, skipTrivia(text, node.pos), node.end);
+      cursor = node.end;
+      return "skip";
+    }
     if (node.kind > ParserKind.LastToken || node.kind === ParserKind.EndOfFileToken) return;
     appendGap(node.pos);
     append(node.kind, skipTrivia(text, node.pos), node.end);

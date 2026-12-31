@@ -47,3 +47,17 @@ test("Stage0 token columns inspect features without the restricted native lexer"
   expect(() => inspectSourceFeatures(context, features)).not.toThrow();
   expect(features.requiresGlobalStorage).toBe(false);
 });
+
+test("Stage0 collapses interpolated templates into one full-span token", () => {
+  const source = 'const message = `invalid ${label} slot: ${value}`;';
+  const { tokens } = stage0Tokens(source);
+  const start = source.indexOf("`");
+  const end = source.lastIndexOf("`") + 1;
+  const template = tokens.filter(token => token.kind === SyntaxKind.TemplateHead);
+  expect(template).toEqual([{
+    kind: SyntaxKind.TemplateHead,
+    start,
+    end,
+  }]);
+  expect(tokens.some(token => token.start > start && token.start < end)).toBe(false);
+});
