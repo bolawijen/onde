@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createSourceFile } from "../../stage0/compiler/parser";
 import { ScriptTarget } from "../../stage0/compiler/types";
 import { adaptSourceFile } from "../../stage0/parse";
-import { createParseContext } from "../../node_modules/parser/parse";
+import { createParseContext, inspectSourceFeatures } from "../../node_modules/parser/parse";
 import { eat } from "../../node_modules/parser/lexer";
 import { Bytes } from "../../node_modules/bytes";
 import { SyntaxKind } from "../../node_modules/syntax";
@@ -38,4 +38,12 @@ test("Stage0 token spans are UTF-8 byte offsets", () => {
   const { tokens } = stage0Tokens(source);
   const label = tokens.find(token => new TextDecoder().decode(new TextEncoder().encode(source)).slice(token.start, token.end) === "label");
   expect(label?.start).toBe(new TextEncoder().encode(source.slice(0, source.indexOf("label"))).length);
+});
+
+test("Stage0 token columns inspect features without the restricted native lexer", () => {
+  const source = "const label = `slot ${name}`;";
+  const { context } = stage0Tokens(source);
+  const features = { requiresGlobalStorage: false };
+  expect(() => inspectSourceFeatures(context, features)).not.toThrow();
+  expect(features.requiresGlobalStorage).toBe(false);
 });

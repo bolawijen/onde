@@ -2,7 +2,11 @@ import "../node_modules/global";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { build } from "../node_modules/compiler/index";
 import { compileSource } from "../node_modules/compiler/parse";
+import { installThreadShim } from "../stage0/thread-shim";
+
+installThreadShim();
 import { scanModuleSpecifiers } from "../node_modules/parser/module-specifiers";
 import { createParseContext } from "../node_modules/parser/parse";
 import createContext, { type CompileContext } from "../node_modules/codegen/context";
@@ -54,12 +58,7 @@ export async function run(src: string) {
     const sourcePath = join(directory, "entry.ts");
     const outputPath = join(directory, "entry");
     await Bun.write(sourcePath, src);
-    const proc = Bun.spawn(
-      [process.execPath, "stage0/bootstrap-seed.ts", sourcePath, "-o", outputPath],
-      { stdio: ["inherit", "inherit", "inherit"] },
-    );
-    const code = await proc.exited;
-    if (code !== 0) throw new Error(`Onde build failed with exit code ${code}`);
+    await build(sourcePath, outputPath);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -74,17 +73,7 @@ export async function compileAndRun(
   const executablePath = join(directory, "program.elf");
   try {
     writeFileSync(sourcePath, src);
-    const compiler = Bun.spawn(
-      [process.execPath, "stage0/bootstrap-seed.ts", sourcePath, "-o", executablePath],
-      { stdout: "pipe", stderr: "pipe" },
-    );
-    const [compileOut, compileErr, compileCode] = await Promise.all([
-      new Response(compiler.stdout).text(),
-      new Response(compiler.stderr).text(),
-      compiler.exited,
-    ]);
-    if (compileCode !== 0)
-      throw new Error(`Onde compilation failed (${compileCode})\n${compileOut}\n${compileErr}`);
+    await build(sourcePath, executablePath);
 
     const program = Bun.spawn([executablePath, ...(options.args ?? [])], {
       stdout: "pipe",
