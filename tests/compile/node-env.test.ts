@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readIntern } from "../../node_modules/codegen/name";
 import { env } from "../../node_modules/global/process";
+import { createModules } from "../../node_modules/global/index";
 import { compile } from "../harness";
 
 function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
@@ -14,6 +15,18 @@ function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
     else process.env.NODE_ENV = previous;
   }
 }
+
+test("process namespace registers env with its public members", () => {
+  const modules = createModules();
+  const moduleIndex = modules[0].indexOf("process");
+  const start = modules[2][moduleIndex];
+  const count = modules[3][moduleIndex];
+  const members = modules[4].slice(start, start + count);
+
+  expect(members).toContain("env");
+  expect(members).toContain("exit");
+  expect(members).toContain("cwd");
+});
 
 test("process env NODE_ENV is an accessor pair", () => {
   const descriptor = Object.getOwnPropertyDescriptor(env, "NODE_ENV");
