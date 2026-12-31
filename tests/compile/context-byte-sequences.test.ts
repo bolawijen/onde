@@ -20,7 +20,7 @@ test("CompileContext instruction bytes expose their header length", () => {
 test("ParseContext SoA arrays accept indexed scalar assignments", () => {
   const result = compile(
     "function update(parseCtx: ParseContext, index: number, value: number) { " +
-    "parseCtx.values[index] = value + 1; }",
+    "parseCtx.valueIdentifiers[index] = value + 1; }",
   );
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
