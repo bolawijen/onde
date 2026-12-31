@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { parseParserTasks } from "../node_modules/compiler/parser-jobs";
 import { copyParserResult, createParserResultColumns } from "../node_modules/compiler/parser-columns";
-import { createParserResultColumns } from "../node_modules/compiler/parser-columns";
 import { installThreadShim } from "./thread-shim";
 
 installThreadShim();

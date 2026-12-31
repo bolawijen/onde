@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ThreadShim } from "./thread-shim";
-import { createParserResultColumns } from "../node_modules/compiler/parser-columns";
+import { copyParserResult, createParserResultColumns } from "../node_modules/compiler/parser-columns";
 
 const runtime = globalThis as typeof globalThis & { Thread?: typeof ThreadShim };
 runtime.Thread = ThreadShim;
