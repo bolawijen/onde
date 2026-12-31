@@ -1,3 +1,9 @@
+
+import { readProcessEnvironment } from "../../node_modules/compiler/process-env";
+import { UNDEFINED_VALUE } from "../../node_modules/codegen/value-constants";
+import { eat } from "../../node_modules/parser/lexer";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { toBytes } from "../harness";
 import { readIntern } from "../../node_modules/codegen/name";
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
@@ -48,4 +54,38 @@ test("source NODE_ENV does not lower a shadowed process parameter", () => {
   expect(() => compile(
     "function read(process: string): string { return process.env.NODE_ENV; }",
   )).toThrow();
+});
+
+function withNodeEnvironment<T>(value: string | undefined, run: () => T): T {
+  const previous = process.env.NODE_ENV;
+  try {
+    if (value === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = value;
+    return run();
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+}
+
+function readNodeEnvironment(): string | typeof UNDEFINED_VALUE | undefined {
+  const parseCtx = createParseContext(toBytes("process.env.NODE_ENV"));
+  eat(parseCtx);
+  return readProcessEnvironment(parseCtx, 0, "process".length);
+}
+
+test("missing NODE_ENV lowers to undefined", () => {
+  expect(withNodeEnvironment(undefined, readNodeEnvironment)).toBe(UNDEFINED_VALUE);
+});
+
+test("non-NODE_ENV process properties restore the lexer cursor", () => {
+  const parseCtx = createParseContext(toBytes("process.env.PATH"));
+  eat(parseCtx);
+  const cursor = [parseCtx.index, parseCtx.tokenStart, parseCtx.tokenIndex];
+  expect(readProcessEnvironment(parseCtx, 0, "process".length)).toBeUndefined();
+  expect([parseCtx.index, parseCtx.tokenStart, parseCtx.tokenIndex]).toEqual(cursor);
+});
+
+test("empty NODE_ENV remains an empty string", () => {
+  expect(withNodeEnvironment("", readNodeEnvironment)).toBe("");
 });
