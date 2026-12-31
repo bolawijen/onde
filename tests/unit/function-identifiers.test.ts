@@ -29,7 +29,7 @@ test("function identifiers share the ParseContext identifier row", () => {
   const identifier = ensureFunctionIdentifier(17, ctx);
 
   expect(identifier).toBe(binding);
-  expect(parseCtx.valueIdentifiers).toEqual([17]);
+  expect(parseCtx.identifiers).toEqual([17]);
   expect(parseCtx.identifierKinds).toEqual([IDENTIFIER_KIND_UNRESOLVED_FUNCTION]);
   expect(parseCtx.identifierCodeOffsets).toEqual([-1]);
   expect(parseCtx.identifierPaths).toEqual([-1]);
