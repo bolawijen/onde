@@ -26,6 +26,14 @@ test("ParseContext SoA arrays accept indexed scalar assignments", () => {
   expect(result.instructs.length).toBeGreaterThan(0);
 });
 
+test("ParseContext byte columns expose growable byte sequences", () => {
+  const result = compile(
+    "function append(parseCtx: ParseContext, kind: number) { parseCtx.fieldKinds.push(kind); }",
+  );
+  expect(Array.from(result.warnings)).toEqual([]);
+  expect(result.instructs.length).toBeGreaterThan(0);
+});
+
 test("CompileContext Bytes sequences append one-byte values", () => {
   const result = compile(
     "function append(compileCtx: CompileContext, value: number) { " +

@@ -30,6 +30,16 @@ test("ParseContext carries lexer and scanner state", () => {
   expect(parseCtx.index).toBe(3);
 });
 
+test("ParseContext byte columns use growable Bytes storage", () => {
+  const parseCtx = createParseContext(new Bytes());
+  parseCtx.fieldKinds!.push(1);
+  parseCtx.fieldModifiers!.push(SyntaxKind.ConstKeyword);
+  expect(parseCtx.fieldKinds!.getUint8(0)).toBe(1);
+  expect(parseCtx.fieldModifiers!.getUint8(0)).toBe(SyntaxKind.ConstKeyword);
+  expect(Array.isArray(parseCtx.fieldNames)).toBe(true);
+  expect(Array.isArray(parseCtx.fieldValues)).toBe(true);
+});
+
 test("createContext returns CompileContext", () => {
   const compileCtx: CompileContext = createContext();
   expect(compileCtx.currentParseContext).toBeUndefined();
