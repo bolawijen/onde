@@ -41,6 +41,25 @@ const limit = givenCodeLen !== undefined
   ? ENTRY + givenCodeLen
   : finalExit >= 0 ? finalExit + EXIT_TRAILER.length : buf.length;
 
+function isThreeByteRegisterInstruction(at: number): boolean {
+  switch (buf[at]) {
+    case 0x48:
+      switch (buf[at + 1]) {
+        case 0x85: return eq(at, 0x48, 0x85, 0xc0);
+        case 0x89:
+          switch (buf[at + 2]) {
+            case 0xe6:
+            case 0xe7: return eq(at, 0x48, 0x89, buf[at + 2]);
+            default: return false;
+          }
+        default: return false;
+      }
+    case 0x49: return eq(at, 0x49, 0x89, 0xc4);
+    case 0x45: return eq(at, 0x45, 0x31, 0xc9);
+    default: return false;
+  }
+}
+
 // ── linear decode ──
 const starts = new Set<number>();
 const jumps: [number, number][] = [];
@@ -69,8 +88,7 @@ while (pc < limit) {
     else if (!ALLOWED[eax]) err(pc, `syscall ${eax} not in whitelist`);
     isExit = eax === 60;
     eax = undefined;
-  } else if (eq(pc, 0x48, 0x85, 0xc0) || eq(pc, 0x48, 0x89, 0xe6) || eq(pc, 0x48, 0x89, 0xe7) ||
-             eq(pc, 0x49, 0x89, 0xc4) || eq(pc, 0x45, 0x31, 0xc9)) len = 3;
+  } else if (isThreeByteRegisterInstruction(pc)) len = 3;
   else if (eq(pc, 0x44, 0x89) && [0xe7, 0xef, 0xf7, 0xff].includes(buf[pc + 2])) len = 3; // mov edi, r12d-r15d
   else if (b === 0x4c && buf[pc + 1] === 0x89 && [0xe7, 0xef, 0xf7, 0xff].includes(buf[pc + 2])) len = 3; // mov rdi, r12..r15
   else if (eq(pc, 0x31, 0xff) || eq(pc, 0xf3, 0xa4)) len = 2;   // xor edi,edi ; rep movsb
