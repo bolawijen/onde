@@ -1,11 +1,19 @@
 import { expect, test } from "bun:test";
+import { Bytes } from "../../../node_modules/bytes";
 import { createContext } from "../../../node_modules/codegen/context";
+import { createParseContext } from "../../../node_modules/parser/parse";
 import {
   NAME_LOCATION_GLOBAL, NAME_LOCATION_LOCAL, readLocalNameSlot, writeLocalNameSlot,
   pushLocalNameScope, popLocalNameScope, writeGlobalNameRegister, readGlobalNameRegister,
   readGlobalNameOffset, readNameLocation, writeNameLocation, writeIntern,
 } from "../../../node_modules/codegen/name";
 import { loadNameLocation, storeNameLocation } from "../../../node_modules/codegen/local-storage";
+
+function createSymbolContext() {
+  const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}
 import {
   compileFunctionFrameEpilogue, compileFunctionFramePrologue, loadLocalSlot, storeLocalSlot,
   loadSpillSlot, storeSpillSlot, loadControlFlowSlot, storeControlFlowSlot,
@@ -15,7 +23,7 @@ import {
 } from "../../../node_modules/codegen/frame-layout";
 
 test("local and spill slots occupy disjoint rbp-relative ranges", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   createFunctionFrameLayout(3, 2, 0, ctx);
   expect([
     ctx.functionFrameLocalSlotCount, ctx.functionFrameControlFlowSlotCount,
@@ -27,7 +35,7 @@ test("local and spill slots occupy disjoint rbp-relative ranges", () => {
 });
 
 test("function frames reserve ABI-aligned space for odd slot counts", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   for (const [locals, expectedSize, expectedAllocation] of [
     [0, 48, 8], [1, 48, 8], [2, 64, 24], [3, 64, 24],
   ]) {
@@ -38,7 +46,7 @@ test("function frames reserve ABI-aligned space for odd slot counts", () => {
 });
 
 test("frame layout rejects invalid counts and out-of-range slots", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   expect(() => createFunctionFrameLayout(-1, 0, 0, ctx)).toThrow("invalid local slot count");
   expect(() => createFunctionFrameLayout(0, 1.5, 0, ctx)).toThrow("invalid spill slot count");
   createFunctionFrameLayout(1, 1, 0, ctx);
@@ -48,7 +56,7 @@ test("frame layout rejects invalid counts and out-of-range slots", () => {
 });
 
 test("local stack-slot identity is independent of the physical register limit", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   ctx.localNames = [];
   const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
   for (let i = 0; i < names.length; i++)
@@ -59,7 +67,7 @@ test("local stack-slot identity is independent of the physical register limit", 
 });
 
 test("shadowed locals receive distinct slots and resolve by lexical scope", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   ctx.localNames = [];
   const name = writeIntern("value", ctx);
   pushLocalNameScope(ctx);
@@ -81,8 +89,8 @@ test("shadowed locals receive distinct slots and resolve by lexical scope", () =
 });
 
 test("local slot access emits rbp-relative loads and stores", () => {
-  const loadContext = createContext();
-  const storeContext = createContext();
+  const loadContext = createSymbolContext();
+  const storeContext = createSymbolContext();
   createFunctionFrameLayout(2, 0, 0, loadContext);
   createFunctionFrameLayout(2, 0, 0, storeContext);
   loadLocalSlot(0, 0, loadContext);
@@ -94,7 +102,7 @@ test("local slot access emits rbp-relative loads and stores", () => {
 });
 
 test("global register bindings and local slot identities use separate storage", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const globalId = writeIntern("globalValue", ctx);
   const globalRegister = writeGlobalNameRegister(globalId, ctx);
   ctx.localNames = [];
@@ -104,13 +112,13 @@ test("global register bindings and local slot identities use separate storage", 
   expect(readGlobalNameRegister(localId, ctx)).toBeUndefined();
   expect(readLocalNameSlot(globalId, ctx)).toBeUndefined();
   expect(readLocalNameSlot(localId, ctx)).toBe(0);
-  expect(ctx.identifiers).toContain(globalId);
+  expect(ctx.currentParseContext!.identifiers!).toContain(globalId);
   expect(ctx.localNames).toEqual([localId]);
 });
 
 test("function frame prologue and epilogue establish and restore rbp", () => {
-  const prologue = createContext();
-  const epilogue = createContext();
+  const prologue = createSymbolContext();
+  const epilogue = createSymbolContext();
   createFunctionFrameLayout(2, 0, 0, prologue);
   createFunctionFrameLayout(2, 0, 0, epilogue);
   compileFunctionFramePrologue(prologue);
@@ -125,7 +133,7 @@ test("function frame prologue and epilogue establish and restore rbp", () => {
 });
 
 test("name locations preserve local slots separately from global registers", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const globalId = writeIntern("globalValue", ctx);
   const global = writeNameLocation(globalId, ctx);
   expect(global).toBeDefined();
@@ -144,15 +152,15 @@ test("name locations preserve local slots separately from global registers", () 
     expect(readNameLocation(id, ctx)).toBe(location);
   }
   expect(readNameLocation(globalId, ctx)).toBe(global);
-  expect(ctx.identifiers).toContain(globalId);
+  expect(ctx.currentParseContext!.identifiers!).toContain(globalId);
   expect(readGlobalNameOffset(globalId, ctx)).toBe(11);
-  expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
+  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
   expect(ctx.internPool.length).toBe(52);
   expect(ctx.localNames).toHaveLength(7);
 });
 
 test("function scopes resolve globals while declarations can shadow them", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const globalId = writeIntern("shared", ctx);
   const global = writeNameLocation(globalId, ctx);
   ctx.localNames = [];
@@ -167,7 +175,7 @@ test("function scopes resolve globals while declarations can shadow them", () =>
 });
 
 test("global data slots grow beyond the legacy register set", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const locations: number[] = [];
   for (let i = 0; i < 100; i++) {
     const location = writeNameLocation(writeIntern(`global_${i}`, ctx), ctx);
@@ -183,15 +191,15 @@ test("global data slots grow beyond the legacy register set", () => {
       ctx.nameLocationOffsets[locations[index - 1]] + 8),
   )).toBe(true);
   expect(ctx.nameLocationRegisters[locations[6]]).toBe(-1);
-  expect(ctx.identifierValues).toHaveLength(ctx.identifiers.length);
-  expect(ctx.identifiers.filter(id => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
+  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
+  expect(ctx.currentParseContext!.identifiers!.filter(id => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
   expect(ctx.internPool.length).toBeGreaterThanOrEqual(800);
-  expect(ctx.identifiers.filter(id => readGlobalNameRegister(id, ctx) !== undefined)).toHaveLength(6);
+  expect(ctx.currentParseContext!.identifiers!.filter(id => readGlobalNameRegister(id, ctx) !== undefined)).toHaveLength(6);
 });
 
 test("canonical name locations load and store through their SoA rows", () => {
-  const localLoad = createContext();
-  const localStore = createContext();
+  const localLoad = createSymbolContext();
+  const localStore = createSymbolContext();
   localLoad.localNames = [];
   localStore.localNames = [];
   createFunctionFrameLayout(2, 0, 0, localLoad);
@@ -206,12 +214,12 @@ test("canonical name locations load and store through their SoA rows", () => {
   expect(Array.from(localStore.instructs.buffer.slice(0, localStore.instructs.length)))
     .toEqual([0x48, 0x89, 0x4d, 0xd0]);
 
-  const globalLoad = createContext();
+  const globalLoad = createSymbolContext();
   const globalLoadRow = writeNameLocation(writeIntern("globalLoad", globalLoad), globalLoad)!;
   globalLoad.nameLocationOffsets[globalLoadRow] = 16;
   globalLoad.nameLocationRegisters[globalLoadRow] = -1;
   loadNameLocation(0, globalLoadRow, globalLoad);
-  const globalStore = createContext();
+  const globalStore = createSymbolContext();
   const globalStoreRow = writeNameLocation(writeIntern("globalStore", globalStore), globalStore)!;
   globalStore.nameLocationOffsets[globalStoreRow] = 24;
   globalStore.nameLocationRegisters[globalStoreRow] = -1;
@@ -223,7 +231,7 @@ test("canonical name locations load and store through their SoA rows", () => {
   expect(globalLoad.patchIndexes).toEqual([16]);
   expect(globalStore.patchIndexes).toEqual([24]);
 
-  const noFrame = createContext();
+  const noFrame = createSymbolContext();
   noFrame.localNames = [];
   const localRow = writeNameLocation(writeIntern("noFrame", noFrame), noFrame)!;
   expect(() => loadNameLocation(0, localRow, noFrame))
@@ -231,7 +239,7 @@ test("canonical name locations load and store through their SoA rows", () => {
 });
 
 test("active function frames never treat rbp as a cached global register", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   let framePointerGlobal = -1;
   let framePointerLocation = -1;
   for (let i = 0; i < 6; i++) {
@@ -250,8 +258,8 @@ test("active function frames never treat rbp as a cached global register", () =>
 });
 
 test("control-flow state loads and stores through rbp-relative frame slots", () => {
-  const loadContext = createContext();
-  const storeContext = createContext();
+  const loadContext = createSymbolContext();
+  const storeContext = createSymbolContext();
   createFunctionFrameLayout(2, 1, 3, loadContext);
   createFunctionFrameLayout(2, 1, 3, storeContext);
   expect(controlFlowFrameOffset(0, loadContext)).toBe(-64);
@@ -266,8 +274,8 @@ test("control-flow state loads and stores through rbp-relative frame slots", () 
 });
 
 test("spill loads and stores use the range after locals and control-flow state", () => {
-  const loadContext = createContext();
-  const storeContext = createContext();
+  const loadContext = createSymbolContext();
+  const storeContext = createSymbolContext();
   createFunctionFrameLayout(2, 1, 3, loadContext);
   createFunctionFrameLayout(2, 1, 3, storeContext);
   loadSpillSlot(0, 0, loadContext);
@@ -280,7 +288,7 @@ test("spill loads and stores use the range after locals and control-flow state",
 });
 
 test("global register cache shares identifier payloads with constants and functions", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const name = writeIntern("registerOnly", ctx);
   expect(writeGlobalNameRegister(name, ctx)).toBe(12);
   expect(readGlobalNameOffset(name, ctx)).toBeUndefined();
@@ -289,6 +297,6 @@ test("global register cache shares identifier payloads with constants and functi
   expect(ctx.nameLocationKinds[location!]).toBe(NAME_LOCATION_GLOBAL);
   expect(ctx.nameLocationRegisters[location!]).toBe(12);
   expect(readGlobalNameRegister(name, ctx)).toBe(12);
-  expect(ctx.identifiers).toEqual([name]);
-  expect(ctx.identifierValues).toHaveLength(1);
+  expect(ctx.currentParseContext!.identifiers!).toEqual([name]);
+  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(1);
 });

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext, FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 import {
   clearFunctionFrameLayout, createFunctionFrameLayout,
 } from "../../node_modules/codegen/frame-layout";
@@ -15,8 +17,14 @@ import {
 } from "../../node_modules/codegen/name";
 import { loadNameLocation, storeNameLocation } from "../../node_modules/codegen/local-storage";
 
-function referencedGlobal() {
+function createSymbolContext() {
   const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}
+
+function referencedGlobal() {
+  const ctx = createSymbolContext();
   const name = writeIntern("shared", ctx);
   writeNameLocation(name, ctx);
   ctx.funcReferencedNameIds.push(name);
@@ -47,7 +55,7 @@ test("increment of a function-referenced global updates its data slot", () => {
 });
 
 test("register-only globals skip redundant memory stores", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   ctx.flags |= FLAG_REGISTER_ONLY_GLOBALS;
   const name = writeIntern("cached", ctx);
   const location = writeNameLocation(name, ctx)!;
@@ -60,7 +68,7 @@ test("register-only globals skip redundant memory stores", () => {
 });
 
 test("register-only globals fall back to memory after register exhaustion", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   ctx.flags |= FLAG_REGISTER_ONLY_GLOBALS;
   for (let index = 0; index < NAME_VAR_COUNT; index++)
     writeNameLocation(writeIntern("value" + index, ctx), ctx);
@@ -71,7 +79,7 @@ test("register-only globals fall back to memory after register exhaustion", () =
 });
 
 test("cached global reads use the assigned register", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const name = writeIntern("cached", ctx);
   const location = writeNameLocation(name, ctx)!;
   const register = ctx.nameLocationRegisters[location];
@@ -85,7 +93,7 @@ test("cached global reads use the assigned register", () => {
 });
 
 test("a global read from a function permanently disables its register cache", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const name = writeIntern("shared", ctx);
   const location = writeNameLocation(name, ctx)!;
   expect(ctx.nameLocationRegisters[location]).toBe(12);
@@ -99,7 +107,7 @@ test("a global read from a function permanently disables its register cache", ()
 });
 
 test("overflow assignments leave both address scratch registers free for an identifier RHS", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   ctx.flags |= FLAG_REGISTER_ONLY_GLOBALS;
   for (let index = 0; index < NAME_VAR_COUNT; index++)
     writeNameLocation(writeIntern("value" + index, ctx), ctx);

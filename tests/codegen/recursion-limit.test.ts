@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import * as ts from "../../stage0/compiler/typescript";
 import { parseStage0 } from "../support/stage0";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 
 test("Stage0 parser retains nested parenthesized expressions", () => {
   const file = parseStage0("const value = (((1)));");
@@ -18,10 +20,12 @@ test("Stage0 parser retains nested parenthesized expressions", () => {
 test("separate compile contexts own independent source state", () => {
   const first = createContext();
   const second = createContext();
+  first.currentParseContext = createParseContext(new Bytes());
+  second.currentParseContext = createParseContext(new Bytes());
   first.instructs.push(0x90);
-  first.identifiers.push(1);
+  first.currentParseContext.identifiers!.push(1);
   expect(second.instructs.length).toBe(0);
-  expect(second.identifiers).toEqual([]);
+  expect(second.currentParseContext.identifiers).toEqual([]);
   expect(first.instructs).not.toBe(second.instructs);
-  expect(first.identifiers).not.toBe(second.identifiers);
+  expect(first.currentParseContext.identifiers).not.toBe(second.currentParseContext.identifiers);
 });

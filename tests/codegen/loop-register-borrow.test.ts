@@ -1,9 +1,18 @@
 import { expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext, FLAG_REGISTER_ONLY_GLOBALS } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { currentParseContext } from "../../node_modules/codegen/name";
 import { borrowGlobalRegisters } from "../../node_modules/codegen/loop-registers";
 import { NAME_LOCATION_GLOBAL, nameVarRegister, readIntern } from "../../node_modules/codegen/name";
 import { compile } from "../harness";
+
+function createSymbolContext() {
+  const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}
 
 function loopCode(bytes: Buffer): Buffer {
   for (let end = bytes.length - 5; end >= 0; end--) {
@@ -37,7 +46,7 @@ test("loop promotion borrows unused callee-saved global registers and restores t
   for (const register of [3, 12, 13, 14, 15])
     expect(code.includes(multiplyImmediate(register))).toBe(true);
   for (let index = 0; index < 5; index++) {
-    const location = ctx.globalNameLocations[readIntern(`keep${index}`, ctx)];
+    const location = currentParseContext(ctx).globalNameLocations![readIntern(`keep${index}`, ctx)];
     expect(ctx.nameLocationKinds[location]).toBe(NAME_LOCATION_GLOBAL);
     expect(ctx.nameLocationRegisters[location]).toBe(nameVarRegister(index));
     expect(ctx.nameLocationOffsets[location]).toBeGreaterThanOrEqual(0);
@@ -48,7 +57,7 @@ test("loop promotion does not spill cached globals when the base pool is suffici
   const ctx = compile(source(2, 9), { flags: FLAG_REGISTER_ONLY_GLOBALS });
   let borrowed = 0;
   for (let index = 0; index < 2; index++) {
-    const location = ctx.globalNameLocations[readIntern(`keep${index}`, ctx)];
+    const location = currentParseContext(ctx).globalNameLocations![readIntern(`keep${index}`, ctx)];
     expect(ctx.nameLocationKinds[location]).toBe(NAME_LOCATION_GLOBAL);
     expect(ctx.nameLocationRegisters[location]).toBe(nameVarRegister(index));
     if (ctx.nameLocationOffsets[location] >= 0) borrowed++;
@@ -66,7 +75,7 @@ test("loop promotion adds all free callee-saved registers when no globals own th
 test("loop promotion never borrows a cached register read by the loop", () => {
   const ctx = compile(source(5, 6, true), { flags: FLAG_REGISTER_ONLY_GLOBALS });
   for (let index = 0; index < 5; index++) {
-    const location = ctx.globalNameLocations[readIntern(`keep${index}`, ctx)];
+    const location = currentParseContext(ctx).globalNameLocations![readIntern(`keep${index}`, ctx)];
     expect(ctx.nameLocationKinds[location]).toBe(NAME_LOCATION_GLOBAL);
     expect(ctx.nameLocationRegisters[location]).toBe(nameVarRegister(index));
     expect(ctx.nameLocationOffsets[location]).toBe(-1);

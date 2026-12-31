@@ -4,7 +4,15 @@ import { SyntaxKind } from "../../node_modules/syntax";
 import {
   readNumericConstant, resetNumericConstants, writeIntern, writeNumericConstant,
 } from "../../node_modules/codegen/name";
+import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
+
+function createSymbolContext() {
+  const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}
 
 test("constant arithmetic folds through the value layer", () => {
   expect(fold(1, 2, SyntaxKind.PlusToken)).toBe(3);
@@ -26,14 +34,14 @@ test("constant division preserves a second fractional Number result", () => {
 });
 
 test("numeric constants retain identifier-owned values", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const id = writeIntern("answer", ctx);
   writeNumericConstant(id, 42, ctx);
   expect(readNumericConstant(id, ctx)).toBe(42);
 });
 
 test("reset clears numeric constants without deleting identifier rows", () => {
-  const ctx = createContext();
+  const ctx = createSymbolContext();
   const id = writeIntern("answer", ctx);
   writeNumericConstant(id, 42, ctx);
   resetNumericConstants(ctx);

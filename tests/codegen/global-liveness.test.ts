@@ -7,7 +7,7 @@ import { compile, toBytes } from "../harness";
 
 function homes(source: string) {
   const ctx = compile(source, { flags: FLAG_REGISTER_ONLY_GLOBALS });
-  const register = (name: string) => ctx.nameLocationRegisters[ctx.globalNameLocations[readIntern(name, ctx)]];
+  const register = (name: string) => ctx.nameLocationRegisters[ctx.currentParseContext!.globalNameLocations![readIntern(name, ctx)]];
   return { ctx, register };
 }
 
