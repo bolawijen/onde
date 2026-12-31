@@ -14,16 +14,18 @@ type ThreadRuntime = typeof globalThis & { Thread?: ParserThreadConstructor };
 const workerUrl = new URL("../node_modules/compiler/worker.ts", import.meta.url);
 
 function validateResult(result: ParserResultColumns, tasks: ParserTaskColumns): ParserResultColumns {
+  const taskPaths: string[] = tasks[0];
+  const taskIds: number[] = tasks[1];
   if (!isParserResultColumns(
     result.sourcePaths, result.sourceIds, result.requiresGlobalStorage,
     result.sources, result.errors, result.specifierStarts, result.specifierCounts,
     result.specifiers, result.specifierTotals, result.exportStarts, result.exportCounts,
     result.exportNames, result.exportTargets, result.exportSpecifiers, result.exportTotals,
-  ) || result.sourceIds.length !== tasks[1].length)
+  ) || result.sourceIds.length !== taskIds.length)
     throw new TypeError("parser worker returned invalid result columns");
-  for (let i = 0; i < tasks[1].length; i++) {
-    if (result.sourcePaths[i] !== tasks[0][i] ||
-        result.sourceIds[i] !== tasks[1][i])
+  for (let i = 0; i < taskIds.length; i++) {
+    if (result.sourcePaths[i] !== taskPaths[i] ||
+        result.sourceIds[i] !== taskIds[i])
       throw new Error("parser worker returned mismatched source identity");
   }
   return result;
@@ -86,7 +88,7 @@ export class ThreadShim implements ParserThread {
   constructor(run: typeof parseParserTask, tasks: ParserTaskColumns) {
     if (run !== parseParserTask)
       throw new TypeError("Stage0 Thread shim only supports parser tasks");
-    if (tasks[0].length !== tasks[1].length)
+    if (tasks[0].length !== taskIds.length)
       throw new RangeError("parser task columns have different lengths");
     this.result = typeof globalThis.Worker === "function"
       ? runWebWorker(tasks)
