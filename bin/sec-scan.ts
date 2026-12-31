@@ -18,6 +18,36 @@ const errors: string[] = [];
 const err = (at: number, m: string) => errors.push(`0x${(BASE + at).toString(16)}: ${m}`);
 const eq = (at: number, ...b: number[]) => b.every((v, k) => buf[at + k] === v);
 
+function isConditionalBranchInstruction(at: number): boolean {
+  if (buf[at] !== 0x0f) return false;
+  switch (buf[at + 1]) {
+    case 0x84:
+    case 0x85:
+      return true;
+    default:
+      return false;
+  }
+}
+
+function isZeroRegisterOrStringCopyInstruction(at: number): boolean {
+  switch (buf[at]) {
+    case 0x31: return buf[at + 1] === 0xff;
+    case 0xf3: return buf[at + 1] === 0xa4;
+    default: return false;
+  }
+}
+
+function isStackAdjustmentInstruction(at: number): boolean {
+  if (!eq(at, 0x48, 0x81)) return false;
+  switch (buf[at + 2]) {
+    case 0xec:
+    case 0xc4:
+      return true;
+    default:
+      return false;
+  }
+}
+
 // ── ELF header ──
 if (buf.length < ENTRY) { console.error("file too small"); process.exit(1); }
 if (!eq(0, 0x7f, 0x45, 0x4c, 0x46, 2, 1)) err(0, "not ELF64 little-endian");
@@ -79,7 +109,7 @@ while (pc < limit) {
     len = 6;
   } else if (eq(pc, 0x49, 0x81)) {                    // cmp/arithmetic r64, imm32
     len = 7;
-  } else if (eq(pc, 0x0f, 0x84) || eq(pc, 0x0f, 0x85)) { // near conditional branch
+  } else if (isConditionalBranchInstruction(pc)) { // near conditional branch
     len = 6;
     jumps.push([pc, pc + 6 + dv.getInt32(pc + 2, true)]);
   } else if (eq(pc, 0x0f, 0x05)) {                    // syscall
@@ -91,13 +121,13 @@ while (pc < limit) {
   } else if (isThreeByteRegisterInstruction(pc)) len = 3;
   else if (eq(pc, 0x44, 0x89) && [0xe7, 0xef, 0xf7, 0xff].includes(buf[pc + 2])) len = 3; // mov edi, r12d-r15d
   else if (b === 0x4c && buf[pc + 1] === 0x89 && [0xe7, 0xef, 0xf7, 0xff].includes(buf[pc + 2])) len = 3; // mov rdi, r12..r15
-  else if (eq(pc, 0x31, 0xff) || eq(pc, 0xf3, 0xa4)) len = 2;   // xor edi,edi ; rep movsb
+  else if (isZeroRegisterOrStringCopyInstruction(pc)) len = 2; // xor edi,edi ; rep movsb
   else if (b === 0xfc) len = 1;                                 // cld
   else if (b === 0x79) {                                        // jns rel8
     len = 2;
     jumps.push([pc, pc + 2 + ((buf[pc + 1] << 24) >> 24)]);
   }
-  else if (eq(pc, 0x48, 0x81, 0xec) || eq(pc, 0x48, 0x81, 0xc4)) len = 7; // sub/add rsp, imm32
+  else if (isStackAdjustmentInstruction(pc)) len = 7; // sub/add rsp, imm32
   else if (eq(pc, 0x41, 0xba)) len = 6;                         // mov r10d, imm32
   else if (eq(pc, 0x49, 0xc7, 0xc0)) len = 7;                   // mov r8, imm32
   else if (eq(pc, 0x48, 0xc7, 0x84, 0x24)) len = 12;            // mov qword [rsp+disp32], imm32
