@@ -47,6 +47,7 @@
         "test:compile": "bun test --preload ./tests/preload.ts tests/compile",
         "test:codegen": "bun test --preload ./tests/preload.ts tests/codegen",
         "bootstrap": "bun ./stage0/bootstrap.ts",
+        "build:onde": "bun ./bin/stage0 ./node_modules/onde/index.ts -o ./bin/onde",
         "arena": "bun arena/arena.ts",
         "arena:all": "bun arena/run-all.ts",
         "arena:throughput": "bun arena/run-all.ts --throughput",

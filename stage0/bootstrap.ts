@@ -1,20 +1,17 @@
-// Verify a complete Stage0 source bootstrap without overwriting the
-// checked-in bootstrap compiler. The orchestration works under Bun or Node
-// (via bunx/npx + tsx); the seed compiler itself currently requires Bun.
+// Build the first native compiler with Stage0, then verify native self-hosting
+// through Stage4. The generated bin/onde is an ignored build artifact.
 import { spawn } from "node:child_process";
-import { access, mkdtemp, readFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { bunExecutableCandidates, bunThreadArguments } from "./bootstrap-runtime";
 
 const repoRoot = process.cwd();
-const bootstrapEntry = resolve(repoRoot, "bin", "onde");
+const stage0Entry = resolve(repoRoot, "bin", "stage0");
+const compilerOutput = resolve(repoRoot, "bin", "onde");
 const compilerSource = resolve(repoRoot, "node_modules", "onde", "index.ts");
 const smokeSource = resolve(repoRoot, "tests", "bootstrap-smoke.ts");
 
 function assertNativeHostSupported(): void {
-  // The current native backend emits Linux x86-64 ELF and uses the Linux
-  // syscall ABI. Running the generated stages on other hosts needs PE/COFF
-  // and Mach-O backends; the portable bootstrap driver must report this early.
   if (process.platform !== "linux" || process.arch !== "x64") {
     throw new Error(
       `native bootstrap currently requires Linux x86-64 (host is ${process.platform}-${process.arch}); ` +
@@ -24,8 +21,6 @@ function assertNativeHostSupported(): void {
 }
 
 async function findBunRuntime(): Promise<string> {
-  // bunx executes this script inside Bun, while npx + tsx executes it inside
-  // Node. In the latter case, launch the seed compiler with Bun from PATH.
   if (process.versions.bun !== undefined) return process.execPath;
 
   for (const candidate of bunExecutableCandidates(process.platform, process.env.PATH)) {
@@ -38,7 +33,7 @@ async function findBunRuntime(): Promise<string> {
   }
 
   throw new Error(
-    "Bun was not found on PATH. Install Bun to run the native seed compiler; " +
+    "Bun was not found on PATH. Install Bun to run Stage0; " +
     "then invoke this script with either 'bunx tsx stage0/bootstrap.ts' or " +
     "'npx --yes tsx stage0/bootstrap.ts'.",
   );
@@ -96,7 +91,7 @@ async function requireSource(path: string): Promise<void> {
   try {
     await access(path);
   } catch {
-    throw new Error(`bootstrap smoke source not found: ${path}`);
+    throw new Error(`bootstrap source not found: ${path}`);
   }
 }
 
@@ -152,9 +147,11 @@ async function bootstrap(): Promise<void> {
   }
 
   assertNativeHostSupported();
+  await requireSource(compilerSource);
   await requireSource(smokeSource);
 
   const tempRoot = await mkdtemp(join(repoRoot, "stage0", ".onde-bootstrap-"));
+  const stage1Smoke = join(tempRoot, "stage1-smoke");
   const stage2 = join(tempRoot, "stage2");
   const stage2Smoke = join(tempRoot, "stage2-smoke");
   const stage3 = join(tempRoot, "stage3");
@@ -165,51 +162,61 @@ async function bootstrap(): Promise<void> {
     typeof (globalThis as typeof globalThis & { Thread?: unknown }).Thread === "function";
   const runtimeArguments = bunThreadArguments(threadAvailable);
   const seedEntry = threadAvailable
-    ? bootstrapEntry
+    ? stage0Entry
     : resolve(repoRoot, "stage0", "bootstrap-seed.ts");
 
-  // Start the seed compiler through Bun itself, not through a POSIX shebang.
-  // Stage0 installs the Worker shim only when this Bun lacks native Thread.
-  await run("bootstrap compiling Onde", bunRuntime, [
-    ...runtimeArguments, seedEntry, compilerSource, "-o", stage2,
+  // Stage0 is the only seed. Never execute a checked-in or stale bin/onde.
+  await rm(compilerOutput, { force: true });
+  await run("Stage0 compiling native Onde", bunRuntime, [
+    ...runtimeArguments, seedEntry, compilerSource, "-o", compilerOutput,
+  ]);
+  await requireArtifact(compilerOutput);
+  await runSmokeExecutable("Stage1 smoke executable", await compileSmoke(
+    compilerOutput, smokeSource, stage1Smoke,
+  ));
+
+  await runCompiler("Stage1 compiling Onde", compilerOutput, [
+    compilerSource, "-o", stage2,
   ]);
   await requireArtifact(stage2);
-
-  // Stage 2 must compile and run an ordinary program before it is trusted.
-  await runCompiler("stage 2 compiling smoke test", stage2, [
+  await runCompiler("Stage2 compiling smoke test", stage2, [
     smokeSource, "-o", stage2Smoke,
   ]);
   await requireArtifact(stage2Smoke);
-  await runSmokeExecutable("stage 2 smoke executable", stage2Smoke);
+  await runSmokeExecutable("Stage2 smoke executable", stage2Smoke);
 
-  // Stage 2 must also compile the compiler again. Stage 3 must be executable
-  // and retain the ability to compile and run the same smoke program.
-  await runCompiler("stage 2 compiling Onde", stage2, [
+  await runCompiler("Stage2 compiling Onde", stage2, [
     compilerSource, "-o", stage3,
   ]);
   await requireArtifact(stage3);
-  await runCompiler("stage 3 compiling smoke test", stage3, [
+  await runCompiler("Stage3 compiling smoke test", stage3, [
     smokeSource, "-o", stage3Smoke,
   ]);
   await requireArtifact(stage3Smoke);
-  await runSmokeExecutable("stage 3 smoke executable", stage3Smoke);
+  await runSmokeExecutable("Stage3 smoke executable", stage3Smoke);
 
-  // A stable stage 3 must compile the compiler once more, not only ordinary
-  // programs. Stage 4 must remain executable and preserve that behavior.
-  await runCompiler("stage 3 compiling Onde", stage3, [
+  await runCompiler("Stage3 compiling Onde", stage3, [
     compilerSource, "-o", stage4,
   ]);
   await requireArtifact(stage4);
-  await runCompiler("stage 4 compiling smoke test", stage4, [
+  await runCompiler("Stage4 compiling smoke test", stage4, [
     smokeSource, "-o", stage4Smoke,
   ]);
   await requireArtifact(stage4Smoke);
-  await runSmokeExecutable("stage 4 smoke executable", stage4Smoke);
+  await runSmokeExecutable("Stage4 smoke executable", stage4Smoke);
 
-  // Stage 3 and stage 4 must converge to the same compiler artifact.
   await requireSameArtifact(stage3, stage4);
+  console.log(`Stage1 compiler: ${compilerOutput}`);
   console.log(`bootstrap artifacts: ${tempRoot}`);
-  console.log("source bootstrap passed: bootstrap -> stage 2 -> stage 3 -> stage 4 (fixed point)");
+  console.log("source bootstrap passed: Stage0 -> Stage1 -> Stage2 -> Stage3 -> Stage4 (fixed point)");
+}
+
+async function compileSmoke(
+  compiler: string, source: string, output: string,
+): Promise<string> {
+  await runCompiler("Stage1 compiling smoke test", compiler, [source, "-o", output]);
+  await requireArtifact(output);
+  return output;
 }
 
 void bootstrap().catch((error: unknown) => {

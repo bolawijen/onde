@@ -6,6 +6,7 @@ built/
 /lib/
 out
 *.onde
+/bin/onde
 
 # Temporary and test artifacts
 *.tmp

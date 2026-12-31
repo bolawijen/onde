@@ -1,4 +1,4 @@
 import { installThreadShim } from "./thread-shim";
 
 installThreadShim();
-await import("../bin/onde");
+await import("../bin/stage0");
