@@ -13,8 +13,13 @@ type ParserThreadConstructor = new (
 type ThreadRuntime = typeof globalThis & { Thread?: ParserThreadConstructor };
 const workerUrl = new URL("../node_modules/compiler/worker.ts", import.meta.url);
 
-function validateResult(result: unknown, tasks: ParserTaskColumns): ParserResultColumns {
-  if (!isParserResultColumns(result) || result.sourceIds.length !== tasks.sourceIds.length)
+function validateResult(result: ParserResultColumns, tasks: ParserTaskColumns): ParserResultColumns {
+  if (!isParserResultColumns(
+    result.sourcePaths, result.sourceIds, result.requiresGlobalStorage,
+    result.sources, result.errors, result.specifierStarts, result.specifierCounts,
+    result.specifiers, result.specifierTotals, result.exportStarts, result.exportCounts,
+    result.exportNames, result.exportTargets, result.exportSpecifiers, result.exportTotals,
+  ) || result.sourceIds.length !== tasks.sourceIds.length)
     throw new TypeError("parser worker returned invalid result columns");
   for (let i = 0; i < tasks.sourceIds.length; i++) {
     if (result.sourcePaths[i] !== tasks.sourcePaths[i] ||
@@ -30,7 +35,7 @@ function runWebWorker(tasks: ParserTaskColumns): Promise<ParserResultColumns> {
     worker.onmessage = event => {
       worker.terminate();
       try {
-        resolve(validateResult(event.data, tasks));
+        resolve(validateResult(event.data as ParserResultColumns, tasks));
       } catch (error) {
         reject(error);
       }
@@ -56,7 +61,7 @@ function runNodeWorker(tasks: ParserTaskColumns): Promise<ParserResultColumns> {
     worker.once("message", (result: unknown) => {
       void worker.terminate();
       try {
-        resolve(validateResult(result, tasks));
+        resolve(validateResult(result as ParserResultColumns, tasks));
       } catch (error) {
         reject(error);
       }
