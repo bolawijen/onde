@@ -25,6 +25,7 @@ test("re-export resolves a module-local public alias to its final binding", () =
   expect(entry.exportIds).toEqual([30]);
   expect(entry.exportModules).toEqual([2]);
   expect(entry.forwardModules).toEqual([-1]);
+  expect(math.exportModules).toEqual([0]);
 });
 
 test("module ID one is distinct from the this sentinel", () => {
