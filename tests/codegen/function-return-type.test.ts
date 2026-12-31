@@ -28,12 +28,12 @@ test("object return type uses ObjectKeyword", async () => {
   expect(await returnType("function value() { return null; }")).toBe(SyntaxKind.ObjectKeyword);
 });
 
-test("explicit void return uses UndefinedKeyword", async () => {
-  expect(await returnType("function value() { return; }")).toBe(SyntaxKind.UndefinedKeyword);
+test("bare return uses VoidKeyword", async () => {
+  expect(await returnType("function value() { return; }")).toBe(SyntaxKind.VoidKeyword);
 });
 
-test("functions without return statements resolve to UndefinedKeyword", async () => {
-  expect(await returnType("function value() {}")).toBe(SyntaxKind.UndefinedKeyword);
+test("functions without return statements resolve to VoidKeyword", async () => {
+  expect(await returnType("function value() {}")).toBe(SyntaxKind.VoidKeyword);
 });
 
 test("conflicting return types resolve to Unknown", async () => {
