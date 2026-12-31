@@ -29,8 +29,8 @@ test("function identifiers share the ParseContext identifier row", () => {
   const identifier = ensureFunctionIdentifier(17, ctx);
 
   expect(identifier).toBe(binding);
-  expect(parseCtx.identifiers).toEqual([17]);
-  expect(parseCtx.identifierKinds).toEqual([IDENTIFIER_KIND_UNRESOLVED_FUNCTION]);
+  expect(parseCtx.fieldNames).toEqual([17]);
+  expect(parseCtx.fieldKinds).toEqual([IDENTIFIER_KIND_UNRESOLVED_FUNCTION]);
   expect(parseCtx.identifierCodeOffsets).toEqual([-1]);
   expect(parseCtx.identifierPaths).toEqual([-1]);
   expect(functionOffset(identifier, ctx)).toBeUndefined();
@@ -81,7 +81,7 @@ test("function definition resolves every recorded call operand", () => {
   patchFunctionReferences(identifier, target, ctx);
 
   expect(functionOffset(identifier, ctx)).toBe(target);
-  expect(parseCtx.identifierKinds![identifier]).toBe(IDENTIFIER_KIND_FUNCTION);
+  expect(parseCtx.fieldKinds![identifier]).toBe(IDENTIFIER_KIND_FUNCTION);
   for (const offset of [first, second]) {
     expect(ctx.instructs.getUint8(offset - 1)).toBe(0xe8);
     expect(offset + 4 + getUint32(ctx.instructs, offset)).toBe(target);
