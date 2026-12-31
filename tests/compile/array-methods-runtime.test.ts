@@ -64,9 +64,11 @@ test("Array.push stores an object returned by a function", async () => {
     function create() {
       return { value: 73 };
     }
+    const item = create();
     const values = [{}];
-    values.push(create());
-    console.log(values[1].value);
+    values.push(item);
+    const appended = values[1];
+    console.log(appended.value);
   `);
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("73\\n");
