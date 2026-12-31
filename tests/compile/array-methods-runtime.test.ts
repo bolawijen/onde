@@ -186,3 +186,18 @@ test("Array.push stores an explicit undefined between numeric elements", async (
   `);
   expect(result.exitCode).toBe(67);
 });
+
+test("an empty string array can be searched before its first push", async () => {
+  const result = await compileAndRun(`
+    function find(key: string) {
+      const keys: string[] = [];
+      if (keys.includes(key)) return 1;
+      if (keys.indexOf(key) !== -1) return 2;
+      keys.push(key);
+      if (!keys.includes("key")) return 3;
+      return 47;
+    }
+    process.exit(find("key"));
+  `);
+  expect(result.exitCode).toBe(47);
+});
