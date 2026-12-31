@@ -44,3 +44,14 @@ test("empty strings returned through nullable annotations stay distinct from und
   `);
   expect(result.exitCode).toBe(0);
 });
+
+test("a record parameter restores the shadowed array binding after its function", async () => {
+  const result = await compileAndRun(`
+    type Point = { x: number };
+    const point = [37];
+    function read(point: Point) { return point.x; }
+    const item = { x: 5 };
+    process.exit(point[0] + read(item));
+  `);
+  expect(result.exitCode).toBe(42);
+});
