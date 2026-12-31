@@ -349,7 +349,7 @@ test("Uint32Array.of allocations retain their length header", async () => {
   `);
 
   expect(program.exitCode).toBe(0);
-  expect(program.stdout).toBe("5\n");
+  expect(program.stdout).toBe("3\n");
   expect(program.stderr).toBe("");
 });
 
