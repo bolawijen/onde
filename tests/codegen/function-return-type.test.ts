@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { SyntaxKind, syntaxKindName } from "../../node_modules/syntax";
+import { UNRESOLVED } from "../../node_modules/compiler/state";
 import { compileStage0 } from "../support/stage0";
 
 async function returnType(source: string): Promise<number> {
@@ -7,9 +8,10 @@ async function returnType(source: string): Promise<number> {
   return ctx.funcReturnTypeKinds[0];
 }
 
-test("unresolved return analysis has a dedicated non-negative syntax kind", () => {
-  expect(SyntaxKind.UnresolvedReturnType).toBe(255);
-  expect(syntaxKindName(SyntaxKind.UnresolvedReturnType)).toBe("UnresolvedReturnType");
+test("unresolved compiler state is separate from syntax kinds", () => {
+  expect(UNRESOLVED).toBe(255);
+  expect(SyntaxKind).not.toHaveProperty("UnresolvedReturnType");
+  expect(syntaxKindName(UNRESOLVED)).toBe("SyntaxKind(255)");
 });
 
 test("number return type uses NumberKeyword", async () => {
