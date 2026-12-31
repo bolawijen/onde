@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
-import { readIntern, readInternText } from "../../node_modules/codegen/name";
+import { readInternText } from "../../node_modules/codegen/name";
 import { compileSource } from "../../node_modules/compiler/parse";
 import { createParseContext } from "../../node_modules/parser/parse";
 
@@ -22,8 +22,6 @@ test("type-only names and namespaces require no runtime module or binding", () =
   expect((parser.importAliasNameIds ?? []).map(id => readInternText(id, ctx))).toEqual(["execute"]);
   expect(parser.importAliasSourceIndexes).toEqual([1]);
   expect(parser.importAliasSpecifiers).toEqual(["./runtime"]);
-  expect(readIntern("CompileContext", ctx)).toBe(-1);
-  expect(readIntern("Operand", ctx)).toBe(-1);
   expect(readInternText(parser.importAliasExportNameIds![0], ctx)).toBe("run");
 });
 

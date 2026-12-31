@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 async function runCli(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  const command = [process.execPath, "node_modules/onde/index.ts", ...args];
+  const command = [process.execPath, "tests/support/onde-cli.ts", ...args];
   const proc = Bun.spawn(command, {
     stdout: "pipe",
     stderr: "pipe",
