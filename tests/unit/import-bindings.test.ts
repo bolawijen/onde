@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createContext } from "../../node_modules/codegen/context";
 import { namespaceExportNames } from "../../node_modules/compiler/import-bindings";
-import { writeIntern } from "../../node_modules/codegen/name";
+import { writeIntern, writeSymbolIntern } from "../../node_modules/codegen/name";
 import { createParseContext } from "../../node_modules/parser/parse";
 import { Bytes } from "../../node_modules/bytes";
 
@@ -15,10 +15,10 @@ test("namespace import reads public aliases from the target ParseContext exports
   parseCtx.namespaceImportNameIds = [namespaceId];
   parseCtx.namespaceImportModules = [2];
   parseCtx.moduleContexts = [firstModule, importedModule];
-  firstModule.exportAliases = [writeIntern("privateName", compileCtx)];
+  firstModule.exportAliases = [writeSymbolIntern("privateName", compileCtx)];
   importedModule.exportAliases = [
-    writeIntern("publicName", compileCtx),
-    writeIntern("anotherName", compileCtx),
+    writeSymbolIntern("publicName", compileCtx),
+    writeSymbolIntern("anotherName", compileCtx),
   ];
 
   expect(namespaceExportNames(parseCtx, namespaceId, compileCtx))

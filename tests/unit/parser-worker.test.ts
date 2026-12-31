@@ -25,3 +25,12 @@ test("parser worker export scan preserves local targets for public aliases", () 
   expect(names).toEqual(["value"]);
   expect(targets).toEqual(["local"]);
 });
+
+
+test("parser worker export scan rejects duplicate aliases by source bytes", () => {
+  const source = new Bytes(new TextEncoder().encode(
+    "const local = 1; export { local as value, local as value };",
+  ));
+  expect(() => scanModuleExports(source, [], [], createParseContext(source)))
+    .toThrow("duplicate exported identifier");
+});
