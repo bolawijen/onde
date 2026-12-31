@@ -27,7 +27,7 @@ test("array element starts and token indexes use aligned columns", () => {
   expect(scan.elementTokenIndexes).toEqual([undefined, undefined, undefined]);
   expect(scan.elementStarts).toHaveLength(scan.elementTokenIndexes.length);
   expect(scan).not.toHaveProperty("elements");
-  expect(scan.end).toBe(source.length);
+  expect(context.index).toBe(source.length);
 });
 
 test("nested array literal spreads flatten into aligned columns", () => {

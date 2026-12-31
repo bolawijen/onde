@@ -23,7 +23,10 @@ test("Node worker shim parses independent source files into result columns", asy
 
     assert.deepEqual(results.sourceIds, [0, 1]);
     assert.deepEqual(results.exportCounts, [1, 1]);
-    assert.deepEqual(results.exportNames, ["first", "second"]);
+    const firstStart = results.exportStarts[0];
+    const secondStart = results.exportStarts[1];
+    assert.deepEqual(results.exportNames.slice(firstStart, firstStart + results.exportCounts[0]), ["first"]);
+    assert.deepEqual(results.exportNames.slice(secondStart, secondStart + results.exportCounts[1]), ["second"]);
     assert.ok(results.sources.every(source => source instanceof Uint8Array));
   } finally {
     await rm(directory, { recursive: true, force: true });
