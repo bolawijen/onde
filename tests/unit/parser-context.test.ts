@@ -33,6 +33,6 @@ test("ParseContext carries lexer and scanner state", () => {
 test("createContext returns CompileContext", () => {
   const compileCtx: CompileContext = createContext();
   expect(compileCtx.currentParseContext).toBeUndefined();
-  expect("identifiers" in compileCtx).toBe(false);
+  expect("fieldNames" in compileCtx).toBe(false);
   expect(createParseContext(new Bytes()).fieldNames).toEqual([]);
 });
