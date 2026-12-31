@@ -52,14 +52,13 @@ jobs:
       - name: Verify Npx bootstrap launcher
         run: npx --yes tsx ./stage0/bootstrap.ts --check-runtime
 
-      - name: Smoke-test Stage0 frontend with shared selfhost codegen
-        run: |
-          chmod +x ./bin/stage0
-          ./bin/stage0 ./arena/cases/console.ts -o ./stage0/.ci-codegen-hello
-          test "$(./stage0/.ci-codegen-hello)" = "hello, world"
+      - name: Build native compiler from fixed Stage0 entry
+        run: bun run build:onde
 
-      - name: Make bootstrap executable
-        run: chmod +x ./bin/onde
+      - name: Smoke-test native compiler output
+        run: |
+          ./bin/onde ./arena/cases/console.ts -o ./stage0/.ci-codegen-hello
+          test "$(./stage0/.ci-codegen-hello)" = "hello, world"
 
       - name: Verify compiler bootstrap
         if: always()
