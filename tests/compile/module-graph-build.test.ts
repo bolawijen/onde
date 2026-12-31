@@ -54,7 +54,7 @@ test("compiler filesystem module graph fills source and dependency columns", asy
 
     expect(context.moduleSourceNames).toEqual([entryId, dependency]);
     expect(context.importOffsets).toEqual([0, 1]);
-    expect(context.imports).toEqual([1]);
+    expect(context.importsModule).toEqual([2]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

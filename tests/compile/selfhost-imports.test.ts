@@ -20,7 +20,7 @@ test("type-only names and namespaces require no runtime module or binding", () =
   `, ["./runtime"]);
   expect((parser.namespaceImportNameIds ?? []).map(id => readInternText(id, ctx))).toEqual([]);
   expect((parser.importAliasNameIds ?? []).map(id => readInternText(id, ctx))).toEqual(["execute"]);
-  expect(parser.importAliasSourceIndexes).toEqual([1]);
+  expect(parser.importAliasModules).toEqual([1]);
   expect(parser.importAliasSpecifiers).toEqual(["./runtime"]);
   expect(readInternText(parser.importAliasExportNameIds![0], ctx)).toBe("run");
 });
@@ -32,7 +32,7 @@ test("named imports accept trailing commas and public keyword aliases", () => {
   `, ["./empty", "./api"]);
   expect(parser.importAliasNameIds!.map(id => readInternText(id, ctx)))
     .toEqual(["make", "remove", "other"]);
-  expect(parser.importAliasSourceIndexes).toEqual([2, 2, 2]);
+  expect(parser.importAliasModules).toEqual([2, 2, 2]);
   expect(parser.importAliasExportNameIds!.map(id => readInternText(id, ctx)))
     .toEqual(["from", "delete", "other"]);
 });

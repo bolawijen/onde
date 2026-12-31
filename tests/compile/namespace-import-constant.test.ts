@@ -12,7 +12,7 @@ test("namespace import records its module edge without emitting instructions", a
   expect(getByteBuffer(context.instructs).subarray(0, length))
     .toEqual(getByteBuffer(baseline.instructs).subarray(0, baseline.instructs.length));
   expect(context.importOffsets).toEqual([0]);
-  expect(context.imports).toEqual([-1]);
+  expect(context.importsModule).toEqual([-1]);
 });
 
 test("namespace import resolves a global typed-array constant at compile time", async () => {
